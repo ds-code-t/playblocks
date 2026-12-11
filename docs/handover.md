@@ -159,3 +159,5 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 23:24 (review-1209): added to batch 37: the text member gives a plain text value with no history (like a quoted string), cutting the chain inline.
 - 2026-12-10 23:26 (review-1209): held (not locked; changes batch 37 back) no value history: a conversion gives a plain new value; `original` is what was typed or read in for that value; keep earlier values explicitly by saving.
 - 2026-12-10 23:28 (review-1209): Dan locked batch 38 (G187), replacing batch 37: no value history; members give plain values.
+
+- 2026-12-10 23:33 (review-1209): batch 39 locked (G188): one conversion mechanism, in docs/design.md under batch 38. Not built.
