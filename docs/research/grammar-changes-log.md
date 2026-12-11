@@ -75,7 +75,9 @@ Everything below hangs on one rule set. Read this first.
 | `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
 | `'{{x}}'` sealed slot, `( … )` expression | written forms of a value | 03:45 | batch 16 |
 | `is` | **Dan, 10:06:** `is` with a state or type as before; `is` with a value is its own comparison word, equal to `equals` by default, each overridable separately; `is a <Type>` allowed in filters too (replaces 05:30's "never a value", "claim only") | 10:06 | |
-| `a` / `the` after `is`, **reopened by Dan, 10:11 (open)** | `is a Row` is a type check (no search); `is the Row` finds the element and checks identity; `a` means any of a kind elsewhere too (`contains a Cell`); not allowed on the subject side (use `some`); blocks: an `a` / `the` switch on the slot, the type styled apart with a hint | 10:11 | |
+| `is a` (one keyword), `the` after `is`, **Dan 10:49** | `is a` / `is an` / `is not a` = type check, no search; `a` alone is only the article; `the` after `is` = a found element (`is the 2nd checked Row`); `some` on the subject side, not `a` | 10:49 | |
+| `Element` (capital), **Dan 10:49** | the general element type to search for, parent of every element type; the profile decides page or desktop | 10:49 | |
+| lowercase `element` | kept, strict (the reference must already hold an element); `{{x}} Element` falls back to a label search | 10:49 | batch 37 |
 | `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
 | actor (`User Alice clicks`) | in front of a step; the verb takes its -s form; checks take one too (`User Bob verifies …`). **Confirmed by Dan, 09:59** | 03:45 | batch 28 |
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |
@@ -149,4 +151,4 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 ## 9. Parked for Dan (come back after the rest of the grammar)
 
 - **2026-12-11 09:10: any / every in a context, and what the last element needs.** Settled in the call (no change): as a context, `in every Table` and `in any Table` both go through all the tables; `every` fails on none, `any` does nothing on none (locks of 2026-12-03 and the every / any rule for actions). Open: whether `in any Table, click the Row #2` should skip tables without a row 2 (today it fails on such a table; `click any Row #2` is what skips), and whether a plain singular (`the Row #2`) should need exactly one match instead of taking the first (locked: the first match).
-- **2026-12-11 10:11: `a` / `the` after `is`, reopened.** Dan reopened it right after holding it and stepped away; the proposal stands in `docs/design.md` as written, not decided. **Where the review paused:** next after this is `any of` / `all of` on the group, then sealed slots and expressions, the words added from earlier locks, the one-joiner-per-level rule, the four one-shape rules, and the two parked questions.
+- **2026-12-11 10:11 to 10:49: `a` / `the` after `is`,** reopened and then held in a new form (`is a` as one keyword), with capital `Element` added and lowercase `element` kept. **Where the review paused:** next after this is `any of` / `all of` on the group, then sealed slots and expressions, the words added from earlier locks, the one-joiner-per-level rule, the four one-shape rules, and the two parked questions.
