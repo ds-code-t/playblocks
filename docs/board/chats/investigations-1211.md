@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-11T23:59:01Z
+last seen: 2026-12-11T23:59:03Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:54:50Z released investigation-05-value-type-specifics: Findings written: 41 types set out; 34 need no library; reserved values tested against validators
 - 2026-12-11T23:54:52Z claimed investigation-06-memory-and-clean-up
 - 2026-12-11T23:59:01Z released investigation-06-memory-and-clean-up: Findings written: every holder listed; four with no owner; the run store name is already taken
+- 2026-12-11T23:59:03Z claimed investigation-07-chaining
