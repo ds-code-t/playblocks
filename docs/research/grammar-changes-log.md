@@ -133,3 +133,7 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 | `legalall.mjs` | the grammar accepts all 680 examples |
 | `menus.mjs` | nothing a menu offers is refused |
 | `deep.mjs` | nothing accepted is missing from a menu |
+
+## 9. Parked for Dan (come back after the rest of the grammar)
+
+- **2026-12-11 09:10: any / every in a context, and what the last element needs.** Settled in the call (no change): as a context, `in every Table` and `in any Table` both go through all the tables; `every` fails on none, `any` does nothing on none (locks of 2026-12-03 and the every / any rule for actions). Open: whether `in any Table, click the Row #2` should skip tables without a row 2 (today it fails on such a table; `click any Row #2` is what skips), and whether a plain singular (`the Row #2`) should need exactly one match instead of taking the first (locked: the first match).
