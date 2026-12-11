@@ -161,3 +161,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 23:28 (review-1209): Dan locked batch 38 (G187), replacing batch 37: no value history; members give plain values.
 
 - 2026-12-10 23:33 (review-1209): batch 39 locked (G188): one conversion mechanism, in docs/design.md under batch 38. Not built.
+- 2026-12-11 00:13 (review-1209): Dan dropped the old batches 37 and 38 (G186, G187). New batch 37 (G186): the value member gives the original unless the type defines its own value. Dan will add to batch 37. Batch 39 unchanged.

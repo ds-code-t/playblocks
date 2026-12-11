@@ -264,7 +264,5 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G185 (locked 2026-12-10 23:12 as batch 36; not built): conversions between variants and between any value types, no per-conversion loss, stored form, colour distance and names, the colour block, `exactly`, `within`, `about`, default unit.
 
-- G186 (locked 2026-12-10 23:22 as batch 37; not built): `original` is the input to the last conversion, typed, so chains keep their history (`original original`); the text member gives a plain text value with no history, so asking for it cuts the chain inline.
-- G186 note (2026-12-10 23:26, held): Dan dropped value history; a conversion gives a plain new value, `original` is what was typed or read in for that value. Batch 37 superseded once locked.
-- G187 (locked 2026-12-10 23:28 as batch 38; replaces G186; not built): no value history; a conversion gives a plain new value; original, text, content and value give plain values; `original` is what was typed or read in for that value; keep earlier values by saving.
+- G186 (locked 2026-12-11 00:13 as the new batch 37; the earlier batches 37 and 38 and G187 are dropped; not built): the value member gives the original unless the value type defines its own value; original is always what was typed or read in.
 - G188 (locked 2026-12-10 23:33 as batch 39; not built): one conversion mechanism; a type word after a value, a comparison across types and a slot wanting another type are all the target type's conversion rule, which sees the whole incoming value and gives a plain new value.
