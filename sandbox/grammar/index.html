@@ -559,7 +559,8 @@ function evenHeights(n){let changed=false;
   const ch=[b];let x=b;while(x.getInput('R')&&x.getInputTargetBlock('R')){x=x.getInputTargetBlock('R');ch.push(x)}
   const H=ch.length>1?Math.max(...ch.map(c=>c.pbNat||0)):0;for(const c of ch){if((PBH.get(c)||0)!==H){PBH.set(c,H);c.queueRender();changed=true}}}
  if(changed&&(n||0)<4)Blockly.renderManagement.finishQueuedRenders().then(()=>evenHeights((n||0)+1))}
-const look=()=>{tidy();syncFold();read();Blockly.renderManagement.finishQueuedRenders().then(()=>evenHeights(0))};
+var XW=null;/* the × on added parts: every block on the bench gets them, however it arrived (example, reload, paste) */
+const look=()=>{tidy();syncFold();if(XW&&ws===XW)for(const b of XW.getAllBlocks(false)){addX(b);syncX(b)}read();Blockly.renderManagement.finishQueuedRenders().then(()=>evenHeights(0))};
 
 /* ================= the plus menus: every legal join, from the same table ================= */
 const pop=document.getElementById('pluspop');
@@ -687,17 +688,18 @@ function wrapInGroup(b){Blockly.Events.setGroup(true);busy=true;try{const g=ws.n
    shows a small × on hover; clicking it takes off just that part. A wrapper (position, some / all / no, group, count of) can be removed from the right-click menu, keeping what is inside. */
 const XIMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5.5" fill="rgba(194,65,12,.9)"/><path d="M4 4l4 4M8 4l-4 4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>');
 const XABLE={pb_pos:['END','TO','END2'],pb_val:['TOL','W'],pb_cpl:['NEG','IM'],pb_state:['NEG'],pb_count:['CW']};
-function addX(b){const names=XABLE[b.type];if(!names||b.pbX)return;b.pbX=true;
+const WRAPF={pb_pos:'END2',pb_q:'Q',pb_of:'T'};
+function addX(b){const names=XABLE[b.type]||[];if(!(XABLE[b.type]||WRAPF[b.type])||b.pbX)return;b.pbX=true;
  for(const n of names){const f=b.getField(n);if(!f)continue;const inp=b.inputList.find(i=>i.fieldRow.includes(f));if(!inp)continue;
   const x=new Blockly.FieldImage(XIMG,12,12,'take this off',fx=>{const blk=fx.getSourceBlock();if(!blk||!blk.isEditable())return;const off=blk.getField(n).getOptions(false)[0][1];Blockly.Events.setGroup(true);blk.setFieldValue(off,n);Blockly.Events.setGroup(false);setTimeout(()=>{syncX(blk);if(blk.type==='pb_val')syncVal(blk);look()},0)});
   inp.insertFieldAt(inp.fieldRow.indexOf(f)+1,x,n+'_X')}
+ if(UNWRAP[b.type]&&b.getField(WRAPF[b.type])){const f=b.getField(WRAPF[b.type]);const inp=b.inputList.find(i=>i.fieldRow.includes(f));if(inp)inp.insertFieldAt(inp.fieldRow.indexOf(f)+1,new Blockly.FieldImage(XIMG,12,12,UNWRAP[b.type],fx=>{const blk=fx.getSourceBlock();if(blk&&blk.isEditable())setTimeout(()=>unwrap(blk),0)}),'WRAP_X')}
  syncX(b)}
-function syncX(b){const names=XABLE[b.type];if(!names||!b.pbX)return;let ch=false;
+function syncX(b){const names=XABLE[b.type]||[];if(!b.pbX)return;let ch=false;
  for(const n of names){const f=b.getField(n),x=b.getField(n+'_X');if(!f||!x)continue;let off;try{off=f.getOptions(false)[0][1]}catch(e){continue}const on=f.isVisible()&&f.getValue()!==off;if(x.isVisible()!==on){x.setVisible(on);ch=true}}
  if(ch&&b.rendered)b.queueRender()}
-const W0=ws;W0.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_CREATE){for(const id of e.ids||[]){const b=W0.getBlockById(id);if(b)addX(b)}}
+const W0=ws;XW=W0;W0.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_CREATE){for(const id of e.ids||[]){const b=W0.getBlockById(id);if(b)addX(b)}}
  else if(e.type===Blockly.Events.BLOCK_CHANGE){const b=W0.getBlockById(e.blockId);if(b)setTimeout(()=>syncX(b),0)}});
-for(const b of W0.getAllBlocks(false))addX(b);
 function unwrap(b){const inner=b.getInputTargetBlock('E'),after=b.getInputTargetBlock('R'),parentConn=b.outputConnection.targetConnection;const xy=b.getRelativeToSurfaceXY();
  Blockly.Events.setGroup(true);busy=true;try{if(after)b.getInput('R').connection.disconnect();if(inner)b.getInput('E').connection.disconnect();if(parentConn)parentConn.disconnect();
   if(inner){if(!(parentConn&&tryConnect(parentConn,inner)))inner.moveTo(xy);if(after){const tail=seq(inner).pop();if(!tryConnect(tail.getInput('R').connection,after))after.moveBy(20,60)}}
@@ -706,6 +708,7 @@ function unwrap(b){const inner=b.getInputTargetBlock('E'),after=b.getInputTarget
 const UNWRAP={pb_pos:'Remove the position, keep what is inside',pb_q:'Remove some / all / no, keep what is inside',pb_group:'Remove the group, keep what is inside',pb_of:'Remove "of", keep what is inside'};
 Blockly.ContextMenuRegistry.registry.register({id:'pb_unwrap',scopeType:Blockly.ContextMenuRegistry.ScopeType.BLOCK,weight:-2,
  displayText:sc=>UNWRAP[sc.block.type]||'Remove',preconditionFn:sc=>sc.block&&UNWRAP[sc.block.type]&&!sc.block.isInFlyout&&sc.block.workspace===W0?'enabled':'hidden',callback:sc=>unwrap(sc.block)});
+for(const b of W0.getAllBlocks(false))addX(b);
 Blockly.ContextMenuRegistry.registry.register({id:'pb_make_group',scopeType:Blockly.ContextMenuRegistry.ScopeType.BLOCK,weight:-1,
  displayText:'Make a group',preconditionFn:sc=>sc.block&&sc.block.type&&sc.block.type.startsWith('pb_')&&!sc.block.isInFlyout?'enabled':'hidden',callback:sc=>wrapInGroup(sc.block)});
 /* ================= phrases: add one after a phrase, join lines, split a phrase onto its own line ================= */
