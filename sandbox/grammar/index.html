@@ -213,8 +213,26 @@ const VARIANTS={Dropdown:['Native select','React list'],Textbox:['Date textbox']
 /* an element type may declare its entry as a value type (batch 37): Date textbox takes us-date */
 const ENTRY={'Date textbox':'us-date'};
 /* value-type facts the grammar reads: the family a variant maps to, and which types have an order (batch 33: colour has none, so greater than is not offered) */
-const FAMILY={hex:'color',rgb:'color',named:'color',colour:'color',color:'color','on-off':'bool',boolean:'bool',bool:'bool','us-date':'date','iso-date':'date',date:'date',number:'number',integer:'number',count:'number',key:'key',text:'text',content:'text',value:null,original:null};
-const NO_ORDER=new Set(['color','bool','key']);const VARIANT_OF=new Set(Object.values(VARIANTS).flat());
+/* ONE value-type catalogue (batch 32: one catalogue everywhere). Every drop-down, menu and toolbox row that names a value type is built from this list, so they cannot drift apart.
+   [word, parent, group, written]: group 'type' = a value type (a variant sits under its parent, batch 33; every variant is a type word too, batch 36: {{c}} hex);
+   'member' = a member every type has (original, content, value: batch 37; text is both a type and a member) or a part of an element (label, name, attribute: lexicon 4);
+   'tag' = raw / mask and their reverses (batch 16). written = the form a literal of that type is written in: its own form when the written shape alone shows the type
+   (quotes, a bare number, true / false, a date, a colour, /a pattern/), otherwise a plainer form followed by the type word ("order" key, 5 seconds, {{row}} element). */
+const VCAT=[['text',null,'type','text'],['key','text','type','text'],['regex',null,'type','regex'],['number',null,'type','number'],['integer',null,'type','number'],['float',null,'type','number'],['count',null,'type','number'],['times',null,'type','number'],
+ ['boolean',null,'type','boolean'],['on-off','boolean','type','on-off'],['date',null,'type','date'],['us-date','date','type','us-date'],['eu-date','date','type','eu-date'],['iso-date','date','type','iso-date'],
+ ['color',null,'type','color'],['hex','color','type','hex'],['rgb','color','type','rgb'],['named','color','type','named'],['duration',null,'type','number'],['seconds','duration','type','number'],['minutes','duration','type','number'],
+ ['element',null,'type','ref'],['query',null,'type','ref'],['original',null,'member',null],['content',null,'member',null],['value',null,'member',null],['label',null,'member',null],['name',null,'member',null],['attribute',null,'member',null],
+ ['raw',null,'tag',null],['resolve',null,'tag',null],['mask',null,'tag',null],['unmask',null,'tag',null]];
+const VPAR=Object.fromEntries(VCAT.map(x=>[x[0],x[1]])),VWRITTEN=Object.fromEntries(VCAT.map(x=>[x[0],x[3]])),vroot=w=>{while(VPAR[w])w=VPAR[w];return w};
+const VDEF={text:'Save',regex:'^A',number:'5',boolean:'true','on-off':'on',date:'2026-12-10','us-date':'12/10/2026','eu-date':'10/12/2026','iso-date':'2026-12-10',color:'#ff0000',hex:'#ff0000',rgb:'rgb(255, 0, 0)',named:'navy',ref:'order',sealed:'x',expr:'{{n}} + 1',key:'order',integer:'5',float:'2.5',count:'3',times:'3',duration:'5',seconds:'5',minutes:'2',element:'row',query:'redRow'};
+const VKIDS=w=>VCAT.filter(x=>x[1]===w).map(x=>x[0]);
+/* the forms a value block can hold: the literal forms (their shape shows the type, so nothing is printed), then a reference, a sealed slot and an expression */
+const LITERAL=VCAT.filter(x=>x[3]===x[0]).map(x=>x[0]);
+/* every type word, as a drop-down list with variants under their parent */
+const VWORDS=VCAT.map(([w,par])=>[(par?'└ ':'')+w,w]);
+/* which types have no order (batch 33: greater than and less than are not offered); a variant follows its parent */
+const NO_ORDER=new Set(['color','boolean','key']),hasNoOrder=w=>!!w&&(NO_ORDER.has(w)||NO_ORDER.has(vroot(w)));
+const VARIANT_OF=new Set(Object.values(VARIANTS).flat());
 /* filter form, claim one, claim many, negated claim one, negated claim many */
 const V=(f,c,b)=>[f,c,b,'does not '+b,'do not '+b],P=(w)=>[w,'is '+w,'are '+w,'is not '+w,'are not '+w];
 const CPL={containing:V('containing','contains','contain'),equals:V('equaling','equals','equal'),'starting with':V('starting with','starts with','start with'),'ending with':V('ending with','ends with','end with'),matching:V('matching','matches','match'),
@@ -282,7 +300,7 @@ Blockly.FieldDropdown.ARROW_CHAR='';
 /* ================= kinds and the join table: the typing discipline (plan sections 2 and 3) ================= */
 const KIND={pb_head:'thing',pb_val:'value',pb_count:'count',pb_state:'state',pb_cpl:'cpl',pb_pick:'pick',pb_within:'within',pb_vt:'vtype',pb_pos:'pos',pb_q:'q',pb_of:'of',pb_group:'grp'};
 const kind=b=>KIND[b.type];
-const UNIT_START=['thing','value','count','pos','q','of','grp'];const WRAPK=new Set(['pos','q','of','grp']);
+const UNIT_START=['thing','value','count','pos','q','of','grp'];const NAMEFORM=new Set(['text','regex','ref','sealed','expr']);const WRAPK=new Set(['pos','q','of','grp']);
 /* what may sit right after a piece of each kind */
 const RIGHT={
  thing:['state','cpl','pick','vtype','within',...UNIT_START],/* within only after a counted thing: legal() checks */
@@ -292,7 +310,9 @@ const RIGHT={
  cpl:['cpl','state'],/* held 2026-12-10 14:03 (Claude's view, Dan asked): a type or value after a relation has nothing to attach to; it belongs inside the relation's object */
  pick:['state','cpl','vtype'],within:['state','cpl'],
  vtype:['cpl','state','vtype'],/* conversions chain: {{x}} date text */
- pos:['state','cpl','vtype',...UNIT_START],q:['state','cpl','vtype',...UNIT_START],of:['state','cpl',...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
+ /* a position, a quantifier and count of / matches of wrap everything after them (batch 19: no partial wrap, nothing clipped on beside an ordinal), so a filter or type word never follows one: it goes inside.
+    Only a list neighbour follows. To say something about the wrapper's result, put the wrapper in a group: (the count of the Rows) text; (the 2nd Row) containing "A" */
+ pos:[...UNIT_START],q:[...UNIT_START],of:[...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
 /* what may come first inside a slot */
 const FIRST={query:['thing','value','count','state','pos','q','of','grp'],object:['thing','value','count','state','pos','q','of','grp'],wrap:['thing','value','count','state','grp'],of:['thing','value','count','state','pos','q'],group:['thing','value','count','state','cpl','pos','q','of','grp'],claim:['cpl','state'],value:['value','thing','pos','of','grp']};/* enter / select: the value slot takes a value, or an element read as a value (batch 37) */
 const ACTIONS=new Set(['act_one','act_into','act_from','act_drag','act_save']);
@@ -314,6 +334,8 @@ function legal(p,name,c){const k=kind(c);if(!k)return false;
  if(name==='R'&&WRAPK.has(kind(p))&&p.getInput('E')&&!p.getInputTargetBlock('E')&&UNIT_START.includes(k))return false;
  /* within N goes right after a counted thing only (3 Rows within 1) */
  if(k==='within'){if(name!=='R'||kind(p)!=='thing')return false;let x=p,found=false;for(let i=0;i<40;i++){if(kind(x)==='count'){found=true;break}const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t||!t.getParentInput()||t.getParentInput().name!=='R')break;x=t.getSourceBlock();if(!['count','state','value','thing'].includes(kind(x)))break}return found}
+ /* the name right before a type is text, a pattern, or a reference that fills in later; a bare number there is a count, and a bare date, colour or true / false is not a name */
+ if(name==='R'&&kind(p)==='value'&&k==='thing'&&!NAMEFORM.has(p.getFieldValue('VT')))return false;
  if(name==='R'){if(!RIGHT[kind(p)])return false;if(k==='pick'){if(!['thing'].includes(kind(p)))return false;/* #2 cannot sit inside a 2nd wrapper (batch 19: never two picks stacked) */for(let x=p,i=0;x&&i<60;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)break;const par=t.getSourceBlock(),pin=t.getParentInput();if(par.type==='pb_pos'&&pin&&pin.name==='E')return false;if(!pin||pin.name!=='R')break;x=par}}return RIGHT[kind(p)].includes(k)}
  const sk=slotKind(p,name);
  /* batch 31: some, all, no are the only quantifiers inside any phrase (filters, checks, actions); every/any only open a for context */
@@ -341,8 +363,8 @@ const plus=side=>new Blockly.FieldImage(PLUS,14,14,'+',f=>openPlus(f.getSourceBl
 /* a variant in a drop-down list sits under its parent with └; on the block it reads as its plain name */
 {const F=Blockly.FieldDropdown.prototype,gt=F.getText_;F.getText_=function(){const t=gt.call(this);return typeof t==='string'?t.replace(/^└ /,''):t}}
 /* a value's type label is faint when the text does not print it (a bare number, a colour, a date); it is solid when the word is part of the text (5 seconds, "order" key) */
-const PRINTED_VT=new Set(['seconds','times','key','element','query','float']);
-const OFF='▾';{const F=Blockly.FieldDropdown.prototype,rt=F.render_;F.render_=function(){rt.call(this);try{const t=this.textElement_;if(t)t.classList.toggle('pb-ghost',this.getText()===OFF||(this.name==='VT'&&!PRINTED_VT.has(this.getValue())))}catch(e){}}}
+/* a value block never prints a type word: its written form shows what it is, and a type word is always a block of its own after it; so its form label is always faint */
+const OFF='▾';{const F=Blockly.FieldDropdown.prototype,rt=F.render_;F.render_=function(){rt.call(this);try{const t=this.textElement_;if(t)t.classList.toggle('pb-ghost',this.getText()===OFF||this.name==='VT')}catch(e){}}}
 /* the joining word between filters on one thing, or between claims: one per level, shown on the last one (a mix needs a group) */
 const FJ=()=>new Blockly.FieldDropdown([['and','and'],['or','or']],v=>{setTimeout(()=>look(),0);return v});
 const NEG=()=>new Blockly.FieldDropdown([[OFF,'no'],['not','yes']]);
@@ -352,9 +374,9 @@ function piece(name,colour,tip,build,opts){Blockly.Blocks[name]={init(){this.set
  build.call(this);this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 const headOpts=function(){const out=[];for(const [s,p] of TYPES){out.push([s,s]);if(p!==s)out.push([p,s+'|pl'])}out.push(['it','it']);out.push(['them','them']);return out};
 piece('pb_head',C.head,'A thing: an element type. The plural means the whole set. "it" points back.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(headOpts),'HEAD')},{join:true});
-/* batch 33 to 37: value types, with their variants nested; boolean is one word; quotes only for text and key; a colour shows its swatch */
-const VT=[[OFF,'text'],['└ key','key'],['number','number'],['boolean','bool'],['└ on-off','on-off'],['date','date'],['└ us-date','us-date'],['└ iso-date','iso-date'],['colour','color'],['└ hex','hex'],['└ rgb','rgb'],['└ named','named'],['element','element'],['query','query'],['float','float'],['expression','expr'],['sealed slot','sealed'],['regex','regex'],['reference','ref'],['seconds','seconds'],['times','times']];
-const COLOURT=new Set(['color','hex','rgb','named']),QUOTED=new Set(['text','key']);
+/* batch 33 to 37: the written forms of a value, variants nested; quotes only for text; a colour shows its swatch */
+const VT=[...VCAT.filter(x=>LITERAL.includes(x[0])).map(([w,par])=>[w==='text'?OFF:(par?'└ ':'')+w,w]),['reference','ref'],['sealed slot','sealed'],['expression','expr']];
+const COLOURT=new Set(['color',...VKIDS('color')]),QUOTED=new Set(['text']);
 const TOLW=[[OFF,'none'],['exactly','exactly'],['about','about'],['within …','within']],WITHW=[[OFF,'no'],['within','within']];
 const swatch=c=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect x="1" y="1" width="14" height="14" rx="4" fill="${String(c||'').replace(/["<>&]/g,'')}" stroke="rgba(0,0,0,.35)"/></svg>`);
 const colourPick=document.createElement('input');colourPick.type='color';colourPick.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(colourPick);
@@ -379,14 +401,14 @@ const stateOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();co
 piece('pb_state',C.state,'A state. In front it filters (checked Box); after the thing it reads "that is checked"; as the claim, "is checked". · switches not.',function(){
  this.getInput('L').appendField(FJ(),'FJ').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown(stateOpts),'S')});
 const cplOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'filter',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
- const st=b&&claimHost(b)?subjType(claimSubject(b)):null;return Object.entries(CPL).filter(([k])=>k===(b&&b.getFieldValue('OP'))||!(NO_ORDER.has(st)&&['greater than','less than'].includes(k))).map(([k,f])=>[r==='claim'?(ng?(pl?f[4]:f[3]):(pl?f[2]:f[1])):(ng?'not '+f[0]:f[0]),k])};
+ const st=b&&claimHost(b)?subjType(claimSubject(b)):null;return Object.entries(CPL).filter(([k])=>k===(b&&b.getFieldValue('OP'))||!(hasNoOrder(st)&&['greater than','less than'].includes(k))).map(([k,f])=>[r==='claim'?(ng?(pl?f[4]:f[3]):(pl?f[2]:f[1])):(ng?'not '+f[0]:f[0]),k])};
 Blockly.Blocks.pb_cpl={init(){this.setOutput(true,'P');this.setColour(C.cpl);this.setInputsInline(true);
  this.appendDummyInput('L').appendField(plus('left'),'PL').appendField(FJ(),'FJ').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown([[OFF,'no'],['immediately','yes']]),'IM').appendField(new Blockly.FieldDropdown(cplOpts),'OP').appendField(plus('inside'),'PI');
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(new Blockly.FieldDropdown([[OFF,'no'],['ignoring case','yes']]),'CASE').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');
  this.setTooltip('A relation holds its object inside. Inside a set it shows its filter form (containing); as the claim its claim form (contains). Two filters on one thing print "and".')}};
 piece('pb_within',C.val,'A margin on a count, after the counted thing: 3 Rows within 1 matches 2 to 4 (a count is a comparison of a number, so it takes a margin like any number).',function(){this.getInput('L').appendField('within').appendField(new Blockly.FieldNumber(1,0),'N')});
 piece('pb_pick',C.wrap,'#2 after a thing: picks first; what follows filters that one pick.',function(){this.getInput('L').appendField('#').appendField(new Blockly.FieldNumber(2,1),'N')});
-piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['number','number'],['integer','integer'],['boolean','boolean'],['date','date'],['colour','colour'],['└ hex','hex'],['└ named','named'],['key','key'],['count','count'],['float','float'],['duration','duration'],['regex','regex'],['times','times'],['name','name'],['attribute','attribute'],['label','label'],['text','text'],['content','content'],['value','value'],['original','original'],['raw','raw'],['resolve','resolve'],['mask','mask'],['unmask','unmask']]),'T')});
+piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(VWORDS),'T')});
 const ORD=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join){d.appendField(JOIN(),'J');this.getField('J').setVisible(false)}head.call(this,d);d.appendField(plus('inside'),'PI');
@@ -400,16 +422,20 @@ wrapper('pb_q',C.wrap,'some, all, no: the only quantifiers inside a phrase, in f
  d.appendField(new Blockly.FieldDropdown([['some','some'],['all','all'],['no','no']]),'Q')},{join:true});
 wrapper('pb_group',C.wrap,'A group: made with right-click › make a group on any piece. Holds a list or filters with their own and/or; the text shows parentheses only where it needs them.',function(d){d.appendField(new Blockly.FieldDropdown([['(','paren'],['any of','any'],['all of','all']]),'OPEN')});
 wrapper('pb_of',C.vt,'A value type before its thing with "of": wraps what follows. "matches of /…/ in …" takes the pattern too.',function(d){
- d.appendField(new Blockly.FieldDropdown([['count','count'],['number','number'],['integer','integer'],['text','text'],['content','content'],['value','value'],['label','label'],['colour','colour'],['date','date'],['matches','matches']]),'T').appendField('of','OF').appendField(new Blockly.FieldTextInput('\\d+'),'PAT').appendField('in','IN')},{join:true});
+ d.appendField(new Blockly.FieldDropdown([...VWORDS,['matches','matches']]),'T').appendField('of','OF').appendField(new Blockly.FieldTextInput('\\d+'),'PAT').appendField('in','IN')},{join:true});
 
 /* ================= statements ================= */
 const qplus=()=>plus('query');
+/* a plural subject in a claim means all of them (batch 31), in every block that takes a claim: a check, an if, repeat until / while, one more clause.
+   Front states and a name may come before the type; a count, a quantifier or a position in front says how many itself. */
+const barePlural=list=>{let i=0;while(i<list.length&&(kind(list[i])==='state'||(kind(list[i])==='value'&&list[i+1]&&kind(list[i+1])==='thing')))i++;const h=list[i];return !!(h&&h.type==='pb_head'&&isPl(h)&&!['it','them'].includes(headName(h)))};
+const allThe=(list,txt)=>barePlural(list)?String(txt).replace(/^the /,'all the '):txt;
 const QAOPT=()=>new Blockly.FieldDropdown([['all','all'],['some','some'],['no','no']],function(v){if(v==='all')return v;const blk=this.getSourceBlock();setTimeout(()=>{const q=blk.getInputTargetBlock('Q');if(!q)return;busy=true;try{q.unplug(false);const w=mk(J('pb_q',{Q:v}));blk.getInput('Q').connection.connect(w.outputConnection);w.getInput('E').connection.connect(q.outputConnection)}finally{busy=false}blk.setFieldValue('all','QA');look()});return 'all'});
 function claimInputs(b,verb){b.appendValueInput('Q').setCheck(['P','PH']).appendField(verb,'VERB').appendField(QAOPT(),'QA').appendField(qplus(),'PQ');b.getField('QA').setVisible(false);b.appendValueInput('C').setCheck('P')}
 /* more conditions on one line: ", and the Text is not displayed" (Dan, 21:53: chaining like the consumer features) */
 const addClauses=b=>b.appendValueInput('C2').setCheck('CL').appendField(plus('clause'),'PC2');
 Blockly.Blocks.cl_and={init(){this.setOutput(true,'CL');this.setColour(C.act);this.setInputsInline(true);
- this.appendValueInput('Q').setCheck(['P','PH']).appendField(new Blockly.FieldDropdown([['and','and'],['or','or']]),'J').appendField(qplus(),'PQ');this.appendValueInput('C').setCheck('P');this.appendValueInput('C2').setCheck('CL').appendField(plus('clause'),'PC2');
+ this.appendValueInput('Q').setCheck(['P','PH']).appendField(new Blockly.FieldDropdown([['and','and'],['or','or']]),'J').appendField(QAOPT(),'QA').appendField(qplus(),'PQ');this.getField('QA').setVisible(false);this.appendValueInput('C').setCheck('P');this.appendValueInput('C2').setCheck('CL').appendField(plus('clause'),'PC2');
  this.setTooltip('One more condition with its own subject and claim, after a comma. "and" before the last one means all of them; "or" means any.')}};
 const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousStatement(true,'S');b.setNextStatement(true,'S');
  /* a phrase: the same block joined to the end of another phrase on the same line (Dan, 21:42) */
@@ -450,7 +476,7 @@ Blockly.Blocks.ctx_for={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCh
  nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('every and any only open a for context. The nested steps run once per member, in order, each handed down as "it" or its name. for every fails on none by default; for any does nothing on none.')}};
 Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M0').appendField('repeat').appendField(new Blockly.FieldDropdown([[OFF,'times'],['until','until'],['while','while']],v=>{setTimeout(()=>look());return v}),'MODE').appendField(new Blockly.FieldTextInput('3'),'N');this.getField('N').setVisible(false);this.appendValueInput('NV').setCheck('P');this.appendDummyInput('M').appendField('times','TL');
- this.appendValueInput('Q').setCheck(['P','PH']).appendField(qplus(),'PQ');this.appendValueInput('C').setCheck('P');addClauses(this);
+ this.appendValueInput('Q').setCheck(['P','PH']).appendField(QAOPT(),'QA').appendField(qplus(),'PQ');this.getField('QA').setVisible(false);this.appendValueInput('C').setCheck('P');addClauses(this);
  this.appendDummyInput('LIM').appendField('or','O1').appendField(new Blockly.FieldTextInput(''),'L1').appendField('or','O2').appendField(new Blockly.FieldTextInput(''),'L2');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('repeat N times, or until/while a claim. Limits are ordinary conditions in the same or-list: "3 minutes" = that long since the step began, "5 tries" = that many passes. Clear a box for no limit.')}};
 Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
@@ -463,7 +489,8 @@ function addActor(b){const first=b.inputList[0];const i=first.fieldRow.findIndex
  const vl=b.getField('VL');if(vl)b.pbVerb=vl.getValue();
  for(const n of ['V','SV','VERB']){const f=b.getField(n);if(!f||!f.getOptions)continue;const base=f.getOptions(false).map(o=>o[1]);f.menuGenerator_=function(){const blk=this.getSourceBlock&&this.getSourceBlock();const a=blk?actorOf(blk):'';const neg=blk&&blk.getField('DONT')&&blk.getFieldValue('DONT')==='yes';return base.map(v=>[a&&!neg?(VS[v]||v):v,v])}}}
 function shapeActor(b){if(!b.getField||!b.getField('ACTOR'))return;const a=actorOf(b);for(const n of ['V','SV','VERB']){const f=b.getField(n);if(f&&f.getOptions){const v=f.getValue();try{f.getOptions(false);f.doValueUpdate_(v);f.forceRerender()}catch(e){}}}const dn=b.getField('DONT');if(dn){const v=dn.getValue();try{dn.getOptions(false);dn.doValueUpdate_(v);dn.forceRerender()}catch(e){}}const neg=dn&&dn.getValue()==='yes';const vl=b.getField('VL');if(vl&&b.pbVerb){const want=a&&!neg?VS[b.pbVerb]:b.pbVerb;if(vl.getValue()!==want)vl.setValue(want)}}
-const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);if(name!=='act_where')addActor(this);if(['act_one','act_into','act_from','act_drag'].includes(name))nameField(this);addEnd(this);this.setTooltip(tip)}}};
+const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);if(name!=='act_where')addActor(this);/* as names what a line hands down (batch 31): every step that can end in a colon takes it the same way; save has its own key, and where is a definition */
+ if(!['act_save','act_where'].includes(name))nameField(this);addEnd(this);this.setTooltip(tip)}}};
 const TRY=()=>new Blockly.FieldDropdown([[OFF,'no'],['try','try']]);
 ACT('act_one','One thing: click, double click, right click, hover over, check, uncheck, clear, focus. "N times" repeats only this action. try: swallow an error.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['click','click'],['double click','double click'],['right click','right click'],['hover over','hover over'],['check','check'],['uncheck','uncheck'],['clear','clear'],['focus','focus']]),'V').appendField(qplus(),'PQ');this.appendDummyInput().appendField(new Blockly.FieldTextInput(''),'TIMES').appendField('times','TL')});
 ACT('act_into','A value into a thing: enter, append. An empty slot means the Active Element (the verb\'s own default).',function(){this.appendValueInput('TV').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['enter','enter'],['append','append']]),'V').appendField(new Blockly.FieldTextInput(''),'T');this.getField('T').setVisible(false);this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
@@ -482,7 +509,7 @@ const L=(t,p)=>({kind:'label',text:t,'web-class':'tlabel'+(p?' p':'')});
 const J=(type,fields,inputs,extra)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{}),...(extra||{})});
 const attachR=(a,b)=>a.inputs&&a.inputs.R?{...a,inputs:{...a.inputs,R:{block:attachR(a.inputs.R.block,b)}}}:{...a,inputs:{...(a.inputs||{}),R:{block:b}}};
 const row=(...ps)=>ps.filter(Boolean).reduce((acc,p)=>acc?attachR(acc,p):p,null);
-const H=(h,pl)=>J('pb_head',{HEAD:pl?h+'|pl':h}),Va=(v,vt)=>J('pb_val',{V:v,VT:vt||'text'}),St=(s,neg)=>J('pb_state',{S:s,NEG:neg?'yes':'no'}),Cn=(n,w)=>J('pb_count',{N:n,CW:w||'exactly'}),Pk=n=>J('pb_pick',{N:n}),Vt=t=>J('pb_vt',{T:t});
+const H=(h,pl)=>J('pb_head',{HEAD:pl?h+'|pl':h}),Va=(v,vt)=>{vt=vt==='bool'?'boolean':vt||'text';const f=VWRITTEN[vt];return f&&f!==vt?attachR(J('pb_val',{V:v,VT:f}),J('pb_vt',{T:vt})):J('pb_val',{V:v,VT:vt})},St=(s,neg)=>J('pb_state',{S:s,NEG:neg?'yes':'no'}),Cn=(n,w)=>J('pb_count',{N:n,CW:w||'exactly'}),Pk=n=>J('pb_pick',{N:n}),Vt=t=>J('pb_vt',{T:t});
 const Cp=(w,obj,neg)=>J('pb_cpl',{OP:w,NEG:neg?'yes':'no'},obj?{E:{block:obj}}:null);
 const Pos=(inner,n,o)=>J('pb_pos',{N:n,MODE:(o&&o.every)?'every':'one',END:(o&&o.end)||'start',TO:(o&&o.to)?'to':'none',N2:(o&&o.to)||3,END2:(o&&o.end2)||'start'},inner?{E:{block:inner}}:null);
 const Q=(q,inner)=>J('pb_q',{Q:q},inner?{E:{block:inner}}:null),Grp=inner=>J('pb_group',null,inner?{E:{block:inner}}:null),Of=(t,inner,pat)=>J('pb_of',{T:t,PAT:pat||'\\d+'},inner?{E:{block:inner}}:null);
@@ -511,10 +538,10 @@ const TAGS={'Clickables':['Button','Close Button','Dismiss Button','Link','Check
  'Containers':['Row','Cell','Table','Panel','Dialog','Section','Box','Card','Form','Data Table','Data Row','Data Cell','Data Entry','List','Map','Item'],'Messages and text':['Alert','Toast','Banner','Status','Spinner','Text','Label','Heading','Paragraph','Price','Data Value','Data Header']};
 const toolbox={kind:'categoryToolbox',contents:[
  /* batch 32: the toolbox uses the same groups as the menus (batch 33's menu tree), one catalogue everywhere; the step rows stay as they were (parked) */
- {kind:'category',name:'References',colour:C.val,contents:[L('it / them point back; a reference is dashed: a wildcard, checked when it resolves.'),blk(H('it')),blk(Va('order','ref')),blk(Va('order.requery','ref')),blk(Va('row','element')),blk(Va('redRow','query'))]},
+ {kind:'category',name:'References',colour:C.val,contents:[L('it / them point back; a reference is dashed: a wildcard, checked when it resolves.'),blk(H('it')),blk(Va('order','ref')),blk(Va('order.requery','ref')),blk(Va('x','sealed')),blk(Va('{{n}} + 1','expr')),blk(Va('row','element')),blk(Va('redRow','query'))]},
  ...Object.keys(TAGS).map(t=>({kind:'category',name:t,colour:C.head,contents:[L('Element types are capitalised; pick the plural for the whole set.'),...TAGS[t].filter(n=>TYPES.some(x=>x[0]===n)).flatMap(n=>[blk(H(n)),...(VARIANTS[n]||[]).map(v=>blk(H(v)))])]})),
  {kind:'category',name:'Other elements',colour:C.head,contents:[L('Element types with no tag.'),...TYPES.map(t=>t[0]).filter(n=>!Object.values(TAGS).flat().includes(n)&&!Object.values(VARIANTS).flat().includes(n)).map(n=>blk(H(n)))]},
- {kind:'category',name:'Value types',colour:C.val,contents:[L('Value types are lowercase. Quotes mean text; a bare number is a number.'),blk(Va('Save')),blk(Va('5','number')),blk(Va('true','bool')),blk(Va('on','on-off')),blk(Va('#1e3a8a','color')),blk(Va('navy','named')),blk(Va('12/10/2026','us-date')),blk(Va('order','key')),L('How close: exactly, about, within N.'),blk(J('pb_val',{V:'10',VT:'number',TOL:'about'})),blk(J('pb_val',{V:'5',VT:'number',TOL:'within',WN:0.1})),L('A type word after a value or thing converts it; text, content, value and original are members.'),blk(Vt('number')),blk(Vt('boolean')),blk(Vt('date')),blk(Vt('colour')),blk(Vt('text')),blk(Vt('content')),blk(Vt('value')),blk(Vt('original')),blk(Vt('count')),blk(Vt('raw')),blk(Vt('mask'))]},
+ {kind:'category',name:'Value types',colour:C.val,contents:[L('A value is written in a form that shows its type: quotes mean text, a bare number is a number. Any other type is a type word after it.'),...LITERAL.filter(t=>!VPAR[t]).map(t=>blk(Va(VDEF[t],t))),blk(Va('order','key')),blk(Va('5','seconds')),L('How close: exactly, about, within N.'),blk(J('pb_val',{V:'10',VT:'number',TOL:'about'})),blk(J('pb_val',{V:'5',VT:'number',TOL:'within',WN:0.1})),L('A type word (lowercase) after a value or thing reads it as that type; variants are in the drop-down, under their parent.'),...VCAT.filter(x=>!x[1]).map(x=>blk(Vt(x[0])))]},
  {kind:'category',name:'Counts',colour:C.val,contents:[L('A count before a thing, taken after its filters.'),blk(Cn(3)),blk(Cn(2,'at least')),blk(Cn(2,'at most')),blk(Cn(1,'more than')),blk(Cn(4,'fewer than')),blk(Cn(3,'about')),L('A margin goes after the counted thing: 3 Rows within 1.'),blk(J('pb_within',{N:1}))]},
  {kind:'category',name:'States',colour:C.state,contents:[L('Front: checked Box. After: that is checked. Claim: is checked.'),...STATES.map(x=>blk(St(x)))]},
  {kind:'category',name:'Relations',colour:C.cpl,contents:[L('A relation holds its object inside it; its text changes with its spot.'),...Object.keys(CPL).map(w=>blk(Cp(w)))]},
@@ -581,7 +608,7 @@ function subjectPlural(list){const f=list[0];if(!f)return false;if(f.type==='pb_
 /* lists: units side by side at one level; only the last item shows its and/or */
 function units(list){const out=[];let cur=null;
  for(const b of list){const k=kind(b);const starts=UNIT_START.includes(k)||(k==='state'&&ROLE.get(b)==='front');
-  if(starts&&(!cur||cur.done)){cur={blocks:[b],done:k!=='value'&&k!=='count'&&!(k==='state')};out.push(cur);if(k==='value'){const nx=b.getInputTargetBlock('R');cur.done=!(nx&&['thing','count','state'].includes(kind(nx))||nx&&kind(nx)==='vtype')}continue}
+  if(starts&&(!cur||cur.done)){cur={blocks:[b],done:k!=='value'&&k!=='count'&&!(k==='state')};out.push(cur);if(k==='value'){const nx=b.getInputTargetBlock('R');cur.done=!(nx&&(kind(nx)==='thing'||kind(nx)==='vtype'))}continue}
   if(cur&&!cur.done&&['thing','count','state','value','vtype'].includes(k)){cur.blocks.push(b);if(k==='thing'||k==='vtype')cur.done=true;continue}
   if(cur&&k==='pick'){cur.blocks.push(b);continue}
   if(k==='within'&&out.length&&!out[out.length-1].filter){out[out.length-1].blocks.push(b);continue}
@@ -591,17 +618,17 @@ function units(list){const out=[];let cur=null;
    N times on an action, a name (as …), a nested else:, and the limits of a repeat */
 const OPT_AS={k:'as',label:'as … (a name)',input:'ASI',main:'AS',def:'name'},OPT_ELSE={k:'else',label:'else: (steps when false)',input:'ELSE'},OPT_ELSEIF={k:'elseif',label:'else if …: (another condition)',input:'ELSE',add:true};
 const OPT_ACTOR={k:'actor',label:'an actor (User Alice …)',fields:['ACTOR'],main:'ACTOR',def:'User Alice'};
-const OPTS={act_save:[OPT_ACTOR],act_key:[OPT_ACTOR],act_wait:[OPT_ACTOR],act_plain:[OPT_ACTOR],act_run:[OPT_ACTOR],ctx_if:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_ifable:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_for:[OPT_AS],ctx_in:[OPT_AS],st_wrap:[OPT_AS],
+const OPTS={act_save:[OPT_ACTOR],act_key:[OPT_AS,OPT_ACTOR],act_wait:[OPT_AS,OPT_ACTOR],act_plain:[OPT_AS,OPT_ACTOR],act_run:[OPT_AS,OPT_ACTOR],ctx_if:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_ifable:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_for:[OPT_AS],ctx_in:[OPT_AS],st_wrap:[OPT_AS],
  st_check:[{k:'l1',label:'or a time limit',fields:['O1','L1'],main:'L1',def:'20 seconds'},{k:'l2',label:'or a try limit',fields:['O2','L2'],main:'L2',def:'5 tries'},OPT_AS,OPT_ACTOR],
  act_one:[{k:'times',label:'N times',fields:['TIMES','TL'],main:'TIMES',def:'3'},OPT_AS,OPT_ACTOR],act_into:[OPT_AS,OPT_ACTOR],act_from:[OPT_AS,OPT_ACTOR],act_drag:[OPT_AS,OPT_ACTOR],
  ctx_repeat:[{k:'l1',label:'or a time limit',fields:['O1','L1'],main:'L1',def:'3 minutes'},{k:'l2',label:'or a try limit',fields:['O2','L2'],main:'L2',def:'5 tries'},OPT_AS]};
 const optIsOn=(b,o)=>{if(o.main)return String(b.getFieldValue(o.main)||'').trim()!=='';if(o.k==='elseif')return !!b.getInputTargetBlock('ELSE');if(o.input==='ELSE')return !!b.getInputTargetBlock('ELSE')||!!(b.pbOpen&&b.pbOpen.else);return false};
 const optAllowed=(b,o)=>{if(b.type==='ctx_repeat'&&(o.k.startsWith('l')||o.k==='as'))return b.getFieldValue('MODE')!=='times';if(b.type==='st_check'&&o.k.startsWith('l'))return /^wait/.test(b.getFieldValue('VERB'));
  /* batch 31: "as" goes on any line that hands something down, so on a check or an action only when it ends in a colon */
- if(o.k==='as'&&(b.type==='st_check'||ACTIONS.has(b.type)))return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');if(o.input==='ELSE')return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');return true};
+ if(o.k==='as'&&(b.type==='st_check'||b.type.startsWith('act_')))return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');if(o.input==='ELSE')return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');return true};
 function optOn(b,k){const o=(OPTS[b.type]||[]).find(x=>x.k===k);if(!o)return;if(k==='elseif'){busy=true;try{const n=mk(J('ctx_if',{VERB:'else if',END:':'}));b.getInput('ELSE').connection.connect(n.previousConnection)}finally{busy=false}shape(b);look();return}if(o.main)b.setFieldValue(o.def,o.main);else{b.pbOpen=b.pbOpen||{};b.pbOpen[k]=true}shape(b);look()}
 function optOff(b,o){if(o.main)b.setFieldValue('',o.main);else if(o.input==='ELSE'){const t=b.getInputTargetBlock('ELSE');if(t)t.dispose(false);if(b.pbOpen)delete b.pbOpen.else}else{}shape(b);look()}
-function optShape(b){shapeActor(b);if(b.getField&&b.getField('QA')){const q=b.getInputTargetBlock('Q');b.getField('QA').setVisible(!!(q&&q.type==='pb_head'&&isPl(q)))}
+function optShape(b){shapeActor(b);if(b.getField&&b.getField('QA')){const q=b.getInputTargetBlock('Q');const on=!!(q&&kind(q)&&barePlural(seq(q)))&&!(b.type==='ctx_repeat'&&b.getFieldValue('MODE')==='times');if(b.getField('QA').isVisible()!==on){b.getField('QA').setVisible(on);if(b.rendered)b.queueRender()}}
  if(b.getField&&b.getField('ELSEL')){const t=b.getInputTargetBlock('ELSE');const on=optIsOn(b,OPT_ELSE)&&optAllowed(b,OPT_ELSE);b.getField('ELSEL').setVisible(on&&!(t&&t.type==='ctx_if'&&t.getFieldValue('VERB')==='else if'))}
  {const t=b.outputConnection&&b.outputConnection.targetConnection;if(t&&t.getParentInput()&&(t.getParentInput().name==='TRYP'||(t.getParentInput().name==='Q'&&!kind(b)))){if(b.getField('END'))b.getField('END').setVisible(false);if(b.getField('PNP'))b.getField('PNP').setVisible(false)}}
  for(const o of OPTS[b.type]||[]){if(o.add)continue;const on=optIsOn(b,o)&&optAllowed(b,o);
@@ -615,9 +642,10 @@ function optShape(b){shapeActor(b);if(b.getField&&b.getField('QA')){const q=b.ge
 const optMenu=b=>b?(OPTS[b.type]||[]).filter(o=>!optIsOn(b,o)&&optAllowed(b,o)).map(o=>['+ '+o.label,'#'+o.k]):[];
 /* how each block shows its parts: one function for the bench, the toolbox and the examples (Dan, 2026-12-11: the toolbox showed every optional part at once) */
 /* the value type a subject gives: a type word after it, or a typed value; an element on its own gives none (several types allowed) */
-function subjType(list){const last=list[list.length-1];if(!last)return null;if(last.type==='pb_vt')return FAMILY[last.getFieldValue('T')]||null;if(last.type==='pb_val'&&!['text','ref','expr','regex'].includes(last.getFieldValue('VT')))return FAMILY[last.getFieldValue('VT')]||null;return null}
+function subjType(list){const last=list[list.length-1];if(!last)return null;if(last.type==='pb_vt'){const t=last.getFieldValue('T');return VWRITTEN[t]?t:null}if(last.type==='pb_val'&&LITERAL.includes(last.getFieldValue('VT'))&&!['text','regex'].includes(last.getFieldValue('VT')))return last.getFieldValue('VT');return null}
 const claimSubject=c=>{const h=claimHost(c);return h&&h.getInput('Q')?seq(h.getInputTargetBlock('Q')):[]};
-const BUBBLE_DEF={color:'#000000',bool:'true',date:'2026-12-10',number:'0',key:'name',text:''};
+/* the bubble a typed subject brings: a value block in the form that type is written in (a variant brings its parent's) */
+const BUBBLE_DEF={color:'#000000',boolean:'true',date:'2026-12-10',number:'0',text:''},bubbleForm=t=>{const f=t&&VWRITTEN[t];return f&&f!=='ref'?vroot(f):null};
 function bubble(w,vt,v){const n=Blockly.serialization.blocks.append(J('pb_val',{V:v,VT:vt}),w);n.setMovable(false);n.setDeletable(false);n.pbBubble=true;return n}
 function shape(b){
   /* enter into an element that declares its entry: the value slot shows that type's bubble; raw text dropped in takes that type */
@@ -626,7 +654,7 @@ function shape(b){
    else if(ent&&tv&&tv.type==='pb_val'&&tv.getFieldValue('VT')==='text'){tv.setFieldValue(ent,'VT');tv.setMovable(false)}}
   /* a comparison in the claim: once the subject has one value type, the input slot shows that type's bubble */
   if(b.type==='pb_cpl'&&['equals','greater than','less than'].includes(b.getFieldValue('OP'))&&!b.getInputTargetBlock('E')&&!b.isInFlyout&&claimHost(b)){const t=subjType(claimSubject(b));
-   if(t&&BUBBLE_DEF[t]!==undefined){try{busy=true;b.getInput('E').connection.connect(bubble(b.workspace,t,BUBBLE_DEF[t]).outputConnection)}catch(e){}finally{busy=false}}}
+   const bf=bubbleForm(t);if(bf&&BUBBLE_DEF[bf]!==undefined){try{busy=true;b.getInput('E').connection.connect(bubble(b.workspace,bf,BUBBLE_DEF[bf]).outputConnection)}catch(e){}finally{busy=false}}}
   if(b.type==='ctx_ifable'){const t=b.getInputTargetBlock('TRY');if(t&&!b.getInputTargetBlock('TRYP')&&t.makePhrase){try{t.unplug(true);t.makePhrase();b.getInput('TRYP').connection.connect(t.outputConnection)}catch(e){}}if(b.rendered||b.workspace.rendered)b.getInput('TRY').setVisible(!!b.getInputTargetBlock('TRY'))}
   if((b.type==='act_into'||b.type==='act_from')&&b.getField('T')){const t=String(b.getFieldValue('T')||'');if(t&&!b.getInputTargetBlock('TV')){const m=t.match(/^\{\{(.+)\}\}$/);try{const n=Blockly.serialization.blocks.append(m&&['it','them'].includes(m[1])?H(m[1]):J('pb_val',{V:m?m[1]:t,VT:m?'ref':'text'}),b.workspace);b.getInput('TV').connection.connect(n.outputConnection)}catch(e){}b.setFieldValue('','T')}}
   /* list joins: show and/or only on the last item of a list */
@@ -715,13 +743,10 @@ const FLOWDEFS=new Set(ssList('pbFlowDefs')),UNDEF=new Set(ssList('pbUndef'));
 {const pw=profWords();for(const n of pw.inScope)UNDEF.delete(n);ssSet('pbUndef',[...UNDEF]);for(const n of [...pw.inScope,...FLOWDEFS,...UNDEF])if(!TYPES.some(t=>t[0]===n))TYPES.push([n,n+'s'])}
 const tagsOf=n=>{const t=Object.keys(TAGS).filter(k=>TAGS[k].includes(n));return t.length?t:['Other elements']};
 const OFFER={thing:()=>[['it (or them)',H('it'),'References'],...TYPES.filter(([n])=>!VARIANT_OF.has(n)).flatMap(([n])=>tagsOf(n).flatMap(t=>[[n,H(n),t],...(VARIANTS[n]||[]).map(v=>[v,H(v),t,n])]))],
- value:()=>[['a reference {{…}}',Va('name','ref'),'References'],['text',Va('text'),'Value types'],['number',Va('5','number'),'Value types'],['boolean',Va('true','bool'),'Value types'],['on-off',Va('on','on-off'),'Value types','boolean'],
-  ['date',Va('2026-12-10','date'),'Value types'],['us-date',Va('12/10/2026','us-date'),'Value types','date'],['iso-date',Va('2026-12-10','iso-date'),'Value types','date'],
-  ['colour',Va('#ff0000','color'),'Value types'],['hex',Va('#ff0000','hex'),'Value types','colour'],['rgb',Va('rgb(255, 0, 0)','rgb'),'Value types','colour'],['named',Va('navy','named'),'Value types','colour'],
-  ['key',Va('order','key'),'Value types','text'],['element',Va('row','element'),'Value types'],['query',Va('redRow','query'),'Value types']],
+ value:()=>[['a reference {{…}}',Va('name','ref'),'References'],["a sealed slot '{{…}}'",Va('x','sealed'),'References'],['an expression (…)',Va('{{n}} + 1','expr'),'References'],...VCAT.filter(x=>x[2]==='type').map(([w,par])=>[w,Va(VDEF[w],w),'Value types',...(par?[par]:[])])],
  count:()=>[['exactly … (unwritten)',Cn(3)],['at least …',Cn(2,'at least')],['at most …',Cn(2,'at most')],['more than …',Cn(1,'more than')],['fewer than …',Cn(4,'fewer than')],['about …',Cn(3,'about')]],
  state:()=>STATES.map(x=>[x,St(x)]),cpl:()=>Object.keys(CPL).map(x=>[x+' …',Cp(x)]),
- pick:()=>[['#2 (picks, then filters)',Pk(2),'Order']],within:()=>[['within … (a margin on the count)',J('pb_within',{N:1})]],vtype:()=>[['→ number',Vt('number')],['→ integer',Vt('integer')],['→ boolean',Vt('boolean')],['→ date',Vt('date')],['→ colour',Vt('colour')],['→ hex',Vt('hex'),null,'→ colour'],['→ named',Vt('named'),null,'→ colour'],['→ key',Vt('key')],['→ count',Vt('count')],['→ text (member)',Vt('text')],['→ content (member)',Vt('content')],['→ value (member)',Vt('value')],['→ original',Vt('original')],['→ float',Vt('float')],['→ duration',Vt('duration')],['→ regex',Vt('regex')],['→ times',Vt('times')],['→ name',Vt('name')],['→ attribute',Vt('attribute')],['→ label',Vt('label')],['→ raw',Vt('raw')],['→ resolve',Vt('resolve')],['→ mask',Vt('mask')],['→ unmask',Vt('unmask')]],
+ pick:()=>[['#2 (picks, then filters)',Pk(2),'Order']],within:()=>[['within … (a margin on the count)',J('pb_within',{N:1})]],vtype:()=>VCAT.map(([w,par,g])=>['→ '+w+(g==='member'||w==='text'?' (member)':''),Vt(w),null,...(par?['→ '+par+(par==='text'?' (member)':'')]:[])]),
  pos:()=>[['the 2nd …',Pos(null,2),'Order'],['the last …',Pos(null,1,{end:'last'}),'Order'],['every 2nd …',Pos(null,2,{every:true}),'Order']],
  q:()=>[['some …',Q('some')],['all …',Q('all')],['no …',Q('no')]],grp:()=>[['a group ( … )',Grp()]],of:()=>[['count of …',Of('count')],['matches of …',Of('matches')]]};
 const GORDER=['References','Clickables','Text inputs','Pick lists','Containers','Messages and text','Other elements','Value types','Counts','States','Relations','Order','Quantifiers','of','Group'];
@@ -747,7 +772,7 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,g
  if(side==='phrase'){for(const [l,js,g] of PHRASES)if(phraseOk(b,l))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
  if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';
- const noOrder=(()=>{const h=side==='slot:C'?b:(side==='right'&&kind(b)==='cpl'?claimHost(b):null);return h&&h.getInput('Q')?NO_ORDER.has(subjType(seq(h.getInputTargetBlock('Q')))):false})();
+ const noOrder=(()=>{const h=side==='slot:C'?b:(side==='right'&&kind(b)==='cpl'?claimHost(b):null);return h&&h.getInput('Q')?hasNoOrder(subjType(seq(h.getInputTargetBlock('Q')))):false})();
  const claimSide=side==='slot:C'||(side==='right'&&!!claimHost(b));
  const dropOrder=o=>!(noOrder&&/^(greater|less) than/.test(o.label))&&!(o.json&&o.json.type==='pb_state'&&o.json.fields&&o.json.fields.S==='a value'&&!claimSide)&&!(o.json&&o.json.type==='pb_cpl'&&o.json.fields&&o.json.fields.OP==='is'&&!claimSide);
  if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;if(host&&kind(b)==='cpl'&&!['cpl','state'].includes(k))continue;if(k==='within'){const t=probe(OFFER[k]()[0][1]);const ok=legal(b,'R',t);busy=true;t.dispose();busy=false;if(!ok)continue}add(k,json=>insertAfter(b,json))}
@@ -910,8 +935,8 @@ SR.addKeyMapping(Blockly.utils.KeyCodes.ENTER,'pb_enter');
 /* ================= reading: the text the blocks write, and how it runs ================= */
 const ordText=(n,end)=>end==='last'?(n===1?'last':ORD(n)+' from last'):(n===1?'1st':ORD(n));
 function vtext(b){const tol=b.getFieldValue('TOL')||'none';const core=vcore(b);return (tol==='exactly'||tol==='about'?tol+' ':'')+core+(b.getFieldValue('W')==='within'||tol==='within'?' within '+b.getFieldValue('WN'):'')}
-const BARE=new Set(['color','hex','rgb','named','date','us-date','iso-date','on-off']);
-function vcore(b){const v=b.getFieldValue('V'),t=b.getFieldValue('VT');if(String(v)===''&&t!=='text')return '…';if(BARE.has(t))return String(v);if(t==='element'||t==='query')return `{{${v}}} ${t}`;if(t==='sealed')return `'{{${v}}}'`;if(t==='float')return String(v)+' float';if(t==='expr')return /^\(.*\)$/.test(String(v).trim())?String(v).trim():`(${v})`;return t==='bool'?(String(v).trim().toLowerCase()==='false'?'false':'true'):t==='text'?`"${v}"`:t==='regex'?`/${v}/`:t==='ref'?`{{${v}}}`:t==='seconds'?`${v} seconds`:t==='times'?`${v} times`:t==='number'||t==='expr'?v:`"${v}" ${t}`}
+
+function vcore(b){const v=b.getFieldValue('V'),t=b.getFieldValue('VT');if(String(v)===''&&t!=='text')return '…';if(t==='text')return `"${v}"`;if(t==='regex')return `/${v}/`;if(t==='boolean')return String(v).trim().toLowerCase()==='false'?'false':'true';if(t==='ref')return `{{${v}}}`;if(t==='sealed')return `'{{${v}}}'`;if(t==='expr')return /^\(.*\)$/.test(String(v).trim())?String(v).trim():`(${v})`;return String(v)}
 let notes=[];
 const valIn=(b,n)=>{const t=b.getInputTargetBlock(n);return t?words(seq(t),{noArticle:kind(t)==='value'}):'…'};
 const valWords=b=>{const t=b.getInputTargetBlock('TV');if(t)return words(seq(t),{noArticle:kind(t)==='value'});const f=String(b.getFieldValue('T')||'');return f?`"${f}"`:'…'};
@@ -926,7 +951,8 @@ function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){c
   case 'pos':{const n=+b.getFieldValue('N');let p=ordText(n,b.getFieldValue('END'));if(b.getFieldValue('TO')==='to')p+=' to '+ordText(+b.getFieldValue('N2'),b.getFieldValue('END2'));const inner=words(seq(b.getInputTargetBlock('E')),{noArticle:true});
    out.push(b.getFieldValue('MODE')==='every'?`every ${p} ${inner}`:`${opts&&opts.noArticle?'':'the '}${p} ${inner}`);break}
   case 'q':out.push(b.getFieldValue('Q')+' '+words(seq(b.getInputTargetBlock('E')),{noArticle:true}));break;
-  case 'grp':{const gl=seq(b.getInputTargetBlock('E'));const inner=words(gl,{noArticle:true});const alone=units(gl).length<2||!b.getInputTargetBlock('R')&&!(b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput().name==='R');const gk=b.getFieldValue('OPEN');out.push(gk==='any'||gk==='all'?gk+' of '+words(gl,{noArticle:true,listJoin:' '}):(alone?inner:'('+inner+')'));break}
+  case 'grp':{const gl=seq(b.getInputTargetBlock('E'));const inner=words(gl,{noArticle:true});const nxG=b.getInputTargetBlock('R');const wrapsOne=gl.length&&WRAPK.has(kind(gl[0]))&&kind(gl[0])!=='grp'&&nxG&&!UNIT_START.includes(kind(nxG));/* (the 2nd Row) containing "A": the filter is about the pick, so the parentheses stay */
+   const alone=!wrapsOne&&(units(gl).length<2||!nxG&&!(b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput().name==='R'));const gk=b.getFieldValue('OPEN');out.push(gk==='any'||gk==='all'?gk+' of '+words(gl,{noArticle:true,listJoin:' '}):(alone?inner:'('+inner+')'));break}
   case 'of':{const t=b.getFieldValue('T');const inner=words(seq(b.getInputTargetBlock('E')),{});out.push(t==='matches'?`the matches of /${b.getFieldValue('PAT')}/ in ${inner}`:`the ${t} of ${inner}`);break}}}
  return out.join(' ')}
 /* held 2026-12-10 14:03: more claims chain inside the claim slot; each state or relation starts a new claim, read "contains "Dan", and is enabled" */
@@ -963,7 +989,7 @@ function howQuery(list,acc){for(let i=0;i<list.length;i++){const b=list[i];const
  if(k==='value'&&['color','hex','rgb','named'].includes(b.getFieldValue('VT')))acc.add('A colour is stored as red, green, blue and transparency and compared the way people see colour (Delta E); a named colour gives the nearest of the standard web names.');
  if(k==='value'&&['exactly','about'].includes(b.getFieldValue('TOL')))acc.add({exactly:'exactly: tolerance zero.',about:'about: the type\'s looser "about" tolerance (for colour, around 15 Delta E).'}[b.getFieldValue('TOL')]);
  if(k==='value'&&(b.getFieldValue('W')==='within'||b.getFieldValue('TOL')==='within'))acc.add('within N: sets the tolerance yourself, in the type\'s own unit; it overrides the others.');
- if(k==='value'&&b.getFieldValue('VT')==='query')acc.add('A saved query keeps the search, not a found element: it searches fresh each time it is used.');
+ if(k==='vtype'&&b.getFieldValue('T')==='query')acc.add('A saved query keeps the search, not a found element: it searches fresh each time it is used.');
  if(k==='count'&&b.getFieldValue('CW')==='about')acc.add('about 3 Rows: a count is a comparison of a number, so it takes the number type\'s about tolerance.');
  if(k==='thing'&&headName(b)==='Loading')acc.add('Loading defines "wait for" as until it is gone.');
  if(k==='thing'&&headName(b)==='Active Element')acc.add('Active Element: whatever has focus, in a browser or on the desktop.');
@@ -975,7 +1001,7 @@ function topQ(q){const s=seq(q);return s[0]&&s[0].type==='pb_q'?s[0].getFieldVal
 const CTRL=new Set(['ctx_if','ctx_ifable','ctx_else','st_wrap','ctx_for','ctx_repeat','ctx_in']);
 const ENDTXT={'.':'',',':',',';':';','->':' ->',':':':'};
 const nameTxt=b=>{const f=b.getField&&b.getField('AS');const v=f?String(f.getValue()).trim():'';return v?` as "${v}"`:''};
-function clauseText(b,how){let t='';const cs=[];for(let c=b.getInputTargetBlock&&b.getInputTargetBlock('C2');c;c=c.getInputTargetBlock('C2'))cs.push(c);cs.forEach((c,i)=>{const q=c.getInputTargetBlock('Q');let cc=c.getInputTargetBlock('C');if(cc&&cc.isShadow())cc=null;if(q)howQuery(seq(q),how);t+=`, ${i===cs.length-1?c.getFieldValue('J')+' ':''}${q?words(seq(q)):'…'}${cc?' '+claimWords(seq(cc)):''}`});if(t)how.add('Several conditions: full clauses after commas; "and" before the last means all, "or" any.');return t}
+function clauseText(b,how){let t='';const cs=[];for(let c=b.getInputTargetBlock&&b.getInputTargetBlock('C2');c;c=c.getInputTargetBlock('C2'))cs.push(c);cs.forEach((c,i)=>{const q=c.getInputTargetBlock('Q');let cc=c.getInputTargetBlock('C');if(cc&&cc.isShadow())cc=null;if(q)howQuery(seq(q),how);t+=`, ${i===cs.length-1?c.getFieldValue('J')+' ':''}${q?allThe(seq(q),words(seq(q))):'…'}${cc?' '+claimWords(seq(cc)):''}`});if(t)how.add('Several conditions: full clauses after commas; "and" before the last means all, "or" any.');return t}
 /* batch 31: an else: or else if line pairs with the step before it only when that step has an if and handed its condition down through a colon */
 function elseOk(b){const pv=b.getPreviousBlock&&b.getPreviousBlock();if(!pv||!(pv.getNextBlock&&pv.getNextBlock()===b)){const sp=b.getSurroundParent&&b.getSurroundParent();return !!(sp&&sp.getInput('ELSE')&&sp.getInputTargetBlock('ELSE')===b)}
  let hasIf=false;for(let x=pv;x;x=(x.getInput&&x.getInput('NP'))?x.getInputTargetBlock('NP'):null)if(x.type==='ctx_if'||x.type==='ctx_ifable')hasIf=true;
@@ -992,7 +1018,7 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
  const tq=Qb?topQ(Qb):null;if(tq&&QN[tq])how.add(QN[tq]);
  const tr=b.getField&&b.getField('TRY')&&b.getFieldValue('TRY')==='try'?'try ':'';if(tr)how.add('try: an error here is swallowed and the test goes on.');
  /* a plural in a check prints "all" (batch 31) */
- const plDefault=()=>{const f=qs[0];if(f&&f.type==='pb_head'&&isPl(f)&&!tq){qw=qw.replace(/^the /,'all the ');how.add('A plural in a check means all of them: the drop-down shows "all"; switch it to some or no.')}};
+ const plDefault=()=>{if(barePlural(qs)&&!tq){qw=allThe(qs,qw);how.add('A plural in a check means all of them: the drop-down shows "all"; switch it to some or no.')}};
  switch(b.type){
   case 'st_check':{const v=b.getFieldValue('VERB');plDefault();const lim=/^wait/.test(v)?['L1','L2'].map(n=>String(b.getFieldValue(n)||'').trim()).filter(Boolean):[];s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${lim.map(l=>' or '+l).join('')}${nameTxt(b)}`;if(lim.length)how.add('Limits end the wait quietly with true or false and say which one ended it; with none, the default timeout fails.');how.add(v==='ensure'?'ensure stops the test when it fails.':v==='verify'?'verify records the failure and carries on.':v==='wait until'?'wait until checks again and again; with no limit, the default timeout fails.':'wait for X waits until X is there (Loading: until it is gone).');
    how.add(Cb?'The claim (yellow) is what is checked; the same relation reads "containing" in the subject and "contains" here.':shadowClaim?'The claim is still the placeholder "is truthy": true when the subject exists or is set and not empty or zero. Click it to choose another claim.':'Nothing to claim: true when something is found, false when nothing is.');
@@ -1009,7 +1035,7 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
   case 'ctx_always':{const w=b.getFieldValue('W');s=`${w}:`;how.add('Cleanup: after a failure the test walks on without acting and runs only these blocks on its path, out to the root.');if(w!=='always on')how.add(`${w}: judged here, from what has happened so far.`);break}
   case 'ctx_repeat':{const m=b.getFieldValue('MODE');const lim=['L1','L2'].map(n=>String(b.getFieldValue(n)).trim()).filter(Boolean);
    if(m==='times'){const nv=b.getInputTargetBlock('NV');const n=nv?words(seq(nv),{noArticle:true}):'…';s=`repeat ${n} times:`;const ns=nv?seq(nv):[];const last=ns[ns.length-1];const okNum=nv&&((ns.length===1&&nv.type==='pb_val'&&(['ref','expr','sealed'].includes(nv.getFieldValue('VT'))||(nv.getFieldValue('VT')==='number'&&/^\d+$/.test(String(nv.getFieldValue('V')).trim()))))||(last&&last.type==='pb_vt'&&['count','number','integer','times'].includes(last.getFieldValue('T'))));if(nv&&!okNum)notes.push({c:'err',t:`repeat takes only a number: ${n} fails with a clear message (turn a set into a number on purpose: Rows count).`});if(!nv)notes.push({c:'err',t:'repeat needs a number.'});how.add('repeat has no subject to hand down.')}
-   else{s=`repeat ${m} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${lim.map(x=>' or '+x).join('')}${nameTxt(b)}:`;
+   else{plDefault();s=`repeat ${m} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${lim.map(x=>' or '+x).join('')}${nameTxt(b)}:`;
     for(const x of lim){if(/\btimes?\b/.test(x))notes.push({c:'err',t:`"${x}" in a condition: passes are counted with "tries" (times only means doing something that many times).`})}
     how.add(lim.length?'Limits are ordinary conditions in the or-list: minutes since the step began, tries = passes run; the step reports which one ended it.':'No limit: the default timeout applies, and running out fails.');how.add('The nested steps run each pass, then the condition is checked.')}break}
   case 'ctx_for':{const qf=b.getFieldValue('QF');const fw=words(qs,{noArticle:true});s=`for ${/^every /.test(fw)?'':qf+' '}${fw}${nameTxt(b)}:`;how.add(qf==='no'?'for no: hands no member down, so the nested steps never run (batch 28).':QN[qf]);how.add(`The nested steps run once per member, in order; each is handed down as "it"${nameTxt(b)?' and by its name':''}.`);break}
@@ -1019,11 +1045,11 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
   case 'act_from':s=`${tr}select ${valWords(b)} from ${qw}${nameTxt(b)}`;if(!Qb)missing('select');break;
   case 'act_drag':{const Q2=b.getInputTargetBlock('Q2');s=`${tr}drag ${qw} to ${Q2?words(seq(Q2)):'…'}${nameTxt(b)}`;if(!Qb||!Q2)missing('drag');if(Q2&&topQ(Q2))how.add('One thing to each target in turn: it ends in the last.');break}
   case 'act_save':{const sv=b.getFieldValue('SV'),k=b.getFieldValue('K'),a2=b.getFieldValue('AS2');if(sv==='get'){s=`${tr}get ${qw}`;how.add('get: the value goes to the next phrase as "it"; no key is kept.')}else{s=tr+(a2==='query'?`save ${qw} as query "${k}"`:`save ${qw} as "${k}"${a2!=='plain'?' as '+a2:''}`);if(a2==='query')how.add('as query: keeps the search, not what it found; {{'+k+'}} searches fresh each time it is used.');how.add(`{{${k}}} is the same element (or its default value in a value slot); {{${k}.requery}} runs its description again.`)}break}
-  case 'act_key':s=`${tr}press ${b.getFieldValue('K')}${Qb?' in '+qw:''}`;how.add(Qb?'press … in: the key goes to that element.':'A keyboard verb acts on the Active Element.');break;
-  case 'act_run':s=`${tr}${b.getFieldValue('V')} "${b.getFieldValue('N')}"`;how.add('A step of its own, outside the sentence grammar: it runs the named '+(b.getFieldValue('V')==='run flow'?'flow':'scenario')+'.');break;
+  case 'act_key':s=`${tr}press ${b.getFieldValue('K')}${Qb?' in '+qw:''}${nameTxt(b)}`;how.add(Qb?'press … in: the key goes to that element.':'A keyboard verb acts on the Active Element.');break;
+  case 'act_run':s=`${tr}${b.getFieldValue('V')} "${b.getFieldValue('N')}"${nameTxt(b)}`;how.add('A step of its own, outside the sentence grammar: it runs the named '+(b.getFieldValue('V')==='run flow'?'flow':'scenario')+'.');break;
   case 'act_where':s=`where ${b.getFieldValue('K')} is ${Qb?qw:'…'}`;how.add('where names a branch used by an earlier step; a step of its own.');break;
-  case 'act_wait':{const n=b.getFieldValue('N');s=`wait ${n} second${+n===1?'':'s'}`}break;
-  case 'act_plain':{const v=b.getFieldValue('V');s=tr+v;how.add({refresh:'refresh: a built-in definition; its empty slot means the current page or app.',close:'close: its empty slot means the current window.','fail test':'fail test: starts the failure walk; only always on blocks run after it.','fail flow':'fail flow: starts the failure walk inside this flow.',pause:'pause: stops until resumed.','go back':'go back: the previous page.'}[v]);break}}
+  case 'act_wait':{const n=b.getFieldValue('N');s=`wait ${n} second${+n===1?'':'s'}${nameTxt(b)}`}break;
+  case 'act_plain':{const v=b.getFieldValue('V');s=tr+v+nameTxt(b);how.add({refresh:'refresh: a built-in definition; its empty slot means the current page or app.',close:'close: its empty slot means the current window.','fail test':'fail test: starts the failure walk; only always on blocks run after it.','fail flow':'fail flow: starts the failure walk inside this flow.',pause:'pause: stops until resumed.','go back':'go back: the previous page.'}[v]);break}}
  {const a=actorOf(b);const neg=!!(b.getField&&b.getField('DONT')&&b.getFieldValue('DONT')==='yes');
   if(neg){const m=s.match(/^(try )?/);s=m[0]+(a?a+' does not ':'do not ')+s.slice(m[0].length);how.add('do not with an action: no action is taken; labelled "no action", a quiet hint when written literally (batch 28).');cls=cls||'hint'}
   else if(a){const m=s.match(/^(try )?/);const rest=s.slice(m[0].length);const vb=Object.keys(VS).sort((x,y)=>y.length-x.length).find(v=>rest.startsWith(v));if(vb){s=m[0]+a+' '+VS[vb]+rest.slice(vb.length);how.add('With an actor the verb takes its -s form; the block stores the verb once and shows the form that agrees.')}}}
@@ -1351,7 +1377,7 @@ sec('More from the consumer features','The rest of the shapes found across the 5
  ['Nested data contexts with ordinals',line(J('ctx_in',{W:'in'},{Q:{block:NM('records','Data Table')}}),J('ctx_in',{W:'in'},{Q:{block:Pos(H('Data Row'),1)}}),J('ctx_in',{W:'in'},{Q:{block:Pos(H('Data Entry'),1)}}),J('act_save',{K:'lastValue'},{Q:{block:Pos(H('Data Value'),1,{end:'last'})}}))],
  ['A data entry value compared',line(J('ctx_in',{W:'in'},{Q:{block:NM('records','Data Table')}}),chk('verify',row(NM('score','Data Entry'),Vt('number')),Cp('greater than',Va('9','number'))))],
  ['Save cells by text',line(J('ctx_in',{W:'in'},{Q:{block:H('Data Table')}}),J('act_save',{K:'tailCells'},{Q:{block:row(H('Data Cell',true),Cp('ending with',Va('tail')))}}))],
- ['for any list whose 1st item matches',FOR('any',row(NM('lists','List'),Cp('with',row(Pos(H('Item'),1),Cp('equals',Va('missing'))))),SV('found','f'))],
+ ['for any list whose 1st item matches',FOR('any',row(NM('lists','List'),Cp('with',row(H('Item'),Pk(1),Cp('equals',Va('missing'))))),SV('found','f'))],
  ['Run on pass, soft fail, hard fail',stack(act('click',NM('Pay','Button')),AO('on soft fail',SV('soft','outcome')),AO('on hard fail',SV('hard','outcome')),AO('on pass',SV('passed','outcome')),AO('always on',act('click',NM('Close','Button'))))]]);
 sec('Batch 32: logs, placeholders, truthy and it/them','Locked 2026-12-10. A log writes its message; a container writes nothing. A check starts with the placeholder claim is truthy. truthy and falsy are loose, true and false strict. "it" follows what it points back to.',[
  ['A log on one line',stack(J('ctx_log',{LV:'warn',MSG:'Slow page'}),act('click',NM('Pay','Button')))],
@@ -1372,8 +1398,8 @@ sec('Batches 33 to 37: value types, conversions, tolerance, references','Locked 
  ['Conversions chain',J('act_save',{K:'day'},{Q:{block:row(Va('stamp','ref'),Vt('date'),Vt('text'))}})],
  ['An element read as a number',chk('verify',row(H('Price'),Vt('number')),Cp('greater than',Va('9','number')))],
  ['The original member',J('act_save',{K:'typed'},{Q:{block:row(NM('Total','Cell'),Vt('original'))}})],
- ['A colour, with its swatch',chk('verify',row(H('Banner'),Vt('colour')),Cp('equals',Va('#1e3a8a','color')))],
- ['A named colour, about',chk('verify',row(H('Banner'),Vt('colour')),Cp('equals',VaT('navy','named','about')))],
+ ['A colour, with its swatch',chk('verify',row(H('Banner'),Vt('color')),Cp('equals',Va('#1e3a8a','color')))],
+ ['A named colour, about',chk('verify',row(H('Banner'),Vt('color')),Cp('equals',VaT('navy','named','about')))],
  ['equals exactly',chk('verify',row(H('Badge'),Vt('hex')),Cp('equals',VaT('#ff0000','hex','exactly')))],
  ['within a margin',chk('verify',row(H('Price'),Vt('number')),Cp('equals',VaT('5','number','within',0.1)))],
  ['about a count',chk('verify',H('Table'),Cp('with',row(Cn(3,'about'),H('Row',true))))],
@@ -1383,7 +1409,7 @@ sec('Batches 33 to 37: value types, conversions, tolerance, references','Locked 
  ['save … as query',J('act_save',{K:'red',AS2:'query'},{Q:{block:Pos(row(H('Row'),Cp('containing',Va('Late'))),3)}})],
  ['A saved query, used later',act('click',Va('red','ref'))],
  ['Enter into a Date textbox: its entry bubble',J('act_into',{V:'enter'},{TV:{block:Va('12/10/2026','us-date')},Q:{block:NM('Due','Date textbox')}})],
- ['A colour subject brings a colour bubble',chk('verify',row(H('Banner'),Vt('colour')),Cp('equals',Va('navy','named')))],
+ ['A colour subject brings a colour bubble',chk('verify',row(H('Banner'),Vt('color')),Cp('equals',Va('navy','named')))],
  ['if able to, with the step as a pill',J('ctx_ifable',{END:':'},{TRYP:{block:PH(act('click',NM('Accept','Button')))},DO:{block:act('click',NM('Continue','Link'))}})],
  ['else if, chained',J('ctx_if',{END:':'},{Q:{block:H('Toast')},C:{block:St('visible')},DO:{block:act('click',NM('OK','Button'))},ELSE:{block:J('ctx_if',{VERB:'else if',END:':'},{Q:{block:H('Dialog')},C:{block:St('visible')},DO:{block:J('act_key',{K:'Escape'})},ELSE:{block:act('click',NM('Retry','Link'))}})}})],
  ['Inline if, else on the same line',line(J('ctx_if',null,{Q:{block:H('Toast')},C:{block:St('visible')}}),act('click',NM('OK','Button'),{end:','}),J('ctx_else'),act('click',NM('Retry','Link')))],
@@ -1413,7 +1439,7 @@ sec('Locked words checked again (2026-12-11)','Found in the second pass over eve
  ['repeat until, named',J('ctx_repeat',{MODE:'until',N:'',AS:'done'},{Q:{block:NM('Done','Badge')},C:{block:St('visible')},DO:{block:J('act_wait',{N:2})}})],
  ['An expression, in its parentheses',IF(XV('{{n}} > 3'),null,act('click',NM('More','Button')))],
  ['key, a variant of text',J('act_save',{K:'k'},{Q:{block:Va('order','key')}})],
- ['of with any type word (batch 18)',J('act_save',{K:'c'},{Q:{block:Of('colour',H('Banner'))}})],
+ ['of with any type word (batch 18)',J('act_save',{K:'c'},{Q:{block:Of('color',H('Banner'))}})],
  ['is a type (lexicon 5)',chk('verify',H('Active Element'),Cp('is',H('Textbox')))],
  ['any of, the explicit list (batch 17)',chk('verify',H('Status'),Cp('equals',J('pb_group',{OPEN:'any'},{E:{block:row(Va('Open'),Va('Pending'))}})))],
  ['all of',chk('verify',H('Paragraph'),Cp('containing',J('pb_group',{OPEN:'all'},{E:{block:row(Va('terms'),J('pb_val',{V:'privacy',VT:'text',J:'and'}))}})))],
@@ -1438,7 +1464,7 @@ const HB={};const hb=type=>{if(!HB[type]){const w=new Blockly.Workspace();HB[typ
 const opts=(type,field)=>{const f=hb(type).getField(field);const o=f&&f.getOptions?f.getOptions(false):[];return o.map(x=>x[1])};
 const tip=type=>{const b=hb(type);const t=typeof b.tooltip==='function'?b.tooltip():b.tooltip;return t||''};
 gsec('Things',tip('pb_head'),[...TYPES.map(t=>[t[0],H(t[0]),t[0]===t[1]?'':`Plural: ${t[1]}`]),['it',H('it'),'Points back to the subject of the nearest clause to its left.'],['them',H('them'),'Points back to a set.']]);
-const VDEF={float:'2.5',sealed:'x',number:'5',bool:'true','on-off':'on',date:'2026-12-10','us-date':'12/10/2026','iso-date':'2026-12-10',color:'#ff0000',hex:'#ff0000',rgb:'rgb(255, 0, 0)',named:'navy',key:'order',element:'row',query:'redRow',expr:'{{n}} + 1',regex:'^A',ref:'order',seconds:'5',times:'3'};
+
 gsec('Value types',tip('pb_val'),[...opts('pb_val','VT').map(v=>[`value: ${v}`,Va(VDEF[v]||'Save',v)]),...['exactly','about'].map(t=>[`tolerance: ${t}`,J('pb_val',{V:'5',VT:'number',TOL:t})]),['tolerance: within',J('pb_val',{V:'5',VT:'number',TOL:'within',WN:0.1})]]);
 gsec('Counts',tip('pb_count'),opts('pb_count','CW').map(w=>[`count: ${w==='exactly'?'exactly (unwritten)':w}`,row(Cn(3,w),H('Cell',true))]));
 gsec('States',tip('pb_state'),STATES.map(st=>st==='a value'?[st,chk('verify',Va('x','ref'),St(st)),'A claim only: has a value · not: has no value (an unset reference is neither true nor false).']:[st,St(st),`In front: ${st} Button · after: that is ${st} · claim: is ${st} · not: is not ${st}`]));
