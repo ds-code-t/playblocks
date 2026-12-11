@@ -34,7 +34,7 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **`ignoring` as one word that takes a list** (Dan, 11:30): `ignoring case and punctuation`. Each item loosens the match further, so the items are joined by `and`. How this sits in the category breakdown (item 1) is part of the question.
      - **The opposite direction:** a way to make matching stricter than the default. One option is reusing `exactly` (already "tolerance zero"), so that `equals exactly` also switches off the whitespace clean-up.
      - **The split between modifiers and value types:** a modifier only changes how two things are compared, and neither value changes. Pulling something out of text (the digits in `Order #A-1234`, a number written with dashes) is reading a value, so it belongs to a value type: a lenient variant whose recognise rule takes what it needs and ignores the rest instead of failing.
-4. **Concept: how value types are assembled** (Dan, voice, 2026-12-11 11:30; split from the specifics at 11:35). Only the model here; finding libraries and settling concrete types is item 5.
+4. **Concept: how value types are assembled** (Dan, voice, 2026-12-11 11:30; split from the specifics at 11:35; the directions agreed in it held by Dan at 14:43). Only the model here; finding libraries and settling concrete types is item 5.
    - **The model** (already the shape of `color`, with hex, rgb and named; and of `duration` since 09:30): a value type holds the data in one pure form. Every way it can appear in text is a variant, with its own recognise rule and a mapping to the parent. Conversions between variants then come for free, and the parent never needs the punctuation of any one written form.
    - **To investigate:** go through the value types and the common real-world ones with this model in mind. Examples:
      - phone numbers (parentheses, dashes, spaces, country codes);
@@ -124,7 +124,7 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Formatting addresses by country: `i18n-postal-address`.
      - Still to look up: money (currencies and amounts), dates (already parsed somewhere in the code?), color (`culori` or `chroma-js`), US state names, postal codes.
      - Evaluate each for licence, size, maintenance, and whether it runs without a native install.
-6. **Memory and clean-up across blocks, steps and runs** (Dan, voice, 2026-12-11 14:04). Is clean-up automatic, given how dynamic everything is (blocks reference the code beneath them; going back, undo, re-runs)?
+6. **Memory and clean-up across blocks, steps and runs** (Dan, voice, 2026-12-11 14:04; everything agreed in it held by Dan at 14:43, to be worked out in full by the investigation). Is clean-up automatic, given how dynamic everything is (blocks reference the code beneath them; going back, undo, re-runs)?
    - **What JavaScript does by itself:** the engine frees an object once nothing refers to it. This is not instant, but our code needs no step for it.
    - **What we must get right: our own structures must not hold references by accident.**
      - A per-value cache kept as a `WeakMap` keyed by the value object dies with the value. A shared `Map` keyed by an ID string does not, so it would need its own clean-up.
@@ -161,5 +161,5 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
        - **Logging and reporting** keep their own rules. The locked screenshot after each page interaction is logging: its intensity and repetition can be set to anything, down to on failure only or none, so runs stay light across many VDIs.
        - **The run store holds only what the test itself needs** (values steps produce and use). Nothing is captured into it "by default"; what goes there follows from the steps. Heavy media enters it when a step asks for it.
        - "Default" is not the word for what a test needs, since a step must always be able to rely on it.
-     - **The run store lives wherever the script runs:** on the local machine, or on the VDI when the whole script runs there (service calls included). No separate shipping step is needed.
+     - **The run store lives with the script, not with the browser** (14:42). If the whole script runs on the VDI, its run store is on the VDI. If the script runs locally and only the driver layer is remote (like Selenium's remote WebDriver), the run store stays local and the VDI only performs actions and returns results, screenshots included. Nothing ever reaches back into a run store. Sharing a saved value between machines would be an explicit hand-off.
    - **The output:** a short list of every place PlayBlocks holds values (step maps, flow map, caches, the report, the editor, saved storage), who owns each, when it is released, and which should be weak references.
