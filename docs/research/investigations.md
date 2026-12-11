@@ -61,6 +61,14 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **Masking is an option, not the default** (Dan, 11:39): the data is usually fake test data, so masking is available for a person (or any member) but off unless chosen. Keep in mind that it can hold real personal details.
      - Do not use the word "profile" for this. It already means the inheritance scope; "the project adds fields" is the wording.
      What goes in a person is item 5.
+   - **The data generator** (Dan, voice, 2026-12-11 11:42). A general ability to create fake, random and unique values, not tied to `person`:
+     - **One slot on every value type.** Each value type has an optional **generate** function: it makes a value of that type (a realistic address, a colour, a date). A type or project can override it.
+     - **A default generator** fills any type without understanding it, from its recognise rule or members. A type's own generator does better.
+     - **The type says what must be unique.** For a composite type, it also says which members are generated and how.
+     - **Uniqueness without keeping a record:** mix a timestamp with random bits, the way ULID and UUID version 7 already do, so values never repeat and nothing has to be stored.
+     - **The catch: small values** (a 5-digit zip code, a phone number) have no room for a date. They need either a record of what has been used, or an accepted rare repeat. Which one, per type, is part of the question.
+     - **Generated values are PlayBlocks-local,** controlled within PlayBlocks. Unique IDs work for PlayBlocks' own purposes and for any value type.
+     - Libraries (a fake-data library such as faker) are item 5.
 
 5. **Specifics, after item 4: the concrete value types, their members, and libraries** (Dan, voice, 2026-12-11 11:35 to 11:36: "after we do that one … the specific stuff like what would go in a person, and value type … and how members are valued"). Once item 4 has settled the model:
    - **Which value types to define:** person, address, phone number, postal code, email, money, US state names, dates, colours, and so on.
