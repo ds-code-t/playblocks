@@ -172,3 +172,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **16:01 (Dan, voice, held):** the name slot before a type takes plain text only (quoted or a reference); a bare number is a count; regex goes through `matching`. On an element the text words (matching, containing, starting with, ending with) read the label; other parts are named (`content matching`). Narrows the 04:30 "name before a type" row.
 
 **16:03 (Dan, voice, held):** a plain singular takes the first match by default; exactly-one is an overridable setting. Parked question (a) settled.
+
+**16:05 (Dan, voice, held):** a bare count means exactly that many (`1 Save Button` = `exactly 1`); `at least` is the loose form. Exactly-one is never written into an action; it is a setting or a separate check.
