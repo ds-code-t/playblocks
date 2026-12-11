@@ -4,6 +4,7 @@ Small Playwright scripts that open `../index.html` and test the grammar against 
 
 - `locked.mjs`: sentences from the locked batches, each built from blocks and compared with the exact text the page prints.
 - `uniq.mjs <page> action|check|object|claim`: builds about 7,000 small combinations of pieces, keeps those the grammar accepts, prints each and reports any two different shapes that read the same (a group whose parentheses do not print is not counted as a different shape).
+- `nest.mjs <page> [states]`: prints every tree of nested filters (3 things deep, 2 filters each; with `states`, 2 deep with after-states mixed in) and reports two trees that read the same.
 - `legalall.mjs`: every example on the page passes the grammar's own check.
 - `menus.mjs`: nothing a menu offers is refused when placed.
 - `deep.mjs`: every drop-down choice has an example; no odd readings; nothing accepted is missing from the menus.

@@ -167,3 +167,21 @@ The lexicon and batch 31 were read again line by line, every block was listed wi
 - **Articles in lists and groups.** A list drops "the" (`click '2nd Row' and Cell`), and so does a group (`(2nd Row)`), while the position block still shows "the".
 
 **Checks after this pass:** 72 locked sentences with exact text, 0 mismatches; all 663 examples pass the grammar's own check; nothing offered is refused; nothing accepted is missing from the menus; no two shapes read the same; every earlier check script passes; example readings changed only where listed above.
+
+## One model, and the verb-form study (04:35 to 05:30; Dan: "make all judgment calls yourself … approach from a mathematical perspective"; and 04:40: "investigate whether using different verb tenses could reduce ambiguity …")
+
+Two papers hold the result; this section only points to them and says what they replace above.
+
+- **`docs/research/grammar-model.md`**: the grammar as one table and one reading of a chain, the order of the work, where a filter belongs, normal forms, steps, the 18 decisions made with the lock each rests on, the checks, and how to add a block without changing a rule.
+- **`docs/research/verb-forms-and-precedence.md`**: the study Dan asked for. Verb form should not carry order of operations (it would fight how English reads, and batch 26); placement already does, and `#` now covers ranges and "from last". Verb form does help nesting: a nested thing with two or more filters writes them as that-clauses, which removes every parenthesis two things deep (8 of 20 cases before, 0 now).
+
+**The five open questions above are closed** (Claude's calls, held, for Dan to lock or change):
+- Two shapes of else: one. `else:` and `else if` are lines of their own; the else mouth is gone.
+- `all the Rows` and `all Rows`: one. A plural subject of a claim goes inside the `all` piece and prints `all Rows`.
+- `for no`: kept (batch 28, never replaced).
+- `is` with a value: refused; `equals` compares values (lexicon 5).
+- Articles: one rule; a block never shows one; a group's inside reads like any slot (`(the 2nd Row) containing "A"`).
+
+**Earlier calls replaced by this pass:** 7 of the deep review (every Nth: now a position leading any `for`, not only `for every`); 41 (the group now prints "the" inside); 46 (unchanged, now by rule); the "plural means all" drop-down of item 6 (now the `all` piece).
+
+**Checks after this pass** (scripts in `sandbox/grammar/checks/`): 79 locked sentences, 0 mismatches; no two shapes read the same in about 3,600 accepted small shapes and in 1,192 nested trees; all 680 examples pass the grammar's reading; nothing offered is refused; nothing accepted is missing from a menu; every earlier check script passes. Example texts changed in six places, each listed in the papers (the stray "and" in `the Cell number greater than 5` is gone; nested doubles use that-clauses; `all Rows`; the inline else example).
