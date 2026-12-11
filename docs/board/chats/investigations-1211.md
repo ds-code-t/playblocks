@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-11T23:54:50Z
+last seen: 2026-12-11T23:54:52Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:49:24Z released investigation-04-value-type-model: Findings written: the model as ten statements, checked against item 8, twelve choices for Dan
 - 2026-12-11T23:49:26Z claimed investigation-05-value-type-specifics
 - 2026-12-11T23:54:50Z released investigation-05-value-type-specifics: Findings written: 41 types set out; 34 need no library; reserved values tested against validators
+- 2026-12-11T23:54:52Z claimed investigation-06-memory-and-clean-up
