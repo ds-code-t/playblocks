@@ -138,14 +138,11 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - The run record captures what each step did (phrases, screenshots, calls, logs, flags).
      - **Proposal to weigh:** the executed step keeps the values it used and produced as recorded data (a snapshot) for the report, branching and replay, not the live value instances. Live instances and their caches stay alive only through names. This keeps the report complete without keeping every cache in memory.
      - **Dan's direction (14:07):** every step always records the values it used in the run record, whatever else happens. That record lives outside the Node.js memory, on disk: today `log.jsonl` and `record.json` per test attempt, and the dashboard's SQLite file. So it stays readable after the run without keeping anything alive in memory. To settle: which values each step writes, in what form (with masking applied), and how a later run or the editor reads them back.
-   - **An always-on run store, apart from the logs** (Dan, voice, 2026-12-11 14:08 to 14:10):
-     - **What it is:** a store written to disk that every run keeps, whatever the log level or settings. It lasts at least to the end of the test and can be queried while the test runs.
-     - **What goes in it:**
-       - Every step's values.
-       - Large payloads, such as service responses or a big XML body. These sit in the store as files, and Node's memory keeps only a small handle.
-     - **Parallel scenarios** each get their own store, so nothing piles up in memory.
-     - **At the end of the run,** a retention rule (a default that can be overridden) prunes what is not kept.
-     - **To weigh:** record a lot, even everything, during the run and strip it at the end.
+   - **The run store** (new, 2026-12-11; settled by Dan at 14:40, replacing the earlier wording of 14:08 to 14:34):
+     - **It holds only what the test saves.** When a step saves something to the run map, a step map or a global and the thing is large (an XML response, a big object, a screenshot, any binary or media), the map holds a small reference in memory and the content goes to the run store. Small saved values stay in memory as before.
+     - **Nothing unsaved goes into it.** Replay and reports come from the run record and the logs, which existed before and keep their own settings.
+     - **It is on disk, wherever the script runs** (local machine or VDI). It can be read during the run, and it is cleaned up after the run.
+     - Each parallel scenario has its own run store.
    - **Rule: screenshots and other heavy things in memory are explicit** (Dan, 14:10, as a rule, not to build now).
      - Screenshots are captured by policy (after interactions, on failure, on demand) and written to disk.
      - Holding one in memory is something a step asks for explicitly: it passes it into a snapshot, or keeps it to restore later.
@@ -156,8 +153,8 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **archive** is what retention keeps after the run.
    - **What goes where** (Dan, 14:20 to 14:34; direction, not built):
      - **Named things live in memory:** the run map, step maps, globals and everything explicitly saved, because they are part of the test.
-     - **Everything not named goes to the run store raw,** as it came in. It is converted only when something reads it, so writing costs no processing. A later step can still reach it through the step that produced it ("step 40's response").
-     - **Heavy things** (binary files, images, any media, large payloads) always live in the run store. Saving one puts only a handle (a file name) in memory, and the file is loaded when a step reads it.
+     - **Unnamed values are not kept in the run store** (14:40): a step's own results reach the record and logs, as before.
+     - **Heavy things that are saved** (binary files, images, any media, large payloads) live in the run store. Saving one puts only a handle (a file name) in memory, and the file is loaded when a step reads it.
      - **Logging and the run store are separate** (Dan, 14:38; settles the question of 14:34, no conflict):
        - **Logging and reporting** keep their own rules. The locked screenshot after each page interaction is logging: its intensity and repetition can be set to anything, down to on failure only or none, so runs stay light across many VDIs.
        - **The run store holds only what the test itself needs** (values steps produce and use). Nothing is captured into it "by default"; what goes there follows from the steps. Heavy media enters it when a step asks for it.
