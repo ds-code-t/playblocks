@@ -138,3 +138,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 18:30 (review-1209): held (not locked) the lexicon rule: element types are things to find (capitalised), value types are the nature of the data (lowercase).
 - 2026-12-10 18:33 (review-1209): held (not locked) dashed value type names, the on-off variant of boolean, and unset values (falsy, neither true nor false, with a clear message).
 - 2026-12-10 18:46 (review-1209): held (not locked) how a value type is defined (recognise, convert, word meanings, entry, default; literal or suffix; variants map to the parent's canonical form).
+- 2026-12-10 18:55 (review-1209): held (not locked) grain: per type and variant, widened by lossy conversions, combined in comparisons, overridden by `within` (one word, margins only); the value-type variant contract restated.
