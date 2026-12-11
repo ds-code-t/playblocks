@@ -1,0 +1,44 @@
+# Open after batch 33: to go over with Dan
+
+Saved 2026-12-10 19:44 (chat `review-1209`) at Dan's request ("I also [want] everything you said in this message later"). Nothing here is held or locked.
+
+## 1. The fields of a value type (Claude's proposal, 19:12)
+
+Note: the "normal form" below was later named **format for comparison** and locked in batch 33; this list keeps the earlier wording.
+
+**Mandatory:**
+- **Name:** lowercase, one word or joined with dashes.
+- **Recognise:** what counts as this type, as a regex, a list, or "anything" for text.
+- **Maps to parent:** variants only. How it converts to the parent's form and back.
+
+**Optional, with an implicit default:**
+- **Normal form** (now "format for comparison"): its meaning, used for comparing. Default: the value as written.
+- **Tolerance:** default zero, meaning exact.
+- **Converts from:** default: text, through recognise and normal form.
+- **Converts to text:** default: the value as written.
+- **Order:** whether "greater than" and "less than" make sense. Default: no. Numbers, dates and money would say yes; a state or an ID wouldn't, so "greater than" is refused for them by the grammar.
+- **Word meanings:** equals, contains and so on. Default: compare the normal forms, within tolerance.
+- **Entry:** how you type it. Default: a plain field, or a drop-down if recognise is a list.
+- **Default literal:** default: empty, or the first item if it's a list.
+- **Tags:** default: none.
+
+So the smallest possible value type is just a name and a recognise rule; everything else falls back to defaults.
+
+Question for Dan: hold this mandatory / optional split?
+
+## 2. Calling value-type variants "formats" (Claude's proposal, 19:40; Dan asked for a review)
+
+The proposal: for value types, variants are called "formats" (hex, RGB, ISO date, on-off are ways of writing the same data); "format as" is a conversion to that format. Element types keep "variants". Same mechanism under both names.
+
+Claude's review:
+- **For:** "format" is the plain word people use for hex or ISO dates, and "{{d}} US-date" reads naturally as "format it as a US date".
+- **Against, 1:** it gives one mechanism two names, which goes against batch 31's "one name per thing".
+- **Against, 2:** not every value-type variant is only a way of writing. Integer versus decimal, or minute-time versus time, differ in tolerance and meaning, not just in how they are written, so "format" would be wrong for them.
+- **Suggestion:** keep the single name "variant" everywhere. In the menus, a value type's variants can carry the hint "formats" where that is all they are (colour, date), so the plain word still appears without a second mechanism name.
+- Also to settle: the comparison slot is locked as "format for comparison"; the 19:38 voice reply called it "compare as" by mistake, so the locked name stands unless Dan changes it. If "format" becomes the name for writing a value into a field (a date Textbox's format), the comparison slot's name may need another look to avoid two meanings of "format".
+
+## 3. Still open from the menu tree
+
+- Split Relations into Text, Placement and Other?
+- The name "Measures" for count of / matches of.
+- The step rows: Checks, Conditions, Cleanup, Actions, Logs, Loops, Context.
