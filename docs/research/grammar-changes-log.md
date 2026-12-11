@@ -74,6 +74,7 @@ Everything below hangs on one rule set. Read this first.
 | dead-code shading | steps the editor knows for certain never run (fixed values only) are shaded with all nested and chained steps; colour only, hover gives the reason | 15:13 | Dan, voice, held |
 | count words `at least`, `at most`, `more than`, `fewer than`, `about` | all offered | 02:56 | batches 18, 36 |
 | `run flow`, `run scenario`, `where` | steps of their own | 02:56 | batch 29 |
+| `run scenario` → `run test`; `run flow`, `run test` | renamed; ordinary steps (slot, as, nesting, condition); take the usual reference | 15:20 | Dan, voice, held |
 | `float`, `duration`, `regex`, `times`, `name`, `attribute`, `eu-date`, `seconds`, `minutes` | value types; `seconds` and `minutes` are variants of `duration` | 03:45, 04:30 | lexicon, batch 37 |
 | `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
 | `'{{x}}'` sealed slot, `( … )` expression | written forms of a value; the sealed slot (an entity slot: whatever x holds goes in as one entity, never read as grammar) **confirmed by Dan, 10:57**; the expression **confirmed, 11:00**; the four are one category, the value's **source**, a separate axis from its value type (Dan, 11:00) | 03:45 | batch 16 |
