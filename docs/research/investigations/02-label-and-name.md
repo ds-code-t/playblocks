@@ -113,3 +113,8 @@ The hold was made so that a pattern can still match a name once the name slot ta
 4. **The accessible name:** ship an optional `accessible-name` part, or leave it to projects.
 5. **`attribute` written through `of`** (`the "href" attribute of the Link`), as `key` is.
 6. **The member list in section 3.** Item 8 looks at `value` and `content` more closely and comes to the same list.
+
+### Dan's answers (2026-12-11, walk-through)
+
+- **Decision 1 (which part the text words read): A.** Every comparison word reads what the element holds; only the name in front of a type and `labelled` read the label (voice, about 17:35). On a plain element label, text, value and content are the same thing, and a type overrides the ones that differ.
+- The other points are still to go through. Recorded as held in `docs/design.md`.

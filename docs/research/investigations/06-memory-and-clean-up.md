@@ -165,3 +165,10 @@ Still to settle:
 6. **Record what a check read,** and carry the content file's name with a cut value (section 3). Recommended.
 7. **The safety valve watches both memory figures** (section 5). Recommended.
 8. **Small, no decision needed unless Dan objects:** release the mask store with its test; cap the compiled-expression cache.
+
+### Dan's answers (2026-12-11, walk-through)
+
+- **Decisions 1 and 2 (the run store):** simpler than proposed here. The run store stays exactly what it is and keeps its name. Large values are plain files named by a fingerprint of their content, with a reference in RAM (and in the run store when saved to the run). Binary files always; text and parsed data over 1 MB, an ordinary setting. One file serves the log, a step's value and uploads; identical screenshots are one file. A remote machine sends the fingerprint first and the file only when it is missing (voice, 17:45 to 17:58).
+- **Decision 3 (finished named steps):** fix it; a named step's values belong to its test (voice, about 18:03).
+- **Decision 4 (what "large" means):** as above, 1 MB.
+- The other points are still to go through. Recorded as held in `docs/design.md`.

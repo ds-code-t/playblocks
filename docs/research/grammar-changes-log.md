@@ -182,3 +182,17 @@ The 15:08 to 15:20 holds (has a value / is blank, for no, dead-code shading, run
 **16:14 (Dan, voice, held):** `the only` asserts the exact count (`click the only Save Button`, `for the only 3 Rows:`). Loop words: `for any` silent on none, `for every` warns on none, `for no` runs nothing, `for the only N` exact. Wrapping a whole unit (loop, flow) in ensure / verify / try / if is not chaining; truth-judging wraps accept anything; other wraps may restrict.
 
 **16:17 (Dan, voice, held):** deep nesting: a filter attaches to the nearest thing by default; the blocks write parentheses only when the meaning is otherwise. Parked question (b) settled. Review list complete.
+
+## 11. Held in the walk-through of the investigation findings, 17:30 to 18:51
+
+Full wording: `docs/design.md`, the entry "Held in the walk-through of the investigation findings". The findings behind each: `docs/research/investigations/`.
+
+**About 17:35 (Dan, voice, held; changes the 16:01 hold):** the comparison words (`equals`, `contains`, `starting with`, `ending with`, `matching`) read what the element holds by default; only the name in front of a type and `labelled` read the label. A pattern on a name names the part: `label matching /…/`.
+
+**About 17:42 (Dan, voice, held; changes the 16:14 hold):** `every` on nothing is a hard failure in an action and in a loop alike, settable down to a warning or silent; `any` on nothing is silent; in a claim `every` on nothing is false.
+
+**18:25 (Dan, typed, held; changes the 15:56 hold):** a count may follow `for`: `for 3 Buttons:` with steps nested, meaning the first three, as `click 3 Buttons`.
+
+**About 18:45 (Dan, voice):** the "how many" words are one kind of word (quantity), defined once and read by the quantifier drop-down, the loop and the group's joiner.
+
+**From investigation 9, built in the sandbox as Claude's recommendations until Dan reviews them:** `some` where a word tests (claims and filters) and `any` where it acts (actions and loops); `them` after `every`; no count after `every` (`the only 3` says "exactly 3, and each passes").

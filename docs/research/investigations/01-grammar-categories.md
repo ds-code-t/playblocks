@@ -145,3 +145,9 @@ One at a time, largest first. None of these has been acted on.
 7. **Contexts as a role**, not a category. A wording change only. Recommended.
 8. **States get a forms row**, so `has a value` is an ordinary state. Small. Recommended.
 9. **`exists`:** loose wording in the 16:05 example, or a state that comes back?
+
+### Dan's answers (2026-12-11, walk-through)
+
+- **Decision 1 (quantity as one kind):** yes; Dan, voice, about 18:45: it follows from the strict grammar and needs no decision.
+- **Decision 2 (a count after `for`):** `for 3 Buttons:` is allowed, with steps nested, meaning what `click 3 Buttons` means (typed, 18:25). Batch 31 stands.
+- The other points are still to go through. Recorded as held in `docs/design.md`.

@@ -124,3 +124,8 @@ This is item 1's quantity table with the positions filled in. Cells marked "deci
 4. **`some` where it tests, `any` where it acts,** never both in one place. Recommended.
 5. **`them` after `every`** (point 1). Recommended.
 6. **No count after `every`;** `the only 3` for "exactly 3, and each passes" (point 4). Recommended.
+
+### Dan's answers (2026-12-11, walk-through)
+
+- **Decision 1 (`every` on nothing, in an action and a loop): A.** A hard failure in both, which a project can turn down to a warning or to silent; `any` on nothing is silent (voice, about 17:42). Dan first said "warn in both" and then chose the hard failure as the start.
+- The other points are still to go through; the sandbox builds decisions 3 to 6 as recommended, for review. Recorded as held in `docs/design.md`.
