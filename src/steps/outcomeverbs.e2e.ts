@@ -1,0 +1,61 @@
+// The outcome verbs on a page (held, Dan, voice, 2026-12-12 02:27 to 02:28): open, close, expand,
+// collapse, minimize, maximize; each type says how, and each ends in its state.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { runSentence } from './run.ts';
+
+const PAGE = `
+<details aria-label="More"><summary>More</summary><p>Hidden words</p></details>
+<button aria-expanded="false" aria-controls="menu" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); menu.hidden = !menu.hidden">Menu</button>
+<ul id="menu" hidden><li>One</li></ul>
+<dialog aria-label="Help"><p>Help text</p></dialog>
+<section aria-label="Chat" data-state="normal">
+  <button onclick="this.parentElement.dataset.state = 'minimized'">Minimize</button>
+  <button onclick="this.parentElement.dataset.state = 'maximized'">Maximize</button>
+</section>
+<div role="region" aria-label="Stuck">nothing to open</div>`;
+
+async function open(): Promise<{ browser: Browser; page: Page }> {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    ...(process.env.CHR ? { executablePath: process.env.CHR } : {}),
+  });
+  const page = await browser.newPage();
+  await page.setContent(PAGE);
+  return { browser, page };
+}
+
+test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  const run = (s: string) => runSentence(page, s, { timeout: 1500 });
+  // A details element: expand clicks its summary; expanding again does nothing; collapse shuts it.
+  await run('expand the "More" Group');
+  assert.equal(await page.locator('details').evaluate((d) => (d as HTMLDetailsElement).open), true);
+  await run('expand the "More" Group');
+  assert.equal(await page.locator('details').evaluate((d) => (d as HTMLDetailsElement).open), true);
+  await run('collapse the "More" Group');
+  assert.equal(await page.locator('details').evaluate((d) => (d as HTMLDetailsElement).open), false);
+  // aria-expanded: open is expand for a disclosure, close is collapse.
+  await run('open the "Menu" Button');
+  assert.equal(await page.getByRole('button', { name: 'Menu' }).getAttribute('aria-expanded'), 'true');
+  await run('close the "Menu" Button');
+  assert.equal(await page.getByRole('button', { name: 'Menu' }).getAttribute('aria-expanded'), 'false');
+  // A dialog: in human mode a closed dialog is not there (opened by what a person clicks); outside
+  // it, open shows it (visible) and close hides it.
+  await assert.rejects(run('open the "Help" Dialog'), /not shown, so in human mode it is not there/);
+  await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'normal' });
+  assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
+  await run('close the "Help" Dialog');
+  assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), false);
+  // A window: its Minimize and Maximize buttons, then the state.
+  await run('minimize the "Chat" Region');
+  assert.equal(await page.locator('section').getAttribute('data-state'), 'minimized');
+  await run('maximize the "Chat" Region');
+  assert.equal(await page.locator('section').getAttribute('data-state'), 'maximized');
+  // Nothing says how: a clear error that names the fix.
+  await assert.rejects(run('expand the "Stuck" Region'), /does not say how it is expanded/);
+});

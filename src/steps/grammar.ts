@@ -61,6 +61,11 @@ export type Verb =
   | 'wait'
   | 'switch'
   | 'close'
+  // Outcome verbs (held 2026-12-12 02:27 to 02:28): each type says how; each has its state.
+  | 'expand'
+  | 'collapse'
+  | 'minimize'
+  | 'maximize'
   | 'dialog'
   | 'context'
   | 'open'
@@ -713,6 +718,13 @@ export const VERBS: VerbSig[] = [
     drivers: ['browser', 'desktop'],
     example: 'close the Tab',
   },
+  ...(['expand', 'collapse', 'minimize', 'maximize'] as const).map((v) => ({
+    verb: v,
+    words: [v],
+    slots: [{ slot: 'element' as const, name: 'target' as const }],
+    drivers: ['browser', 'desktop'] as ('browser' | 'desktop')[],
+    example: `${v} the "${v === 'minimize' || v === 'maximize' ? 'Chat' : 'Details'}" ${v === 'minimize' || v === 'maximize' ? 'Window' : 'Section'}`,
+  })),
   {
     verb: 'dialog',
     words: ['accept', 'dismiss'],
@@ -2355,6 +2367,17 @@ function parseAction(raw: string): StepAction {
   // (the type's own `close` verb, or the profile's, does it another way).
   if ((m = /^close\s+(?!the\s+(?:browser|tab|window|app)$)(.+)$/i.exec(s)) && /[A-Z]/.test(m[1]))
     return { verb: 'close', kind: 'element', target: target(m[1]) };
+  // The outcome verbs (held 2026-12-12 02:27 to 02:28): open, close, expand, collapse, minimize,
+  // maximize an element. Each type says how (its verbs), and each ends in its state: open visible,
+  // close hidden, expand expanded, collapse collapsed, minimize minimized, maximize maximized.
+  // (`open "url"` is dropped: navigate to.)
+  if ((m = /^(expand|collapse|minimize|maximize)\s+(.+)$/i.exec(s)) && /[A-Z]/.test(m[2]))
+    return { verb: m[1].toLowerCase() as 'expand', target: target(m[2]) };
+  if (
+    (m = /^open\s+(?!a\s+new\s+browser\b|the\s+(?:"[^"]*"|'[^']*')\s+app$)(.+)$/i.exec(s)) &&
+    /[A-Z]/.test(m[1])
+  )
+    return { verb: 'open', kind: 'element', target: target(m[1]) };
   if (
     (m = new RegExp(
       `^(accept|dismiss)\\s+the\\s+(?:next\\s+)?(?:dialog|alert|confirm|prompt)(?:\\s+with\\s+${QV})?$`,
@@ -2655,7 +2678,7 @@ const outsideQuotes = (s: string) => s.replace(/"(?:\\.|[^"\\])*"|\u0002\d+\u000
 
 /** Element actions the lexicon's evaluator can feed (their object is a query). */
 const LEX_ACTIONS =
-  /^(click|double-click|dblclick|right-click|rightclick|hover\s+over|clear|focus|scroll\s+to|enter|overwrite|paste|select|drag)\b/i;
+  /^(click|double-click|dblclick|right-click|rightclick|hover\s+over|clear|focus|scroll\s+to|enter|overwrite|paste|select|drag|open|close|expand|collapse|minimize|maximize)\b/i;
 
 /**
  * A phrase in the locked grammar, read by the lexicon (G166 to G177), or undefined.
@@ -3417,6 +3440,11 @@ export function writeAction(a: StepAction): string {
         return a.value !== undefined
           ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
           : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
+      case 'expand':
+      case 'collapse':
+      case 'minimize':
+      case 'maximize':
+        return `${a.verb} ${T(a.target)}`;
       case 'dialog':
         return `${a.dialog} the ${a.now ? '' : 'next '}Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
@@ -3424,6 +3452,7 @@ export function writeAction(a: StepAction): string {
           return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}${
             a.props?.length ? ` with ${a.props.map(([k, v]) => `${V(k)} ${V(v)}`).join(' and ')}` : ''
           }`;
+        if (a.kind === 'element') return `open ${T(a.target)}`;
         return `open the ${V(a.value)} App`;
       case 'context':
         if (a.app) return a.app.desktop ? 'on the desktop' : `in the ${V(a.app.name)} App`;
@@ -4148,9 +4177,15 @@ export const VERB_HELP: Record<string, string> = {
   attach: 'Attach a file to a file input.',
   wait: 'Wait for a time, or until an element reaches a state.',
   switch: 'Switch to another tab, window or browser.',
-  close: 'Close a tab, window or browser.',
+  close: 'Close a tab, window or browser, or an element (its type says how); it ends hidden.',
+  expand: 'Expand an element (its type says how; a disclosure is clicked open); it ends expanded.',
+  collapse: 'Collapse an element (its type says how; a disclosure is clicked shut); it ends collapsed.',
+  minimize:
+    'Minimize a window or panel (its type says how; its Minimize button by default); it ends minimized.',
+  maximize:
+    'Maximize a window or panel (its type says how; its Maximize button by default); it ends maximized.',
   dialog: 'Accept or dismiss the next dialog, optionally answering it.',
-  open: 'Open a browser for a user ("in Alice\'s Browser").',
+  open: 'Open a browser for a user ("in Alice\'s Browser"), a desktop app, or an element (its type says how; a dialog is shown, a disclosure opened); an element ends visible.',
   context: 'Run the following steps inside a frame or region.',
   run: 'Run a named step or flow.',
   mouse: 'Press the mouse down on an element, release it, or move it (to an element or by an offset).',

@@ -328,6 +328,13 @@ window.pbBlocks = (() => {
     ['switch to the new Tab', 'tabnew', () => ({ verb: 'switch', kind: 'tab', tab: 'new' })],
     ['switch to the previous Tab', 'tabprev', () => ({ verb: 'switch', kind: 'tab', tab: 'previous' })],
     ['close the Tab', 'close', () => ({ verb: 'close', kind: 'tab' })],
+    // The outcome verbs (held 2026-12-12 02:27 to 02:28): each type says how; each ends in its state.
+    ['open', 'openel', () => ({ verb: 'open', kind: 'element', target: EL('Dialog') })],
+    ['close', 'closeel', () => ({ verb: 'close', kind: 'element', target: EL('Dialog') })],
+    ['expand', 'expand', () => ({ verb: 'expand', target: EL() })],
+    ['collapse', 'collapse', () => ({ verb: 'collapse', target: EL() })],
+    ['minimize', 'minimize', () => ({ verb: 'minimize', target: EL('Window') })],
+    ['maximize', 'maximize', () => ({ verb: 'maximize', target: EL('Window') })],
     ['accept the next Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
     ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
     ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
@@ -386,10 +393,12 @@ window.pbBlocks = (() => {
     if (a.verb === 'scroll') return a.target ? 'scrollto' : null;
     if (a.verb === 'wait') return a.ms !== undefined ? 'waitms' : a.target ? 'waitfor' : null;
     if (a.verb === 'switch') return a.tab === 'new' ? 'tabnew' : a.tab === 'previous' ? 'tabprev' : null;
+    if (a.verb === 'close' && a.kind === 'element') return 'closeel';
     if (a.verb === 'close')
       return a.value === undefined && a.kind !== 'window' && a.kind !== 'browser' ? 'close' : null;
     if (a.verb === 'dialog') return a.value === undefined ? a.dialog : null;
-    if (a.verb === 'open') return a.kind === 'browser' ? 'openbrowser' : null;
+    if (a.verb === 'open')
+      return a.kind === 'browser' ? 'openbrowser' : a.kind === 'element' ? 'openel' : null;
     if (a.verb === 'browser') return a.site !== undefined ? null : `browser${a.browserOp}`;
     if (a.verb === 'login') return a.place === 'app' ? 'login' : null;
     if (a.verb === 'call') return a.place === 'app' ? 'call' : null;
@@ -1299,6 +1308,10 @@ window.pbBlocks = (() => {
             row.appendField('Service');
             break;
           case 'open':
+            if (a.kind === 'element') {
+              if (a.target) el('', a.target);
+              break;
+            }
             row.appendField('as');
             text('VAL', a.value ?? '');
             // Properties given when the browser opens are fixed afterwards (the fixed style).
@@ -1464,8 +1477,10 @@ window.pbBlocks = (() => {
           case 'forward':
           case 'reload':
           case 'switch':
-          case 'close':
           case 'dialog':
+            break;
+          case 'close':
+            if (a.kind === 'element' && a.target) el('', a.target);
             break;
           default:
             if (a.target) el('', a.target);

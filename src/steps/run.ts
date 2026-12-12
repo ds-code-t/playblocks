@@ -5421,6 +5421,117 @@ async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return undefined;
 }
 
+/** The state each outcome verb ends in (held 2026-12-12 02:27 to 02:28). */
+const OUTCOME_STATE: Record<string, string> = {
+  open: 'visible',
+  close: 'hidden',
+  expand: 'expanded',
+  collapse: 'collapsed',
+  minimize: 'minimized',
+  maximize: 'maximized',
+};
+
+/**
+ * An outcome verb on an element (held 2026-12-12 02:27 to 02:28): open, close, expand, collapse,
+ * minimize, maximize. The type's own way (its verbs) has had its turn in dependingOn; the built-in
+ * way works on the page's own signs: a disclosure (`details`, `aria-expanded`) is clicked open or
+ * shut, a `dialog` shown or closed, a window's Minimize or Maximize button clicked, a Close Button
+ * inside clicked. Then the step waits for the verb's state, and fails clearly when it never comes.
+ */
+async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const verb = a.verb;
+  // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
+  // there (locked 2026-12-12 01:45), so it is opened by what a person uses (its type's open verb);
+  // outside human mode it is looked for among the hidden too.
+  let el = (
+    await find(a.target!, { ...ctx, timeout: Math.min(ctx.timeout ?? 1500, 1500) }).catch(() => undefined)
+  )?.first();
+  if ((!el || !(await el.count())) && (verb === 'open' || verb === 'expand' || verb === 'maximize')) {
+    if (ctx.mode === 'human')
+      throw new PbError(
+        'E_NOT_FOUND',
+        `${writeAction(a)}: it is not shown, so in human mode it is not there`,
+        {
+          possibleCause:
+            'this may be because it is opened by something a person clicks (click that), or its type needs an open verb in its definition',
+        },
+      );
+    el = (await find(a.target!, { ...ctx, mode: 'full' })).first();
+  }
+  if (!el) el = (await find(a.target!, ctx)).first();
+  const signs = await el
+    .evaluate((x) => ({
+      tag: x.tagName,
+      open: x.hasAttribute('open'),
+      expanded: x.getAttribute('aria-expanded'),
+      controls: x.getAttribute('aria-controls'),
+    }))
+    .catch(() => undefined);
+  const said = writeAction(a);
+  const clickToggle = async () => {
+    if (signs?.tag === 'DETAILS')
+      await el.locator(':scope > summary').first().click({ timeout: ctx.timeout });
+    else await el.click({ timeout: ctx.timeout });
+  };
+  const opened = signs?.tag === 'DETAILS' ? signs.open : signs?.expanded === 'true';
+  const disclosure = signs?.tag === 'DETAILS' || signs?.expanded === 'true' || signs?.expanded === 'false';
+  let state = OUTCOME_STATE[verb];
+  if ((verb === 'expand' || verb === 'open') && disclosure) {
+    if (!opened) await clickToggle();
+    state = 'expanded';
+  } else if ((verb === 'collapse' || verb === 'close') && disclosure) {
+    if (opened) await clickToggle();
+    state = 'collapsed';
+  } else if (verb === 'open' && signs?.tag === 'DIALOG') {
+    await el.evaluate((d) => (d as HTMLDialogElement).show());
+  } else if (verb === 'close' && signs?.tag === 'DIALOG' && !(await hasCloseButton(el, ctx))) {
+    await el.evaluate((d) => (d as HTMLDialogElement).close());
+  } else if (verb === 'close') {
+    await closeElement(a, ctx);
+  } else if (verb === 'minimize' || verb === 'maximize') {
+    const word = verb === 'minimize' ? /^(minimi[sz]e|minimum)$/i : /^(maximi[sz]e|maximum|full ?screen)$/i;
+    const btn = el.getByRole('button', { name: word });
+    if (!(await btn.count()))
+      throw new PbError(
+        'E_NOT_FOUND',
+        `${said}: no ${verb === 'minimize' ? 'Minimize' : 'Maximize'} button in it`,
+        {
+          possibleCause: `this may be because it ${verb}s another way (give its type a ${verb} verb in its definition)`,
+        },
+      );
+    await btn.first().click({ timeout: ctx.timeout });
+  } else {
+    throw new PbError('E_INPUT', `${said}: it does not say how it is ${OUTCOME_STATE[verb]}`, {
+      possibleCause: `this may be because it is neither a disclosure (details, aria-expanded) nor a dialog; give its type a ${verb} verb in its definition`,
+    });
+  }
+  // The outcome: the verb's state, waited for (a hidden thing may be gone from the page altogether).
+  const plan = parseSentenceWithIt(`ensure it is ${state}`);
+  const ok = await testPlan(
+    plan.actions,
+    { ...ctx, prev: el },
+    ctx.timeout ?? currentSettings().waitTime ?? 5000,
+  );
+  if (!ok)
+    throw new PbError('E_ASSERT', `${said}: it did not become ${state}`, {
+      possibleCause: `this may be because the page did not respond to the ${verb}, or its type ${verb}s another way (give the type a ${verb} verb)`,
+    });
+  recordEvent({ type: 'log', level: 'info', msg: `${said}: it is ${state}` });
+  return undefined;
+}
+
+async function hasCloseButton(el: Locator, ctx: RunCtx): Promise<boolean> {
+  try {
+    return (
+      (await el
+        .locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: closeQuery(ctx) } })}`)
+        .count()) > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The words-first query of the Close Button type in force, with no words: found by its look. */
 function closeQuery(ctx: RunCtx) {
   const cat = getCategory('Close Button');
@@ -5673,6 +5784,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await page.reload();
       return;
     case 'open':
+      if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
         const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
         unfocusApps(ctx.ti);
@@ -5926,8 +6038,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       await switchTab(ctx, text(a.value), true);
       return;
+    case 'expand':
+    case 'collapse':
+    case 'minimize':
+    case 'maximize':
+      return outcomeVerb(a, ctx);
     case 'close': {
-      if (a.kind === 'element') return closeElement(a, ctx);
+      if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
         await closeBrowser(ctx.ti);
         ctx.session = undefined;
