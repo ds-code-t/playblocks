@@ -23,7 +23,7 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 - **A21 `empty` / `blank` / `has no value`: held** (03:06): all three stay; a control has a value when something is set; a container when any text or any control is inside (empty Cells and Rows do not count).
 - **A1 `visible` / `displayed` / `shown`: held** (03:10): `displayed` (rendered, maybe scrolled away) and `visible` (in the viewport) are similar words, both human mode; `shown` dropped.
 - **A5 `first` / `1st`: held** (03:13): both stay, no hint; similar words. Auto-scroll is an ordinary setting (03:11).
-- **Section A, the plain second spellings: held** (03:15): dropped with no hint (A3, A4, A9 to A13, A16, A17, A19, A20, A23); hints only for legal but pointless forms. Left: A14 (`if <step>` / `if able to`), A24 (wait forms).
+- **Section A, the plain second spellings: held** (03:15): dropped with no hint (A3, A4, A9 to A13, A16, A17, A19, A20, A23); hints only for legal but pointless forms. A24: `to disappear` and `gone` dropped too (03:18; the review had wrongly kept `gone`); `wait until` takes any condition. Left: A14 (`if <step>` / `if able to`).
 - **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
 
 ## A. Two forms for one meaning, with no reason for both
