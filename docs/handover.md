@@ -272,3 +272,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 01:37 (hold-1212): **locked** (Dan, voice, 01:37): `is the …` and `that is a <Type>`, with the rest of `is`; one definition serves check and filter.
 - 2026-12-12 01:41 (hold-1212): held, Dan, voice, 01:41: two queries per definition (human / unrestricted); a phrase's exception to human mode, tinted; the aria-label Checkbox bug reframed (fail clearly in human mode). Not built.
 - 2026-12-12 01:46 (hold-1212): **locked** (Dan, voice, 01:45): everything held in the call since 2026-12-11 23:10 (list: changes log section 15), plus a new one, in human mode what is not shown is not there. Next: a deep review of the grammar for duplicates, ambiguities and exceptions (Dan, 01:45).
+- 2026-12-12 01:48 (hold-1212): grammar review written for Dan (01:45): `docs/research/grammar-review-2026-12-12.md` (duplicates, words with two jobs, exceptions; review only).
