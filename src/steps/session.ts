@@ -564,6 +564,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: category "${name}": where is "here" or "anywhere"`);
       const keep = [
         'query',
+        'unrestricted',
         'css',
         'where',
         'aliases',

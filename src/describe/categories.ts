@@ -124,6 +124,13 @@ export interface Category {
    */
   query?: string;
   /**
+   * The unrestricted query (locked 2026-12-12 01:45: two queries per definition): what may also find
+   * this kind of element outside human mode, using what a person cannot see (an aria-label, a test
+   * id, any attribute). Human mode uses only the type's own (human) query; a sentence that starts
+   * `under the hood, …` may use this one too.
+   */
+  unrestricted?: string;
+  /**
    * Variants (CS 36; batch 10, G138): a list or a map of named sub-definitions. When the type has no
    * find rule of its own, their find rules join in page order (references to built-ins and queries
    * of its own). When it has one, they narrow it: each tells a kind of the type's elements, and the

@@ -700,6 +700,12 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
         (cat.look && d.text === undefined) || cat.columnOnly || rowBandNow || headerNamed ? wl : loc.or(wl);
     }
   }
+  // The type's unrestricted query joins outside human mode (two queries per definition).
+  if (cat?.unrestricted && mode !== 'human') {
+    let extra = compileQuery(root, cat.unrestricted, (r, dd) => candidates(r, dd, mode));
+    if (name) extra = extra.filter({ hasText: name }).or(extra.and(root.getByLabel(name)));
+    loc = loc.or(extra);
+  }
   if (cat?.wordless)
     loc = loc.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'wordless' }, self: true })}`);
   // Filters come from the same root, so they stay in the same frame.
