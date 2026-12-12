@@ -66,7 +66,7 @@ const HELD: [Reader, string, string?][] = [
   ['check', 'the "Name" Textbox has a value', 'has a value as a claim and a filter'],
   ['action', 'the Textbox that has a value', 'has a value as a claim and a filter'],
   // units are variants of their type (09:30)
-  ['check', 'the Cell duration is less than 2 hours', 'a unit after a number in a comparison'],
+  ['check', 'the Cell duration is less than 2 hours'],
   // ensure, verify, try: one slot (09:44)
   // run test (15:20)
 ];

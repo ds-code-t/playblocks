@@ -15,7 +15,7 @@ import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from '
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './query.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
-import { isValueType } from './words.ts';
+import { DURATION_UNITS, durationUnit, isValueType } from './words.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -91,7 +91,6 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
   return v.vtype ? convert(x, v.vtype) : x;
 }
 
-/** Read a value as a value type (it reads its left side, batch 18). */
 /**
  * Is a value of a value type? `is` asserts that its owner is of a type: an element type (the Cell
  * is a Textbox) or a value type (the Cell is a number), Dan, 2026-12-11 22:06. One rule per value
@@ -137,9 +136,7 @@ const RECOGNISE: Record<string, (x: unknown) => boolean> = {
   text: (x) => typeof x === 'string',
   date: isDate,
   duration: (x) =>
-    typeof x === 'number' ||
-    (typeof x === 'string' &&
-      /^\d+(?:\.\d+)?\s*(?:ms|milliseconds?|s|seconds?|minutes?|hours?|days?)?$/i.test(x.trim())),
+    typeof x === 'number' || (typeof x === 'string' && x.trim() !== '' && !Number.isNaN(durationOf(x))),
   color: (x) =>
     typeof x === 'string' &&
     /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\([^)]*\))$/i.test(x.trim()),
@@ -209,8 +206,29 @@ export function isOfValueType(x: unknown, vtype: string): boolean {
 const hasKind = (o: Value | ValueList): boolean =>
   o.kind === 'value' ? o.quote === 'kind' : o.items.some((x) => x.kind === 'value' && x.quote === 'kind');
 
+/**
+ * A duration in milliseconds, its plain form: a number is taken as it is; text is a number and a
+ * unit ("90 minutes", "1.5 h"). Anything else is not a duration (NaN, so no comparison holds).
+ */
+export function durationOf(x: unknown): number {
+  if (typeof x === 'number') return x;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([a-z]+)?\s*$/i.exec(String(x ?? ''));
+  if (!m) return Number.NaN;
+  const unit = m[2] ? durationUnit(m[2]) : 1;
+  return unit === undefined ? Number.NaN : Number(m[1]) * unit;
+}
+
+/** Read a value as a value type (it reads its left side, batch 18). */
 export function convert(x: unknown, vtype: string): unknown {
+  // A unit is a variant of duration (held 2026-12-11 09:30): 2 hours is two hours, in milliseconds.
+  const unit = vtype in DURATION_UNITS || `${vtype}s` in DURATION_UNITS ? durationUnit(vtype) : undefined;
+  if (unit !== undefined) {
+    const n = typeof x === 'number' ? x : Number(String(x ?? '').trim());
+    return Number.isNaN(n) ? durationOf(x) : n * unit;
+  }
   switch (vtype) {
+    case 'duration':
+      return durationOf(x);
     case 'number':
     case 'float': {
       const n = typeof x === 'number' ? x : Number(String(x ?? '').replace(/[^\d.eE+-]/g, ''));
@@ -481,7 +499,15 @@ export class Evaluator<N> {
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
-    for (const f of filters) set = await this.keep(set, (n) => this.filter(n, f, scope, th.type));
+    // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
+    // than 2 hours): a filter that compares a value is asked of the thing read as that type.
+    const typed = th.vtype && th.vtype !== 'count' ? th.vtype : undefined;
+    for (const f of filters)
+      set = await this.keep(set, async (n) =>
+        typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
+          ? this.claim({ value: convert(await this.a.text(n), typed) }, f, scope, th.type)
+          : this.filter(n, f, scope, th.type),
+      );
     if (th.nth) set = everyNth(set, th.nth);
     else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
     return set;

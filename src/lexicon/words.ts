@@ -113,6 +113,40 @@ export type Quantifier = (typeof QUANTIFIERS)[number];
 export const COUNT_WORDS = ['exactly', 'more than', 'fewer than', 'at least', 'at most', 'the only'] as const;
 export type CountWord = (typeof COUNT_WORDS)[number];
 
+/**
+ * The units of a duration, in milliseconds (held 2026-12-11 09:30): a unit that says how a value is
+ * written is a variant of its type, so `2 hours` is a duration written in hours. One row per unit;
+ * the singular is read too (1 hour).
+ */
+export const DURATION_UNITS: Readonly<Record<string, number>> = {
+  milliseconds: 1,
+  seconds: 1000,
+  minutes: 60_000,
+  hours: 3_600_000,
+  days: 86_400_000,
+};
+/** The unit a word names (hours, hour, hrs, h …), or undefined. */
+export function durationUnit(word: string): number | undefined {
+  const w = word.toLowerCase();
+  if (w in DURATION_UNITS) return DURATION_UNITS[w];
+  if (`${w}s` in DURATION_UNITS) return DURATION_UNITS[`${w}s`];
+  return (
+    {
+      ms: 1,
+      s: 1000,
+      sec: 1000,
+      secs: 1000,
+      m: 60_000,
+      min: 60_000,
+      mins: 60_000,
+      h: 3_600_000,
+      hr: 3_600_000,
+      hrs: 3_600_000,
+      d: 86_400_000,
+    } as Record<string, number>
+  )[w];
+}
+
 /** Value types (lowercase, section 4; batch 18 adds value and label; batch 21 key; batch 28 times). */
 const BUILT_IN_VALUE_TYPES = [
   'number',
@@ -122,6 +156,8 @@ const BUILT_IN_VALUE_TYPES = [
   'color',
   'date',
   'duration',
+  // the units of a duration are its variants (2 hours, 1 hour)
+  ...Object.keys(DURATION_UNITS).flatMap((u) => [u, u.slice(0, -1)]),
   'regex',
   'text',
   'content',

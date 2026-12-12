@@ -201,6 +201,17 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the 3rd Button is a Button');
   await fails('ensure the 3rd Button is a number');
   await page.evaluate(() => document.querySelector('button:last-of-type')?.remove());
+  // A unit after a number (held 09:30): the units of a duration are its variants.
+  await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.textContent = '90 minutes';
+    document.body.append(b);
+  });
+  await ok('ensure the 3rd Button duration is less than 2 hours');
+  await fails('ensure the 3rd Button duration is less than 1 hour');
+  await ok('ensure the 3rd Button duration equals 5400 seconds');
+  await ok('ensure the 3rd Button contains a duration');
+  await page.evaluate(() => document.querySelector('button:last-of-type')?.remove());
   await ok('for at most 5 Buttons, click it');
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Add;Save;');
 });

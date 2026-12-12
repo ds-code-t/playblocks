@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  convert,
+  durationOf,
   holdsKind,
   isOfValueType,
   defineDefinition,
@@ -601,6 +603,49 @@ describe('quantifiers: the worked table', () => {
     assert.equal(isOfValueType('5 seconds', 'duration'), true);
     assert.equal(holdsKind('contain', 'wait 5 seconds then retry', 'duration'), true);
     assert.throws(() => isOfValueType('x', 'label'), /cannot be asked/);
+  });
+  test('a unit after a number: the units of a duration are its variants (held 2026-12-11 09:30)', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Cell', text: '90 minutes' },
+        { type: 'Cell', text: '3 hours' },
+        { type: 'Cell', text: 'soon' },
+      ],
+    });
+    const holds = async (src: string) => (await check(page, src)).pass;
+    assert.equal(await holds('the 1st Cell duration is less than 2 hours'), true);
+    assert.equal(await holds('the 2nd Cell duration is less than 2 hours'), false);
+    assert.equal(await holds('the 2nd Cell duration is greater than 120 minutes'), true);
+    assert.equal(
+      await holds('the 1st Cell duration equals 5400 seconds'),
+      true,
+      'the same length of time, written another way',
+    );
+    assert.equal(
+      await holds('the 1st Cell duration is greater than 1 hour'),
+      true,
+      'the singular is read too',
+    );
+    assert.equal(
+      await holds('the 3rd Cell duration is less than 2 hours'),
+      false,
+      'not a duration: no comparison holds',
+    );
+    assert.equal(await holds('the 1st Cell contains a duration'), true);
+    assert.equal(await holds('the 3rd Cell contains a duration'), false);
+    assert.deepEqual(
+      await find(page, 'Cell duration less than 2 hours'),
+      [5_400_000],
+      'read in milliseconds, its plain form',
+    );
+    assert.equal(convert(2, 'hours'), 7_200_000);
+    assert.equal(convert('250', 'milliseconds'), 250);
+    assert.equal(durationOf('1.5 h'), 5_400_000);
+    assert.equal(
+      writeCheck(parseCheck('the Cell duration is less than 2 hours', P)),
+      'the Cell duration is less than 2 hours',
+    );
   });
   test('one table: a loop takes what an action takes', () => {
     assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });

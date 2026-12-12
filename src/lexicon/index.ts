@@ -80,6 +80,7 @@ export {
   type CheckResult,
   compareValues,
   convert,
+  durationOf,
   type EvalOptions,
   Evaluator,
   everyNth,

@@ -196,8 +196,10 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           return el.getAttribute('aria-label') ?? (el.labels?.[0]?.innerText ?? '').trim() ?? shown;
         if (vt === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown;
         if (vt === 'content') return shown || typed || '';
-        // value, and the default value (a field's typed value, else its text).
-        return typed ?? shown;
+        // value, and the default value (a field's typed value, else its text). A Button has a value
+        // property too, usually empty: what it holds is then its text (held 2026-12-11 17:35: on a
+        // plain element the value is the text).
+        return typed || shown;
       }, vtype);
     },
     async same(a, b) {

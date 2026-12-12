@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
-**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47, after a unit after a number, 48 (53 of 62 with the five sentences added for `is`). The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -84,6 +84,9 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - One rule per value type says what counts as one (`isOfValueType` in `src/lexicon/evaluate.ts`): number, float, integer, count, times, text, date, duration, color, regex. It is strict about the whole value: `12 items` is not a number. A value type with no rule (`label`, `key` …) says it cannot be asked.
   - One unit test and seven lines in the Chrome real-page test.
   - **Not done:** `boolean` is not a value type in the core (the sandbox has it); a project's own value types have no rule to recognise them yet (that is the value-type model, investigations 4 and 8); the sandbox has neither form yet.
+- **Slice 5, a unit after a number, built 2026-12-11 22:18 to 22:35** (held 09:30). The units of a duration are variants of the type: `milliseconds`, `seconds`, `minutes`, `hours`, `days`, and their singulars (`DURATION_UNITS` in `src/lexicon/words.ts`, one row per unit). `the Cell duration is less than 2 hours`, `… equals 5400 seconds`, `{{t}} minutes is less than 1 hour`. A duration's plain form is milliseconds; text is a number and a unit (`90 minutes`, `1.5 h`). One unit test and four lines in the Chrome real-page test. 48 of the 57 first held sentences are read (53 of 62 with the five added for `is`); 9 are left.
+  - **Two faults found by this slice and fixed:** a type word was not applied before a filter that compares a value (`the Cell duration less than 2 hours` compared the raw text; batch 31's "a type word applies before the filters"), and on a real page a Button read as a value gave an empty text, because a Button has an empty value property (it now gives its text, as the 17:35 hold has it for a plain element).
+  - **Not in this slice:** units for other types (the plan's pass over every value type); `wait 2 days` in the older sentence reader.
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -97,6 +100,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 22:35, after slice 5: `npm run check` passes; `src/steps/lexicon.e2e.ts`, `inert.e2e.ts`, `round2.e2e.ts` and the Chrome tests of `wordsfirst.e2e.ts` pass in Chrome here (its two Firefox tests fail here as on CI, with and without this work).
 - 2026-12-11 22:15, after `is` as defined: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
 - 2026-12-11 22:02, after `labelled`: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
 - 2026-12-11 21:58, after slice 3: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
