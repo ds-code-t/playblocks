@@ -195,6 +195,8 @@ Collected from the findings above; each is small on its own. All were tested.
 | 9 | `click some Buttons` | builds, fails at run time | not buildable |
 | 10 | `click the first Row with a Cell`, opened and saved | becomes `the 1st Row containing a Cell` | kept as typed |
 
+Found later (16:25, `hold-1212b`, `docs/research/word-identities-2026-12-12.md`): **11.** `below the "Orders" Heading, click the 1st Link` is written back as `under the "Orders" Heading, …`, and `under` no longer reads, so such a step stops reading once it is opened in the Workbench and saved. The night build took `under` out of the reader and left it in the writer.
+
 ---
 
 ## Part 2: the open judgment calls
