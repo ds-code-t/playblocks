@@ -10,7 +10,7 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 ## What is left, in order (written 2026-12-12 00:00; the build goes on)
 
-1. ~~`as` after anything~~ built 2026-12-12 00:21 (slice 11 below).
+1. ~~`as` after anything~~ built 2026-12-12 00:11 (slice 11 below).
 2. **The sandbox brought in line** with the core: `labelled` out and `with the label …` / `with the identifier …` in, `is a <value type>`, `contains a number`, `any` after `in` allowed (the core has it, batch 26).
 3. **From investigation 6:** large values as files (held 17:58); an owner for the mask store and the compiled-expression cache; a bound on the save history.
 4. **The Workbench** follows the lexicon (the failure-mode slot, the raw phrase's outline, the new forms), block cosmetics after that.
@@ -132,7 +132,7 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - **One example changed:** `examples/consumer/tests/10-kitchen-sink.spec.ts` counted `"open" Cells`; it now counts `Cells with the text "open"`.
   - **Open ends:** the desktop (Windows) snapshot still finds a cell by its own text; `the "Bread" Row` in a plain table is not found by its first cell (as before tonight; a Row is called by its label column); in the lexicon, `with the identifier` and `with the label` are both built, but the older reader has one text and reads both words as what the type is found by.
   - **Tests:** `src/lexicon/lexicon.test.ts` (the test that was `labelled`), `src/lexicon/holds.test.ts`, `src/steps/holds.test.ts`, 26 new lines in the Chrome real-page test, three more held sentences.
-- **Slice 11, `as` after anything, built 2026-12-12 00:03 to 00:21** (held 09:36). `as "d"` at the end of any phrase writes what the phrase found into the step's map: `hover the "Save" Button as "b", click {{b}}` (the rest of the line), and `wait for the "Add" Button as "b":` with steps nested under it. The name is gone when the step ends (checked in the real project). The storing side is the one a loop's `as` already used.
+- **Slice 11, `as` after anything, built 2026-12-12 00:03 to 00:11** (held 09:36). `as "d"` at the end of any phrase writes what the phrase found into the step's map: `hover the "Save" Button as "b", click {{b}}` (the rest of the line), and `wait for the "Add" Button as "b":` with steps nested under it. The name is gone when the step ends (checked in the real project). The storing side is the one a loop's `as` already used.
   - **Which thing is named:** the nearest one before the name. `click the Link in the Row containing "Bo" as "r"` names the Row that Link is in; `hover (the Link in the Row containing "Ada") as "l"` names the Link.
   - **Fixed on the way:** a named element could not be the place a relation looks in (`click the Link in {{r}}` found nothing; only `in {{r}}, click the Link` worked). It is now that same element, as the hold's own example needs (`click the "OK" Button in {{d}}`).
   - **Not built:** `as` in the middle of a phrase (`ensure the Row as "r" is visible`, `hover the Link as "l" in the Row as "r"`); in the older reader, the nearest thing after a relation other than `in` or `containing` (refused with a message that says how to write it).
@@ -173,7 +173,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
-- 2026-12-12 00:21, after slice 11: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; the real project of `runkinds.e2e.ts` passes (5 tests in it).
+- 2026-12-12 00:11, after slice 11: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; the real project of `runkinds.e2e.ts` passes (5 tests in it).
 - 2026-12-12 00:02: CI for the slice 8 push (`367ec2d`), Windows: 199 pass, 2 fail, the two Firefox tests known from before this build. The runs for slices 9 and 10 were still queued.
 - 2026-12-11 23:57, after slices 9 and 10: `npm run check` passes; in Chrome here `lexicon.e2e.ts` (5), `round2.e2e.ts` (8), `batch14.e2e.ts` (2), `every`, `inert` and the four Chrome tests of `wordsfirst.e2e.ts` pass. The consumer example project was not run here.
 - 2026-12-11 23:06, after slice 8: `npm run check` passes; in Chrome here the five tests of `src/steps/lexicon.e2e.ts`, `every.e2e.ts`, `inert.e2e.ts`, the eight of `round2.e2e.ts` and the four Chrome tests of `wordsfirst.e2e.ts` pass (its two Firefox tests fail as before this build; Firefox is not installed here). CI for tonight's later pushes was not read.
