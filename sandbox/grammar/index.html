@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PlayBlocks grammar sandbox</title>
-<meta name="claude:search" content="A landscape-only Blockly sandbox for the PlayBlocks step grammar as locked through batch 31: typed pieces that connect only in legal ways, plus menus offering every legal join, the claim popping out in checks, some/all/no everywhere, for every/any loops, if / if verified / if able to, verify: and try: wrappers, always on cleanup, colon nesting on any step, lists and groups with minimal parentheses, collapsed blocks shown as one line.">
+<meta name="claude:search" content="A landscape-only Blockly sandbox for the PlayBlocks step grammar: typed pieces that connect only in legal ways, menus offering every legal join, and a Reading panel that prints each step as a sentence and says how it runs. Version 11 holds the how-many words in one table (every, some, any, no, counts, the only), loops that start with one, groups with none of or 2 of in front, is with a value, labelled and has a value as a filter. A block-based grammar playground with a portfolio and gallery of examples.">
 <style>
 /* VOICE: a working bench for a language designer, calm and exact.
    IDEA: a typesetter's case of word blocks beside a proof sheet.
@@ -174,7 +174,7 @@ body.wide #pitems>div{display:grid;grid-template-columns:repeat(auto-fill,minmax
     <button role="tab" aria-selected="false" data-v="gallery">Gallery</button>
     <button role="tab" aria-selected="false" data-v="dictionary">Rules</button>
     <span id="live" class="livebadge" hidden></span>
-    <button id="saveLayout" title="Remember which blocks are collapsed">Save layout</button><button id="restoreLayout" title="Put every block back to how it was collapsed or expanded when the layout was last saved">Restore layout</button><a href="v9.html" class="note">previous version</a>
+    <button id="saveLayout" title="Remember which blocks are collapsed">Save layout</button><button id="restoreLayout" title="Put every block back to how it was collapsed or expanded when the layout was last saved">Restore layout</button><a href="v10.html" class="note">previous version</a>
   </nav>
 </header>
 <div class="legend" aria-label="Kinds">
