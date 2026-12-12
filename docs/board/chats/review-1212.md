@@ -3,7 +3,7 @@
 status: active
 purpose: Walk Dan through the grammar review (voice, 2026-12-12)
 started: 2026-12-12T09:12:54Z
-last seen: 2026-12-12T09:51:27Z
+last seen: 2026-12-12T09:51:32Z
 inbox mark: 2026-12-12T09:12:54Z
 
 ## Log
@@ -35,3 +35,4 @@ inbox mark: 2026-12-12T09:12:54Z
 - 2026-12-12T09:46:41Z claimed matches-1212
 - 2026-12-12T09:46:46Z released matches-1212: recorded
 - 2026-12-12T09:51:27Z claimed pattern-cmp-1212
+- 2026-12-12T09:51:32Z released pattern-cmp-1212: recorded
