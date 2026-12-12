@@ -25,7 +25,7 @@ Version 11 (2026-12-11 19:00 onward, chat `build-sandbox-1211`): rebuilt from th
 - **A value's source is its own drop-down** (held 11:00): typed in, a reference, a sealed slot or an expression, in front of the value; the type drop-down behind it lists written forms only. The saved shape did not change.
 - **"Make a list of its own"** on the right-click menu (held 15:28): the old "Make a group", named for what it does.
 - **`no` in the how-many list** is drawn a little apart (held 15:13).
-- **Checks, all passing 2026-12-11 21:10:** `locked.mjs` (107 sentences, 28 of them held ones), `legalall.mjs` (762 cards), `menus.mjs`, `deep.mjs`, `uniq.mjs` for action, check, object and claim (no two shapes read the same, apart from a group around one unit, which prints the same on purpose), `uniq.mjs … quant` for the how-many shapes (0), `nest.mjs` both ways, `else.mjs`, `ghost.mjs`.
+- **Checks, all passing 2026-12-11 20:50:** `locked.mjs` (107 sentences, 28 of them held ones), `legalall.mjs` (762 cards), `menus.mjs`, `deep.mjs`, `uniq.mjs` for action, check, object and claim (no two shapes read the same, apart from a group around one unit, which prints the same on purpose), `uniq.mjs … quant` for the how-many shapes (0), `nest.mjs` both ways, `else.mjs`, `ghost.mjs`.
 
 Published 2026-12-11 19:47 to the same Claude artifact as before (`b4cb0eaf-a652-456c-89cb-b02949409893`), with `v10.html` beside it and the "previous version" link pointing there.
 

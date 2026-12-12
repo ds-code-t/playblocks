@@ -207,7 +207,7 @@ Full wording: `docs/design.md`, the entry "Held in the walk-through of the inves
 - **Grammar rules this build added, all following from the table** (none is a special case): one how-many word to a unit; a position right after a how-many word steps; a how-many word stands only where its row offers it, and the inside of a relation or of `count of` is a test; a loop's set starts with a how-many word; a type after `is a` takes nothing else; `has a value` never stands in front of the thing; a group with a how-many word in front takes parentheses only when something follows the whole group.
 - **All checks pass** (section 8). The uniqueness check found one real clash while building (`none of Row content` read two ways), fixed by the last rule above.
 
-## 13. Built in the sandbox after Dan's "keep going" (2026-12-11 20:35 to 21:15, chat `build-sandbox-1211`)
+## 13. Built in the sandbox after Dan's "keep going" (2026-12-11 20:35 to 20:52, chat `build-sandbox-1211`)
 
 Dan, typed, 20:33: "I can't review it right now. If it looks good to you then just keep going". Nothing below is locked; it is built from the holds for review afterwards.
 
@@ -218,3 +218,7 @@ Dan, typed, 20:33: "I can't review it right now. If it looks good to you then ju
 - **Small:** "Make a list of its own" on the right-click menu (15:28); `no` drawn apart in the how-many list (15:13); the `run test` block's own label.
 - **Not built, with the reason** (sandbox README): `as` after anything collides with the line's own `as` and needs a rule from Dan (proposed: nearest thing, parentheses otherwise); `do not` as a slot has no text form yet; nesting by dropping is drag-code work; the modes on else-if sections.
 - **Checks:** section 8, all passing; `locked.mjs` now holds 107 sentences.
+
+## 14. `is`, defined; a kind of value after a comparison word (Dan, typed, 2026-12-11 22:06 to 22:09, held)
+
+Full wording: `docs/design.md`, the entry "`is`, defined". In short: `is` with a value means what `equals` means unless defined otherwise; with a state it asserts the state; `is a <type>` asserts what the owner itself is (an element type for an element, a value type for a value: `{{total}} is a number`, `the Cell content is a number`). What an element holds is asked with a comparison word and a kind of value: `the Cell contains a number`, `equals a number`, `starting with a number`, `ending with a number`, `contains a number or a date`. New keyword shape: `a` / `an` and a value type as the object of a comparison word. Built in the core; not in the sandbox yet.

@@ -35,8 +35,12 @@ export interface Value {
   kind: 'value';
   /** The text inside its delimiters. */
   text: string;
-  /** double: a string; number: a plain number; template: {{x}}; slot: '...'; regex: /.../. */
-  quote: 'double' | 'number' | 'template' | 'slot' | 'regex';
+  /**
+   * double: a string; number: a plain number; template: {{x}}; slot: '...'; regex: /.../;
+   * kind: `a number`, any value of the value type named in `text` (Dan, 2026-12-11 22:09: the Cell
+   * contains a number), as the object of a comparison word.
+   */
+  quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
   /** A value type after it: "5" number, {{x}} number. */
   vtype?: string;
   /** A comparison modifier after it (lexicon row 3): `"x" ignoring case`. */
@@ -664,6 +668,13 @@ class Parser {
           continue;
         }
         const art = this.lw(neg ? 3 : 2);
+        const vt = this.lw(neg ? 4 : 3);
+        if ((be === 'is' || be === 'are') && (art === 'a' || art === 'an') && vt && isValueType(vt)) {
+          // that is a number: a value type asked of what the thing holds (Dan, 2026-12-11 22:06).
+          this.i += neg ? 5 : 4;
+          th.filters.push({ kind: 'type', type: vt, ...(neg ? { not: true } : {}) });
+          continue;
+        }
         if ((be === 'is' || be === 'are') && (art === 'a' || art === 'an') && this.isTypeAt(neg ? 4 : 3)) {
           // that is a Row (held 2026-12-11 10:06): a type check as a filter.
           this.i += neg ? 4 : 3;
@@ -817,9 +828,37 @@ class Parser {
     return undefined;
   }
 
+  /**
+   * `a number`, `a date or a number`: any value of a value type, as the object of a comparison word
+   * (Dan, 2026-12-11 22:09: `the Cell contains a number`). Value types are lowercase, so `a Link`
+   * (a thing to find) is never read here.
+   */
+  kindValues(): Value | ValueList | undefined {
+    const at = (k: number) =>
+      (this.lw(k) === 'a' || this.lw(k) === 'an') && !!this.lw(k + 1) && isValueType(this.lw(k + 1)!);
+    if (!at(0)) return undefined;
+    const items: Value[] = [];
+    let by: 'and' | 'or' | undefined;
+    for (;;) {
+      items.push({ kind: 'value', text: this.lw(1)!, quote: 'kind' });
+      this.i += 2;
+      const w = this.lw();
+      if ((w === 'or' || w === 'and') && at(1)) {
+        if (by && by !== w) this.fail('a list mixes "or" and "and"');
+        by = w;
+        this.i++;
+        continue;
+      }
+      break;
+    }
+    return items.length === 1 ? items[0] : { kind: 'list', by: by ?? 'or', items };
+  }
+
   /** A coupling word's object: values, or one or more things joined by and / or. */
   object(word: string, depth: number): Operand {
     if (!this.peek()) this.fail(`"${formFor(word, 'filter')}" has nothing after it`);
+    const kinds = this.kindValues();
+    if (kinds) return kinds;
     const front = this.listFront();
     const first = this.operand(depth + 1);
     if (front) {
@@ -886,6 +925,12 @@ class Parser {
         const ty = this.types(ws)!;
         this.i += ty.length;
         return { kind: 'type', type: ty.name, ...(not ? { not: true } : {}) };
+      }
+      if ((st === 'a' || st === 'an') && this.lw(1) && isValueType(this.lw(1)!)) {
+        // is a number: the owner is of a value type (Dan, 2026-12-11 22:06).
+        const ty = this.lw(1)!;
+        this.i += 2;
+        return { kind: 'type', type: ty, ...(not ? { not: true } : {}) };
       }
       if (st === 'the' || st === 'every' || st === 'no') {
         // is the …: a particular element found on the page; the check is that they are the same one.
@@ -1055,7 +1100,9 @@ function valueText(v: Value): string {
           ? `'${v.text}'`
           : v.quote === 'regex'
             ? `/${v.text}/`
-            : v.text;
+            : v.quote === 'kind'
+              ? `${/^[aeiou]/i.test(v.text) ? 'an' : 'a'} ${v.text}`
+              : v.text;
   const typed = v.vtype ? `${body} ${v.vtype}` : body;
   return v.modifier ? `${typed} ${v.modifier}` : typed;
 }

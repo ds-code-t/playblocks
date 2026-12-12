@@ -1,6 +1,6 @@
 # Build: the grammar held on 2026-12-11, into the core of PlayBlocks
 
-Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
+Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 **Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
@@ -33,7 +33,7 @@ Not in this build until Dan settles them: `as` after anything (it collides with 
 
 ## Slice 1, the how-many words: what the core does today, and the one table
 
-**Found 2026-12-11 22:10, by reading `src/lexicon/evaluate.ts`:**
+**Found 2026-12-11 21:05, by reading `src/lexicon/evaluate.ts`:**
 
 - The core knows `every`, `any` and `no` (batch 25). It has no `some` and no `the only`.
 - A count on a subject or a target is read and then not used: `click 3 Buttons` acts on every Button, and `3 Rows are checked` asks that every Row is checked. A count only counts inside `with` and `contains` (`a Row with 3 Cells`). Batch 31's rule for a count in an action (the first three, failing on fewer) is not in the core.
@@ -60,24 +60,31 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 
 ## Built so far
 
-- **A named step's values end with the test that ran it** (Dan, 18:03): `src/data/layers.ts`, a test in `src/data/data.test.ts`. Pushed 21:40.
-- **Slice 1, the how-many words, built 22:15 to 22:50.** `src/lexicon/quantity.ts` is the one table (ten rows). The reader and writer know `some` and `the only`; a check, both kinds of relation and an action read the table in place of their own branches; a loop takes any how-many word an action takes, and the four places that spelled out `for every|any|no` now read one pattern built from the table (`LOOP_START`). Five tests in `src/lexicon/lexicon.test.ts` ("one table: …"). Ten todo marks came off: 41 of the 57 held sentences are read, 16 are left.
+
+- **A named step's values end with the test that ran it** (Dan, 18:03): `src/data/layers.ts`, a test in `src/data/data.test.ts`. Pushed 20:57.
+- **Slice 1, the how-many words, built 21:05 to 21:20.** `src/lexicon/quantity.ts` is the one table (ten rows). The reader and writer know `some` and `the only`; a check, both kinds of relation and an action read the table in place of their own branches; a loop takes any how-many word an action takes, and the four places that spelled out `for every|any|no` now read one pattern built from the table (`LOOP_START`). Five tests in `src/lexicon/lexicon.test.ts` ("one table: …"). Ten todo marks came off: 41 of the 57 held sentences are read, 16 are left.
   - **What changed for existing tests:** a count on a subject or a target is now used (calls 1 and 2). `click 3 Buttons` takes the first three and fails on fewer, where it used to act on every Button; `3 Rows are checked` asks that exactly three are checked, where it used to ask that every Row is.
-  - **Targeted test in Chrome, 2026-12-11 23:35** (`src/steps/lexicon.e2e.ts`, a third test on a real page): `some`, counts and `the only` as checks; a count, `the only` and `at most` as actions; counted loops. It found two things the unit tests could not, both fixed: `click some Buttons` was refused when read but not when run (the refusal is now where the action is carried out, from the table); and a loop whose set starts with a count was not found on the page (the loop now takes what the action would, through the same function).
+  - **Targeted test in Chrome, 2026-12-11 21:47** (`src/steps/lexicon.e2e.ts`, a third test on a real page): `some`, counts and `the only` as checks; a count, `the only` and `at most` as actions; counted loops. It found two things the unit tests could not, both fixed: `click some Buttons` was refused when read but not when run (the refusal is now where the action is carried out, from the table); and a loop whose set starts with a count was not found on the page (the loop now takes what the action would, through the same function).
   - **Not done in this slice:** a project's own definition of a count word (the definition map takes the wrapping words only, as before); the Workbench's drop-downs.
 
-- **Slice 2, the word in front of a list, built 2026-12-12 00:00 to 00:20** (held 10:54). `none of "A" "B"`, `2 of "A" "B" "C"`, `at least 2 of …` (and `at most`, `more than`, `fewer than`) in front of a list of values, as a claim's object and as a filter's. A list now tallies through the same table as everything else: the joiner `and` is the row `every`, `or` is the row `some`, and a word in front names its row outright (`listHolds` in `src/lexicon/evaluate.ts`). One unit test and five lines in the Chrome real-page test. 43 of the 57 held sentences are read; 14 are left.
+- **Slice 2, the word in front of a list, built 2026-12-11 21:48 to 21:52** (held 10:54). `none of "A" "B"`, `2 of "A" "B" "C"`, `at least 2 of …` (and `at most`, `more than`, `fewer than`) in front of a list of values, as a claim's object and as a filter's. A list now tallies through the same table as everything else: the joiner `and` is the row `every`, `or` is the row `some`, and a word in front names its row outright (`listHolds` in `src/lexicon/evaluate.ts`). One unit test and five lines in the Chrome real-page test. 43 of the 57 held sentences are read; 14 are left.
   - **Not in this slice:** a how-many word in front of a list of things (`none of the Row and the Cell`); the older `none of the Rows`, read as `no Rows` with a hint, is unchanged.
-- **Slice 3, `is`, built 2026-12-12 00:25 to 00:55** (held 10:06, 10:49).
+- **Slice 3, `is`, built 2026-12-11 21:53 to 21:58** (held 10:06, 10:49).
   - `is` with a value is a comparison word of its own: `the Status is "Open"` is kept as written and means what `equals` means, and a project can define `is` apart from `equals` (a coupling definition named `is`). **This changes a locked rule:** batch 17 read `is "x"` as `equals "x"` with a hint; the test that held that now holds the new rule.
   - `is the …`: the same element as the first one the description finds (`the Active Element is the 2nd checked Row`, `… is not the 1st Row`).
   - `is a <Type>` as a filter: `the Element starting with "A" and that is a Row`; `that is not a Row`.
   - One unit test and seven lines in the Chrome real-page test. 45 of the 57 held sentences are read; 12 are left.
   - **Not in this slice:** `Element` as the general type on a real page was not tried (the unit tests' fake page has no general type); the claim slot does not pop `is the …` in and out (it stays a claim).
-- **Slice 4, first half: `labelled`, built 2026-12-12 01:00 to 01:25** (held 11:22). A relation word that reads the label: `the Textbox labelled "Name"`, `… is labelled "Name"`, `not labelled`, a list after it, and the spelling `labeled`. It asks the label the way the name in front of a type does, through the same search, so the two can never differ. One unit test and five lines in the Chrome real-page test. 47 of the 57 held sentences are read; 10 are left.
+- **Slice 4, first half: `labelled`, built 2026-12-11 21:59 to 22:02** (held 11:22). A relation word that reads the label: `the Textbox labelled "Name"`, `… is labelled "Name"`, `not labelled`, a list after it, and the spelling `labeled`. It asks the label the way the name in front of a type does, through the same search, so the two can never differ. One unit test and five lines in the Chrome real-page test. 47 of the 57 held sentences are read; 10 are left.
   - **Found while testing in Chrome, older than this build and not fixed here:** on a bare page, a Checkbox named only by an `aria-label` is not found by its name (`ensure the "b2" Checkbox is not checked` says it is checked; a Button by its name is found). `labelled` gives the same answer as the name in front, as it should, so the fault is in how that name is matched.
   - **`has a value` is not built yet.** The hold (15:08) says a container has a value only when something inside does and that a control "always does"; what that means for an empty Textbox needs one line from Dan before it goes into the page reader.
-- **CI for slice 1, read 2026-12-12 00:00:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
+- **`is`, as Dan defined it at 22:06 and 22:09, built 22:08 to 22:15.**
+  - `is a <type>` asks what the owner itself is: an element is of an element type (`the Cell is a Textbox`), a value of a value type (`{{n}} is a number`, `the Cell content is a number`, `… is not an integer`). `the Cell is a number` is false, and `Cell that is a number` finds nothing: a Cell is a Cell.
+  - A comparison word takes a kind of value: `the Cell contains a number` (some part of what it holds), `equals a number` (the whole of it), `starts with a number`, `ends with a number`, `contains a number or a date`, `does not contain a number`; as a filter too (`the Cell containing a number`). A part is a word of the text, or two words together (`5 seconds`), with the signs and punctuation around it left off, so `$1,234.50 total` contains a number.
+  - One rule per value type says what counts as one (`isOfValueType` in `src/lexicon/evaluate.ts`): number, float, integer, count, times, text, date, duration, color, regex. It is strict about the whole value: `12 items` is not a number. A value type with no rule (`label`, `key` …) says it cannot be asked.
+  - One unit test and seven lines in the Chrome real-page test.
+  - **Not done:** `boolean` is not a value type in the core (the sandbox has it); a project's own value types have no rule to recognise them yet (that is the value-type model, investigations 4 and 8); the sandbox has neither form yet.
+- **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
 
@@ -90,10 +97,11 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
-- 2026-12-12 01:25, after `labelled`: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
-- 2026-12-12 00:55, after slice 3: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
-- 2026-12-12 00:20, after slice 2: `npm run check` passes; the three tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.
-- 2026-12-11 23:40: the three tests of `src/steps/lexicon.e2e.ts` and `src/steps/every.e2e.ts` pass in Chrome here; `npm run check` passes.
-- 2026-12-11 23:00: `npm run check` (type check, lint, module boundaries, licences, the unit suite) passes. The first push of the held-sentence test broke the boundary rule (a test in `lexicon` imported the step reader); the whole sentences now live in `src/steps`. CI was already failing before this build on the end-to-end and desktop jobs (every push of 2026-12-11, the notes-only ones included); that is not from this work and is not looked into here.
-- 2026-12-11 22:50, after slice 1: type check clean; lint clean on `src/lexicon`; the whole unit suite passes (the 16 held sentences not read yet show as todo, not as failures). End-to-end tests: CI.
-- 2026-12-11 21:40, after the named-step fix: type check clean; lint clean on the changed files; 679 unit tests pass. The end-to-end tests were not run in this workspace (no Playwright browsers); CI runs them.
+- 2026-12-11 22:15, after `is` as defined: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
+- 2026-12-11 22:02, after `labelled`: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
+- 2026-12-11 21:58, after slice 3: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
+- 2026-12-11 21:52, after slice 2: `npm run check` passes; the three tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.
+- 2026-12-11 21:47: the three tests of `src/steps/lexicon.e2e.ts` and `src/steps/every.e2e.ts` pass in Chrome here; `npm run check` passes.
+- 2026-12-11 21:22: `npm run check` (type check, lint, module boundaries, licences, the unit suite) passes. The first push of the held-sentence test broke the boundary rule (a test in `lexicon` imported the step reader); the whole sentences now live in `src/steps`. CI was already failing before this build on the end-to-end and desktop jobs (every push of 2026-12-11, the notes-only ones included); that is not from this work and is not looked into here.
+- 2026-12-11 21:18, after slice 1: type check clean; lint clean on `src/lexicon`; the whole unit suite passes (the 16 held sentences not read yet show as todo, not as failures). End-to-end tests: CI.
+- 2026-12-11 20:57, after the named-step fix: type check clean; lint clean on the changed files; 679 unit tests pass. The end-to-end tests were not run in this workspace (no Playwright browsers); CI runs them.

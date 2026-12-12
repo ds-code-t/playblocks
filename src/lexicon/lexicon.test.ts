@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  holdsKind,
+  isOfValueType,
   defineDefinition,
   resetDefinitions,
   actionQuery,
@@ -543,6 +545,62 @@ describe('quantifiers: the worked table', () => {
       writeCheck(parseCheck('the Textbox is labelled "Name"', P)),
       'the Textbox is labelled "Name"',
     );
+  });
+  test('is asserts a value, a state, or the type of its owner; a comparison word takes a kind of value (Dan, 2026-12-11 22:06, 22:09)', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Cell', text: '42' },
+        { type: 'Cell', text: '12 items' },
+        { type: 'Cell', text: 'due 2026-12-10.', states: ['checked'] },
+        { type: 'Cell', text: '$1,234.50 total' },
+      ],
+    });
+    const holds = async (src: string) => (await check(page, src)).pass;
+    // is a <type> asks the owner itself: an element is of an element type, never of a value type
+    assert.equal(await holds('the 1st Cell is a Cell'), true);
+    assert.equal(await holds('the 1st Cell is a number'), false, 'a Cell is not a number');
+    assert.equal(await holds('the 1st Cell is not a number'), true);
+    assert.deepEqual(await find(page, 'Cell that is a number'), []);
+    // ... and a value is of a value type
+    assert.equal(await holds('the 1st Cell content is a number'), true);
+    assert.equal(await holds('the 2nd Cell content is a number'), false, '"12 items" is not a number');
+    assert.equal(await holds('the 1st Cell content is an integer'), true);
+    const c = parseCheck('{{n}} is a number', P);
+    assert.equal((await new Evaluator(adapter(page, { n: '7.5' })).check(c.subject, c.claim)).pass, true);
+    assert.equal((await new Evaluator(adapter(page, { n: 'seven' })).check(c.subject, c.claim)).pass, false);
+    // what an element holds is asked with a comparison word and a kind of value
+    assert.equal(await holds('the 1st Cell contains a number'), true);
+    assert.equal(await holds('the 2nd Cell contains a number'), true, 'some part of "12 items" is a number');
+    assert.equal(await holds('the 3rd Cell contains a number'), false);
+    assert.equal(await holds('the 3rd Cell contains a date'), true);
+    assert.equal(await holds('the 4th Cell contains a number'), true, 'the signs around it are left off');
+    assert.equal(await holds('the 1st Cell equals a number'), true, 'the whole of it');
+    assert.equal(await holds('the 2nd Cell equals a number'), false);
+    assert.equal(await holds('the 2nd Cell starts with a number'), true);
+    assert.equal(await holds('the 2nd Cell ends with a number'), false);
+    assert.equal(await holds('the 3rd Cell contains a number or a date'), true);
+    assert.equal(await holds('the 3rd Cell does not contain a number'), true);
+    assert.deepEqual(await find(page, 'Cell containing a number'), ['42', '12 items', '$1,234.50 total']);
+    assert.deepEqual(await find(page, 'Cell equaling a number'), ['42']);
+    // the other uses of is: a state, a value
+    assert.equal(await holds('the 3rd Cell is checked'), true);
+    assert.equal(await holds('the 1st Cell is "42"'), true);
+    for (const src of [
+      'the Cell contains a number',
+      'the Cell contains a number or a date',
+      'the Cell content is not an integer',
+    ])
+      assert.equal(writeCheck(parseCheck(src, P)), src, 'written back as read');
+    // the rules themselves
+    assert.equal(isOfValueType('1,234.5', 'number'), true);
+    assert.equal(isOfValueType('1,23', 'number'), false);
+    assert.equal(isOfValueType('2026-02-30', 'date'), false, 'not a day that exists');
+    assert.equal(isOfValueType('12/10/2026', 'date'), true);
+    assert.equal(isOfValueType('#ff0000', 'color'), true);
+    assert.equal(isOfValueType('5 seconds', 'duration'), true);
+    assert.equal(holdsKind('contain', 'wait 5 seconds then retry', 'duration'), true);
+    assert.throws(() => isOfValueType('x', 'label'), /cannot be asked/);
   });
   test('one table: a loop takes what an action takes', () => {
     assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });

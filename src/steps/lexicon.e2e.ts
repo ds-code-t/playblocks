@@ -186,6 +186,21 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('for the only 1 unchecked Checkbox, check it');
   assert.deepEqual(await checked(), [true, true, true, true, true, true]);
   await fails('for 3 Buttons, click it', /2 found, and it needs 3/);
+  // A comparison word takes a kind of value (Dan, 22:09: the Cell contains a number); is a <type>
+  // asks the owner itself, so a Button is a Button and never a number.
+  await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.textContent = '42 items';
+    document.body.append(b);
+  });
+  await ok('ensure the 3rd Button contains a number');
+  await fails('ensure the 1st Button contains a number');
+  await ok('ensure the 3rd Button starts with a number');
+  await fails('ensure the 3rd Button equals a number');
+  await ok('ensure the Button containing a number is the 3rd Button');
+  await ok('ensure the 3rd Button is a Button');
+  await fails('ensure the 3rd Button is a number');
+  await page.evaluate(() => document.querySelector('button:last-of-type')?.remove());
   await ok('for at most 5 Buttons, click it');
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Add;Save;');
 });

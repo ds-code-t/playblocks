@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `is` and kinds of value (Dan, 2026-12-11 22:06 to 22:09, held): `is a <value type>` asserts that a value is of a type (`verify {{total}} is a number`, `the Cell content is a number`); a comparison word takes a kind of value as its object (`ensure the Cell contains a number`, `equals a number`, `starting with a number`, `contains a number or a date`). `is a <type>` asks what the owner itself is, so `the Cell is a number` is false.
 - `labelled` in the grammar module (held by Dan on 2026-12-11 11:22, not locked): `the Textbox labelled "Name"`, `ensure the 2nd Button is labelled "Save"`, `not labelled`, and the spelling `labeled`. It reads the label through the same search as the name in front of a type.
 - `is` (held by Dan on 2026-12-11 10:06 and 10:49, not locked): `is the …` checks that two descriptions find the same element (`ensure the Active Element is the 2nd checked Row`); `is a <Type>` works as a filter (`the Element starting with "A" and that is a Row`).
 - Changed: `is` with a value is kept as written and is a comparison word of its own (`verify the Status is "Open"`); it means what `equals` means unless a project defines `is` itself. It used to be rewritten to `equals` with a hint (batch 17).

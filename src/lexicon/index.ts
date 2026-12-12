@@ -74,7 +74,9 @@ export {
 export {
   type Adapter,
   type CompareOptions,
+  holdsKind,
   holdsOf,
+  isOfValueType,
   type CheckResult,
   compareValues,
   convert,

@@ -11,10 +11,11 @@
 //   filters (batch 26);
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
-import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
+import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './query.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './query.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
+import { isValueType } from './words.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -91,6 +92,123 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
 }
 
 /** Read a value as a value type (it reads its left side, batch 18). */
+/**
+ * Is a value of a value type? `is` asserts that its owner is of a type: an element type (the Cell
+ * is a Textbox) or a value type (the Cell is a number), Dan, 2026-12-11 22:06. One rule per value
+ * type, strict about the whole value: "12 items" is not a number, though it can be read as one.
+ * A type with no rule here cannot be asked yet, and says so.
+ */
+const numberText = (x: unknown): string | undefined =>
+  typeof x === 'number'
+    ? String(x)
+    : typeof x === 'string'
+      ? x.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '')
+      : undefined;
+const isNumber = (x: unknown): boolean => {
+  const s = numberText(x);
+  return (
+    s !== undefined && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s) && Number.isFinite(Number(s))
+  );
+};
+const isDate = (x: unknown): boolean => {
+  if (x instanceof Date) return !Number.isNaN(x.getTime());
+  if (typeof x !== 'string') return false;
+  const s = x.trim();
+  const iso =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(s);
+  const ok = (y: number, m: number, d: number) => {
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  };
+  if (iso) return ok(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  // Day and month in either order (12/10/2026, 10.12.2026): a date when one of the two readings is one.
+  const dm = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+  return (
+    !!dm &&
+    (ok(Number(dm[3]), Number(dm[1]), Number(dm[2])) || ok(Number(dm[3]), Number(dm[2]), Number(dm[1])))
+  );
+};
+const RECOGNISE: Record<string, (x: unknown) => boolean> = {
+  number: isNumber,
+  float: isNumber,
+  integer: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))),
+  count: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))) && Number(numberText(x)) >= 0,
+  times: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))) && Number(numberText(x)) >= 0,
+  text: (x) => typeof x === 'string',
+  date: isDate,
+  duration: (x) =>
+    typeof x === 'number' ||
+    (typeof x === 'string' &&
+      /^\d+(?:\.\d+)?\s*(?:ms|milliseconds?|s|seconds?|minutes?|hours?|days?)?$/i.test(x.trim())),
+  color: (x) =>
+    typeof x === 'string' &&
+    /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\([^)]*\))$/i.test(x.trim()),
+  regex: (x) => {
+    if (x instanceof RegExp) return true;
+    if (typeof x !== 'string') return false;
+    try {
+      new RegExp(x);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+/**
+ * Does a value hold a value of a type, the way a comparison word asks (Dan, 2026-12-11 22:09)?
+ * equals: the whole of it is one; contains: some part of it is; starting with and ending with: its
+ * first or last part is. A part is a word of the text, or two words together (5 seconds), with the
+ * punctuation and signs around it left off ("$1,234.50," holds the number 1,234.50).
+ */
+export function holdsKind(word: string, have: unknown, vtype: string): boolean {
+  if (typeof have !== 'string') return isOfValueType(have, vtype);
+  const text = have.trim();
+  if (word === 'equal' || word === 'is') return isOfValueType(text, vtype);
+  const toks = text.split(/\s+/).filter(Boolean);
+  const bare = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const parts = (k: number): string[] => {
+    const one = toks[k];
+    const two = k + 1 < toks.length ? `${one} ${toks[k + 1]}` : undefined;
+    return [one, bare(one), ...(two ? [two, bare(two)] : [])];
+  };
+  const ok = (cands: string[]) => cands.some((c) => c !== '' && isOfValueType(c, vtype));
+  if (!toks.length) return false;
+  switch (word) {
+    case 'contain':
+    case 'with':
+      return toks.some((_, k) => ok(parts(k)));
+    case 'start with':
+      return ok(parts(0));
+    case 'end with':
+      return ok([
+        toks[toks.length - 1],
+        bare(toks[toks.length - 1]),
+        ...(toks.length > 1 ? [`${toks[toks.length - 2]} ${toks[toks.length - 1]}`] : []),
+      ]);
+    default:
+      throw new PbError('E_INPUT', `"${word}" does not take a kind of value (a ${vtype})`, {
+        possibleCause:
+          'this may be because a kind of value goes after equals, contains, starting with or ending with',
+      });
+  }
+}
+
+export function isOfValueType(x: unknown, vtype: string): boolean {
+  const rule = RECOGNISE[vtype];
+  if (!rule)
+    throw new PbError(
+      'E_INPUT',
+      `"is a ${vtype}" cannot be asked: the value type ${vtype} has no rule to recognise it`,
+      {
+        possibleCause: `this may be because ${vtype} reads or converts a value rather than naming a kind of value; the kinds that can be asked are ${Object.keys(RECOGNISE).join(', ')}`,
+      },
+    );
+  return rule(x);
+}
+
+const hasKind = (o: Value | ValueList): boolean =>
+  o.kind === 'value' ? o.quote === 'kind' : o.items.some((x) => x.kind === 'value' && x.quote === 'kind');
+
 export function convert(x: unknown, vtype: string): unknown {
   switch (vtype) {
     case 'number':
@@ -386,6 +504,27 @@ export class Evaluator<N> {
     return row ? row.holds(passed, results.length, l?.how?.n ?? 0) : passed > 0;
   }
 
+  /**
+   * Is the owner itself of a type (Dan, 2026-12-11 22:06 and 22:09)? An element is of an element
+   * type (nothing is searched for); a value is of a value type.
+   */
+  async ofType(it: Item<N>, type: string): Promise<boolean> {
+    // An element is not a number: what it holds is asked with a comparison word (the Cell contains
+    // a number, the Cell equals a number) or of its value (the Cell content is a number).
+    if (isValueType(type)) return 'value' in it && isOfValueType(it.value, type);
+    return 'node' in it && !!(await this.a.isType?.(it.node, type));
+  }
+
+  /** One answer per item of an object that names a kind of value (a number); other items compare as usual. */
+  kindResults(word: string, have: unknown, object: Value | ValueList, how: CompareOptions): boolean[] {
+    const items = object.kind === 'value' ? [object] : object.items;
+    return items.map((x) =>
+      x.kind === 'value' && x.quote === 'kind'
+        ? holdsKind(word, have, x.text)
+        : x.kind === 'value' && compareValues(word, have, plainValue(x, this.a), how),
+    );
+  }
+
   /** The number a count names: written, or a template filled in now. */
   countNumber(n: unknown): number {
     if (n === undefined) return 0;
@@ -405,7 +544,7 @@ export class Evaluator<N> {
   /** Does one candidate pass one filter? */
   async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
-    if (f.kind === 'type') return !!(await this.a.isType?.(n, f.type)) !== !!f.not;
+    if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
     return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
   }
 
@@ -450,6 +589,13 @@ export class Evaluator<N> {
         res.push(hit);
       }
       return this.listHolds(object, res);
+    }
+    if ((object.kind === 'value' || object.kind === 'list') && hasKind(object)) {
+      const how = this.compareOpts(object, type);
+      return this.listHolds(
+        object,
+        this.kindResults(word === 'with' ? 'contain' : word, await this.a.text(n), object, how),
+      );
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
       const wants = (await this.set(object as Operand, scope)).map((x) =>
@@ -527,7 +673,7 @@ export class Evaluator<N> {
         else r = valueState(it.value, c.state);
         break;
       case 'type':
-        r = 'node' in it && !!(await this.a.isType?.(it.node, c.type));
+        r = await this.ofType(it, c.type);
         break;
       case 'same': {
         // is the …: the first element the description finds (a plain singular takes the first match).
@@ -537,7 +683,12 @@ export class Evaluator<N> {
       }
       case 'couple':
         if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
-        else {
+        else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
+          r = this.listHolds(
+            c.object,
+            this.kindResults(c.is ? 'is' : c.word, it.value, c.object, this.compareOpts(c.object, type)),
+          );
+        } else {
           const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
           const how = this.compareOpts(c.object, type);
           const res = wants.map((w) => compareValues(c.is ? 'is' : c.word, it.value, w, how));

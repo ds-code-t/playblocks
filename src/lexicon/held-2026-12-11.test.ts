@@ -49,6 +49,12 @@ const HELD: [Reader, string, string?][] = [
   ['check', 'the Active Element is a Textbox'],
   ['check', 'the Active Element is the 2nd checked Row'],
   ['action', 'the Element starting with "A" and that is a Row'],
+  // is asserts the type of its owner; a comparison word takes a kind of value (22:06, 22:09)
+  ['check', '{{total}} is a number'],
+  ['check', 'the Cell content is a number'],
+  ['check', 'the Cell contains a number'],
+  ['check', 'the Cell contains a number or a date'],
+  ['action', 'the Cell containing a number'],
   // labelled, and what a comparison word reads (11:22, 17:35)
   ['action', 'the Textbox labelled "Name"'],
   ['check', 'the Textbox is labelled "Name"'],
