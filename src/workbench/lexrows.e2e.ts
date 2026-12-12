@@ -70,11 +70,12 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   assert.match(shown[0], /^verify the Row #3 contains "Done"/);
   assert.match(shown[1], /^ensure the # 2nd to last Rows are checked/);
   // The position pill and the quantifier wrapper; an action has no claim slot.
-  assert.match(shown[2], /^click every # 2nd from last \+ Cell in the 5th to last Rows \+ filter/);
+  assert.match(shown[2], /^click every # 2nd from last Cell in the 5th to last Rows/);
+  assert.doesNotMatch(shown.join(' | '), /\+ filter|\+ piece/);
   assert.match(shown[3], /^for every Row containing "x" as order/);
-  assert.match(shown[5], /^repeat until the "Done" Label is visible .* or 5 times/);
-  assert.match(shown[7], /^wait until the Spinner is hidden .* or 5 seconds/);
-  assert.match(shown[8], /^click no Row #2 \+ filter no action/);
+  assert.match(shown[5], /^repeat until the "Done" Label is visible.* or 5 times/);
+  assert.match(shown[7], /^wait until the Spinner is hidden.* or 5 seconds/);
+  assert.match(shown[8], /^click no Row #2 no action/);
   assert.match(shown[9], /^if the Row #3 contains "Done"/);
   // Legal but pointless forms: a quiet hint (a label, never the warning triangle).
   assert.match(shown[10], /ⓘ older form: all → every/);
@@ -88,7 +89,7 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   // Adding a piece pushes the claim back into the set; the new piece takes the slot.
   const added = await run(
     page,
-    `steps[0].setFieldValue('s:checked', 'R0_LADD'); await wait(150); return text(steps[0]);`,
+    `steps[0].addMenus_.R0.pick('s:checked'); await wait(150); return text(steps[0]);`,
   );
   assert.match(String(added), /the Row #3 containing "Done" is checked/);
   // Plural agreement follows the subject: every makes it one at a time.

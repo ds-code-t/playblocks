@@ -7,7 +7,7 @@
 // One registry: the shipped types below, and any a project or profile adds with defineValueType.
 // The core: plain functions and data (principle 21).
 import { PbError } from '../registry/index.ts';
-import { US_ZIP_BITS } from './data/us-zips.ts';
+import { US_ZIP_BITS } from './uszips.ts';
 import { defineWord, isValueType } from './words.ts';
 
 export interface ValueTypeDef {

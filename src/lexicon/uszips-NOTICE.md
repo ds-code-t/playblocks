@@ -1,6 +1,6 @@
 # Notices for the data in this folder
 
-`us-zips.ts` holds only the five-digit codes of the US ZIP Code Tabulation Areas (US Census Bureau), as listed by the [us-zips](https://github.com/blakek/us-zips) package, version 2022.9.1, under this licence:
+`uszips.ts` holds only the five-digit codes of the US ZIP Code Tabulation Areas (US Census Bureau), as listed by the [us-zips](https://github.com/blakek/us-zips) package, version 2022.9.1, under this licence:
 
 ```
 MIT License

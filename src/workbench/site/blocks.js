@@ -1204,13 +1204,9 @@ window.pbBlocks = (() => {
           const j = this.joins_[i - 1] ?? (this.actions_[i - 1].verb === 'context' ? ', ' : ', then ');
           drop('JOIN', JOINS, j);
         }
-        const plus = () =>
-          row.appendField(
-            new B.FieldImage(PLUS_SVG, 14, 14, 'add a phrase after this one', () =>
-              window.pbOpenPicker?.({ phrase: this, row: i }),
-            ),
-            `${p}_PLUS`,
-          );
+        // No + mark on the row (Dan, 2026-12-12 03:21): the block's one Add… menu adds a phrase
+        // after any row, and the pieces each row takes.
+        const plus = () => {};
         if (window.pbLexRows?.handles(a)) {
           window.pbLexRows.build(this, row, a, i);
           plus();

@@ -448,7 +448,7 @@
     row.appendField(
       new B.FieldDropdown(
         [
-          ['+', 'none'],
+          ['·', 'none'],
           ['to', 'to'],
         ],
         watch,
@@ -531,23 +531,20 @@
     '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><path d="M5 5l6 6M11 5l-6 6" stroke="#b71c1c" stroke-width="2"/>',
   );
 
-  /** The add-a-piece dropdown: states and coupling words. */
-  function addField(block, row, p, label, onPick) {
-    const B = Blockly;
+  /**
+   * Adding a piece (Dan, 2026-12-12 03:21: one menu for adding to blocks, no + marks on the rows): the
+   * row registers what can be added to it; the block's one Add… menu (right-click, or a click on the
+   * block's gap) lists it with everything else that can be added there.
+   */
+  function addField(block, _row, p, label, onPick) {
     const M = api.model(window.pbLex);
     const keys = M.pieceKeys().filter((k) => !k.includes('!'));
-    row.appendField(
-      new B.FieldDropdown(
-        () => [[label, ''], ...keys.map((k) => [M.filterLabel(k, false).replace(/^that is /, ''), k])],
-        (v) => {
-          if (block.building_ || !v) return v;
-          setTimeout(() => onPick(v));
-          return '';
-        },
-      ),
-      `${p}_LADD`,
-    );
-    block.setFieldValue('', `${p}_LADD`);
+    block.addMenus_ ??= {};
+    block.addMenus_[p] = {
+      label,
+      items: keys.map((k) => ({ label: M.filterLabel(k, false).replace(/^that is /, ''), key: k })),
+      pick: (key) => onPick(key),
+    };
   }
 
   /** The no-action label (batch 28): short, flagged, with the quiet hint as its tooltip. */

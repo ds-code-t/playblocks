@@ -1010,8 +1010,12 @@
   async function openPicker(target) {
     pickerTarget = target || { after: selectedStep() };
     const dlg = $('#picker');
-    $('#picker-title').textContent = target?.phrase ? 'Add a phrase' : 'Add a step';
-    const entries = await pickerEntries();
+    $('#picker-title').textContent = target?.phrase
+      ? 'Add a phrase'
+      : target?.adds?.length
+        ? 'Add to this step, or a step after it'
+        : 'Add a step';
+    const entries = [...(target?.adds ?? []), ...(await pickerEntries())];
     let parsed = null;
     let sel = 0;
     const q = $('#picker-q');
@@ -1120,6 +1124,11 @@
   }
   async function choose(e) {
     $('#picker').close('ok');
+    // Something added inside the block (a row's piece, or a phrase after a row).
+    if (e.then) {
+      e.then();
+      return;
+    }
     const t = pickerTarget || {};
     let action = e.action;
     if (!action && e.sentence && !e.text) {
@@ -1170,13 +1179,48 @@
     status(`Added: ${e.label}`);
   }
   window.pbOpenPicker = openPicker;
+  // One menu for adding to a block (Dan, 2026-12-12 03:21: "one context menu … not left or right"):
+  // a step after it, a phrase after any of its rows, and the pieces each row takes.
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_add_after',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: 'Add a step after…',
+    displayText: 'Add…',
     preconditionFn: (s) => (s.block && !s.block.outputConnection ? 'enabled' : 'hidden'),
-    callback: (s) => openPicker({ after: s.block }),
+    callback: (s) => openPicker({ after: s.block, adds: addsOf(s.block) }),
     weight: 2,
+  });
+  /** What can be added inside a block: a phrase after each row, and each row's pieces. */
+  function addsOf(b) {
+    const out = [];
+    if (b?.type === 'pb_phrase') {
+      (b.actions_ ?? []).forEach((_, i) =>
+        out.push({
+          group: `Phrase ${i + 1}`,
+          label: 'a phrase after it…',
+          help: 'Pick or type the phrase; it joins this step after that row.',
+          then: () => openPicker({ phrase: b, row: i }),
+        }),
+      );
+      for (const [p, m] of Object.entries(b.addMenus_ ?? {})) {
+        const n = Number(/\d+/.exec(p)?.[0] ?? 0) + 1;
+        for (const it of m.items)
+          out.push({
+            group: `Phrase ${n}: ${m.label.replace(/^\+ /, 'add a ')}`,
+            label: it.label,
+            then: () => m.pick(it.key),
+          });
+      }
+    }
+    return out;
+  }
+  // A double click on a step block's body (not on one of its fields) opens the same menu.
+  ws.getParentSvg().addEventListener('dblclick', (ev) => {
+    const el = ev.target;
+    if (!(el instanceof SVGElement) || !el.classList.contains('blocklyPath')) return;
+    const b = Blockly.getSelected?.();
+    if (!b || b.type !== 'pb_phrase') return;
+    ev.stopPropagation();
+    openPicker({ after: b, adds: addsOf(b) });
   });
   // An older form read with a hint (batch 26): rewrite the step as the normaliser writes it.
   Blockly.ContextMenuRegistry.registry.register({
