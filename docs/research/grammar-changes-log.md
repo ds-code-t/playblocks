@@ -219,6 +219,6 @@ Dan, typed, 20:33: "I can't review it right now. If it looks good to you then ju
 - **Not built, with the reason** (sandbox README): `as` after anything collides with the line's own `as` and needs a rule from Dan (proposed: nearest thing, parentheses otherwise); `do not` as a slot has no text form yet; nesting by dropping is drag-code work; the modes on else-if sections.
 - **Checks:** section 8, all passing; `locked.mjs` now holds 107 sentences.
 
-## 14. `is`, defined; a kind of value after a comparison word (Dan, typed, 2026-12-11 22:06 to 22:09, held; a lock given at 23:08 was withdrawn at 23:10)
+## 14. `is`, defined; a kind of value after a comparison word (Dan, typed, 2026-12-11 22:06 to 22:09; locked, voice, 23:08)
 
 Full wording: `docs/design.md`, the entry "`is`, defined". In short: `is` with a value means what `equals` means unless defined otherwise; with a state it asserts the state; `is a <type>` asserts what the owner itself is (an element type for an element, a value type for a value: `{{total}} is a number`, `the Cell content is a number`). What an element holds is asked with a comparison word and a kind of value: `the Cell contains a number`, `equals a number`, `starting with a number`, `ending with a number`, `contains a number or a date`. New keyword shape: `a` / `an` and a value type as the object of a comparison word. Built in the core; not in the sandbox yet.

@@ -6,7 +6,7 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
-**Status of what is built here.** Nothing is locked. (The definition of `is` was recorded as locked at 23:08 and put back to held at 23:10, both at Dan's word.) It is built from the holds in `docs/design.md` (2026-12-11) and from the locked batches 29 to 37, for Dan's review afterwards. Where a hold left a choice open, Claude's call is listed under "Calls" below.
+**Status of what is built here.** One part is locked: the definition of `is` and a kind of value after a comparison word (Dan, voice, 2026-12-11 23:08; `docs/design.md`, the entry "`is`, defined"). Nothing else is locked. It is built from the holds in `docs/design.md` (2026-12-11) and from the locked batches 29 to 37, for Dan's review afterwards. Where a hold left a choice open, Claude's call is listed under "Calls" below.
 
 ## How much to test (Dan, typed, 2026-12-11 21:43)
 
