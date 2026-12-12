@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-12T00:21:41Z
+last seen: 2026-12-12T00:22:19Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -29,3 +29,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-12T00:13:19Z claimed investigation-10-query-engine-order
 - 2026-12-12T00:20:57Z released investigation-10-query-engine-order: Findings written: planned and plain runs agree on 9,677 random queries; indexes and guard rails set out
 - 2026-12-12T00:21:41Z claimed docs-investigations-status
+- 2026-12-12T00:22:19Z released docs-investigations-status: open-items Next line and one handover log line updated
