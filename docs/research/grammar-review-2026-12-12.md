@@ -20,6 +20,7 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 - **A8 `type`: held** (02:43): dropped as a verb; `enter` with or without a target; no target: the context's, else the Active Element.
 - **B10 `matches`: held** (02:51): no longer a comparison: a pattern is compared with `is` / `equals` (full) and `contains` / `starts with` / `ends with`; what a pattern finds is `the /…/ matches in the Price` (every one) or `the /…/ match in the Price` (the first).
 - **A2 `hidden` / `invisible`: held** (03:03): `visible` there and showing; `invisible` there, not showing; `hidden` there, inside something collapsed or minimized; similar words; both asked outside human mode.
+- **A21 `empty` / `blank` / `has no value`: held** (03:06): all three stay; a control has a value when something is set; a container when any text or any control is inside (empty Cells and Rows do not count).
 - **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
 
 ## A. Two forms for one meaning, with no reason for both

@@ -290,3 +290,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:57 (review-1212): held, Dan: the address check uses the US Census zip table (public domain, US only).
 - 2026-12-12 03:00 (review-1212): held, Dan, voice, 03:00: any set (matches included) loops and acts like Rows; a slot that wants a set resolves anything to one (one value: a set of one; nothing: empty).
 - 2026-12-12 03:03 (review-1212): held, Dan, voice, 03:03: `visible` / `invisible` (there, not showing) / `hidden` (there, inside something collapsed or minimized).
+- 2026-12-12 03:06 (review-1212): held, Dan, voice, 03:06: `empty`, `blank`, `has a value` all stay; a container has a value when any text or any control is inside (changes call 19).
