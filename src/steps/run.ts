@@ -64,6 +64,7 @@ import {
   type Description,
   formatDescription,
   getCategory,
+  holdsValue,
   type Variant,
   variantFind,
   variantName,
@@ -554,6 +555,21 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
   const cat = d.category ? categoryOf(d, holdsNow) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
+  // What a comparison word reads (held 2026-12-11 17:35): what the element holds. Text that is not
+  // the exact name came with a comparison word (containing, starting with, ending with, matching,
+  // with). On a type whose elements hold a value of their own (a Textbox, a Dropdown) it is compared
+  // with what is typed or chosen, and only the name in front of the type and "labelled" read the
+  // label. On any other type what an element holds is its text, found as before.
+  if (d.text !== undefined && !d.exact && holdsValue(cat)) {
+    const pattern = nameMatcher(d.text, false, d);
+    return candidates(
+      root,
+      { ...d, text: undefined, exact: true, match: undefined, mode: undefined, caseSensitive: undefined },
+      mode,
+    ).locator(
+      `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
+    );
+  }
   // A type's own meaning for the comparison word (batch 5, G106): a routing block, a query with
   // $words standing for the quoted words; an empty slot keeps the built-in meaning.
   const slot = d.text !== undefined && cat?.words ? cat.words[wordSlotOf(d)] : undefined;
@@ -2610,6 +2626,37 @@ function compare(
   }
 }
 
+const HELD_WORDS: Record<string, string> = {
+  is: 'be',
+  equals: 'equal',
+  contains: 'contain',
+  starts: 'start with',
+  ends: 'end with',
+  matches: 'match',
+};
+
+/** Whether the element holds a value of its own: a field one types in, or a dropdown. */
+async function isField(loc: Locator): Promise<boolean> {
+  try {
+    if (!(await loc.count())) return false;
+    return await loc.first().evaluate((el) => {
+      if (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return true;
+      if (!(el instanceof HTMLInputElement)) return false;
+      return !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(el.type);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** What a field holds: what is typed in it, or the options chosen (their words, not their codes). */
+function heldBy(loc: Locator): Promise<string> {
+  return loc.first().evaluate((el) => {
+    if (el instanceof HTMLSelectElement) return [...el.selectedOptions].map((o) => o.text.trim()).join(', ');
+    return (el as HTMLInputElement).value ?? '';
+  });
+}
+
 function textMatcher(op: StepAction['op'], v: string): string | RegExp {
   if (op === 'starts') return new RegExp(`^\\s*${escRe(v)}`);
   if (op === 'ends') return new RegExp(`${escRe(v)}\\s*$`);
@@ -2913,24 +2960,52 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   // Inside a closed shadow root or drawn on a canvas: checked by polling (expect cannot take it).
   if (isStandIn(loc)) return checkStandIn(loc, a.expect!, not, v, timeout);
   const x = not ? e(loc).not : e(loc);
+  // What a comparison word reads (held 2026-12-11 17:35): what the element holds. A field holds
+  // what is typed in it and a dropdown the options chosen, which is not its text (an input has none,
+  // a text area's is what the page first drew, a dropdown's is every option), so a field is read
+  // here and compared; any other element holds its text, compared as before.
+  const held = (a.expect === 'contains' || a.expect === 'text') && (await isField(loc));
   // A compare mode other than normal reads the element's text and compares it that way.
   // An expected text with a line break is compared the same way: its line breaks must line up.
   if (
-    (a.compare || (v !== undefined && hasLineBreak(v))) &&
+    (a.compare || (v !== undefined && hasLineBreak(v)) || held) &&
     (a.expect === 'contains' || a.expect === 'text' || a.expect === 'value')
   ) {
+    let seen = '';
     const read = () =>
       a.expect === 'value'
         ? loc.first().inputValue({ timeout })
-        : // biome-ignore lint/performance/useDomNodeTextContent: compare the text a person sees (no hidden text)
-          loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
+        : held
+          ? heldBy(loc)
+          : // biome-ignore lint/performance/useDomNodeTextContent: compare the text a person sees (no hidden text)
+            loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
     const op = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
-    await e
-      .poll(async () => compare(op, await read(), v, false, a.compare), {
-        timeout,
-        message: `${a.expect} ${op} ${JSON.stringify(v)} (${a.compare})`,
-      })
+    const polled = e
+      .poll(
+        async () => {
+          seen = await read();
+          return compare(op, held ? seen.trim() : seen, held ? (v ?? '').trim() : v, false, a.compare);
+        },
+        {
+          timeout,
+          message: `${a.expect} ${op} ${JSON.stringify(v)}${a.compare ? ` (${a.compare})` : ''}`,
+        },
+      )
       .toBe(!not);
+    if (!held) {
+      await polled;
+      return;
+    }
+    await polled.catch(() => {
+      throw new PbError(
+        'E_ASSERT',
+        `${writeTarget(a.target!)} holds ${JSON.stringify(seen)}; expected it ${not ? 'not ' : ''}to ${HELD_WORDS[op ?? 'is'] ?? op} ${JSON.stringify(v)}`,
+        {
+          possibleCause:
+            'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read by the name in front of the type, or by "labelled"',
+        },
+      );
+    });
     return;
   }
   switch (a.expect) {

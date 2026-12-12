@@ -37,6 +37,8 @@ export type PageOperand =
   /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
   | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean }
   | { k: 'name'; re: string; flags: string }
+  /** What the element holds, against the step's pattern (held 2026-12-11 17:35): what is typed in a field, the options chosen in a dropdown, else its text. */
+  | { k: 'held'; re: string; flags: string }
   /** Placed under, above or near a box (area relations; nothing is written into the page). */
   | { k: 'rel'; rel: 'under' | 'above' | 'near'; box: [number, number, number, number] }
   /** Not inside any of these boxes (areas left out with "not in"). */
@@ -461,6 +463,17 @@ export function engineSource(): string {
         // (Grok's Casita retest, 2026-12-06).
         const re = new RegExp(o.re, o.flags);
         return scope.filter((e) => re.test(nameOf(e, roleOf(e))));
+      }
+      case 'held': {
+        const re = new RegExp(o.re, o.flags);
+        return scope.filter((e) => {
+          const t = e.tagName === 'SELECT'
+            ? Array.from(e.selectedOptions).map((x) => (x.text || '').trim()).join(', ')
+            : e.tagName === 'INPUT' || e.tagName === 'TEXTAREA'
+              ? e.value || ''
+              : (e.innerText != null ? e.innerText : e.textContent) || '';
+          return re.test(t.trim());
+        });
       }
       case 'shown': {
         // ~letters~ quotes compare letters and digits only, as the name match itself does.

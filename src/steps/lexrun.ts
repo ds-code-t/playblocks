@@ -167,10 +167,16 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       }
     },
     async text(n) {
+      // What the element holds (held 2026-12-11 17:35), which every comparison word reads: a field
+      // holds what is typed in it, a dropdown the options chosen (their words, not their codes), and
+      // anything else its text. The older check reads the same (heldBy in run.ts).
       return n.h.evaluate((x) => {
         const el = x as HTMLInputElement;
-        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')
-          return el.value ?? '';
+        if (el.tagName === 'SELECT')
+          return [...(el as unknown as HTMLSelectElement).selectedOptions]
+            .map((o) => o.text.trim())
+            .join(', ');
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return el.value ?? '';
         return (el as HTMLElement).innerText ?? el.textContent ?? '';
       });
     },
@@ -191,9 +197,23 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return n.h.evaluate((x, vt) => {
         const el = x as HTMLInputElement;
         const shown = (el as HTMLElement).innerText ?? el.textContent ?? '';
-        const typed = 'value' in el && typeof el.value === 'string' ? el.value : undefined;
-        if (vt === 'label')
-          return el.getAttribute('aria-label') ?? (el.labels?.[0]?.innerText ?? '').trim() ?? shown;
+        const typed =
+          el.tagName === 'SELECT'
+            ? [...(el as unknown as HTMLSelectElement).selectedOptions].map((o) => o.text.trim()).join(', ')
+            : 'value' in el && typeof el.value === 'string'
+              ? el.value
+              : undefined;
+        if (vt === 'label') {
+          // The label's own words, without the control it is wrapped round (G136: the label text of
+          // `<label>Size <select>…</select></label>` would carry every option).
+          const own = (l: HTMLElement | undefined) => {
+            if (!l) return '';
+            const c = l.cloneNode(true) as HTMLElement;
+            for (const k of c.querySelectorAll('input, select, textarea, button')) k.remove();
+            return (c.textContent ?? '').replace(/\s+/g, ' ').trim();
+          };
+          return el.getAttribute('aria-label') ?? (own(el.labels?.[0]) || shown);
+        }
         if (vt === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown;
         if (vt === 'content') return shown || typed || '';
         // value, and the default value (a field's typed value, else its text). A Button has a value

@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
-**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47, after a unit after a number, 48 (53 of 62 with the five sentences added for `is`), after the failure-mode slot, 58 of 62, after `run test` / `run flow`, 60 of 62 (the two left are `has a value`, which waits for Dan). The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Stopped 2026-12-11 23:06 at Dan's request, with everything pushed. Not finished: items 9 and 10 of the order below are not started, and item 8 has the open ends listed under slice 8.** **Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47, after a unit after a number, 48 (53 of 62 with the five sentences added for `is`), after the failure-mode slot, 58 of 62, after `run test` / `run flow`, 60 of 62 (the two left are `has a value`, which waits for Dan). The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -103,6 +103,16 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - **Left for the Workbench (item 10):** the block that holds the text as it is, and its warning outline. Today the Workbench leaves a dynamic step's grammar unchecked, which is the same idea without the outline.
   - **For Dan:** the hold calls the raw phrase the writer's choice ("opt-in"), and batch 17's filling needs no choice: a step that does not read and has a bare template is filled and read again by itself. The two can live together (the mark is what tells the editor not to check the text), or the mark can be made necessary. Nothing was changed here.
   - **Tests:** a fourth test in the real project of `src/steps/runkinds.e2e.ts`.
+- **Slice 8, what a comparison word reads, built 2026-12-11 22:50 to 23:06** (held 17:35). Every comparison word reads what the element holds; only the name in front of a type and `labelled` read the label. On a field called "Name" with Ada Lovelace typed in it, `equals`, `is`, `contains`, `starts with`, `ends with` and `matches` all compare with Ada Lovelace, and `contains "Name"` fails.
+  - **Measured first:** a probe of 30 sentences on a real page in Chrome agreed with the hold on 15. The lexicon's evaluator already had the one rule; the older reader did not.
+  - **The older check** (`ensure the "Name" Textbox contains "Ada"`) compared the element's text, which for an input is nothing, for a text area is what the page first drew, and for a dropdown is every option. A field is now read for what it holds.
+  - **The older finder** (`overwrite the Textbox containing "ada@" with …`) took the words as part of the name. On a type whose elements hold a value of their own, they are now compared with what is typed or chosen (a new page-engine operand, `held`). Which types those are is said in one place, `holdsValue` in `src/describe/categories.ts`: a type with `content: value`, or with the role of a text box, search box, number box, combo box, list box or slider. On every other type what an element holds is its text, found exactly as before.
+  - **A dropdown holds the option chosen, by its words** (`Large`), not by its code (`l`), in both readers.
+  - **The part named:** `the Textbox label matching /Name|Email/` now reads the label (a filter after a type word compared the wrong part). A state only elements have is asked of the elements (`… label matching /Name|Email/ is visible`); `empty` and `blank` stay with the value read. A label wrapped round its control is read without the control's own words.
+  - **`matches` right before a value is the claim** (`the "Name" Textbox matches /^Ada/` was not read: `matches` was taken as a type word).
+  - **Behaviour change:** `the Textbox containing "Email"` no longer finds the box labelled Email. That is `the "Email" Textbox`, `the Textbox labelled "Email"`, or with a pattern `the Textbox label matching /Email/`. No test, example or guide page in the repo used the old meaning.
+  - **Open ends:** (a) a field that is not on the page yet when the check starts is still compared by its text; (b) `ensure the Dialog contains "…"` in the older reader reads the last browser message box, untouched; (c) the two matchers still tidy text differently (Unicode forms, line breaks; investigation 3), untouched; (d) the desktop adapter was not looked at; (e) a Checkbox is unchanged (its words are its label).
+  - **Tests:** `src/lexicon/holds.test.ts` (4), `src/steps/holds.test.ts` (1), and a fifth test in the Chrome real-page test (36 lines).
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -120,11 +130,17 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 11. `run test "…" with "admin"` is refused: plain text after `with` names a flow's set of defaults, and a test has none. A map of named values (`with {{buyer}}`) is given to the test as before.
 12. `run flow` with a path to a call kept as data (`calls/login.yaml`) still runs the call, as `run "calls/login.yaml"` does (2026-12-04: the one run block runs a call like a flow).
 13. `as` after a run step (`run flow "login" as "session"`) is not built: it waits with `as` after anything. The step's result is saved as before (`… and save it as "session"`, or the step's name).
+14. In the older check a field is a text input, a text area or a dropdown. A checkbox, a radio button and the button kinds of input are not fields.
+15. A dropdown holds its chosen option by the words a person sees; several chosen options are joined with a comma and a space.
+16. The older finder applies the rule only to types that hold a value of their own (the list is in slice 8). The behaviour change is listed there.
+17. A type word with a state only elements have asks the elements; with `empty` or `blank` it asks the value read.
+18. `matches` followed directly by a value is the claim, never the type word.
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 23:06, after slice 8: `npm run check` passes; in Chrome here the five tests of `src/steps/lexicon.e2e.ts`, `every.e2e.ts`, `inert.e2e.ts`, the eight of `round2.e2e.ts` and the four Chrome tests of `wordsfirst.e2e.ts` pass (its two Firefox tests fail as before this build; Firefox is not installed here). CI for tonight's later pushes was not read.
 - 2026-12-11 22:48, after the raw phrase: the real-project test `src/steps/runkinds.e2e.ts` passes here (Chrome), four tests in the project.
 - 2026-12-11 22:43, after `run test` / `run flow`: the unit tests and the real-project test `src/steps/runkinds.e2e.ts` pass here (Chrome); `npm run check` run before the push.
 - 2026-12-11 22:38, after slice 6: `npm run check` passes; the four tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.

@@ -33,6 +33,7 @@ export {
   unsureTypeForms,
   getCategory,
   categoryWord,
+  holdsValue,
   suggestPlural,
   narrowCategory,
   registerCategory,

@@ -1,0 +1,111 @@
+// What a comparison word reads (held by Dan on 2026-12-11 17:35, not locked): what the element
+// holds. Only the name in front of a type and `labelled` read the label; a pattern on a name is
+// written with the part named (`the Textbox label matching /Name|Email/`).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Adapter, Evaluator, parseCheck, parseQuery, typesFrom, writeCheck } from './index.ts';
+
+// A field is called one thing (its label) and holds another (what is typed in it).
+interface F {
+  type: string;
+  label: string;
+  holds: string;
+  states?: string[];
+}
+
+const P = { types: typesFrom(['Textbox', 'Button', 'Row']) };
+const PAGE: F[] = [
+  { type: 'Textbox', label: 'Name', holds: 'Ada Lovelace', states: ['visible'] },
+  { type: 'Textbox', label: 'Email', holds: 'ada@example.com', states: ['visible'] },
+  { type: 'Textbox', label: 'Notes', holds: '' },
+  // On a plain element the label and what it holds are one thing.
+  { type: 'Button', label: 'Save order', holds: 'Save order', states: ['visible'] },
+];
+
+const adapter: Adapter<F> = {
+  async find(type, { name }) {
+    return PAGE.filter(
+      (n) => (type === undefined || n.type === type) && (name === undefined || n.label === name.text),
+    );
+  },
+  async state(n, s) {
+    return !!n.states?.includes(s);
+  },
+  async relate() {
+    return false;
+  },
+  async text(n) {
+    return n.holds;
+  },
+  async read(n, vtype) {
+    return vtype === 'label' ? n.label : n.holds;
+  },
+  same: (a, b) => a === b,
+  async isType(n, t) {
+    return n.type === t;
+  },
+  value: () => undefined,
+};
+
+const check = async (src: string) => {
+  const c = parseCheck(src, P);
+  return (await new Evaluator(adapter).check(c.subject, c.claim)).pass;
+};
+const find = async (src: string) =>
+  (await new Evaluator(adapter).set(parseQuery(src, P).query)).map((x) =>
+    'node' in x ? x.node.label : x.value,
+  );
+
+test('every comparison word reads what the element holds; the name picks it', async () => {
+  for (const claim of [
+    'equals "Ada Lovelace"',
+    'is "Ada Lovelace"',
+    'contains "Ada"',
+    'starts with "Ada"',
+    'ends with "Lovelace"',
+    'matches /^Ada/',
+  ])
+    assert.equal(await check(`the "Name" Textbox ${claim}`), true, claim);
+  // "Name" is how the box is picked, not what is compared.
+  assert.equal(await check('the "Name" Textbox contains "Name"'), false);
+  assert.equal(await check('the "Name" Textbox does not contain "Name"'), true);
+  // The same in a filter.
+  assert.deepEqual(await find('Textbox containing "ada@"'), ['Email']);
+  assert.deepEqual(await find('Textbox starting with "Ada"'), ['Name']);
+  assert.deepEqual(await find('Textbox equaling "ada@example.com"'), ['Email']);
+  assert.deepEqual(await find('Textbox matching /@/'), ['Email']);
+  assert.deepEqual(await find('Textbox containing "Email"'), []);
+  // On a plain element the two are one thing.
+  assert.deepEqual(await find('Button containing "order"'), ['Save order']);
+});
+
+test('the label is read by the name in front of a type, by labelled, and by the part named', async () => {
+  assert.deepEqual(await find('"Email" Textbox'), ['Email']);
+  assert.deepEqual(await find('Textbox labelled "Email"'), ['Email']);
+  assert.deepEqual(await find('Textbox labelled "ada@example.com"'), []);
+  // A pattern on a name: the part is named, and the comparison reads that part.
+  assert.equal(await check('2 Textboxes label matching /Name|Email/ are visible'), true);
+  assert.equal(await check('the Textbox label matching /Name|Email/ is visible'), true);
+  assert.equal(await check('the Textbox label containing "Notes" is visible'), false);
+  assert.equal(await check('the "Name" Textbox label equals "Name"'), true);
+  assert.equal(await check('the "Name" Textbox label equals "Ada Lovelace"'), false);
+});
+
+test('a state only elements have is asked of the elements, a value state of the value read', async () => {
+  // visible is a state of the boxes, not of their labels.
+  assert.equal(await check('every Textbox label matching /Name|Email/ is visible'), true);
+  assert.equal(await check('every Textbox label matching /N/ is visible'), false);
+  // empty is a state a value has: it is asked of the part read.
+  assert.equal(await check('the "Notes" Textbox label is empty'), false);
+  assert.equal(await check('the "Notes" Textbox value is empty'), true);
+});
+
+test('matches after a type: the claim when a value follows, and written back as typed', () => {
+  assert.equal(
+    writeCheck(parseCheck('the "Name" Textbox matches /^Ada/', P)),
+    'the "Name" Textbox matches /^Ada/',
+  );
+  const c = parseCheck('the "Name" Textbox matches /^Ada/', P);
+  assert.equal(c.claim.kind, 'couple');
+  assert.equal(c.subject.kind === 'thing' && c.subject.vtype, undefined);
+});

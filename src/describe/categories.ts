@@ -753,6 +753,18 @@ export function categoryWord(
   return { own: hit.own, plural: hit.plural, singular: n.singular[i], pluralWord: n.plural[i] };
 }
 
+/** The roles of elements that hold a value of their own: what is typed in them, or chosen. */
+const VALUE_ROLES = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', 'listbox', 'slider']);
+
+/**
+ * Whether a type's elements hold a value of their own, apart from what they are called (held
+ * 2026-12-11 17:35): a Textbox holds what is typed in it and a Dropdown the option chosen, while a
+ * Button, a Row or a Cell holds its text. A type says so with `content: value`, or by its roles.
+ */
+export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined): boolean {
+  return !!cat && (cat.content === 'value' || !!cat.roles?.some((r) => VALUE_ROLES.has(r)));
+}
+
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
 export function builtinCategory(name: string): Category | undefined {
   const b = builtins[key(name)] ?? builtins[names().get(key(name))?.own ?? ''] ?? builtinOf(name);

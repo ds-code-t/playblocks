@@ -617,7 +617,15 @@ class Parser {
       this.i++;
     }
     const vt = this.word();
-    if (vt && isValueType(vt) && this.lw(1) !== 'of') {
+    // `matches` is a type word (the Rows matches) and the claim form of match: with a value right
+    // after it, it is the claim (the Textbox matches /^Ada/).
+    const next = this.peek(1);
+    const claimForm =
+      !!vt &&
+      couplingAt([vt.toLowerCase()])?.role === 'claim' &&
+      !!next &&
+      (next.t === 'str' || next.t === 're' || next.t === 'tpl' || next.t === 'slot' || next.t === 'num');
+    if (vt && isValueType(vt) && this.lw(1) !== 'of' && !claimForm) {
       th.vtype = vt;
       this.i++;
     }

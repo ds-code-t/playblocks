@@ -249,3 +249,74 @@ test('the failure-mode slot on a page (held 2026-12-11 09:44): verify and try be
   assert.equal(await soft('if verified the "Add" Button is visible then click the "Save" Button'), 0);
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Save;');
 });
+
+// What a comparison word reads (held 2026-12-11 17:35): what the element holds. A field is called
+// one thing (its label) and holds another (what is typed in it, the option chosen).
+const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
+<label>Email <input value="ada@example.com"></label>
+<label>Notes <textarea>first draft</textarea></label>
+<label>Size <select><option value="s">Small</option><option value="l" selected>Large</option></select></label>
+<button>Save order</button>
+<table>
+  <tr><th>Item</th><th>Amount</th></tr>
+  <tr><td>Apple</td><td>5</td></tr>
+  <tr><td>Bread</td><td>12</td></tr>
+</table>`;
+
+test('what a comparison word reads on a page (held 2026-12-11 17:35): what the element holds', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(HOLDS);
+  // What is typed now, not what the page first drew.
+  await page.locator('textarea').fill('Call back on Monday');
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const no = async (s: string) => {
+    let failed = false;
+    await ok(s).catch(() => {
+      failed = true;
+    });
+    assert.ok(failed, `should not hold: ${s}`);
+  };
+  // The name picks the box; every comparison word reads what it holds.
+  await ok('ensure the "Name" Textbox equals "Ada Lovelace"');
+  await ok('ensure the "Name" Textbox is "Ada Lovelace"');
+  await ok('ensure the "Name" Textbox contains "Ada"');
+  await ok('ensure the "Name" Textbox starts with "Ada"');
+  await ok('ensure the "Name" Textbox ends with "Lovelace"');
+  await ok('ensure the "Name" Textbox matches /^Ada/');
+  await no('ensure the "Name" Textbox contains "Name"');
+  await ok('ensure the "Name" Textbox does not contain "Bob"');
+  await no('ensure the "Name" Textbox does not contain "Ada"');
+  await ok('ensure the "Notes" Textbox contains "Monday"');
+  await no('ensure the "Notes" Textbox contains "draft"');
+  // A dropdown holds the option chosen, by its words.
+  await ok('ensure the "Size" Dropdown equals "Large"');
+  await ok('ensure the "Size" Dropdown contains "Lar"');
+  await no('ensure the "Size" Dropdown contains "Small"');
+  // The same in a filter, for a check and for an action.
+  await ok('ensure the Textbox containing "ada@" is visible');
+  await ok('ensure the Textbox starting with "Call" is visible');
+  await ok('ensure the Textbox equaling "Ada Lovelace" is visible');
+  await no('ensure the Textbox containing "Email" is visible');
+  await ok('ensure the Dropdown containing "Large" is visible');
+  await no('ensure the Dropdown containing "Small" is visible');
+  // An action finds its field the same way (this one is read by the older reader).
+  await ok('overwrite the Textbox containing "ada@" with "grace@example.com"');
+  await ok('ensure the "Email" Textbox equals "grace@example.com"');
+  await no('overwrite the Textbox containing "Email" with "nope"');
+  await ok('select "Small" from the Dropdown containing "Large"');
+  await ok('ensure the "Size" Dropdown equals "Small"');
+  // The label: the name in front of the type, labelled, and the part named.
+  await ok('ensure the Textbox labelled "Name" equals "Ada Lovelace"');
+  await no('ensure the Textbox labelled "Ada Lovelace" is visible');
+  await ok('ensure 2 Textboxes label matching /Name|Email/ are visible');
+  await ok('ensure the "Name" Textbox label equals "Name"');
+  await ok('ensure the "Size" Dropdown label equals "Size"');
+  // On a plain element what it holds is its text, as before.
+  await ok('ensure the Button containing "order" is visible');
+  await ok('ensure the "Save order" Button equals "Save order"');
+  // A Cell is compared by its own text, never by its column header.
+  await ok('ensure 0 Cells containing "Amount" are visible');
+  await ok('ensure exactly 1 Row with a Cell containing "App" is visible');
+  await ok('ensure the Cell equaling "12" is visible');
+});

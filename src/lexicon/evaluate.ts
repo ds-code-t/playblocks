@@ -500,12 +500,13 @@ export class Evaluator<N> {
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
     // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
-    // than 2 hours): a filter that compares a value is asked of the thing read as that type.
+    // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
+    // of the thing read as that type, or of the part named.
     const typed = th.vtype && th.vtype !== 'count' ? th.vtype : undefined;
     for (const f of filters)
       set = await this.keep(set, async (n) =>
         typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
-          ? this.claim({ value: convert(await this.a.text(n), typed) }, f, scope, th.type)
+          ? this.claim({ value: await this.read({ node: n }, typed, th.type) }, f, scope, th.type)
           : this.filter(n, f, scope, th.type),
       );
     if (th.nth) set = everyNth(set, th.nth);
@@ -737,7 +738,18 @@ export class Evaluator<N> {
     const quant = how?.row.shape === 'wrap' ? (subject as Thing).quant : undefined;
     const inner =
       subject.kind === 'thing' && how ? { ...subject, quant: undefined, count: undefined } : subject;
-    const members = await this.set(inner, scope);
+    // A type word says how the thing is read where a value is compared. A state only elements have
+    // (visible, checked), and `is the …`, are asked of the elements themselves:
+    // `the Textbox label matching /Name|Email/ is visible`.
+    const ofElements =
+      inner.kind === 'thing' &&
+      !!inner.vtype &&
+      inner.vtype !== 'count' &&
+      ((claim.kind === 'state' && claim.state !== 'empty' && claim.state !== 'blank') ||
+        claim.kind === 'same');
+    const members: Item<N>[] = ofElements
+      ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
+      : await this.set(inner, scope);
     if (claim.kind === 'exists' && !how) {
       const pass = members.length > 0 !== !!claim.not;
       return { pass, members: members.length, passed: claim.not ? 0 : members.length };
