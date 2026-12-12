@@ -23,6 +23,8 @@ Dan, voice, 2026-12-12 03:24 to 03:25: "make it a full release candidate … on 
 - **Step 1, the drops** (to 03:59): every second spelling in the list above is gone from the older reader, the lexicon, the description parser, the Workbench menus and the recorder, with no hint: a dropped form is simply not read. `do not`, `check` / `uncheck`, `type`, `which`, bare `that`, `under`, `inside` / `within` as a place, `open` / `closed` and `gone` as states, `matches` as a comparison word, `has text` / `has value`, `the number of`, `count of` (and every `<value type> of`), `to disappear`, `where "…"` on a description, `named` / `called` / `labeled`, `exactly` before text. The tests, the examples and the guide use the forms that stay.
 - **Step 2, first part** (to 03:59): `where the <part> <comparison>` (identifier, label, text, value, content, `attribute "x"`), the comparison always written, `is` kept as typed; several joined by `and`. A pattern in front of a type (`the /^Case/ Field`, also after a count: `2 /Name|Email/ Textboxes`), found by the finder's own regex match. A pattern is a value compared by `is` (whole), `contains`, `starts with`, `ends with`. `the /\d+/ matches in "…"` (every match) and `the /\d+/ match in "…"` (the first). `the Rows count`, `the Rows count in the "Orders" Table`, `(the Cells containing "5") count`; `save` takes any of them. `is at least` / `is at most` in the lexicon. States `minimized` and `maximized`. `enter "x"` with no target. Past and new checks read `was "x"` and `has become "x"`.
 
+- **Step 2, second part** (to 04:11): value types with a pattern and a check (`src/lexicon/valuetypes.ts`): number, float, integer, count, date, time, color, email, url, phone, zip-code, address, loose-address, uuid; a project adds its own with `defineValueType`. The US Census ZIP codes ship as a 17 KB bitset (`src/lexicon/data/us-zips.ts`, from the MIT us-zips package; notice beside it). A value type stands where a pattern stands (`the phone matches in …`), and `contains an email`, `is an address` use the pattern and the check. `save "hunter2" mask as "pw"`. `run "Checkout" with {{map}} using the "admin" profile passing the current context`, in the reader, the writer and the Workbench's run block. A nameless Text (`the 1st Text`) is any element showing text.
+
 ## Judgment calls
 
 (numbered from 1, for Dan)
@@ -43,9 +45,19 @@ Dan, voice, 2026-12-12 03:24 to 03:25: "make it a full release candidate … on 
 14. **`with the label`, `has the label` are gone in both places:** the claim about a part is `the Textbox label is "Name"`.
 15. **An object in the middle of an action** (`overwrite the Textbox where the label is "Notes" with "done"`) is read by the lexicon too: the verb part on each side, the query between.
 16. **Any `/…/` outside quotes sends the phrase to the lexicon**, as the older reader never read patterns.
+17. **The value types shipped:** number, float, integer, count, date, time, color, email, url, phone (US: ten digits, area code and exchange not starting with 0 or 1), zip-code, address, loose-address, uuid. `float`, `integer`, `count` are recorded as variants (`of`) of number; `loose-address` of address.
+18. **An address's check:** the ZIP code is in the Census list and belongs to the state the address names, by the Postal Service's three-digit prefixes. The city is not checked: the Census ZIP areas carry no city names (a data source with them would be the next step). `loose-address` checks nothing: anything shaped like a street address with a five-digit code.
+19. **The Census list is kept as codes only** (a bitset of the 100,000 five-digit numbers, 17 KB), taken from the us-zips package (MIT; its notice is in `src/lexicon/data/NOTICE.md`), not the 6 MB package with coordinates. `scripts/zipbits.mjs` rebuilds it from the package's file, read as text.
+20. **`using the "admin" profile` is today the flow's named set of defaults** (what `with "admin"` was); loading a whole profile (types, verbs) for the run comes with the profile editor. `with` now only hands in a map: `run "X" with {{m}} using the "admin" profile`.
+21. **`passing the current context`** does what both older forms did: the flow reads what the calling step can read, and the enclosing step's values go in as its map.
+22. **`save "x" mask as "pw"`** is the one form; `save "x" as mask "pw"` and `save "x" as "pw" as mask` are dropped.
+23. **A nameless Text** (`the 1st Text`, `the phone matches in the 1st Text`) is any element showing some text; it used to be an error.
+24. **`get "ref" matching "R-(\d+)" from …` stays** as the get step's own form (a named pattern taken from text); only `matches` / `matching` as comparison and filter words are gone. Its future is open next to `the /…/ matches in`.
+25. **A saved list of matches** reads back as its last entry when read as one value (`{{nums}}`), as any saved list does today.
 
 ## Checks run
 
 (targeted, with clock times)
 
 - 03:59: type check, lint (no new warnings), boundaries; unit tests of the reader, the lexicon, the descriptions and the Workbench rows and spec (341 pass); Chrome: `lexicon.e2e.ts` (6/6), `wordsfirst.e2e.ts` Chrome cases, `lexrows.e2e.ts` (5/5).
+- 04:11: type check, lint, the reader, lexicon (with the new value-type tests) and run-kind unit tests; Chrome: `runblock.e2e.ts` (3/3), `runkinds.e2e.ts` (built), a scratch page for saving counts and matches; the example project's touched specs, in four batches (10, 12, 13, 14, 15, 17, 27, 28, 29, 36, 37, 40, 46, 48, 5, 52, 53, 57, 58, 59, 7, 8): all pass after the fixes listed.

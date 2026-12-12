@@ -31,5 +31,5 @@ test('was "x": what a field held at some moment, now included', async () => {
   await pb('overwrite the "Full name" Textbox with "Bo"');
   await pb('ensure the "Full name" Textbox was "Ada" in the last 10 seconds');
   await pb('ensure the "Full name" Textbox was "Bo"');
-  await pb('ensure the "Full name" Textbox did not are "Cy" in the last 10 seconds');
+  await pb('ensure the "Full name" Textbox was not "Cy" in the last 10 seconds');
 });

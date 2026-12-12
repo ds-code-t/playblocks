@@ -21,7 +21,8 @@ test('run test and run flow read as the run step, with the kind said', () => {
   // without the word, the step is the one it always was
   assert.equal(parseSentence('run "login"').actions[0].runs, undefined);
   // everything the run step takes
-  const full = parseSentence('run flow "Greet" with "admin" and {{m}} in the background').actions[0];
+  const full = parseSentence('run flow "Greet" with {{m}} using the "admin" profile in the background')
+    .actions[0];
   assert.deepEqual(
     { runs: full.runs, set: full.set, input: full.input, background: full.background },
     { runs: 'flow', set: 'admin', input: '{{m}}', background: true },
@@ -38,7 +39,7 @@ test('they are written back with their word', () => {
     'run test "checkout as a guest"',
     'run flow "login"',
     'run "login"',
-    'run flow "Greet" with "admin" in the background',
+    'run flow "Greet" using the "admin" profile in the background',
     'run test "tests/pay.spec.ts > Pay by card" with "{{buyer}}"',
     'when the test ends, run flow "Delete the order" with "{{order}}"',
   ])

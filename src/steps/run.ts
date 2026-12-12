@@ -632,8 +632,9 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     }
     loc = all.reduce((a, b) => a.or(b));
   } else {
-    if (!name) throw new PbError('E_INPUT', 'an element without a category needs quoted text');
-    loc = root.getByText(name);
+    // A type found by its text with no text given (`the 1st Text`, `the Text containing "call"` in the
+    // locked grammar): any element showing some text (judgment call, 2026-12-12).
+    loc = root.getByText(name ?? /\S/);
   }
   // Human mode names only what a person sees (Dan, 2026-12-06 01:22, locked): the words a step
   // gives must be drawn on or for the element, not only heard by a screen reader or pushed out of
@@ -6104,6 +6105,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         saveIt(ctx, a, v);
         return v;
       }
+      // A value the locked grammar reads (2026-12-12): `save (the Cells containing "5") count as "n"`.
+      if (a.lexValue !== undefined) {
+        const v = await runLexValue(a.lexValue, ctx);
+        saveIt(ctx, a, v);
+        return v;
+      }
       if (!a.target) {
         const v = resolve(a.value ?? '');
         const holes = takeHoles();
@@ -6114,12 +6121,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         saveIt(ctx, a, v);
         // Text saved with templates still unfilled keeps them, to fill when it is read later.
         if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
-        return v;
-      }
-      // A value the locked grammar reads (2026-12-12): `save (the Cells containing "5") count as "n"`.
-      if (a.lexValue !== undefined) {
-        const v = await runLexValue(a.lexValue, ctx);
-        saveIt(ctx, a, v);
         return v;
       }
       if (a.expect === 'count') {

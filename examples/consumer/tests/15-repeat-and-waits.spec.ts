@@ -81,6 +81,6 @@ test('or: the first element that is ready; and: each in order', async () => {
 });
 
 test('the chained joiner runs the next phrase at once and keeps focus', async () => {
-  await pb('click the "Full name" Textbox; type "Grace"; press "End"');
+  await pb('click the "Full name" Textbox; enter "Grace"; press "End"');
   await pb('ensure the "Full name" Textbox is "Grace"');
 });

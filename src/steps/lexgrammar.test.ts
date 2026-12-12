@@ -104,12 +104,16 @@ test('hints: older forms, spelling, and it under a subjectless header (batch 20,
   assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
 });
 
-test('save … as mask|raw|key (batch 16, wired from the data side)', () => {
-  const a = parseSentence('save "secret" as mask "token"').actions[0];
+test('save "x" mask as "k": the type word right after the value (held 2026-12-12 02:38)', () => {
+  const a = parseSentence('save "secret" mask as "token"').actions[0];
   assert.equal(a.saveType, 'mask');
   assert.equal(a.saveAs, 'token');
-  assert.equal(parseSentence('save "x" as "k" as raw').actions[0].saveType, 'raw');
-  round('save "secret" as "token" as mask');
+  assert.equal(parseSentence('save "x" raw as "k"').actions[0].saveType, 'raw');
+  round('save "secret" mask as "token"');
+  round('save "{{tok}}" key as "k"');
+  // as only names: the older forms are dropped.
+  assert.throws(() => parseSentence('save "secret" as mask' + ' "token"'));
+  assert.throws(() => parseSentence('save "x" as "k" as' + ' raw'));
 });
 
 test('it skips keys (batch 21)', async () => {

@@ -1,6 +1,6 @@
 // Finding what a run step runs (Dan, 2026-12-03, locked): a plain name looks in the flows folder
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
-// and "passing the parent's map" hands the enclosing step's values (a repeat's row) to the call.
+// and "passing the current context" hands the enclosing step's values (a repeat's row) to the call.
 import { expect } from '@playwright/test';
 import { data, log, pb, repeat, resolve, settings, step, table, test } from 'playblocks';
 
@@ -12,26 +12,26 @@ test('a plain name finds the flow in the flows folder, without importing it', as
 });
 
 test('a named set of defaults, and the call map over it', async () => {
-  await pb('run "Greet" with "admin"', { name: 'a' });
+  await pb('run "Greet" using the "admin" profile', { name: 'a' });
   expect(resolve('{{a}}')).toBe('Hello Alice!');
-  await pb('run "Greet" with "guest" and {{({"punctuation": "?"})}}', { name: 'g' });
+  await pb('run "Greet" with {{({"punctuation": "?"})}} using the "guest" profile', { name: 'g' });
   expect(resolve('{{g}}')).toBe('Hello Guest?');
   // No set named: the first set.
   await pb('run "Greet"', { name: 'first' });
   expect(resolve('{{first}}')).toBe('Hello Alice!');
-  await expect(pb('run "Greet" with "nobody"')).rejects.toThrow(/no set of defaults named "nobody"/);
+  await expect(pb('run "Greet" using the "nobody" profile')).rejects.toThrow(/no set of defaults named "nobody"/);
 });
 
 test('a path reaches a flow in any file', async () => {
-  await pb('run "flows/checkout.ts > Greet" with "guest"', { name: 'p' });
+  await pb('run "flows/checkout.ts > Greet" using the "guest" profile', { name: 'p' });
   expect(resolve('{{p}}')).toBe('Hello Guest!');
   await expect(pb('run "flows/nowhere.ts > Greet"')).rejects.toThrow(/no file/);
 });
 
-test("passing the parent's map: each row of a repeat goes into the call", async () => {
+test("passing the current context: each row of a repeat goes into the call", async () => {
   const seen: unknown[] = [];
   await repeat({ forEveryRow: table([['who'], ['Ada'], ['Bo']]) }, async () => {
-    seen.push(await pb("run \"Greet\" passing the parent's map"));
+    seen.push(await pb("run \"Greet\" passing the current context"));
   });
   expect(seen).toEqual(['Hello Ada!', 'Hello Bo!']);
 });
@@ -47,7 +47,7 @@ test('a test called by path runs as its own run and gives back what it saved', a
 
 test('steps nested under a step run after it, inside it, with its result', async () => {
   let given: unknown;
-  await pb('run "Greet" with "guest"', async (result) => {
+  await pb('run "Greet" using the "guest" profile', async (result) => {
     given = result;
     // Saved in the step: "to the test" makes it visible after the step.
     await pb('save "{{$RETURN}}" as "got" to the test');
@@ -82,7 +82,7 @@ test("a named step's record: status, runs, result, worked and error", async () =
   expect(resolve('{{Saver.$status}}')).toBe('passed');
   expect(resolve('{{Saver.$runs}}')).toBe(2);
   expect(resolve('{{Saver.$passed}}')).toBe(true);
-  await pb('run "Greet" with "admin"', { name: 'Greeting' });
+  await pb('run "Greet" using the "admin" profile', { name: 'Greeting' });
   expect(resolve('{{Greeting.$RETURN}}')).toBe('Hello Alice!');
   expect(resolve('{{Greeting.$passed}}')).toBe(true);
   await pb('ensure the "Nowhere" Text is visible', { name: 'Missing', ifItFails: 'ignore', timeout: 300 });
@@ -109,6 +109,6 @@ test('a flow brings the caller\'s settings; "without my settings" and "as if nes
   expect(resolve('{{brought}}')).toEqual({ pause: 7, callerValue: null });
   await pb('run "Read my pause" without my settings', { name: 'without' });
   expect(resolve('{{without}}')).toEqual({ pause: 0, callerValue: null });
-  await pb('run "Read my pause" as if nested', { name: 'nested' });
+  await pb('run "Read my pause" passing the current context', { name: 'nested' });
   expect(resolve('{{nested}}')).toEqual({ pause: 7, callerValue: 'mine' });
 });

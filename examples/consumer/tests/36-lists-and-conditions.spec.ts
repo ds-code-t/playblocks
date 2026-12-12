@@ -43,7 +43,7 @@ test('context lists and "not in"', async ({ page }) => {
 
 test('under, above and near, and their opposites', async ({ page }) => {
   await page.setContent(PAGE);
-  await pb('under the "Ads" Heading, click the "Buy" Button');
+  await pb('below the "Ads" Heading, click the "Buy" Button');
   await pb('ensure the "Bought ad" Button is visible');
   await page.setContent(PAGE);
   await pb('above the "Ads" Heading, click the "Buy" Button');

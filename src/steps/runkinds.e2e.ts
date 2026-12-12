@@ -34,7 +34,7 @@ test('run test: the one test with that title, or a path; only a test', async () 
   await expect(pb('run test "Greet"')).rejects.toThrow(/no test called "Greet"/);
   await expect(pb('run test "flows/greet.ts > Greet"')).rejects.toThrow(/is a flow, not a test/);
   await expect(pb('run test "twice"')).rejects.toThrow(/2 tests are called "twice"/);
-  await expect(pb('run test "saves what it was given" with "admin"')).rejects.toThrow(
+  await expect(pb('run test "saves what it was given" using the "admin" profile')).rejects.toThrow(
     /a set of defaults belongs to a flow/,
   );
 });

@@ -312,7 +312,7 @@ export interface StepAction {
    * their own `as`.
    */
   nameAs?: { name: string; whole?: boolean };
-  /** save … as mask|raw|key (batch 16, G165): the value is stored as that data type (the data side's convertDataType). */
+  /** save "x" mask as "k" (batch 16, G165; written after the value, 2026-12-12): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
@@ -394,12 +394,12 @@ export interface StepAction {
   input?: string;
   /** run "Checkout" with "admin": the flow's named set of defaults (Dan, 2026-12-03). */
   set?: string;
-  /** run ... passing the parent's map: the values of the step it is nested in go in too. */
+  /** call ... passing the current context: the values of the step it is nested in go in too. */
   passParent?: boolean;
   /**
    * The run block's toggles (Dan, voice, 2026-12-04 16:16, locked): "without my settings" (the
-   * caller's settings, hooks and triggers stay out; they come in by default), "as if nested"
-   * (everything passes, saved values included).
+   * caller's settings, hooks and triggers stay out; they come in by default), "passing the current
+   * context" (held 2026-12-12 02:37: everything the calling step can read passes, saved values included).
    */
   callSettings?: 'without' | 'nested';
   /** For custom steps: the regex groups. */
@@ -2122,7 +2122,7 @@ function parseAction(raw: string): StepAction {
   // call the "X" Service: a service call kept in calls/ (or any value that is a call definition).
   if (
     (m = new RegExp(
-      `^call\\s+(?:the\\s+${QV}\\s+service|${QV})(?:\\s+with\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?$`,
+      `^call\\s+(?:the\\s+${QV}\\s+service|${QV})(?:\\s+with\\s+${QV})?(\\s+passing\\s+the\\s+current\\s+context)?$`,
       'i',
     ).exec(s))
   )
@@ -2399,29 +2399,25 @@ function parseAction(raw: string): StepAction {
       atEnd: true,
       ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
     };
-  // run "Checkout" [with "admin"] [and {{map}}] [passing the parent's map] [in the background]
-  // (Dan, 2026-12-03, locked): plain text after "with" names a set of defaults, a {{map}} is the
-  // input; "and" adds the map after a set.
+  // run "Checkout" [with {{map}}] [using the "admin" profile] [passing the current context] [in the
+  // background] [without my settings] (2026-12-03, locked; held 2026-12-12 02:30 to 02:37: a set of
+  // defaults is a profile, `using the "admin" profile`; `passing the current context` replaces `as if
+  // nested` and `passing the parent's map`; `with` only hands in a map).
   if (
     (m = new RegExp(
-      `^run\\s+${QV}(?:\\s+with\\s+${QV})?(?:\\s+and\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?(\\s+in\\s+the\\s+background)?(\\s+without\\s+my\\s+settings|\\s+as\\s+if\\s+nested)?$`,
+      `^run\\s+${QV}(?:\\s+with\\s+${QV})?(?:\\s+using\\s+the\\s+${QV}\\s+profile)?(\\s+passing\\s+the\\s+current\\s+context)?(\\s+in\\s+the\\s+background)?(\\s+without\\s+my\\s+settings)?$`,
       'i',
     ).exec(s))
   ) {
     const has = (k: number) => m![k] !== undefined || m![k + 1] !== undefined || m![k + 2] !== undefined;
-    const first = has(4) ? qv(m, 4) : undefined;
-    const second = has(7) ? qv(m, 7) : undefined;
-    const isMap = (v: string) => /\{\{[\s\S]*\}\}/.test(v) || /[\u0001\u0002]/.test(v);
-    const set = first !== undefined && (second !== undefined || !isMap(first)) ? first : undefined;
-    const input = second ?? (first !== undefined && set === undefined ? first : undefined);
     return {
       verb: 'run',
       value: qv(m, 1),
-      ...(set !== undefined ? { set } : {}),
-      ...(input !== undefined ? { input } : {}),
-      ...(m[10] ? { passParent: true } : {}),
+      ...(has(7) ? { set: qv(m, 7) } : {}),
+      ...(has(4) ? { input: qv(m, 4) } : {}),
+      ...(m[10] ? { callSettings: 'nested' as const, passParent: true } : {}),
       ...(m[11] ? { background: true } : {}),
-      ...(m[12] ? { callSettings: /nested/i.test(m[12]) ? ('nested' as const) : ('without' as const) } : {}),
+      ...(m[12] ? { callSettings: 'without' as const } : {}),
     };
   }
   if (
@@ -2814,17 +2810,14 @@ function parseActionLex(rest: string): StepAction {
       ...(wu.limits?.times !== undefined ? { times: wu.limits.times, orTime: true } : {}),
     };
   }
-  // save … as mask|raw|key (batch 16): "save X as mask "name"" or "save X as "name" as mask".
-  const typed =
-    /^(save\s[\s\S]+?\s+as)\s+(mask|raw|key)\s+("[^"]*"|\u0002\d+\u0002)([\s\S]*)$/i.exec(rest.trim()) ??
-    /^(save\s[\s\S]+?\s+as)\s+("[^"]*"|\u0002\d+\u0002)\s+as\s+(mask|raw|key)()$/i.exec(rest.trim());
-  if (typed) {
-    const [type, key] = /^(mask|raw|key)$/i.test(typed[2]) ? [typed[2], typed[3]] : [typed[3], typed[2]];
+  // A saved value's type goes after the value (held 2026-12-12 02:38 to 02:39): `save "hunter2"
+  // mask as "pw"`; `as` only names, so `save X as mask "pw"` is dropped.
+  const typed = /^(save\s+("[^"]*"|\u0002\d+\u0002))\s+(mask|raw|key)\s+(as\s[\s\S]*)$/i.exec(rest.trim());
+  if (typed)
     return {
-      ...parseActionLex(`${typed[1]} ${key}${typed[4]}`),
-      saveType: type.toLowerCase() as 'mask' | 'raw' | 'key',
+      ...parseActionLex(`${typed[1]} ${typed[4]}`),
+      saveType: typed[3].toLowerCase() as 'mask' | 'raw' | 'key',
     };
-  }
   // `do not <action>` is dropped (locked 2026-12-12 01:45): a step that does nothing is not written.
   let old: StepAction | undefined;
   let err: unknown;
@@ -3209,7 +3202,10 @@ export function writeAction(a: StepAction): string {
       a.nameAs.whole && thing && text.endsWith(thing) ? `${text.slice(0, -thing.length)}(${thing})` : text;
     return `${grouped} as ${JSON.stringify(a.nameAs.name)}`;
   }
-  if (a.saveType) return `${writeAction({ ...a, saveType: undefined })} as ${a.saveType}`;
+  if (a.saveType) {
+    const plain = writeAction({ ...a, saveType: undefined });
+    return plain.replace(/^(save\s+(?:"(?:\\.|[^"\\])*"|\{\{[^}]*\}\}|\S+))/, `$1 ${a.saveType}`);
+  }
   if (a.repeatTimes !== undefined) {
     const n = a.repeatTimes;
     return `${writeAction({ ...a, repeatTimes: undefined })} ${/^\d+$/.test(n) ? n : V(n)} times`;
@@ -3269,7 +3265,7 @@ export function writeAction(a: StepAction): string {
       case 'return':
         return `return ${V(a.value)}`;
       case 'call':
-        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.passParent ? " passing the parent's map" : ''}`;
+        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.passParent ? ' passing the current context' : ''}`;
       case 'back':
         return 'go back';
       case 'forward':
@@ -3440,14 +3436,10 @@ export function writeAction(a: StepAction): string {
       case 'run':
         if (a.atEnd)
           return `when the test ends, run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
-        return `run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.set !== undefined ? ` with ${V(a.set)}` : ''}${
-          a.input !== undefined ? ` ${a.set !== undefined ? 'and' : 'with'} ${V(a.input)}` : ''
-        }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}${
-          a.callSettings === 'without'
-            ? ' without my settings'
-            : a.callSettings === 'nested'
-              ? ' as if nested'
-              : ''
+        return `run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${
+          a.set !== undefined ? ` using the ${V(a.set)} profile` : ''
+        }${a.callSettings === 'nested' || a.passParent ? ' passing the current context' : ''}${a.background ? ' in the background' : ''}${
+          a.callSettings === 'without' ? ' without my settings' : ''
         }`;
       case 'assert':
         if (a.chain)
@@ -4082,7 +4074,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
   { verb: 'run', example: 'run "Upload" in the background' },
   { verb: 'run', example: 'run "Greet" without my settings' },
-  { verb: 'run', example: 'run "Greet" as if nested' },
+  { verb: 'run', example: 'run "Greet" passing the current context' },
   { verb: 'run', example: 'when the test ends, run "Delete the order" with "{{order}}"' },
   { verb: 'wait', example: 'wait until the "Upload" step has finished' },
   { verb: 'wait', example: 'wait up to 2 minutes until the "Report" step has passed' },

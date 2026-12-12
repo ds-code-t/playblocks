@@ -1698,7 +1698,8 @@ window.pbBlocks = (() => {
   // One block runs a flow, a test or a service call that lives elsewhere: it starts it and waits
   // (or runs it in the background). Nothing of the called thing is nested in it; steps dragged
   // under it are ordinary nesting and run after it, with its result. A flow takes a named set of
-  // defaults and a map; "pass the parent's map" hands it the values of the step it sits in.
+  // defaults (a profile) and a map; "passing the current context" lets it read what the step it sits
+  // in can read (held 2026-12-12 02:30 to 02:37).
   B.Blocks.pb_run = {
     init() {
       this.setPreviousStatement(true);
@@ -1707,7 +1708,7 @@ window.pbBlocks = (() => {
       this.setTooltip(
         'Run a flow (by name from the flows folder, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
           'or a service call (from calls/). It waits until it is done unless it runs in the background. ' +
-          "Defaults: a named set of the flow's defaults. With: a map of values. Steps dragged under it run after it.",
+          "Using the profile: a named set of the flow's defaults. With: a map of values. Passing the current context: it reads what this step can read. Steps dragged under it run after it.",
       );
       this.appendDummyInput('HEAD')
         .appendField(
@@ -1733,12 +1734,12 @@ window.pbBlocks = (() => {
           'PICK',
         );
       this.appendDummyInput('OPTS')
-        .appendField('defaults', 'SETLABEL')
-        .appendField(new B.FieldTextInput(''), 'SET')
         .appendField('with')
         .appendField(new B.FieldTextInput(''), 'MAP')
+        .appendField('using the profile', 'SETLABEL')
+        .appendField(new B.FieldTextInput(''), 'SET')
         .appendField(new B.FieldCheckbox('FALSE'), 'PARENT')
-        .appendField("pass the parent's map")
+        .appendField('passing the current context')
         .appendField(new B.FieldCheckbox('FALSE'), 'BG')
         .appendField('in the background', 'BGLABEL')
         .appendField('→')
@@ -1756,10 +1757,10 @@ window.pbBlocks = (() => {
       const kind = f('KIND');
       const q = (v) => `"${String(v).replace(/(["\\])/g, '\\$1')}"`;
       const map = f('MAP').trim();
-      const parent = f('PARENT') === 'TRUE' ? " passing the parent's map" : '';
+      const parent = f('PARENT') === 'TRUE' ? ' passing the current context' : '';
       if (kind === 'call') return `call the ${q(f('NAME'))} Service${map ? ` with ${q(map)}` : ''}${parent}`;
       const set = kind === 'flow' ? f('SET').trim() : '';
-      return `run ${q(f('NAME'))}${set ? ` with ${q(set)}` : ''}${map ? ` ${set ? 'and' : 'with'} ${q(map)}` : ''}${parent}${
+      return `run ${q(f('NAME'))}${map ? ` with ${q(map)}` : ''}${set ? ` using the ${q(set)} profile` : ''}${parent}${
         f('BG') === 'TRUE' ? ' in the background' : ''
       }`;
     },
@@ -1771,7 +1772,7 @@ window.pbBlocks = (() => {
       this.setFieldValue(a.value ?? '', 'NAME');
       this.setFieldValue(a.set ?? '', 'SET');
       this.setFieldValue(a.input ?? '', 'MAP');
-      this.setFieldValue(a.passParent ? 'TRUE' : 'FALSE', 'PARENT');
+      this.setFieldValue(a.passParent || a.callSettings === 'nested' ? 'TRUE' : 'FALSE', 'PARENT');
       this.setFieldValue(a.background ? 'TRUE' : 'FALSE', 'BG');
       this.updateShape_(kind);
       this.loaded_ = this.sentence_();

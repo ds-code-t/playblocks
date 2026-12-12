@@ -24,9 +24,9 @@ test('checks on several elements: plural, every / all, any, no, exactly', async 
 
 test('actions on several elements: any does nothing when there is none; a plural needs two', async () => {
   await pb('click any Button where the query is "css=#nothing-here"');
-  await pb('check every Checkbox');
+  await pb('click every Checkbox');
   await pb('ensure the Checkbox is checked');
-  await expect(pb('check Checkboxes', { timeout: 500 })).rejects.toThrow(/means more than one; 1 found/);
+  await expect(pb('click Checkboxes', { timeout: 500 })).rejects.toThrow(/means more than one; 1 found/);
 });
 
 test('every and all need at least one element, in checks and actions (2026-12-05)', async () => {
