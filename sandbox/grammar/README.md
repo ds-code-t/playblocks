@@ -22,6 +22,8 @@ Version 11 (2026-12-11 19:00 onward, chat `build-sandbox-1211`): rebuilt from th
 - **The arrow** (investigation 7, a flag only): `->` between anything but two actions is flagged in the Reading panel.
 - **Checks, all passing 2026-12-11 19:40:** `locked.mjs` (100 sentences, 21 of them held ones), `legalall.mjs` (739 cards), `menus.mjs`, `deep.mjs`, `uniq.mjs` for action, check, object and claim (no two shapes read the same, apart from a group around one unit, which prints the same on purpose), `uniq.mjs … quant` for the how-many shapes (0), `nest.mjs` both ways, `else.mjs`, `ghost.mjs`.
 
+Published 2026-12-11 19:47 to the same Claude artifact as before (`b4cb0eaf-a652-456c-89cb-b02949409893`), with `v10.html` beside it and the "previous version" link pointing there.
+
 **Held on 2026-12-11 and not built yet:** `as` after anything, shown as a small tag (09:36); ensure / verify / try as one slot, and the same slot inside `if` (09:44); every step can nest, with the faint else shadow while dragging (09:51); `do not` as a slot a reference can fill (09:53); the raw phrase (09:56); the source of a value as its own small drop-down (11:00); "make a list" on one item (15:28); shading for other steps that can never run (only `for no` is shaded); a slightly different colour for `no` in the drop-down (15:13); the value-type core (15:44, a proposal). From the investigations, waiting for Dan: `ignoring` with a list (3), dropping `name` (2), the chaining rule as a refusal instead of a flag (7).
 
 **Claude's calls in this version, for Dan to review** (each is one row or one line to change):
