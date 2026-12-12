@@ -340,6 +340,12 @@ export interface StepAction {
   newFile?: boolean;
   /** when the test ends, run ...: registered now, run at the end of the test. */
   atEnd?: boolean;
+  /**
+   * run test "…" / run flow "…" (held 2026-12-11 15:20): the kind of thing the step runs, said.
+   * They are the run step, so they take what every step takes (the failure-mode slot, saving,
+   * nested steps, use as a condition). Without the word, run "…" looks the name up as before.
+   */
+  runs?: 'test' | 'flow';
   /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
@@ -2396,6 +2402,12 @@ function parseAction(raw: string): StepAction {
       throw new PbError('E_INPUT', `every item of "${s}" is a context phrase (in ..., not in ...)`);
     return { verb: 'context', contexts: { by: ctxList.by, items } };
   }
+  // run test "…" / run flow "…" (held 2026-12-11 15:20): the run step with the kind of thing said.
+  const kinded = /^((?:when\s+the\s+test\s+ends,?\s+)?run)\s+(test|flow)\s+(?=["'“])/i.exec(s);
+  if (kinded) {
+    const a = parseAction(`${kinded[1]} ${s.slice(kinded[0].length)}`);
+    if (a.verb === 'run') return { ...a, runs: kinded[2].toLowerCase() as 'test' | 'flow' };
+  }
   // Cleanup registered from inside a step (Phase 52): it runs when the test ends, whatever happened.
   if ((m = new RegExp(`^when\\s+the\\s+test\\s+ends,?\\s+run\\s+${QV}(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
     return {
@@ -3366,8 +3378,8 @@ export function writeAction(a: StepAction): string {
         return `${a.not ? 'not ' : ''}${a.relation ?? 'in'} ${T(a.target)}`;
       case 'run':
         if (a.atEnd)
-          return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
-        return `run ${V(a.value)}${a.set !== undefined ? ` with ${V(a.set)}` : ''}${
+          return `when the test ends, run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
+        return `run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.set !== undefined ? ` with ${V(a.set)}` : ''}${
           a.input !== undefined ? ` ${a.set !== undefined ? 'and' : 'with'} ${V(a.input)}` : ''
         }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}${
           a.callSettings === 'without'

@@ -25,8 +25,8 @@ const HELD: [string, string?][] = [
   ['try click the "Dismiss" Button'],
   ['if verified the Dialog is visible then click the "OK" Button'],
   ['if able to click the "Close" Button then click the "OK" Button'],
-  ['run test "checkout as a guest"', 'run test and run flow as steps'],
-  ['run flow "login"', 'run test and run flow as steps'],
+  ['run test "checkout as a guest"'],
+  ['run flow "login"'],
 ];
 
 for (const [sentence, slice] of HELD) {

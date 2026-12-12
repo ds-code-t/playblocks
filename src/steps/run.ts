@@ -180,7 +180,7 @@ import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
 import { recordCanvasText } from './canvastext.ts';
 import { checkStandIn, findInClosed, isStandIn } from './closedfind.ts';
-import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
+import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
 import {
   type App,
   allApps,
@@ -4307,6 +4307,22 @@ function profilesNow(): string[] {
 }
 
 /** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
+/** run test "…" / run flow "…" named something of the other kind. */
+function notA(want: 'test' | 'flow', key: string, got: string): PbError {
+  return new PbError('E_INPUT', `"${key}" is a ${got}, not a ${want}`, {
+    possibleCause: `this may be because the step says what it runs; this one is run ${got === 'test' ? 'test' : 'flow'} "${key}" (or run "${key}", which takes either)`,
+  });
+}
+
+/** run flow "…": no flow has the name (a named step is not a flow). */
+function noFlow(key: string): PbError {
+  return new PbError('E_NOT_FOUND', `no flow called "${key}"`, {
+    possibleCause:
+      'this may be because no flow (flow("Name", ...)) has this name, or it is not in the flows folder; a path reaches a flow anywhere (run flow "flows/checkout.ts > Checkout")',
+    candidates: flowNames().slice(0, 20),
+  });
+}
+
 function softCheck(word?: string): boolean {
   const w = word ?? 'ensure';
   const d = definitionOf('acting', w, { profiles: profilesNow() });
@@ -5507,9 +5523,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const input = a.input !== undefined ? resolve(a.input) : undefined;
         const page = ctx.page;
         afterTest(key, async () => {
+          if (a.runs === 'test') {
+            const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
+            if (t.kind !== 'test') throw notA('test', key, t.kind);
+            return (await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {})).saved;
+          }
           if (!flowNamed(key)) await loadFlows();
           const f = flowNamed(key);
           if (f) return f(input as Record<string, unknown> | undefined);
+          if (a.runs === 'flow') throw noFlow(key);
           const sentence = namedSentences.get(key);
           if (sentence) return pb(sentence, { page });
           throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`);
@@ -5535,9 +5557,32 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             : {}),
         ...(inputHoles.length ? { holes: inputHoles } : {}),
       };
+      // run test "…" (held 2026-12-11 15:20): the kind is said, so only a test will do. A path says
+      // which file; a written name is the one test of the project with that title.
+      if (a.runs === 'test') {
+        if (set !== undefined)
+          throw new PbError(
+            'E_INPUT',
+            `run test "${key}" with "${set}": a set of defaults belongs to a flow`,
+            {
+              possibleCause: `this may be because plain text after "with" names a flow's set of defaults; a test takes a map of named values (run test "${key}" with {{buyer}})`,
+            },
+          );
+        const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
+        if (t.kind !== 'test') throw notA('test', key, t.kind);
+        const go = async () =>
+          (await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {})).saved;
+        if (a.background) {
+          inBackground(key, go);
+          return undefined;
+        }
+        return go();
+      }
       // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
       if (isPathRef(key)) {
         const t = await pathTarget(key);
+        // run flow "…": the kind is said, so a test at that path is refused.
+        if (a.runs === 'flow' && t.kind === 'test') throw notA('flow', key, t.kind);
         if (t.kind === 'call') {
           const { call } = await import('../calls/index.ts');
           const go = () =>
@@ -5576,6 +5621,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return undefined;
       }
       if (c) return c(input as Record<string, unknown> | undefined, set, how);
+      if (a.runs === 'flow') throw noFlow(key);
       if (set !== undefined)
         throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a set of defaults belongs to a flow)`, {
           candidates: flowNames().slice(0, 20),

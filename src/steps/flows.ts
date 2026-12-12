@@ -10,7 +10,9 @@ import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
 import { allFlows, type Flow, flowNamed, flowNames } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
+import { testFiles } from './upgrade.ts';
 
 /** Where flows live: flows/ by default, or PLAYBLOCKS_FLOWS_DIR. */
 export function flowsDir(cwd = process.cwd()): string {
@@ -94,6 +96,33 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
   if (fresh.length === 1) return { kind: 'flow', flow: flowNamed(fresh[0])! };
   throw new PbError('E_INPUT', `say which flow in ${file}: run "${file} > Name"`, {
     candidates: fresh.length ? fresh : flowNames().slice(0, 20),
+  });
+}
+
+/**
+ * The one test of the project with this title (run test "checkout as a guest"; held 2026-12-11
+ * 15:20). A written name is the usual reference: it has to name one thing. No test, or more than
+ * one, is refused, and the answer names the path form that says which.
+ */
+export function testNamed(title: string, cwd = process.cwd()): { kind: 'test'; file: string; title: string } {
+  const want = title.trim().toLowerCase();
+  const hits = testFiles(cwd).flatMap((f) =>
+    testTitlesIn(f)
+      .filter((t) => t.trim().toLowerCase() === want)
+      .map((t) => ({ file: relative(cwd, f).replaceAll('\\', '/'), title: t })),
+  );
+  if (hits.length === 1) return { kind: 'test', ...hits[0]! };
+  if (!hits.length)
+    throw new PbError('E_NOT_FOUND', `no test called "${title}"`, {
+      possibleCause:
+        'this may be because no test in the project has this title; a path says where to look (run test "tests/pay.spec.ts > Pay by card")',
+      candidates: testFiles(cwd)
+        .flatMap((f) => testTitlesIn(f))
+        .slice(0, 20),
+    });
+  throw new PbError('E_INPUT', `${hits.length} tests are called "${title}": say which with its file`, {
+    possibleCause: 'this may be because a written name has to name one test; a path says which one',
+    candidates: hits.map((h) => `${h.file} > ${h.title}`),
   });
 }
 
