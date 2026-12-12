@@ -1125,8 +1125,8 @@
   async function choose(e) {
     $('#picker').close('ok');
     // Something added inside the block (a row's piece, or a phrase after a row).
-    if (e.then) {
-      e.then();
+    if (e.run) {
+      e.run();
       return;
     }
     const t = pickerTarget || {};
@@ -1193,21 +1193,20 @@
   function addsOf(b) {
     const out = [];
     if (b?.type === 'pb_phrase') {
-      (b.actions_ ?? []).forEach((_, i) =>
+      for (let i = 0; i < (b.actions_ ?? []).length; i++)
         out.push({
           group: `Phrase ${i + 1}`,
           label: 'a phrase after it…',
           help: 'Pick or type the phrase; it joins this step after that row.',
-          then: () => openPicker({ phrase: b, row: i }),
-        }),
-      );
+          run: () => openPicker({ phrase: b, row: i }),
+        });
       for (const [p, m] of Object.entries(b.addMenus_ ?? {})) {
         const n = Number(/\d+/.exec(p)?.[0] ?? 0) + 1;
         for (const it of m.items)
           out.push({
             group: `Phrase ${n}: ${m.label.replace(/^\+ /, 'add a ')}`,
             label: it.label,
-            then: () => m.pick(it.key),
+            run: () => m.pick(it.key),
           });
       }
     }
@@ -3101,6 +3100,7 @@
       $('#suite-list'),
     );
   }
+  window.pbOpenSpec = (file) => open(file);
   async function open(file, quiet = false) {
     const [model] = await call('spec.open', { file });
     state.file = file;
@@ -3861,6 +3861,9 @@
     },
   };
   $('#map').addEventListener('click', () => flowMap.toggle().catch((e) => status(e.message, true)));
+  $('#project').addEventListener('click', () =>
+    window.pbOpenProject?.().catch((e) => status(e.message, true)),
+  );
   $('#map-mermaid').addEventListener('click', async () => {
     const [text] = await call('flows.map', { mermaid: true });
     navigator.clipboard?.writeText(text).catch(() => {});

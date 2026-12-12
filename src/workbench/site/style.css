@@ -1467,3 +1467,353 @@ details.setting-group > summary {
   opacity: 0.55;
   font-style: italic;
 }
+
+/* ---- the Project view (held 2026-12-12 03:24: an editor for everything) ---- */
+#project-view {
+  width: 96vw;
+  height: 92vh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+#project-view[open] {
+  display: flex;
+  flex-direction: column;
+}
+#project-view .pv-top {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+}
+#project-view .pv-top h2 {
+  margin: 0 0.6rem 0 0;
+  font-size: 1.05rem;
+  color: var(--accent);
+}
+#project-view .pv-top input[type="search"] {
+  flex: 1;
+  max-width: 28rem;
+}
+#project-view .pv-zoom {
+  display: inline-flex;
+  gap: 2px;
+}
+#project-view .pv-zoom button {
+  min-width: 2.2rem;
+}
+#project-view .pv-note {
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  background: var(--raised-2);
+  color: var(--muted);
+  font-size: 0.9em;
+}
+#project-view .pv-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+#project-view .pv-stage {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 5%) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--bg);
+}
+#project-view .pv-stage:active {
+  cursor: grabbing;
+}
+#project-view .pv-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  transform-origin: 0 0;
+}
+#project-view .pv-lane {
+  width: 330px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.6rem 0.8rem 0.9rem;
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+#project-view .pv-lane.wide {
+  width: 430px;
+}
+#project-view .pv-lane > h3 {
+  margin: 0.1rem 0 0.5rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  cursor: grab;
+}
+#project-view .pv-tree,
+#project-view .pv-tree ul,
+#project-view .pv-variants {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#project-view .pv-tree ul,
+#project-view .pv-variants {
+  margin-left: 0.9rem;
+  border-left: 1px dashed var(--line);
+  padding-left: 0.4rem;
+}
+#project-view .pv-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink);
+  padding: 0.18rem 0.35rem;
+  border-radius: 7px;
+  font: inherit;
+}
+#project-view button.pv-row:hover,
+#project-view button.pv-card:hover {
+  background: var(--raised);
+  border-color: var(--line);
+}
+#project-view .pv-row.on,
+#project-view .pv-card.on {
+  border-color: var(--accent);
+  background: rgb(245 165 36 / 10%);
+}
+#project-view .pv-row.in-force .pv-name {
+  color: var(--accent);
+}
+#project-view .pv-caret {
+  width: 0.8rem;
+  color: var(--muted);
+}
+#project-view .pv-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+#project-view .pv-kind {
+  font-size: 0.72em;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--raised-2);
+  color: var(--muted);
+  text-transform: lowercase;
+}
+#project-view .pv-kind.k-test {
+  background: #24384a;
+  color: #8ec5ff;
+}
+#project-view .pv-kind.k-flow {
+  background: #2b3a2a;
+  color: #9be39b;
+}
+#project-view .pv-kind.k-call {
+  background: #3a2f45;
+  color: #d1a8ff;
+}
+#project-view .pv-kind.k-data {
+  background: #3a3424;
+  color: #f5d27a;
+}
+#project-view .pv-kind.k-types {
+  background: #3a2626;
+  color: #ffaaa0;
+}
+#project-view .pv-kind.k-profile {
+  background: #213a37;
+  color: #7fe0d3;
+}
+#project-view .pv-sub {
+  margin: 0 0 0.2rem 1.6rem;
+  color: var(--muted);
+  font-size: 0.82em;
+}
+#project-view .pv-hint {
+  margin: 0.4rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+#project-view .pv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 0.4rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+#project-view .pv-title {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+#project-view .pv-badge {
+  font-size: 0.7em;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+#project-view .pv-badge.own {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+#project-view .pv-detail {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+#project-view .pv-ex {
+  display: inline-block;
+  margin: 0 0.3rem 0.15rem 0;
+  padding: 0 0.3rem;
+  border-radius: 5px;
+  background: var(--raised-2);
+}
+#project-view .pv-canvas.far .pv-detail,
+#project-view .pv-canvas.far .pv-sub,
+#project-view .pv-canvas.far .pv-hint {
+  display: none;
+}
+#project-view .pv-new {
+  margin-bottom: 0.5rem;
+}
+#project-view .pv-panel {
+  width: 420px;
+  border-left: 1px solid var(--line);
+  padding: 0.8rem 1rem;
+  overflow: auto;
+  background: var(--surface);
+}
+#project-view .pv-panel h3 {
+  margin: 0.1rem 0 0.2rem;
+  overflow-wrap: anywhere;
+}
+#project-view .pv-panel h4 {
+  margin: 0.9rem 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#project-view .pv-pattern,
+#project-view .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+#project-view .pv-pattern {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+#project-view .pv-sample {
+  width: 100%;
+  height: 4.6rem;
+  min-height: 0;
+}
+#project-view .pv-form textarea {
+  height: 4.6rem;
+  min-height: 0;
+}
+#project-view details.pv-long summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+#project-view .pv-found {
+  list-style: none;
+  padding: 0;
+}
+#project-view .pv-found li {
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: var(--raised);
+}
+#project-view .pv-parts {
+  margin-top: 0.3rem;
+  font-size: 0.85em;
+  border-collapse: collapse;
+}
+#project-view .pv-parts th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: normal;
+  padding-right: 0.8rem;
+}
+#project-view .pv-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0 0 0.55rem;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+#project-view .pv-form input,
+#project-view .pv-form select,
+#project-view .pv-form textarea {
+  color: var(--ink);
+}
+#project-view .pv-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+#project-view .pv-text {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0.5rem;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.82em;
+  white-space: pre-wrap;
+}
+#project-view .pv-data {
+  list-style: none;
+  margin: 0;
+  padding-left: 0.8rem;
+  font-size: 0.88em;
+}
+#project-view .pv-key {
+  color: var(--accent-2);
+}
+#project-view .pv-list {
+  padding-left: 1rem;
+}
+#project-view .pv-err,
+#project-view .bad {
+  color: var(--bad);
+}
+#project-view .good {
+  color: var(--good);
+}
+#project-view button.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+#project-view .pv-empty {
+  color: var(--muted);
+}
+#project-view details.pv-group > summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin: 0.4rem 0 0.2rem;
+}
