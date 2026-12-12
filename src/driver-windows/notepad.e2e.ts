@@ -118,3 +118,27 @@ test('lock keys are real key presses: Caps Lock toggles and is put back', { skip
     await cli('host', 'stop');
   }
 });
+
+test('outcome verbs on a real window: maximize, minimize and close Notepad by its title bar', {
+  skip: !windows,
+}, async (t) => {
+  const cwd = tempDir(t, 'pb-outcome-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  try {
+    const start = await cli('session', 'start', '--app', 'notepad.exe');
+    assert.ok(start.ok, JSON.stringify(start.err));
+    for (const step of [
+      'maximize the "Untitled - Notepad" Window',
+      'minimize the "Untitled - Notepad" Window',
+      'close the "Untitled - Notepad" Window',
+    ]) {
+      const e = await cli('step', step, '--timeout', '8000');
+      // The CI runner has no interactive desktop (its tree has no title bar): a diagnostic there.
+      if (strict) assert.ok(e.ok, `${step}: ${JSON.stringify(e.err)}`);
+      else if (!e.ok) t.diagnostic(`${step}: ${JSON.stringify(e.err)} (PLAYBLOCKS_NO_DESKTOP=1)`);
+    }
+  } finally {
+    await cli('session', 'stop', '--all');
+    await cli('host', 'stop');
+  }
+});

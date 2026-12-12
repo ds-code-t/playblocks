@@ -33,7 +33,7 @@ import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
 const IDENTITY_KEYS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
 const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
-import { parseSentence, type StepAction, type Target, underTheHood } from './grammar.ts';
+import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
 import { recordEvent } from '../records/index.ts';
 import { hasPicture } from './pagequery.ts';
 import { loadSelectorFiles } from './session.ts';
@@ -546,6 +546,87 @@ export async function runOnDriver(
     noteInput(h.kind, { name: 'press', key: driverKey(k) });
     return h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
   };
+  /**
+   * An outcome verb on an element (open, close, expand, collapse, minimize, maximize) in an app or
+   * a driver session: the same rules as on a page (run.ts outcomeVerb), on the snapshot's signs. A
+   * disclosure (expanded or collapsed) is clicked open or shut; a window's Minimize, Maximize or
+   * Close button inside it is clicked. Then the step waits for the verb's state and fails clearly
+   * when it never comes (desktop outcome verbs, 2026-12-12).
+   */
+  const outcome = async (a: StepAction) => {
+    const q = desc(a);
+    const said = writeAction(a);
+    const n = await target(q);
+    const opens = a.verb === 'open' || a.verb === 'expand';
+    const shuts = a.verb === 'close' || a.verb === 'collapse';
+    const fresh = async () => (await matchAll(await h.snap(), q, 'full'))[0];
+    const click = async (ref: string, box?: SNode['box']) => {
+      noteInput(h.kind, { name: 'click' }, box);
+      await h.input(() => h.driver.act(ref, { name: 'click' }));
+    };
+    const disclosure = n.states.includes('expanded') || n.states.includes('collapsed');
+    if ((opens || shuts) && disclosure) {
+      const state = opens ? 'expanded' : 'collapsed';
+      if (!n.states.includes(state)) await click(n.ref, n.box);
+      await until(
+        `${said}: it did not become ${state}`,
+        async () => !!(await fresh())?.states.includes(state),
+      );
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `${said}: it is ${state}`,
+      });
+      return;
+    }
+    if (a.verb === 'open')
+      throw new PbError('E_INPUT', `${said}: it does not say how it is opened`, {
+        possibleCause:
+          'this may be because it is neither expanded nor collapsed (a tree item, a combo box); click what opens it, or give its type an open verb in its definition',
+      });
+    if (a.verb === 'expand' || a.verb === 'collapse')
+      throw new PbError('E_INPUT', `${said}: it is neither expanded nor collapsed`, {
+        possibleCause: `this may be because it ${a.verb}s another way; give its type a ${a.verb} verb in its definition`,
+      });
+    // A window: its own button (a title bar's Minimize, Maximize or Close).
+    const state = a.verb === 'close' ? 'gone' : a.verb === 'minimize' ? 'minimized' : 'maximized';
+    if (state !== 'gone' && n.states.includes(state)) {
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `${said}: it is already ${state}`,
+      });
+      return;
+    }
+    const name = a.verb === 'close' ? 'Close' : a.verb === 'minimize' ? 'Minimize' : 'Maximize';
+    const snapNow = await h.snap();
+    const btns = query(snapNow, `${q} >> the "${name}" Button`, {
+      mode: 'full',
+    });
+    if (!btns.length)
+      throw new PbError('E_NOT_FOUND', `${said}: no ${name} button in it`, {
+        possibleCause: `this may be because it ${a.verb}s another way (give its type a ${a.verb} verb in its definition, or click the button meant)`,
+      });
+    await click(btns[0]!.ref, snapNow.node(btns[0]!.ref).box);
+    await until(`${said}: it did not become ${state === 'gone' ? 'closed' : state}`, async () => {
+      const m = await fresh();
+      // A minimized window may leave the tree, or stay with its state; closed is gone or not shown.
+      if (state === 'gone') return m?.level !== 'visible';
+      if (state === 'minimized') return !m || m.states.includes('minimized');
+      return (
+        !!m?.states.includes('maximized') ||
+        (!!m &&
+          query(await h.snap(), `${q} >> the "Restore" Button`, {
+            mode: 'full',
+          }).length > 0)
+      );
+    });
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `${said}: it is ${state === 'gone' ? 'closed' : state}`,
+    });
+  };
   for (const a of actions) {
     // Named under the hood (call 19): allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
@@ -658,7 +739,33 @@ export async function runOnDriver(
           'E_UNSUPPORTED',
           `"${a.verb}" to a ${a.kind ?? 'window'} is not a step inside an app`,
         );
+      case 'expand':
+      case 'collapse':
+      case 'minimize':
+      case 'maximize':
+        await outcome(a);
+        break;
       case 'close':
+        if (a.kind === 'element') {
+          await outcome(a);
+          break;
+        }
+        // An app's own window by its name: its Close button, as a person closes it.
+        if (a.kind === 'window' && a.value !== undefined && h.kind === 'desktop') {
+          await outcome({
+            ...a,
+            kind: 'element',
+            value: undefined,
+            target: {
+              exact: true,
+              states: [],
+              context: [],
+              text: T(a.value),
+              category: 'Window',
+            } as Description,
+          });
+          break;
+        }
         if (a.kind === 'tab') {
           if (a.value !== undefined) {
             const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
@@ -725,6 +832,10 @@ export async function runOnDriver(
       }
       case 'open':
       case 'run':
+        if (a.verb === 'open' && a.kind === 'element') {
+          await outcome(a);
+          break;
+        }
         throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in tests (pb())`);
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in a browser`);

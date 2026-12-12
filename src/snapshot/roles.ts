@@ -293,5 +293,9 @@ export function statesOf(el: Element, role: string): string[] {
   const tag = el.tagName.toLowerCase();
   if ((tag === 'details' || tag === 'dialog') && el.hasAttribute('open')) s.push('open');
   else if (tag === 'details' || tag === 'dialog') s.push('closed');
+  // A window's own state (a desktop window, or a page's marked panel): states.ts's minimized and
+  // maximized, the same signs on every surface (desktop outcome verbs, 2026-12-12).
+  if (el.hasAttribute('data-minimized') || attr('data-state') === 'minimized') s.push('minimized');
+  else if (el.hasAttribute('data-maximized') || attr('data-state') === 'maximized') s.push('maximized');
   return s;
 }

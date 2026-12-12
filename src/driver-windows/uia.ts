@@ -14,6 +14,8 @@ export interface UiaNode {
   focused?: boolean;
   toggle?: 'On' | 'Off' | 'Indeterminate';
   expand?: 'Collapsed' | 'Expanded' | 'PartiallyExpanded' | 'LeafNode';
+  /** A window's visual state (WindowPattern), for minimized and maximized. */
+  winState?: 'Normal' | 'Minimized' | 'Maximized';
   value?: string;
   password?: boolean;
   selected?: boolean;
@@ -258,6 +260,8 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.expand === 'Collapsed') a.push('aria-expanded="false"');
     if (n.expand === 'Expanded' || n.expand === 'PartiallyExpanded') a.push('aria-expanded="true"');
     if (n.selected) a.push('aria-selected="true"');
+    if (n.winState === 'Minimized') a.push('data-minimized');
+    if (n.winState === 'Maximized') a.push('data-maximized');
     if (value !== undefined) {
       a.push(`data-pb-value="${escA(n.password ? '******' : value.slice(0, 500))}"`);
       if (!n.password && value.length > 500) a.push('data-pb-cut="value"');

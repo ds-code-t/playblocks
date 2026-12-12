@@ -246,3 +246,87 @@ test('a name that differs only in letter case: the possible cause says so (Grok,
     },
   );
 });
+
+test('outcome verbs in an app: expand and collapse a tree item, minimize, maximize and close a window', async () => {
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  // A small app whose clicks do what a person sees: refs n0 to n6 in tree order.
+  const app = { win: 'Normal' as string, docs: 'Collapsed', open: true };
+  const tree = () => ({
+    type: 'Window',
+    name: 'Untitled - Notepad',
+    runtimeId: '1',
+    rect: [0, 0, 800, 600],
+    winState: app.win,
+    children: [
+      {
+        type: 'TitleBar',
+        runtimeId: '2',
+        rect: [0, 0, 800, 30],
+        children: [
+          {
+            type: 'Button',
+            name: 'Minimize',
+            runtimeId: '3',
+            rect: [650, 0, 40, 30],
+          },
+          {
+            type: 'Button',
+            name: app.win === 'Maximized' ? 'Restore' : 'Maximize',
+            runtimeId: '4',
+            rect: [700, 0, 40, 30],
+          },
+          {
+            type: 'Button',
+            name: 'Close',
+            runtimeId: '5',
+            rect: [750, 0, 40, 30],
+          },
+        ],
+      },
+      {
+        type: 'Tree',
+        runtimeId: '6',
+        rect: [0, 40, 200, 400],
+        children: [
+          {
+            type: 'TreeItem',
+            name: 'Docs',
+            expand: app.docs,
+            runtimeId: '7',
+            rect: [0, 40, 200, 20],
+          },
+        ],
+      },
+    ],
+  });
+  const clicks: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => {
+      const c = uiaToMarkup((app.open ? tree() : { type: 'Pane', runtimeId: '0' }) as never);
+      return { v: 1, kind: 'desktop', viewport: c.viewport, html: c.html };
+    },
+    reveal: async () => {},
+    act: async (ref: string) => {
+      clicks.push(ref);
+      if (ref === 'n2') app.win = 'Minimized';
+      if (ref === 'n3') app.win = 'Maximized';
+      if (ref === 'n4') app.open = false;
+      if (ref === 'n6') app.docs = app.docs === 'Collapsed' ? 'Expanded' : 'Collapsed';
+    },
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  const run = (s: string) => runOnDriver(h, s, { mode: 'full', timeout: 1500 });
+  await run('expand the "Docs" Tree item');
+  await run('expand the "Docs" Tree item'); // already expanded: no click
+  await run('collapse the "Docs" Tree item');
+  assert.deepEqual(clicks, ['n6', 'n6']);
+  await run('maximize the "Untitled - Notepad" Window');
+  await run('maximize the "Untitled - Notepad" Window'); // already maximized
+  await run('minimize the "Untitled - Notepad" Window');
+  await run('close the "Untitled - Notepad" Window');
+  assert.deepEqual(clicks, ['n6', 'n6', 'n3', 'n2', 'n4']);
+  // A thing with no sign of how it opens says so.
+  app.open = true;
+  await assert.rejects(run('expand the "Close" Button'), /neither expanded nor collapsed/);
+});

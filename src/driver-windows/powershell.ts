@@ -474,6 +474,7 @@ function Dump($e, $depth) {
   if ($n.type -eq 'Text' -and $c.NativeWindowHandle) { $t = WinText $c.NativeWindowHandle; if ($t -and $t -ne $c.Name) { $n.winText = $t } }
   $p = Pat $e ([System.Windows.Automation.TogglePattern]::Pattern); if ($p) { $n.toggle = "$($p.Current.ToggleState)" }
   $p = Pat $e ([System.Windows.Automation.ExpandCollapsePattern]::Pattern); if ($p) { $n.expand = "$($p.Current.ExpandCollapseState)" }
+  $p = Pat $e ([System.Windows.Automation.WindowPattern]::Pattern); if ($p) { $n.winState = "$($p.Current.WindowVisualState)" }
   $p = Pat $e ([System.Windows.Automation.ValuePattern]::Pattern); if ($p -and -not $c.IsPassword) { $n.value = $p.Current.Value }
   $p = Pat $e ([System.Windows.Automation.SelectionItemPattern]::Pattern); if ($p) { $n.selected = $p.Current.IsSelected }
   $p = Pat $e ([System.Windows.Automation.ScrollPattern]::Pattern); if ($p) { $n.scroll = @{ h = $p.Current.HorizontalScrollPercent; v = $p.Current.VerticalScrollPercent; hView = $p.Current.HorizontalViewSize; vView = $p.Current.VerticalViewSize } }
@@ -495,16 +496,17 @@ $CpValue = [System.Windows.Automation.ValuePattern]::ValueProperty
 $CpToggle = [System.Windows.Automation.TogglePattern]::ToggleStateProperty
 $CpExpand = [System.Windows.Automation.ExpandCollapsePattern]::ExpandCollapseStateProperty
 $CpSelected = [System.Windows.Automation.SelectionItemPattern]::IsSelectedProperty
+$CpWin = [System.Windows.Automation.WindowPattern]::WindowVisualStateProperty
 $CpHScroll = [System.Windows.Automation.ScrollPattern]::HorizontalScrollPercentProperty
 $CpVScroll = [System.Windows.Automation.ScrollPattern]::VerticalScrollPercentProperty
 $CpHView = [System.Windows.Automation.ScrollPattern]::HorizontalViewSizeProperty
 $CpVView = [System.Windows.Automation.ScrollPattern]::VerticalViewSizeProperty
 function NewCacheRequest {
   $cr = New-Object System.Windows.Automation.CacheRequest
-  foreach ($prop in @($AE::ControlTypeProperty, $AE::NameProperty, $AE::AutomationIdProperty, $AE::ClassNameProperty, $AE::LocalizedControlTypeProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::HasKeyboardFocusProperty, $AE::IsPasswordProperty, $AE::BoundingRectangleProperty, $AE::RuntimeIdProperty, $AE::NativeWindowHandleProperty, $CpValue, $CpToggle, $CpExpand, $CpSelected, $CpHScroll, $CpVScroll, $CpHView, $CpVView)) { $cr.Add($prop) }
+  foreach ($prop in @($AE::ControlTypeProperty, $AE::NameProperty, $AE::AutomationIdProperty, $AE::ClassNameProperty, $AE::LocalizedControlTypeProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::HasKeyboardFocusProperty, $AE::IsPasswordProperty, $AE::BoundingRectangleProperty, $AE::RuntimeIdProperty, $AE::NativeWindowHandleProperty, $CpValue, $CpToggle, $CpExpand, $CpWin, $CpSelected, $CpHScroll, $CpVScroll, $CpHView, $CpVView)) { $cr.Add($prop) }
   # The patterns too: without them their properties come back unsupported (the walk marked the
   # selected tab and list items; the cache did not, Casita PC 2026-12-05).
-  foreach ($pat in @([System.Windows.Automation.TogglePattern]::Pattern, [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [System.Windows.Automation.ValuePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern, [System.Windows.Automation.ScrollPattern]::Pattern)) { $cr.Add($pat) }
+  foreach ($pat in @([System.Windows.Automation.TogglePattern]::Pattern, [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [System.Windows.Automation.ValuePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern, [System.Windows.Automation.ScrollPattern]::Pattern, [System.Windows.Automation.WindowPattern]::Pattern)) { $cr.Add($pat) }
   $cr.TreeScope = [System.Windows.Automation.TreeScope]::Subtree
   $cr.TreeFilter = [System.Windows.Automation.Automation]::ControlViewCondition
   $cr.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
@@ -522,6 +524,7 @@ function DumpCached($e, $depth) {
   if ($n.type -eq 'Text' -and $c.NativeWindowHandle) { $t = WinText $c.NativeWindowHandle; if ($t -and $t -ne $c.Name) { $n.winText = $t } }
   $v = CachedVal $e $CpToggle; if ($v -ne $null) { $n.toggle = "$v" }
   $v = CachedVal $e $CpExpand; if ($v -ne $null) { $n.expand = "$v" }
+  $v = CachedVal $e $CpWin; if ($v -ne $null) { $n.winState = "$v" }
   if (-not $c.IsPassword) { $v = CachedVal $e $CpValue; if ($v -ne $null) { $n.value = [string]$v } }
   $v = CachedVal $e $CpSelected; if ($v -ne $null) { $n.selected = [bool]$v }
   # The cache still leaves out selected = true on the selected tab or radio (Casita retest,
