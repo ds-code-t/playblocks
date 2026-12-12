@@ -27,13 +27,44 @@ Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
 Not in this build until Dan settles them: `as` after anything (it collides with a line's own `as`), the text form of `do not` as a slot, and nesting by dropping (all three explained in `sandbox/grammar/README.md`).
 
+## Slice 1, the how-many words: what the core does today, and the one table
+
+**Found 2026-12-11 22:10, by reading `src/lexicon/evaluate.ts`:**
+
+- The core knows `every`, `any` and `no` (batch 25). It has no `some` and no `the only`.
+- A count on a subject or a target is read and then not used: `click 3 Buttons` acts on every Button, and `3 Rows are checked` asks that every Row is checked. A count only counts inside `with` and `contains` (`a Row with 3 Cells`). Batch 31's rule for a count in an action (the first three, failing on fewer) is not in the core.
+- The meaning of each word is spread over four places in the evaluator (a relation's object, a position inside a quantifier, a check, an action), each with its own branches for `every`, `any` and `no`.
+
+**The table (one row per word, in `src/lexicon/quantity.ts`; the same rows as `QUANT` in the sandbox).** For each word: its shape (wraps what it counts, or stands in front with a number), the noun's number after it, where it is offered (a test, an action), what a back reference says after it, and two functions that are its whole meaning:
+
+| Word | As a test: holds when | As an action or a loop: takes |
+| --- | --- | --- |
+| `every` | there is at least one and each passes (on nothing: the `emptyEvery` setting; fail by default) | each one; on nothing it fails (the same setting) |
+| `some` | at least one passes | not offered (a typed `some` there is refused with a hint to `any`) |
+| `any` | not offered (a typed `any` there is read as `some`, with a hint) | each one that exists; on nothing, nothing happens |
+| `no` | none passes | nothing ("no action") |
+| a bare count `3` | exactly 3 pass | the first 3; fails on fewer |
+| `at least 3` | 3 or more pass | all of them; fails on fewer than 3 |
+| `at most 3` | 3 or fewer pass | the first 3 at most; none is fine |
+| `more than 3` | more than 3 pass | all of them; fails on 3 or fewer |
+| `fewer than 3` | fewer than 3 pass | the first 2 at most; none is fine |
+| `the only 3` | there are exactly 3 and each passes | each one; fails unless there are exactly 3 |
+
+In a relation's object with no test of its own (`a Row with 3 Cells`) every member counts as passing, so "exactly 3 pass" is "has exactly 3", which is what the core does there today. A loop takes what an action takes (`for 3 Buttons:`).
+
+**Steps of this slice:** (a) the table and `some` / `the only` in the reader and the writer; (b) the evaluator's check, relation object and action reading the table; (c) a count and `the only` after `for`, in the loop-head reader and the loop runner; (d) the todo marks off in `held-2026-12-11.test.ts`.
+
 ## Built so far
 
 - **A named step's values end with the test that ran it** (Dan, 18:03): `src/data/layers.ts`, a test in `src/data/data.test.ts`. Pushed 21:40.
 
 ## Calls
 
-(none yet in the core; the sandbox's fifteen are in `sandbox/grammar/README.md`)
+1. A count as a test tallies the members that pass (`3 Rows are checked`: exactly 3 are checked), not the members there are. "There are exactly 3 and all are checked" is `the only 3 Rows are checked`. Today the core ignores the count there.
+2. Count words in an action follow the one rule in the table above (the sandbox's call 2).
+3. A typed `any` in a test is read as `some` with a hint, as a typed `all` is read as `every` today; a typed `some` in an action is refused, since "at least one of them" does not say which.
+
+The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
