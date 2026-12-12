@@ -22,6 +22,7 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 - **A2 `hidden` / `invisible`: held** (03:03): `visible` there and showing; `invisible` there, not showing; `hidden` there, inside something collapsed or minimized; similar words; both asked outside human mode.
 - **A21 `empty` / `blank` / `has no value`: held** (03:06): all three stay; a control has a value when something is set; a container when any text or any control is inside (empty Cells and Rows do not count).
 - **A1 `visible` / `displayed` / `shown`: held** (03:10): `displayed` (rendered, maybe scrolled away) and `visible` (in the viewport) are similar words, both human mode; `shown` dropped.
+- **A5 `first` / `1st`: held** (03:13): both stay, no hint; similar words. Auto-scroll is an ordinary setting (03:11).
 - **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
 
 ## A. Two forms for one meaning, with no reason for both
