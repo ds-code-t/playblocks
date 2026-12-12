@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-12T00:13:19Z
+last seen: 2026-12-12T00:20:57Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -27,3 +27,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-12T00:06:20Z claimed investigation-09-every-for-all
 - 2026-12-12T00:13:17Z released investigation-09-every-for-all: Findings written: the every forms listed; false on none in a claim; six things that break or need a rule
 - 2026-12-12T00:13:19Z claimed investigation-10-query-engine-order
+- 2026-12-12T00:20:57Z released investigation-10-query-engine-order: Findings written: planned and plain runs agree on 9,677 random queries; indexes and guard rails set out
