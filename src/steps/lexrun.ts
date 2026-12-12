@@ -222,6 +222,25 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         return typed || shown;
       }, vtype);
     },
+    async hasValue(n) {
+      // A field: something is typed or chosen in it (an empty Textbox has no value; Dan, 23:33).
+      // Anything else: it shows text, or a field inside it has a value.
+      return n.h.evaluate((node) => {
+        const x = node as Element;
+        const held = (el: Element): string => {
+          const f = el as HTMLInputElement;
+          if (el.tagName === 'SELECT')
+            return [...(el as HTMLSelectElement).selectedOptions].map((o) => o.text.trim()).join(', ');
+          if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return f.value ?? '';
+          return (el as HTMLElement).innerText ?? el.textContent ?? '';
+        };
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(x.tagName)) return held(x) !== '';
+        if (held(x).trim() !== '') return true;
+        return [...x.querySelectorAll('input:not([type=hidden]), textarea, select')].some(
+          (k) => held(k) !== '',
+        );
+      });
+    },
     async same(a, b) {
       return a.h.evaluate((x, y) => x === y, b.h);
     },

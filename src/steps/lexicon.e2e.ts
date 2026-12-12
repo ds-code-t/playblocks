@@ -312,6 +312,15 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure 2 Textboxes label matching /Name|Email/ are visible');
   await ok('ensure the "Name" Textbox label equals "Name"');
   await ok('ensure the "Size" Dropdown label equals "Size"');
+  // has a value (held 15:08; Dan, 23:33: an empty Textbox does not have a value).
+  await ok('ensure the "Name" Textbox has a value');
+  await ok('clear the "Notes" Textbox');
+  await ok('ensure the "Notes" Textbox has no value');
+  await no('ensure the "Notes" Textbox has a value');
+  await ok('ensure 3 Textboxes exist');
+  await ok('ensure 2 Textboxes that have a value exist');
+  await ok('ensure the Textbox that has no value is visible');
+  await ok('ensure the Button has a value');
   // On a plain element what it holds is its text, as before.
   await ok('ensure the Button containing "order" is visible');
   await ok('ensure the "Save order" Button equals "Save order"');

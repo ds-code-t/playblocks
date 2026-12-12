@@ -109,3 +109,23 @@ test('matches after a type: the claim when a value follows, and written back as 
   assert.equal(c.claim.kind, 'couple');
   assert.equal(c.subject.kind === 'thing' && c.subject.vtype, undefined);
 });
+
+test('has a value: an empty field has none; as a claim and as a filter, written back as typed', async () => {
+  assert.equal(await check('the "Name" Textbox has a value'), true);
+  assert.equal(await check('the "Notes" Textbox has a value'), false);
+  assert.equal(await check('the "Notes" Textbox has no value'), true);
+  assert.equal(await check('the "Notes" Textbox does not have a value'), true);
+  assert.equal(await check('every Textbox has a value'), false);
+  assert.deepEqual(await find('Textbox that has a value'), ['Name', 'Email']);
+  assert.deepEqual(await find('Textbox that has no value'), ['Notes']);
+  for (const s of [
+    'the "Name" Textbox has a value',
+    'the Textboxes have no value',
+    'the Textbox that has a value is visible',
+  ])
+    assert.equal(writeCheck(parseCheck(s, P)), s);
+  assert.equal(
+    writeCheck(parseCheck('the "Notes" Textbox does not have a value', P)),
+    'the "Notes" Textbox has no value',
+  );
+});

@@ -99,6 +99,8 @@ export type Filter =
   | { kind: 'state'; state: string; not?: boolean }
   /** `that is a Row` (held 2026-12-11 10:06): a type check as a filter; nothing is searched for. */
   | { kind: 'type'; type: string; not?: boolean }
+  /** `that has a value`, `that has no value` (held 2026-12-11 15:08 and 23:33). */
+  | { kind: 'valued'; not?: boolean }
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
 
 /** A value type wrapping what is on its right with `of` (batch 18): `count of Rows`, `matches of /x/ in ...`. */
@@ -121,6 +123,12 @@ export type Claim =
   | { kind: 'exists'; not?: boolean }
   | { kind: 'state'; state: string; not?: boolean }
   | { kind: 'type'; type: string; not?: boolean }
+  /**
+   * `has a value`, `has no value` (held 2026-12-11 15:08; Dan, 23:33: "Empty text box does not have
+   * a value"): what the thing holds is not empty. 0, false and spaces are values; unset, null and
+   * empty text are not.
+   */
+  | { kind: 'valued'; not?: boolean }
   /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
   /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
@@ -662,6 +670,16 @@ class Parser {
       if (w === undefined) break;
       if (w === 'that' || w === 'which') {
         const be = this.lw(1);
+        if (
+          (be === 'has' || be === 'have') &&
+          (this.lw(2) === 'a' || this.lw(2) === 'no') &&
+          this.lw(3) === 'value'
+        ) {
+          // that has a value, that has no value (held 2026-12-11 15:08).
+          th.filters.push({ kind: 'valued', ...(this.lw(2) === 'no' ? { not: true } : {}) });
+          this.i += 4;
+          continue;
+        }
         const neg = this.lw(2) === 'not';
         const st = this.lw(neg ? 3 : 2);
         if ((be === 'is' || be === 'are') && st && isState(st)) {
@@ -907,6 +925,10 @@ class Parser {
         this.i++;
         return { kind: 'exists', not: true };
       }
+      if (w === 'have' && this.lw(1) === 'a' && this.lw(2) === 'value') {
+        this.i += 3;
+        return { kind: 'valued', not: true };
+      }
       if (w === 'have') {
         this.i++;
         return { kind: 'couple', word: 'with', not: true, object: this.object('with', 0) };
@@ -962,6 +984,15 @@ class Parser {
         return this.coupleClaim(cl.word.word, not);
       }
       this.fail(`"${w}" with no state, type or coupling word after it`);
+    }
+    if (
+      (w === 'has' || w === 'have') &&
+      (this.lw(1) === 'a' || this.lw(1) === 'no') &&
+      this.lw(2) === 'value'
+    ) {
+      const none = this.lw(1) === 'no';
+      this.i += 3;
+      return { kind: 'valued', ...(none ? { not: true } : {}) };
     }
     if (w === 'has' || w === 'have') {
       this.i++;
@@ -1056,13 +1087,15 @@ export function popClaim(subject: Operand): Check {
         ? { kind: 'state', state: last.state, ...(last.not ? { not: true } : {}) }
         : last.kind === 'type'
           ? { kind: 'type', type: last.type, ...(last.not ? { not: true } : {}) }
-          : {
-              kind: 'couple',
-              word: last.word,
-              object: last.object,
-              ...(last.and ? { and: last.and } : {}),
-              ...(last.not ? { not: true } : {}),
-            };
+          : last.kind === 'valued'
+            ? { kind: 'valued', ...(last.not ? { not: true } : {}) }
+            : {
+                kind: 'couple',
+                word: last.word,
+                object: last.object,
+                ...(last.and ? { and: last.and } : {}),
+                ...(last.not ? { not: true } : {}),
+              };
     return { subject: rest, claim, popped: 'filter' };
   }
   return { subject, claim: { kind: 'exists' }, popped: 'exists' };
@@ -1077,13 +1110,15 @@ export function pushClaim(c: Check): Operand {
       ? { kind: 'state', state: c.claim.state, ...(c.claim.not ? { not: true } : {}) }
       : c.claim.kind === 'type'
         ? { kind: 'type', type: c.claim.type, ...(c.claim.not ? { not: true } : {}) }
-        : {
-            kind: 'couple',
-            word: c.claim.word,
-            object: c.claim.object,
-            ...(c.claim.and ? { and: c.claim.and } : {}),
-            ...(c.claim.not ? { not: true } : {}),
-          };
+        : c.claim.kind === 'valued'
+          ? { kind: 'valued', ...(c.claim.not ? { not: true } : {}) }
+          : {
+              kind: 'couple',
+              word: c.claim.word,
+              object: c.claim.object,
+              ...(c.claim.and ? { and: c.claim.and } : {}),
+              ...(c.claim.not ? { not: true } : {}),
+            };
   return { ...c.subject, filters: [...c.subject.filters, f] };
 }
 
@@ -1186,6 +1221,8 @@ export function writeOperand(o: Operand): string {
           parts.push(
             `that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`,
           );
+        } else if (f.kind === 'valued') {
+          parts.push(`that ${o.plural && !o.quant ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`);
         } else if (f.kind === 'state') {
           // After a pick a state reads "that is checked"; elsewhere it is written in front.
           parts.push(`that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${f.state}`);
@@ -1213,6 +1250,8 @@ export function writeClaim(c: Claim, plural: boolean): string {
       return `${be} ${c.not ? 'not ' : ''}${c.state}`;
     case 'type':
       return `${be} ${c.not ? 'not ' : ''}${/^[aeiou]/i.test(c.type) ? 'an' : 'a'} ${c.type}`;
+    case 'valued':
+      return `${plural ? 'have' : 'has'} ${c.not ? 'no' : 'a'} value`;
     case 'same':
       return `${be} ${c.not ? 'not ' : ''}${writeOperand(c.object)}`;
     case 'couple': {

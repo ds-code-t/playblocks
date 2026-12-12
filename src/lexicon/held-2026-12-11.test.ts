@@ -63,8 +63,8 @@ const HELD: [Reader, string, string?][] = [
   // has a value, is blank (15:08)
   ['check', 'the "Name" Textbox is blank'],
   ['action', 'the blank Textbox'],
-  ['check', 'the "Name" Textbox has a value', 'has a value as a claim and a filter'],
-  ['action', 'the Textbox that has a value', 'has a value as a claim and a filter'],
+  ['check', 'the "Name" Textbox has a value'],
+  ['action', 'the Textbox that has a value'],
   // units are variants of their type (09:30)
   ['check', 'the Cell duration is less than 2 hours'],
   // ensure, verify, try: one slot (09:44)

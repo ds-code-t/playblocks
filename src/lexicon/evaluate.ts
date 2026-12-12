@@ -36,6 +36,12 @@ export interface Adapter<N> {
   same(a: N, b: N): boolean | Promise<boolean>;
   /** Is the element of this type (the `is a Textbox` claim)? */
   isType?(n: N, type: string): Promise<boolean>;
+  /**
+   * Whether the element has a value (held 2026-12-11 15:08 and 23:33): a field has one when
+   * something is typed or chosen in it, anything else when it shows text or holds a field that has
+   * one. Without this, an element has a value when its text is not empty.
+   */
+  hasValue?(n: N): Promise<boolean>;
   /** A value as the run sees it ({{x}} resolved lazily, when reached): the data side's hook. */
   value?(v: Value): unknown;
   /** What `it` and `them` stand for here. */
@@ -568,10 +574,17 @@ export class Evaluator<N> {
     if (how === 'warn') this.warn(msg);
   }
 
+  /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
+  async valued(it: Item<N>): Promise<boolean> {
+    if ('node' in it) return this.a.hasValue ? this.a.hasValue(it.node) : (await this.a.text(it.node)) !== '';
+    return !(it.value === undefined || it.value === null || it.value === '');
+  }
+
   /** Does one candidate pass one filter? */
   async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
     if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
+    if (f.kind === 'valued') return (await this.valued({ node: n })) !== !!f.not;
     return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
   }
 
@@ -701,6 +714,9 @@ export class Evaluator<N> {
         break;
       case 'type':
         r = await this.ofType(it, c.type);
+        break;
+      case 'valued':
+        r = await this.valued(it);
         break;
       case 'same': {
         // is the …: the first element the description finds (a plain singular takes the first match).
