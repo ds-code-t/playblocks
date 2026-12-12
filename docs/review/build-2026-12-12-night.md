@@ -76,6 +76,7 @@ Dan, voice, 2026-12-12 03:24 to 03:25: "make it a full release candidate … on 
 43. **Type names are checked where a project writes them** (selectors files, `categories.set`), not on PlayBlocks' own registrations, which use lowercase keys.
 44. **Add… lists a phrase after each row and every piece each row takes**, in the step picker with its search box (the picker's title says so); the row's own drop-downs stay for changing what is there.
 45. **A generated address** uses a sample city for its state and a real ZIP code of that state; the city does not match the ZIP code (nothing checks cities).
+46. **Auto-scroll is a setting, `autoScroll`, on by default** (environment `PLAYBLOCKS_AUTO_SCROLL`). Off: `is visible` and `is displayed` mean in view now, and typing, clicking or hovering on something out of view fails with "it is out of view, and auto-scroll is off". It is one switch for the run, not per element type yet.
 
 ## Checks run
 
@@ -84,6 +85,7 @@ Dan, voice, 2026-12-12 03:24 to 03:25: "make it a full release candidate … on 
 - 03:59: type check, lint (no new warnings), boundaries; unit tests of the reader, the lexicon, the descriptions and the Workbench rows and spec (341 pass); Chrome: `lexicon.e2e.ts` (6/6), `wordsfirst.e2e.ts` Chrome cases, `lexrows.e2e.ts` (5/5).
 - 04:11: type check, lint, the reader, lexicon (with the new value-type tests) and run-kind unit tests; Chrome: `runblock.e2e.ts` (3/3), `runkinds.e2e.ts` (built), a scratch page for saving counts and matches; the example project's touched specs, in four batches (10, 12, 13, 14, 15, 17, 27, 28, 29, 36, 37, 40, 46, 48, 5, 52, 53, 57, 58, 59, 7, 8): all pass after the fixes listed.
 - 04:38: type check, lint; unit tests of the reader, the lexicon, descriptions, data; Chrome: `outcomeverbs.e2e.ts`, `ifstep.e2e.ts`, `humanmode.e2e.ts` (new), `lexicon.e2e.ts`, `states.e2e.ts`, `named.e2e.ts`, `wordsfirst.e2e.ts` Chrome cases, `runblock.e2e.ts`; the example project's specs 5, 10, 13, 14, 28, 29, 36, 53 after a build. `workbench.e2e.ts`'s collaboration test fails at the chat window, the same on the commit before tonight's work (noted for the broad run).
+- 05:44: auto-scroll setting: type check, settings and coverage unit tests (26 pass); Chrome: example spec 60 (3/3), `settings44.e2e.ts` (2/2).
 
 ## The broad run (Dan, 03:26: "after you finish everything … start the broad testing … limited to Windows and Chrome")
 

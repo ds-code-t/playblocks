@@ -36,6 +36,12 @@ export interface Settings {
   /** How long an if, while or until condition looks before it counts as false, in ms. */
   conditionLook: number;
   /**
+   * Auto-scroll (held 2026-12-12 03:11: a setting like any other): steps scroll what they act on and
+   * check into view (on, the default). Off: an action on something out of view fails, and `visible`
+   * means in the viewport now (`displayed` still means rendered, scrolled away or not).
+   */
+  autoScroll?: boolean;
+  /**
    * `every` on an empty set (batch 21, G170): fail (the default), warn, or silent. `any` is always
    * silent and `no` is true on an empty set.
    */
@@ -502,6 +508,8 @@ export const SETTINGS_HELP: Record<string, string> = {
   stepPause: 'The pause between steps (ms).',
   waitTime: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
   conditionLook: 'How long an if, while or until condition looks before it counts as false (ms).',
+  autoScroll:
+    'Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered).',
   emptyEvery: 'What "every" does on an empty set: fail (the default), warn, or silent (batch 21).',
   checkGap: 'The gap between checks of a "wait until" or "repeat until|while" claim (ms).',
   'focus.normal':
@@ -657,7 +665,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   const patch: Record<string, unknown> = {};
   const from: Record<string, string> = {};
   if (env === process.env) warnUnknownEnv(env);
-  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName']) {
+  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName', 'autoScroll']) {
     const name = settingEnvName(key);
     if (env[name] !== undefined && env[name] !== '') {
       patch[key] = envValue(env[name]!);
@@ -798,6 +806,7 @@ const KEYS = new Set([
   'platformPacks',
   'launchName',
   'runOn',
+  'autoScroll',
 ]);
 const RULES = ['never', 'text', 'any'];
 
@@ -834,6 +843,8 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
     if (k === 'comparison' && (typeof v !== 'string' || !v.trim()))
       throw new PbError('E_INPUT', `setting "comparison" in ${where} is the name of a comparison modifier`);
+    if (k === 'autoScroll' && typeof v !== 'boolean')
+      throw new PbError('E_INPUT', `setting "autoScroll" in ${where} is true or false`);
     if (k === 'emptyEvery' && !['fail', 'warn', 'silent'].includes(String(v)))
       throw new PbError('E_INPUT', `setting "emptyEvery" in ${where} is fail, warn or silent`);
     if (k === 'publish' && v !== 'off') {

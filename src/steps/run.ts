@@ -2763,12 +2763,18 @@ async function checkState(
       .catch(() => true));
   switch (st) {
     case 'visible':
-    case 'displayed':
+    case 'displayed': {
+      // With auto-scroll off, visible is in the viewport now (held 2026-12-12 03:07 to 03:11).
+      if (st === 'visible' && currentSettings().autoScroll === false) {
+        const inView = async () => (await seen()) && (await inViewport(loc.first()));
+        return e.poll(inView, { timeout, message: 'in view now (auto-scroll is off)' }).toBe(!not);
+      }
       if (not) return e.poll(seen, { timeout }).toBe(false);
       await x.toBeVisible({ timeout });
       return e
         .poll(seen, { timeout, message: 'visible, but too faint or too small for a person to read' })
         .toBe(true);
+    }
     // hidden is there but not showing (held 2026-12-12 03:01 to 03:03; batch 5's hidden also passed
     // when it was missing: that is `not visible` now). By default it agrees with invisible.
     case 'hidden':
@@ -5464,6 +5470,16 @@ const OUTCOME_STATE: Record<string, string> = {
   maximize: 'maximized',
 };
 
+/** Is any part of the element inside the viewport now? */
+async function inViewport(l: Locator): Promise<boolean> {
+  return l
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+    })
+    .catch(() => false);
+}
+
 /** Checks that are about whether the thing is there or showing: a missing thing is an answer. */
 const PRESENCE_CHECKS = new Set(['exists', 'visible', 'displayed', 'hidden', 'invisible', 'none', 'count']);
 
@@ -6365,6 +6381,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     typeof loc.count === 'function'
   )
     await presentOrSay(loc, a, ctx, ctx.timeout);
+  // Auto-scroll off (held 2026-12-12 03:11): acting on something out of view fails.
+  if (
+    currentSettings().autoScroll === false &&
+    (INPUT_VERBS.has(a.verb) || a.verb === 'hover') &&
+    a.target &&
+    !('it' in a.target) &&
+    !isStandIn(loc) &&
+    !(await inViewport(loc.first()))
+  )
+    throw new PbError('E_STATE', `${writeAction(a)}: it is out of view, and auto-scroll is off`, {
+      possibleCause:
+        'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
+    });
   ctx.prev = loc;
   ctx.acted = loc;
   // Full mode may act on what a person cannot see, never silently (Dan, 2026-12-05 22:30).

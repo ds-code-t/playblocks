@@ -38,3 +38,15 @@ test('where, patterns, matches and counts', async ({ page }) => {
   expect(String(resolve('{{open}}'))).toBe('2');
   await expect(pb('ensure the "Case ID" Textbox matches /C/', { timeout: 300 })).rejects.toThrow();
 });
+
+test('auto-scroll off: visible is in view now, and acting out of view fails', async ({ page }) => {
+  await page.setContent('<div style="height:3000px">top</div><button onclick="this.textContent=\'Done\'">Far</button>');
+  await pb('ensure the "Far" Button is displayed');
+  await pb('ensure the "Far" Button is visible');
+  const off = { settings: { autoScroll: false, waitTime: 400 } } as never;
+  await pb('ensure the "Far" Button is displayed', off);
+  await pb('ensure the "Far" Button is not visible', off);
+  await expect(pb('click the "Far" Button', off)).rejects.toThrow(/out of view, and auto-scroll is off/);
+  await pb('click the "Far" Button');
+  await pb('ensure the "Done" Button is visible', off);
+});
