@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-12T00:02:52Z
+last seen: 2026-12-12T00:02:54Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -22,3 +22,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:59:01Z released investigation-06-memory-and-clean-up: Findings written: every holder listed; four with no owner; the run store name is already taken
 - 2026-12-11T23:59:03Z claimed investigation-07-chaining
 - 2026-12-12T00:02:52Z released investigation-07-chaining: Findings written: one rule (an opener takes the rest of its sentence), four exceptions with reasons
+- 2026-12-12T00:02:54Z claimed investigation-08-value-type-core
