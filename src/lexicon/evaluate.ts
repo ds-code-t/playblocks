@@ -129,6 +129,9 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   // A coupling word defined by a type, variant or profile, or for what it holds, comes first (row 8).
   const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
   if (own) return own.def(have, want);
+  // is with a value (held 2026-12-11 10:06): a word of its own that a project can define apart from
+  // equals; with no definition of its own it means what equals means.
+  if (word === 'is') return compareValues('equal', have, want, o);
   if (word === 'greater than' || word === 'less than') {
     const h = Number(have);
     const w = Number(want);
@@ -388,6 +391,7 @@ export class Evaluator<N> {
   /** Does one candidate pass one filter? */
   async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
+    if (f.kind === 'type') return !!(await this.a.isType?.(n, f.type)) !== !!f.not;
     return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
   }
 
@@ -497,12 +501,18 @@ export class Evaluator<N> {
       case 'type':
         r = 'node' in it && !!(await this.a.isType?.(it.node, c.type));
         break;
+      case 'same': {
+        // is the …: the first element the description finds (a plain singular takes the first match).
+        const first = (await this.set(c.object, scope)).find((x) => 'node' in x);
+        r = 'node' in it && !!first && 'node' in first && (await this.a.same(it.node, first.node));
+        break;
+      }
       case 'couple':
-        if ('node' in it) r = await this.couple(it.node, c.word, c.object, c.and, scope, type);
+        if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
         else {
           const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
           const how = this.compareOpts(c.object, type);
-          const res = wants.map((w) => compareValues(c.word, it.value, w, how));
+          const res = wants.map((w) => compareValues(c.is ? 'is' : c.word, it.value, w, how));
           r = this.listHolds(c.object, res);
         }
         break;

@@ -93,6 +93,8 @@ export interface Thing {
 
 export type Filter =
   | { kind: 'state'; state: string; not?: boolean }
+  /** `that is a Row` (held 2026-12-11 10:06): a type check as a filter; nothing is searched for. */
+  | { kind: 'type'; type: string; not?: boolean }
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
 
 /** A value type wrapping what is on its right with `of` (batch 18): `count of Rows`, `matches of /x/ in ...`. */
@@ -115,7 +117,10 @@ export type Claim =
   | { kind: 'exists'; not?: boolean }
   | { kind: 'state'; state: string; not?: boolean }
   | { kind: 'type'; type: string; not?: boolean }
-  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
+  /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
+  | { kind: 'same'; object: Operand; not?: boolean }
+  /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
+  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand; is?: true };
 
 export interface Hint {
   /** What was typed. */
@@ -658,6 +663,16 @@ class Parser {
           this.i += neg ? 4 : 3;
           continue;
         }
+        const art = this.lw(neg ? 3 : 2);
+        if ((be === 'is' || be === 'are') && (art === 'a' || art === 'an') && this.isTypeAt(neg ? 4 : 3)) {
+          // that is a Row (held 2026-12-11 10:06): a type check as a filter.
+          this.i += neg ? 4 : 3;
+          const ws = this.toks.slice(this.i, this.i + 6).flatMap((x) => (x.t === 'word' ? [x.v] : []));
+          const ty = this.types(ws)!;
+          this.i += ty.length;
+          th.filters.push({ kind: 'type', type: ty.name, ...(neg ? { not: true } : {}) });
+          continue;
+        }
         if (
           (be === 'is' || be === 'are') &&
           this.lw(2) &&
@@ -872,13 +887,21 @@ class Parser {
         this.i += ty.length;
         return { kind: 'type', type: ty.name, ...(not ? { not: true } : {}) };
       }
+      if (st === 'the' || st === 'every' || st === 'no') {
+        // is the …: a particular element found on the page; the check is that they are the same one.
+        if (st !== 'the') this.fail(`"is ${st}": after "is", "the" names one found element`);
+        return { kind: 'same', object: this.operand(1), ...(not ? { not: true } : {}) };
+      }
       if (this.isValueTok()) {
-        this.hint(
-          'is "…"',
-          'equals "…"',
-          '"is" is for states and types; "equals" compares a value (B10-11 changed, batch 17)',
-        );
-        return { kind: 'couple', word: 'equal', object: this.values(), ...(not ? { not: true } : {}) };
+        // is with a value: a comparison word of its own, which means what equals means unless a
+        // project defines it otherwise (held 2026-12-11 10:06; before, it was read as equals with a hint).
+        return {
+          kind: 'couple',
+          word: 'equal',
+          is: true,
+          object: this.values(),
+          ...(not ? { not: true } : {}),
+        };
       }
       const cl = couplingAt(this.wordsAhead(4));
       if (cl) {
@@ -978,13 +1001,15 @@ export function popClaim(subject: Operand): Check {
     const claim: Claim =
       last.kind === 'state'
         ? { kind: 'state', state: last.state, ...(last.not ? { not: true } : {}) }
-        : {
-            kind: 'couple',
-            word: last.word,
-            object: last.object,
-            ...(last.and ? { and: last.and } : {}),
-            ...(last.not ? { not: true } : {}),
-          };
+        : last.kind === 'type'
+          ? { kind: 'type', type: last.type, ...(last.not ? { not: true } : {}) }
+          : {
+              kind: 'couple',
+              word: last.word,
+              object: last.object,
+              ...(last.and ? { and: last.and } : {}),
+              ...(last.not ? { not: true } : {}),
+            };
     return { subject: rest, claim, popped: 'filter' };
   }
   return { subject, claim: { kind: 'exists' }, popped: 'exists' };
@@ -992,17 +1017,20 @@ export function popClaim(subject: Operand): Check {
 
 /** Push a claim back in as the subject's last filter (when another piece is added, batch 24). */
 export function pushClaim(c: Check): Operand {
-  if (c.subject.kind !== 'thing' || c.claim.kind === 'exists' || c.claim.kind === 'type') return c.subject;
+  // exists has no filter form; is the … (same) stays a claim; is a <Type> goes in as its filter.
+  if (c.subject.kind !== 'thing' || c.claim.kind === 'exists' || c.claim.kind === 'same') return c.subject;
   const f: Filter =
     c.claim.kind === 'state'
       ? { kind: 'state', state: c.claim.state, ...(c.claim.not ? { not: true } : {}) }
-      : {
-          kind: 'couple',
-          word: c.claim.word,
-          object: c.claim.object,
-          ...(c.claim.and ? { and: c.claim.and } : {}),
-          ...(c.claim.not ? { not: true } : {}),
-        };
+      : c.claim.kind === 'type'
+        ? { kind: 'type', type: c.claim.type, ...(c.claim.not ? { not: true } : {}) }
+        : {
+            kind: 'couple',
+            word: c.claim.word,
+            object: c.claim.object,
+            ...(c.claim.and ? { and: c.claim.and } : {}),
+            ...(c.claim.not ? { not: true } : {}),
+          };
   return { ...c.subject, filters: [...c.subject.filters, f] };
 }
 
@@ -1098,8 +1126,12 @@ export function writeOperand(o: Operand): string {
       if (o.vtype) parts.push(o.vtype);
       if (o.test) parts.push(writeTest(o.test));
       o.filters.forEach((f, k) => {
-        if (k && f.kind === 'couple') parts.push('and');
-        if (f.kind === 'state') {
+        if (k && f.kind !== 'state') parts.push('and');
+        if (f.kind === 'type') {
+          parts.push(
+            `that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`,
+          );
+        } else if (f.kind === 'state') {
           // After a pick a state reads "that is checked"; elsewhere it is written in front.
           parts.push(`that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${f.state}`);
         } else {
@@ -1125,9 +1157,12 @@ export function writeClaim(c: Claim, plural: boolean): string {
     case 'state':
       return `${be} ${c.not ? 'not ' : ''}${c.state}`;
     case 'type':
-      return `${be} ${c.not ? 'not ' : ''}a ${c.type}`;
+      return `${be} ${c.not ? 'not ' : ''}${/^[aeiou]/i.test(c.type) ? 'an' : 'a'} ${c.type}`;
+    case 'same':
+      return `${be} ${c.not ? 'not ' : ''}${writeOperand(c.object)}`;
     case 'couple': {
       const obj = `${writeOperand(c.object)}${c.and ? ` and ${writeOperand(c.and)}` : ''}`;
+      if (c.is) return `${be} ${c.not ? 'not ' : ''}${obj}`;
       if (!c.not) return `${formFor(c.word, 'claim', plural)} ${obj}`;
       const claimForm = formFor(c.word, 'claim', plural);
       if (/^(is|are) /.test(claimForm)) return `${be} not ${claimForm.replace(/^(is|are) /, '')} ${obj}`;

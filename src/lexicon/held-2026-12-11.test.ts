@@ -47,8 +47,8 @@ const HELD: [Reader, string, string?][] = [
   // is (10:06, 10:49)
   ['check', 'the Status is "Open"'],
   ['check', 'the Active Element is a Textbox'],
-  ['check', 'the Active Element is the 2nd checked Row', 'is the: a found element'],
-  ['action', 'the Element starting with "A" and that is a Row', 'is a, as a filter'],
+  ['check', 'the Active Element is the 2nd checked Row'],
+  ['action', 'the Element starting with "A" and that is a Row'],
   // labelled, and what a comparison word reads (11:22, 17:35)
   ['action', 'the Textbox labelled "Name"', 'labelled in the lexicon reader'],
   ['check', 'the Textbox is labelled "Name"', 'labelled in the lexicon reader'],

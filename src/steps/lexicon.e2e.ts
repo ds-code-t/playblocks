@@ -156,6 +156,14 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the "Save" Button contains 1 of "Save" "Add"');
   await fails('ensure the "Save" Button contains 2 of "Save" "Add"');
   await ok('ensure the "Save" Button contains at least 1 of "Save" "Add" "Delete"');
+  // is (held 10:06, 10:49): with a value; is the (the same element); is a as a filter.
+  await ok('ensure the "Add" Button is "Add"');
+  await fails('ensure the "Add" Button is "Save"');
+  await ok('ensure the Button containing "Save" is the 2nd Button');
+  await fails('ensure the Button containing "Save" is the 1st Button');
+  await ok('ensure the Button containing "Save" is not the 1st Button');
+  await ok('ensure the Button containing "Save" and that is a Button');
+  await fails('ensure the Button containing "Save" and that is a Checkbox');
   // Where a word acts: a count says how many to take (the first ones, in page order).
   await ok('click 1 Button');
   assert.equal(await logOf(page), 'Add;');

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- `is` (held by Dan on 2026-12-11 10:06 and 10:49, not locked): `is the …` checks that two descriptions find the same element (`ensure the Active Element is the 2nd checked Row`); `is a <Type>` works as a filter (`the Element starting with "A" and that is a Row`).
+- Changed: `is` with a value is kept as written and is a comparison word of its own (`verify the Status is "Open"`); it means what `equals` means unless a project defines `is` itself. It used to be rewritten to `equals` with a hint (batch 17).
 - A how-many word in front of a list of values (held by Dan on 2026-12-11 10:54, not locked): `verify the Paragraph contains none of "error" "failed"`, `… contains 2 of "terms" "privacy" "cookies"`, `… at least 2 of …`; as a filter too. A list's `and` and `or` tally through the same table as the other how-many words (`src/lexicon/quantity.ts`).
 - The how-many words read one table (held by Dan on 2026-12-11, not locked; `docs/review/build-2026-12-11-core.md`): `src/lexicon/quantity.ts` has one row per word (`every`, `some`, `any`, `no`, a bare count, `at least`, `at most`, `more than`, `fewer than`, `the only`) with how it tallies as a test and what it takes as an action. New: `some` in checks and filters (`ensure some Rows are checked`), `the only` (`click the only "Save" Button`, `the only 3 Rows`), and a count or `the only` after `for` (`for 3 Buttons:`).
 - Changed: a count on a subject or a target is now used. `click 3 Buttons` takes the first three and fails on fewer (it acted on every Button); `ensure 3 Rows are checked` asks that exactly three are checked (it asked that every Row is). A typed `any` in a check is read as `some`, with a hint; `some` in an action is refused.

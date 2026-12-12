@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
-**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -68,6 +68,12 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 
 - **Slice 2, the word in front of a list, built 2026-12-12 00:00 to 00:20** (held 10:54). `none of "A" "B"`, `2 of "A" "B" "C"`, `at least 2 of …` (and `at most`, `more than`, `fewer than`) in front of a list of values, as a claim's object and as a filter's. A list now tallies through the same table as everything else: the joiner `and` is the row `every`, `or` is the row `some`, and a word in front names its row outright (`listHolds` in `src/lexicon/evaluate.ts`). One unit test and five lines in the Chrome real-page test. 43 of the 57 held sentences are read; 14 are left.
   - **Not in this slice:** a how-many word in front of a list of things (`none of the Row and the Cell`); the older `none of the Rows`, read as `no Rows` with a hint, is unchanged.
+- **Slice 3, `is`, built 2026-12-12 00:25 to 00:55** (held 10:06, 10:49).
+  - `is` with a value is a comparison word of its own: `the Status is "Open"` is kept as written and means what `equals` means, and a project can define `is` apart from `equals` (a coupling definition named `is`). **This changes a locked rule:** batch 17 read `is "x"` as `equals "x"` with a hint; the test that held that now holds the new rule.
+  - `is the …`: the same element as the first one the description finds (`the Active Element is the 2nd checked Row`, `… is not the 1st Row`).
+  - `is a <Type>` as a filter: `the Element starting with "A" and that is a Row`; `that is not a Row`.
+  - One unit test and seven lines in the Chrome real-page test. 45 of the 57 held sentences are read; 12 are left.
+  - **Not in this slice:** `Element` as the general type on a real page was not tried (the unit tests' fake page has no general type); the claim slot does not pop `is the …` in and out (it stays a claim).
 - **CI for slice 1, read 2026-12-12 00:00:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -81,6 +87,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-12 00:55, after slice 3: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
 - 2026-12-12 00:20, after slice 2: `npm run check` passes; the three tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.
 - 2026-12-11 23:40: the three tests of `src/steps/lexicon.e2e.ts` and `src/steps/every.e2e.ts` pass in Chrome here; `npm run check` passes.
 - 2026-12-11 23:00: `npm run check` (type check, lint, module boundaries, licences, the unit suite) passes. The first push of the held-sentence test broke the boundary rule (a test in `lexicon` imported the step reader); the whole sentences now live in `src/steps`. CI was already failing before this build on the end-to-end and desktop jobs (every push of 2026-12-11, the notes-only ones included); that is not from this work and is not looked into here.

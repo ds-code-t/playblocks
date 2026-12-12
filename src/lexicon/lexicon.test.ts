@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  defineDefinition,
+  resetDefinitions,
   actionQuery,
   type Adapter,
   checkItReach,
@@ -288,10 +290,11 @@ describe('the claim slot (batch 24, judgment call 4)', () => {
     assert.equal(writeCheck(parseCheck('the Box is near the Label', P)), 'the Box is near the Label');
     assert.equal(writeCheck(parseCheck('the Row has 3 Cells', P)), 'the Row has 3 Cells');
   });
-  test('old forms read with a hint: is "x" is equals "x"', () => {
+  test('is with a value is a comparison word of its own (held 2026-12-11 10:06; batch 17 rewrote it to equals)', () => {
     const c = parseCheck('the Textbox is "Ada"', P);
-    assert.equal(writeCheck(c), 'the Textbox equals "Ada"');
-    assert.ok(c.hints.length);
+    assert.equal(writeCheck(c), 'the Textbox is "Ada"', 'kept as written');
+    assert.equal(c.hints.length, 0, 'no longer rewritten, so no hint');
+    assert.equal(writeCheck(parseCheck('the Textbox is not "Ada"', P)), 'the Textbox is not "Ada"');
     assert.equal(
       normaliseCheck('the Row that contains "A" is checked', P).text,
       'the Row containing "A" is checked',
@@ -469,6 +472,48 @@ describe('quantifiers: the worked table', () => {
       'as a filter too',
     );
     assert.equal((await find(page, 'Paragraph containing 2 of "terms" "error" "failed"')).length, 0);
+  });
+  test('is: with a value, is the (the same element), is a as a filter (held 2026-12-11 10:06, 10:49)', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Row', text: 'Open', states: ['checked'] },
+        { type: 'Row', text: 'Closed', states: ['checked'] },
+        { type: 'Cell', text: 'Open' },
+      ],
+    });
+    const holds = async (src: string) => (await check(page, src)).pass;
+    // is with a value means what equals means, unless a project defines "is" apart from it.
+    assert.equal(await holds('the 1st Row is "Open"'), true);
+    assert.equal(await holds('the 1st Row is "Closed"'), false);
+    assert.equal(await holds('the 1st Row is not "Closed"'), true);
+    defineDefinition(
+      'coupling',
+      'is',
+      (have, want) => String(have).toLowerCase() === String(want).toLowerCase(),
+    );
+    try {
+      assert.equal(await holds('the 1st Row is "OPEN"'), true, 'its own definition');
+      assert.equal(await holds('the 1st Row equals "OPEN"'), false, 'equals is not touched by it');
+    } finally {
+      resetDefinitions();
+    }
+    // is the: the same element as the one the description finds.
+    assert.equal(await holds('the Row containing "Closed" is the 2nd checked Row'), true);
+    assert.equal(await holds('the Row containing "Closed" is the 1st Row'), false);
+    assert.equal(await holds('the Row containing "Closed" is not the 1st Row'), true);
+    assert.equal(
+      writeCheck(parseCheck('the Row containing "Closed" is the 2nd checked Row', P)),
+      'the Row containing "Closed" is the 2nd checked Row',
+    );
+    // is a <Type> as a filter: a type check, nothing is searched for.
+    assert.deepEqual(await find(page, 'Row containing "Open" and that is a Row'), ['Open']);
+    assert.deepEqual(await find(page, 'Row that is not a Cell'), ['Open', 'Closed']);
+    assert.deepEqual(await find(page, 'Cell that is a Row'), []);
+    assert.equal(
+      writeOperand(parseQuery('the Element containing "Open" and that is a Row', P).query),
+      'the Element containing "Open" and that is a Row',
+    );
   });
   test('one table: a loop takes what an action takes', () => {
     assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });
