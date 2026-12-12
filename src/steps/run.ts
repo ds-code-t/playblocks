@@ -4072,8 +4072,17 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
     }
     return a.chain.by === 'and';
   }
+  if (a.works && !a.able) {
+    // `if <step>` (held 2026-12-12 03:18 to 03:20): the step runs for real (its failure fails the
+    // test, as anywhere), and the condition is its result: the value it returned, read as true or
+    // false, else true.
+    const r = await runPhrase(a.works, ctx, () => runAction(a.works!, ctx));
+    const holds = r === undefined ? true : truthy(r);
+    recordEvent({ type: 'condition', text: writeAction(a.works), holds });
+    return holds;
+  }
   if (a.works) {
-    // A phrase as a condition: true when it works; its failure is kept, never thrown.
+    // `if able to <step>`: the try mode; true when it works, its failure kept, never thrown.
     try {
       await runPhrase(a.works, ctx, () =>
         runAction(a.works!, { ...ctx, timeout: currentSettings().conditionLook }),

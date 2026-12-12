@@ -24,7 +24,8 @@ test('condition chains, not, and a phrase as a condition', async ({ page }) => {
   expect(resolve('{{chain}}')).toBe('yes');
   await pb('if not (the "Nope" Button is visible, or the "Gone" Text is visible), save "none" as "neither"');
   expect(resolve('{{neither}}')).toBe('none');
-  await pb('if click the "Absent" Button, save "clicked" as "phrase", else save "failed quietly" as "phrase"');
+  // if able to catches the failure; a bare step runs for real (held 2026-12-12 03:18 to 03:20).
+  await pb('if able to click the "Absent" Button, save "clicked" as "phrase", else save "failed quietly" as "phrase"');
   expect(resolve('{{phrase}}')).toBe('failed quietly');
   await pb('ensure (the "Nope" Button is visible, or the "OK" Button is visible)');
 });

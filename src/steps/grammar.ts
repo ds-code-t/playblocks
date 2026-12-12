@@ -142,7 +142,10 @@ export interface StepAction {
   chain?: { by: 'and' | 'or'; items: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'works'>[] };
   /** "not": flips a true-or-false condition. */
   negate?: boolean;
-  /** A phrase used as a condition: true when it works, false when it fails. */
+  /**
+   * A step used as a condition: with `able`, true when it works and false when it fails; without, it
+   * runs for real and its result is the condition (held 2026-12-12 03:18 to 03:20).
+   */
   works?: StepAction;
   /**
    * The failure-mode slot inside a condition (held 2026-12-11 09:44). `if verified …` is the verify
@@ -1204,7 +1207,8 @@ function parseCondition(
   // A chain in parentheses: (the "A" Button is visible, or {{x}} is true).
   const chain = parenList(t);
   if (chain) return { chain: { by: chain.by, items: chain.items.map((x) => parseCondition(x)) } };
-  // A phrase as a condition: true when it works, false when it fails, never throwing.
+  // A step as a condition (held 2026-12-12 03:18 to 03:20): it runs for real and its result is the
+  // condition (its returned value, else true); `if able to <step>` is the one that catches a failure.
   const w = /^([A-Za-z][\w-]*)/.exec(t)?.[1]?.toLowerCase();
   if (w && VERB_WORDS.has(w) && !/^(ensure|verify)$/.test(w)) return { works: parsePhrase(t) };
   const rules: [RegExp, NonNullable<StepAction['truth']>][] = [
