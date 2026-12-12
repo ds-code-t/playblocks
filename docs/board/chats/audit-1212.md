@@ -3,7 +3,7 @@
 status: active
 purpose: elegance audit of the grammar, lexicon and code against the guiding principles; review of the open judgment calls (docs only)
 started: 2026-12-12T18:09:16Z
-last seen: 2026-12-12T18:31:11Z
+last seen: 2026-12-12T18:34:00Z
 inbox mark: 2026-12-12T18:09:16Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-12T18:09:16Z
 - 2026-12-12T18:09:18Z claimed elegance-audit-1212
 - 2026-12-12T18:24:24Z probing done: readers, definitions, runner, sandbox, calls; writing the findings
 - 2026-12-12T18:31:11Z claimed records-catchup-1212
+- 2026-12-12T18:34:00Z released elegance-audit-1212: docs/review/audit-2026-12-12-elegance.md pushed
