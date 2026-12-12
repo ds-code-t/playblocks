@@ -281,3 +281,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:30 (review-1212): held, Dan, voice, 02:30: a flow's defaults are picked with `using "admin" profile`, maybe its own phrase; left like that for now.
 - 2026-12-12 02:33 (review-1212): held, Dan, voice, 02:31 to 02:32: a flow's set of defaults is a profile (`using the "admin" profile`); a profile may hold a map of values; `overwrite … with "x"` stays.
 - 2026-12-12 02:37 (review-1212): held, Dan, voice, 02:37: `run "X" passing the current context` replaces `as if nested` and `passing the parent's map`.
+- 2026-12-12 02:39 (review-1212): held, Dan, voice, 02:39: `as` only names; `mask` / `raw` / `key` stand after the value (`save "hunter2" mask as "pw"`).

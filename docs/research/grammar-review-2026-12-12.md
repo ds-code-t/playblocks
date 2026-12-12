@@ -16,6 +16,7 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 - **B5 `open`, A12 and A22: held** (02:27): `open` for addresses dropped; `check` / `uncheck` dropped as verbs; outcome verbs `open`, `close`, `minimize`, `maximize`, `expand`, `collapse` (02:28), each type defining how, each with its matching state; states `open` / `closed` dropped for `visible` / `hidden`; `expanded` / `collapsed` kept; `minimized` / `maximized` added; `minimized` and `collapsed` similar words.
 - **B7 `with`, first part: held** (02:30): a flow's defaults are `using "admin" profile` (maybe a phrase of its own); a flow's set of defaults is a profile that may hold a map of values (02:32); `overwrite … with "x"` stays, unambiguous now (02:31).
 - **B8 `as`, first part: held** (02:37): `as if nested` and `passing the parent's map` become `passing the current context`.
+- **B8 `as`: held** (02:39): `as` only names (a found thing, a saved value, a loop's item are one use); `mask` / `raw` / `key` go after the value (`save "hunter2" mask as "pw"`).
 - **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
 
 ## A. Two forms for one meaning, with no reason for both
