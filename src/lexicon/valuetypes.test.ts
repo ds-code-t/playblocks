@@ -77,7 +77,10 @@ test('a value type stands where a pattern stands: matches (every) and match (the
     '(480) 555-0199',
   ]);
   assert.deepEqual(await values('the zip-code match in "Phoenix AZ 85003, then 10001"'), ['85003']);
-  assert.equal(writeOperand(parseQuery('the email matches in "a@b.co"', P).query), 'the email matches in "a@b.co"');
+  assert.equal(
+    writeOperand(parseQuery('the email matches in "a@b.co"', P).query),
+    'the email matches in "a@b.co"',
+  );
 });
 
 test('a comparison word takes a kind of value with a pattern: contains an email, is an address', async () => {
