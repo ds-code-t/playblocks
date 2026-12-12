@@ -277,3 +277,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:14 (review-1212): held, Dan, voice, 02:14: `exactly` is a count only; `the exactly "Save" Button` goes; `exactly` as a strict comparison modifier to come back to.
 - 2026-12-12 02:16 (review-1212): held, Dan, voice, 02:16: `within` is the margin only; `inside` / `within` as a place go (hint to `in`).
 - 2026-12-12 02:18 (review-1212): held, Dan, voice, 02:17: `under` dropped (a duplicate of `below`).
+- 2026-12-12 02:27 (review-1212): held, Dan, voice, 02:27: outcome verbs (open, close, minimize, maximize; each type defines how); `check` / `uncheck` verbs and `open "url"` dropped; states open / closed dropped (visible), expanded / collapsed kept, minimized / maximized added.
