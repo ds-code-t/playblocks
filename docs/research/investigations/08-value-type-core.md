@@ -16,7 +16,7 @@ Yes or no on the core, with what it removes or changes in the held members, and 
 
 ## Findings
 
-Written 2026-12-11 17:10 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed. A small model of the proposal (about 75 lines, outside the repository) was run on the awkward cases.
+Written 2026-12-11 17:10 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed. A small model of the proposal (about 60 lines, outside the repository) was run on the awkward cases.
 
 ### Short answer
 
