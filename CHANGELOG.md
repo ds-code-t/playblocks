@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- `as "d"` at the end of any phrase (held by Dan on 2026-12-11 09:36, not locked): what the phrase found is written into the step's map, for the rest of the line (`hover the "Save" Button as "b", click {{b}}`) and for the steps nested under it (`wait for the Dialog as "d":`), and is gone when the step ends. It names the nearest thing before it (`click the Link in the Row as "r"`: the Row); parentheses name the whole (`click (the Link in the Row) as "l"`). `save … as`, `get … as` and a loop's `as` are unchanged.
+- Fixed: a named element as the place a relation looks in (`click the Link in {{r}}`).
 - The identifier and the label as parts (held by Dan on 2026-12-11 23:11 to 23:32, not locked): `the Textbox with the label "Name"`, `with the label containing "Nam"`, `with the label "name" ignoring case`, and as a claim `has the label "Size"`. The text in front of a type is the type's identifier (what it is found by), and its long form takes any comparison word or option: `the Field with the identifier containing "Case"`, `the Button with the identifier "save" ignoring case`. **Removed:** `labelled` (added earlier today) is no longer a word of the grammar.
 - **Behaviour change:** a Cell is called by its column header. `the "Amount" Cell` is the cell under Amount; `the "Apple" Cell` no longer finds the cell showing Apple (write `the Cell containing "Apple"` or `the Cell with the text "Apple"`). A Cell with no header above it still answers to its own words.
 - `has a value` and `has no value` (held by Dan on 2026-12-11 15:08 and 23:33, not locked), as a claim and as a filter: `ensure the "Name" Textbox has a value`, `the Textbox that has no value`. An empty Textbox does not have a value.

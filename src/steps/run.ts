@@ -237,6 +237,8 @@ import {
   convert,
   coreOverrides,
   DataNode,
+  type Thing as LexThing,
+  writeOperand as lexWriteOperand,
   definitionOf,
   Evaluator,
   normaliseSentence,
@@ -937,6 +939,25 @@ async function locateIn(
 ): Promise<Locator> {
   let root = root0;
   for (const c of d.context.filter((x) => x.rel === 'in' && x.target.group === undefined)) {
+    // A named element as the place to look in (`click the "OK" Button in {{d}}`; held 2026-12-11
+    // 09:36): that same element, found the way a named target is.
+    const ref = namedTarget(c.target);
+    if (ref) {
+      const got = await findNamedLocator(ref, root0 as Page | Locator, async (desc) => {
+        const t = readTarget(desc);
+        if ('it' in t) return undefined;
+        return locate(page, t as Description, mode, root0)
+          .then((l) => l.first())
+          .catch(() => undefined);
+      });
+      if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
+      if (!got.found)
+        throw new PbError('E_NOT_FOUND', `${c.target.text}: the named element was not found`, {
+          possibleCause: 'this may be because the element it names is no longer on the page',
+        });
+      root = got.found;
+      continue;
+    }
     const inner = (await locate(page, c.target, mode, root)).first();
     root = isFrame(c.target) ? inner.contentFrame() : inner;
   }
@@ -4261,6 +4282,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       const once = { ...a, repeatTimes: undefined };
       for (let k = 0; k < n; k++) result = await runPhrase(once, ctx, () => inHumanMode(once, ctx));
     } else result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
+    if (a.nameAs) await nameFound(a, ctx);
     await betweenPhrases(a, actions[i + 1], ctx);
   }
   return result;
@@ -4389,6 +4411,101 @@ function profilesNow(): string[] {
 }
 
 /** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
+/**
+ * `as "d"` at the end of a phrase (held 2026-12-11 09:36): the thing the phrase found goes into the
+ * step's map under the name, the way a loop's `as` stores its member. It is the nearest thing before
+ * the name: the last thing a relation leads to (`click the Link in the Row as "r"`: the Row the Link
+ * is in), or the phrase's own thing when there is no relation or the thing was in parentheses.
+ */
+async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
+  const { name, whole } = a.nameAs!;
+  const none = (what: string) =>
+    new PbError(
+      'E_NOT_FOUND',
+      `as ${JSON.stringify(name)}: ${what} was not found, so there is nothing to name`,
+    );
+  if (a.lex) {
+    const top = a.lex.check ? a.lex.check.subject : a.lex.query;
+    if (!top || top.kind !== 'thing')
+      throw new PbError(
+        'E_INPUT',
+        `as ${JSON.stringify(name)} names a thing, and "${writeAction({ ...a, nameAs: undefined })}" has none`,
+      );
+    const ev = lexEvaluator(ctx);
+    const plain = (t: LexThing): LexThing => ({ ...t, quant: undefined, count: undefined, test: undefined });
+    let thing = top as LexThing;
+    let node = (await ev.nodes(plain(thing)))[0];
+    if (!node) throw none(lexWriteOperand(thing));
+    while (!whole) {
+      // The last relation of the thing, when it leads to another thing: that one is nearer.
+      const f = thing.filters[thing.filters.length - 1];
+      if (!f || f.kind !== 'couple' || f.object.kind !== 'thing' || f.not) break;
+      const inner = f.object;
+      let hit: typeof node | undefined;
+      for (const m of await ev.nodes(plain(inner)))
+        if (await ev.couple(node, f.word, { kind: 'fixed', nodes: [m] }, undefined)) {
+          hit = m;
+          break;
+        }
+      if (!hit) throw none(lexWriteOperand(inner));
+      node = hit;
+      thing = inner;
+    }
+    if (node instanceof DataNode) {
+      data.set(name, node.value);
+      return;
+    }
+    await namedStore(name, node, {
+      what: lexWriteOperand(plain(thing)),
+      loc: (node as { loc: Locator }).loc,
+    });
+    return;
+  }
+  const t = a.target;
+  if (!t || 'it' in t || listOf(t))
+    throw new PbError(
+      'E_INPUT',
+      `as ${JSON.stringify(name)} names a thing, and "${writeAction({ ...a, nameAs: undefined })}" has none`,
+    );
+  const d = t as Description;
+  // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
+  const own = a.verb === 'context' ? (ctx.root as Locator) : (ctx.prev ?? (await find(d, ctx)));
+  const last = d.context[d.context.length - 1];
+  if (whole || !last || a.verb === 'context') {
+    await namedStore(name, own, {
+      what: writeTarget({ ...d, context: whole ? d.context : [] }),
+      loc: own.first(),
+    });
+    return;
+  }
+  if (last.rel !== 'in' && last.rel !== 'contains')
+    throw new PbError(
+      'E_UNSUPPORTED',
+      `as ${JSON.stringify(name)} after "${last.rel} ..." is not built yet`,
+      {
+        possibleCause: `this may be because the name goes to the nearest thing, the one after "${last.rel}"; parentheses round the first thing name that one (click (the Link ${last.rel} the Row) as "${name}"), and a line of its own names the other`,
+      },
+    );
+  const handle = await own.first().elementHandle();
+  const all = await find({ ...(last.target as Description), every: true } as Description, {
+    ...ctx,
+    prev: undefined,
+  });
+  const n = await all.count();
+  for (let k = 0; k < n; k++) {
+    const c = all.nth(k);
+    const joined = await c.evaluate(
+      (x, [y, rel]) => (rel === 'in' ? x.contains(y as Node) : (y as Node).contains(x)) && x !== y,
+      [handle, last.rel] as const,
+    );
+    if (joined) {
+      await namedStore(name, c, { what: writeTarget(last.target as Description), loc: c });
+      return;
+    }
+  }
+  throw none(writeTarget(last.target as Description));
+}
+
 /** run test "…" / run flow "…" named something of the other kind. */
 function notA(want: 'test' | 'flow', key: string, got: string): PbError {
   return new PbError('E_INPUT', `"${key}" is a ${got}, not a ${want}`, {

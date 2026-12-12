@@ -351,3 +351,37 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure the "Pear" Cell is visible');
   await ok('ensure the Cell containing "Plum" is visible');
 });
+
+test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is named, parentheses name the whole', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(`<table>
+  <tr><td>Ada</td><td><a href="#" onclick="log('view Ada');return false">View</a></td></tr>
+  <tr><td>Bo</td><td><a href="#" onclick="log('view Bo');return false">View</a></td></tr>
+</table>
+<button onclick="log('Save')">Save</button>
+<div id="log"></div>
+<script>function log(x) { document.getElementById('log').textContent += x + ';'; }</script>`);
+  const run = (s: string) => runSentence(page, s, { timeout: 400 });
+  // The phrase's own thing, named, and there for the rest of the line.
+  await run('hover the "Save" Button as "b", click {{b}}');
+  assert.equal(await logOf(page), 'Save;');
+  assert.equal(namedElement('b')?.type, 'Button');
+  // The nearest thing before the name: the Row the Link is in.
+  await run('click the Link in the Row containing "Bo" as "r"');
+  assert.equal(await logOf(page), 'Save;view Bo;');
+  assert.equal(namedElement('r')?.type, 'Row');
+  await run('ensure {{r}} contains "Bo"');
+  await run('click the Link in {{r}}');
+  assert.equal(await logOf(page), 'Save;view Bo;view Bo;');
+  // Parentheses name the whole thing: the Link.
+  await run('hover (the Link in the Row containing "Ada") as "l"');
+  assert.equal(namedElement('l')?.type, 'Link');
+  await run('click {{l}}');
+  assert.equal(await logOf(page), 'Save;view Bo;view Bo;view Ada;');
+  // After a check, and nothing to name when nothing is found.
+  await run('ensure the "Save" Button is visible as "seen"');
+  assert.equal(namedElement('seen')?.type, 'Button');
+  await assert.rejects(run('click the "Nope" Button as "x"'));
+  assert.equal(namedElement('x'), undefined);
+});

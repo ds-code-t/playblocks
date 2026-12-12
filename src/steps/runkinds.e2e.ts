@@ -63,6 +63,18 @@ test('a raw phrase is read once its templates are filled, a failure-mode word in
   expect(await pb('{{how}} "Nowhere"')).toBe(false);
   expect(await pb('{{how}} "Greet"')).toBe(true);
 });
+
+// as "d" after anything (held 2026-12-11 09:36): the name is there for the steps nested under the
+// step, and gone when the step ends.
+test('as names what a step found, for the steps nested under it', async ({ page }) => {
+  await page.setContent('<button onclick="this.textContent = \\'Done\\'">Add</button><button>Other</button>');
+  await pb('wait for the "Add" Button as "b":', async () => {
+    await pb('click {{b}}');
+  });
+  await pb('ensure the "Done" Button is visible');
+  expect(resolve('{{b}}')).toBeNull();
+  await pb('hover the "Other" Button as "o", click {{o}}');
+});
 `;
 
 test('run test and run flow in a project: only the kind said is run; a raw phrase is read late', {
@@ -82,5 +94,5 @@ test('run test and run flow in a project: only the kind said is run; a raw phras
   });
   const s = await runTests(dir, { files: ['tests/kinds.spec.ts'] }, { ...process.env });
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 4);
+  assert.equal(s.passed, 5);
 });

@@ -302,6 +302,14 @@ export interface StepAction {
   endsColon?: boolean;
   /** no and not with actions (batch 28): nothing is done; the report carries a short "no action" label. */
   noAction?: 'no' | 'not';
+  /**
+   * `as "d"` at the end of any phrase (held 2026-12-11 09:36): what the phrase found is written
+   * into the step's map under the name, for the rest of the line and the steps nested under it. It
+   * names the nearest thing before it (`click the Link in the Row as "r"`: the Row); parentheses
+   * name the whole (`click (the Link in the Row) as "l"`: the Link). save, get and a loop keep
+   * their own `as`.
+   */
+  nameAs?: { name: string; whole?: boolean };
   /** save … as mask|raw|key (batch 16, G165): the value is stored as that data type (the data side's convertDataType). */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
@@ -2850,6 +2858,19 @@ function parseActionLex(rest: string): StepAction {
     } catch (e) {
       err = e;
     }
+  // `as "d"` after anything (held 2026-12-11 09:36). Read last, so a phrase with an `as` of its own
+  // (save, get) keeps its reading.
+  const named = /^([\s\S]+?)\s+as\s+("(?:\\.|[^"\\])*"|\u0002\d+\u0002)$/.exec(rest.trim());
+  if (named && !/^(?:save|get)\b/i.test(rest.trim())) {
+    const group = /^([\s\S]*?)\(([^()]+)\)$/.exec(named[1]);
+    const inner = group ? `${group[1]}${group[2]}` : named[1];
+    let read: StepAction | undefined;
+    try {
+      read = parseActionLex(inner);
+    } catch {}
+    if (read && !read.nameAs)
+      return { ...read, nameAs: { name: unquoteWhole(named[2]), ...(group ? { whole: true } : {}) } };
+  }
   throw err;
 }
 
@@ -3149,6 +3170,18 @@ export function underTheHood(a: StepAction): string | undefined {
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
 export function writeAction(a: StepAction): string {
+  if (a.nameAs) {
+    // The name goes back at the end; parentheses go back round the thing they named.
+    const text = writeAction({ ...a, nameAs: undefined });
+    const thing = a.lex?.query
+      ? lexWriteOperand(a.lex.query)
+      : a.target && !('it' in a.target)
+        ? writeTarget(a.target)
+        : undefined;
+    const grouped =
+      a.nameAs.whole && thing && text.endsWith(thing) ? `${text.slice(0, -thing.length)}(${thing})` : text;
+    return `${grouped} as ${JSON.stringify(a.nameAs.name)}`;
+  }
   if (a.saveType) return `${writeAction({ ...a, saveType: undefined })} as ${a.saveType}`;
   if (a.noAction === 'not') return `do not ${writeAction({ ...a, noAction: undefined })}`;
   if (a.repeatTimes !== undefined) {
@@ -3857,7 +3890,8 @@ function parseSealed(full: string): Plan {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
-    if (colon && i === parts.length - 1 && a.verb !== 'context' && a.verb !== 'repeat')
+    // A phrase that names what it found (as "d") hands the name to the steps nested under its colon.
+    if (colon && i === parts.length - 1 && a.verb !== 'context' && a.verb !== 'repeat' && !a.nameAs)
       throw new PbError('E_INPUT', `"${raw}:" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
