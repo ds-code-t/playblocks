@@ -94,6 +94,7 @@ export {
   type LoopHead,
   noAction,
   normaliseSentence,
+  LOOP_START,
   parseLoopHead,
   parseWaitUntil,
   splitLimits,
@@ -112,3 +113,4 @@ export {
   isDataType,
   withData,
 } from './data.ts';
+export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';

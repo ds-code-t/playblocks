@@ -57,15 +57,20 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 ## Built so far
 
 - **A named step's values end with the test that ran it** (Dan, 18:03): `src/data/layers.ts`, a test in `src/data/data.test.ts`. Pushed 21:40.
+- **Slice 1, the how-many words, built 22:15 to 22:50.** `src/lexicon/quantity.ts` is the one table (ten rows). The reader and writer know `some` and `the only`; a check, both kinds of relation and an action read the table in place of their own branches; a loop takes any how-many word an action takes, and the four places that spelled out `for every|any|no` now read one pattern built from the table (`LOOP_START`). Five tests in `src/lexicon/lexicon.test.ts` ("one table: …"). Ten todo marks came off: 41 of the 57 held sentences are read, 16 are left.
+  - **What changed for existing tests:** a count on a subject or a target is now used (calls 1 and 2). `click 3 Buttons` takes the first three and fails on fewer, where it used to act on every Button; `3 Rows are checked` asks that exactly three are checked, where it used to ask that every Row is.
+  - **Not done in this slice:** the group's front words (slice 2); a project's own definition of a count word (the definition map takes the wrapping words only, as before); the Workbench's drop-downs.
 
 ## Calls
 
 1. A count as a test tallies the members that pass (`3 Rows are checked`: exactly 3 are checked), not the members there are. "There are exactly 3 and all are checked" is `the only 3 Rows are checked`. Today the core ignores the count there.
 2. Count words in an action follow the one rule in the table above (the sandbox's call 2).
 3. A typed `any` in a test is read as `some` with a hint, as a typed `all` is read as `every` today; a typed `some` in an action is refused, since "at least one of them" does not say which.
+4. `any` inside a relation's object is left as the core has it (batch 26: `the 2nd Cell in any Row` is each Row that has one). The sandbox refuses `any` there, treating the inside of a relation as a test. The two have to be brought together: either the sandbox allows `any` after `in` / `of`, or the core's form becomes `some`.
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 22:50, after slice 1: type check clean; lint clean on `src/lexicon`; the whole unit suite passes (the 16 held sentences not read yet show as todo, not as failures). End-to-end tests: CI.
 - 2026-12-11 21:40, after the named-step fix: type check clean; lint clean on the changed files; 679 unit tests pass. The end-to-end tests were not run in this workspace (no Playwright browsers); CI runs them.

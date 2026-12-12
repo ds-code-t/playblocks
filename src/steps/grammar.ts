@@ -26,6 +26,7 @@ import {
   type Operand,
   checkQuantifiedSlots,
   parseCheck as lexParseCheck,
+  LOOP_START,
   parseLoopHead,
   parseQuery as lexParseQuery,
   writeOperand as lexWriteOperand,
@@ -268,7 +269,13 @@ export interface StepAction {
    * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
    * item the context of the phrases that follow.
    */
-  each?: { need: 'every' | 'any' | 'no'; what: string; context: boolean; as?: string; colon?: boolean };
+  each?: {
+    need: 'every' | 'any' | 'no' | 'count';
+    what: string;
+    context: boolean;
+    as?: string;
+    colon?: boolean;
+  };
   /**
    * repeat N times, repeat until|while <claim> [or limits] (batch 28, G177): `repeat` does the same
    * thing again with no subject; `for every|any|no` (in each) goes through members.
@@ -947,7 +954,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
     if (!w) return false;
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
-    if (/^for$/i.test(w)) return /^\s*for\s+(?:every|any|no)\s/i.test(rest);
+    if (/^for$/i.test(w)) return LOOP_START.test(rest);
     return /^(ensure|verify|save|if|else|otherwise|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
   // A phrase with no verb of its own after a comma carries the verb before it (Dan, 2026-12-03,
@@ -1018,7 +1025,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     // phrase or a repeat over elements passes what it found as the context of what follows.
     if (
       colon &&
-      (/^\s*(?:repeat\b|for\s+(?:every|any|no)\b)/i.test(cur) || CONTEXT_START.test(cur)) &&
+      (/^\s*repeat\b/i.test(cur) || LOOP_START.test(`${cur} `) || CONTEXT_START.test(cur)) &&
       (cur.match(/\{\{/g) ?? []).length === (cur.match(/\}\}/g) ?? []).length
     ) {
       phrases.push(cur.trim());
@@ -3599,7 +3606,7 @@ const startsWithVerb = (raw: string) => {
       w === 'I' ||
       w === ACTOR_KEYWORD ||
       /^(if|else|otherwise|repeat)$/i.test(w) ||
-      (/^for$/i.test(w) && /^\s*for\s+(?:every|any|no)\s/i.test(raw)))
+      (/^for$/i.test(w) && LOOP_START.test(raw)))
   );
 };
 
@@ -3676,8 +3683,9 @@ function parseSealed(full: string): Plan {
       a = { verb: 'elseif', ...parseCondition(m[1]) };
     else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
     else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
-    else if (/^(?:repeat\s|for\s+(?:every|any|no)\s)/i.test(raw)) {
+    else if (/^repeat\s/i.test(raw) || LOOP_START.test(raw)) {
       // for every|any|no <what> [as "name"], repeat N times, repeat until|while <claim> (batch 28);
+      // a loop takes any how-many word an action takes (held 2026-12-11 18:25): for 3 Buttons, for the only 3 Rows;
       // the old "repeat for every|any" reads as for (judgment call 5).
       const h = parseLoopHead(raw);
       if (!h)

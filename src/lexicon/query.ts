@@ -27,6 +27,7 @@ import {
   isValueType,
   type Quantifier,
 } from './words.ts';
+import { quantityOf } from './quantity.ts';
 
 // ---------- the tree ----------
 
@@ -504,7 +505,19 @@ class Parser {
       }
     }
     w = this.lw();
-    if (w === 'the' || w === 'a' || w === 'an') {
+    if (w === 'the' && this.lw(1) === 'only') {
+      // the only [N] (held 2026-12-11 16:14): there are exactly that many; with no number, one.
+      if (th.quant) this.fail(`"${th.quant}" before "the only": one how-many word to a thing`);
+      this.i += 2;
+      const n = this.peek();
+      if (n?.t === 'num' || n?.t === 'tpl') {
+        this.i++;
+        th.count = {
+          word: 'the only',
+          n: n.t === 'num' ? Number(n.v) : { kind: 'value', text: String(n.v), quote: 'template' },
+        };
+      } else th.count = { word: 'the only', n: 1 };
+    } else if (w === 'the' || w === 'a' || w === 'an') {
       th.article = w;
       this.i++;
     }
@@ -517,7 +530,9 @@ class Parser {
       const parts = c.split(' ');
       return parts.every((p, k) => this.lw(k) === p);
     }) as CountWord | undefined;
-    if (
+    if (th.count) {
+      // the only: read above
+    } else if (
       cw &&
       (this.peek(cw.split(' ').length)?.t === 'num' || this.peek(cw.split(' ').length)?.t === 'tpl')
     ) {
@@ -896,6 +911,16 @@ export function parseQuery(src: string, opts: ParseOptions = {}): { query: Opera
 export function parseCheck(src: string, opts: ParseOptions = {}): Check & { hints: Hint[] } {
   const p = new Parser(tokens(src.trim()), src, opts);
   const subject = p.operand(0);
+  // Where a word tests, "at least one" is `some`; `any` is the word for actions and loops (held
+  // 2026-12-11 15:56, batch 29). A typed `any` here is read as `some`, as a typed `all` is as `every`.
+  if (subject.kind === 'thing' && subject.quant === 'any') {
+    p.hints.push({
+      from: 'any',
+      to: 'some',
+      why: 'in a check "at least one" is some; any is the word for actions and loops',
+    });
+    subject.quant = 'some';
+  }
   if (!p.done()) {
     const claim = p.claim();
     if (!p.done())
@@ -975,8 +1000,11 @@ function valueText(v: Value): string {
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
   // A value type reading its left side (`Rows count`) is one value (round 2 finding 2).
-  if (o.kind === 'thing')
-    return !o.quant && o.vtype !== 'count' && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
+  if (o.kind === 'thing') {
+    // A how-many word sets the number by its own row (quantity.ts): some Rows are, every Row is.
+    if (o.quant) return quantityOf(o.quant)?.noun === 'many';
+    return o.vtype !== 'count' && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
+  }
   if (o.kind === 'list') return o.by === 'and';
   return o.kind === 'it' && o.word === 'them';
 }
@@ -985,7 +1013,15 @@ function typeText(th: Thing): string {
   if (!th.type) return '';
   // In a chain `no` keeps the plural as written (`Row with no Cells checked`, batch 25); a subject's
   // quantifier is written singular by writeCheck.
-  const many = th.quant === 'no' ? !!th.plural : th.quant ? false : th.count ? th.count.n !== 1 : !!th.plural;
+  // `some` takes the plural (batch 29: with some Cells); every, any and a subject's no the singular.
+  const many =
+    th.quant === 'no'
+      ? !!th.plural
+      : th.quant
+        ? quantityOf(th.quant)?.noun === 'many'
+        : th.count
+          ? th.count.n !== 1
+          : !!th.plural;
   return many ? pluralOf(th.type).word : th.type;
 }
 
@@ -1013,7 +1049,9 @@ export function writeOperand(o: Operand): string {
       if (o.position) parts.push(posText(o.position));
       if (o.count) {
         if (o.count.word !== 'exactly') parts.push(o.count.word);
-        parts.push(typeof o.count.n === 'number' ? String(o.count.n) : valueText(o.count.n));
+        // the only "Save" Button: the count one is not written.
+        if (!(o.count.word === 'the only' && o.count.n === 1))
+          parts.push(typeof o.count.n === 'number' ? String(o.count.n) : valueText(o.count.n));
       }
       for (const s of o.states) parts.push(s.not ? `not ${s.state}` : s.state);
       if (o.name) parts.push(valueText(o.name));

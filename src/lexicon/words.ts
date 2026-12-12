@@ -96,12 +96,18 @@ const BUILT_IN_STATES = [
   'gone',
 ];
 
-/** The quantifiers (batch 25): three words, one form each, wrapper or in a chain. */
-export const QUANTIFIERS = ['every', 'any', 'no'] as const;
+/**
+ * The how-many words that wrap what they count (batch 25; `some` where a word tests, held 2026-12-11
+ * 15:56 with batch 29). Their meaning is one row each in quantity.ts.
+ */
+export const QUANTIFIERS = ['every', 'some', 'any', 'no'] as const;
 export type Quantifier = (typeof QUANTIFIERS)[number];
 
-/** The count words before a number (batch 18): exactly is the default, never written. */
-export const COUNT_WORDS = ['exactly', 'more than', 'fewer than', 'at least', 'at most'] as const;
+/**
+ * The count words before a number (batch 18): exactly is the default, never written. `the only`
+ * (held 2026-12-11 16:14) says there are exactly that many; with no number it is one.
+ */
+export const COUNT_WORDS = ['exactly', 'more than', 'fewer than', 'at least', 'at most', 'the only'] as const;
 export type CountWord = (typeof COUNT_WORDS)[number];
 
 /** Value types (lowercase, section 4; batch 18 adds value and label; batch 21 key; batch 28 times). */

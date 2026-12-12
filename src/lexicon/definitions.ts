@@ -200,6 +200,7 @@ ship('modifier', 'normal', (h, w, _word, base) => base(h, w));
 /** Shipped: ignoring case. */
 ship('modifier', 'ignoring case', (h, w, _word, base) => base(h.toLowerCase(), w.toLowerCase()));
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
+ship('quantifier', 'some', { check: (p) => p > 0 });
 ship('quantifier', 'any', { check: (p) => p > 0 });
 ship('quantifier', 'no', { check: (p) => p === 0, act: () => [] });
 ship('acting', 'ensure', { soft: false });

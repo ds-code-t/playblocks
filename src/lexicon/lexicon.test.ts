@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  actionQuery,
   type Adapter,
   checkItReach,
   checkQuantifiedSlots,
@@ -21,6 +22,7 @@ import {
   parseWaitUntil,
   pickPosition,
   pluralOf,
+  QUANTITY,
   resetWords,
   singularOf,
   splitLimits,
@@ -29,6 +31,7 @@ import {
   valueState,
   verbForms,
   writeCheck,
+  writeLoopHead,
   writeOperand,
 } from './index.ts';
 
@@ -355,6 +358,106 @@ describe('quantifiers: the worked table', () => {
     const ev2 = new Evaluator(adapter(boxes));
     assert.equal((await ev2.targets(parseQuery('every unchecked Checkbox', P).query)).items.length, 1);
     assert.equal((await ev2.targets(parseQuery('no Checkbox', P).query)).noAction, 'no');
+  });
+  // The how-many words read one table (quantity.ts; held by Dan on 2026-12-11).
+  test('one table: some where a word tests; a typed any there is read as some', async () => {
+    const boxes = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Checkbox', text: 'a' },
+        { type: 'Checkbox', text: 'b', states: ['checked'] },
+        { type: 'Checkbox', text: 'c', states: ['checked'] },
+      ],
+    });
+    assert.equal((await check(boxes, 'some Checkboxes are checked')).pass, true);
+    assert.equal((await check(boxes, 'some Checkboxes are red')).pass, false);
+    assert.equal((await check(empty, 'some Checkboxes are checked')).pass, false, 'on nothing it is false');
+    const typed = parseCheck('any Checkbox is checked', P);
+    assert.equal(typed.subject.kind === 'thing' && typed.subject.quant, 'some');
+    assert.equal(typed.hints[0]?.to, 'some');
+    assert.equal(writeCheck(parseCheck('some Checkboxes are checked', P)), 'some Checkboxes are checked');
+    assert.throws(() => actionQuery('some Checkboxes', P), /does not say which to act on/);
+  });
+  test('one table: a count as a test tallies the members that pass; the only asserts how many there are', async () => {
+    const boxes = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Checkbox', text: 'a' },
+        { type: 'Checkbox', text: 'b', states: ['checked'] },
+        { type: 'Checkbox', text: 'c', states: ['checked'] },
+      ],
+    });
+    assert.equal((await check(boxes, '2 Checkboxes are checked')).pass, true, 'exactly 2 are checked');
+    assert.equal((await check(boxes, '3 Checkboxes are checked')).pass, false);
+    assert.equal((await check(boxes, 'at least 2 Checkboxes are checked')).pass, true);
+    assert.equal((await check(boxes, 'at most 1 Checkbox is checked')).pass, false);
+    assert.equal((await check(boxes, 'fewer than 3 Checkboxes are checked')).pass, true);
+    assert.equal((await check(boxes, 'more than 2 Checkboxes are checked')).pass, false);
+    assert.equal(
+      (await check(boxes, 'the only 3 Checkboxes are checked')).pass,
+      false,
+      'there are 3, but not all pass',
+    );
+    assert.equal((await check(boxes, 'the only 2 checked Checkboxes are checked')).pass, true);
+    assert.equal((await check(boxes, 'the only 2 Checkboxes are checked')).pass, false, 'there are 3, not 2');
+    assert.equal(
+      writeCheck(parseCheck('the only 3 Checkboxes are checked', P)),
+      'the only 3 Checkboxes are checked',
+    );
+  });
+  test('one table: a count where a word acts says how many to take', async () => {
+    const boxes = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Checkbox', text: 'a' },
+        { type: 'Checkbox', text: 'b', states: ['checked'] },
+        { type: 'Checkbox', text: 'c', states: ['checked'] },
+      ],
+    });
+    const ev = new Evaluator(adapter(boxes));
+    const take = async (src: string) =>
+      (await ev.targets(actionQuery(src, P).query)).items.map((x) =>
+        'node' in x ? textOf(x.node) : x.value,
+      );
+    assert.deepEqual(await take('2 Checkboxes'), ['a', 'b'], 'a bare count: the first two');
+    await assert.rejects(take('4 Checkboxes'), /3 found, and it needs 4/);
+    assert.deepEqual(await take('at least 2 Checkboxes'), ['a', 'b', 'c'], 'all of them');
+    await assert.rejects(take('at least 4 Checkboxes'), /needs 4/);
+    assert.deepEqual(await take('at most 2 Checkboxes'), ['a', 'b']);
+    assert.deepEqual(await take('at most 5 Checkboxes'), ['a', 'b', 'c']);
+    assert.deepEqual(await take('fewer than 2 Checkboxes'), ['a']);
+    assert.deepEqual(await take('more than 2 Checkboxes'), ['a', 'b', 'c']);
+    await assert.rejects(take('more than 3 Checkboxes'), /needs 4/);
+    assert.deepEqual(await take('the only 3 Checkboxes'), ['a', 'b', 'c']);
+    await assert.rejects(take('the only 2 Checkboxes'), /"the only" says there are exactly 2/);
+    assert.deepEqual(await take('the only "a" Checkbox'), ['a']);
+    assert.deepEqual(await ev.targets(actionQuery('at most 2 red Checkboxes', P).query), {
+      items: [],
+      noAction: 'empty',
+    });
+  });
+  test('one table: a count in a relation counts the members that pass its test', async () => {
+    const all = tree({ type: 'Page', kids: [row('a', ['b', ['checked']], ['c', ['checked']]), row('d')] });
+    assert.equal((await find(all, 'Row with 3 Cells')).length, 1);
+    assert.equal((await find(all, 'Row with at least 1 Cell')).length, 2);
+    assert.equal((await find(all, 'Row with the only 1 Cell')).length, 1);
+    assert.equal((await find(all, 'Row with some checked Cells')).length, 1);
+  });
+  test('one table: a loop takes what an action takes', () => {
+    assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });
+    assert.deepEqual(parseLoopHead('for the only 3 Rows as "r"'), {
+      kind: 'for',
+      need: 'count',
+      what: 'the only 3 Rows',
+      as: 'r',
+    });
+    assert.equal(writeLoopHead(parseLoopHead('for at least 3 Rows')!), 'for at least 3 Rows');
+    assert.equal(
+      parseLoopHead('for some Rows'),
+      undefined,
+      'some is not a word for actions, so not for loops',
+    );
+    for (const q of QUANTITY) assert.equal(typeof q.holds(1, 1, 1), 'boolean', q.word);
   });
   test('the strict form: every Cell is not red (at least one, none red)', async () => {
     assert.equal((await check(empty, 'every Row is not red')).pass, false);

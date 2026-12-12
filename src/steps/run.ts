@@ -1549,8 +1549,11 @@ export function eachScoped<T>(page: Page, loc: Locator, fn: () => T): T {
 }
 
 export interface EachOptions {
-  /** every: at least one item, else the step fails; any (the default): none is fine. */
-  need?: 'every' | 'any';
+  /**
+   * every: at least one item, else the step fails; any (the default): none is fine; count: the set
+   * itself starts with a count or `the only`, which says how many there must be (quantity.ts).
+   */
+  need?: 'every' | 'any' | 'count';
   /** The current item becomes the context: its properties read directly, element queries search inside it. */
   context?: boolean;
 }

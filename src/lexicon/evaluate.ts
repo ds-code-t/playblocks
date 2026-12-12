@@ -12,6 +12,7 @@
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
+import { quantityIn } from './quantity.ts';
 import { isPlural } from './query.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { DataNode, isDataType } from './data.ts';
@@ -207,21 +208,6 @@ export function everyNth<T>(set: T[], p: Position): T[] {
   return out;
 }
 
-function countHolds(word: string, have: number, want: number): boolean {
-  switch (word) {
-    case 'more than':
-      return have > want;
-    case 'fewer than':
-      return have < want;
-    case 'at least':
-      return have >= want;
-    case 'at most':
-      return have <= want;
-    default:
-      return have === want;
-  }
-}
-
 // ---------- the evaluator ----------
 
 export class Evaluator<N> {
@@ -372,6 +358,12 @@ export class Evaluator<N> {
     return out;
   }
 
+  /** The number a count names: written, or a template filled in now. */
+  countNumber(n: unknown): number {
+    if (n === undefined) return 0;
+    return typeof n === 'number' ? n : Number(plainValue(n as Value, this.a));
+  }
+
   emptyEvery(th: Thing): void {
     const how = this.opts.emptyEvery ?? 'fail';
     const msg = `every ${th.type ?? 'element'}: none was found, and every needs at least one`;
@@ -435,22 +427,17 @@ export class Evaluator<N> {
       if (object.kind !== 'thing') return false;
       const inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
       const passes = async (m: N) => (object.test ? this.claim({ node: m }, object.test) : true);
-      if (object.quant === 'every') {
-        if (!inner.length) return false; // a Row with no Cells drops out (batch 23)
-        for (const m of inner) if (!(await passes(m))) return false;
-        return true;
+      // The how-many word says how many must pass (quantity.ts); with none, one is enough. A member
+      // with no test of its own passes, so `with 3 Cells` is "has exactly 3".
+      const how = quantityIn(object);
+      if (!how) {
+        for (const m of inner) if (await passes(m)) return true;
+        return false;
       }
-      if (object.quant === 'no') {
-        for (const m of inner) if (await passes(m)) return false;
-        return true;
-      }
-      if (object.count) {
-        const want =
-          typeof object.count.n === 'number' ? object.count.n : Number(plainValue(object.count.n, this.a));
-        return countHolds(object.count.word, inner.length, want);
-      }
-      for (const m of inner) if (await passes(m)) return true;
-      return false;
+      let passed = 0;
+      for (const m of inner) if (await passes(m)) passed++;
+      // every on nothing: a Row with no Cells drops out (batch 23), as the table's row says.
+      return how.row.holds(passed, inner.length, this.countNumber(how.n));
     }
     // A relation to things found on their own (in, of, near, before, after, between...).
     const others =
@@ -476,18 +463,14 @@ export class Evaluator<N> {
           for (const y of after) if (await this.a.relate(n, 'before', y)) return true;
       return false;
     }
-    const quant = object.kind === 'thing' ? object.quant : undefined;
-    if (quant === 'every') {
-      if (!others.length) return false;
-      for (const o of others) if (!(await rel(o))) return false;
-      return true;
+    const how = object.kind === 'thing' ? quantityIn(object) : undefined;
+    if (!how) {
+      for (const o of others) if (await rel(o)) return true;
+      return false;
     }
-    if (quant === 'no') {
-      for (const o of others) if (await rel(o)) return false;
-      return true;
-    }
-    for (const o of others) if (await rel(o)) return true;
-    return false;
+    let related = 0;
+    for (const o of others) if (await rel(o)) related++;
+    return how.row.holds(related, others.length, this.countNumber(how.n));
   }
 
   /** Does one member pass a claim? */
@@ -524,10 +507,14 @@ export class Evaluator<N> {
    * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
    */
   async check(subject: Operand, claim: Claim, scope?: N): Promise<CheckResult> {
-    const quant = subject.kind === 'thing' ? subject.quant : undefined;
-    const inner = subject.kind === 'thing' && quant ? { ...subject, quant: undefined } : subject;
+    // The subject's how-many word (quantity.ts): a wrapping word or a count. It is taken off before
+    // the members are found, and then says how many of them must pass.
+    const how = subject.kind === 'thing' ? quantityIn(subject) : undefined;
+    const quant = how?.row.shape === 'wrap' ? (subject as Thing).quant : undefined;
+    const inner =
+      subject.kind === 'thing' && how ? { ...subject, quant: undefined, count: undefined } : subject;
     const members = await this.set(inner, scope);
-    if (claim.kind === 'exists' && !quant) {
+    if (claim.kind === 'exists' && !how) {
       const pass = members.length > 0 !== !!claim.not;
       return { pass, members: members.length, passed: claim.not ? 0 : members.length };
     }
@@ -540,15 +527,13 @@ export class Evaluator<N> {
     // A quantifier a project or profile defines its own way (row 7): its tally decides.
     const own = quant ? this.quantifier(quant, type) : undefined;
     if (own?.check) pass = own.check(passed, n);
-    else if (quant === 'every') {
-      if (!n) {
-        const how = this.opts.emptyEvery ?? 'fail';
-        empty = how;
-        pass = how !== 'fail';
-        if (how === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
-      } else pass = passed === n;
-    } else if (quant === 'any') pass = passed > 0;
-    else if (quant === 'no') pass = passed === 0;
+    else if (how?.row.word === 'every' && !n) {
+      // every on nothing: the one setting (fail by default), for checks, actions and loops alike.
+      const onNone = this.opts.emptyEvery ?? 'fail';
+      empty = onNone;
+      pass = onNone !== 'fail';
+      if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
+    } else if (how) pass = how.row.holds(passed, n, this.countNumber(how.n));
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
     return { pass, members: n, passed, ...(empty ? { empty } : {}) };
@@ -566,12 +551,35 @@ export class Evaluator<N> {
       const items = own.act(await this.set(inner, scope));
       return items.length ? { items } : { items, noAction: quant === 'no' ? 'no' : 'empty' };
     }
-    if (quant === 'no') return { items: [], noAction: 'no' };
-    const inner = o.kind === 'thing' && quant ? { ...o, quant: undefined } : o;
-    const items = await this.set(inner, scope);
-    if (!items.length && quant === 'every') this.emptyEvery(o as Thing);
-    if (!items.length && quant === 'any') return { items, noAction: 'empty' };
-    return { items };
+    // The how-many word says what an action takes (quantity.ts): how many there must be at least,
+    // how many are taken at most, in page order. A loop takes the same (for 3 Buttons).
+    const how = o.kind === 'thing' ? quantityIn(o) : undefined;
+    if (!how) return { items: await this.set(o, scope) };
+    const th = o as Thing;
+    const want = this.countNumber(how.n);
+    const take = how.row.take(want);
+    if (take.none) return { items: [], noAction: 'no' };
+    const items = await this.set({ ...th, quant: undefined, count: undefined }, scope);
+    if (how.row.word === 'every') {
+      if (!items.length) this.emptyEvery(th);
+      return { items };
+    }
+    const said = `${how.row.shape === 'count' ? `${how.row.word === 'exactly' ? '' : `${how.row.word} `}${want} ` : `${how.row.word} `}${th.type ?? 'element'}`;
+    if (items.length < take.atLeast)
+      throw new PbError('E_NOT_FOUND', `${said}: ${items.length} found, and it needs ${take.atLeast}`, {
+        possibleCause:
+          'this may be because fewer matched than the step names; "any" takes whatever is there, and "at most" takes up to a number',
+      });
+    if (take.noMore && take.atMost !== undefined && items.length > take.atMost)
+      throw new PbError(
+        'E_INPUT',
+        `${said}: ${items.length} found, and "the only" says there are exactly ${take.atMost}`,
+        {
+          possibleCause: 'this may be because more matched than expected; a bare count takes the first ones',
+        },
+      );
+    const taken = take.atMost !== undefined ? items.slice(0, take.atMost) : items;
+    return taken.length ? { items: taken } : { items: taken, noAction: 'empty' };
   }
 }
 

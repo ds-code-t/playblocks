@@ -5,6 +5,7 @@
 import { PbError } from '../registry/index.ts';
 import type { Hint, Operand, ParseOptions } from './query.ts';
 import { parseQuery } from './query.ts';
+import { QUANTITY } from './quantity.ts';
 import { singularOf } from './forms.ts';
 
 // ---------- loops and waits (batch 28) ----------
@@ -18,7 +19,7 @@ export interface Limits {
 
 export type LoopHead =
   /** for every|any|no <what> [as "name"] (batch 21, 28). */
-  | { kind: 'for'; need: 'every' | 'any' | 'no'; what: string; as?: string }
+  | { kind: 'for'; need: 'every' | 'any' | 'no' | 'count'; what: string; as?: string }
   /** repeat N times (a number, {{n}}, or anything read as times: `Rows count times`). */
   | { kind: 'times'; times: string }
   /** repeat until|while <claim> [or limits]. */
@@ -61,6 +62,21 @@ export function splitLimits(text: string): { claim: string; limits?: Limits } {
  * A loop head: `for every Row as "order"`, `repeat 3 times`, `repeat until <claim> or 5 times`.
  * `repeat for every|any` (2026-12-03, dropped by batch 28) is read as `for` with a hint.
  */
+const reWord = (w: string) => w.replace(/\s+/g, '\\s+');
+const ACT_WRAPS = QUANTITY.filter((q) => q.shape === 'wrap' && q.act).map((q) => reWord(q.word));
+const ACT_COUNTS = QUANTITY.filter(
+  (q) => q.shape === 'count' && q.act && q.word !== 'exactly' && q.word !== 'the only',
+).map((q) => reWord(q.word));
+/** What may follow `for` when the set starts with a count: [count word] number, or the only. */
+const COUNT_LEAD = `(?:(?:exactly|${ACT_COUNTS.join('|')})\\s+)?(?:\\d+|\\{\\{[^}]+\\}\\})|the\\s+only`;
+/**
+ * The start of a loop: `for` and a how-many word an action takes (quantity.ts). A loop is an action's
+ * scope stretched over nested steps, so the words are not listed here: they are read from the table.
+ */
+export const LOOP_START = new RegExp(`^\\s*for\\s+(?:${ACT_WRAPS.join('|')}|${COUNT_LEAD})\\s`, 'i');
+const FOR_WRAP = new RegExp(`^for\\s+(${ACT_WRAPS.join('|')})\\s+([\\s\\S]+)$`, 'i');
+const FOR_COUNT = new RegExp(`^for\\s+((?:${COUNT_LEAD})\\s+[\\s\\S]+)$`, 'i');
+
 export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | undefined {
   const s = phrase.trim();
   let m = /^repeat\s+for\s+(every|any)\s+([\s\S]+)$/i.exec(s);
@@ -68,8 +84,12 @@ export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | un
     hints.push({ from: 'repeat for', to: 'for', why: '"repeat for every" is now "for every" (batch 28)' });
     return forHead(m[1].toLowerCase() as 'every' | 'any', m[2]);
   }
-  m = /^for\s+(every|any|no)\s+([\s\S]+)$/i.exec(s);
+  m = FOR_WRAP.exec(s);
   if (m) return forHead(m[1].toLowerCase() as 'every' | 'any' | 'no', m[2]);
+  // A loop takes what an action takes (held 2026-12-11 18:25): a count or `the only` leads the set
+  // and stays in it (for 3 Buttons, for at least 3 Rows, for the only 3 Rows).
+  m = FOR_COUNT.exec(s);
+  if (m) return forHead('count', m[1]);
   m = /^repeat\s+(until|while)\s+([\s\S]+)$/i.exec(s);
   if (m) {
     const { claim, limits } = splitLimits(m[2]);
@@ -97,7 +117,7 @@ export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | un
   return undefined;
 }
 
-function forHead(need: 'every' | 'any' | 'no', rest: string): LoopHead {
+function forHead(need: 'every' | 'any' | 'no' | 'count', rest: string): LoopHead {
   const as = /^([\s\S]+?)\s+as\s+"([^"]+)"$/i.exec(rest.trim());
   const what = (as ? as[1] : rest).trim();
   return { kind: 'for', need, what, ...(as ? { as: as[2] } : {}) };
@@ -107,7 +127,7 @@ function forHead(need: 'every' | 'any' | 'no', rest: string): LoopHead {
 export function writeLoopHead(h: LoopHead): string {
   switch (h.kind) {
     case 'for':
-      return `for ${h.need} ${h.what}${h.as ? ` as "${h.as}"` : ''}`;
+      return `for ${h.need === 'count' ? '' : `${h.need} `}${h.what}${h.as ? ` as "${h.as}"` : ''}`;
     case 'times':
       return `repeat ${h.times} times`;
     default:
@@ -366,5 +386,12 @@ export function normaliseSentence(sentence: string): { text: string; hints: Hint
 
 /** The query of an action's object, read with filter forms only (a claim form there is read as its filter). */
 export function actionQuery(src: string, opts: ParseOptions = {}): { query: Operand; hints: Hint[] } {
-  return parseQuery(src, { ...opts, filterOnly: true });
+  const r = parseQuery(src, { ...opts, filterOnly: true });
+  // `some` is a word for tests (quantity.ts): "at least one of them" does not say which to act on.
+  if (r.query.kind === 'thing' && r.query.quant === 'some')
+    throw new PbError('E_INPUT', `"some" does not say which to act on in "${src.trim()}"`, {
+      possibleCause:
+        'this may be because some is the word for checks (at least one passes); an action takes "any" (each one that exists) or "every"',
+    });
+  return r;
 }
