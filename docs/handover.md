@@ -293,3 +293,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 03:06 (review-1212): held, Dan, voice, 03:06: `empty`, `blank`, `has a value` all stay; a container has a value when any text or any control is inside (changes call 19).
 - 2026-12-12 03:11 (review-1212): held, Dan, voice, 03:10: `displayed` (rendered, maybe scrolled away) and `visible` (in the viewport) are similar words, both in human mode; `shown` dropped.
 - 2026-12-12 03:13 (review-1212): held, Dan, voice, 03:13: `first` and `1st` both stay with no hint (similar words); auto-scroll is an ordinary setting.
+- 2026-12-12 03:15 (review-1212): held, Dan, voice, 03:15: dropped second spellings are gone with no hint (list in `docs/design.md`); hints only for legal but pointless forms.
