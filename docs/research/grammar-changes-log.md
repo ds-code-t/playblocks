@@ -145,10 +145,11 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 
 | Check | What it proves |
 | --- | --- |
-| `locked.mjs` | 79 sentences from the locks print exactly |
+| `locked.mjs` | 100 sentences print exactly: 79 from the locks, 21 held on 2026-12-11 (since 19:40; `all` is `every` in five of the first 79) |
 | `uniq.mjs` | no two block shapes read the same, across about 3,600 shapes |
 | `nest.mjs` | no two nesting trees read the same (1,192 trees) |
-| `legalall.mjs` | the grammar accepts all 680 examples |
+| `legalall.mjs` | the grammar accepts all 739 examples |
+| `uniq.mjs … quant` | the same for the how-many words: about 9,700 shapes, none read the same (since 19:40) |
 | `menus.mjs` | nothing a menu offers is refused |
 | `deep.mjs` | nothing accepted is missing from a menu |
 
@@ -196,3 +197,12 @@ Full wording: `docs/design.md`, the entry "Held in the walk-through of the inves
 **About 18:45 (Dan, voice):** the "how many" words are one kind of word (quantity), defined once and read by the quantifier drop-down, the loop and the group's joiner.
 
 **From investigation 9, built in the sandbox as Claude's recommendations until Dan reviews them:** `some` where a word tests (claims and filters) and `any` where it acts (actions and loops); `them` after `every`; no count after `every` (`the only 3` says "exactly 3, and each passes").
+
+## 12. Built in the sandbox, version 11 (2026-12-11 18:55 to 19:45, chat `build-sandbox-1211`)
+
+`sandbox/grammar/index.html` is rebuilt from sections 4 to 11; `v10.html` is the version before. Its README lists what is built, what is held and not built yet, and Claude's ten calls for review. In short:
+
+- **Built:** the how-many words as one table (`every` for `all`; `some` where a word tests, `any` where it acts; `them` after `every`; `the only`; a loop that starts with any how-many word an action takes, so `for 3 Buttons:` and `for the only 3 Rows:`; no count after `every`; `every 2nd` outside a loop; one drop-down on the wrapping piece and the count piece); the group's front word (`none of`, `2 of`, `at least 2 of`; `any of` / `all of` gone); `is` with a value, `is a`, `is the`, `is a` as a filter; `labelled`; the comparison words read what the thing holds (the Reading panel says so); `has a value` as a filter; a plain-text name in front of a type; `milliseconds`, `hours`, `days`; `run test`; shading under `for no`; a flag on a misplaced `->`.
+- **Not built yet:** `as` after anything (09:36), ensure / verify / try as one slot (09:44), every step can nest (09:51), `do not` as a slot (09:53), the raw phrase (09:56), the value's source drop-down (11:00), "make a list" (15:28), the value-type core (15:44).
+- **Grammar rules this build added, all following from the table** (none is a special case): one how-many word to a unit; a position right after a how-many word steps; a how-many word stands only where its row offers it, and the inside of a relation or of `count of` is a test; a loop's set starts with a how-many word; a type after `is a` takes nothing else; `has a value` never stands in front of the thing; a group with a how-many word in front takes parentheses only when something follows the whole group.
+- **All checks pass** (section 8). The uniqueness check found one real clash while building (`none of Row content` read two ways), fixed by the last rule above.

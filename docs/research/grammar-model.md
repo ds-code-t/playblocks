@@ -18,7 +18,7 @@ Now there is **one table and one reading**. A chain of pieces is read one way, a
 
 | Place | Kinds | Example |
 | --- | --- | --- |
-| determiner | position, some / all / no, count of / matches of | `the 2nd …`, `all …`, `the count of …` |
+| determiner | position, a how-many word (`every`, `some` / `any`, `no`; `all` until 2026-12-11), count of / matches of | `the 2nd …`, `every …`, `the count of …` |
 | count | count | `3`, `at least 3` |
 | states | state (front) | `checked` |
 | name | value in a name form | `"Save"` |
@@ -39,11 +39,11 @@ Now there is **one table and one reading**. A chain of pieces is read one way, a
 | Slot | A unit there may start with |
 | --- | --- |
 | the subject or target of a step | anything |
-| the set of `for every / any / no` | anything but some / all / no |
+| the set of a loop (since 2026-12-11 19:00) | starts with a how-many word: one an action takes (`every`, `any`, `no`, a count, `the only`) |
 | the object of a relation | anything |
 | after `is` | a type, one only |
 | inside a position | type, value, count, state, group; no `#` on its own units |
-| inside some / all / no | type, value, count, state, group |
+| inside a how-many word | type, value, state, position, group (no count: one how-many word to a unit; a position here steps) |
 | inside count of / matches of | type, value, count, state, position, some / all / no |
 | inside a group | anything; or a run of predicates |
 | the value of enter, select, repeat | value, type, position, count of, group |
@@ -166,3 +166,11 @@ Limits:
 | a verb | one step block from the shared parts (section 7) | none |
 
 A new piece inherits everything: drops, menus, roles, list rules, the text checks.
+
+## The how-many words: one table (added 2026-12-11 19:45, chat `build-sandbox-1211`)
+
+Dan's holds of 2026-12-11 (15:56, 16:05, 16:14, 17:42, 18:25, 18:45) made the quantifiers, the counts, the loop words, `the only` and the group's front word one kind of word. In the sandbox they are one table, `QUANT`, with one row per word, and nothing else in the page names a how-many word. Each row says: the word; its shape (it wraps what it counts, or stands in front with a number); the noun's number after it; whether it is offered where a word tests (a claim's subject, a relation's object) and where it acts (an action's target, a context, a loop); what a back reference says after it; and the same word in front of a group.
+
+What reads the table: what may be dropped where, the drop-down (one list, shown on both pieces), the menus, the loop, the group's front word, the noun's and the verb's number, `it` / `them`, and the notes in the Reading panel. A loop has no column of its own: it is an action's scope stretched over nested steps, so it takes what an action takes. To add a how-many word is to add one row.
+
+Rows 104 and decision 8 above now read `every` for `all` (`ensure every Row is checked`), and the rewrite covers a plural that is acted on as well as one that is judged.

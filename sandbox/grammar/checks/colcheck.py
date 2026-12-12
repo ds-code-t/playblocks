@@ -4,7 +4,7 @@ def strip(sig):
     prev=None
     while prev!=sig:
         prev=sig
-        sig=re.sub(r"group\[,*paren\]\{([^{}]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^{}]*)*)\}",r"\1",sig)
+        sig=re.sub(r"group\[,*paren(?:,\d+)?\]\{([^{}]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^{}]*)*)\}",r"\1",sig)
     return sig
 for f in sys.argv[1:]:
     txt=open(f).read().split('\n'); real=[]; cur=None; shapes=[]
