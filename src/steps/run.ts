@@ -712,10 +712,11 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       loc = keep(loc, tree);
       continue;
     }
-    // Shown or not (batch 5, item 19): visible and displayed keep the shown ones; invisible keeps
-    // those present but not shown (stricter than Playwright's hidden, which also passes when missing).
-    if (s === 'visible' || s === 'displayed' || s === 'invisible') {
-      loc = loc.filter({ visible: s !== 'invisible' });
+    // Shown or not (batch 5, item 19; held 2026-12-12 03:01 to 03:10): visible and displayed keep
+    // the shown ones; invisible and hidden keep those present but not shown (by default they agree;
+    // a type can tell them apart).
+    if (s === 'visible' || s === 'displayed' || s === 'invisible' || s === 'hidden') {
+      loc = loc.filter({ visible: s === 'visible' || s === 'displayed' });
       continue;
     }
     // The element type's own way of showing the state first, then the standard one.
@@ -2705,12 +2706,16 @@ async function checkState(
   // One predicate (batch 10, G140): the check is the filter on the step's element, then an
   // assertion on what is left. A shown word keeps its own code unless a type's slot says otherwise
   // (Option's displayed: a person could pick it). In checks, displayed and visible are one word.
+  // displayed and visible are similar words (held 03:07 to 03:10): each reads its own slot first,
+  // then the other's; so do invisible and hidden (03:01 to 03:03).
   const tree =
     st === 'visible'
-      ? (stateTree('displayed', d?.category, d?.variant) ?? stateTree('visible', d?.category, d?.variant))
-      : st === 'hidden'
-        ? undefined
-        : stateTree(st, d?.category, d?.variant);
+      ? (stateTree('visible', d?.category, d?.variant) ?? stateTree('displayed', d?.category, d?.variant))
+      : st === 'displayed'
+        ? (stateTree('displayed', d?.category, d?.variant) ?? stateTree('visible', d?.category, d?.variant))
+        : st === 'hidden'
+          ? stateTree('hidden', d?.category, d?.variant)
+          : stateTree(st, d?.category, d?.variant);
   if (tree) {
     const one = loc.first();
     const holds = async () => {
@@ -2751,13 +2756,15 @@ async function checkState(
       .catch(() => true));
   switch (st) {
     case 'visible':
+    case 'displayed':
       if (not) return e.poll(seen, { timeout }).toBe(false);
       await x.toBeVisible({ timeout });
       return e
         .poll(seen, { timeout, message: 'visible, but too faint or too small for a person to read' })
         .toBe(true);
+    // hidden is there but not showing (held 2026-12-12 03:01 to 03:03; batch 5's hidden also passed
+    // when it was missing: that is `not visible` now). By default it agrees with invisible.
     case 'hidden':
-      return x.toBeHidden({ timeout });
     case 'invisible': {
       // Present but not shown (item 19): a missing element is not invisible, it is not present.
       const holds = async () => (await loc.count()) > 0 && !(await seen());
@@ -2955,7 +2962,11 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     }
   }
   // "invisible" looks for what is present but not shown, so it looks in full (item 19).
-  const loc = await find(a.target!, ctx, a.expect === 'invisible' ? 'full' : ctx.mode);
+  const loc = await find(
+    a.target!,
+    ctx,
+    a.expect === 'invisible' || a.expect === 'hidden' ? 'full' : ctx.mode,
+  );
   ctx.prev = loc;
   if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
   if (a.expect === 'attribute') {
@@ -4123,7 +4134,7 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   const cond: StepAction = {
     verb: 'assert',
     target: a.target,
-    expect: state === 'present' ? 'exists' : state === 'displayed' ? 'visible' : state,
+    expect: state === 'present' ? 'exists' : state,
     ...(not ? { not: true } : {}),
   };
   return conditionHolds({ verb: 'if', cond }, ctx);
@@ -5424,7 +5435,8 @@ async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
 /** The state each outcome verb ends in (held 2026-12-12 02:27 to 02:28). */
 const OUTCOME_STATE: Record<string, string> = {
   open: 'visible',
-  close: 'hidden',
+  // close ends hidden, or gone from the page altogether (judgment call, 2026-12-12).
+  close: 'not visible',
   expand: 'expanded',
   collapse: 'collapsed',
   minimize: 'minimized',

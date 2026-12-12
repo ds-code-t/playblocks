@@ -1764,19 +1764,17 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
   if ((m = new RegExp(`^(.+?)\\s+(?:(?:is|are)\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
     const raw = m[3].toLowerCase();
     const st =
-      raw === 'shown' || raw === 'displayed'
-        ? 'visible'
-        : raw === 'read-only'
-          ? 'readonly'
-          : raw === 'in error'
-            ? 'invalid'
-            : raw === 'not required'
-              ? 'optional'
-              : raw === 'on'
-                ? 'checked'
-                : raw === 'off'
-                  ? 'unchecked'
-                  : raw;
+      raw === 'read-only'
+        ? 'readonly'
+        : raw === 'in error'
+          ? 'invalid'
+          : raw === 'not required'
+            ? 'optional'
+            : raw === 'on'
+              ? 'checked'
+              : raw === 'off'
+                ? 'unchecked'
+                : raw;
     return { ...base, target: target(m[1]), expect: st, ...(m[2] ? { not: true } : {}) };
   }
   // <el> has the value attribute "x" / has the "data-id" attribute / has no title attribute: the
