@@ -26,6 +26,12 @@ export interface ValueTypeDef {
   examples?: string[];
   /** A value of the type, made up (for test data). */
   generate?: () => string;
+  /** Its parts, by name (an address's street, city, state, ZIP code). */
+  parts?: (text: string) => Record<string, string>;
+  /** Where it was defined: PlayBlocks, or a project file. */
+  from?: string;
+  /** A check written as a regex the whole value must also match (a project's own check, from a file). */
+  mustMatch?: string;
 }
 
 const TYPES = new Map<string, ValueTypeDef>();
@@ -52,7 +58,13 @@ export function defineValueType(def: ValueTypeDef): void {
     );
   // The word is known to the grammar too (typed text, the spell check, the menus).
   if (!isValueType(def.name)) defineWord({ kind: 'value type', word: def.name });
-  TYPES.set(def.name, def);
+  const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
+  TYPES.set(def.name, must && !def.check ? { ...def, check: (t) => must.test(t) } : def);
+}
+
+/** Take a project's own value type away (a shipped one cannot be removed). */
+export function removeValueType(name: string): void {
+  if (!SHIPPED.has(name)) TYPES.delete(name);
 }
 
 /** Put the shipped value types back (tests). */
@@ -88,6 +100,45 @@ export function valuesIn(text: string, name: string): string[] {
     if (v && (!d.check || d.check(v))) out.push(v);
   }
   return out;
+}
+
+// ---------- making values up ----------
+
+const pick = <T>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
+const STREETS = [
+  'Main St',
+  'Oak Ave',
+  'Maple Dr',
+  'Cedar Ln',
+  'Washington St',
+  'Lake Rd',
+  'Hill St',
+  'Park Ave',
+];
+const CITIES: Record<string, string> = {
+  AZ: 'Phoenix',
+  NY: 'New York',
+  CA: 'Sacramento',
+  TX: 'Austin',
+  WA: 'Seattle',
+  IL: 'Chicago',
+  FL: 'Miami',
+  CO: 'Denver',
+  MA: 'Boston',
+  GA: 'Atlanta',
+  OR: 'Portland',
+  OH: 'Columbus',
+};
+/** A ZIP code that exists, in the state given (the Census list, read by its prefix). */
+function zipIn(state: string): string {
+  const ranges = ZIP3.filter((r) => r[2] === state);
+  for (let tries = 0; tries < 2000; tries++) {
+    const [a, b] = pick(ranges);
+    const n = (a + Math.floor(Math.random() * (b - a + 1))) * 100 + Math.floor(Math.random() * 100);
+    const z = String(n).padStart(5, '0');
+    if (zipExists(z)) return z;
+  }
+  return '85003';
 }
 
 // ---------- the shipped types ----------
@@ -279,6 +330,20 @@ function addressHolds(text: string): boolean {
   return !!st && STATES.has(st) && zipExists(m[2]) && zipState(m[2]) === st;
 }
 
+/** An address's parts: number, street, city, state, ZIP code (read from its end). */
+function addressParts(text: string): Record<string, string> {
+  const m =
+    /^\s*(\d{1,6})\s+(.+?),\s*(?:(.+?),\s*)?([A-Za-z][A-Za-z .]*?)\s*,?\s+(\d{5}(?:-\d{4})?)\s*$/.exec(text);
+  if (!m) return {};
+  return {
+    number: m[1],
+    street: m[2],
+    ...(m[3] ? { city: m[3] } : {}),
+    state: stateCode(m[4]) ?? m[4],
+    zip: m[5],
+  };
+}
+
 const STATE_WORD = `(?:[A-Z]{2}|${Object.keys(STATE_NAMES)
   .map((n) => n.replace(/(^|\s)\w/g, (c) => c.toUpperCase()).replace(/ /g, '\\s'))
   .join('|')})`;
@@ -290,6 +355,7 @@ const BUILT_IN: ValueTypeDef[] = [
     check: isNumberText,
     description: 'A number: digits, with a sign, a decimal point and thousands commas as written',
     examples: ['42', '-3.5', '1,234.50'],
+    generate: () => String(Math.round(Math.random() * 100000) / 100),
   },
   {
     name: 'float',
@@ -304,6 +370,7 @@ const BUILT_IN: ValueTypeDef[] = [
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?![.\d])`,
     check: (s) => isNumberText(s) && Number.isInteger(Number(plainNumber(s))),
     examples: ['7', '-12', '1,000'],
+    generate: () => String(Math.floor(Math.random() * 2000) - 1000),
   },
   {
     name: 'count',
@@ -311,6 +378,7 @@ const BUILT_IN: ValueTypeDef[] = [
     pattern: String.raw`(?<![-+\d])\d+(?![.\d])`,
     check: (s) => /^\d+$/.test(s.trim()),
     examples: ['0', '12'],
+    generate: () => String(Math.floor(Math.random() * 100)),
   },
   {
     name: 'date',
@@ -318,6 +386,20 @@ const BUILT_IN: ValueTypeDef[] = [
     check: isDateText,
     description: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
     examples: ['2026-12-12', '12/10/2026'],
+    generate: () =>
+      new Date(
+        Date.UTC(
+          2020 + Math.floor(Math.random() * 8),
+          Math.floor(Math.random() * 12),
+          1 + Math.floor(Math.random() * 28),
+        ),
+      )
+        .toISOString()
+        .slice(0, 10),
+    parts: (t): Record<string, string> => {
+      const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+      return iso ? { year: iso[1], month: iso[2], day: iso[3] } : {};
+    },
   },
   {
     name: 'time',
@@ -329,22 +411,50 @@ const BUILT_IN: ValueTypeDef[] = [
       return (m[4] ? h >= 1 && h <= 12 : h <= 23) && Number(m[2]) <= 59 && Number(m[3] ?? 0) <= 59;
     },
     examples: ['9:30', '21:05:10', '9:30 PM'],
+    generate: () =>
+      `${Math.floor(Math.random() * 24)}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`,
+    parts: (t): Record<string, string> => {
+      const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+      return m ? { hours: m[1], minutes: m[2], ...(m[3] ? { seconds: m[3] } : {}) } : {};
+    },
   },
   {
     name: 'color',
     pattern: String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|(?:rgb|hsl)a?\([^)]*\)`,
     examples: ['#d32f2f', 'rgb(0, 128, 0)'],
+    generate: () =>
+      `#${Math.floor(Math.random() * 0xffffff)
+        .toString(16)
+        .padStart(6, '0')}`,
   },
   {
     name: 'email',
     pattern: String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
     examples: ['ada@example.com'],
     generate: () => `user${Math.floor(Math.random() * 1e6)}@example.com`,
+    parts: (t) => {
+      const [user, domain] = t.split('@');
+      return { user: user ?? '', domain: domain ?? '' };
+    },
   },
   {
     name: 'url',
     pattern: String.raw`https?://[^\s"'<>]+[^\s"'<>.,;:!?)]`,
     examples: ['https://example.com/help'],
+    generate: () => `https://example.com/${pick(['help', 'orders', 'account', 'cart'])}`,
+    parts: (t) => {
+      try {
+        const u = new URL(t);
+        return {
+          scheme: u.protocol.replace(':', ''),
+          host: u.host,
+          path: u.pathname,
+          ...(u.search ? { query: u.search.slice(1) } : {}),
+        };
+      } catch {
+        return {};
+      }
+    },
   },
   {
     name: 'phone',
@@ -355,6 +465,12 @@ const BUILT_IN: ValueTypeDef[] = [
     },
     description: 'A US phone number (ten digits; area code and exchange do not start with 0 or 1)',
     examples: ['(602) 555-0143', '+1 602 555 0143'],
+    generate: () =>
+      `(${pick(['602', '480', '212', '415', '312'])}) 555-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+    parts: (t) => {
+      const d = t.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+      return { 'area code': d.slice(0, 3), exchange: d.slice(3, 6), line: d.slice(6) };
+    },
   },
   {
     name: 'zip-code',
@@ -362,6 +478,11 @@ const BUILT_IN: ValueTypeDef[] = [
     check: zipExists,
     description: 'A US ZIP code that exists (the US Census ZIP Code Tabulation Areas)',
     examples: ['85004', '10001-1234'],
+    generate: () => zipIn(pick(Object.keys(CITIES))),
+    parts: (t) => {
+      const [zip, plus4] = t.split('-');
+      return { zip: zip ?? '', ...(plus4 ? { 'plus four': plus4 } : {}), state: zipState(t) ?? '' };
+    },
   },
   {
     name: 'address',
@@ -370,6 +491,11 @@ const BUILT_IN: ValueTypeDef[] = [
     description:
       'A US street address whose ZIP code exists and belongs to the state it names (the US Census list)',
     examples: ['200 W Washington St, Phoenix, AZ 85003'],
+    generate: () => {
+      const st = pick(Object.keys(CITIES));
+      return `${1 + Math.floor(Math.random() * 9000)} ${pick(STREETS)}, ${CITIES[st]}, ${st} ${zipIn(st)}`;
+    },
+    parts: addressParts,
   },
   {
     name: 'loose-address',
@@ -378,6 +504,7 @@ const BUILT_IN: ValueTypeDef[] = [
     flags: 'i',
     description: 'Anything that looks like a US street address with a five-digit code; nothing is checked',
     examples: ['12 Nowhere Rd, Springfield 99999'],
+    parts: addressParts,
   },
   {
     name: 'uuid',

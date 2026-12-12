@@ -120,6 +120,7 @@ export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';
 export {
   defineValueType,
   isWholeValue,
+  removeValueType,
   resetValueTypes,
   type ValueTypeDef,
   valuesIn,

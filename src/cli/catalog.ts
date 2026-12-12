@@ -102,6 +102,8 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   entities: 'dashboard',
   overlap: 'dashboard',
   workbench: 'workbench',
+  project: 'workbench',
+  valuetypes: 'workbench',
   parse: 'steps',
   phrases: 'steps',
   hints: 'steps',

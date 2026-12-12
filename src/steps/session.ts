@@ -518,9 +518,29 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         overrides.push({ ...(o as object), file: e.file } as import('../snapshot/index.ts').Override);
       }
     }
+    // A project's own value types (held 2026-12-12 02:51 to 02:56): valueTypes: { order-id: { pattern,
+    // flags, mustMatch, of, description, examples } }, or a name and its pattern alone.
+    if (v.valueTypes !== undefined) {
+      const { defineValueType } = await import('../lexicon/index.ts');
+      for (const [name, d] of Object.entries(v.valueTypes as Record<string, unknown>)) {
+        const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
+        if (typeof def?.pattern !== 'string')
+          throw new PbError('E_INPUT', `${e.file}: value type "${name}" needs a pattern (a regex)`);
+        defineValueType({
+          name,
+          pattern: def.pattern,
+          ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
+          ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
+          ...(typeof def.of === 'string' ? { of: def.of } : {}),
+          ...(typeof def.description === 'string' ? { description: def.description } : {}),
+          ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
+          from: e.file,
+        });
+      }
+    }
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {
-      if (k === 'categories' || k === 'thresholds' || k === 'overrides') continue;
+      if (k === 'categories' || k === 'thresholds' || k === 'overrides' || k === 'valueTypes') continue;
       if (typeof q !== 'string')
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});

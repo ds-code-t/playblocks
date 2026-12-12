@@ -1,0 +1,272 @@
+// The project view's operations (held, Dan, voice, 2026-12-12 03:24: "an editor for everything"):
+// the project's files and folders as one nested tree, and the value types (their regexes, checks,
+// generators and parts), read, tried and written. The Workbench's Project view draws them; the CLI
+// and the MCP server get them too, as every operation.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import YAML from 'yaml';
+import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+
+const READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
+const WRITE: OpTags = { ...READ, effect: 'write' };
+
+/** Folders the project tree never shows: tools' output and installed packages. */
+const SKIP = new Set([
+  'node_modules',
+  '.git',
+  '.playblocks',
+  '.run-store',
+  'dist',
+  'test-results',
+  'playwright-report',
+  'blob-report',
+  '.cache',
+]);
+
+export interface FileNode {
+  name: string;
+  path: string;
+  kind: 'folder' | 'test' | 'flow' | 'call' | 'data' | 'types' | 'profile' | 'code' | 'other';
+  children?: FileNode[];
+  size?: number;
+}
+
+function kindOf(rel: string, name: string): FileNode['kind'] {
+  if (/\.(spec|test)\.[cm]?[jt]s$/.test(name)) return 'test';
+  if (/\.selectors\.ya?ml$/.test(name)) return 'types';
+  const top = rel.split('/')[0];
+  if (top === 'flows') return 'flow';
+  if (top === 'calls') return 'call';
+  if (top === 'profiles') return 'profile';
+  if (/\.(ya?ml|json|csv|xml|txt)$/i.test(name)) return 'data';
+  if (/\.[cm]?[jt]s$/.test(name)) return 'code';
+  return 'other';
+}
+
+/** The project's folders and files, as one nested tree (folders first, then files, by name). */
+export function projectTree(root: string, dir = root, depth = 0): FileNode[] {
+  if (depth > 12) return [];
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const out: FileNode[] = [];
+  for (const name of names.sort((a, b) => a.localeCompare(b))) {
+    if (SKIP.has(name) || (name.startsWith('.') && name !== '.github')) continue;
+    const full = join(dir, name);
+    const rel = relative(root, full).split(sep).join('/');
+    let st: ReturnType<typeof statSync>;
+    try {
+      st = statSync(full);
+    } catch {
+      continue;
+    }
+    if (st.isDirectory())
+      out.push({ name, path: rel, kind: 'folder', children: projectTree(root, full, depth + 1) });
+    else out.push({ name, path: rel, kind: kindOf(rel, name), size: st.size });
+  }
+  return [...out.filter((x) => x.kind === 'folder'), ...out.filter((x) => x.kind !== 'folder')];
+}
+
+export const projectFiles = defineOp({
+  name: 'project.files',
+  summary:
+    "The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile)",
+  tags: READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    return { root: ctx.cwd, tree: projectTree(ctx.cwd) };
+  },
+});
+
+export const projectFile = defineOp({
+  name: 'project.file',
+  summary: 'One project file: its text, and for YAML and JSON what it holds as data',
+  tags: READ,
+  params: { path: { type: 'string', required: true, pos: 0, desc: 'the path from the project folder' } },
+  run(i: { path: string }, ctx) {
+    const full = join(ctx.cwd, i.path);
+    if (!full.startsWith(ctx.cwd) || !existsSync(full) || statSync(full).isDirectory())
+      throw new PbError('E_NOT_FOUND', `no file ${i.path} in the project`);
+    const text = readFileSync(full, 'utf8');
+    let data: unknown;
+    try {
+      if (/\.ya?ml$/i.test(i.path)) data = YAML.parse(text);
+      else if (/\.json$/i.test(i.path)) data = JSON.parse(text);
+    } catch (e) {
+      return { path: i.path, text, error: (e as Error).message };
+    }
+    return { path: i.path, text, ...(data !== undefined ? { data } : {}) };
+  },
+});
+
+/** The file a project's own value types are written to (a selectors file, read with the types). */
+export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
+
+export const valueTypesList = defineOp({
+  name: 'valuetypes.list',
+  summary:
+    'Every value type in force: its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined',
+  tags: READ,
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    const { loadSelectorFiles } = await import('../steps/index.ts');
+    await loadSelectorFiles(ctx.cwd).catch(() => {});
+    const { valueTypeDef, valueTypeNames } = await import('../lexicon/index.ts');
+    return valueTypeNames().map((n) => {
+      const d = valueTypeDef(n)!;
+      return {
+        name: n,
+        pattern: d.pattern,
+        ...(d.flags ? { flags: d.flags } : {}),
+        ...(d.of ? { of: d.of } : {}),
+        ...(d.description ? { description: d.description } : {}),
+        examples: d.examples ?? [],
+        check: !!d.check,
+        ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
+        generates: !!d.generate,
+        parts: !!d.parts,
+        from: d.from ? relative(ctx.cwd, d.from).split(sep).join('/') : 'PlayBlocks',
+      };
+    });
+  },
+});
+
+export const valueTypesTry = defineOp({
+  name: 'valuetypes.try',
+  summary:
+    'Try a value type on some text: the values its pattern finds that pass its check (and those that only look like one), whether the whole text is one, and each value’s parts',
+  tags: READ,
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
+    text: { type: 'string', required: true, pos: 1, desc: 'the text to look in' },
+  },
+  async run(i: { name: string; text: string }) {
+    const { isWholeValue, valueTypeDef, valuesIn } = await import('../lexicon/index.ts');
+    const d = valueTypeDef(i.name);
+    if (!d) throw new PbError('E_NOT_FOUND', `no value type "${i.name}"`);
+    const kept = valuesIn(i.text, i.name);
+    const looked = [...i.text.matchAll(new RegExp(d.pattern, `${(d.flags ?? '').replace('g', '')}g`))].map(
+      (m) => m[0].trim(),
+    );
+    return {
+      whole: isWholeValue(i.text, i.name),
+      found: kept.map((v) => ({ value: v, ...(d.parts ? { parts: d.parts(v) } : {}) })),
+      dropped: looked.filter((v) => v && !kept.includes(v)),
+    };
+  },
+});
+
+export const valueTypesGenerate = defineOp({
+  name: 'valuetypes.generate',
+  summary: 'Make up values of a value type (for test data), each with its parts',
+  tags: READ,
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
+    count: { type: 'number', desc: 'how many (default 3)' },
+  },
+  async run(i: { name: string; count?: number }) {
+    const { valueTypeDef } = await import('../lexicon/index.ts');
+    const d = valueTypeDef(i.name);
+    if (!d) throw new PbError('E_NOT_FOUND', `no value type "${i.name}"`);
+    if (!d.generate)
+      throw new PbError('E_INPUT', `the value type "${i.name}" cannot make values up`, {
+        possibleCause:
+          'this may be because its definition has no generator (its examples show what one looks like)',
+      });
+    return Array.from({ length: Math.max(1, Math.min(i.count ?? 3, 50)) }, () => {
+      const v = d.generate!();
+      return { value: v, ...(d.parts ? { parts: d.parts(v) } : {}) };
+    });
+  },
+});
+
+export const valueTypesSave = defineOp({
+  name: 'valuetypes.save',
+  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, a description and examples`,
+  tags: WRITE,
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },
+    pattern: { type: 'string', required: true, pos: 1, desc: 'the regex a value is found by' },
+    flags: { type: 'string', desc: 'regex flags (i: any case)' },
+    mustMatch: { type: 'string', desc: 'a check: a regex the whole value must also match' },
+    of: { type: 'string', desc: 'the value type it is a variant of' },
+    description: { type: 'string', desc: 'one line on what it is' },
+    examples: { type: 'strings', desc: 'values it must recognise' },
+  },
+  async run(
+    i: {
+      name: string;
+      pattern: string;
+      flags?: string;
+      mustMatch?: string;
+      of?: string;
+      description?: string;
+      examples?: string[];
+    },
+    ctx,
+  ) {
+    const { defineValueType, isWholeValue, valueTypeDef } = await import('../lexicon/index.ts');
+    const was = valueTypeDef(i.name);
+    if (was && !was.from)
+      throw new PbError('E_INPUT', `"${i.name}" is one of PlayBlocks' own value types`, {
+        possibleCause:
+          'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
+      });
+    const def = {
+      pattern: i.pattern,
+      ...(i.flags ? { flags: i.flags } : {}),
+      ...(i.mustMatch ? { mustMatch: i.mustMatch } : {}),
+      ...(i.of ? { of: i.of } : {}),
+      ...(i.description ? { description: i.description } : {}),
+      ...(i.examples?.length ? { examples: i.examples } : {}),
+    };
+    const file = join(ctx.cwd, VALUE_TYPES_FILE);
+    defineValueType({ name: i.name, ...def, from: file });
+    const bad = (i.examples ?? []).filter((x) => !isWholeValue(x, i.name));
+    if (bad.length)
+      throw new PbError('E_INPUT', `the pattern does not recognise ${bad.map((x) => `"${x}"`).join(', ')}`, {
+        possibleCause:
+          'this may be because an example is not a value of the type, or the pattern or check is too narrow',
+      });
+    const doc = existsSync(file)
+      ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
+      : {};
+    const types = { ...((doc.valueTypes ?? {}) as Record<string, unknown>), [i.name]: def };
+    writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
+    return { name: i.name, file: VALUE_TYPES_FILE };
+  },
+});
+
+export const valueTypesRemove = defineOp({
+  name: 'valuetypes.remove',
+  summary: `Remove one of the project's own value types (from ${VALUE_TYPES_FILE})`,
+  tags: WRITE,
+  params: { name: { type: 'string', required: true, pos: 0, desc: 'the value type' } },
+  async run(i: { name: string }, ctx) {
+    const file = join(ctx.cwd, VALUE_TYPES_FILE);
+    const doc = existsSync(file)
+      ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
+      : {};
+    const types = { ...((doc.valueTypes ?? {}) as Record<string, unknown>) };
+    if (!(i.name in types))
+      throw new PbError('E_NOT_FOUND', `"${i.name}" is not one of the project's own value types`);
+    delete types[i.name];
+    writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
+    const { removeValueType } = await import('../lexicon/index.ts');
+    removeValueType(i.name);
+    return { name: i.name, removed: true };
+  },
+});
+
+export const projectOps: OpDef[] = [
+  projectFiles,
+  projectFile,
+  valueTypesList,
+  valueTypesTry,
+  valueTypesGenerate,
+  valueTypesSave,
+  valueTypesRemove,
+];
