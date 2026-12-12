@@ -150,6 +150,12 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the only 3 checked Checkboxes are checked');
   await fails('ensure the only 6 Checkboxes are checked');
   await fails('ensure the only 2 checked Checkboxes are checked');
+  // A how-many word in front of a list (held 10:54): how many of the items hold.
+  await ok('ensure the "Add" Button contains none of "Save" "Delete"');
+  await fails('ensure the "Add" Button contains none of "Add" "Delete"');
+  await ok('ensure the "Save" Button contains 1 of "Save" "Add"');
+  await fails('ensure the "Save" Button contains 2 of "Save" "Add"');
+  await ok('ensure the "Save" Button contains at least 1 of "Save" "Add" "Delete"');
   // Where a word acts: a count says how many to take (the first ones, in page order).
   await ok('click 1 Button');
   assert.equal(await logOf(page), 'Add;');

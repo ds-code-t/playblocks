@@ -42,12 +42,8 @@ const HELD: [Reader, string, string?][] = [
   ['loop', 'for 3 Buttons'],
   ['loop', 'for the only 3 Rows'],
   // the word in front of a group (10:54)
-  ['check', 'the Paragraph contains none of "error" "failed"', 'groups: none of, 2 of, at least 2 of'],
-  [
-    'check',
-    'the Paragraph contains at least 2 of "terms" "privacy" "cookies"',
-    'groups: none of, 2 of, at least 2 of',
-  ],
+  ['check', 'the Paragraph contains none of "error" "failed"'],
+  ['check', 'the Paragraph contains at least 2 of "terms" "privacy" "cookies"'],
   // is (10:06, 10:49)
   ['check', 'the Status is "Open"'],
   ['check', 'the Active Element is a Textbox'],

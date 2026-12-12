@@ -443,6 +443,33 @@ describe('quantifiers: the worked table', () => {
     assert.equal((await find(all, 'Row with the only 1 Cell')).length, 1);
     assert.equal((await find(all, 'Row with some checked Cells')).length, 1);
   });
+  test('one table: a how-many word in front of a list (none of, 2 of, at least 2 of)', async () => {
+    const page = tree({ type: 'Page', kids: [{ type: 'Paragraph', text: 'terms and privacy apply' }] });
+    const holds = async (src: string) => (await check(page, src)).pass;
+    assert.equal(await holds('the Paragraph contains none of "error" "failed"'), true);
+    assert.equal(await holds('the Paragraph contains none of "error" "terms"'), false);
+    assert.equal(await holds('the Paragraph contains 2 of "terms" "privacy" "cookies"'), true);
+    assert.equal(await holds('the Paragraph contains 3 of "terms" "privacy" "cookies"'), false);
+    assert.equal(await holds('the Paragraph contains at least 2 of "terms" "privacy" "cookies"'), true);
+    assert.equal(await holds('the Paragraph contains at most 1 of "terms" "privacy" "cookies"'), false);
+    assert.equal(await holds('the Paragraph contains fewer than 3 of "terms" "privacy" "cookies"'), true);
+    // The joiners are the same table: and is every one, or is at least one.
+    assert.equal(await holds('the Paragraph contains "terms" and "privacy"'), true);
+    assert.equal(await holds('the Paragraph contains "terms" and "cookies"'), false);
+    assert.equal(await holds('the Paragraph contains "cookies" or "privacy"'), true);
+    for (const src of [
+      'the Paragraph contains none of "error" "failed"',
+      'the Paragraph contains 2 of "terms" "privacy" "cookies"',
+      'the Paragraph contains at least 2 of "terms" "privacy" "cookies"',
+    ])
+      assert.equal(writeCheck(parseCheck(src, P)), src, 'written back as read');
+    assert.equal(
+      (await find(page, 'Paragraph containing none of "error" "failed"')).length,
+      1,
+      'as a filter too',
+    );
+    assert.equal((await find(page, 'Paragraph containing 2 of "terms" "error" "failed"')).length, 0);
+  });
   test('one table: a loop takes what an action takes', () => {
     assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });
     assert.deepEqual(parseLoopHead('for the only 3 Rows as "r"'), {

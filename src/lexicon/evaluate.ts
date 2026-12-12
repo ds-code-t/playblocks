@@ -12,7 +12,7 @@
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
-import { quantityIn } from './quantity.ts';
+import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './query.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { DataNode, isDataType } from './data.ts';
@@ -358,6 +358,17 @@ export class Evaluator<N> {
     return out;
   }
 
+  /**
+   * How many of a list's items must hold (quantity.ts): the joiner `and` is every one, `or` is at
+   * least one, and a how-many word in front (none of, 2 of, at least 2 of) says it outright.
+   */
+  listHolds(list: Operand | Fixed<N>, results: boolean[]): boolean {
+    const l = list.kind === 'list' ? list : undefined;
+    const row = quantityOf(l?.how?.word ?? (l?.by === 'and' ? 'every' : 'some'));
+    const passed = results.filter(Boolean).length;
+    return row ? row.holds(passed, results.length, l?.how?.n ?? 0) : passed > 0;
+  }
+
   /** The number a count names: written, or a template filled in now. */
   countNumber(n: unknown): number {
     if (n === undefined) return 0;
@@ -406,17 +417,16 @@ export class Evaluator<N> {
       const parts = await Promise.all(
         object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
       );
-      return object.by === 'and' ? parts.every(Boolean) : parts.some(Boolean);
+      return this.listHolds(object, parts);
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
       const wants = (await this.set(object as Operand, scope)).map((x) =>
         'value' in x ? x.value : undefined,
       );
       const have = await this.a.text(n);
-      const by = object.kind === 'list' ? object.by : 'or';
       const how = this.compareOpts(object, type);
       const res = wants.map((w) => compareValues(word === 'with' ? 'contain' : word, have, w, how));
-      return by === 'and' ? res.every(Boolean) : res.some(Boolean);
+      return this.listHolds(object, res);
     }
     if (word === 'with' || word === 'contain') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
@@ -491,10 +501,9 @@ export class Evaluator<N> {
         if ('node' in it) r = await this.couple(it.node, c.word, c.object, c.and, scope, type);
         else {
           const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
-          const by = c.object.kind === 'list' ? c.object.by : 'or';
           const how = this.compareOpts(c.object, type);
           const res = wants.map((w) => compareValues(c.word, it.value, w, how));
-          r = by === 'and' ? res.every(Boolean) : res.some(Boolean);
+          r = this.listHolds(c.object, res);
         }
         break;
     }

@@ -45,7 +45,13 @@ export interface Value {
 
 export interface ValueList {
   kind: 'list';
+  /** The joiner between the items: and (every one) or or (at least one). */
   by: 'and' | 'or';
+  /**
+   * A how-many word in front of the list (held 2026-12-11 10:54): none of, 2 of, at least 2 of. It
+   * says how many of the items must hold, in place of the joiner; the word is a row of quantity.ts.
+   */
+  how?: { word: string; n?: number };
   items: Operand[];
 }
 
@@ -774,10 +780,39 @@ class Parser {
     th.filters.push(f);
   }
 
+  /**
+   * A how-many word in front of a list of values (held 2026-12-11 10:54): `none of "A" "B"`,
+   * `2 of "A" "B" "C"`, `at least 2 of …`. Read only when values follow, so `the count of the Rows`
+   * and `none of the Rows` keep their own readings.
+   */
+  listFront(): { word: string; n?: number } | undefined {
+    if (this.lw() === 'none' && this.lw(1) === 'of' && this.isValueTok(2)) {
+      this.i += 2;
+      return { word: 'no' };
+    }
+    const cw = (COUNT_WORDS as readonly string[]).find(
+      (c) => c !== 'the only' && c.split(' ').every((p, k) => this.lw(k) === p),
+    );
+    const k = cw ? cw.split(' ').length : 0;
+    if (this.peek(k)?.t === 'num' && this.lw(k + 1) === 'of' && this.isValueTok(k + 2)) {
+      const n = Number(this.peek(k)!.v);
+      this.i += k + 2;
+      return { word: cw ?? 'exactly', n };
+    }
+    return undefined;
+  }
+
   /** A coupling word's object: values, or one or more things joined by and / or. */
   object(word: string, depth: number): Operand {
     if (!this.peek()) this.fail(`"${formFor(word, 'filter')}" has nothing after it`);
+    const front = this.listFront();
     const first = this.operand(depth + 1);
+    if (front) {
+      // The word in front says how many of the items; a single item is a list of one.
+      if (first.kind === 'list') return { ...first, how: front };
+      if (first.kind === 'value') return { kind: 'list', by: 'or', how: front, items: [first] };
+      this.fail(`"${front.word === 'no' ? 'none of' : 'of'}" in front of a list takes values ("A" "B" "C")`);
+    }
     if (word === 'between' || first.kind === 'list' || first.kind === 'value') return first;
     const items: Operand[] = [first];
     let by: 'and' | 'or' | undefined;
@@ -1031,6 +1066,9 @@ export function writeOperand(o: Operand): string {
       return valueText(o);
     case 'list': {
       const parts = o.items.map(writeOperand);
+      // A how-many word in front: the items stand bare after it (none of "A" "B", at least 2 of …).
+      if (o.how)
+        return `${o.how.word === 'no' ? 'none of' : `${o.how.word === 'exactly' ? '' : `${o.how.word} `}${o.how.n} of`} ${parts.join(' ')}`;
       if (o.items.every((x) => x.kind === 'value'))
         return parts.length > 1
           ? `${parts.slice(0, -1).join(' ')} ${o.by} ${parts[parts.length - 1]}`
