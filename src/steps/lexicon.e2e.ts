@@ -266,7 +266,10 @@ const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
   <tr><td>Apple</td><td>5</td></tr>
   <tr><td>Bread</td><td>12</td></tr>
 </table>
-<table><tr><td>Pear</td><td>7</td></tr><tr><td>Plum</td><td>9</td></tr></table>`;
+<table><tr><td>Pear</td><td>7</td></tr><tr><td>Plum</td><td>9</td></tr></table>
+<label>Agree <input type="checkbox"></label>
+<section aria-label="Box with a field"><input aria-label="Inner"></section>
+<section aria-label="Empty box"><div></div></section>`;
 
 test('what a comparison word reads on a page (held 2026-12-11 17:35): what the element holds', async (t) => {
   const { browser, page } = await open();
@@ -331,10 +334,16 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('clear the "Notes" Textbox');
   await ok('ensure the "Notes" Textbox has no value');
   await no('ensure the "Notes" Textbox has a value');
-  await ok('ensure 3 Textboxes exist');
+  await ok('ensure 4 Textboxes exist');
   await ok('ensure 2 Textboxes that have a value exist');
   await ok('ensure the Textbox that has no value is visible');
   await ok('ensure the Button has a value');
+  // A ticked control has a value; a container has one when it holds any text or any control.
+  await no('ensure the "Agree" Checkbox has a value');
+  await ok('click the "Agree" Checkbox');
+  await ok('ensure the "Agree" Checkbox has a value');
+  await ok('ensure the "Box with a field" Region has a value');
+  await ok('ensure the "Empty box" Region has no value');
   // On a plain element what it holds is its text, as before.
   await ok('ensure the Button containing "order" is visible');
   await ok('ensure the "Save order" Button equals "Save order"');

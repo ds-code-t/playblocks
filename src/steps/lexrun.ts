@@ -265,22 +265,29 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       }, vtype);
     },
     async hasValue(n) {
-      // A field: something is typed or chosen in it (an empty Textbox has no value; Dan, 23:33).
-      // Anything else: it shows text, or a field inside it has a value.
+      // A control has a value when something is set in it: typed, chosen, ticked (an empty Textbox
+      // has none; Dan, 23:33). A container has one when it holds any text or any control at all
+      // (held 2026-12-12 03:04 to 03:06; empty Cells and Rows do not count).
       return n.h.evaluate((node) => {
         const x = node as Element;
-        const held = (el: Element): string => {
+        const CONTROL =
+          'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
+        const isControl = (el: Element) => el.matches(CONTROL);
+        const set = (el: Element): boolean => {
           const f = el as HTMLInputElement;
           if (el.tagName === 'SELECT')
-            return [...(el as HTMLSelectElement).selectedOptions].map((o) => o.text.trim()).join(', ');
-          if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return f.value ?? '';
-          return (el as HTMLElement).innerText ?? el.textContent ?? '';
+            return [...(el as HTMLSelectElement).selectedOptions].some(
+              (o) => o.text.trim() !== '' || o.value !== '',
+            );
+          if (el.tagName === 'INPUT' && (f.type === 'checkbox' || f.type === 'radio')) return f.checked;
+          if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (f.value ?? '') !== '';
+          const aria = el.getAttribute('aria-checked');
+          if (aria !== null) return aria === 'true' || aria === 'mixed';
+          return ((el as HTMLElement).innerText ?? el.textContent ?? '') !== '';
         };
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(x.tagName)) return held(x) !== '';
-        if (held(x).trim() !== '') return true;
-        return [...x.querySelectorAll('input:not([type=hidden]), textarea, select')].some(
-          (k) => held(k) !== '',
-        );
+        if (isControl(x)) return set(x);
+        if (((x as HTMLElement).innerText ?? x.textContent ?? '').trim() !== '') return true;
+        return !!x.querySelector(CONTROL);
       });
     },
     async same(a, b) {

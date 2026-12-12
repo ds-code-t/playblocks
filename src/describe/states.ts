@@ -108,9 +108,26 @@ export const NEW_STATES: StateDef[] = [
     name: 'filled',
     opposite: 'empty',
     words: ['has a value'],
+    // A control has a value when something is set (typed, chosen, ticked); a container when it holds
+    // any text or any control (held 2026-12-12 03:04 to 03:06; empty Cells and Rows do not count).
+    // Written out in full: it is sent to the page as text.
     dom: (el) => {
-      const v = (el as HTMLInputElement).value;
-      return typeof v === 'string' ? v !== '' : !!el.textContent?.trim();
+      const CONTROL =
+        'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
+      if (el.matches(CONTROL)) {
+        const f = el as HTMLInputElement;
+        if (el.tagName === 'SELECT')
+          return [...(el as HTMLSelectElement).selectedOptions].some(
+            (o) => o.text.trim() !== '' || o.value !== '',
+          );
+        if (el.tagName === 'INPUT' && (f.type === 'checkbox' || f.type === 'radio')) return f.checked;
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (f.value ?? '') !== '';
+        const aria = el.getAttribute('aria-checked');
+        if (aria !== null) return aria === 'true' || aria === 'mixed';
+        return ((el as HTMLElement).innerText ?? el.textContent ?? '') !== '';
+      }
+      if (((el as HTMLElement).innerText ?? el.textContent ?? '').trim() !== '') return true;
+      return !!el.querySelector(CONTROL);
     },
   },
 ];

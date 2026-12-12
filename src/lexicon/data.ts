@@ -170,6 +170,12 @@ export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
       if (isData(n)) return key(n.type) === key(type);
       return inner.isType ? inner.isType(n, type) : false;
     },
+    // has a value (held 2026-12-11 15:08, 2026-12-12 03:06): the page's own rule; a data element's
+    // value is unset, null or empty text when it has none.
+    async hasValue(n) {
+      if (isData(n)) return !(n.value === undefined || n.value === null || n.value === '');
+      return inner.hasValue ? inner.hasValue(n) : (await inner.text(n)) !== '';
+    },
     ...(inner.value ? { value: inner.value.bind(inner) } : {}),
     ...(inner.it ? { it: inner.it.bind(inner) as Adapter<N | DataNode>['it'] } : {}),
   };
