@@ -79,7 +79,7 @@ test('browser on the machine', async ({ page }) => {
 });
 test('app on the machine', async () => {
   await pb('open the "Notepad" App');
-  await pb('enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox has value "hello"');
+  await pb('enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox is "hello"');
   await pb('ensure "{{$APP.machine}}" is "loop-vdi"');
 });
 test('a desktop step with nothing reserved', async () => {

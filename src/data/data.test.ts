@@ -176,11 +176,11 @@ test("a named step's values belong to the test that ran it and end with it", asy
   }
 });
 
-test('a flow input that still holds unfilled templates fills them when read inside the flow', async () => {
+test('a flow input that still holds unfilled templates fills them when read in the flow', async () => {
   const { resolve } = await import('../template/index.ts');
   await withScope('test', 'holes', async () => {
     const greet = flow('Greet', async () => {
-      data.set('who', 'Ada'); // filled inside the flow
+      data.set('who', 'Ada'); // filled in the flow
       return resolve('{{line}}');
     });
     const out = await greet({ line: 'Hi {{who}}' }, undefined, { holes: ['{{who}}'] });

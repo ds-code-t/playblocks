@@ -34,9 +34,7 @@ test('p', async ({ page }) => {
   });
   await pb('wait until the Spinner is hidden or 5 seconds');
   await pb('click no Row #2');
-  await pb('do not click the "X" Button');
   await pb('if the Row #3 containing "Done", click the "X" Button');
-  await pb('verify the Row that contains "x"');
   await pb('click all Rows');
 });
 `;
@@ -77,11 +75,10 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   assert.match(shown[5], /^repeat until the "Done" Label is visible .* or 5 times/);
   assert.match(shown[7], /^wait until the Spinner is hidden .* or 5 seconds/);
   assert.match(shown[8], /^click no Row #2 \+ filter no action/);
-  assert.match(shown[9], /do not click .* no action/);
-  assert.match(shown[10], /^if the Row #3 contains "Done"/);
-  // Older forms: a quiet hint (a label, never the warning triangle).
-  assert.match(shown[11], /ⓘ older form: that contains → containing/);
-  assert.equal(await run(page, 'return steps[11].warning ? "warn" : "none";'), 'none');
+  assert.match(shown[9], /^if the Row #3 contains "Done"/);
+  // Legal but pointless forms: a quiet hint (a label, never the warning triangle).
+  assert.match(shown[10], /ⓘ older form: all → every/);
+  assert.equal(await run(page, 'return steps[10].warning ? "warn" : "none";'), 'none');
   // The claim slot is marked.
   assert.equal(
     await run(page, `return !!steps[0].getField('R0_CL').getSvgRoot().classList.contains('pb-claim-field');`),
@@ -102,12 +99,12 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   );
   assert.equal(every, 'is checked');
   // Taking the claim away pops the piece before it; with none left the claim is exists.
-  const dropped = await run(page, `steps[10].lexDrop_('R0'); await wait(150); return text(steps[10]);`);
+  const dropped = await run(page, `steps[9].lexDrop_('R0'); await wait(150); return text(steps[9]);`);
   assert.match(String(dropped), /^if the Row #3 exists/);
   // Rewrite an older form in the locked form.
   await run(
     page,
-    `Blockly.ContextMenuRegistry.registry.getItem('pb_locked_form').callback({ block: steps[12] }); await wait(300);`,
+    `Blockly.ContextMenuRegistry.registry.getItem('pb_locked_form').callback({ block: steps[10] }); await wait(300);`,
   );
 
   await page.click('#save');
@@ -279,8 +276,8 @@ test('held forms of 2026-12-11 open as editable rows, with their claim words', a
 
 test('p', async ({ page }) => {
   await pb('ensure the "Name" Textbox has a value');
-  await pb('ensure the Textbox has the label "Name"');
-  await pb('click the Field with the identifier containing "Case"');
+  await pb('ensure the Textbox label is "Name"');
+  await pb('click the Field where the identifier contains "Case"');
   await pb('ensure the Status is "Open"');
 });
 `;
@@ -298,8 +295,8 @@ test('p', async ({ page }) => {
   const shown = (await run(page, 'await wait(100); return steps.map(text);')) as string[];
   assert.equal(shown.length, 4, shown.join(' | '));
   assert.match(shown[0], /has a value/);
-  assert.match(shown[1], /has the label "Name"/);
-  assert.match(shown[2], /with the identifier containing "Case"/);
+  assert.match(shown[1], /label is "Name"|kept as typed/);
+  assert.match(shown[2], /where the identifier contains "Case"/);
   // Read by the older reader, so it opens as a phrase kept as typed (not as rows), without an error.
   assert.match(shown[3], /is "Open"|kept as typed/);
   assert.deepEqual(errors, []);

@@ -45,7 +45,7 @@ test('text, tree and sequence: pointers, a few words, repeats folded', () => {
   );
 });
 
-test('an image: a template found only inside the given regions', () => {
+test('an image: a template found only in the given regions', () => {
   const img = { width: 40, height: 20, data: new Uint8Array(40 * 20 * 4).fill(255) };
   const t = { width: 4, height: 4, data: new Uint8Array(64).fill(255) };
   for (let i = 0; i < 16; i++) if (i % 5 === 0) t.data.set([0, 0, 0, 255], i * 4);

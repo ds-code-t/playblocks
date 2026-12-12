@@ -14,7 +14,7 @@ test('the timeline keeps the newest runs, oldest first, when there are more than
   const runs: Run[] = Array.from({ length: 250 }, (_, i) => ({ id: `r${i}`, start_ms: 1000 * (250 - i) }));
   const shown = ctx.pbTimeline!.newestRuns(runs, 200);
   assert.equal(shown.length, 200);
-  assert.equal(shown.at(-1)!.id, 'r0', 'the newest run is shown last');
+  assert.equal(shown.at(-1)!.id, 'r0', 'the newest run is visible last');
   assert.equal(shown[0].id, 'r199', 'the 50 oldest runs are dropped');
   assert.ok(shown.every((r, i) => i === 0 || r.start_ms > shown[i - 1].start_ms));
   assert.equal(runs[0].id, 'r0', 'the input is not reordered');

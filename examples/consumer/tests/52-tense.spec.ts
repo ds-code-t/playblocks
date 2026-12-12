@@ -1,4 +1,4 @@
-// Tense on checks (Dan, 2026-12-04, locked): present (is visible), past (was visible, had value: at
+// Tense on checks (Dan, 2026-12-04, locked): present (is visible), past (was visible, was "x": at
 // some moment since the last block), new (has appeared, has become: not so when it began), each
 // negatable, over "since the last block" or a window of its own.
 import { expect } from '@playwright/test';
@@ -26,10 +26,10 @@ test('has become: a status that changed; one that stayed the same has not', asyn
   await expect(pb('ensure the "Hover me" Button has appeared in the last 1 second')).rejects.toThrow();
 });
 
-test('had value: what a field held at some moment, now included', async () => {
+test('was "x": what a field held at some moment, now included', async () => {
   await pb('enter "Ada" into the "Full name" Textbox');
   await pb('overwrite the "Full name" Textbox with "Bo"');
-  await pb('ensure the "Full name" Textbox had value "Ada" in the last 10 seconds');
-  await pb('ensure the "Full name" Textbox had value "Bo"');
-  await pb('ensure the "Full name" Textbox did not have value "Cy" in the last 10 seconds');
+  await pb('ensure the "Full name" Textbox was "Ada" in the last 10 seconds');
+  await pb('ensure the "Full name" Textbox was "Bo"');
+  await pb('ensure the "Full name" Textbox did not are "Cy" in the last 10 seconds');
 });

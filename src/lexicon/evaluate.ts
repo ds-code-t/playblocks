@@ -89,6 +89,9 @@ interface Fixed<N> {
 const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
 
 function plainValue<N>(v: Value, a: Adapter<N>): unknown {
+  // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with (held
+  // 2026-12-12 02:51; matches is no longer a comparison word).
+  if (v.quote === 'regex') return new RegExp(v.text);
   let x: unknown =
     v.quote === 'number'
       ? Number(v.text)
@@ -270,6 +273,11 @@ export function convert(x: unknown, vtype: string): unknown {
   }
 }
 
+/** How the finder matches an identifier: `is` and `equals` are its exact match (no mode). */
+function identifierHow(word: string | undefined): string | undefined {
+  return word === undefined || word === 'is' || word === 'equal' ? undefined : word;
+}
+
 /** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
 export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
   // A coupling word defined by a type, variant or profile, or for what it holds, comes first (row 8).
@@ -278,11 +286,17 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   // is with a value (held 2026-12-11 10:06): a word of its own that a project can define apart from
   // equals; with no definition of its own it means what equals means.
   if (word === 'is') return compareValues('equal', have, want, o);
-  if (word === 'greater than' || word === 'less than') {
+  if (word === 'greater than' || word === 'less than' || word === 'at least' || word === 'at most') {
     const h = Number(have);
     const w = Number(want);
     if (Number.isNaN(h) || Number.isNaN(w)) return false;
-    return word === 'greater than' ? h > w : h < w;
+    return word === 'greater than'
+      ? h > w
+      : word === 'less than'
+        ? h < w
+        : word === 'at least'
+          ? h >= w
+          : h <= w;
   }
   const h = norm(String(have ?? ''));
   if (want instanceof RegExp || word === 'match') {
@@ -404,11 +418,15 @@ export class Evaluator<N> {
         const inside = await this.set(o.inside, scope);
         if (o.vtype === 'count') return [{ value: inside.length }];
         if (o.vtype === 'matches') {
-          const re = new RegExp(String(plainValue(o.extra!, this.a)), 'g');
+          const pv = plainValue(o.extra!, this.a);
+          const re = new RegExp(pv instanceof RegExp ? pv.source : String(pv), 'g');
           const out: Item<N>[] = [];
           for (const it of inside) {
             const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
-            for (const m of t.matchAll(re)) out.push({ value: m[0] });
+            for (const m of t.matchAll(re)) {
+              out.push({ value: m[0] });
+              if (o.first) break;
+            }
           }
           return out;
         }
@@ -429,7 +447,9 @@ export class Evaluator<N> {
   async read(it: Item<N>, vtype?: string, type?: string): Promise<unknown> {
     if (!('node' in it)) return vtype ? convert(it.value, vtype) : it.value;
     const raw = this.a.read ? await this.a.read(it.node, vtype, type) : await this.a.text(it.node);
-    return vtype && !['content', 'value', 'label', 'name', 'attribute'].includes(vtype)
+    return vtype &&
+      !['content', 'value', 'label', 'name', 'attribute'].includes(vtype) &&
+      !vtype.startsWith('attribute:')
       ? convert(raw, vtype)
       : raw;
   }
@@ -490,19 +510,24 @@ export class Evaluator<N> {
     } else {
       // with the identifier "Name" on a thing with no name in front is that name (held 2026-12-11
       // 23:27): one search, the same one `the "Name" Textbox` makes.
+      // So is `where the identifier contains "Case"` and a pattern in front (locked 2026-12-12): the
+      // finder's own name match in that mode.
       let name = th.name;
+      let how: string | undefined;
       if (!name) {
         const k = filters.findIndex(
-          (f) =>
-            f.kind === 'part' && f.part === 'identifier' && !f.word && !f.not && f.object.kind === 'value',
+          (f) => f.kind === 'part' && f.part === 'identifier' && !f.not && f.object.kind === 'value',
         );
         if (k >= 0) {
-          name = (filters[k] as Extract<Filter, { kind: 'part' }>).object as Value;
+          const f = filters[k] as Extract<Filter, { kind: 'part' }>;
+          name = f.object as Value;
+          how = identifierHow(f.word);
           filters = filters.filter((_, j) => j !== k);
         }
       }
       set = await this.a.find(th.type, {
         ...(name ? { name } : {}),
+        ...(how ? { how } : {}),
         ...(scope !== undefined ? { within: scope } : {}),
       });
     }
@@ -587,7 +612,7 @@ export class Evaluator<N> {
    */
   async partHolds(
     it: Item<N>,
-    f: { part: string; word?: string; object: Value | ValueList },
+    f: { part: string; attr?: string; word?: string; object: Value | ValueList },
     scope?: N,
     type?: string,
   ): Promise<boolean> {
@@ -600,9 +625,10 @@ export class Evaluator<N> {
     if (f.part === 'identifier') {
       for (const name of values) {
         let hit = false;
+        const how = identifierHow(f.word);
         const found = await this.a.find(type, {
           name,
-          ...(f.word ? { how: f.word } : {}),
+          ...(how ? { how } : {}),
           ...(scope !== undefined ? { within: scope } : {}),
         });
         for (const m of found) if (await this.a.same(m, n)) hit = true;
@@ -610,7 +636,7 @@ export class Evaluator<N> {
       }
       return this.listHolds(f.object, res);
     }
-    const have = await this.read({ node: n }, f.part, type);
+    const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
     for (const w of await this.set(f.object, scope))
       res.push(compareValues(f.word ?? 'equal', have, 'value' in w ? w.value : undefined, how));

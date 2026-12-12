@@ -202,6 +202,8 @@ export interface StepAction {
   /** Sides of a value check written as bare numbers (quoted numbers stay text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
+  /** save: what to save, read by the lexicon (a count of a filtered set, a pattern's matches). */
+  lexValue?: string;
   /** save as "x" (or save it as "x"): the full result of the phrase just before. */
   fromIt?: boolean;
   /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
@@ -431,7 +433,7 @@ export interface Plan {
  * default and is not written), verify records a soft failure and goes on, try ignores the failure.
  * They are the step's "if it fails" (stop, soft, ignore; locked 2026-12-02) written as one word.
  * Read here: verify or try in front of an action or of its actor, and try in front of a claim.
- * `ensure <claim>` and `verify <claim>` are the checks they always were, and `try to …` keeps its form.
+ * `ensure <claim>` and `verify <claim>` are the checks they always were, and `try …` keeps its form.
  */
 export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft' | 'ignore' } | undefined {
   const m = /^\s*(verify|try)\s+(?!to\s)([\s\S]+)$/i.exec(sentence);
@@ -444,6 +446,19 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
     w === 'I';
   if (action) return { rest: m[2], ifItFails: mode === 'verify' ? 'soft' : 'ignore' };
   return mode === 'try' ? { rest: `ensure ${m[2]}`, ifItFails: 'ignore' } : undefined;
+}
+
+/**
+ * `the Rows count in the "Orders" Table` (locked 2026-12-12 01:45): count goes right after the type,
+ * before the places it is looked in.
+ */
+function countOf(t: Target | undefined, T: (t: Target | undefined) => string): string {
+  const d = t as Description | undefined;
+  if (!d || !('context' in d)) return `the ${T(t).replace(/^the /, '')} count`;
+  const whole = T({ ...d, plural: true } as Target);
+  const base = T({ ...d, plural: true, context: [] } as Target);
+  const art = /^(the|every|any|no|all)\s/i.test(base) ? '' : 'the ';
+  return `${art}${base} count${whole.slice(base.length)}`;
 }
 
 /**
@@ -489,7 +504,7 @@ export interface VerbSig {
 export const VERBS: VerbSig[] = [
   {
     verb: 'navigate',
-    words: ['navigate to', 'go to', 'open', 'visit'],
+    words: ['navigate to'],
     slots: [{ slot: 'url', name: 'value' }],
     drivers: ['browser'],
     example: 'navigate to "https://example.com"',
@@ -582,14 +597,14 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'hover',
-    words: ['hover over', 'hover', 'move to'],
+    words: ['hover over'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'hover over the "Menu" Button',
   },
   {
     verb: 'enter',
-    words: ['enter', 'type'],
+    words: ['enter'],
     slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'enter "text" into the "Name" Textbox',
@@ -602,11 +617,12 @@ export const VERBS: VerbSig[] = [
     example: 'paste "a long text" into the "Notes" Textbox',
   },
   {
+    // enter with no target (held 2026-12-12 02:43): the context's target, else the Active Element.
     verb: 'type',
-    words: ['type'],
+    words: ['enter'],
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
-    example: 'type "hello"',
+    example: 'enter "hello"',
   },
   {
     verb: 'overwrite',
@@ -624,24 +640,10 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'select',
-    words: ['select', 'choose'],
+    words: ['select'],
     slots: [{ slot: 'option', name: 'value' }, { joiner: 'from' }, { slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'select "Large" from the "Size" Dropdown',
-  },
-  {
-    verb: 'check',
-    words: ['check'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'check the "Agree" Checkbox',
-  },
-  {
-    verb: 'uncheck',
-    words: ['uncheck'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'uncheck the "Agree" Checkbox',
   },
   {
     verb: 'press',
@@ -678,7 +680,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'attach',
-    words: ['attach', 'upload'],
+    words: ['attach'],
     slots: [{ slot: 'file', name: 'value' }, { joiner: 'to' }, { slot: 'element', name: 'target' }],
     drivers: ['browser'],
     example: 'attach "file.pdf" to the "Upload" Button',
@@ -748,7 +750,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'context',
-    words: ['in', 'inside', 'within', 'not in', 'under', 'below', 'above', 'near'],
+    words: ['in', 'not in', 'below', 'above', 'near'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'in the "Orders" Table, click the 2nd "View" Link',
@@ -794,12 +796,11 @@ export const CHECK_STATES = [
   'required',
   'selected',
   'editable',
+  // read-only stays; readonly is dropped (review A23, held 2026-12-12 03:15).
   'read-only',
-  'readonly',
   'empty',
   'on',
   'off',
-  'shown',
   'in error',
   'not required',
   ...NEW_STATE_NAMES,
@@ -807,15 +808,16 @@ export const CHECK_STATES = [
 
 /** Operators by their words (canonical first). */
 export const OPS: { op: CheckOp; words: string[] }[] = [
-  { op: 'equals', words: ['equals', 'is equal to'] },
-  { op: 'gte', words: ['is at least', 'is greater than or equal to'] },
-  { op: 'lte', words: ['is at most', 'is less than or equal to'] },
-  { op: 'gt', words: ['is greater than', 'is more than'] },
-  { op: 'lt', words: ['is less than', 'is fewer than'] },
+  // One spelling each (held 2026-12-12: second spellings dropped with no hint; a pattern is compared
+  // by is, contains, starts with, ends with, so matches is not a comparison word).
+  { op: 'equals', words: ['equals'] },
+  { op: 'gte', words: ['is at least'] },
+  { op: 'lte', words: ['is at most'] },
+  { op: 'gt', words: ['is greater than'] },
+  { op: 'lt', words: ['is less than'] },
   { op: 'contains', words: ['contains'] },
   { op: 'starts', words: ['starts with'] },
   { op: 'ends', words: ['ends with'] },
-  { op: 'matches', words: ['matches'] },
   { op: 'is', words: ['is'] },
 ];
 
@@ -1000,7 +1002,7 @@ export function registerSentence(name: string, pattern: RegExp, opts: { override
  * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
  */
 const CONTEXT_START =
-  /^\s*(?:not\s+)?(?:in|inside|within|under|over|above|below|near|next\s+to|after|before|left\s+of|right\s+of)\s/i;
+  /^\s*(?:not\s+)?(?:in|over|above|below|near|next\s+to|after|before|left\s+of|right\s+of)\s/i;
 
 export function splitWithJoins(sentence: string): { phrases: string[]; joins: string[] } {
   const phrases: string[] = [];
@@ -1013,7 +1015,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     if (!w) return false;
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
     if (/^for$/i.test(w)) return LOOP_START.test(rest);
-    return /^(ensure|verify|save|if|else|otherwise|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
+    return /^(ensure|verify|save|if|else|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
   // A phrase with no verb of its own after a comma carries the verb before it (Dan, 2026-12-03,
   // locked): "ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled".
@@ -1131,9 +1133,9 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       phrases.splice(k, 2, `${phrases[k]}${joins[k]}${phrases[k + 1]}`);
       joins.splice(k, 1);
     }
-  // "else click ..." (or "otherwise click ..."): the else marker and its first phrase are two parts.
+  // "else click ...": the else marker and its first phrase are two parts.
   for (let k = 0; k < phrases.length; k++) {
-    const e = /^(else|otherwise)\s+(?!if\b)(\S[\s\S]*)$/i.exec(phrases[k]);
+    const e = /^(else)\s+(?!if\b)(\S[\s\S]*)$/i.exec(phrases[k]);
     if (e && startsPhrase(e[2])) {
       phrases.splice(k, 1, e[1], e[2]);
       joins.splice(k, 0, ' ');
@@ -1604,18 +1606,17 @@ function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
     s = `${t[1]} is ${t[2] ? 'not ' : ''}visible`;
   } else if ((t = new RegExp(`^(.+?)\\s+(?:has|have)\\s+(not\\s+)?become\\s+(${QNC})$`, 'i').exec(s))) {
     tense = 'new';
-    s = `${t[1]} ${t[2] ? 'does not have' : 'has'} text ${t[3]}`;
+    s = `${t[1]} is ${t[2] ? 'not ' : ''}${t[3]}`;
   } else if (
     (t = new RegExp(`^(.+?)\\s+(?:was|were)\\s+(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))
   ) {
     tense = 'past';
     s = `${t[1]} is ${t[2] ? 'not ' : ''}${t[3]}`;
-  } else if ((t = new RegExp(`^(.+?)\\s+had\\s+(text|value)\\s+(${QNC})$`, 'i').exec(s))) {
+  } else if ((t = new RegExp(`^(.+?)\\s+(?:was|were)\\s+(not\\s+)?(${QNC})$`, 'i').exec(s))) {
+    // was "x" (2026-12-12: has text and has value are dropped, so their past forms go too).
     tense = 'past';
-    s = `${t[1]} has ${t[2].toLowerCase()} ${t[3]}`;
-  } else if (
-    (t = new RegExp(`^(.+?)\\s+did\\s+not\\s+(have\\s+text|have\\s+value|contain)\\s+(${QNC})$`, 'i').exec(s))
-  ) {
+    s = `${t[1]} is ${t[2] ? 'not ' : ''}${t[3]}`;
+  } else if ((t = new RegExp(`^(.+?)\\s+did\\s+not\\s+(contain)\\s+(${QNC})$`, 'i').exec(s))) {
     tense = 'past';
     s = `${t[1]} does not ${t[2].toLowerCase().replace(/\s+/g, ' ')} ${t[3]}`;
   } else if ((t = new RegExp(`^(.+?)\\s+contained\\s+(${QNC})$`, 'i').exec(s))) {
@@ -1626,7 +1627,7 @@ function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
   if (tense && !a.target)
     throw new PbError('E_INPUT', `"${src}": a past or new check is about an element on the page`, {
       possibleCause:
-        'this may be because past and new checks read what an element did (the "Saved" Text was visible, the "Name" Textbox had value "Ada", the "Saved" Text has appeared)',
+        'this may be because past and new checks read what an element did (the "Saved" Text was visible, the "Name" Textbox was "Ada", the "Saved" Text has appeared)',
     });
   if (within !== undefined && !tense)
     throw new PbError('E_INPUT', `"${src}": a time window goes with a past or new check`, {
@@ -1644,13 +1645,12 @@ function tensed(text: string, a: StepAction): string {
     out = out
       .replace(/ is not visible$/, ' has not appeared')
       .replace(/ is visible$/, ' has appeared')
-      .replace(/ does not have text (\S.*)$/, ' has not become $1')
-      .replace(/ has text (\S.*)$/, ' has become $1');
+      .replace(/ is not (["'{].*)$/, ' has not become $1')
+      .replace(/ is (["'{].*)$/, ' has become $1');
   } else {
     out = out
-      .replace(/ is (not )?(\S+)$/, ' was $1$2')
-      .replace(/ has (text|value) (\S.*)$/, ' had $1 $2')
-      .replace(/ does not (have text|have value|contain) (\S.*)$/, ' did not $1 $2')
+      .replace(/ is (not )?(\S.*)$/, ' was $1$2')
+      .replace(/ does not (contain) (\S.*)$/, ' did not $1 $2')
       .replace(/ contains (\S.*)$/, ' contained $1');
   }
   if (a.within !== undefined) {
@@ -1679,22 +1679,7 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
   ) {
     return { ...base, expect: m[1].toLowerCase(), ...opOf(m[3], !!m[2]), value: qv(m, 4) };
   }
-  // the number of <el> is [op] N
-  if (
-    (m = new RegExp(
-      `^the\\s+number\\s+of\\s+(.+?)\\s+(${alt(OPS.filter((o) => ['is', 'equals', 'gt', 'gte', 'lt', 'lte'].includes(o.op)).flatMap((o) => o.words))})\\s+(\\d+|${QV})$`,
-      'i',
-    ).exec(s))
-  ) {
-    const op = opOf(m[2], false).op;
-    return {
-      ...base,
-      expect: 'count',
-      target: target(m[1]),
-      op: op === 'equals' ? 'is' : op,
-      value: m[3].startsWith('"') ? qv(m, 4) : m[3],
-    };
-  }
+  // the Rows count is N: the lexicon's (locked 2026-12-12 01:45; `the number of` is dropped).
   // there is no <el> / no <el> is visible
   if ((m = /^there\s+(?:is|are)\s+no\s+(.+)$/i.exec(s)))
     return { ...base, expect: 'none', target: target(`the ${m[1]}`) };
@@ -1761,7 +1746,7 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
     };
   }
   // <el> exists / does not exist
-  if ((m = /^(.+?)\s+(exists|does\s+not\s+exist|is\s+present|is\s+not\s+present)$/i.exec(s)))
+  if ((m = /^(.+?)\s+(exists|does\s+not\s+exist)$/i.exec(s)))
     return { ...base, expect: 'exists', target: target(m[1]), ...(/not/i.test(m[2]) ? { not: true } : {}) };
   // <el> is [not] <state>
   if ((m = new RegExp(`^(.+?)\\s+(?:(?:is|are)\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
@@ -1819,10 +1804,11 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
       ...(/^no/i.test(m[2] ?? '') ? { not: true } : {}),
     };
   }
-  // <el> [does not] contain(s) / has text / has value / starts with / ends with / matches "x"
+  // <el> [does not] contain(s) / starts with / ends with "x" (has text, has value and matches are
+  // dropped, 2026-12-12: `is "x"` says what it shows; a pattern is compared by is/contains).
   if (
     (m = new RegExp(
-      `^(.+?)\\s+(does\\s+not\\s+|doesn't\\s+)?(contains?|has\\s+text|have\\s+text|has\\s+value|have\\s+value|starts?\\s+with|ends?\\s+with|match(?:es)?)\\s+${QV}$`,
+      `^(.+?)\\s+(does\\s+not\\s+|doesn't\\s+)?(contains?|starts?\\s+with|ends?\\s+with)\\s+${QV}$`,
       'i',
     ).exec(s))
   ) {
@@ -1845,7 +1831,7 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
     };
   }
   // <el> is [not] "x" (batch 10, G137): what the element shows is exactly that: a field's value, a
-  // dropdown's chosen option, otherwise its text (`the Selection in the "Country" Dropdown is "France"`).
+  // dropdown's chosen option, else its text (`the Selection in the "Country" Dropdown is "France"`).
   if ((m = new RegExp(`^(.+?)\\s+(is|isnot|are)\\s+${QV}$`, 'i').exec(s))) {
     let t: Target | undefined;
     try {
@@ -1864,7 +1850,7 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
   }
   throw new PbError('E_INPUT', `cannot read the check "${s}"`, {
     possibleCause:
-      'this may be because it matches none of the check forms (the "Save" Button is visible, the "Total" Text has text "$5", the title contains "Shop", "{{n}}" is greater than 3)',
+      'this may be because it matches none of the check forms (the "Save" Button is visible, the "Total" Text is "$5", the title contains "Shop", "{{n}}" is greater than 3)',
   });
 }
 
@@ -2127,7 +2113,7 @@ function parseAction(raw: string): StepAction {
   if ((m = /^open\s+the\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')\s+app$/i.exec(s)))
     return { verb: 'open', kind: 'app', value: unq(m[1] ?? m[2]) };
   // A named place: the kind word picks the folder (apps/, pages/); the action decides what is read.
-  if ((m = new RegExp(`^(?:navigate\\s+to|go\\s+to|visit)\\s+the\\s+${QV}\\s+(app|page)$`, 'i').exec(s)))
+  if ((m = new RegExp(`^navigate\\s+to\\s+the\\s+${QV}\\s+(app|page)$`, 'i').exec(s)))
     return { verb: 'navigate', value: qv(m, 1), place: m[4].toLowerCase() as 'app' | 'page' };
   if ((m = new RegExp(`^log\\s+in(?:to|\\s+to)\\s+(?:the\\s+${QV}\\s+app|${QV})$`, 'i').exec(s)))
     return m[1] !== undefined || m[2] !== undefined || m[3] !== undefined
@@ -2186,19 +2172,20 @@ function parseAction(raw: string): StepAction {
           : m[4].toLowerCase()
         : 'info') as StepAction['level'],
     };
-  if ((m = new RegExp(`^(?:navigate\\s+to|go\\s+to|open|visit)\\s+${QV}$`, 'i').exec(s)))
+  if ((m = new RegExp(`^navigate\\s+to\\s+${QV}$`, 'i').exec(s)))
     return { verb: 'navigate', value: qv(m, 1) };
   if ((m = /^(double[ -]click|right[ -]click|click)(?:\s+on)?\s+(.+)$/i.exec(s))) {
     const v = /^double/i.test(m[1]) ? 'dblclick' : /^right/i.test(m[1]) ? 'rightclick' : 'click';
     return { verb: v, target: target(m[2]) };
   }
-  if ((m = /^(?:hover(?:\s+over)?|move\s+to)\s+(.+)$/i.exec(s)))
-    return { verb: 'hover', target: target(m[1]) };
-  if ((m = new RegExp(`^(?:enter|type)\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
+  if ((m = /^hover\s+over\s+(.+)$/i.exec(s))) return { verb: 'hover', target: target(m[1]) };
+  if ((m = new RegExp(`^enter\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'enter', value: qv(m, 1), target: target(m[4]) };
+  // enter with no target (held 2026-12-12 02:43; `type` is dropped as a verb): the context's
+  // target when there is one, else whatever has focus (the Active Element). Run as keys typed.
+  if ((m = new RegExp(`^enter\\s+${QV}$`, 'i').exec(s))) return { verb: 'type', value: qv(m, 1) };
   if ((m = new RegExp(`^paste\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'paste', value: qv(m, 1), target: target(m[4]) };
-  if ((m = new RegExp(`^type\\s+${QV}$`, 'i').exec(s))) return { verb: 'type', value: qv(m, 1) };
   if (
     (m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${QV}$`, 'i').exec(s)) &&
     !new RegExp(`^${QV}$`).test(m[1].trim())
@@ -2207,7 +2194,7 @@ function parseAction(raw: string): StepAction {
   if ((m = /^clear\s+(.+)$/i.exec(s))) return { verb: 'clear', target: target(m[1]) };
   if (
     (m = new RegExp(
-      `^(?:select|choose)\\s+((?:${QV})(?:\\s*,\\s*(?:and\\s+)?${QV}|\\s+and\\s+${QV})*)\\s+(?:from|in)\\s+(.+)$`,
+      `^select\\s+((?:${QV})(?:\\s*,\\s*(?:and\\s+)?${QV}|\\s+and\\s+${QV})*)\\s+(?:from|in)\\s+(.+)$`,
       'i',
     ).exec(s))
   ) {
@@ -2219,8 +2206,7 @@ function parseAction(raw: string): StepAction {
       ? { verb: 'select', values: opts, target: tgt }
       : { verb: 'select', value: opts[0], target: tgt };
   }
-  if ((m = /^(check|uncheck)\s+(.+)$/i.exec(s)))
-    return { verb: m[1].toLowerCase() as 'check', target: target(m[2]) };
+  // check and uncheck are not verbs (held 2026-12-12 02:27): a box is clicked; "check" is a query word.
   // The key block: keys for each system, in one phrase.
   if (
     (m = new RegExp(
@@ -2305,14 +2291,9 @@ function parseAction(raw: string): StepAction {
       trackKind: qv(m, 5),
       ...(m[8] ? { trackRole: m[8].toLowerCase() as 'created' } : {}),
     };
-  if (
-    (m = new RegExp(
-      `^(?:attach|upload)\\s+a\\s+new\\s+file\\s+${QV}\\s+with\\s+${QV}\\s+to\\s+(.+)$`,
-      'i',
-    ).exec(s))
-  )
+  if ((m = new RegExp(`^attach\\s+a\\s+new\\s+file\\s+${QV}\\s+with\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'attach', newFile: true, value: qv(m, 1), input: qv(m, 4), target: target(m[7]) };
-  if ((m = new RegExp(`^(?:attach|upload)\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
+  if ((m = new RegExp(`^attach\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'attach', value: qv(m, 1), target: target(m[4]) };
   if (
     (m = new RegExp(
@@ -2327,7 +2308,8 @@ function parseAction(raw: string): StepAction {
     };
   if (
     (m = new RegExp(
-      `^wait\\s+for\\s+(.+?)(\\s+to\\s+(?:disappear|be\\s+hidden|go\\s+away))?\\s+or\\s+${DUR}$`,
+      // `to disappear` is dropped (held 2026-12-12 03:18): wait until it is not displayed.
+      `^wait\\s+for\\s+(.+?)()\\s+or\\s+${DUR}$`,
       'i',
     ).exec(s))
   )
@@ -2340,12 +2322,7 @@ function parseAction(raw: string): StepAction {
     };
   if ((m = new RegExp(`^wait(?:\\s+for)?\\s+${DUR}$`, 'i').exec(s)))
     return { verb: 'wait', ms: durationMs(m[1], m[2]) };
-  if (
-    (m = new RegExp(
-      `^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?for\\s+(.+?)(\\s+to\\s+(?:disappear|be\\s+hidden|go\\s+away))?$`,
-      'i',
-    ).exec(s))
-  )
+  if ((m = new RegExp(`^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?for\\s+(.+?)()$`, 'i').exec(s)))
     return {
       verb: 'wait',
       target: target(m[3]),
@@ -2390,7 +2367,7 @@ function parseAction(raw: string): StepAction {
       ...(/^\S+\s+the\s+next\s/i.test(s) ? {} : { now: true }),
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
-  if ((m = /^(not\s+)?(in|inside|within|under|below|above|near)\s+(.+)$/i.exec(s))) {
+  if ((m = /^(not\s+)?(in|below|above|near)\s+(.+)$/i.exec(s))) {
     const w = m[2].toLowerCase();
     const relation = w === 'below' ? 'under' : ['under', 'above', 'near'].includes(w) ? w : undefined;
     return {
@@ -2401,9 +2378,7 @@ function parseAction(raw: string): StepAction {
     };
   }
   // Context phrases in a list (Dan, 2026-12-03, locked): (in the "A" Section, and not in the "B" Section).
-  const ctxList = /^\(\s*(?:not\s+)?(?:in|inside|within|under|below|above|near)\s/i.test(s)
-    ? parenList(s)
-    : undefined;
+  const ctxList = /^\(\s*(?:not\s+)?(?:in|below|above|near)\s/i.test(s) ? parenList(s) : undefined;
   if (ctxList) {
     const items = ctxList.items.map((x) => parseAction(x));
     if (items.some((x) => x.verb !== 'context'))
@@ -2540,16 +2515,28 @@ function parseAction(raw: string): StepAction {
         : (g.to.toLowerCase() as 'test')
       : undefined;
     const q = new RegExp(`^${QV}$`).exec(what);
-    const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
+    // the Rows count (locked 2026-12-12 01:45; `the number of` and `count of` are dropped).
+    const cntM = /^(the\s+(?:[\w-]+\s+)*?[A-Z][\w-]*)\s+count\b(.*)$/.exec(what);
+    const cnt =
+      cntM && !LOCKED_ONLY.some((re) => re.test(outsideQuotes(what)))
+        ? [cntM[0], `${cntM[1]}${cntM[2]}`]
+        : null;
+    // A value only the lexicon reads: a count of a filtered set, a pattern's matches.
+    const lexOnly =
+      !q &&
+      !/^it$/i.test(what) &&
+      (/^\(/.test(what) || (!!cntM && !cnt) || /\bmatch(?:es)?\s+in\b/.test(what));
     return {
       verb: 'save',
       ...(/^it$/i.test(what)
         ? { fromIt: true }
         : q
           ? { value: qv(q, 1) }
-          : cnt
-            ? { target: target(cnt[1]), expect: 'count' }
-            : { target: target(what) }),
+          : lexOnly
+            ? { lexValue: what }
+            : cnt
+              ? { target: target(cnt[1]), expect: 'count' }
+              : { target: target(what) }),
       saveAs: qv(m, 3),
       ...(Object.keys(saveHow).length ? { saveHow } : {}),
       ...(to ? { saveTo: to } : {}),
@@ -2568,16 +2555,28 @@ function parseAction(raw: string): StepAction {
         : (m[5].toLowerCase() as 'test')
       : undefined;
     const q = new RegExp(`^${QV}$`).exec(what);
-    const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
+    // the Rows count (locked 2026-12-12 01:45; `the number of` and `count of` are dropped).
+    const cntM = /^(the\s+(?:[\w-]+\s+)*?[A-Z][\w-]*)\s+count\b(.*)$/.exec(what);
+    const cnt =
+      cntM && !LOCKED_ONLY.some((re) => re.test(outsideQuotes(what)))
+        ? [cntM[0], `${cntM[1]}${cntM[2]}`]
+        : null;
+    // A value only the lexicon reads: a count of a filtered set, a pattern's matches.
+    const lexOnly =
+      !q &&
+      !/^it$/i.test(what) &&
+      (/^\(/.test(what) || (!!cntM && !cnt) || /\bmatch(?:es)?\s+in\b/.test(what));
     return {
       verb: 'save',
       ...(/^it$/i.test(what)
         ? { fromIt: true }
         : q
           ? { value: qv(q, 1) }
-          : cnt
-            ? { target: target(cnt[1]), expect: 'count' }
-            : { target: target(what) }),
+          : lexOnly
+            ? { lexValue: what }
+            : cnt
+              ? { target: target(cnt[1]), expect: 'count' }
+              : { target: target(what) }),
       saveAs: qv(m, 2),
       ...(to ? { saveTo: to } : {}),
     };
@@ -2645,9 +2644,12 @@ const LOCKED_ONLY = [
   /\b(?:more\s+than|fewer\s+than|at\s+least|at\s+most)\s+\d+\s+[a-z]*\s*[A-Z]/,
   /\b(?:with|has|have|containing)\s+\d+\s+[a-z]*\s*[A-Z]/,
   /\bequaling\b/i,
-  // A part named (held 2026-12-11 23:14 to 23:27): the lexicon reads it with any comparison word.
-  /\b(?:with|has|have)\s+the\s+(?:label|identifier)\b/i,
-  /\b(?:count|matches)\s+of\b/,
+  // A part compared (locked 2026-12-12 01:45): the lexicon reads it with any comparison word.
+  /\bwhere\s+the\s+(?:label|identifier|text|value|content|attribute)\b/i,
+  // A pattern in front of a type (locked 2026-12-12 01:45): the lexicon's.
+  // A pattern anywhere (held 2026-12-12 02:51): compared by is/contains/starts with/ends with.
+  /(?:^|[\s(])\/(?:\\.|[^/\\\s])(?:\\.|[^/\\])*\/(?=[\s),]|$)/,
+  /\bmatch(?:es)?\s+in\b/,
   /[A-Za-z]\s+count\b/,
   /\bin\s+(?:every|any)\s+[A-Z]/,
   /\b(?:every|any|no)\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)*\s+(?:is|are)\s+(?:empty|blank)\b/,
@@ -2657,7 +2659,7 @@ const outsideQuotes = (s: string) => s.replace(/"(?:\\.|[^"\\])*"|\u0002\d+\u000
 
 /** Element actions the lexicon's evaluator can feed (their object is a query). */
 const LEX_ACTIONS =
-  /^(click|double-click|dblclick|right-click|rightclick|hover(?:\s+over)?|check|uncheck|clear|focus|scroll\s+to|enter|type|overwrite|paste|select|drag)\b/i;
+  /^(click|double-click|dblclick|right-click|rightclick|hover\s+over|clear|focus|scroll\s+to|enter|overwrite|paste|select|drag)\b/i;
 
 /**
  * A phrase in the locked grammar, read by the lexicon (G166 to G177), or undefined.
@@ -2771,6 +2773,30 @@ function lexPhraseSealed(rest: string): StepAction | undefined {
       };
     } catch {}
   }
+  // The object in the middle (`overwrite the Textbox where the label is "Notes" with "done"`): the
+  // verb part before it and the rest after it read with "it" in its place.
+  for (const k of cuts) {
+    const head = s.slice(0, k);
+    for (const j of cuts.filter((x) => x > k).reverse()) {
+      const mid = s.slice(k, j).trim();
+      const after = s.slice(j).trim();
+      if (/^\u0002|^"/.test(mid) && !/[A-Z]/.test(outsideQuotes(mid))) continue;
+      let base: StepAction;
+      try {
+        base = parseAction(`${head} it ${after}`);
+      } catch {
+        continue;
+      }
+      try {
+        const q = lexParseQuery(mid, { types: lexTypes, filterOnly: true });
+        return {
+          ...base,
+          target: { it: true },
+          lex: { text: mid, query: q.query, ...(q.hints.length ? { hints: q.hints } : {}) },
+        };
+      } catch {}
+    }
+  }
   return undefined;
 }
 
@@ -2799,8 +2825,7 @@ function parseActionLex(rest: string): StepAction {
       saveType: type.toLowerCase() as 'mask' | 'raw' | 'key',
     };
   }
-  const not = /^(?:do\s+not|don't)\s+([\s\S]+)$/i.exec(rest.trim());
-  if (not) return { ...parseActionLex(not[1]), noAction: 'not' };
+  // `do not <action>` is dropped (locked 2026-12-12 01:45): a step that does nothing is not written.
   let old: StepAction | undefined;
   let err: unknown;
   const locked = LOCKED_ONLY.some((re) => re.test(outsideQuotes(rest)));
@@ -2820,7 +2845,7 @@ function parseActionLex(rest: string): StepAction {
       !('it' in wt) &&
       wt.category &&
       !old.gone &&
-      !/\bto\s+(?:appear|disappear)\b/i.test(rest)
+      !/\bto\s+appear\b/i.test(rest)
     ) {
       const own = categoryWord(wt.category)?.own;
       if (own && getCategory(own)?.waitFor === 'gone') old = { ...old, gone: true };
@@ -3085,7 +3110,7 @@ function checkTextPlain(a: StepAction): string {
       return `the ${a.expect === 'url' ? 'URL' : 'title'} ${n} ${V(a.value)}`;
     }
     case 'count':
-      return `the number of ${T(a.target).replace(/^the /, '')} ${a.op && a.op !== 'is' ? OPW(a.op) : 'is'} ${a.value}`;
+      return `${countOf(a.target, T)} ${a.op && a.op !== 'is' ? OPW(a.op) : 'is'} ${a.value}`;
     case 'none':
       return `there is no ${T(a.target).replace(/^the /, '')}`;
     case 'dialog':
@@ -3185,7 +3210,6 @@ export function writeAction(a: StepAction): string {
     return `${grouped} as ${JSON.stringify(a.nameAs.name)}`;
   }
   if (a.saveType) return `${writeAction({ ...a, saveType: undefined })} as ${a.saveType}`;
-  if (a.noAction === 'not') return `do not ${writeAction({ ...a, noAction: undefined })}`;
   if (a.repeatTimes !== undefined) {
     const n = a.repeatTimes;
     return `${writeAction({ ...a, repeatTimes: undefined })} ${/^\d+$/.test(n) ? n : V(n)} times`;
@@ -3344,7 +3368,7 @@ export function writeAction(a: StepAction): string {
       case 'paste':
         return `paste ${V(a.value)} into ${T(a.target)}`;
       case 'type':
-        return `type ${V(a.value)}`;
+        return `enter ${V(a.value)}`;
       case 'overwrite':
         return `overwrite ${T(a.target)} with ${V(a.value)}`;
       case 'clear':
@@ -3372,8 +3396,10 @@ export function writeAction(a: StepAction): string {
           }`;
         if (a.loading) return `wait for loading to finish${a.orTime ? ` or ${secs(a.timeout!)}` : ''}`;
         if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
-        if (a.orTime) return `wait for ${T(a.target)}${a.gone ? ' to disappear' : ''} or ${secs(a.timeout!)}`;
-        return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}${a.gone ? ' to disappear' : ''}`;
+        // gone comes from the type (a Loading is waited for until it is gone); `to disappear` is
+        // dropped (2026-12-12), so nothing is written for it.
+        if (a.orTime) return `wait for ${T(a.target)} or ${secs(a.timeout!)}`;
+        return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}`;
       case 'switch':
         if (a.kind === 'app')
           return a.app?.desktop ? 'switch to the desktop' : `switch to the ${V(a.value)} App`;
@@ -3433,11 +3459,13 @@ export function writeAction(a: StepAction): string {
       case 'save': {
         const what = a.fromIt
           ? ''
-          : a.expect === 'count'
-            ? `the number of ${T(a.target).replace(/^the /, '')}`
-            : a.target
-              ? T(a.target)
-              : V(a.value);
+          : a.lexValue !== undefined
+            ? a.lexValue
+            : a.expect === 'count'
+              ? countOf(a.target, T)
+              : a.target
+                ? T(a.target)
+                : V(a.value);
         const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
         const h = a.saveHow;
         if (h?.mode === 'insert') return `insert ${V(a.value)} into ${V(a.saveAs)}${to}`;
@@ -3707,7 +3735,7 @@ const startsWithVerb = (raw: string) => {
     (VERB_WORDS.has(w.toLowerCase()) ||
       w === 'I' ||
       w === ACTOR_KEYWORD ||
-      /^(if|else|otherwise|repeat)$/i.test(w) ||
+      /^(if|else|repeat)$/i.test(w) ||
       (/^for$/i.test(w) && LOOP_START.test(raw)))
   );
 };
@@ -3781,9 +3809,8 @@ function parseSealed(full: string): Plan {
   parts.forEach((raw, i) => {
     let a: StepAction;
     let m: RegExpExecArray | null;
-    if ((m = /^(?:else|otherwise)\s+if\s+([\s\S]+)$/i.exec(raw)))
-      a = { verb: 'elseif', ...parseCondition(m[1]) };
-    else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
+    if ((m = /^else\s+if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'elseif', ...parseCondition(m[1]) };
+    else if (/^else$/i.test(raw)) a = { verb: 'else' };
     else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
     else if (/^repeat\s/i.test(raw) || LOOP_START.test(raw)) {
       // for every|any|no <what> [as "name"], repeat N times, repeat until|while <claim> (batch 28);
@@ -3838,7 +3865,7 @@ function parseSealed(full: string): Plan {
     if ((a.verb === 'elseif' || a.verb === 'else') && actions.some((x) => x.verb === 'repeat'))
       throw new PbError('E_INPUT', `"${raw}" after a repeat: the repeat covers the rest of the sentence`, {
         possibleCause:
-          'this may be because the repeat takes in the rest of the sentence, so the if lands inside the loop (an if before the repeat, or blocks, keep them apart)',
+          'this may be because the repeat takes in the rest of the sentence, so the if lands in the loop (an if before the repeat, or blocks, keep them apart)',
       });
     if (
       ['if', 'elseif', 'else', 'repeat'].includes(a.verb) &&
@@ -3967,7 +3994,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'track', example: 'track it as a "case"' },
   { verb: 'attach', example: 'attach a new file "notes.txt" with "{{notes}}" to the "Upload" Button' },
   { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
-  { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
+  { verb: 'wait', example: 'wait until the "Loading" Text is not displayed' },
   { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
   { verb: 'wait', example: 'wait for loading to finish' },
   { verb: 'wait', example: 'wait for the "Done" Text or 20 seconds' },
@@ -3983,7 +4010,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'drag', example: 'drag the "Card" Item to the "Done" List vertically first' },
   { verb: 'wait', example: 'wait for the "Saved" Text or the "Error" Text' },
   { verb: 'click', example: 'click the "Accept" Button or the "OK" Button' },
-  { verb: 'check', example: 'check the "Gift wrap" Checkbox and the "Express" Checkbox' },
+  { verb: 'click', example: 'click the "Gift wrap" Checkbox and the "Express" Checkbox' },
   { verb: 'switch', example: 'switch to the previous Tab' },
   { verb: 'switch', example: 'switch to the "Checkout" Tab' },
   { verb: 'switch', example: 'switch to the 2nd Tab' },
@@ -4009,7 +4036,6 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'repeat', example: 'repeat 3 times, click the "Add" Button' },
   { verb: 'repeat', example: 'repeat until the "Done" Text is visible or 5 times, click the "Next" Button' },
   { verb: 'click', example: 'click the "Add" Button 3 times' },
-  { verb: 'click', example: 'do not click the "Save" Button' },
   { verb: 'click', example: 'click the 2nd Cell in every Row' },
   { verb: 'wait', example: 'wait until the "Done" Text is visible or 20 seconds' },
   { verb: 'assert', example: 'ensure the Row with every Checkbox checked' },
@@ -4017,7 +4043,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   {
     verb: 'if',
     example:
-      'if the "Plan" Text has text "Pro", click the "Upgrade" Link, else if {{trial}}, click the "Extend" Link, else click the "Buy" Button',
+      'if the "Plan" Text is "Pro", click the "Upgrade" Link, else if {{trial}}, click the "Extend" Link, else click the "Buy" Button',
   },
   {
     verb: 'if',
@@ -4028,9 +4054,9 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'click', example: 'click every "Remove" Button' },
   { verb: 'click', example: 'click the Button starting with "Sav"' },
   { verb: 'assert', example: 'verify the "Total" Text contains "12"' },
-  { verb: 'assert', example: 'ensure the "Total" Text has text "$12.50"' },
+  { verb: 'assert', example: 'ensure the "Total" Text is "$12.50"' },
   { verb: 'assert', example: 'ensure the "Total" Text starts with "$"' },
-  { verb: 'assert', example: 'ensure the "Name" Textbox has value "Ada"' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox is "Ada"' },
   { verb: 'assert', example: 'ensure the "Email" Textbox has an error "is required"' },
   { verb: 'assert', example: 'ensure the "Email" Textbox has no error' },
   { verb: 'assert', example: 'ensure the "Name" Textbox has the value attribute "Ada"' },
@@ -4042,13 +4068,13 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the "Saved" Text has appeared' },
   { verb: 'assert', example: 'ensure the "Error" Text was not visible in the last 5 seconds' },
   { verb: 'assert', example: 'ensure the "Status" Text has become "Done"' },
-  { verb: 'assert', example: 'ensure the "Name" Textbox had value "Ada"' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox was "Ada"' },
   { verb: 'assert', example: 'ensure the "Panel" Button is expanded' },
   { verb: 'assert', example: 'ensure the "Draft" Text exists' },
   { verb: 'assert', example: 'ensure the "Cart" Region does not contain "pen"' },
   { verb: 'assert', example: 'ensure the title is "Shop"' },
   { verb: 'assert', example: 'verify the URL contains "/cart"' },
-  { verb: 'assert', example: 'ensure the number of Rows in the "Orders" Table is 3' },
+  { verb: 'assert', example: 'ensure the Rows count in the "Orders" Table is 3' },
   { verb: 'assert', example: 'ensure there is no "Error" Text' },
   { verb: 'assert', example: 'ensure "{{total}}" equals "12.50"' },
   { verb: 'assert', example: 'ensure "{{count}}" is greater than 3' },
@@ -4067,7 +4093,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'get', example: 'get the query "users[active].name" from "{{data}}" as "names"' },
   { verb: 'get', example: 'get every Row in the "Orders" Table as "rows"' },
   { verb: 'save', example: 'save the "Order ID" Text as "id" to the test' },
-  { verb: 'save', example: 'save the number of Rows in the "Orders" Table as "rows"' },
+  { verb: 'save', example: 'save the Rows count in the "Orders" Table as "rows"' },
   { verb: 'save', example: 'save "{{rows}}" as "rows" as one entry' },
   { verb: 'save', example: 'save "{{env}}" as "baseEnv" as a constant to the run' },
   { verb: 'save', example: 'save the "Total" Text as "totals" keeping numbers only' },

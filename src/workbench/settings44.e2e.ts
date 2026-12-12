@@ -65,7 +65,7 @@ test('the settings panel: project and block settings, inherited values and their
   );
   assert.match(readFileSync(join(dir, 'pb_settings', 'master.ts'), 'utf8'), /phrasePause: 120,/);
 
-  // The step inside the container inherits from the project and from the container.
+  // The step in the container inherits from the project and from the container.
   await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_phrase'));`);
   await page.waitForSelector('#settings-dialog[open]');
   assert.match(

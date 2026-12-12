@@ -62,7 +62,7 @@ test('the flipbook plays the last run frame by frame and inserts a step after a 
   const where = (await page.textContent('#flip-where')) ?? '';
   await page.click('#flip-raw');
   assert.equal(await page.locator('#flip-stage .flip-layer').count(), 0);
-  await page.fill('#flip-sentence', 'ensure the "Name" Textbox has value "Ada"');
+  await page.fill('#flip-sentence', 'ensure the "Name" Textbox is "Ada"');
   await page.click('#flip-insert');
   await page.waitForFunction(() =>
     /^Added after step/.test(document.querySelector('#status')?.textContent ?? ''),
@@ -78,7 +78,7 @@ test('the flipbook plays the last run frame by frame and inserts a step after a 
   // Right after the step the frame belongs to.
   const stepTitle = /step \d+: (.*)$/.exec(where)![1];
   assert.equal(
-    order.indexOf('ensure the "Name" Textbox has value "Ada"'),
+    order.indexOf('ensure the "Name" Textbox is "Ada"'),
     order.indexOf(stepTitle) + 1,
     JSON.stringify({ order, where }),
   );

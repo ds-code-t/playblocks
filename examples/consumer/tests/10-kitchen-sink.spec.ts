@@ -15,19 +15,19 @@ test('form controls: text, email, numbers, text areas', async () => {
   await pb('enter "ada@example.com" into the "Email" Textbox');
   await pb('enter "{{secret:alicePassword}}" into the "Password" Textbox');
   await pb('overwrite the "Quantity" Spinbutton with "3"');
-  await pb('ensure the "Quantity" Spinbutton has value "3"');
+  await pb('ensure the "Quantity" Spinbutton is "3"');
   await pb('enter "Leave it at the door" into the "Notes" Textbox');
-  await pb('ensure the "Notes" Textbox has value "Leave it at the door"');
+  await pb('ensure the "Notes" Textbox is "Leave it at the door"');
 });
 
 test('form controls: selects, radios, checkboxes, switches, and sending the form', async () => {
   await pb('enter "Ada Lovelace" into the "Full name" Textbox');
   await pb('select "Large" from the "Size" Dropdown');
-  await pb('ensure the "Size" Dropdown has value "Large"');
+  await pb('ensure the "Size" Dropdown is "Large"');
   await pb('select "Cheese", "Basil" from the "Toppings" Listbox');
-  await pb('check the "Express" Radio');
+  await pb('click the "Express" Radio');
   await pb('ensure the "Express" Radio is checked, then ensure the "Standard" Radio is unchecked');
-  await pb('check the "Gift wrap" Checkbox');
+  await pb('click the "Gift wrap" Checkbox');
   // Human mode names what a person sees (Dan, 2026-12-06): the switch shows "Dark"; its hidden
   // name "Dark mode" is for screen readers and full mode.
   await pb('click the "Dark" Switch');
@@ -42,20 +42,20 @@ test('uploads, rich text, and a custom dropdown', async ({}, testInfo) => {
   writeFileSync(file, 'hello');
   await pb(`attach "${file.replace(/\\/g, '/')}" to the "Upload" Button`);
   await pb('ensure the "file: note.txt" Text is visible');
-  await pb('click the "Rich text" Textbox, then type "Bold words"');
-  await pb('ensure the "Rich text" Textbox has text "Bold words"');
+  await pb('click the "Rich text" Textbox, then enter "Bold words"');
+  await pb('ensure the "Rich text" Textbox is "Bold words"');
   await pb('select "Pear" from the "Fruit" Combobox');
-  await pb('ensure the "Fruit" Combobox has text "Pear"');
+  await pb('ensure the "Fruit" Combobox is "Pear"');
 });
 
 test('tables: a row by its text, positions, counts', async () => {
-  await pb('ensure the number of Rows in the "Orders" Table is 4');
+  await pb('ensure the Rows count in the "Orders" Table is 4');
   await pb('click the "View" Button near "A-2"');
   await pb('ensure the "viewing A-2" Text is visible');
   await pb('click the last "View" Button in the "Orders" Table');
   await pb('ensure the "viewing A-3" Text is visible');
   // A Cell is called by its column header; the cells that show a word are found by what they hold.
-  await pb('save the number of Cells with the text "open" as "openCount"');
+  await pb('save (the Cells where the text is "open") count as "openCount"');
   await pb('ensure "{{openCount}}" equals 2');
 });
 
@@ -92,7 +92,7 @@ test('loading, drag and drop, hover', async () => {
   await pb('wait for loading to finish');
   await pb('ensure the "report ready" Text is visible');
   await pb('drag the "Card A" Text to the "Done" Region');
-  await pb('ensure the "Done" Region has text "dropped"');
+  await pb('ensure the "Done" Region is "dropped"');
   await pb('hover over the "Hover me" Button');
   await pb('ensure the "Tooltip shown" Text is visible');
   expect(true).toBe(true);

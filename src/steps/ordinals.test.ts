@@ -58,7 +58,7 @@ function host(kind: 'desktop' | 'browser' = 'desktop') {
   return { h, acted, names };
 }
 
-const RED = 'Button where "paint~#d32f2f>40%"';
+const RED = 'Button where the query is "paint~#d32f2f>40%"';
 
 test('G153: the 1st, the 2nd and the last red Button are counted in reading order of the drawn boxes', async () => {
   for (const [ordinal, want] of [
@@ -85,8 +85,8 @@ test('G153: a plain ordinal on the desktop counts the drawn boxes too; a check p
   await runOnDriver(h, 'click the 2nd Button', { mode: 'human' });
   await runOnDriver(h, 'click the 3rd Button', { mode: 'human' });
   assert.deepEqual(names(), ['Plain', 'Top right']);
-  await runOnDriver(h, 'ensure the last Button has text "Bottom right"', { mode: 'human' });
-  await runOnDriver(h, `ensure the 3rd ${RED} has text "Middle"`, { mode: 'human' });
+  await runOnDriver(h, 'ensure the last Button is "Bottom right"', { mode: 'human' });
+  await runOnDriver(h, `ensure the 3rd ${RED} is "Middle"`, { mode: 'human' });
   // Past the end: says how many there are.
   await assert.rejects(
     runOnDriver(h, `click the 6th ${RED}`, { mode: 'human', timeout: 300 }),

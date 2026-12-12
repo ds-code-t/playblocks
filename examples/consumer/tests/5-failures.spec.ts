@@ -22,7 +22,7 @@ test('every step keeps a record: status, error, return value', async () => {
   await pb('ensure the "Save" Button is visible', { name: 'saveShown' });
   expect(resolve('{{saveShown.$status}}')).toBe('passed');
   // "try to ...": the step gives back true or false, and an ignored error is kept on its record.
-  expect(await pb('try to ensure the "Delete" Button is visible', { timeout: 300, name: 'tryDelete' })).toBe(false);
+  expect(await pb('try ensure the "Delete" Button is visible', { timeout: 300, name: 'tryDelete' })).toBe(false);
   expect(resolve('{{tryDelete}}')).toBe(false);
   expect(resolve('{{tryDelete.$status}}')).toBe('failed');
   expect(String(resolve('{{tryDelete.$error.message}}'))).toMatch(/Delete/);

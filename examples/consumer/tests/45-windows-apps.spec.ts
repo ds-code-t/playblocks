@@ -47,8 +47,8 @@ test('Notepad: open it, find its menu, read $APP, close it', async () => {
     // new tab, types, checks the tab holds exactly what it typed (so it is ours), then closes
     // that tab without saving. Tabs that were already there are left alone (Dan, 2026-12-05).
     await pb('press "Control+N"');
-    await pb('type "hello from PlayBlocks"');
-    await pb('ensure the "Text editor" Textbox has value "hello from PlayBlocks"');
+    await pb('enter "hello from PlayBlocks"');
+    await pb('ensure the "Text editor" Textbox is "hello from PlayBlocks"');
     await pb('ensure "{{$APP.title}}" contains "Notepad"');
     await pb('press "Control+W", then click the "Don\'t save" Button');
   }
@@ -75,25 +75,25 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('ensure the "Lists" Tab is visible');
   }
   if (desktop) {
-    await pb('enter "Ada" into the "Full name" Textbox, then check the "I agree" Checkbox');
+    await pb('enter "Ada" into the "Full name" Textbox, then click the "I agree" Checkbox');
     await pb('select "Green" in the "Colour" Combobox');
-    await pb('click the "Save" Button, then ensure the "Status" Text has text "Saved Ada (agreed) Green"');
-    // A modal dialog is a window inside the app's tree: accepted with Enter, dismissed with Escape.
+    await pb('click the "Save" Button, then ensure the "Status" Text is "Saved Ada (agreed) Green"');
+    // A modal dialog is a window in the app's tree: accepted with Enter, dismissed with Escape.
     await pb('dismiss the next Dialog, then click the "Delete" Button');
-    await pb('ensure the "Status" Text has text "Kept"');
+    await pb('ensure the "Status" Text is "Kept"');
     await pb('accept the next Dialog, then click the "Delete" Button');
-    await pb('ensure the "Status" Text has text "Deleted"');
+    await pb('ensure the "Status" Text is "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
-    await pb('click the Button where "paint~#d32f2f>40%", then ensure the "Status" Text has text "Danger clicked"');
+    await pb('click the Button where the query is "paint~#d32f2f>40%", then ensure the "Status" Text is "Danger clicked"');
     // G153: ordinals count the drawn boxes in reading order, not the app's tree order.
     await pb('switch to the "Red buttons" Tab');
-    await pb('click the 2nd Button where "paint~#d32f2f>40%"');
-    await pb('ensure the "Red status" Text has text "Top right"');
-    await pb('click the last Button where "paint~#d32f2f>40%"');
-    await pb('ensure the "Red status" Text has text "Top right Bottom right"');
-    await pb('click every Button where "paint~#d32f2f>40%"');
-    await pb('ensure the "Red status" Text has text "Top right Bottom right Top left Top right Middle Bottom left Bottom right"');
-    // Tabs inside the app.
+    await pb('click the 2nd Button where the query is "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text is "Top right"');
+    await pb('click the last Button where the query is "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text is "Top right Bottom right"');
+    await pb('click every Button where the query is "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text is "Top right Bottom right Top left Top right Middle Bottom left Bottom right"');
+    // Tabs in the app.
     await pb('switch to the "Lists" Tab');
     await pb('ensure the "Orders" Table is visible');
     // The grid's cells are found by what they show (Casita retest 2: they were Custom "Item Row 0").

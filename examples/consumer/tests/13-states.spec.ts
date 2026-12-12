@@ -10,7 +10,7 @@ test('enabled, disabled, read-only, editable, required, empty', async () => {
   await pb('ensure the "Locked code" Textbox is disabled');
   await pb('ensure the "Full name" Textbox is enabled');
   await pb('ensure the "Archive" Button is disabled');
-  await pb('ensure the "Account id" Textbox is read-only, then ensure the "Account id" Textbox has value "A-77"');
+  await pb('ensure the "Account id" Textbox is not editable, then ensure the "Account id" Textbox is "A-77"');
   await pb('ensure the "Full name" Textbox is editable');
   await pb('ensure the "Postcode" Textbox is required');
   await pb('ensure the "Empty box" Textbox is empty');

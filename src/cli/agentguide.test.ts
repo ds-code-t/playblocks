@@ -48,7 +48,7 @@ test("every tool the guide names exists, and every family of operations is menti
   // Backticked tool names that look like operations (snake_case MCP names) must exist.
   for (const m of text.matchAll(/`([a-z]+_[a-z_]+)`/g))
     if (!m[1].startsWith('playblocks_'))
-      assert.ok(known.has(m[1]), `the guide names ${m[1]}, which is no operation`);
+      assert.ok(known.has(m[1]), `the guide names ${m[1]}, that is no operation`);
   // A new family of operations without a word in the guide fails here: write about it first.
   const families = new Set([...names].map((n) => n.split('.')[0]));
   const lower = text.toLowerCase();

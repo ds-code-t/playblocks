@@ -37,30 +37,30 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   await pb('wait for loading to finish');
   await pb('in the "Payment" Frame, enter "4242" into the "Card" Textbox, then click the "Pay" Button');
   await pb('in the "Payment" Frame, ensure the "paid" Text is visible');
-  await pb('ensure the number of Items in the "Cart" List is 3');
+  await pb('ensure the Items count in the "Cart" List is 3');
   await pb('click every "Remove" Button');
   await pb('ensure there is no "Remove" Button');
-  await pb('ensure the number of Items in the "Cart" List is 0');
+  await pb('ensure the Items count in the "Cart" List is 0');
   await pb('select "Pear" from the "Fruit" Combobox');
-  await pb('ensure the "Fruit" Combobox has text "Pear"');
+  await pb('ensure the "Fruit" Combobox is "Pear"');
   await pb('click the "Details" Button, then ensure it is expanded');
   await pb('ensure the "Code" Textbox is required');
-  await pb('click the "Code" Textbox, then type "ab"');
+  await pb('click the "Code" Textbox, then enter "ab"');
   await pb('press "backspace" 1 times');
-  await pb('ensure the "Code" Textbox has value "a"');
+  await pb('ensure the "Code" Textbox is "a"');
   await pb('drag the "Card A" Text to the "Done" Region');
-  await pb('ensure the "Done" Region has text "dropped"');
+  await pb('ensure the "Done" Region is "dropped"');
   await pb('ensure the "Price" Text does not exist');
   await pb('ensure the Text starting with "$12" is visible');
   await pb('save the "$12.50" Text as "price" to the test');
   await pb('ensure "{{price}}" starts with "$"');
-  await pb('save the number of Buttons as "buttons"');
+  await pb('save the Buttons count as "buttons"');
   await pb('ensure "{{buttons}}" is greater than 2');
   expect(await pb.test('the "Nope" Button is visible')).toBe(false);
   expect(await pb.test('the "Details" Button is visible')).toBe(true);
   expect(data.get('price')).toBe('$12.50');
   // A picture operand: found on a snapshot and screenshot, then clicked through an ordinary locator.
-  await pb('click the Button where "paint~#d32f2f>60%"');
+  await pb('click the Button where the query is "paint~#d32f2f>60%"');
   await pb('ensure the "red clicked" Text is visible');
 });
 

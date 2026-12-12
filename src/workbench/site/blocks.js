@@ -303,12 +303,11 @@ window.pbBlocks = (() => {
     ['hover over', 'hover', () => ({ verb: 'hover', target: EL() })],
     ['enter', 'enter', () => ({ verb: 'enter', value: '', target: EL('Textbox') })],
     ['paste', 'paste', () => ({ verb: 'paste', value: '', target: EL('Textbox') })],
-    ['type', 'type', () => ({ verb: 'type', value: '' })],
+    // enter with no target (held 2026-12-12 02:43): where the focus is.
+    ['enter, where the focus is', 'type', () => ({ verb: 'type', value: '' })],
     ['overwrite', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
     ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
     ['select', 'select', () => ({ verb: 'select', value: '', target: EL('Dropdown') })],
-    ['check', 'check', () => ({ verb: 'check', target: EL('Checkbox') })],
-    ['uncheck', 'uncheck', () => ({ verb: 'uncheck', target: EL('Checkbox') })],
     ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
     // The key block (Dan, 2026-12-04 17:15): one slot per system; the built-in shortcuts (Select
     // all, Copy, Paste …) are made from it and can be typed into any press block by name.
@@ -1236,7 +1235,6 @@ window.pbBlocks = (() => {
           },
         );
         // `do not …` stays written on the row (batch 28; it does nothing, the label says so).
-        if (a.noAction === 'not') row.appendField('do not');
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The info icon: the action's help from the schema (one place for every surface).

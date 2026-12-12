@@ -29,7 +29,7 @@ test('order', async ({ page }) => {
   await page.setContent('<label>Name <input id="n"></label>');
   await pb('save "A1" as "orderId"');
   await pb('enter "{{orderId}}" into the "Name" Textbox');
-  await pb('ensure the "Name" Textbox has value "A1"');
+  await pb('ensure the "Name" Textbox is "A1"');
   await pb('run "Fill name"');
   void fill;
 });

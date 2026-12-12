@@ -1,6 +1,6 @@
 // Tense on checks (Dan, voice, 2026-12-04 12:53 to 13:06, locked), as one option beside negation:
-//   present  is visible, has value "x"              (now, as before)
-//   past     was visible, had value "x"             (at some moment since the last block; it may
+//   present  is visible, is "x"                     (now, as before)
+//   past     was visible, was "x"                   (at some moment since the last block; it may
 //                                                    still be so now)
 //   new      has appeared, has become "x"           (not so when the last block started, so at some
 //                                                    moment after: a second "Saved" toast, not the

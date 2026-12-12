@@ -136,7 +136,7 @@ class A { m() { return \`\${1}}\` } }
   assert.ok(splitStatements('a\n.b()\nc()').stmts.length === 2);
 });
 
-test('spec files must be inside the project, not in a sibling folder that shares its name', async (t) => {
+test('spec files must be in the project, not in a sibling folder that shares its name', async (t) => {
   const base = tempDir(t, 'pb-wb-');
   const proj = join(base, 'shop');
   mkdirSync(proj);

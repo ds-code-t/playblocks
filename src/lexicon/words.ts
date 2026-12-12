@@ -52,7 +52,6 @@ const BUILT_IN_COUPLING: CouplingWord[] = [
   verbWord('equal', 'value', 'none'),
   verbWord('start with', 'value', 'left'),
   verbWord('end with', 'value', 'left'),
-  verbWord('match', 'value', 'left'),
   verbWord('overlap', 'thing', 'none'),
   { word: 'with', kind: 'with', filter: 'with', claim: ['has', 'have'], whole: 'left', takes: 'either' },
   prep('in', 'thing', 'right'),
@@ -62,11 +61,14 @@ const BUILT_IN_COUPLING: CouplingWord[] = [
   prep('after', 'thing', 'none'),
   prep('between', 'thing', 'none'),
   prep('above', 'thing', 'none'),
-  { ...prep('below', 'thing', 'none'), also: ['under'] },
+  prep('below', 'thing', 'none'),
   prep('left of', 'thing', 'none'),
   prep('right of', 'thing', 'none'),
   prep('greater than', 'value', 'none'),
   prep('less than', 'value', 'none'),
+  // is at least / is at most (2026-12-12: the older reader's comparison words, kept as the lexicon's).
+  prep('at least', 'value', 'none'),
+  prep('at most', 'value', 'none'),
 ];
 
 /** States: one-parameter filters (section 2), `empty` and `blank` for values too (batch 24). */
@@ -85,15 +87,16 @@ const BUILT_IN_STATES = [
   'required',
   'focused',
   'editable',
-  'readonly',
+  'read-only',
   'empty',
   'blank',
   'red',
   'green',
   'blue',
-  'open',
-  'closed',
-  'gone',
+  // open/closed and gone dropped (held 2026-12-12): open/close are verbs whose outcomes are
+  // visible/hidden; minimized/maximized are states (held 02:27).
+  'minimized',
+  'maximized',
 ];
 
 /**
@@ -172,7 +175,7 @@ const BUILT_IN_VALUE_TYPES = [
 ];
 
 /** Structure and position words. */
-export const STRUCTURE_WORDS = ['that', 'which', 'and', 'or', 'not', 'with', 'as'];
+export const STRUCTURE_WORDS = ['that', 'and', 'or', 'not', 'with', 'as'];
 export const POSITION_WORDS = ['first', 'last', 'from last', 'to'];
 
 const coupling = new Map<string, CouplingWord>();

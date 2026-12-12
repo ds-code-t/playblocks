@@ -18,8 +18,8 @@ test.skip(!ready, 'needs Linux with an X display, the accessibility bus and gedi
 test('gedit: type in it, use its menu, read $APP, close it', async () => {
   await pb('open the "Text Editor" App');
   await pb('ensure "{{$APP.program}}" is "gedit"');
-  await pb('type "Grüße — naïve café"');
-  await pb('ensure the 1st Textbox has value "Grüße — naïve café"');
+  await pb('enter "Grüße — naïve café"');
+  await pb('ensure the 1st Textbox is "Grüße — naïve café"');
   await pb('click the 1st "Menu" Button, then ensure the "Save As…" Button is visible, then press "Escape"');
   await pb('close the App, then ensure "{{$count($APPS)}}" is "0"');
 });

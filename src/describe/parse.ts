@@ -96,7 +96,6 @@ export const STATES: string[] = [
   'empty',
   'focused',
   'editable',
-  'readonly',
   // The predicate words (batch 5, item 19): visible and displayed (shown), invisible (present but
   // not shown). As filters they keep those of the set.
   'visible',
@@ -204,8 +203,6 @@ function relationAt(
   };
   if ((w === 'containing' || w === 'contains' || w === 'contain') && lead(i + 1))
     return { rel: 'contains', next: i + 1 };
-  if ((w === 'that' || w === 'which') && /^(contains?|containing)$/.test(w2 ?? '') && lead(i + 2))
-    return { rel: 'contains', next: i + 2 };
   // "the "Country" Dropdown with the Selection "France"" (batch 10, G137): an element type after
   // "with the" is a relation too; "with the text "x"" stays the text filter.
   const t2 = tokens[i + 2];
@@ -249,26 +246,26 @@ function parseHead(tokens: Token[], src: string): Description {
       continue;
     }
     const w = t.text.toLowerCase();
-    if (w === 'where') {
-      const q = tokens[i + 1];
-      if (!q?.quoted) throw new PbError('E_INPUT', `"where" needs a quoted query in "${src}"`);
-      d.where = q.text;
-      i++;
-      continue;
-    }
-    if (w === 'exactly') {
-      d.caseSensitive = true;
+    // A page query under the hood (call 19): `where the query is "css=…"`, the part form of where
+    // (locked 2026-12-12 01:45: description `where "…"` is dropped; judgment call: the query is the
+    // part named).
+    if (
+      w === 'where' &&
+      tokens[i + 1]?.text.toLowerCase() === 'the' &&
+      tokens[i + 2]?.text.toLowerCase() === 'query' &&
+      tokens[i + 3]?.text.toLowerCase() === 'is' &&
+      tokens[i + 4]?.quoted &&
+      !tokens[i + 1].quoted &&
+      !tokens[i + 2].quoted
+    ) {
+      d.where = tokens[i + 4].text;
+      i += 4;
       continue;
     }
     if ((w === 'starting' || w === 'ending') && tokens[i + 1]?.text.toLowerCase() === 'with') {
       d.exact = false;
       d.match = w === 'starting' ? 'starts' : 'ends';
       i++;
-      continue;
-    }
-    if (w === 'matching') {
-      d.exact = false;
-      d.match = 'regex';
       continue;
     }
     const ord = parseOrdinal(w);
@@ -280,41 +277,16 @@ function parseHead(tokens: Token[], src: string): Description {
       d.states.push(w);
       continue;
     }
-    // "with the label "Name"", "with the identifier containing "Case"" (held 2026-12-11 23:14 and
-    // 23:27): the text in front of a type, written out. The older reader has one text, the name the
-    // type is found by, so both words reach it here; a comparison word after them is read below.
-    if (
-      w === 'with' &&
-      tokens[i + 1]?.text.toLowerCase() === 'the' &&
-      !tokens[i + 1].quoted &&
-      /^(label|identifier)$/i.test(tokens[i + 2]?.text ?? '') &&
-      !tokens[i + 2].quoted
-    ) {
-      d.byName = true;
-      d.spelling = { ...d.spelling, textWord: `with the ${tokens[i + 2].text.toLowerCase()}` };
-      i += 2;
-      continue;
-    }
-    // "with the text "Ann"": the element's text is exactly that (batch 5, item 14).
-    if (
-      w === 'with' &&
-      tokens[i + 1]?.text.toLowerCase() === 'the' &&
-      !tokens[i + 1].quoted &&
-      tokens[i + 2]?.text.toLowerCase() === 'text' &&
-      tokens[i + 3]?.quoted
-    ) {
-      i += 2;
-      d.spelling = { ...d.spelling, textWord: 'with the text' };
-      continue;
-    }
-    if (w === 'containing' || w === 'with') {
+    // containing "Sav": the text filter. with only relates things, and `with the text`, `with the
+    // label`, `matching`, `where "…"`, `exactly` (case), `which` and named/called/labeled are not
+    // words of the grammar (locked and held 2026-12-12; dropped with no hint).
+    if (w === 'containing') {
       d.exact = false;
-      if (tokens[i + 1] && !tokens[i + 1].quoted && tokens[i + 1].text.toLowerCase() === 'text') i++;
       continue;
     }
     // "that are not displayed", "which is visible" (batch 5, item 19): states as filters after the
     // type. "not displayed" and "not visible" keep the hidden ones of the set.
-    if ((w === 'that' || w === 'which') && /^(is|are)$/i.test(tokens[i + 1]?.text ?? '')) {
+    if (w === 'that' && /^(is|are)$/i.test(tokens[i + 1]?.text ?? '')) {
       let k = i + 2;
       const neg = tokens[k]?.text.toLowerCase() === 'not';
       if (neg) k++;
@@ -325,7 +297,6 @@ function parseHead(tokens: Token[], src: string): Description {
         continue;
       }
     }
-    if (w === 'named' || w === 'labeled' || w === 'labelled' || w === 'called') continue;
     words.push(t.text);
   }
   // "group", "parent group", "grandparent group" in lowercase are the group modifier, not the Group
@@ -463,29 +434,17 @@ export function formatDescription(d: Description): string {
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states);
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
-  if (d.caseSensitive) parts.push('exactly');
-  const partWord = /^with the (label|identifier)$/.test(d.spelling?.textWord ?? '')
-    ? d.spelling!.textWord!
-    : undefined;
-  const withText =
-    (d.spelling?.textWord === 'with the text' || !!partWord) && d.text !== undefined && d.exact;
-  if (d.text !== undefined && d.exact && !withText) parts.push(quote(d.text, d.mode));
+  // A pattern goes in front of the type (locked 2026-12-12 01:45): `the /^Case/ Field`.
+  const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
+  if (pattern) parts.push(`/${d.text}/`);
+  if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(d.variant ? `${d.variant}_${typeWord(d)}` : typeWord(d));
-  if (withText) parts.push(partWord ?? 'with the text', quote(d.text!, d.mode));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
-  if (d.text !== undefined && !d.exact) {
-    const word =
-      d.match === 'starts'
-        ? 'starting with'
-        : d.match === 'ends'
-          ? 'ending with'
-          : d.match === 'regex'
-            ? 'matching'
-            : 'containing';
-    if (partWord) parts.push(partWord);
+  if (d.text !== undefined && !d.exact && !pattern) {
+    const word = d.match === 'starts' ? 'starting with' : d.match === 'ends' ? 'ending with' : 'containing';
     parts.push(word, quote(d.text, d.mode));
   }
-  if (d.where !== undefined) parts.push('where', quote(d.where));
+  if (d.where !== undefined) parts.push('where the query is', quote(d.where));
   d.context.forEach((c, k) => {
     const next = d.context[k + 1];
     if (c.between && next?.rel === 'before')

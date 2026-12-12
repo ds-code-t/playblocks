@@ -104,14 +104,33 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       // A comparison word on the identifier (with the identifier containing "Case"; held 2026-12-11
       // 23:27) is the finder's own name match in that mode, so the type's definition of what it is
       // found by decides, as it does for the text in front of a type.
-      const match =
-        how === 'start with' ? 'starts' : how === 'end with' ? 'ends' : how === 'match' ? 'regex' : undefined;
-      const loose = !!name && !!how && how !== 'equal';
+      // A pattern (`the /^Case/ Field`, `where the identifier is /Case/`; locked 2026-12-12) is the
+      // finder's regex match, anchored as the comparison word says.
+      const re = name?.quote === 'regex' ? name.text : undefined;
+      const match: Description['match'] = re
+        ? 'regex'
+        : how === 'start with'
+          ? 'starts'
+          : how === 'end with'
+            ? 'ends'
+            : undefined;
+      const loose = !!name && ((!!how && how !== 'equal') || !!re);
+      // (The finder's regex match is whole: ^(?:…)$.)
+      const anchored =
+        re === undefined
+          ? undefined
+          : how === undefined || how === 'equal' || how === 'is'
+            ? re
+            : how === 'start with'
+              ? `(?:${re})[\\s\\S]*`
+              : how === 'end with'
+                ? `[\\s\\S]*(?:${re})`
+                : `[\\s\\S]*(?:${re})[\\s\\S]*`;
       const d: Description = {
         ...(type ? { category: type } : {}),
         // A name no type has goes through Custom * (row 9).
         ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
-        ...(name ? { text: String(lexValue(name) ?? '') } : {}),
+        ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
         ...(name?.modifier === 'ignoring case' ? { mode: 'ignore-case' as const } : {}),
@@ -133,7 +152,8 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const loc = await deps.locate(d, within?.loc ?? deps.root);
       return nodesOf(loc);
     },
-    state: (n, s) => deps.state(n.loc, s),
+    // read-only is the older reader's readonly state (review A23).
+    state: (n, s) => deps.state(n.loc, s === 'read-only' ? 'readonly' : s),
     async relate(n, word, o, types) {
       switch (word) {
         case 'of': {
@@ -200,6 +220,9 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       });
     },
     async read(n, vtype, type) {
+      // `where the attribute "href" …` (locked 2026-12-12 01:45): the attribute itself.
+      if (vtype?.startsWith('attribute:'))
+        return n.h.evaluate((x, a) => (x as Element).getAttribute(a) ?? '', vtype.slice('attribute:'.length));
       // What `content` means is the type's own definition (row 8): its content slot.
       const own = vtype === 'content' && type ? getCategory(type)?.content : undefined;
       if (own)

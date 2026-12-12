@@ -74,7 +74,7 @@ test('repeat over a list, its pills, and a named table shown read-only', async (
   ]);
   assert.deepEqual(opened.pills, ['current item.id', 'loop count']);
 
-  // The table's view is read-only, with a warning; a local copy makes it the block's own table.
+  // The table's view is not editable, with a warning; a local copy makes it the block's own table.
   await run(page, `const [, b] = ${repeats}; window.pbEditTable(b, 'table');`);
   await page.waitForSelector('#ref-table-note');
   assert.equal(await page.locator('#table-grid input:not([disabled])').count(), 0);

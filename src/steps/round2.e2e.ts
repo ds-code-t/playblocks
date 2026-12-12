@@ -30,7 +30,7 @@ test('an async where entry (a subflow) is worked out before the phrase that read
         return `O-${calls}`;
       },
     });
-    await runSentence(page, 'type "{{orderId}}" into the "Order" Textbox', { timeout: 2000 });
+    await runSentence(page, 'enter "{{orderId}}" into the "Order" Textbox', { timeout: 2000 });
   });
   assert.equal(await page.locator('#q').inputValue(), 'O-1');
   assert.equal(calls, 1);

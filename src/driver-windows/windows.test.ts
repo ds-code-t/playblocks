@@ -88,7 +88,7 @@ test('a label named "Status" shows its own caption as its text (Casita retest)',
   assert.match(SCRIPT, /explorer\.exe' -ArgumentList \$a\.app/);
 });
 
-test('a message box (#32770) inside the app is a dialog; the app window itself never is (Casita retest 2)', () => {
+test('a message box (#32770) in the app is a dialog; the app window itself never is (Casita retest 2)', () => {
   const root: UiaNode = {
     type: 'Window',
     name: 'Test App',
@@ -901,7 +901,7 @@ test('G154: the overlay window lets clicks through, stays on top, never takes th
   assert.match(part, /timer\.Interval = 100/);
   assert.match(part, /IsIconic\(Target\)/, 'hidden while the app is minimized');
   // The C# is compiled by Windows PowerShell 5.1 (C# 5): no interpolated strings or $ at all.
-  assert.ok(!part.includes('$'), 'no $ inside the C# (the here-string would expand it)');
+  assert.ok(!part.includes('$'), 'no $ in the C# (the here-string would expand it)');
   assert.match(SCRIPT, /'overlay' \{/);
   assert.match(SCRIPT, /'close' \{ if \(\$OverlayOk\) \{ \[PbOverlay\]::Close\(\) \}/);
 });

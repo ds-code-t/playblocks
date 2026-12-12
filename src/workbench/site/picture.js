@@ -122,7 +122,7 @@
       case 'Checkbox':
       case 'Radio':
       case 'Switch':
-        return `check ${what}`;
+        return `click ${what}`;
       case 'Dropdown': {
         const opt = control.matches('select') ? control.options[control.selectedIndex]?.text : '';
         return `select ${quote(clean(opt))} from ${what}`;

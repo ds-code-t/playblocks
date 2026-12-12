@@ -68,22 +68,26 @@ export const NEW_STATES: StateDef[] = [
     css: '[aria-current]:not([aria-current="false"])',
     dom: (el) => !!el.getAttribute('aria-current') && el.getAttribute('aria-current') !== 'false',
   },
+  // open and closed are not states (held 2026-12-12 02:27): open/close are verbs whose outcomes are
+  // visible/hidden. minimized and maximized are; each type can define its own (judgment call: on
+  // the web, a closed disclosure or a data marker is minimized, fullscreen or a marker maximized).
   {
-    name: 'open',
-    opposite: 'closed',
-    css: 'details[open], dialog[open], [aria-expanded="true"], :popover-open',
+    name: 'minimized',
+    opposite: 'maximized',
+    css: 'details:not([open]), [data-minimized], [data-state="minimized"]',
     dom: (el) =>
-      ((el.tagName === 'DETAILS' || el.tagName === 'DIALOG') && el.hasAttribute('open')) ||
-      el.getAttribute('aria-expanded') === 'true' ||
-      el.matches(':popover-open'),
+      (el.tagName === 'DETAILS' && !el.hasAttribute('open')) ||
+      el.hasAttribute('data-minimized') ||
+      el.getAttribute('data-state') === 'minimized',
   },
   {
-    name: 'closed',
-    opposite: 'open',
-    css: 'details:not([open]), dialog:not([open]), [aria-expanded="false"]',
+    name: 'maximized',
+    opposite: 'minimized',
+    css: ':fullscreen, [data-maximized], [data-state="maximized"]',
     dom: (el) =>
-      ((el.tagName === 'DETAILS' || el.tagName === 'DIALOG') && !el.hasAttribute('open')) ||
-      el.getAttribute('aria-expanded') === 'false',
+      el.matches(':fullscreen') ||
+      el.hasAttribute('data-maximized') ||
+      el.getAttribute('data-state') === 'maximized',
   },
   {
     name: 'unselected',
@@ -136,7 +140,6 @@ export const STATE_SLOTS = [
   'empty',
   'focused',
   'editable',
-  'readonly',
   'visible',
   'displayed',
   'invisible',

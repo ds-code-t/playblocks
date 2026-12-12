@@ -106,7 +106,7 @@ test('closed shadow roots through DevTools, and text drawn on a canvas, in the s
     assert.match(file.html, /<button data-pb-id="f1n\d+"[^>]*>In frame<\/button>/);
     const b = queryOne(snap, 'the "Inside" Button');
     await d.act(b.ref, { name: 'click' });
-    // Canvas text with a box inside the canvas; cleared text is gone.
+    // Canvas text with a box in the canvas; cleared text is gone.
     const t =
       /<pb-canvas-text data-pb-id="([^"]+)" data-pb-canvas="[^"]+" data-pb-box="([^"]+)">Total 42</.exec(
         file.html,

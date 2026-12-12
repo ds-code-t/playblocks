@@ -60,8 +60,8 @@
 
     /**
      * The claim's dropdown value, with ! when negated: e (exists), s:<state>, t:<type>, c:<word>,
-     * i (is with a value), m (is the same element), v (has a value), p:<part>[:<word>] (with the
-     * label, with the identifier containing; held 2026-12-11 23:14 to 23:27).
+     * i (is with a value), m (is the same element), v (has a value), p:<part>:<word> (a where-filter:
+     * where the label is, where the identifier contains; locked 2026-12-12 01:45; `is` is a word).
      */
     function claimKey(c) {
       if (!c || c.kind === 'exists') return c?.not ? 'e!' : 'e';
@@ -70,7 +70,7 @@
       if (c.kind === 'type') return `t${n}:${c.type}`;
       if (c.kind === 'valued') return `v${n}`;
       if (c.kind === 'same') return `m${n}`;
-      if (c.kind === 'part') return `p${n}:${c.part}${c.word ? `:${c.word}` : ''}`;
+      if (c.kind === 'part') return `p${n}:${c.part}:${c.is ? 'is' : (c.word ?? 'is')}`;
       if (c.is) return `i${n}`;
       return `c${n}:${c.word}`;
     }
@@ -96,7 +96,13 @@
       if (m[1] === 'i') return { kind: 'couple', word: 'equal', is: true, object: value, ...not };
       if (m[1] === 'p') {
         const [part, word] = m[3].split(':');
-        return { kind: 'part', part, ...(word ? { word } : {}), object: value, ...not };
+        return {
+          kind: 'part',
+          part,
+          ...(!word || word === 'is' ? { word: 'equal', is: true } : { word }),
+          object: value,
+          ...not,
+        };
       }
       return {
         kind: 'couple',
@@ -121,7 +127,7 @@
         return `that ${be} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`;
       if (f.kind === 'valued') return `that ${plural ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`;
       if (f.kind === 'part')
-        return `${f.not ? 'not ' : ''}with the ${f.part}${f.word ? ` ${L.formFor(f.word, 'filter')}` : ''}`;
+        return `where the ${f.part} ${L.writeClaim({ ...f, kind: 'couple', word: f.word ?? 'equal' }, false).replace(/\s+$/, '')}`;
       if (f.kind === 'same' || f.is) return `that ${be} ${f.not ? 'not ' : ''}`.trim();
       return `${f.not ? 'not ' : ''}${L.formFor(f.word, 'filter')}`;
     }
@@ -130,11 +136,10 @@
       const out = [];
       for (const s of L.stateWords()) out.push(`s:${s}`);
       for (const w of L.couplingWords()) out.push(`c:${w.word}`);
-      // has a value, and the parts named with their comparison words (held 2026-12-11).
+      // has a value, and the parts compared with where (locked 2026-12-12 01:45).
       out.push('v');
-      for (const part of ['identifier', 'label'])
-        for (const w of ['', 'contain', 'start with', 'end with', 'match'])
-          out.push(`p:${part}${w ? `:${w}` : ''}`);
+      for (const part of ['identifier', 'label', 'text', 'value'])
+        for (const w of ['is', 'contain', 'start with', 'end with']) out.push(`p:${part}:${w}`);
       return [...out, ...out.map((k) => (k.includes(':') ? k.replace(':', '!:') : `${k}!`))];
     }
 
@@ -610,7 +615,7 @@
       row.appendField('times');
       return;
     } else if (k === 'for') verbLabel('for');
-    else verbLabel(a.noAction === 'not' ? `do not ${a.verb}` : a.verb);
+    else verbLabel(a.verb);
 
     if (k === 'query' || k === 'for') {
       const q = k === 'for' ? forQuery(a) : a.lex.query;

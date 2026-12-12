@@ -19,11 +19,11 @@ test('the quotes decide how text matches, for values and elements', async ({ pag
   await pb("ensure \"HELLO world\" is 'hello WORLD'");
   await expect(pb('ensure "Hello  World" is `Hello World`')).rejects.toThrow();
   // Wrapping on the page doesn't matter when the expected text has no line break.
-  await pb('ensure the "12 Main Street Phoenix" Text has text "12 Main Street Phoenix"');
+  await pb('ensure the "12 Main Street Phoenix" Text is "12 Main Street Phoenix"');
   await pb('ensure "{{\'Line one\\nLine two\'}}" is "Line one Line two"');
   // An expected line break must line up with one on the page.
-  await pb('ensure the Text containing "Line one" has text "{{\'Line one\\nLine two\'}}"');
+  await pb('ensure the Text containing "Line one" is "{{\'Line one\\nLine two\'}}"');
   await expect(
-    pb('ensure the Text containing "Line one" has text "{{\'Line one Line\\ntwo\'}}"', { settings: { waitTime: 300 } }),
+    pb('ensure the Text containing "Line one" is "{{\'Line one Line\\ntwo\'}}"', { settings: { waitTime: 300 } }),
   ).rejects.toThrow();
 });

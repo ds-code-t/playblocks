@@ -75,15 +75,16 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   t.after(() => browser.close());
   const run = (s: string) => runSentence(page, s, { timeout: 2000 });
   // An ordinal inside a quantifier works per member (batch 26).
-  await run('uncheck the 1st Checkbox in every Row');
+  // (uncheck is dropped, 2026-12-12: a click flips each box, so the third Row's box is now ticked.)
+  await run('click the 1st Checkbox in every Row');
   assert.deepEqual(
     await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
-    [false, true, false, false, false, false],
+    [false, true, false, false, true, false],
   );
-  await run('check every 2nd Checkbox');
+  await run('click every 2nd Checkbox');
   assert.deepEqual(
     await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
-    [false, true, false, true, false, true],
+    [false, false, false, true, true, true],
   );
   // A bare {{x}} can stand for a word: where the step does not read with it as a value, it is filled
   // before the step is read (batch 17, the data side's fillWildcards); filled with nothing it vanishes.
@@ -91,9 +92,8 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   await run('ensure the "Add" Button is {{neg}} visible');
   data.set('neg', 'not');
   await assert.rejects(runSentence(page, 'ensure the "Add" Button is {{neg}} visible', { timeout: 300 }));
-  // no and not with actions do nothing (batch 28).
+  // no with an action does nothing (batch 28; `do not` is dropped, 2026-12-12).
   await run('click no Button');
-  await run('do not click the "Save" Button');
   assert.equal(await logOf(page), '');
   // any with an action on nothing does nothing; every fails (batch 22).
   await run('click any Dialog');
@@ -166,15 +166,15 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the Button containing "Save" and that is a Button');
   await fails('ensure the Button containing "Save" and that is a Checkbox');
   // with the identifier is the long form of the text in front of a type (held 23:27).
-  await ok('ensure the Button with the identifier "Save" is visible');
-  await fails('ensure the Button with the identifier "Nope" is visible');
-  await ok('ensure the 2nd Button has the identifier "Save"');
-  await fails('ensure the 1st Button has the identifier "Save"');
-  await ok('ensure the 1st Button does not have the identifier "Save"');
-  await ok('ensure the Button with the identifier containing "av" is visible');
-  await ok('ensure the Button with the identifier "save" ignoring case is visible');
-  await fails('ensure the Button with the identifier "save" is visible');
-  await ok('ensure the Button with the label starting with "Ad" is visible');
+  await ok('ensure the Button where the identifier is "Save" is visible');
+  await fails('ensure the Button where the identifier is "Nope" is visible');
+  await ok('ensure the 2nd Button is the Button where the identifier is "Save"');
+  await fails('ensure the 1st Button is the Button where the identifier is "Save"');
+  await ok('ensure the 1st Button is not the Button where the identifier is "Save"');
+  await ok('ensure the Button where the identifier contains "av" is visible');
+  await ok('ensure the Button where the identifier is "save" ignoring case is visible');
+  await fails('ensure the Button where the identifier is "save" is visible');
+  await ok('ensure the Button where the label starts with "Ad" is visible');
   // Where a word acts: a count says how many to take (the first ones, in page order).
   await ok('click 1 Button');
   assert.equal(await logOf(page), 'Add;');
@@ -186,9 +186,9 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   assert.equal(await logOf(page), 'Add;Save;Add;Save;');
   await fails('click some Buttons', /does not say which to act on/);
   // A loop takes what an action takes.
-  await ok('for 2 unchecked Checkboxes, check it');
+  await ok('for 2 unchecked Checkboxes, click it');
   assert.deepEqual(await checked(), [true, true, true, true, true, false]);
-  await ok('for the only 1 unchecked Checkbox, check it');
+  await ok('for the only 1 unchecked Checkbox, click it');
   assert.deepEqual(await checked(), [true, true, true, true, true, true]);
   await fails('for 3 Buttons, click it', /2 found, and it needs 3/);
   // A comparison word takes a kind of value (Dan, 22:09: the Cell contains a number); is a <type>
@@ -288,7 +288,8 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure the "Name" Textbox contains "Ada"');
   await ok('ensure the "Name" Textbox starts with "Ada"');
   await ok('ensure the "Name" Textbox ends with "Lovelace"');
-  await ok('ensure the "Name" Textbox matches /^Ada/');
+  await ok('ensure the "Name" Textbox contains /^Ada/');
+  await ok('ensure the /^Na/ Textbox contains "Ada"');
   await no('ensure the "Name" Textbox contains "Name"');
   await ok('ensure the "Name" Textbox does not contain "Bob"');
   await no('ensure the "Name" Textbox does not contain "Ada"');
@@ -312,17 +313,17 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('select "Small" from the Dropdown containing "Large"');
   await ok('ensure the "Size" Dropdown equals "Small"');
   // The identifier (the text in front of the type) and the label, named as parts.
-  await ok('ensure the Textbox with the identifier "Name" equals "Ada Lovelace"');
-  await no('ensure the Textbox with the identifier "Ada Lovelace" is visible');
-  await ok('ensure the Textbox with the identifier containing "mai" equals "grace@example.com"');
-  await ok('ensure the Textbox with the identifier "name" ignoring case equals "Ada Lovelace"');
-  await ok('ensure the Textbox with the label "Name" equals "Ada Lovelace"');
-  await ok('ensure the Textbox with the label containing "ote" is visible');
-  await ok('ensure 2 Textboxes with the label matching /Name|Email/ are visible');
-  await ok('ensure the "Size" Dropdown has the label "Size"');
-  await ok('overwrite the Textbox with the label "Notes" with "done"');
+  await ok('ensure the Textbox where the identifier is "Name" equals "Ada Lovelace"');
+  await no('ensure the Textbox where the identifier is "Ada Lovelace" is visible');
+  await ok('ensure the Textbox where the identifier contains "mai" equals "grace@example.com"');
+  await ok('ensure the Textbox where the identifier is "name" ignoring case equals "Ada Lovelace"');
+  await ok('ensure the Textbox where the label is "Name" equals "Ada Lovelace"');
+  await ok('ensure the Textbox where the label contains "ote" is visible');
+  await ok('ensure 2 Textboxes where the label is /Name|Email/ are visible');
+  await ok('ensure the "Size" Dropdown label is "Size"');
+  await ok('overwrite the Textbox where the label is "Notes" with "done"');
   await ok('ensure the "Notes" Textbox equals "done"');
-  await ok('ensure 2 Textboxes label matching /Name|Email/ are visible');
+  await ok('ensure 2 /Name|Email/ Textboxes are visible');
   await ok('ensure the "Name" Textbox label equals "Name"');
   await ok('ensure the "Size" Dropdown label equals "Size"');
   // has a value (held 15:08; Dan, 23:33: an empty Textbox does not have a value).
@@ -345,8 +346,8 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await no('ensure the "Apple" Cell is visible');
   await ok('ensure the Cell containing "Apple" is visible');
   await ok('ensure the "Amount" Cell in the Row containing "Bread" equals "12"');
-  await ok('ensure the "Amount" Cell in the Row containing "Bread" has text "12"');
-  await ok('ensure the Cell with the identifier "Amount" in the Row containing "Apple" equals "5"');
+  await ok('ensure the "Amount" Cell in the Row containing "Bread" is "12"');
+  await ok('ensure the Cell where the identifier is "Amount" in the Row containing "Apple" equals "5"');
   // With no header above it, a Cell answers to its own words (a call for this build).
   await ok('ensure the "Pear" Cell is visible');
   await ok('ensure the Cell containing "Plum" is visible');
@@ -364,7 +365,7 @@ test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is 
 <script>function log(x) { document.getElementById('log').textContent += x + ';'; }</script>`);
   const run = (s: string) => runSentence(page, s, { timeout: 400 });
   // The phrase's own thing, named, and there for the rest of the line.
-  await run('hover the "Save" Button as "b", click {{b}}');
+  await run('hover over the "Save" Button as "b", click {{b}}');
   assert.equal(await logOf(page), 'Save;');
   assert.equal(namedElement('b')?.type, 'Button');
   // The nearest thing before the name: the Row the Link is in.
@@ -375,7 +376,7 @@ test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is 
   await run('click the Link in {{r}}');
   assert.equal(await logOf(page), 'Save;view Bo;view Bo;');
   // Parentheses name the whole thing: the Link.
-  await run('hover (the Link in the Row containing "Ada") as "l"');
+  await run('hover over (the Link in the Row containing "Ada") as "l"');
   assert.equal(namedElement('l')?.type, 'Link');
   await run('click {{l}}');
   assert.equal(await logOf(page), 'Save;view Bo;view Bo;view Ada;');

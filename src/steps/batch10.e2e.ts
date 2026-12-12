@@ -111,7 +111,7 @@ test('G138, G147: named variants, lowercase_Type in steps, sub-definitions never
     await ok('ensure the "Wifi" Toggle box is checked');
     await ok('ensure the "Wifi" fancy_Toggle box is checked');
     await ok('ensure the "Sound" Toggle box is checked');
-    await ok('ensure the checked Toggle box has text "Wifi"');
+    await ok('ensure the checked Toggle box is "Wifi"');
   } finally {
     unregisterCategory('Toggle box');
     await browser.close();
@@ -223,7 +223,7 @@ test('G129, G145, G146: Main Area, look everywhere, built-in profiles per frame'
       r.innerHTML = '<now-button></now-button><sn-polaris-layout></sn-polaris-layout>';
     });
     await ensurePacks(page);
-    assert.ok(packsNow().includes('servicenow'), 'counted inside the shadow root');
+    assert.ok(packsNow().includes('servicenow'), 'counted in the shadow root');
     assert.ok(!packsNow().includes('dynamics'), 'data-id and ms- are not enough');
   } finally {
     await browser.close();

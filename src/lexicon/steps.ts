@@ -171,8 +171,6 @@ export function parseWaitUntil(phrase: string): { claim: string; limits?: Limits
  */
 export function noAction(phrase: string): { phrase: string; why: 'no' | 'not' } | undefined {
   const s = phrase.trim();
-  const not = /^(?:do\s+not|don't)\s+([\s\S]+)$/i.exec(s);
-  if (not) return { phrase: not[1], why: 'not' };
   if (
     /^[a-z]+(?:\s+[a-z]+)?\s+no\s+(?=["'{A-Z\d])/i.test(s) &&
     !/^(ensure|verify|if|wait|for|repeat)\b/i.test(s)
@@ -261,18 +259,7 @@ const TABLE: {
     from: 'repeat for every',
     why: '"repeat for every|any" is now "for every|any" (batch 28)',
   },
-  {
-    re: /\b(that|which)\s+(contains|contain)\b/g,
-    to: 'containing',
-    from: 'that contains',
-    why: '"that" carries no meaning; the -ing form filters (batch 19)',
-  },
-  {
-    re: /\b(that|which)\s+(?:is|are)\s+containing\b/g,
-    to: 'containing',
-    from: 'that is containing',
-    why: '"that" carries no meaning; the -ing form filters (batch 19, 20)',
-  },
+  // `that contains` and `that is containing` are dropped with no hint (2026-12-12 03:15).
   {
     // all is every (batch 25; round 2 finding 3: rewritten, not only hinted); `all of (…)` lists stay.
     re: /(^|\s)all\s+(?:the\s+)?(?=[A-Z])/g,

@@ -302,7 +302,7 @@ export interface PbOptions {
   dynamic?: boolean;
   /**
    * If it fails: stop the test (default), soft (keep going but mark it failed), or ignore (a
-   * try: pb gives back true or false). A sentence can start with "softly" or "try to" instead.
+   * try: pb gives back true or false). A sentence can start with `verify` or `try` instead.
    */
   ifItFails?: IfItFails;
   /**
@@ -4546,6 +4546,18 @@ async function runLexCount(text: string, ctx: RunCtx): Promise<unknown> {
   return items[0] && 'value' in items[0] ? items[0].value : items.length;
 }
 
+/** What a locked-grammar value reads to: one value, a list of values (matches), else a count. */
+async function runLexValue(text: string, ctx: RunCtx): Promise<unknown> {
+  const { parseQuery } = await import('../lexicon/index.ts');
+  const { lexTypes } = await import('./grammar.ts');
+  const q = parseQuery(text, { types: lexTypes }).query;
+  const items = await lexEvaluator(ctx).set(q);
+  const values = items.flatMap((x) => ('value' in x ? [x.value] : []));
+  if (values.length !== items.length) return items.length;
+  const many = q.kind === 'of' && !q.first;
+  return many ? values : values[0];
+}
+
 /**
  * A phrase in the locked grammar (G166 to G177), run by the lexicon's evaluator: a check tallies
  * its members (every, any, no, the empty set), again and again until it passes or the wait time is
@@ -4716,7 +4728,7 @@ function couldNotSee(e: Error): boolean {
 }
 
 /**
- * A past or new check (2026-12-04, locked): was visible, had value "x" (at some moment since the
+ * A past or new check (2026-12-04, locked): was visible, was "x" (at some moment since the
  * last block, now included), has appeared, has become "x" (not so when the window began, so at some
  * moment after), each negatable, over the default window (since the last block) or its own.
  */
@@ -4742,6 +4754,9 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         return compareValues(a.op ?? 'is', e.text, v ?? '', false, a.compare);
       case 'contains':
         return e.text.includes(v ?? '');
+      // was "x", has become "x" (2026-12-12): what it showed, a field's value else its text.
+      case 'shows':
+        return compareValues('is', e.value ?? e.text, v ?? '', false, a.compare);
       default:
         return true;
     }
@@ -6101,6 +6116,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
         return v;
       }
+      // A value the locked grammar reads (2026-12-12): `save (the Cells containing "5") count as "n"`.
+      if (a.lexValue !== undefined) {
+        const v = await runLexValue(a.lexValue, ctx);
+        saveIt(ctx, a, v);
+        return v;
+      }
       if (a.expect === 'count') {
         const n = await (await find(a.target, ctx)).count();
         saveIt(ctx, a, n);
@@ -6644,14 +6665,7 @@ export async function pb(
   // fails" written as one word (verify: soft, try: ignore).
   const slot = failureSlot(sentence);
   if (slot) return pb(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then);
-  // "softly ..." and "try to ..." set the sentence's "if it fails" (Dan, 2026-12-02, locked).
-  const prefix = /^\s*(softly|try\s+to)\s+/i.exec(sentence);
-  if (prefix)
-    return pb(
-      sentence.slice(prefix[0].length),
-      { ...opts, ifItFails: /^softly$/i.test(prefix[1]) ? 'soft' : 'ignore' },
-      then,
-    );
+  // `softly …` and `try to …` are dropped (held 2026-12-12 03:15): `verify` / `try` in front (failureSlot).
   const how = opts.ifItFails ?? 'stop';
   if (how !== 'stop') {
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.

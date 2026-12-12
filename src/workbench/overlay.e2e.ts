@@ -61,7 +61,7 @@ test('steps never match the overlay: the page button is clicked, not the panel o
     await runSentence(page, 'click the "Send" Button', { timeout: 5000 });
     assert.equal(await page.textContent('#out'), 'sent');
     await runSentence(page, 'ensure the "Send" Button is visible', { timeout: 5000 });
-    await runSentence(page, 'wait for "PlayBlocks" to disappear', { timeout: 2000 });
+    await runSentence(page, 'wait until "PlayBlocks" is not displayed', { timeout: 2000 });
   } finally {
     await page.close();
   }

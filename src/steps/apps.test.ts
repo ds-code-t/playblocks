@@ -58,7 +58,7 @@ test('the Library runner: a sentence on a recorded Notepad acts by real input at
   const h = driverHost(d);
   const r = await runOnDriver(
     h,
-    'enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox has value "hello"',
+    'enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox is "hello"',
   );
   assert.deepEqual(r.done, ['enter', 'assert']);
   assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });

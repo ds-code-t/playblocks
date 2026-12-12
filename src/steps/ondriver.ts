@@ -829,6 +829,18 @@ export async function runOnDriver(
           case 'value':
             ok = !!n && (n.value ?? '') === v;
             break;
+          // is "x" (2026-12-12: has text and has value are dropped): a field's value, else its text.
+          case 'shows':
+            ok =
+              !!n &&
+              compareValues(
+                'is',
+                field || (n.value ?? '') !== '' ? (n.value ?? text) : text,
+                v,
+                false,
+                a.compare,
+              );
+            break;
           case 'enabled':
             ok = !!n && !n.states.includes('disabled');
             break;

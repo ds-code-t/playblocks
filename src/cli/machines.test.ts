@@ -93,7 +93,7 @@ test('the machines list, its control (told or not), the pick, the desktop scan a
   writeFileSync(
     join(dir, 'tests', 'a.spec.ts'),
     [
-      'test(\'direct\', async () => { await pb(\'in the "Notepad" App, type "x"\'); });',
+      'test(\'direct\', async () => { await pb(\'in the "Notepad" App, enter "x"\'); });',
       "test('through a flow', async () => { await pb('run \"Add up\"'); });",
       "test('maybe', async () => { await pb('run \"{{which}}\"'); });",
       "test('browser only', async () => { await pb('click the \"Save\" Button'); });",

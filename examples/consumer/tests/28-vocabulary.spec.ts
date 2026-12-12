@@ -31,13 +31,13 @@ for (const mode of ['human', 'full'] as const) {
     test('typing: enter, overwrite, clear, values, keys', async () => {
       await pb('enter "Ava" into the "Name" Textbox');
       await pb('enter " Lee" into the "Name" Textbox');
-      await pb('ensure the "Name" Textbox has value "Ava Lee"');
+      await pb('ensure the "Name" Textbox is "Ava Lee"');
       await pb('overwrite the "Name" Textbox with "Bo"');
-      await pb('ensure the "Name" Textbox has value "Bo"');
+      await pb('ensure the "Name" Textbox is "Bo"');
       await pb('clear the "Name" Textbox');
-      await pb('ensure the "Name" Textbox has value ""');
+      await pb('ensure the "Name" Textbox is ""');
       await pb('enter "a@b.c" into the "Email address" Textbox');
-      await pb('ensure the "Email address" Textbox has value "a@b.c"');
+      await pb('ensure the "Email address" Textbox is "a@b.c"');
       await pb('enter "pens" into the "Search" Textbox');
       await pb('press "Enter" on the "Search" Textbox');
       await pb('ensure the "searched: pens" Text is visible');
@@ -49,9 +49,9 @@ for (const mode of ['human', 'full'] as const) {
 
     test('select, check, uncheck', async () => {
       await pb('select "Blue" from the "Color" Dropdown');
-      await pb('ensure the "Color" Dropdown has value "Blue"');
-      await pb('check the "Terms" Checkbox');
-      await pb('uncheck the "News" Checkbox');
+      await pb('ensure the "Color" Dropdown is "Blue"');
+      await pb('click the "Terms" Checkbox');
+      await pb('click the "News" Checkbox');
       await pb('ensure the "Terms" Checkbox is checked');
       await pb('ensure the "News" Checkbox is unchecked');
       await pb('ensure the checked "Terms" Checkbox is visible');
@@ -119,7 +119,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('attach a new file "note.txt" with "hello" to the "Upload" Button');
       await pb('ensure the "file: note.txt" Text is visible');
       await pb('click the "Finish" Button');
-      await pb('wait for the "Done" Text to disappear');
+      await pb('wait until the "Done" Text is not displayed');
       await pb('wait 0.1 seconds');
       await pb('wait for the "Shop" Heading');
     });
@@ -129,10 +129,10 @@ for (const mode of ['human', 'full'] as const) {
       expect(total).toBe('$12.50');
       expect(data.get('total')).toBe('$12.50');
       await pb('enter "{{total}}" into the "Name" Textbox');
-      await pb('ensure the "Name" Textbox has value "$12.50"');
+      await pb('ensure the "Name" Textbox is "$12.50"');
       await pb('save "Ada" as "who"');
       await pb('click the "Name" Textbox, then clear it and enter "{{who}}" into it');
-      await pb('ensure the "Name" Textbox has value "Ada"');
+      await pb('ensure the "Name" Textbox is "Ada"');
       await pb('greet "{{who}}"');
       await pb('ensure the "hello Ada" Text is visible');
     });

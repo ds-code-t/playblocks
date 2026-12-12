@@ -30,9 +30,9 @@ test('end this flow returns a value; end a named block by name', async () => {
 test('a failed step records why, as a kind code', async ({ page }) => {
   await page.setContent('<button disabled>Pay</button>');
   await pb('click the "Missing" Button', { name: 'Click missing', settings: { waitTime: 500 }, ifItFails: 'ignore' } as never).catch(() => {});
-  await pb('try to click the "Missing" Button', { name: 'Try missing', settings: { waitTime: 500 } });
+  await pb('try click the "Missing" Button', { name: 'Try missing', settings: { waitTime: 500 } });
   expect(resolve('{{Try missing.$error.kind}}')).toBe('not-found');
-  await pb('try to click the "Pay" Button', { name: 'Try disabled', settings: { waitTime: 500 } });
+  await pb('try click the "Pay" Button', { name: 'Try disabled', settings: { waitTime: 500 } });
   expect(resolve('{{Try disabled.$passed}}')).toBe(false);
   expect(['not-enabled', 'timed-out']).toContain(resolve('{{Try disabled.$error.kind}}'));
 });

@@ -8,7 +8,7 @@ test('a plain name finds the flow in the flows folder, without importing it', as
   await pb('navigate to the "Kitchen" Page');
   await pb('run "Fill the name" with {{({"name": "Folder"})}}', { name: 'filled' });
   expect(resolve('{{filled}}')).toBe(6);
-  await pb('ensure the "Full name" Textbox has value "Folder"');
+  await pb('ensure the "Full name" Textbox is "Folder"');
 });
 
 test('a named set of defaults, and the call map over it', async () => {
@@ -49,7 +49,7 @@ test('steps nested under a step run after it, inside it, with its result', async
   let given: unknown;
   await pb('run "Greet" with "guest"', async (result) => {
     given = result;
-    // Saved inside the step: "to the test" makes it visible after the step.
+    // Saved in the step: "to the test" makes it visible after the step.
     await pb('save "{{$RETURN}}" as "got" to the test');
   });
   expect(given).toBe('Hello Guest!');

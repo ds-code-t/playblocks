@@ -21,14 +21,14 @@ test('G158: a typed value still holding {{...}} goes on, is flagged, and a later
   clearLooseFlags();
   const page = await browser.newPage();
   await page.setContent('<label>Id <input id="id"></label>');
-  await runSentence(page, 'type "{{customer.id}}" into the "Id" Textbox', { timeout: 2000 });
+  await runSentence(page, 'enter "{{customer.id}}" into the "Id" Textbox', { timeout: 2000 });
   assert.equal(await page.locator('#id').inputValue(), '{{customer.id}}');
   assert.match(String(flagsNow()[0]?.detail), /the value typed still held \{\{customer\.id\}\}/);
   // An unclosed {{ on one line is plain text, never flagged (G157).
   clearLooseFlags();
-  await runSentence(page, 'type "a {{b" into the "Id" Textbox', { timeout: 2000 });
+  await runSentence(page, 'enter "a {{b" into the "Id" Textbox', { timeout: 2000 });
   assert.equal(flagsNow().length, 0);
-  await runSentence(page, 'type "{{customer.id}}" into the "Id" Textbox', { timeout: 2000 });
+  await runSentence(page, 'enter "{{customer.id}}" into the "Id" Textbox', { timeout: 2000 });
   await assert.rejects(
     () => runSentence(page, 'click the "Pay" Button', { timeout: 500 }),
     /Possible cause: the value typed still held \{\{customer\.id\}\}/,
@@ -54,7 +54,7 @@ test('G148: hover-only content is not displayed until hovered; aiming at it fail
     () => runSentence(page, 'click the "Delete" Button', { timeout: 500 }),
     /appears on hover: it may show only while the mouse is over it, and the test may not hover over the "Alice Delete" Row first/,
   );
-  await ok('hover the "Alice" Cell');
+  await ok('hover over the "Alice" Cell');
   await ok('click the "Delete" Button');
   assert.equal(await page.locator('button').getAttribute('data-hit'), '1');
   await page.mouse.move(600, 600);

@@ -86,18 +86,20 @@ defineHint({
     const rep = steps[i]!.actions.find((a) => a.verb === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
     const prev = steps[i - 1]?.sentence ?? '';
-    if (/\bnumber of\b|\bcount\b/i.test(prev)) return undefined;
+    if (/\bcount\b/i.test(prev)) return undefined;
     const what = rep.each.what.trim();
     // "Row in the "Orders" Table" -> "Rows in the "Orders" Table"; data ({{orders}}) as it is.
-    const m = /^([A-Z][\w ]*?)(\s+(?:in|inside|within|of|on|under)\b[\s\S]*)?$/.exec(what);
-    const counted = m && !what.startsWith('{{') ? `${pluralOf(m[1]!)}${m[2] ?? ''}` : what;
+    const m = /^([A-Z][\w ]*?)(\s+(?:in|of|on|below)\b[\s\S]*)?$/.exec(what);
+    // The Rows count in the "Orders" Table; data as it is, with its count after it ({{orders}} count).
+    const counted =
+      m && !what.startsWith('{{') ? `the ${pluralOf(m[1]!)} count${m[2] ?? ''}` : `${what} count`;
     return {
       message:
         'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',
       fix: {
         label: 'Add the count check before it',
         insert: 'before',
-        sentence: `ensure the number of ${counted} is at least 1`,
+        sentence: `ensure ${counted} is at least 1`,
       },
     };
   },

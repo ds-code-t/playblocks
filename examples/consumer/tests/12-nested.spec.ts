@@ -32,7 +32,7 @@ test.describe('checkout', () => {
       await pb('save "Grace" as "who"');
       await pb('run "Fill the name" with {{({"name": who})}}', { name: 'ran' });
       expect(resolve('{{ran}}')).toBe(5);
-      await pb('ensure the "Full name" Textbox has value "Grace"');
+      await pb('ensure the "Full name" Textbox is "Grace"');
     });
   });
 

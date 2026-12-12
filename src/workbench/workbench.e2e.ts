@@ -275,7 +275,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     await chatWin.goto(wb.url.replace('/?', '/chat?'));
     await chatWin.waitForSelector('body[data-ready]');
     await chatWin.waitForFunction(() =>
-      document.querySelector('#chat')!.textContent!.includes('check the Buy button'),
+      document.querySelector('#chat')!.textContent!.includes('click the Buy button'),
     );
   } finally {
     await wb.stop();

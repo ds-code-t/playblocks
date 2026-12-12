@@ -22,7 +22,7 @@ const one = (s: string) => {
 
 test('vocabulary parses into actions', () => {
   assert.deepEqual(one('navigate to "{{baseUrl}}/shop"'), { verb: 'navigate', value: '{{baseUrl}}/shop' });
-  assert.equal(one('go to "/x"').verb, 'navigate');
+  assert.equal(one('navigate to "/x"').verb, 'navigate');
   assert.equal(one('click the 2nd "Save" Button').verb, 'click');
   assert.equal(one('double click the "Row" Cell').verb, 'dblclick');
   assert.equal(one('right-click the "File" Link').verb, 'rightclick');
@@ -34,23 +34,21 @@ test('vocabulary parses into actions', () => {
   assert.equal(writeAction(pasted), 'paste "a long text" into the "Notes" Textbox');
   assert.equal(one('clear the "Name" Textbox').verb, 'clear');
   assert.equal(one('select "Blue" from the "Color" Dropdown').value, 'Blue');
-  assert.equal(one('check the "Terms" Checkbox').verb, 'check');
-  assert.equal(one('uncheck the "News" Checkbox').verb, 'uncheck');
   assert.deepEqual(one('press "Enter"'), { verb: 'press', value: 'Enter' });
   assert.equal((one('press "Tab" on the "Name" Textbox').target as { text: string }).text, 'Name');
   assert.deepEqual(one('scroll down by 300'), { verb: 'scroll', direction: 'down', amount: 300 });
   assert.equal(one('scroll to the "Footer" Text').verb, 'scroll');
   assert.equal(one('attach "a.txt" to the "Upload" Button').value, 'a.txt');
   assert.deepEqual(one('wait 1.5 seconds'), { verb: 'wait', ms: 1500 });
-  assert.equal(one('wait for the "Done" Text to disappear').gone, true);
+  assert.equal(one('wait until the "Done" Text is not displayed').until, 'the "Done" Text is not displayed');
   assert.deepEqual(one('ensure the "Saved" Text is visible'), {
     verb: 'assert',
     check: 'ensure',
     target: { exact: true, states: [], context: [], text: 'Saved', category: 'Text' },
     expect: 'visible',
   });
-  assert.equal(one('verify the "Total" Text has text "$5"').check, 'verify');
-  assert.equal(one('ensure the "Name" Textbox has value "Ava"').expect, 'value');
+  assert.equal(one('verify the "Total" Text is "$5"').check, 'verify');
+  assert.equal(one('ensure the "Name" Textbox is "Ava"').expect, 'shows');
   assert.equal(one('ensure the "Cart" Region contains "pen"').expect, 'contains');
   assert.equal(one('ensure the "Terms" Checkbox is checked').expect, 'checked');
   assert.deepEqual(one('ensure the title contains "Shop"'), {
@@ -154,7 +152,6 @@ test('every example in the phrase table parses to its verb', () => {
     'click',
     'enter',
     'select',
-    'check',
     'press',
     'scroll',
     'attach',
@@ -163,6 +160,16 @@ test('every example in the phrase table parses to its verb', () => {
     'save',
   ])
     assert.ok(verbs.has(v), v);
+  // Dropped verbs (held 2026-12-12): check/uncheck (click the box), type (enter with no target).
+  for (const w of ['check', 'uncheck', 'type', 'go to', 'visit', 'choose', 'upload', 'move to'])
+    assert.ok(!PHRASES.some((p) => 'words' in p && (p.words as string[]).includes(w)), w);
+  for (const s of [
+    'go' + ' to "/x"',
+    'check' + ' the "A" Checkbox',
+    'type' + ' "x"',
+    'softly' + ' click the "A" Button',
+  ])
+    assert.throws(() => parseSentence(s), s);
 });
 
 test('round trip: writing a parsed example gives the example back', () => {
@@ -175,19 +182,22 @@ test('round trip: writing a parsed example gives the example back', () => {
 
 test('lossless: aliases, joiners and spelling are kept unless a phrase changes', () => {
   for (const s of [
-    'go to "/x"',
-    'click on the "Save" Button and then hover the "Menu" Button',
+    'navigate to "/x"',
+    'click on the "Save" Button and then hover over the "Menu" Button',
     'click the "Name" Textbox, enter "a" into it, press "Enter"',
-    'type "x" in the "Name" Textbox then verify that the title is "Shop"',
+    'enter "x" in the "Name" Textbox then verify that the title is "Shop"',
     "enter 'then, and' into the 'Name' Textbox",
   ]) {
     const p = parseSentence(s);
     assert.equal(writeSentence(p.actions, p.raw, p.actions), s, s);
   }
-  const p = parseSentence('go to "/x", then click on the "Save" Button');
+  const p = parseSentence('navigate to "/x", then click on the "Save" Button');
   const edited = structuredClone(p.actions);
   edited[1] = { ...edited[1], verb: 'dblclick' };
-  assert.equal(writeSentence(edited, p.raw, p.actions), 'go to "/x", then double click the "Save" Button');
+  assert.equal(
+    writeSentence(edited, p.raw, p.actions),
+    'navigate to "/x", then double click the "Save" Button',
+  );
 });
 
 test('quoted values with "then" and commas survive the phrase rows', () => {
@@ -225,10 +235,17 @@ test('new forms: checks, negation, comparisons, counts, text match modes', () =>
     value: 'b',
   });
   assert.equal(a('ensure the title does not contain "Error"').not, true);
-  assert.equal(a('ensure the number of Rows in the "Orders" Table is at least 2').op, 'gte');
+  assert.equal(
+    writeSentence(parseSentence('ensure the Rows count in the "Orders" Table is at least 2').actions),
+    'ensure the Rows count in the "Orders" Table is at least 2',
+  );
   assert.equal(a('ensure there is no "Error" Text').expect, 'none');
   assert.equal(a('ensure the "Total" Text ends with ".50"').op, 'ends');
-  assert.equal((a('click the Link matching "Order \\d+"').target as { match: string }).match, 'regex');
+  // A pattern in front of the type (locked 2026-12-12 01:45), read by the lexicon.
+  assert.equal(
+    writeSentence(parseSentence('click the /Order \\d+/ Link').actions),
+    'click the /Order \\d+/ Link',
+  );
   assert.equal((a('click every "Remove" Button').target as { every: boolean }).every, true);
   assert.equal(a('ensure the Dialog says "Saved"').expect, 'dialog');
 });
@@ -246,14 +263,14 @@ test('new forms: history, tabs, dialogs, drag, typing, keys, waits, saves', () =
   });
   assert.deepEqual(a('dismiss the next Dialog'), { verb: 'dialog', dialog: 'dismiss' });
   assert.equal(a('drag the "Card" Item to the "Done" Region').verb, 'drag');
-  assert.deepEqual(a('type "hello"'), { verb: 'type', value: 'hello' });
+  assert.deepEqual(a('enter "hello"'), { verb: 'type', value: 'hello' });
   assert.equal(a('press "Tab" 3 times').times, 3);
   assert.equal(a('wait up to 2 minutes for the "Report" Link').timeout, 120_000);
   assert.equal(a('wait 500 ms').ms, 500);
   assert.equal(a('wait for loading to finish').loading, true);
   assert.deepEqual(a('select "Red", "Blue" from the "Colors" Listbox').values, ['Red', 'Blue']);
   assert.equal(a('save the "Id" Text as "id" to the parent step').saveTo, 'parent');
-  assert.equal(a('save the number of Rows as "n"').expect, 'count');
+  assert.equal(a('save the Rows count as "n"').lexValue, 'the Rows count');
   assert.deepEqual(a('open the "Notepad" App'), { verb: 'open', kind: 'app', value: 'Notepad' });
   assert.deepEqual(a('run "checkout.pay"'), { verb: 'run', value: 'checkout.pay' });
 });
@@ -377,7 +394,7 @@ test('get reads what to collect, where from, and the key; a bare save as saves "
 
 test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026-12-03)', () => {
   const p = parseSentence(
-    'click the "Menu" Button, if the "Plan" Text has text "Pro", click the "Upgrade" Link, otherwise click the "Buy" Button',
+    'click the "Menu" Button, if the "Plan" Text is "Pro", click the "Upgrade" Link, else click the "Buy" Button',
   );
   assert.deepEqual(
     p.actions.map((a) => a.verb),
@@ -398,7 +415,7 @@ test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026
 test('combined pills and waits that end on time (Dan, 2026-12-03)', () => {
   const or = parseSentence('click the "Accept" Button or the "OK" Button').actions[0];
   assert.equal((or.target as { list?: { quantifier: string; joined: string } }).list?.quantifier, 'any');
-  const and = parseSentence('check the "A" Checkbox and the "B" Checkbox').actions[0];
+  const and = parseSentence('click the "A" Checkbox and the "B" Checkbox').actions[0];
   assert.equal((and.target as { list?: { joined: string; items: unknown[] } }).list?.items.length, 2);
   assert.throws(
     () => parseSentence('click the "A" Button or the "B" Button and the "C" Button'),
@@ -455,7 +472,7 @@ test('tense and the time window on checks read and write back (2026-12-04)', () 
     'ensure the "Saved" Text has appeared',
     'ensure the "Saved" Text has not appeared in the last 2 minutes',
     'ensure the "Status" Text has become "Done"',
-    'ensure the "Name" Textbox had value "Ada"',
+    'ensure the "Name" Textbox was "Ada"',
     'verify the "Cart" Region did not contain "pen"',
     'ensure the "Cart" Region contained "pen"',
   ])
@@ -498,10 +515,13 @@ test('"is fully resolved" reads and writes back, as a check and as a condition',
 test('under the hood: attributes, page queries and named selectors are flagged (call 19)', () => {
   const hood = (s: string) => underTheHood(parseSentence(s).actions[0]);
   assert.equal(hood('ensure the "Name" Textbox has the value attribute "Ada"'), 'the value attribute');
-  assert.equal(hood('click the Button where "css=[data-id=x]"'), 'the page query "css=[data-id=x]"');
+  assert.equal(
+    hood('click the Button where the query is "css=[data-id=x]"'),
+    'the page query "css=[data-id=x]"',
+  );
   assert.equal(hood('click the @save'), 'the named selector @save');
   assert.equal(hood('click the "Save" Button'), undefined);
-  assert.equal(hood('ensure the "Name" Textbox has value "Ada"'), undefined);
+  assert.equal(hood('ensure the "Name" Textbox is "Ada"'), undefined);
   const m = parseSentence('ensure the "Email" Textbox has an error "required"').actions[0];
   assert.equal(m.expect, 'marker');
   assert.equal(m.marker, 'error');

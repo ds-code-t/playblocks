@@ -38,7 +38,7 @@ test("states: checks and filters for the new states, and an element type's own w
     await ok('ensure the "Two" Tab is unselected');
     // As filters, before the element type.
     await ok('click the pressed Button');
-    await ok('ensure the unselected Tab has text "Two"');
+    await ok('ensure the unselected Tab is "Two"');
     // An element type that shows "invalid" its own way (a class), inherited like the rest.
     registerCategory('Card field', { roles: ['textbox'], states: { invalid: '.pb-err' } });
     await ok('ensure the "Card" Card field is invalid');
@@ -92,7 +92,7 @@ test('human mode names only what a person sees (Dan, 2026-12-06 01:22)', async (
     await assert.rejects(runSentence(page, 'click the "Submit" Button', t));
     await assert.rejects(runSentence(page, 'click the "Settings" Button', t));
     await runSentence(page, 'click the "Plain" Button', t);
-    await runSentence(page, 'type "a@b.c" into the "Email" Textbox', t);
+    await runSentence(page, 'enter "a@b.c" into the "Email" Textbox', t);
     // Full mode keeps hidden names; the 1st Button still finds the one whose text is pushed away.
     await runSentence(page, 'click the "Settings" Button', { ...t, mode: 'full' });
     assert.equal(await page.textContent('#out'), 'gear');

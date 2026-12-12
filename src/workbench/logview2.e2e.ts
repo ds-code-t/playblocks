@@ -31,7 +31,7 @@ import { fill } from './flows.ts';
 test('order', async ({ page }) => {
   await page.setContent('<label>Name <input id="n"></label>');
   await pb('save "{{person.name}}" as "who"');
-  await pb('enter "{{$uppercase(who)}}" into the "Name" Textbox, then ensure the "Name" Textbox has value "{{$uppercase(who)}}"');
+  await pb('enter "{{$uppercase(who)}}" into the "Name" Textbox, then ensure the "Name" Textbox is "{{$uppercase(who)}}"');
   await pb('run "Fill name"');
   void fill;
 });

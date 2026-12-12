@@ -149,17 +149,19 @@ test('a picture operand on the desktop is scored: one red Danger button, not 7 (
     act: async (ref: string) => void acted.push(ref),
   } as unknown as Driver;
   const h = driverHost(driver, process.cwd());
-  await runOnDriver(h, 'click the Button where "paint~#d32f2f>40%"', { mode: 'human' });
+  await runOnDriver(h, 'click the Button where the query is "paint~#d32f2f>40%"', { mode: 'human' });
   assert.equal(acted.length, 1);
   assert.equal(h.last?.node(acted[0]).name, 'Danger');
   // The same with every: only the red one; and a check sees it too.
   acted.length = 0;
-  await runOnDriver(h, 'click every Button where "paint~#d32f2f>40%"', { mode: 'human' });
+  await runOnDriver(h, 'click every Button where the query is "paint~#d32f2f>40%"', { mode: 'human' });
   assert.deepEqual(
     acted.map((r) => h.last?.node(r).name),
     ['Danger'],
   );
-  await runOnDriver(h, 'ensure the Button where "paint~#d32f2f>40%" has text "Danger"', { mode: 'human' });
+  await runOnDriver(h, 'ensure the Button where the query is "paint~#d32f2f>40%" is "Danger"', {
+    mode: 'human',
+  });
 });
 
 test('a desktop dialog already open is answered by "the next Dialog"; "the Dialog" needs one (Casita retest 3)', async () => {

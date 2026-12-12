@@ -90,9 +90,6 @@ test('the forms held on 2026-12-11 open as rows and are written back unchanged',
   for (const t of [
     'the "Name" Textbox has a value',
     'the "Notes" Textbox has no value',
-    'the Textbox has the label "Name"',
-    'the Textbox has the identifier containing "Nam"',
-    'the Textbox does not have the label "name" ignoring case',
     'the Status is "Open"',
     'the Active Element is the 2nd Textbox',
     'the Cell is a Textbox',
@@ -105,8 +102,10 @@ test('the forms held on 2026-12-11 open as rows and are written back unchanged',
   }
   // Each filter: its key and label, and the query written back.
   for (const [t, label] of [
-    ['the Textbox with the label "Name"', 'with the label'],
-    ['the Field with the identifier containing "Case"', 'with the identifier containing'],
+    ['the Textbox where the label is "Name"', 'where the label is'],
+    ['the Field where the identifier contains "Case"', 'where the identifier contains'],
+    ['the Textbox where the label is not "name" ignoring case', 'where the label is not'],
+    ['the Link where the text does not start with "Ne"', 'where the text does not start with'],
     ['the Textbox that has a value', 'that has a value'],
     ['the Element that is a Row', 'that is a Row'],
   ] as const) {
@@ -118,5 +117,6 @@ test('the forms held on 2026-12-11 open as rows and are written back unchanged',
     assert.equal(L.writeOperand({ ...q, filters: [...q.filters.slice(0, -1), piece] }), t);
   }
   // The new pieces are offered in the drop-down.
-  for (const k of ['v', 'p:label', 'p:identifier:contain', 'v!']) assert.ok(M.pieceKeys().includes(k), k);
+  for (const k of ['v', 'p:label:is', 'p:identifier:contain', 'p!:text:start with', 'v!'])
+    assert.ok(M.pieceKeys().includes(k), k);
 });

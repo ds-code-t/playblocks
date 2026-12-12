@@ -5,6 +5,7 @@
 // written in a predictable shape.
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
+import { failureSlot } from '../steps/index.ts';
 
 interface Base {
   /** Original text including leading whitespace and comments (absent for new blocks). */
@@ -24,7 +25,7 @@ export type Block =
       kind: 'step';
       sentence: string;
       saveAs?: string;
-      /** "If it fails" when not "stop the test": written as the sentence's softly / try to. */
+      /** "If it fails" when not "stop the test": written as `verify` / `try` in front of the sentence. */
       ifItFails?: 'soft' | 'ignore';
       /** The options object after the sentence ({ name: 'x', timeout: 300 }), kept as written. */
       opts?: string;
@@ -452,9 +453,8 @@ const RE = {
 };
 
 const STEP_HEAD = new RegExp(String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+pb\(\s*${STR}\s*`);
-const PREFIX = /^(softly|try\s+to)\s+/i;
 
-/** await pb('sentence'[, { options }]): a step; softly / try to become its "if it fails". */
+/** await pb('sentence'[, { options }]): a step; `verify …` / `try …` in front become its "if it fails". */
 function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   const m = STEP_HEAD.exec(code);
   if (!m || (m[2].startsWith('`') && m[2].includes('${'))) return undefined;
@@ -483,9 +483,10 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   // A table saved by a step is the table block (tableCall), not a step with options.
   if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
   let sentence = unquote(m[2]);
-  const pre = PREFIX.exec(sentence);
-  const ifItFails = pre ? (/^softly$/i.test(pre[1]) ? ('soft' as const) : ('ignore' as const)) : undefined;
-  if (pre) sentence = sentence.slice(pre[0].length);
+  // `verify <action>` / `try <step>` in front (failureSlot); `softly` and `try to` are dropped (03:15).
+  const slot = /^\s*(verify|try)\s/i.test(sentence) ? failureSlot(sentence) : undefined;
+  const ifItFails = slot?.ifItFails;
+  if (slot) sentence = sentence.replace(/^\s*(?:verify|try)\s+/i, '');
   return {
     kind: 'step',
     sentence,
@@ -1308,7 +1309,7 @@ export function emitBlock(b: Block, depth: number): string {
   const nl = `\n${ind}`;
   switch (b.kind) {
     case 'step': {
-      const pre = b.ifItFails === 'soft' ? 'softly ' : b.ifItFails === 'ignore' ? 'try to ' : '';
+      const pre = b.ifItFails === 'soft' ? 'verify ' : b.ifItFails === 'ignore' ? 'try ' : '';
       {
         let opts =
           JSON.stringify(b.settings ?? {}) === JSON.stringify(settingsIn(b.opts) ?? {})

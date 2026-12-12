@@ -227,10 +227,11 @@ export function describeAction(
         sentence: target && `select ${q(value ?? '')} from ${target}`,
         code: `await ${loc}.selectOption({ label: ${q(value ?? '')} });`,
       };
+    // check and uncheck are not verbs (held 2026-12-12 02:27): the box was clicked.
     case 'check':
-      return { sentence: target && `check ${target}`, code: `await ${loc}.check();` };
+      return { sentence: target && `click ${target}`, code: `await ${loc}.check();` };
     case 'uncheck':
-      return { sentence: target && `uncheck ${target}`, code: `await ${loc}.uncheck();` };
+      return { sentence: target && `click ${target}`, code: `await ${loc}.uncheck();` };
     case 'press':
       return {
         sentence: `press ${q(key ?? 'Enter')}`,

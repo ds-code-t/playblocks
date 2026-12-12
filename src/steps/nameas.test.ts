@@ -13,7 +13,7 @@ test('as at the end of a phrase is read on any step and written back', () => {
     'click the Link in the Row as "r"',
     'enter "a" into the "Name" Textbox as "box"',
     'ensure the "Save" Button is visible as "b"',
-    'click the Textbox with the label "Name" as "n"',
+    'click the Textbox where the label is "Name" as "n"',
   ]) {
     const a = first(s);
     assert.equal(a.nameAs?.name, s.slice(s.lastIndexOf('"', s.length - 2) + 1, -1), s);
@@ -39,7 +39,7 @@ test('a phrase that names what it found can head nested steps', () => {
 });
 
 test('the name is there for the rest of the line', () => {
-  const p = parseSentence('click the "Add" Button as "b", hover {{b}}');
+  const p = parseSentence('click the "Add" Button as "b", hover over {{b}}');
   assert.equal(p.actions[0].nameAs?.name, 'b');
   assert.equal(p.actions[1].nameAs, undefined);
 });

@@ -75,7 +75,7 @@ test('row 3: a profile defines its own modifier and overrides normal; a type ove
 
 test('rows 7 and 8: a coupling word overridden per what it holds, per type; a quantifier and an acting word overridden, noted as core', async () => {
   try {
-    // containing a number on a Cell: the number inside the text, as a number.
+    // containing a number on a Cell: the number in the text, as a number.
     defineDefinition(
       'coupling',
       'contain',

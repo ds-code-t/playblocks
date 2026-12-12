@@ -23,7 +23,7 @@ after(async () => {
 const SPEC = `import { test, pb, log, isTrue, table } from 'playblocks';
 
 test('p', async ({ page }) => {
-  await pb('try to click the "Save" Button', { timeout: 300 });
+  await pb('try click the "Save" Button', { timeout: 300 });
   await log('Checking out', async () => {
     await pb('click the "Buy" Button');
   }, { failed: 'no buy' });

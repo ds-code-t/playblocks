@@ -13,8 +13,8 @@ test('a failure names what was expected, what was there, a close name, and the s
     'Timeout:  800ms',
   ].join('\n');
   assert.equal(
-    failureText({ message }, 'failed', 'ensure the "Code" Textbox has value "A-78"'),
-    'Error: expect(locator).toHaveValue(expected) failed; Expected: "A-78"; Received: "A-77"; in "ensure the "Code" Textbox has value "A-78""',
+    failureText({ message }, 'failed', 'ensure the "Code" Textbox is "A-78"'),
+    'Error: expect(locator).toHaveValue(expected) failed; Expected: "A-78"; Received: "A-77"; in "ensure the "Code" Textbox is "A-78""',
   );
   const missing = [
     'Error: expect(locator).toBeDisabled() failed',

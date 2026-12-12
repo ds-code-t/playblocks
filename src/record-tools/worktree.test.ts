@@ -153,7 +153,7 @@ test('kept worktrees are removed with records rerun-cleanup; records cleanup is 
 });
 
 test('a plain rerun removal also unlinks links that the test run made, not only node_modules', (t) => {
-  // A rerun runs the project's own code inside the worktree, which may create more links. All of them
+  // A rerun runs the project's own code in the worktree, which may create more links. All of them
   // must go before git worktree remove, which deletes through junctions on Windows.
   const { repo, target, wt, link } = rerunFixture(t);
   const extra = join(wt, 'test-results', 'shared');

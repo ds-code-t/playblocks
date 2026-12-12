@@ -10,5 +10,5 @@ test('read values off the page with {{page: ...}}', async () => {
   await pb('save "{{page: $count(elements[role=\\"row\\"])}}" as "rows"');
   expect(resolve('{{rows}}')).toBe(3);
   // The element query language still picks what a step acts on; both read the same snapshot.
-  await pb('ensure the number of Rows in the "Orders" Table is 3');
+  await pb('ensure the Rows count in the "Orders" Table is 3');
 });

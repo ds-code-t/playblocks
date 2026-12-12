@@ -19,7 +19,7 @@ A page acts as the person in human mode, and its token reaches only what the pag
 
 - ops: by default answering the person's questions and chat (`chat.person`, `chat.answer`, `chat.seen`, `chat.questions`); `--ops a,b` adds more, human-mode ops only;
 - event topics: by default `person` and `page.<name>`; `--topics` names others; the Workbench's `gui` topic is never allowed;
-- a file a page attaches (`chat.send --file`) must be inside the project, and a screenshot it saves goes into `.playblocks/screens`;
+- a file a page attaches (`chat.send --file`) must be in the project, and a screenshot it saves goes into `.playblocks/screens`;
 - the page's CSP forbids form submission (`form-action 'none'`), alongside the sandbox and `connect-src` limited to the hub.
 
 ## Watching the session (Phase 51)

@@ -88,6 +88,8 @@ export interface Thing {
   pick?: number;
   /** A value type reading this thing (`Price number`, `Cells count`). */
   vtype?: string;
+  /** `(the Cells containing "5") count`: the count of the whole description, written after it. */
+  countAfter?: true;
   /** An in-chain quantifier's own test (`Row with every Cell checked`: checked). */
   test?: Claim;
   filters: Filter[];
@@ -107,13 +109,37 @@ export type Filter =
    * in front of the type; with no comparison word it is exactly that match. The label is the label
    * itself. Any comparison word and modifier of the grammar fits; with none, the part equals.
    */
-  | { kind: 'part'; part: string; word?: string; object: Value | ValueList; not?: boolean }
+  | PartFilter
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
+
+/**
+ * A part compared (locked 2026-12-12 01:45): `where the label is "Name"`, `where the identifier
+ * contains /Case/`, `where the attribute "href" contains "/help"`. The comparison word is always
+ * written (`is` kept as typed); `with` only relates things. A pattern in front of a type (`the
+ * /^Case/ Field`) is `where the identifier contains /^Case/`, written back in front (`front`).
+ */
+export interface PartFilter {
+  kind: 'part';
+  part: string;
+  /** The attribute's name, for `the attribute "href"`. */
+  attr?: string;
+  word?: string;
+  /** Written with `is` (a word of its own that means equals unless defined). */
+  is?: true;
+  /** A pattern typed in front of the type. */
+  front?: true;
+  object: Value | ValueList;
+  not?: boolean;
+}
 
 /** A value type wrapping what is on its right with `of` (batch 18): `count of Rows`, `matches of /x/ in ...`. */
 export interface OfWrapper {
   kind: 'of';
   vtype: string;
+  /** `the /x/ match in …`: the first match only (held 2026-12-12 02:46). */
+  first?: true;
+  /** The article as typed. */
+  article?: string;
   /** An extra input (the pattern of `matches of`). */
   extra?: Value;
   inside: Operand;
@@ -136,8 +162,8 @@ export type Claim =
    * empty text are not.
    */
   | { kind: 'valued'; not?: boolean }
-  /** `has the label "Save"`, `has the identifier containing "Case"`: the claim form of the part filter. */
-  | { kind: 'part'; part: string; word?: string; object: Value | ValueList; not?: boolean }
+  /** A part compared, kept only when a where-filter is pushed back as a claim (no form of its own). */
+  | PartFilter
   /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
   /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
@@ -445,6 +471,12 @@ class Parser {
       const inner = this.operand(depth);
       if (this.peek()?.t !== 'punct' || this.peek()?.v !== ')') this.fail('a "(" is not closed');
       this.i++;
+      // The count of a filtered set (judgment call, 2026-12-12): `(the Cells containing "5") count`.
+      if (inner.kind === 'thing' && !inner.vtype && this.lw() === 'count') {
+        inner.vtype = 'count';
+        inner.countAfter = true;
+        this.i++;
+      }
       if (inner.kind === 'thing') this.filters(inner, depth);
       return inner;
     }
@@ -453,17 +485,35 @@ class Parser {
       this.i++;
       return { kind: 'it', word: w.toLowerCase() as 'it' | 'them' };
     }
-    if (w && isValueType(w) && this.lw(1) === 'of') {
-      this.i += 2;
-      const of: OfWrapper = { kind: 'of', vtype: w, inside: undefined as unknown as Operand };
-      if (w === 'matches') {
-        if (!this.isValueTok()) this.fail('"matches of" takes a pattern first (matches of /\\d+/ in ...)');
-        of.extra = this.value();
-        if (this.lw() !== 'in') this.fail('"matches of" takes the text after "in"');
-        this.i++;
+    // `<value type> of …` is dropped (locked 2026-12-12 01:45: of goes only between element types;
+    // the count is `the Rows count`). A pattern's matches (held 02:46): `the /\d+/ matches in "…"`
+    // (every match), `the /\d+/ match in "…"` (the first).
+    if (w && isValueType(w) && this.lw(1) === 'of')
+      this.fail(
+        `"${w} of" is not a form`,
+        w === 'count' || w === 'number'
+          ? 'the count goes after the type: the Rows count'
+          : w === 'matches'
+            ? 'a pattern\'s matches: the /\\d+/ matches in "…"'
+            : `the part goes after the type: the Button ${w}`,
+      );
+    {
+      const at = this.lw() === 'the' ? 1 : 0;
+      const pt = this.peek(at);
+      const mw = this.lw(at + 1);
+      if (pt?.t === 're' && (mw === 'matches' || mw === 'match') && this.lw(at + 2) === 'in') {
+        const pattern: Value = { kind: 'value', text: String(pt.v), quote: 'regex' };
+        this.i += at + 3;
+        const of: OfWrapper = {
+          kind: 'of',
+          vtype: 'matches',
+          extra: pattern,
+          ...(mw === 'match' ? { first: true as const } : {}),
+          ...(at ? { article: 'the' } : {}),
+          inside: this.operand(depth + 1),
+        };
+        return of;
       }
-      of.inside = this.operand(depth + 1);
-      return of;
     }
     // A plain value (not a name before a type).
     if (this.isValueTok() && !this.nameBeforeType()) {
@@ -476,9 +526,13 @@ class Parser {
   /** True when the value here is a name directly before a type (or a count before a type). */
   nameBeforeType(): boolean {
     const t = this.peek();
-    if (!t || t.t === 're') return false;
+    if (!t) return false;
+    // A pattern in front of a type (locked 2026-12-12 01:45): right before it, with no states between.
+    if (t.t === 're') return this.isTypeAt(1);
     let k = 1;
     while (this.lw(k) && isState(this.lw(k)!)) k++;
+    // A count before a pattern before a type: `2 /Name|Email/ Textboxes`.
+    if (t.t === 'num' && this.peek(k)?.t === 're') return this.isTypeAt(k + 1);
     const after = this.toks.slice(this.i + k, this.i + k + 6).flatMap((x) => (x.t === 'word' ? [x.v] : []));
     return this.peek(k)?.t === 'word' && !!this.types(after);
   }
@@ -594,7 +648,20 @@ class Parser {
       }
       break;
     }
-    if (this.isValueTok() && this.peek()?.t !== 're' && this.peek()?.t !== 'num') {
+    // A pattern in front of a type (locked 2026-12-12 01:45): `the /^Case/ Field` is the Field whose
+    // identifier contains the pattern.
+    let frontPattern: PartFilter | undefined;
+    if (this.peek()?.t === 're' && this.isTypeAt(1)) {
+      frontPattern = {
+        kind: 'part',
+        part: 'identifier',
+        word: 'contain',
+        front: true,
+        object: { kind: 'value', text: String(this.peek()!.v), quote: 'regex' },
+      };
+      this.i++;
+    }
+    if (!frontPattern && this.isValueTok() && this.peek()?.t !== 're' && this.peek()?.t !== 'num') {
       const t = this.peek()!;
       this.i++;
       th.name = {
@@ -612,6 +679,7 @@ class Parser {
     let run = 0;
     while (this.peek(run)?.t === 'word') run++;
     const ty = this.types(typeWords.slice(0, run));
+    if (frontPattern) th.filters.push(frontPattern);
     if (ty) {
       th.type = ty.name;
       if (ty.plural && th.quant !== 'every' && th.quant !== 'any') th.plural = true;
@@ -677,7 +745,7 @@ class Parser {
     for (;;) {
       const w = this.lw();
       if (w === undefined) break;
-      if (w === 'that' || w === 'which') {
+      if (w === 'that') {
         const be = this.lw(1);
         if (
           (be === 'has' || be === 'have') &&
@@ -719,37 +787,12 @@ class Parser {
           th.filters.push({ kind: 'type', type: ty.name, ...(neg ? { not: true } : {}) });
           continue;
         }
-        if (
-          (be === 'is' || be === 'are') &&
-          this.lw(2) &&
-          couplingAt(this.wordsAhead(5).slice(2))?.role === 'filter'
-        ) {
-          this.hint(
-            `${w} ${be}`,
-            '',
-            '"that" carries no meaning; "is containing" is the filter "containing" (batch 19, 20)',
-          );
-          this.i += 2;
-          continue;
-        }
-        const cl = couplingAt(this.wordsAhead(4).slice(1));
-        if (cl) {
-          this.sawThat = true;
-          this.hint(
-            `${w} ${cl.word.claim[0]}`,
-            cl.word.filter,
-            '"that" carries no meaning; the -ing form filters (batch 19)',
-          );
-          this.i++;
-          // The claim form after "that" reads as the filter.
-          this.i += cl.length;
-          this.couple(th, cl.word.word, not, depth);
-          not = false;
-          continue;
-        }
-        this.hint(w, '', '"that" carries no meaning and is read past (batch 19)');
-        this.i++;
-        continue;
+        // that goes only with is <state>, is a <type> and has a value (2026-12-12 03:15: that contains,
+        // that is containing and a bare that are dropped, with no hint).
+        this.fail(
+          `"that ${be ?? ''}" is not a form`,
+          'a filter is written in its own form: the Row containing "A", the 2nd Row that is checked',
+        );
       }
       if (w === 'not') {
         not = !not;
@@ -774,6 +817,7 @@ class Parser {
         const filterNext =
           next[0] === 'not' ||
           next[0] === 'that' ||
+          (next[0] === 'where' && this.partAt(1)) ||
           cn?.role === 'filter' ||
           next[0] === 'without' ||
           (cn?.role === 'claim' && (this.sawThat || !!this.opts.filterOnly) && !CLAIM_START.test(next[0]));
@@ -786,9 +830,9 @@ class Parser {
         this.i++;
         continue;
       }
-      if (w === 'with' && this.partAt()) {
-        th.filters.push(this.part(not));
-        not = false;
+      if (w === 'where' && this.partAt()) {
+        if (not) this.fail('"not where"', 'write the not in the comparison: where the label is not "Name"');
+        th.filters.push(this.part());
         continue;
       }
       const cl = couplingAt(this.wordsAhead(4));
@@ -831,32 +875,47 @@ class Parser {
     if (not) this.fail('"not" with nothing after it');
   }
 
-  /** At `with|has|have the <part>`: whether a part of the thing is named here. */
+  /** At `where the <part>`: whether a part of the thing is named here. */
   partAt(k = 0): boolean {
-    return this.lw(k + 1) === 'the' && PART_WORDS.has(this.lw(k + 2) ?? '');
+    const p = this.lw(k + 2) ?? '';
+    return (
+      this.lw(k + 1) === 'the' && (PART_WORDS.has(p) || (p === 'attribute' && this.peek(k + 3)?.t === 'str'))
+    );
   }
 
-  /** `with the label "Name"`, `has the identifier containing "Case" ignoring case` (held 23:14, 23:27). */
-  part(not: boolean): Extract<Filter, { kind: 'part' }> {
+  /**
+   * `where the label is "Name"`, `where the identifier contains /Case/ ignoring case`, `where the
+   * attribute "href" contains "/help"` (locked 2026-12-12 01:45): the comparison is always written.
+   */
+  part(): PartFilter {
     this.i += 2;
     const part = this.lw()!;
     this.i++;
-    const cl = couplingAt(this.wordsAhead(4));
-    let word: string | undefined;
-    if (cl && cl.word.takes !== 'thing' && cl.word.kind === 'verb') {
-      word = cl.word.word;
-      this.i += cl.length;
+    let attr: string | undefined;
+    if (part === 'attribute') {
+      attr = String(this.peek()!.v);
+      this.i++;
     }
-    if (!this.peek()) this.fail(`"with the ${part}" has nothing after it`);
-    const object = this.object(word ?? 'equal', 0);
-    if (object.kind !== 'value' && object.kind !== 'list')
-      this.fail(`"with the ${part}" takes a value`, `the Textbox with the ${part} "Name"`);
+    const at = this.i;
+    const said = `where the ${part}${attr ? ` "${attr}"` : ''}`;
+    if (!this.peek()) this.fail(`"${said}" has nothing after it`, `${said} is "…"`);
+    let c: Claim;
+    try {
+      c = this.claim();
+    } catch {
+      this.i = at;
+      this.fail(`"${said}" needs a comparison`, `${said} is "Name", ${said} contains "Na"`);
+    }
+    if (c.kind !== 'couple' || (c.object.kind !== 'value' && c.object.kind !== 'list') || c.and)
+      this.fail(`"${said}" compares a value`, `${said} is "Name", ${said} contains "Na"`);
     return {
       kind: 'part',
       part,
-      ...(word && word !== 'equal' ? { word } : {}),
-      object: object as Value | ValueList,
-      ...(not ? { not: true } : {}),
+      ...(attr !== undefined ? { attr } : {}),
+      word: c.word,
+      ...(c.is ? { is: true as const } : {}),
+      object: c.object as Value | ValueList,
+      ...(c.not ? { not: true } : {}),
     };
   }
 
@@ -972,7 +1031,6 @@ class Parser {
         this.i += 3;
         return { kind: 'valued', not: true };
       }
-      if (w === 'have' && this.partAt()) return this.part(true);
       if (w === 'have') {
         this.i++;
         return { kind: 'couple', word: 'with', not: true, object: this.object('with', 0) };
@@ -1038,7 +1096,6 @@ class Parser {
       this.i += 3;
       return { kind: 'valued', ...(none ? { not: true } : {}) };
     }
-    if ((w === 'has' || w === 'have') && this.partAt()) return this.part(false);
     if (w === 'has' || w === 'have') {
       this.i++;
       if (this.lw() === 'not') {
@@ -1124,7 +1181,9 @@ export function parseCheck(src: string, opts: ParseOptions = {}): Check & { hint
 
 /** The claim slot (batch 24): the last filter of the subject's own level pops out. */
 export function popClaim(subject: Operand): Check {
-  if (subject.kind === 'thing' && subject.filters.length) {
+  // A where-filter (locked 2026-12-12) has no claim form: it stays in the subject.
+  const tail = subject.kind === 'thing' ? subject.filters[subject.filters.length - 1] : undefined;
+  if (subject.kind === 'thing' && subject.filters.length && tail?.kind !== 'part') {
     const last = subject.filters[subject.filters.length - 1];
     const rest = { ...subject, filters: subject.filters.slice(0, -1) };
     const claim: Claim =
@@ -1245,8 +1304,9 @@ export function writeOperand(o: Operand): string {
     case 'it':
       return o.word;
     case 'of':
-      return `${o.vtype} of ${o.extra ? `${valueText(o.extra)} in ` : ''}${writeOperand(o.inside)}`;
+      return `${o.article ? `${o.article} ` : ''}${o.extra ? valueText(o.extra) : ''} ${o.first ? 'match' : 'matches'} in ${writeOperand(o.inside)}`;
     case 'thing': {
+      if (o.countAfter) return `(${writeOperand({ ...o, vtype: undefined, countAfter: undefined })}) count`;
       const parts: string[] = [];
       if (o.quant) parts.push(o.quant);
       if (o.nth) parts.push(posText(o.nth));
@@ -1260,6 +1320,8 @@ export function writeOperand(o: Operand): string {
       }
       for (const s of o.states) parts.push(s.not ? `not ${s.state}` : s.state);
       if (o.name) parts.push(valueText(o.name));
+      const fp = o.filters.find((f): f is PartFilter => f.kind === 'part' && !!f.front);
+      if (fp) parts.push(writeOperand(fp.object));
       if (o.type) parts.push(typeText(o));
       if (o.pick !== undefined) parts.push(`#${o.pick}`);
       if (o.vtype) parts.push(o.vtype);
@@ -1271,7 +1333,7 @@ export function writeOperand(o: Operand): string {
             `that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`,
           );
         } else if (f.kind === 'part') {
-          parts.push(`${f.not ? 'not ' : ''}with ${partText(f)}`);
+          if (!f.front) parts.push(`where ${partText(f)}`);
         } else if (f.kind === 'valued') {
           parts.push(`that ${o.plural && !o.quant ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`);
         } else if (f.kind === 'state') {
@@ -1290,8 +1352,18 @@ export function writeOperand(o: Operand): string {
 /** The parts of a thing that `with the …` names (held 2026-12-11 23:14, 23:27). */
 export const PART_WORDS = new Set(['identifier', 'label', 'text', 'value', 'content']);
 
-function partText(f: { part: string; word?: string; object: Value | ValueList }): string {
-  return `the ${f.part}${f.word ? ` ${formFor(f.word, 'filter')}` : ''} ${writeOperand(f.object)}`;
+function partText(f: PartFilter): string {
+  const cmp = writeClaim(
+    {
+      kind: 'couple',
+      word: f.word ?? 'equal',
+      object: f.object,
+      ...(f.is ? { is: true } : {}),
+      ...(f.not ? { not: true } : {}),
+    },
+    false,
+  );
+  return `the ${f.part}${f.attr !== undefined ? ` "${f.attr.replace(/(["\\])/g, '\\$1')}"` : ''} ${cmp}`;
 }
 
 function writeTest(c: Claim): string {
@@ -1311,9 +1383,7 @@ export function writeClaim(c: Claim, plural: boolean): string {
     case 'valued':
       return `${plural ? 'have' : 'has'} ${c.not ? 'no' : 'a'} value`;
     case 'part':
-      return c.not
-        ? `${plural ? 'do' : 'does'} not have ${partText(c)}`
-        : `${plural ? 'have' : 'has'} ${partText(c)}`;
+      return `where ${partText(c)}`;
     case 'same':
       return `${be} ${c.not ? 'not ' : ''}${writeOperand(c.object)}`;
     case 'couple': {

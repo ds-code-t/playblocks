@@ -75,7 +75,7 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   assert.match(
     readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
-    /ensure the number of Rows in the "Orders" Table is at least 1'\);\n\s+await pb\('for every Row/,
+    /ensure the Rows count in the "Orders" Table is at least 1'\);\n\s+await pb\('for every Row/,
   );
 
   // The plural: "more than one" at the front of the pill, the declared plural word in its own colour.

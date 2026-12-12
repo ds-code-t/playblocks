@@ -32,12 +32,12 @@ test('soft copy', async ({ page }) => {
   settings({ viewer: 'steps' });
   await page.evaluate(() => document.querySelector('div')?.remove());
   await pb('click the "Go" Button');
-  await pb('verify the "3 orders" Text has text "4 orders"');
+  await pb('verify the "3 orders" Text is "4 orders"');
   await pb('ensure the "Orders" Heading is visible');
 });
 test('never', async ({ page }) => {
   settings({ intrusiveness: { never: true } });
-  await pb('verify the "3 orders" Text has text "4 orders"');
+  await pb('verify the "3 orders" Text is "4 orders"');
   await pb('click the "Go" Button', { timeout: 800 }).catch(() => {});
   // Nothing was marked in the page while diagnosing the click.
   const marked = await page.evaluate(() => document.querySelectorAll('[data-pb-failing]').length);

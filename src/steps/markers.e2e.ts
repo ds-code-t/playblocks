@@ -75,7 +75,7 @@ test('live state versus attributes: plain words read what a person sees now (cal
     await ok('click the "Terms" Checkbox');
     await ok('click the "News" Checkbox');
     // Plain words: the live value and state.
-    await ok('ensure the "Name" Textbox has value "New"');
+    await ok('ensure the "Name" Textbox is "New"');
     await ok('ensure the "Terms" Checkbox is unchecked');
     await ok('ensure the "News" Checkbox is checked');
     // Named under the hood: the HTML attribute, still the starting value.
@@ -84,10 +84,10 @@ test('live state versus attributes: plain words read what a person sees now (cal
     await ok('ensure the "Terms" Checkbox has the checked attribute');
     await ok('ensure the "News" Checkbox has no checked attribute');
     // "filled" and "empty" as filters read the live value too.
-    await ok('ensure the 2nd filled Textbox has value "Paris"');
-    await ok('ensure the empty Textbox has value ""');
+    await ok('ensure the 2nd filled Textbox is "Paris"');
+    await ok('ensure the empty Textbox is ""');
     await ok('enter "75001" into the empty Textbox');
-    await ok('ensure the "Zip" Textbox has value "75001"');
+    await ok('ensure the "Zip" Textbox is "75001"');
     await bad('ensure the empty Textbox exists');
     // The snapshot keeps both, each with its source.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());

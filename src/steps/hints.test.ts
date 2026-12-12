@@ -19,13 +19,13 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.deepEqual(h[0]!.fix, {
     label: 'Add the count check before it',
     insert: 'before',
-    sentence: 'ensure the number of Rows in the "Orders" Table is at least 1',
+    sentence: 'ensure the Rows count in the "Orders" Table is at least 1',
   });
   assert.match(h[1]!.message, /any Button/);
   // With the check before it, no hint.
   assert.equal(
     hintsFor([
-      'ensure the number of Rows in the "Orders" Table is at least 1',
+      'ensure the Rows count in the "Orders" Table is at least 1',
       'for every Row in the "Orders" Table: ensure the "Paid" Text is visible',
     ]).length,
     0,

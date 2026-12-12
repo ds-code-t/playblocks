@@ -73,7 +73,7 @@ test('as names what a step found, for the steps nested under it', async ({ page 
   });
   await pb('ensure the "Done" Button is visible');
   expect(resolve('{{b}}')).toBeNull();
-  await pb('hover the "Other" Button as "o", click {{o}}');
+  await pb('hover over the "Other" Button as "o", click {{o}}');
 });
 `;
 

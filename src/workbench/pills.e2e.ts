@@ -246,7 +246,7 @@ test('under the hood: a light bluish outline and a tooltip, no text label (CS 27
 
 test('h', async ({ page }) => {
   await pb('ensure the "Name" Textbox has the value attribute "Ada"');
-  await pb('click the Button where "css=[data-id=x]"');
+  await pb('click the Button where the query is "css=[data-id=x]"');
   await pb('click the "Save" Button');
 });
 `,

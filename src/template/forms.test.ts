@@ -66,8 +66,8 @@ test('bare wildcards are spliced before the step is read; filled with nothing, t
   );
   // Quoted forms are left for the piece that uses them.
   assert.equal(
-    fillWildcards(`type "{{verb}}" into '{{t}}'`, { values: v }).text,
-    `type "{{verb}}" into '{{t}}'`,
+    fillWildcards(`enter "{{verb}}" into '{{t}}'`, { values: v }).text,
+    `enter "{{verb}}" into '{{t}}'`,
   );
 });
 

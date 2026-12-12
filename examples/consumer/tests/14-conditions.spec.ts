@@ -15,7 +15,7 @@ test('an inline if runs the rest of the sentence only when its check passes', as
   );
   expect(resolve('{{state}}')).toBe('opened it');
   // Now they are visible: the if runs, the else does not.
-  await pb('if the "Extra details" Text is visible, save "open" as "state", otherwise save "closed" as "state"');
+  await pb('if the "Extra details" Text is visible, save "open" as "state", else save "closed" as "state"');
   expect(resolve('{{state}}')).toBe('open');
 });
 
@@ -29,7 +29,7 @@ test('else if: the first true branch wins, later ones are not even looked at', a
 
 test('phrases before the if always run', async () => {
   await pb('enter "Ada" into the "Full name" Textbox, then if {{nothing}}, enter "Bo" into the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox has value "Ada"');
+  await pb('ensure the "Full name" Textbox is "Ada"');
 });
 
 test('values read by the false-values rule, or by their own rule', async () => {

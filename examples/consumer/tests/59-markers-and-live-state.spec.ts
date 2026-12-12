@@ -29,11 +29,11 @@ test('live state versus the HTML attribute', async ({ page }) => {
   await page.setContent(FORM);
   await pb('overwrite the "Nickname" Textbox with "New"');
   await pb('click the "Terms" Checkbox');
-  await pb('ensure the "Nickname" Textbox has value "New"');
+  await pb('ensure the "Nickname" Textbox is "New"');
   await pb('ensure the "Nickname" Textbox has the value attribute "Old"');
   await pb('ensure the "Terms" Checkbox is unchecked');
   await pb('ensure the "Terms" Checkbox has the checked attribute');
   await pb('enter "Paris" into the "City" Textbox');
-  await pb('ensure the 1st filled Textbox has value "New"');
-  await pb('ensure the empty Textbox has value ""');
+  await pb('ensure the 1st filled Textbox is "New"');
+  await pb('ensure the empty Textbox is ""');
 });

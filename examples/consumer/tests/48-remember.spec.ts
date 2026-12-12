@@ -1,5 +1,5 @@
 // Remember (Dan, 2026-12-04, locked): a block that works out a value (a GUID, say) works it out
-// once and reuses it while inside the chosen block (a loop, the parent step, or the test), and
+// once and reuses it while in the chosen block (a loop, the parent step, or the test), and
 // works it out fresh the next time that block starts. An optional maximum age renews it.
 import { expect } from '@playwright/test';
 import { data, pb, repeat, resolve, test, valueMap } from 'playblocks';

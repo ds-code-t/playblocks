@@ -39,7 +39,7 @@ test("a block's table: its columns read the first row for the steps inside", asy
     },
     { type: 'container', table: table([['name'], ['Grace'], ['Hopper']]) },
   );
-  await pb('ensure the "Full name" Textbox has value "Grace"');
+  await pb('ensure the "Full name" Textbox is "Grace"');
   // A step's own table.
   await pb('save "{{name}} ({{row.plan}})" as "who"', { table: table([['name', 'plan'], ['Cy', 'Pro']]) });
   expect(resolve('{{who}}')).toBe('Cy (Pro)');

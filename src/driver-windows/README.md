@@ -15,7 +15,7 @@ Windows UI Automation driver behind the shared driver interface. `new WindowsDri
 - `fill` uses the Value pattern (control tier).
 - An elevated (administrator) window drops input from a non-elevated helper: the helper says so (`E_STATE`) instead of reporting ok.
 - Bringing the window to the front: the usual call first, then with a tap of Alt (Windows gives the front only to a process that had the last input), then once a minimize and restore. With a Store app such as Settings in front, the plain call never works (Casita retest 3).
-- A disabled element waits for the step's wait time to be enabled, then fails with "is disabled". A classic dialog box (`#32770`, a message box) inside the app reads as a dialog: `accept`/`dismiss the next Dialog` answers the one the next step opens, or one already open; `dismiss the Dialog` answers the one open now.
+- A disabled element waits for the step's wait time to be enabled, then fails with "is disabled". A classic dialog box (`#32770`, a message box) in the app reads as a dialog: `accept`/`dismiss the next Dialog` answers the one the next step opens, or one already open; `dismiss the Dialog` answers the one open now.
 
 ## The overlay over an app (batch 13, G154)
 

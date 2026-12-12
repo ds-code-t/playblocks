@@ -77,11 +77,11 @@ defineStep('set the {theme} theme', {
     (await page.textContent('#picker-list')) ?? '',
     /set the "theme" theme[\s\S]*Pick a colour theme/,
   );
-  await page.fill('#picker-q', 'check the "Agree" Checkbox');
+  await page.fill('#picker-q', 'click the "Agree" Checkbox');
   await page.waitForSelector('#picker-list li .group:text("Sentence")');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /Added/.test(document.querySelector('#status')!.textContent!));
-  await save(`await pb('click the "Save" Button');\n  await pb('check the "Agree" Checkbox');`);
+  await save(`await pb('click the "Save" Button');\n  await pb('click the "Agree" Checkbox');`);
 
   // A phrase row's + adds a phrase after that row.
   await page.evaluate(() => {

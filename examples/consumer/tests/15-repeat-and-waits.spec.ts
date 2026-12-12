@@ -71,7 +71,7 @@ test('or: the first element that is ready; and: each in order', async () => {
   await pb('enter "Ada" into the "Full name" Textbox');
   await pb('click the "Never shown" Button or the "Submit" Button');
   await pb('ensure the "submitted Ada" Text is visible');
-  await pb('check the "Gift wrap" Checkbox and the "Express" Radio');
+  await pb('click the "Gift wrap" Checkbox and the "Express" Radio');
   await pb('ensure the "Gift wrap" Checkbox and the "Express" Radio is checked');
   await pb('wait for the "Never shown" Text or the "submitted Ada" Text');
   await pb('ensure the "Never shown" Text or the "Kitchen sink" Heading is visible');
@@ -82,5 +82,5 @@ test('or: the first element that is ready; and: each in order', async () => {
 
 test('the chained joiner runs the next phrase at once and keeps focus', async () => {
   await pb('click the "Full name" Textbox; type "Grace"; press "End"');
-  await pb('ensure the "Full name" Textbox has value "Grace"');
+  await pb('ensure the "Full name" Textbox is "Grace"');
 });

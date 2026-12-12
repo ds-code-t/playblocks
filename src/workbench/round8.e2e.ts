@@ -319,7 +319,7 @@ test('questions and placements across reloads and pages; recording from the pane
     )) as unknown as { placed: { visible?: boolean; why?: string }[]; miss?: unknown[] }[];
     assert.ok(!placed[0].miss, JSON.stringify(placed[0]));
     for (const p of placed[0].placed) assert.equal(p.visible, true, JSON.stringify(p));
-    // Recording: the panel's Record button starts afresh, and a click inside the frame is kept.
+    // Recording: the panel's Record button starts afresh, and a click in the frame is kept.
     await ok(agent('record', 'start'));
     await page.click('#go');
     await ok(agent('record', 'stop'));

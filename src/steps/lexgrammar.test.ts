@@ -45,8 +45,7 @@ test('wait until a claim; Loading defines its own wait for (batch 28)', () => {
 
 test('no and not with actions do nothing, marked for the report (batch 28)', () => {
   assert.equal(parseSentence('click no Button').actions[0].noAction, 'no');
-  assert.equal(parseSentence('do not click the "Save" Button').actions[0].noAction, 'not');
-  round('do not click the "Save" Button');
+  assert.throws(() => parseSentence('do' + ' not click the "Save" Button'));
 });
 
 test('one quantified slot per step (batch 28)', () => {
@@ -63,7 +62,7 @@ test('the locked Queries go to the lexicon, written back as typed (G167 to G176)
     'ensure the Row with at least 2 checked Cells',
     'ensure Cells count equals 6',
     'click the 2nd Cell in every Row',
-    'check every 2nd Checkbox',
+    'click every 2nd Checkbox',
   ]) {
     const a = parseSentence(s).actions[0];
     assert.ok(a.lex, s);

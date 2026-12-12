@@ -8,9 +8,9 @@ test('a secret field keeps no past values, and the log is not on the page (R12-1
   expect(page.url()).toContain('kitchen');
   await pb('enter "hunter2-r12" into the "Password" Textbox');
   // Now included, the field still holds it; once cleared, nothing in the past does.
-  await pb('ensure the "Password" Textbox had value "hunter2-r12"');
+  await pb('ensure the "Password" Textbox was "hunter2-r12"');
   await pb('clear the "Password" Textbox');
-  await expect(pb('ensure the "Password" Textbox had value "hunter2-r12" in the last 10 seconds')).rejects.toThrow();
+  await expect(pb('ensure the "Password" Textbox was "hunter2-r12" in the last 10 seconds')).rejects.toThrow();
   // Nothing a page script can read: no global, no value anywhere on the window.
   const found = await page.evaluate(() => {
     const w = window as unknown as Record<string | symbol, unknown>;
@@ -90,11 +90,11 @@ test('a known secret typed into a plain field is not kept, and a page script can
   await pb('overwrite the "Notes" Textbox with "plain notes"');
   // The log works: a value only the past holds is found, in a field that never held a secret.
   await pb('enter "Ada" into the "Full name" Textbox, then clear the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox had value "Ada" in the last 10 seconds');
+  await pb('ensure the "Full name" Textbox was "Ada" in the last 10 seconds');
   // The Notes field held a secret, so it is a secret field from then on: even its plain value is not kept.
   await pb('clear the "Notes" Textbox');
-  await expect(pb('ensure the "Notes" Textbox had value "plain notes" in the last 10 seconds')).rejects.toThrow();
-  await expect(pb('ensure the "Notes" Textbox had value "{{tok}}" in the last 10 seconds')).rejects.toThrow();
+  await expect(pb('ensure the "Notes" Textbox was "plain notes" in the last 10 seconds')).rejects.toThrow();
+  await expect(pb('ensure the "Notes" Textbox was "{{tok}}" in the last 10 seconds')).rejects.toThrow();
   await page.waitForTimeout(200);
   const stolen = await page.evaluate(() => (window as unknown as { __stolen: string[] }).__stolen.join('|'));
   expect(stolen).not.toContain('s3cr3t-r13-value');

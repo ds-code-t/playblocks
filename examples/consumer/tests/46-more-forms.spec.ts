@@ -13,7 +13,7 @@ test('go back to the page before', async ({ page }) => {
 test('paste a long text the way a person does', async () => {
   await pb('navigate to the "Kitchen" Page');
   await pb('paste "a long text, pasted at once" into the "Notes" Textbox');
-  await pb('ensure the "Notes" Textbox has value "a long text, pasted at once"');
+  await pb('ensure the "Notes" Textbox is "a long text, pasted at once"');
 });
 
 test('close a browser the test opened; focus goes back to the one before', async () => {

@@ -23,7 +23,7 @@ test('checks on several elements: plural, every / all, any, no, exactly', async 
 });
 
 test('actions on several elements: any does nothing when there is none; a plural needs two', async () => {
-  await pb('click any Button where "css=#nothing-here"');
+  await pb('click any Button where the query is "css=#nothing-here"');
   await pb('check every Checkbox');
   await pb('ensure the Checkbox is checked');
   await expect(pb('check Checkboxes', { timeout: 500 })).rejects.toThrow(/means more than one; 1 found/);
@@ -31,14 +31,14 @@ test('actions on several elements: any does nothing when there is none; a plural
 
 test('every and all need at least one element, in checks and actions (2026-12-05)', async () => {
   // A page that has none (or has not drawn them yet) never passes "every".
-  await expect(pb('ensure every Button where "css=#nothing-here" is visible', { timeout: 500 })).rejects.toThrow(
+  await expect(pb('ensure every Button where the query is "css=#nothing-here" is visible', { timeout: 500 })).rejects.toThrow(
     /was found, and every needs at least one/,
   );
-  await expect(pb('click every Button where "css=#nothing-here"', { timeout: 500 })).rejects.toThrow(
+  await expect(pb('click every Button where the query is "css=#nothing-here"', { timeout: 500 })).rejects.toThrow(
     /there is nothing to click/,
   );
   // "None is fine" is said with no.
-  await pb('ensure no Button where "css=#nothing-here" is visible');
+  await pb('ensure no Button where the query is "css=#nothing-here" is visible');
 });
 
 test('lists: any of, all of, none of, each item with its own quantity', async () => {

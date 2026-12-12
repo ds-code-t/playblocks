@@ -40,7 +40,7 @@ test('the embedded web graft: the page replaces the tree view of it, moved and s
   // The tree's own copy of the web content gave way; the window's own controls stay.
   assert.equal(merged.nodes.filter((n) => n.text === 'Buy' || n.name === 'Buy').length, 1);
   assert.ok(merged.byRef.has('n1'));
-  // Covers keep pointing inside the page.
+  // Covers keep pointing in the page.
   assert.equal(merged.node('w0n2').reveal?.[0]?.target, 'w0n3');
   assert.equal(merged.file.sources?.at(-1)?.name, 'cdp');
   assert.ok(merged.nodes.some((n) => n.src === 'cdp'));

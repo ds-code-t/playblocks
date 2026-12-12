@@ -49,5 +49,5 @@ test('under, above and near, and their opposites', async ({ page }) => {
   await pb('above the "Ads" Heading, click the "Buy" Button');
   await pb('ensure the "Bought main" Button is visible');
   await page.setContent(PAGE);
-  await pb('not under the "Main" Heading, ensure there is no "Buy" Button');
+  await pb('not below the "Main" Heading, ensure there is no "Buy" Button');
 });

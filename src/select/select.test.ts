@@ -65,7 +65,7 @@ test('tokenize: operators are capital words and >> outside quotes and operand br
   assert.deepEqual(
     tokenize('a\\ AND b').map((x) => x.t),
     ['operand'],
-    'an escaped space keeps AND inside the operand',
+    'an escaped space keeps AND in the operand',
   );
 });
 

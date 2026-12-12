@@ -1,4 +1,4 @@
-// group, parent and grandparent groups, Section by label, item, and context inside the element's own
+// group, parent and grandparent groups, Section by label, item, and context in the element's own
 // words (Dan, 2026-12-05 23:45 to 2026-12-06 00:12, locked).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -75,9 +75,7 @@ test('groups, Sections, items and between', async () => {
     // between: after one element and before another.
     await run('click the 1st Button between the "Totals" Heading and the "Notes" Heading');
     assert.equal(await out(), 'Sum');
-    await run(
-      'ensure the last Button between the "Totals" Heading and the "Notes" Heading has text "Average"',
-    );
+    await run('ensure the last Button between the "Totals" Heading and the "Notes" Heading is "Average"');
     // The item of a match: its highest wrapper holding only that match.
     await run('ensure the item of the 3rd "Open" Button has the class attribute "wrap"');
     await run('ensure the item of the 3rd "Open" Button contains "Order 3"');

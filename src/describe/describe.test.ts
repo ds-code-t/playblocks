@@ -194,14 +194,21 @@ test('the default catalog: header cells are their own types, look-named buttons,
   assert.equal(getCategory('Error banner')!.severity, 'error');
 });
 
-test('descriptions: contains as a relation, states as filters after the type, "with the text"', async () => {
+test('descriptions: contains as a relation, states as filters after the type', async () => {
   const { formatDescription, parseDescription } = await import('./parse.ts');
-  const r = parseDescription('the Row containing the first Cell with the text "Ann"');
+  const r = parseDescription('the Row containing the first "Ann" Cell');
   assert.equal(r.context[0].rel, 'contains');
   assert.equal(r.context[0].target.ordinal, 1);
   assert.equal(r.context[0].target.text, 'Ann');
-  assert.equal(formatDescription(r), 'the Row containing the 1st Cell with the text "Ann"');
-  assert.equal(parseDescription('the Section that contains the "Total" Text').context[0].rel, 'contains');
+  assert.equal(formatDescription(r), 'the Row containing the 1st "Ann" Cell');
+  // with the text, named, which and where "…" are not words of the grammar (2026-12-12).
+  for (const s of [
+    'the Cell with' + ' the text "Ann"',
+    'the Button named' + ' "Save"',
+    'the Button where' + ' "css=x"',
+  ])
+    assert.throws(() => parseDescription(s), s);
+  assert.equal(parseDescription('the Section containing the "Total" Text').context[0].rel, 'contains');
   assert.equal(
     parseDescription('the Button containing "Sav"').exact,
     false,
@@ -209,7 +216,7 @@ test('descriptions: contains as a relation, states as filters after the type, "w
   );
   assert.deepEqual(parseDescription('the Links that are not displayed').states, ['invisible']);
   assert.deepEqual(parseDescription('the displayed Links').states, ['displayed']);
-  assert.deepEqual(parseDescription('the Buttons which are visible').states, ['visible']);
+  assert.deepEqual(parseDescription('the Buttons that are visible').states, ['visible']);
 });
 
 test('quantities in descriptions read and write back by their grammar', async () => {
@@ -226,9 +233,6 @@ test('quantities in descriptions read and write back by their grammar', async ()
     [parseDescription('Buttons').plural, parseDescription('the Button').plural],
     [true, undefined],
   );
-  assert.equal(
-    parseDescription('exactly "Save" Button').caseSensitive,
-    true,
-    '"exactly" before text keeps its meaning',
-  );
+  // exactly is for numbers only (held 2026-12-12): not a case switch before text.
+  assert.throws(() => parseDescription('exactly "Save" Button'));
 });

@@ -31,12 +31,12 @@ test('Linux: gedit as an app in a saved test', { skip: why || false }, async (t)
 test('desktop', async () => {
   await pb('open the "Text Editor" App');
   await pb('ensure "{{$APP.program}}" is "gedit", then ensure "{{$APP.title}}" contains "gedit"');
-  await pb('type "hello from PlayBlocks"');
-  await pb('ensure the 1st Textbox has value "hello from PlayBlocks"');
+  await pb('enter "hello from PlayBlocks"');
+  await pb('ensure the 1st Textbox is "hello from PlayBlocks"');
   // Characters off the keyboard map, several in a row (round 8, R8-1).
   await pb('press "Control+A", then press "Delete"');
-  await pb('type "Grüße — naïve café 👍"');
-  await pb('ensure the 1st Textbox has value "Grüße — naïve café 👍"');
+  await pb('enter "Grüße — naïve café 👍"');
+  await pb('ensure the 1st Textbox is "Grüße — naïve café 👍"');
   await pb('click the 1st "Menu" Button, then ensure the "Save As…" Button is visible');
   await pb('press "Escape", then ensure the "Save As…" Button is not visible');
   await pb('close the App, then ensure "{{$count($APPS)}}" is "0"');
@@ -71,7 +71,7 @@ test('Linux: a desktop session through the CLI (snap, find, step)', { skip: why 
       lines.some((l) => typeof l === 'string' && /button "Save"/.test(l)),
       JSON.stringify(lines).slice(0, 800),
     );
-    await ok('step', 'type "abc", then ensure the 1st Textbox has value "abc"');
+    await ok('step', 'enter "abc", then ensure the 1st Textbox is "abc"');
     const shot = await cli('screenshot');
     assert.ok(shot.ok || shot.err?.code === 'E_UNKNOWN_OP', JSON.stringify(shot.err));
   } finally {

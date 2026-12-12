@@ -140,16 +140,16 @@ for (const which of ['chromium', 'firefox'] as const) {
     // Names inside attributes, cleaned: pyWorkArea is "work area" (platform prefix dropped).
     assert.equal(await idOf(page, "the 'work area' Frame"), 'pyWorkArea');
     // A heading just before a Section names it; contains as a relation.
-    assert.equal(await idOf(page, 'the "Totals" Section that contains the "42" Text'), 'totals');
-    assert.equal(await idOf(page, 'the "Totals" Section that contains the "43" Text'), '(none)');
+    assert.equal(await idOf(page, 'the "Totals" Section containing the "42" Text'), 'totals');
+    assert.equal(await idOf(page, 'the "Totals" Section containing the "43" Text'), '(none)');
     // Severity: one rule, strongest clue first; colour never alone.
     assert.equal(await idOf(page, 'the Error banner'), 'ban-err');
     assert.equal(await idOf(page, 'the Info banner'), 'ban-info');
     assert.equal(await idOf(page, 'the "Copied" Toast'), 'toast');
     assert.equal(await idOf(page, 'the "New" Badge'), 'badge');
     // Rows: a numbered column names its rows; otherwise a row is its whole text.
-    await runSentence(page, 'ensure the "Qty" Cell in the "2" Row has text "9"', { timeout: 3000 });
-    await runSentence(page, 'ensure the "Qty" Cell in the Row containing "Bo" has text "5"', {
+    await runSentence(page, 'ensure the "Qty" Cell in the "2" Row is "9"', { timeout: 3000 });
+    await runSentence(page, 'ensure the "Qty" Cell in the Row containing "Bo" is "5"', {
       timeout: 3000,
     });
     await assert.rejects(runSentence(page, 'click the "Qty" Cell in the "Bo" Row', { timeout: 800 }));

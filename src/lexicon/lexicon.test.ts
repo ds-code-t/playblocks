@@ -222,10 +222,13 @@ describe('Queries: reading and writing back', () => {
     assert.equal(both.filters.length, 2, 'and climbs back to the Row');
     round('Row equaling "x"');
   });
-  test('`that` is read past, with a hint; `that is` after a pick stays (batch 19, 24)', () => {
-    const r = normaliseQuery('the Row that contains "A"', P);
-    assert.equal(r.text, 'the Row containing "A"');
-    assert.ok(r.hints.some((h) => /that/.test(h.from)));
+  test('`that` goes only with is <state>, is a <type>, has a value (2026-12-12 03:15)', () => {
+    for (const s of [
+      'the Row that' + ' contains "A"',
+      'the Row that' + ' is containing "A"',
+      'the Row that' + ' "A"',
+    ])
+      assert.throws(() => parseQuery(s, P), s);
     round('Checkbox #2 that is checked');
     const front = normaliseQuery('the Checkbox that is checked', P);
     assert.ok(front.hints.some((h) => /in front/.test(h.to)));
@@ -242,8 +245,14 @@ describe('Queries: reading and writing back', () => {
   });
   test('value types read their left side, and the of form (batch 18)', () => {
     round('Cells count');
-    round('count of Rows containing "A"');
-    round('matches of /\\d+/ in "order 123"');
+    round('the Rows count');
+    round('(the Cells containing "5") count');
+    round('the /\\d+/ matches in "order 123"');
+    round('the /\\d+/ match in "order 123"');
+    round('/\\d+/ matches in "order 123"');
+    // <value type> of is dropped (locked 2026-12-12 01:45).
+    for (const x of ['count of Rows', 'matches of /x/ in "y"', 'label of the Button'])
+      assert.throws(() => parseQuery(x, P), x);
     round('"5" number');
     round('{{total}} number');
     assert.throws(() => parseQuery('the button', P), /lowercase/);
@@ -300,7 +309,7 @@ describe('the claim slot (batch 24, judgment call 4)', () => {
     assert.equal(c.hints.length, 0, 'no longer rewritten, so no hint');
     assert.equal(writeCheck(parseCheck('the Textbox is not "Ada"', P)), 'the Textbox is not "Ada"');
     assert.equal(
-      normaliseCheck('the Row that contains "A" is checked', P).text,
+      normaliseCheck('the Row containing "A" is checked', P).text,
       'the Row containing "A" is checked',
     );
   });
@@ -519,7 +528,7 @@ describe('quantifiers: the worked table', () => {
       'the Element containing "Open" and that is a Row',
     );
   });
-  test('with the identifier is the long form of the text in front of a type (held 2026-12-11 23:27)', async () => {
+  test('where the identifier is the long form of the text in front of a type (locked 2026-12-12 01:45)', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -528,27 +537,44 @@ describe('quantifiers: the worked table', () => {
         { type: 'Button', text: 'Name' },
       ],
     });
-    assert.deepEqual(await find(page, 'Textbox with the identifier "Name"'), ['Name']);
+    assert.deepEqual(await find(page, 'Textbox where the identifier is "Name"'), ['Name']);
     assert.deepEqual(await find(page, '"Name" Textbox'), ['Name']);
-    assert.deepEqual(await find(page, 'Textbox with the identifier "Name" or "Email"'), ['Name', 'Email']);
-    assert.deepEqual(await find(page, 'Textbox not with the identifier "Name"'), ['Email']);
-    assert.equal((await check(page, 'the 1st Textbox has the identifier "Name"')).pass, true);
-    assert.equal((await check(page, 'the 2nd Textbox has the identifier "Name"')).pass, false);
-    assert.equal((await check(page, 'the 2nd Textbox does not have the identifier "Name"')).pass, true);
+    assert.deepEqual(await find(page, 'Textbox where the identifier is "Name" or "Email"'), [
+      'Name',
+      'Email',
+    ]);
+    assert.deepEqual(await find(page, 'Textbox where the identifier is not "Name"'), ['Email']);
+    assert.equal(
+      (await check(page, 'the 1st Textbox is the Textbox where the identifier is "Name"')).pass,
+      true,
+    );
+    assert.equal(
+      (await check(page, 'the 2nd Textbox is the Textbox where the identifier is "Name"')).pass,
+      false,
+    );
+    assert.equal((await check(page, 'the 2nd Textbox is not the "Name" Textbox')).pass, true);
     for (const s of [
-      'the Textbox with the identifier "Name"',
-      'the Textbox with the identifier containing "Nam"',
-      'the Textbox with the label "name" ignoring case',
-      'the Textbox with the label starting with "Na" and with the identifier "Name"',
-      'the Textbox not with the label "Name"',
+      'the Textbox where the identifier is "Name"',
+      'the Textbox where the identifier contains "Nam"',
+      'the Textbox where the label is "name" ignoring case',
+      'the Textbox where the label starts with "Na" and where the identifier is "Name"',
+      'the Textbox where the label is not "Name"',
+      'the Textbox where the label does not contain "Na"',
+      'the Textbox where the label equals "Name"',
+      'the /^Na/ Textbox',
     ])
       assert.equal(writeOperand(parseQuery(s, P).query), s);
     for (const s of [
-      'the Textbox has the label "Name"',
-      'the Textboxes have the identifier containing "a"',
-      'the Textbox does not have the label matching /^N/',
+      'the Textbox label is "Name"',
+      'the Textbox where the label is "Name" is visible',
+      'the Textbox where the label contains /^N/ exists',
     ])
       assert.equal(writeCheck(parseCheck(s, P)), s);
+    // with only relates things; has the <part> and that are not forms (locked 2026-12-12 01:45).
+    for (const s of ['the Textbox with' + ' the label "Name"', 'the Textbox which' + ' is checked'])
+      assert.throws(() => parseQuery(s, P), s);
+    assert.throws(() => parseCheck('the Textbox has the label "Name"', P));
+    assert.throws(() => parseQuery('the Textbox where the label "Name"', P), /needs a comparison|compares/);
     // labelled is not a word of the grammar any more (Dan, 23:11).
     assert.throws(() => parseQuery('the Textbox labelled "Name"', P));
   });
@@ -768,8 +794,9 @@ describe('values, value types and relations', () => {
   });
   test('count and matches', async () => {
     assert.deepEqual(await find(page, 'Cells count'), [2]);
-    assert.deepEqual(await find(page, 'count of Cells containing "5"'), [1]);
-    assert.deepEqual(await find(page, 'matches of /\\d/ in "order 123"'), ['1', '2', '3']);
+    assert.deepEqual(await find(page, '(the Cells containing "5") count'), [1]);
+    assert.deepEqual(await find(page, 'the /\\d/ matches in "order 123"'), ['1', '2', '3']);
+    assert.deepEqual(await find(page, 'the /\\d/ match in "order 123"'), ['1']);
     assert.equal((await check(page, 'Cells count equals 2')).pass, true);
     assert.equal((await check(page, 'the 2nd Cell number greater than 6')).pass, true);
   });
@@ -828,7 +855,8 @@ describe('loops, waits and limits (batch 28)', () => {
   });
   test('no and not with actions do nothing (batch 28)', () => {
     assert.deepEqual(noAction('click no Button'), { phrase: 'click no Button', why: 'no' });
-    assert.deepEqual(noAction('do not click the Button'), { phrase: 'click the Button', why: 'not' });
+    // `do not` is dropped (locked 2026-12-12 01:45).
+    assert.equal(noAction('do' + ' not click the Button'), undefined);
     assert.equal(noAction('click the Button'), undefined);
     assert.equal(noAction('ensure no Button is visible'), undefined);
   });
@@ -859,7 +887,7 @@ describe('loops, waits and limits (batch 28)', () => {
   test('the sentence normaliser (judgment call 5)', () => {
     const r = normaliseSentence('repeat for every "Order" Rows: click it');
     assert.equal(r.text, 'for every "Order" Rows: click it');
-    assert.equal(normaliseSentence('click the Row that contains "x"').text, 'click the Row containing "x"');
+    assert.equal(normaliseSentence('click the Row containing "x"').hints.length, 0);
     // is with a value is a word of its own (locked 2026-12-11 23:08): no hint towards equals.
     assert.equal(normaliseSentence('ensure the "Name" Textbox is "Ada"').hints.length, 0);
     assert.equal(normaliseSentence('ensure the Textbox contains "is "').hints.length, 0);
@@ -871,14 +899,9 @@ describe('loops, waits and limits (batch 28)', () => {
 describe('typed text and the blocks give the same result (batch 26, the typed-text pass)', () => {
   // Each pair: a typed form and the locked form the blocks write; both read to the same tree.
   const pairs: [string, string][] = [
-    ['the Row that contains "A"', 'the Row containing "A"'],
     ['all Rows', 'every Row'],
     ['none of the Cells', 'no Cells'],
     ['Row without a Link', 'Row not with a Link'],
-    [
-      'the 2nd Row that contains a "Save" Button and contains a checked Box',
-      'the 2nd Row containing a "Save" Button and containing a checked Box',
-    ],
   ];
   for (const [typed, locked] of pairs)
     test(typed, () => {

@@ -13,19 +13,19 @@ test.beforeEach(async () => {
 test('typing text with an unfilled template fails and names it where the block says error', async () => {
   // The default (batch 14, G158) is a warning and a flag: the text is typed as written.
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500 });
-  await pb('ensure the "Full name" Textbox has value "Hi {{nobody}}"', { settings: { unresolved: 'allow' } });
+  await pb('ensure the "Full name" Textbox is "Hi {{nobody}}"', { settings: { unresolved: 'allow' } });
   await pb('clear the "Full name" Textbox');
   await expect(
     pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500, settings: { unresolved: 'error' } }),
   ).rejects.toThrow(/\{\{nobody\}\} is not filled/);
   await pb('save "Ada" as "nobody"');
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox has value "Hi Ada"');
+  await pb('ensure the "Full name" Textbox is "Hi Ada"');
 });
 
 test('a block can allow it', async () => {
   await pb('enter "Hi {{nobody2}}" into the "Full name" Textbox', { settings: { unresolved: 'allow' } });
-  await pb('ensure the "Full name" Textbox has value "Hi {{nobody2}}"', { settings: { unresolved: 'allow' } });
+  await pb('ensure the "Full name" Textbox is "Hi {{nobody2}}"', { settings: { unresolved: 'allow' } });
 });
 
 test('text saved now is filled when it is read later', async () => {
@@ -35,7 +35,7 @@ test('text saved now is filled when it is read later', async () => {
   ).rejects.toThrow(/\{\{guest\}\} is not filled/);
   await pb('save "Bo" as "guest"');
   await pb('enter "{{greeting}}" into the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox has value "Dear Bo"');
+  await pb('ensure the "Full name" Textbox is "Dear Bo"');
 });
 
 test('a check asks for it anywhere: is fully resolved', async () => {
