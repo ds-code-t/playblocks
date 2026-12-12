@@ -41,7 +41,33 @@ export function overrideValues(): Record<string, unknown> {
 
 // ---------- finished steps ----------
 
-const finished = new Map<string, Record<string, unknown>>();
+// A named step's record belongs to the test that ran it and ends with that test (Dan, 2026-12-11
+// 18:03; principle 15: every test starts clean). Before, one list per worker kept every record, so
+// a later test on the same worker could read an earlier test's values. Records are kept per owner:
+// the running test first, then the worker for steps run outside any test (a worker-level hook).
+// The owners are held weakly, so a test's records go when its scope goes. With no owner known
+// (plain code, outside any scope) the record goes on a list of its own.
+type StepRecords = Map<string, Record<string, unknown>>;
+let recordsOf = new WeakMap<object, StepRecords>();
+const unowned: StepRecords = new Map();
+let stepOwners: (() => object[]) | undefined;
+
+/** Say who owns named-step records right now, nearest first (the test, then the worker). */
+export function useStepOwners(fn: () => object[]): void {
+  stepOwners = fn;
+}
+
+/** The lists a named step is read from, nearest first; a record is written to the first. */
+function stepLists(create: boolean): StepRecords[] {
+  const out: StepRecords[] = [];
+  for (const o of stepOwners?.() ?? []) {
+    let m = recordsOf.get(o);
+    if (!m && create && !out.length) recordsOf.set(o, (m = new Map()));
+    if (m) out.push(m);
+  }
+  out.push(unowned);
+  return out;
+}
 
 /**
  * A named step finished: its saved values become reachable from anywhere by its name
@@ -57,7 +83,8 @@ export function finishStep(
     if (opts.quiet) return;
     throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
   }
-  const rec = { ...(finished.get(name) ?? {}), ...values };
+  const list = stepLists(true)[0];
+  const rec = { ...(list.get(name) ?? {}), ...values };
   // Block timings (Dan, 2026-12-05 02:15, locked): when it started and ended are fixed once set;
   // how long it took and how long since it ended are worked out when read.
   for (const k of ['$took', '$since']) delete (rec as Record<string, unknown>)[k];
@@ -73,9 +100,8 @@ export function finishStep(
       get: () => (typeof rec.$endedAt === 'number' ? Date.now() - rec.$endedAt : null),
     });
   }
-  finished.set(name, rec);
-  if (!opts.quiet && values.$status !== 'running')
-    for (const fn of recordListeners) fn(name, finished.get(name)!);
+  list.set(name, rec);
+  if (!opts.quiet && values.$status !== 'running') for (const fn of recordListeners) fn(name, rec);
 }
 
 const recordListeners: ((name: string, record: Record<string, unknown>) => void)[] = [];
@@ -85,16 +111,21 @@ export function onStepRecord(fn: (name: string, record: Record<string, unknown>)
 }
 
 export function finishedStep(name: string): Record<string, unknown> | undefined {
-  return finished.get(name);
+  for (const m of stepLists(false)) {
+    const rec = m.get(name);
+    if (rec) return rec;
+  }
+  return undefined;
 }
 
 export function finishedSteps(): string[] {
-  return [...finished.keys()];
+  return [...new Set(stepLists(false).flatMap((m) => [...m.keys()]))];
 }
 
 /** Test-only: forget finished steps and overrides. */
 export function resetLayers(): void {
-  finished.clear();
+  recordsOf = new WeakMap();
+  unowned.clear();
   overrides = undefined;
 }
 

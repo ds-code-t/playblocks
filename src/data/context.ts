@@ -5,7 +5,7 @@ import { dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { finishedStep, finishStep } from './layers.ts';
+import { finishedStep, finishStep, useStepOwners } from './layers.ts';
 import { useWriter } from './save.ts';
 import { Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 
@@ -136,6 +136,14 @@ useWriter(() => {
   } catch {
     return `worker ${process.env.TEST_WORKER_INDEX ?? process.pid}`;
   }
+});
+
+// Who owns a named step's record (Dan, 2026-12-11 18:03): the running test, then the worker. The
+// test is found from Playwright's own test info first, since a flow's scope is sealed and does not
+// lead back to the test that called it.
+useStepOwners(() => {
+  const test = getTestScope() ?? als.getStore()?.find('test');
+  return test ? [test, getWorkerScope()] : [getWorkerScope()];
 });
 
 /** The innermost scope: current step, else current test, else worker. */

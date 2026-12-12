@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { data, flow, parsePath, RUN_DATA_ENV, resetScopes, Scope, step, withScope } from './index.ts';
+import {
+  currentScope,
+  data,
+  flow,
+  parsePath,
+  RUN_DATA_ENV,
+  resetScopes,
+  Scope,
+  step,
+  withScope,
+} from './index.ts';
 
 test('paths', () => {
   assert.deepEqual(parsePath('customer.address.city'), ['customer', 'address', 'city']);
@@ -129,6 +139,41 @@ test('block timings: a named step keeps when it started and ended; took and sinc
     await step('Login', async () => {}, { name: 'Login' });
     assert.equal(finishedStep('Login')!.$runs, 2);
   });
+});
+
+test("a named step's values belong to the test that ran it and end with it", async () => {
+  // Dan, 2026-12-11 18:03 (principle 15: every test starts clean). Before, one list per worker kept
+  // every record, so a later test on the same worker read an earlier test's values.
+  const { finishStep, finishedStep, finishedSteps, resetLayers } = await import('./layers.ts');
+  const { resolve } = await import('../template/index.ts');
+  resetLayers();
+  try {
+    // Run outside any test (a worker-level hook): every test on the worker can read it.
+    finishStep('pbWorkerHook', { ready: true });
+    await withScope('test', 'the first test', async () => {
+      finishStep('pbPlaceOrder', { id: 'A-1001' });
+      assert.equal(resolve('{{pbPlaceOrder.id}}'), 'A-1001', 'readable in the test that ran it');
+      await withScope('step', 'a step inside it', async () => {
+        assert.equal(finishedStep('pbPlaceOrder')!.id, 'A-1001', 'and from the steps nested in that test');
+      });
+      assert.equal(finishedStep('pbWorkerHook')!.ready, true);
+      assert.deepEqual(finishedSteps().sort(), ['pbPlaceOrder', 'pbWorkerHook']);
+    });
+    await withScope('test', 'a later test on the same worker', async () => {
+      assert.equal(finishedStep('pbPlaceOrder'), undefined, 'a later test does not see it');
+      assert.equal(currentScope().has('pbPlaceOrder.id'), false);
+      assert.equal(finishedStep('pbWorkerHook')!.ready, true, 'what ran outside any test stays readable');
+      finishStep('pbPlaceOrder', { id: 'B-2002' });
+      assert.equal(
+        resolve('{{pbPlaceOrder.id}}'),
+        'B-2002',
+        'the same name is its own record in its own test',
+      );
+    });
+    assert.equal(finishedStep('pbPlaceOrder'), undefined, 'and it is not left on the worker');
+  } finally {
+    resetLayers();
+  }
 });
 
 test('a flow input that still holds unfilled templates fills them when read inside the flow', async () => {
