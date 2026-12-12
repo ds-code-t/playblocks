@@ -16,6 +16,7 @@ import {
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
+import { isLargeRef, keepLarge, openLarge } from './large.ts';
 import { Scope, useRunStore, type ValueMeta } from './scope.ts';
 import { syncPost } from './syncpost.ts';
 
@@ -67,6 +68,26 @@ export function runStoreFile(): string {
 
 let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
 
+/**
+ * Large values in the run store's file are references to their files (held 2026-12-11 17:58: "when
+ * it is saved to the run, the run store holds the same reference"), so the file every worker
+ * re-reads stays small. Reading opens the latest values; the history's stay references until asked.
+ * Only for this computer's file: a run map held by another machine keeps its values as they are.
+ */
+function pack(d: RunStoreData): RunStoreData {
+  return {
+    ...d,
+    values: Object.fromEntries(Object.entries(d.values).map(([k, v]) => [k, keepLarge(v)])),
+    history: Object.fromEntries(Object.entries(d.history).map(([k, h]) => [k, h.map(keepLarge)])),
+  };
+}
+function unpack(d: RunStoreData): RunStoreData {
+  d.values ??= {};
+  d.history ??= {};
+  for (const [k, v] of Object.entries(d.values)) if (isLargeRef(v)) d.values[k] = openLarge(v);
+  return d;
+}
+
 /** The run store as it is now (re-read when another worker changed it). */
 export function readRunStore(): RunStoreData {
   const r = remoteMap();
@@ -81,7 +102,7 @@ export function readRunStore(): RunStoreData {
   if (!existsSync(file)) return { values: {}, history: {} };
   const mtime = statSync(file).mtimeMs;
   if (cache && cache.file === file && cache.mtime === mtime) return cache.data;
-  const data = JSON.parse(readFileSync(file, 'utf8')) as RunStoreData;
+  const data = unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData);
   cache = { file, mtime, data };
   return data;
 }
@@ -142,11 +163,11 @@ export function updateRunStore(fn: (d: RunStoreData) => void): void {
   const file = runStoreFile();
   lock(file, () => {
     const d: RunStoreData = existsSync(file)
-      ? (JSON.parse(readFileSync(file, 'utf8')) as RunStoreData)
+      ? unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData)
       : { values: {}, history: {} };
     fn(d);
     const part = `${file}.${process.pid}.tmp`;
-    writeFileSync(part, JSON.stringify(d));
+    writeFileSync(part, JSON.stringify(pack(d)));
     renameSync(part, file);
     cache = undefined;
   });

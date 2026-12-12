@@ -20,7 +20,7 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
-import { dropMasks, resolve } from '../template/index.ts';
+import { dropMasks, dropMaskStore, resolve } from '../template/index.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
@@ -193,7 +193,11 @@ export const test = dataTest.extend<StepFixtures>({
         }
         // The test's own masked values leave the mask map; the run's stay (2026-12-04).
         const own = getTestScope(info);
-        if (own) dropMasks(own);
+        if (own) {
+          dropMasks(own);
+          // The texts behind its mask keys go with it too (investigation 6).
+          dropMaskStore(own);
+        }
         await finishWatch(info).catch(() => {});
         await closeTestSessions(info);
         // Apps the test launched are closed; windows it only found stay open (Phase 61).

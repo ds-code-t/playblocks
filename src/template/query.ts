@@ -69,7 +69,12 @@ export function queryFunctionNames(): string[] {
 /** Compile an expression (cached). Bad syntax is always an error with JSONata's message. */
 export function compileQuery(src: string): ReturnType<Jsonata> {
   const have = compiled.get(src);
-  if (have) return have;
+  if (have) {
+    // Used again: it goes to the back of the line, so the cap below drops the ones not used lately.
+    compiled.delete(src);
+    compiled.set(src, have);
+    return have;
+  }
   let e: ReturnType<Jsonata>;
   try {
     e = lib()(src);
@@ -82,7 +87,18 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
   }
   for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);
   compiled.set(src, e);
+  // A bound (investigation 6, 2026-12-11): a template that splices a changing value into an
+  // expression makes a new entry on every pass of a loop. The oldest go first.
+  if (compiled.size > COMPILED_MAX) compiled.delete(compiled.keys().next().value as string);
   return e;
+}
+
+/** How many compiled expressions are kept. */
+export const COMPILED_MAX = 500;
+
+/** How many compiled expressions are held now (for tests and health). */
+export function compiledCount(): number {
+  return compiled.size;
 }
 
 /** Check a query's syntax without running it (the Workbench marks the pill red). */

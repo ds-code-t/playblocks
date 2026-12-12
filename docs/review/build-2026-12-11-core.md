@@ -12,11 +12,11 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 1. ~~`as` after anything~~ built 2026-12-12 00:11 (slice 11 below).
 2. **The sandbox brought in line** with the core: `labelled` out and `with the label …` / `with the identifier …` in, `is a <value type>`, `contains a number`, `any` after `in` allowed (the core has it, batch 26).
-3. **From investigation 6:** large values as files (held 17:58); an owner for the mask store and the compiled-expression cache; a bound on the save history.
+3. ~~From investigation 6~~ built 2026-12-12 00:27 (slice 12 below), with what is left of large values listed there.
 4. **The Workbench** follows the lexicon (the failure-mode slot, the raw phrase's outline, the new forms), block cosmetics after that.
 5. **Not in this build:** the written form of `do not` as a slot; dropping the part word `name`; nesting by dropping.
 
-## How much to test (Dan, typed, 2026-12-11 21:43)
+## How much to test (Dan, typed, 2026-12-11 21:43; and 2026-12-12 00:26: "Why are you testing Linux?" Only the Windows CI result is read; the short Chrome runs here are on the build machine, which happens to be Linux)
 
 "Don't worry about broad testing. Targeted test on chrome and Windows is fine." So for this build: each slice gets its own unit tests and a targeted test on a real page in Chrome (`CHR=/usr/bin/google-chrome node --test src/steps/lexicon.e2e.ts` runs here), `npm run check` passes, and the Windows job on CI is looked at for the same tests. The other browsers and the desktop jobs are not chased.
 
@@ -137,6 +137,13 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - **Fixed on the way:** a named element could not be the place a relation looks in (`click the Link in {{r}}` found nothing; only `in {{r}}, click the Link` worked). It is now that same element, as the hold's own example needs (`click the "OK" Button in {{d}}`).
   - **Not built:** `as` in the middle of a phrase (`ensure the Row as "r" is visible`, `hover the Link as "l" in the Row as "r"`); in the older reader, the nearest thing after a relation other than `in` or `containing` (refused with a message that says how to write it).
   - **Tests:** `src/steps/nameas.test.ts` (5), a sixth test in the Chrome real-page test, a fifth test in the real project of `src/steps/runkinds.e2e.ts`.
+- **Slice 12, investigation 6's items, built 2026-12-12 00:14 to 00:27.**
+  - **The mask store has an owner.** A masked text belongs to the test that was running when it was masked, and leaves memory when that test ends. One masked outside any test, masked again by another test, or inside a value saved for the worker or the run, stays for the run (`src/template/tagged.ts`; dropped in `src/steps/fixture.ts` beside the other mask list).
+  - **The compiled-expression cache is bounded** at 500, and keeps what was used lately (`src/template/query.ts`).
+  - **Large values as files** (held 17:45 to 17:58), `src/data/large.ts`: a value that is binary, or text or parsed data over 1 MB, is written once to a file named by the fingerprint of its content, and a small reference is kept in its place. The files are in the results folder beside the run store (`.run-store/values/`) and are cleared with it when the next run starts. Same content, one file.
+    - **Where it applies now:** every earlier entry of a name's save history (this is the bound on the save history: 200 saves of a 1 MB text keep one in memory, not 200), and every value in the run store's file (the file each worker re-reads stays small, and a binary value saved to the run now comes back as it was).
+    - **Not built:** the latest value of a name saved inside a test is still held in memory as it is; the step record, the log and a ReportPortal upload do not point at these files yet; nothing is sent by fingerprint from a remote machine (a run map held by another machine keeps its values inline); the limit is read from `PLAYBLOCKS_LARGE_VALUE_BYTES` or set in code, not yet a setting in the settings blocks.
+  - **Tests:** `src/template/owners.test.ts` (2), `src/data/large.test.ts` (5).
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -168,11 +175,16 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 25. `as` names the nearest thing before it, and parentheses name the whole thing (the rule held at 16:17 for filters, used for names).
 26. `as` is read at the end of a phrase, also before a colon. A phrase with an `as` of its own (`save … as`, `get … as`, a loop) keeps it: `save the Row as "r"` still saves the Row's value for the flow, not the element.
 27. A phrase that names what it found may end in a colon and head nested steps (`wait for the Dialog as "d":`); without a name the colon rule is unchanged.
+28. A masked text that a second test masks again, or that is saved for the worker or the run, becomes the run's and stays until the run ends.
+29. The compiled-expression cache keeps 500.
+30. Large values: the files live in the results folder beside the run store, not in the launch's own folder beside the step pictures, because the launch folder is the reporter's and the workers do not know it; both are cleared when the next run starts.
+31. Large values went into the save history and the run store first, the two places the investigation measured growth, and the latest value of a name was left in memory: every path that changes a saved value in place reads it there.
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-12 00:27, after slice 12: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; of the example project, the specs for saving, scopes, saving rules, secrets and suites pass (21 passed, 4 skipped), and earlier the kitchen sink (8) and eleven specs that use the forms changed tonight (66 passed; one, `53-quantities`, failed once in the batch of eleven on "ensure all Tabs are visible" and passed alone, 5 of 5).
 - 2026-12-12 00:11, after slice 11: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; the real project of `runkinds.e2e.ts` passes (5 tests in it).
 - 2026-12-12 00:02: CI for the slice 8 push (`367ec2d`), Windows: 199 pass, 2 fail, the two Firefox tests known from before this build. The runs for slices 9 and 10 were still queued.
 - 2026-12-11 23:57, after slices 9 and 10: `npm run check` passes; in Chrome here `lexicon.e2e.ts` (5), `round2.e2e.ts` (8), `batch14.e2e.ts` (2), `every`, `inert` and the four Chrome tests of `wordsfirst.e2e.ts` pass. The consumer example project was not run here.

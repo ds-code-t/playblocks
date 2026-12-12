@@ -120,15 +120,57 @@ export function isMaskKey(text: string): boolean {
   return KEY.test(text) && maskStore.has(text);
 }
 
+/**
+ * Who a masked text belongs to (investigation 6, 2026-12-11): the test that was running when it was
+ * masked, or nobody, which means the whole run. A secret does not stay in memory longer than the
+ * test that made it.
+ */
+const maskOwners = new Map<string, object>();
+let maskOwner: () => object | undefined = () => undefined;
+/** Set by resolve.ts: the test running now, if any. */
+export function useMaskOwner(fn: () => object | undefined): void {
+  maskOwner = fn;
+}
+
 /** Store a text under a mask key (the same text keeps its key); returns the key. */
 export function storeMasked(value: string): string {
+  const owner = maskOwner();
   const had = maskKeys.get(value);
-  if (had) return had;
+  if (had) {
+    // Masked again outside any test, or by another test: it is the run's from now on.
+    if (maskOwners.has(had) && maskOwners.get(had) !== owner) maskOwners.delete(had);
+    return had;
+  }
   const key = newMaskKey();
   maskStore.set(key, value);
   maskKeys.set(value, key);
+  if (owner) maskOwners.set(key, owner);
   onMasked(value);
   return key;
+}
+
+/** A test ended: the texts masked during it leave the store (the run's stay). */
+export function dropMaskStore(owner: object): void {
+  for (const [key, o] of maskOwners) {
+    if (o !== owner) continue;
+    const value = maskStore.get(key);
+    maskStore.delete(key);
+    if (value !== undefined) maskKeys.delete(value);
+    maskOwners.delete(key);
+  }
+}
+
+/** A value saved for the run keeps the masked texts inside it for the run. */
+export function keepMasksOf(v: unknown): void {
+  if (typeof v === 'string') {
+    for (const m of v.matchAll(/pbm-[a-z0-9]+-[a-f0-9]{8}/g)) maskOwners.delete(m[0]);
+  } else if (Array.isArray(v)) for (const x of v) keepMasksOf(x);
+  else if (v && typeof v === 'object') for (const x of Object.values(v)) keepMasksOf(x);
+}
+
+/** How many masked texts are held, and how many of them belong to a test (for tests and health). */
+export function maskStoreSize(): { all: number; owned: number } {
+  return { all: maskStore.size, owned: maskOwners.size };
 }
 
 /**
@@ -319,4 +361,5 @@ export function unwrapRaw<T>(v: T): T {
 export function resetMaskStore(): void {
   maskStore.clear();
   maskKeys.clear();
+  maskOwners.clear();
 }

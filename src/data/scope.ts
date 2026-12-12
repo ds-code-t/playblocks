@@ -1,3 +1,4 @@
+import { keepLarge, openAll } from './large.ts';
 import { PbError } from '../registry/index.ts';
 import { filesValue, finishedStep, overrideValue } from './layers.ts';
 import { isMissing, parsePath, walk } from './path.ts';
@@ -45,8 +46,9 @@ export function useFromMask(fn: (s: string) => string): void {
 }
 // A saved value's masked spans keep only their key (batch 16, G164): the template module hands in
 // its sealing, which data cannot import.
-let sealSaved: (v: unknown) => unknown = (v) => v;
-export function useSaveSeal(fn: (v: unknown) => unknown): void {
+let sealSaved: (v: unknown, inTest: boolean) => unknown = (v) => v;
+/** `inTest`: the value is saved inside a test; false means it is saved for the worker or the run. */
+export function useSaveSeal(fn: (v: unknown, inTest: boolean) => unknown): void {
   sealSaved = fn;
 }
 export function useSavingFrom(fn: () => { from: string; test?: string }): void {
@@ -119,7 +121,7 @@ export class Scope {
       });
     }
     if (!key || /[.[\]]/.test(key)) throw new PbError('E_INPUT', `bad key "${key}": use a plain name`);
-    value = sealSaved(value);
+    value = sealSaved(value, !!this.find('test'));
     this.values.set(key, value);
     this.noteSaved(key);
     const h = this.history.get(key);
@@ -131,7 +133,19 @@ export class Scope {
   /** Every value saved to a top-level name in the scope that holds it, oldest first. */
   entries(key: string): unknown[] {
     const o = this.owner(key);
-    return o ? (o.history.get(key) ?? [o.values.get(key)]) : [];
+    return o ? (openAll(o.history.get(key)) ?? [o.values.get(key)]) : [];
+  }
+
+  /**
+   * A bound on what a name's save history holds in memory (investigation 6; the large-values hold
+   * of 2026-12-11 17:58): every earlier entry that is binary or larger than the limit is kept as a
+   * reference to its file. The latest value stays as it is. Nothing is lost: entries() opens them.
+   */
+  settle(key: string): void {
+    const h = this.history.get(key);
+    if (!h?.length) return;
+    const now = this.values.get(key);
+    for (let i = 0; i < h.length; i++) if (h[i] !== now) h[i] = keepLarge(h[i]);
   }
 
   /** The scope that holds `key`, searching innermost first. */
@@ -183,6 +197,7 @@ export class Scope {
 
   /** The value map entry for a name just saved here: its fixed id stays, the rest is updated. */
   noteSaved(key: string): void {
+    this.settle(key);
     const had = this.meta.get(key);
     const by = savingFrom();
     this.meta.set(key, {

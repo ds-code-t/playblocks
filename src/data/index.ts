@@ -195,3 +195,15 @@ export {
   useNamedFallback,
   useTypeDefaultValue,
 } from './named.ts';
+export {
+  isLargeRef,
+  keepLarge,
+  LARGE_DEFAULT_BYTES,
+  type LargeRef,
+  largeDir,
+  largeLimit,
+  openAll,
+  openLarge,
+  resetLargeOpened,
+  useLargeLimit,
+} from './large.ts';

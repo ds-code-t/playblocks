@@ -14,6 +14,9 @@ export {
 } from './reading.ts';
 export { prepareReferences, rewriteOperators, unpaired } from './exprpre.ts';
 export {
+  dropMaskStore,
+  keepMasksOf,
+  maskStoreSize,
   asMask,
   asRaw,
   defineTag,
@@ -65,6 +68,8 @@ export {
   t,
 } from './resolve.ts';
 export {
+  COMPILED_MAX,
+  compiledCount,
   compileQuery,
   queryFunctionNames,
   queryName,

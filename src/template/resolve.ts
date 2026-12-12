@@ -7,6 +7,8 @@ import {
   catalog,
   changesOf,
   currentScope,
+  getTestScope,
+  openAll,
   isDelta,
   onSecretValue,
   canonicalTreeNames,
@@ -39,7 +41,16 @@ import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts'
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { KeyName } from './valuetypes.ts';
 import { scan } from './parse.ts';
-import { displayTagged, sealMasks, templateNote, unwrapRaw, useMaskAdd, useMaskDrop } from './tagged.ts';
+import {
+  displayTagged,
+  keepMasksOf,
+  sealMasks,
+  templateNote,
+  unwrapRaw,
+  useMaskAdd,
+  useMaskDrop,
+  useMaskOwner,
+} from './tagged.ts';
 import {
   compileQuery,
   queryFunctionNames,
@@ -173,11 +184,18 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
   if (value.length >= 3) for (const fn of secretListeners) fn(value);
 }
 
-useSaveSeal((v) => sealMasks(v));
+useSaveSeal((v, inTest) => {
+  const sealed = sealMasks(v);
+  // Saved for the worker or the run: the masked texts inside it stay for the run (investigation 6).
+  if (!inTest) keepMasksOf(sealed);
+  return sealed;
+});
 
 /** Values in the map only because a mask tag hid them. */
 const tagMasked = new Set<string>();
 useMaskAdd((v) => addSecret(v, { fromTag: true }));
+// A masked text belongs to the test running when it was masked (investigation 6).
+useMaskOwner(() => getTestScope());
 useMaskDrop((v) => {
   if (tagMasked.delete(v)) masks.delete(v);
 });
@@ -461,7 +479,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           base = s.values.get(head);
           // History is per test: worker and run values are shared by many tests, so their
           // indexes go into the value, never into saves made by other tests.
-          entries = s.history.get(head);
+          entries = openAll(s.history.get(head));
           keys = s.linked.get(head);
           indexable = s.kind === 'step' || s.kind === 'test';
           break;
@@ -472,7 +490,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
         const d = readRunStore();
         if (Object.hasOwn(d.values, head)) {
           base = clone(d.values[head]);
-          entries = clone(d.history[head]);
+          entries = clone(openAll(d.history[head]));
           keys = d.linked?.[head];
         }
       }
