@@ -96,6 +96,7 @@ export const STATES: string[] = [
   'empty',
   'focused',
   'editable',
+  'read-only',
   // The predicate words (batch 5, item 19): visible and displayed (shown), invisible (present but
   // not shown). As filters they keep those of the set.
   'visible',
@@ -274,7 +275,8 @@ function parseHead(tokens: Token[], src: string): Description {
       continue;
     }
     if (STATES.includes(w) && !words.length) {
-      d.states.push(w);
+      // read-only is written with its dash and kept under the hood as readonly (the state's key).
+      d.states.push(w === 'read-only' ? 'readonly' : w);
       continue;
     }
     // containing "Sav": the text filter. with only relates things, and `with the text`, `with the
@@ -432,7 +434,7 @@ export function formatDescription(d: Description): string {
   if (d.selector) return `${lead() || 'the'} @${d.selector}`;
   const parts = [lead()].filter(Boolean);
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
-  parts.push(...d.states);
+  parts.push(...d.states.map((x) => (x === 'readonly' ? 'read-only' : x)));
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
   // A pattern goes in front of the type (locked 2026-12-12 01:45): `the /^Case/ Field`.
   const pattern = d.text !== undefined && !d.exact && d.match === 'regex';

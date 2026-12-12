@@ -3,7 +3,7 @@
   "steps": [
     {
       "key": "prompt",
-      "step": "type \"Another one\" into the \"Message\" Textbox"
+      "step": "enter \"Another one\" into the \"Message\" Textbox"
     },
     {
       "key": "done",

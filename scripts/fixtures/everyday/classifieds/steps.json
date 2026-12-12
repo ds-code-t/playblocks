@@ -7,7 +7,7 @@
     },
     {
       "key": "q",
-      "step": "type \"bike\" into the \"search\" Textbox"
+      "step": "enter \"bike\" into the \"search\" Textbox"
     },
     {
       "key": "go",

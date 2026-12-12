@@ -232,7 +232,8 @@ test('recording keeps one step per action: no click for a checkbox, a field or p
   await page.waitForTimeout(300);
   const steps = JSON.stringify(await all('record', 'stop'));
   assert.equal((steps.match(/Agree/g) ?? []).length, 1, steps);
-  assert.ok(steps.includes('check the') && steps.includes('Start'), steps);
+  // A box is clicked (check and uncheck are not verbs, 2026-12-12).
+  assert.ok(steps.includes('click the \\"Agree\\" Checkbox') && steps.includes('Start'), steps);
   assert.ok(!steps.includes('Sign up'), `a click on the heading is not recorded: ${steps}`);
   // The field's text comes before the Tab that left it, once.
   assert.ok(steps.indexOf('Zed') < steps.indexOf('Tab'), steps);

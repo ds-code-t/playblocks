@@ -8,11 +8,11 @@
     },
     {
       "key": "month",
-      "step": "type \"4\" into the \"Month\" Textbox"
+      "step": "enter \"4\" into the \"Month\" Textbox"
     },
     {
       "key": "nino",
-      "step": "type \"QQ123456C\" into the \"National Insurance number\" Textbox"
+      "step": "enter \"QQ123456C\" into the \"National Insurance number\" Textbox"
     },
     {
       "key": "summary",

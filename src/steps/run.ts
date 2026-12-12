@@ -731,6 +731,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       {
         required: '[required], [aria-required="true"]',
         readonly: '[readonly], [aria-readonly="true"]',
+        'read-only': '[readonly], [aria-readonly="true"]',
         focused: ':focus',
         editable: ':enabled:not([readonly])',
       }[s] ??
@@ -3519,7 +3520,8 @@ async function hoverCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
 async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
   if (!t || 'it' in t || !t.text || !ctx.page || ctx.page.isClosed()) return;
-  if (!/element\(s\) not found|not found|nothing matches|to be visible|Timeout/i.test(e.message)) return;
+  if (!/element\(s\) not found|not found|nothing matches|to be visible|Timeout|is called/i.test(e.message))
+    return;
   if (/did you mean/.test(e.message)) return;
   const want = t.text.toLowerCase();
   const names = (await ctx.page.evaluate(() => {
@@ -5472,8 +5474,24 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
     if (Date.now() >= end) {
       const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
       let hiddenName = false;
-      if (t && ctx.mode === 'human')
-        hiddenName = (await (await find(t, ctx, 'full')).count().catch(() => 0)) > 0;
+      if (t && ctx.mode === 'human') {
+        const full = await find(t, ctx, 'full');
+        if ((await full.count().catch(() => 0)) > 0) {
+          // Its name is words a person would see once it shows (hover-only content, a closed
+          // panel): the older diagnosis says how to reach it, so the step goes on to it.
+          const shownName =
+            t.text !== undefined &&
+            (await full
+              .first()
+              .evaluate(
+                (el, w) => ((el as HTMLElement).innerText || el.textContent || '').toLowerCase().includes(w),
+                t.text.toLowerCase(),
+              )
+              .catch(() => false));
+          if (shownName) return;
+          hiddenName = true;
+        }
+      }
       throw new PbError(
         'E_NOT_FOUND',
         `${writeAction(a)}: no ${t?.category ?? 'element'}${t?.text !== undefined ? ` is called "${t.text}"` : ' was found'}${
@@ -7182,6 +7200,8 @@ export async function pb(
  */
 export function errorKind(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
+  // The presence check (2026-12-12): nothing is called that.
+  if (e instanceof PbError && e.code === 'E_NOT_FOUND') return 'not-found';
   if (/intercepts pointer events|is covered|obscured/i.test(m)) return 'covered';
   if (/not enabled|is disabled|toBeEnabled|to be enabled/i.test(m)) return 'not-enabled';
   if (

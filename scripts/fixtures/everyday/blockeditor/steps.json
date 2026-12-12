@@ -3,7 +3,7 @@
   "steps": [
     {
       "key": "title",
-      "step": "type \"Trip plan\" into the \"Untitled\" Textbox"
+      "step": "enter \"Trip plan\" into the \"Untitled\" Textbox"
     },
     {
       "key": "para",

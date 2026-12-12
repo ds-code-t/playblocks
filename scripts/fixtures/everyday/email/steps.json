@@ -3,7 +3,7 @@
   "steps": [
     {
       "key": "sel1",
-      "step": "check the Checkbox in the Row containing \"Sam\""
+      "step": "click the Checkbox in the Row containing \"Sam\""
     },
     {
       "key": "star2",
@@ -11,11 +11,11 @@
     },
     {
       "key": "subject",
-      "step": "type \"Hello\" into the \"Subject\" Textbox"
+      "step": "enter \"Hello\" into the \"Subject\" Textbox"
     },
     {
       "key": "body",
-      "step": "type \"See you soon\" into the Textbox in the \"Message body\" Frame"
+      "step": "enter \"See you soon\" into the Textbox in the \"Message body\" Frame"
     },
     {
       "key": "send",

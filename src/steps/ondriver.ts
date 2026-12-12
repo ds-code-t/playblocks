@@ -705,11 +705,13 @@ export async function runOnDriver(
         break;
       }
       case 'assert':
+        if (a.lex?.check && (await lexCount(a))) break;
         await check(a);
         break;
       case 'save': {
         let v: string;
-        if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
+        if (a.lexValue !== undefined && /\bcount\b/.test(a.lexValue)) v = String(await countOf(a.lexValue));
+        else if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
         else if (a.target) {
           // What a person reads: a field's value, else the element's name, else its text.
           const n = await target(desc(a));
@@ -731,6 +733,37 @@ export async function runOnDriver(
     done.push(a.verb);
   }
   return { done, saved };
+
+  /** The count of what a locked-grammar description finds (`the Buttons count`, `(the Rows containing "A") count`). */
+  async function countOf(text: string): Promise<number> {
+    const { parseQuery, writeOperand } = await import('../lexicon/index.ts');
+    const { lexTypes } = await import('./grammar.ts');
+    const q = parseQuery(text, { types: lexTypes }).query;
+    if (q.kind !== 'thing' || q.vtype !== 'count')
+      throw new PbError('E_UNSUPPORTED', `"${text}" is read only in a browser for now`);
+    const described = writeOperand({ ...q, vtype: undefined, countAfter: undefined });
+    return query(await h.snap(), described, { mode }).length;
+  }
+
+  /**
+   * A count check in the locked grammar on a driver (2026-12-12: `the number of` is gone, so the
+   * Rows count is checked here): true when it was one and held, false when it is not a count check.
+   */
+  async function lexCount(a: StepAction): Promise<boolean> {
+    const c = a.lex!.check!;
+    if (c.subject.kind !== 'thing' || c.subject.vtype !== 'count' || c.claim.kind !== 'couple') return false;
+    const { compareValues, writeOperand } = await import('../lexicon/index.ts');
+    const described = writeOperand({ ...c.subject, vtype: undefined, countAfter: undefined });
+    const want = c.claim.object.kind === 'value' ? Number(c.claim.object.text) : Number.NaN;
+    const end = Date.now() + (opts.timeout ?? currentSettings().waitTime ?? 5000);
+    for (;;) {
+      const n = query(await h.snap(), described, { mode }).length;
+      const holds = compareValues(c.claim.is ? 'is' : c.claim.word, n, want) !== !!c.claim.not;
+      if (holds) return true;
+      if (Date.now() > end) throw new PbError('E_ASSERT', `${a.lex!.text}: there are ${n}`);
+      await sleep(200);
+    }
+  }
 
   /**
    * A desktop dialog is a window inside the app's tree: once the phrase after "accept the next

@@ -11,7 +11,7 @@
     },
     {
       "key": "human",
-      "step": "check the \"I am human\" Checkbox"
+      "step": "click the \"I am human\" Checkbox"
     },
     {
       "key": "date",

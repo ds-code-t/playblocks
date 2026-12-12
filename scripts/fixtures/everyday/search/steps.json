@@ -11,7 +11,7 @@
     },
     {
       "key": "q",
-      "step": "type \"origami\" into the Searchbox"
+      "step": "enter \"origami\" into the Searchbox"
     }
   ]
 }

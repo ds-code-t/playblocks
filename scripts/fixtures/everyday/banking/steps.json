@@ -7,7 +7,7 @@
     },
     {
       "key": "amount",
-      "step": "type \"25.00\" into the \"Amount\" Textbox"
+      "step": "enter \"25.00\" into the \"Amount\" Textbox"
     },
     {
       "key": "continue",
@@ -19,7 +19,7 @@
     },
     {
       "key": "salary",
-      "step": "ensure the \"Amount\" Cell in the Row containing \"Salary\" has text \"$2,000.00\"",
+      "step": "ensure the \"Amount\" Cell in the Row containing \"Salary\" is \"$2,000.00\"",
       "check": true
     }
   ]

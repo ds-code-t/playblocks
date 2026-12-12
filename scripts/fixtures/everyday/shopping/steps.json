@@ -3,7 +3,7 @@
   "steps": [
     {
       "key": "size-m",
-      "step": "check the \"M\" Checkbox"
+      "step": "click the \"M\" Checkbox"
     },
     {
       "key": "sort",

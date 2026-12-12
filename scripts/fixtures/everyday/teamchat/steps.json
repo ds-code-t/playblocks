@@ -11,7 +11,7 @@
     },
     {
       "key": "compose",
-      "step": "type \"On my way\" into the \"Message #general\" Textbox"
+      "step": "enter \"On my way\" into the \"Message #general\" Textbox"
     },
     {
       "key": "send",

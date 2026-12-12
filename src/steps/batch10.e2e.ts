@@ -138,7 +138,7 @@ test('G140: each state gives the same answer as a filter and as a check', async 
       ['Checkbox', 'checked', ['A']],
       ['Checkbox', 'unchecked', ['B']],
       ['Textbox', 'required', ['C']],
-      ['Textbox', 'readonly', ['D']],
+      ['Textbox', 'read-only', ['D']],
       ['Textbox', 'disabled', ['E']],
       ['Textbox', 'enabled', ['C', 'D', 'K']],
       ['Textbox', 'filled', ['C']],

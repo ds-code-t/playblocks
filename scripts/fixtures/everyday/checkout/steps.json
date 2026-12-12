@@ -3,15 +3,15 @@
   "steps": [
     {
       "key": "address",
-      "step": "type \"1 Main St\" into the \"Address\" Textbox"
+      "step": "enter \"1 Main St\" into the \"Address\" Textbox"
     },
     {
       "key": "card",
-      "step": "type \"4242424242424242\" into the \"Card number\" Textbox"
+      "step": "enter \"4242424242424242\" into the \"Card number\" Textbox"
     },
     {
       "key": "expiry",
-      "step": "type \"12 / 30\" into the \"Expiry\" Textbox"
+      "step": "enter \"12 / 30\" into the \"Expiry\" Textbox"
     },
     {
       "key": "place",

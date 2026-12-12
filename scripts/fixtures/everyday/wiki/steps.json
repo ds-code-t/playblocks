@@ -11,7 +11,7 @@
     },
     {
       "key": "material",
-      "step": "ensure the \"Material\" Field has text \"Paper\"",
+      "step": "ensure the \"Material\" Field is \"Paper\"",
       "check": true
     }
   ]

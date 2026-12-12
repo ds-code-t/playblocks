@@ -3,11 +3,11 @@
   "steps": [
     {
       "key": "user",
-      "step": "type \"ada@example.com\" into the \"Email or username\" Textbox"
+      "step": "enter \"ada@example.com\" into the \"Email or username\" Textbox"
     },
     {
       "key": "password",
-      "step": "type \"secret\" into the \"Password\" Textbox"
+      "step": "enter \"secret\" into the \"Password\" Textbox"
     },
     {
       "key": "show",
@@ -15,7 +15,7 @@
     },
     {
       "key": "remember",
-      "step": "check the \"Remember me\" Checkbox"
+      "step": "click the \"Remember me\" Checkbox"
     },
     {
       "key": "next",

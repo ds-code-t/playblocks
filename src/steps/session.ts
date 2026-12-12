@@ -553,9 +553,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     // reference that replaces them.
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
       // What a type name may hold (locked 2026-12-12 01:45), for names a project writes.
-      const { checkTypeName } = await import('../describe/index.ts');
+      const { builtinCategory, checkTypeName } = await import('../describe/index.ts');
       try {
-        checkTypeName(name);
+        if (!builtinCategory(name)) checkTypeName(name);
       } catch (err) {
         throw new PbError('E_INPUT', `${e.file}: ${(err as Error).message}`, {
           possibleCause: (err as PbError).possibleCause,
