@@ -47,7 +47,7 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   // A dialog: in human mode a closed dialog is not there (opened by what a person clicks); outside
   // it, open shows it (visible) and close hides it.
   await assert.rejects(run('open the "Help" Dialog'), /not shown, so in human mode it is not there/);
-  await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'normal' });
+  await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'full' });
   assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
   await run('close the "Help" Dialog');
   assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), false);
