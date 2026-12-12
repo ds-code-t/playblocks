@@ -97,6 +97,17 @@ const res=await p.evaluate(async()=>{const s=window.pbSandbox,ws=s.ws;const {H,V
  ['held 10:54 none of','verify the Paragraph contains none of "error" "failed"',chk('verify',H('Paragraph'),Cp('containing',J('pb_group',{OPEN:'no'},{E:{block:row(Va('error'),Va('failed'))}})))],
  ['held 10:54 at least 2 of','verify the Paragraph contains at least 2 of "terms" "privacy" "cookies"',chk('verify',H('Paragraph'),Cp('containing',J('pb_group',{OPEN:'at least',GN:2},{E:{block:row(Va('terms'),Va('privacy'),Va('cookies'))}})))],
  ['held 10:54 2 of','verify the Paragraph contains 2 of "terms" "privacy" "cookies"',chk('verify',H('Paragraph'),Cp('containing',J('pb_group',{OPEN:'exactly',GN:2},{E:{block:row(Va('terms'),Va('privacy'),Va('cookies'))}})))],
+ ['held 10:06 is with a value','verify the Status is "Open"',chk('verify',H('Status'),J('pb_cpl',{OP:'is',NEG:'no',ART:'the'},{E:{block:Va('Open')}}))],
+ ['held 10:49 is a: a type check','verify the Active Element is a Textbox',chk('verify',H('Active Element'),Cp('is',H('Textbox')))],
+ ['held 10:49 is the: a found element','ensure the Active Element is the 2nd checked Row',chk('ensure',H('Active Element'),J('pb_cpl',{OP:'is',NEG:'no',ART:'the'},{E:{block:Pos(row(St('checked'),H('Row')),2)}}))],
+ ['held 10:06 is a, as a filter','click the Element starting with "A" and that is a Row',act('click',row(H('Element'),Cp('starting with',Va('A')),Cp('is',H('Row'))))],
+ ['held 11:22 labelled','click the Textbox labelled "Name"',act('click',row(H('Textbox'),Cp('labelled',Va('Name'))))],
+ ['held 17:35 a comparison word reads what the thing holds','ensure the "Name" Textbox contains "Ada"',chk('ensure',row(Va('Name'),H('Textbox')),Cp('containing',Va('Ada')))],
+ ['held 16:01 a pattern on a name goes through label matching','click the Textbox label matching /Name|Email/',act('click',row(H('Textbox'),Vt('label'),Cp('matching',Va('Name|Email','regex'))))],
+ ['held 15:08 has a value as a filter','click the Textbox that has a value',act('click',row(H('Textbox'),St('a value')))],
+ ['held 15:08 is blank','ensure the "Name" Textbox is blank',chk('ensure',row(Va('Name'),H('Textbox')),St('blank'))],
+ ['held 09:30 the units of a duration','verify the Cell duration is less than 2 hours',chk('verify',row(H('Cell'),Vt('duration')),Cp('less than',row(Va('2','number'),Vt('hours'))))],
+ ['held 15:20 run test','run test "checkout as a guest"',J('act_run',{V:'run test',N:'checkout as a guest'})],
  ];
  const out=[];
  for(const [src,want,js] of X){ws.clear();let ok=true,why='';try{Blockly.serialization.blocks.append(js,ws)}catch(e){out.push([src,'LOAD ERROR '+e.message]);continue}
