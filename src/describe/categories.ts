@@ -407,7 +407,6 @@ export function registerCategory(
   name: string,
   input: Omit<Category, 'roles' | 'variants'> & { roles?: string[]; variants?: Variants },
 ): void {
-  checkTypeName(name);
   const cat = { ...input, ...(input.variants ? { variants: variantList(input.variants) } : {}) } as Omit<
     Category,
     'roles'

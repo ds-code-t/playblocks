@@ -677,6 +677,9 @@ export const categoriesSetOp = defineOp({
   ) {
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
+    // What a type name may hold (locked 2026-12-12 01:45).
+    const { checkTypeName } = await import('../describe/index.ts');
+    checkTypeName(i.name);
     if (!i.query && !i.usual && !i.variants?.length)
       throw new PbError(
         'E_INPUT',

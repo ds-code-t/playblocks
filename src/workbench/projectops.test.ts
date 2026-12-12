@@ -1,9 +1,9 @@
 // The project view's operations: the project tree and the value types (held 2026-12-12 03:24).
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { resetValueTypes } from '../lexicon/index.ts';
 import {
   projectFile,
@@ -17,8 +17,8 @@ import {
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
 
-test('the project tree: folders first, kinds by place and name, tools output left out', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-proj-'));
+test('the project tree: folders first, kinds by place and name, tools output left out', (t) => {
+  const dir = tempDir(t, 'pb-proj-');
   for (const d of ['tests', 'flows', 'data', 'node_modules/x', 'profiles/Shop'])
     mkdirSync(join(dir, d), { recursive: true });
   writeFileSync(join(dir, 'tests/a.spec.ts'), '');
@@ -47,7 +47,7 @@ test('the project tree: folders first, kinds by place and name, tools output lef
 
 test('value types: listed, tried, made up, and a project’s own written to its file', async (t) => {
   t.after(resetValueTypes);
-  const dir = mkdtempSync(join(tmpdir(), 'pb-vt-'));
+  const dir = tempDir(t, 'pb-vt-');
   const list = (await valueTypesList.run({} as never, ctxOf(dir))) as {
     name: string;
     from: string;
