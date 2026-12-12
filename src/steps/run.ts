@@ -2968,6 +2968,10 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     a.expect === 'invisible' || a.expect === 'hidden' ? 'full' : ctx.mode,
   );
   ctx.prev = loc;
+  // A check about something it names needs that thing there: when nothing is found it fails saying
+  // so, never with the state of another element or a state turned round (the aria-label Checkbox
+  // bug, locked 2026-12-12 01:45). In human mode, a name only a screen reader hears names nothing.
+  if (!PRESENCE_CHECKS.has(a.expect ?? '') && !isStandIn(loc)) await presentOrSay(loc, a, ctx, timeout);
   if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
   if (a.expect === 'attribute') {
     // The HTML attribute itself (call 19): a starting value, not what a person sees now.
@@ -5452,6 +5456,34 @@ const OUTCOME_STATE: Record<string, string> = {
   maximize: 'maximized',
 };
 
+/** Checks that are about whether the thing is there or showing: a missing thing is an answer. */
+const PRESENCE_CHECKS = new Set(['exists', 'visible', 'displayed', 'hidden', 'invisible', 'none', 'count']);
+
+/** Wait for the checked element; when it never comes, fail saying nothing is called that. */
+async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: number): Promise<void> {
+  const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
+  while ((await loc.count().catch(() => 0)) === 0) {
+    if (Date.now() >= end) {
+      const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
+      let hiddenName = false;
+      if (t && ctx.mode === 'human')
+        hiddenName = (await (await find(t, ctx, 'full')).count().catch(() => 0)) > 0;
+      throw new PbError(
+        'E_NOT_FOUND',
+        `${writeAction(a)}: no ${t?.category ?? 'element'}${t?.text !== undefined ? ` is called "${t.text}"` : ' was found'}${
+          hiddenName ? ' that a person can see (the name is only under the hood)' : ''
+        }`,
+        {
+          possibleCause: hiddenName
+            ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
+            : 'this may be because nothing on the page matches the description yet',
+        },
+      );
+    }
+    await sleep(100);
+  }
+}
+
 /**
  * An outcome verb on an element (held 2026-12-12 02:27 to 02:28): open, close, expand, collapse,
  * minimize, maximize. The type's own way (its verbs) has had its turn in dependingOn; the built-in
@@ -5680,6 +5712,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.verb === 'context' && a.app) {
     ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
     ctx.appState = newAppState();
+    return;
+  }
+  // `under the hood, …` (locked 2026-12-12 01:45): one phrase steps out of human mode and may use
+  // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
+  if (a.verb === 'context' && a.hood) {
+    if (ctx.mode === 'human')
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: 'under the hood: the rest of this sentence may use what a person cannot see (an exception to human mode)',
+      });
+    ctx.mode = 'full';
     return;
   }
   {
@@ -6157,9 +6201,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (root && root !== (page as unknown) && typeof (root as Locator).count === 'function') {
         const editable = await root
           .first()
-          .evaluate(
-            (el) =>
-              el.matches('input, textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox]'),
+          .evaluate((el) =>
+            el.matches(
+              'input, textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox]',
+            ),
           )
           .catch(() => false);
         if (editable) {
@@ -6286,6 +6331,16 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       break;
   }
   const loc = await targetOf(a.target!, ctx);
+  // Acting on what is not there fails saying so (the aria-label Checkbox bug: never another box).
+  if (
+    a.target &&
+    !('it' in a.target) &&
+    !isMany(a.target as Description) &&
+    (a.target as Description).quantity === undefined &&
+    !isStandIn(loc) &&
+    typeof loc.count === 'function'
+  )
+    await presentOrSay(loc, a, ctx, ctx.timeout);
   ctx.prev = loc;
   ctx.acted = loc;
   // Full mode may act on what a person cannot see, never silently (Dan, 2026-12-05 22:30).

@@ -156,6 +156,8 @@ export interface StepAction {
   able?: boolean;
   /** A context by position (Dan, 2026-12-03, locked): under (below), above or near the target. */
   relation?: 'under' | 'above' | 'near';
+  /** `under the hood, …`: the rest of the sentence may use the unrestricted query (locked 2026-12-12 01:45). */
+  hood?: boolean;
   /** Context phrases in a list: (in A, and not in B). */
   contexts?: { by: 'and' | 'or'; items: StepAction[] };
   /**
@@ -1017,7 +1019,7 @@ export function registerSentence(name: string, pattern: RegExp, opts: { override
  * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
  */
 const CONTEXT_START =
-  /^\s*(?:not\s+)?(?:in|over|above|below|near|next\s+to|after|before|left\s+of|right\s+of)\s/i;
+  /^\s*(?:under\s+the\s+hood\b|(?:not\s+)?(?:in|over|above|below|near|next\s+to|after|before|left\s+of|right\s+of)\s)/i;
 
 export function splitWithJoins(sentence: string): { phrases: string[]; joins: string[] } {
   const phrases: string[] = [];
@@ -2392,6 +2394,7 @@ function parseAction(raw: string): StepAction {
       ...(/^\S+\s+the\s+next\s/i.test(s) ? {} : { now: true }),
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
+  if (/^under\s+the\s+hood$/i.test(s)) return { verb: 'context', hood: true };
   if ((m = /^(not\s+)?(in|below|above|near)\s+(.+)$/i.exec(s))) {
     const w = m[2].toLowerCase();
     const relation = w === 'below' ? 'under' : ['under', 'above', 'near'].includes(w) ? w : undefined;
@@ -3196,6 +3199,7 @@ function checkTextPlain(a: StepAction): string {
  */
 export function underTheHood(a: StepAction): string | undefined {
   if (a.expect === 'attribute') return `the ${a.attr} attribute`;
+  if (a.verb === 'context' && a.hood) return 'what a person cannot see (an exception to human mode)';
   const ts: Target[] = [];
   if (a.target) ts.push(a.target);
   if (a.to) ts.push(a.to);
@@ -3457,6 +3461,7 @@ export function writeAction(a: StepAction): string {
         if (a.kind === 'element') return `open ${T(a.target)}`;
         return `open the ${V(a.value)} App`;
       case 'context':
+        if (a.hood) return 'under the hood';
         if (a.app) return a.app.desktop ? 'on the desktop' : `in the ${V(a.app.name)} App`;
         if (a.contexts)
           return writeParenList(

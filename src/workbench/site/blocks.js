@@ -597,6 +597,7 @@ window.pbBlocks = (() => {
   /** What a phrase names under the hood (matches underTheHood in grammar.ts), or undefined. */
   const hoodOf = (a) => {
     if (a.expect === 'attribute') return `the ${a.attr} attribute`;
+    if (a.verb === 'context' && a.hood) return 'what a person cannot see (an exception to human mode)';
     for (const t of [a.target, a.to]) {
       if (!t || 'it' in t) continue;
       for (const d of t.list?.items ?? [t]) {
