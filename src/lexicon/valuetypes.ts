@@ -1,0 +1,393 @@
+// Value types with a pattern (held, Dan, voice, 2026-12-12 02:46 to 02:56): every value type has a
+// regex in its definition, what a value of the type is matched against, so a value type can stand
+// where a pattern stands (`the phone matches in the Address`, `the zip-code match in the Address`).
+// Where a regex alone cannot settle it, the type's own check confirms each candidate; extraction
+// keeps only what passes. A lenient form is a value type of its own (`loose-address`).
+//
+// One registry: the shipped types below, and any a project or profile adds with defineValueType.
+// The core: plain functions and data (principle 21).
+import { PbError } from '../registry/index.ts';
+import { US_ZIP_BITS } from './data/us-zips.ts';
+import { defineWord, isValueType } from './words.ts';
+
+export interface ValueTypeDef {
+  name: string;
+  /** What a value of the type looks like, as a regex source (no anchors: it finds it in text). */
+  pattern: string;
+  /** Flags for the pattern (i for any case). */
+  flags?: string;
+  /** Its own check on a candidate the pattern found (a real date, a ZIP code that exists). */
+  check?: (text: string) => boolean;
+  /** The type it is a variant of (`loose-address` of `address`): shown in the editor, nothing more. */
+  of?: string;
+  /** One line on what it is. */
+  description?: string;
+  /** Example values: shown in the editor, and each must be recognised (a test of the definition). */
+  examples?: string[];
+  /** A value of the type, made up (for test data). */
+  generate?: () => string;
+}
+
+const TYPES = new Map<string, ValueTypeDef>();
+const SHIPPED = new Set<string>();
+
+/** Add or replace a value type (a project's or profile's own, or a change to a shipped one). */
+export function defineValueType(def: ValueTypeDef): void {
+  try {
+    new RegExp(def.pattern, def.flags);
+  } catch (e) {
+    throw new PbError(
+      'E_INPUT',
+      `value type "${def.name}": its pattern is not a regex (${(e as Error).message})`,
+    );
+  }
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(def.name))
+    throw new PbError(
+      'E_INPUT',
+      `value type "${def.name}": a value type is lowercase, words joined by dashes`,
+      {
+        possibleCause:
+          'this may be because element types start with a capital and value types do not (batch 18)',
+      },
+    );
+  // The word is known to the grammar too (typed text, the spell check, the menus).
+  if (!isValueType(def.name)) defineWord({ kind: 'value type', word: def.name });
+  TYPES.set(def.name, def);
+}
+
+/** Put the shipped value types back (tests). */
+export function resetValueTypes(): void {
+  for (const k of [...TYPES.keys()]) if (!SHIPPED.has(k)) TYPES.delete(k);
+  for (const d of BUILT_IN) TYPES.set(d.name, d);
+}
+
+export function valueTypeDef(name: string): ValueTypeDef | undefined {
+  return TYPES.get(name);
+}
+
+export function valueTypeNames(): string[] {
+  return [...TYPES.keys()];
+}
+
+/** Is the whole of the text a value of the type: the pattern matches all of it and the check passes? */
+export function isWholeValue(text: string, name: string): boolean {
+  const d = TYPES.get(name);
+  if (!d) return false;
+  const t = text.trim();
+  return new RegExp(`^(?:${d.pattern})$`, d.flags).test(t) && (d.check ? d.check(t) : true);
+}
+
+/** Every value of the type in the text, in order: the pattern finds the candidates, the check keeps them. */
+export function valuesIn(text: string, name: string): string[] {
+  const d = TYPES.get(name);
+  if (!d) throw new PbError('E_INPUT', `no value type "${name}"`);
+  const re = new RegExp(d.pattern, `${(d.flags ?? '').replace('g', '')}g`);
+  const out: string[] = [];
+  for (const m of text.matchAll(re)) {
+    const v = m[0].trim();
+    if (v && (!d.check || d.check(v))) out.push(v);
+  }
+  return out;
+}
+
+// ---------- the shipped types ----------
+
+const plainNumber = (s: string) => s.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '');
+const isNumberText = (s: string) => {
+  const t = plainNumber(s);
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t) && Number.isFinite(Number(t));
+};
+const realDate = (y: number, m: number, d: number) => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+const isDateText = (s: string) => {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (iso) return realDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const dm = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+  return (
+    !!dm &&
+    (realDate(Number(dm[3]), Number(dm[1]), Number(dm[2])) ||
+      realDate(Number(dm[3]), Number(dm[2]), Number(dm[1])))
+  );
+};
+
+let zipBits: Uint8Array | undefined;
+/** Does a five-digit US ZIP code exist (the Census ZIP Code Tabulation Areas)? */
+export function zipExists(zip: string): boolean {
+  const m = /^(\d{5})(?:-\d{4})?$/.exec(zip.trim());
+  if (!m) return false;
+  zipBits ??= Uint8Array.from(atob(US_ZIP_BITS), (c) => c.charCodeAt(0));
+  const n = Number(m[1]);
+  return (zipBits[n >> 3] & (1 << (n & 7))) !== 0;
+}
+
+/**
+ * The state (or territory) a ZIP code's first three digits are given to by the US Postal Service:
+ * ranges of prefixes, the few exceptions listed first. Military codes (AA, AE, AP) are included.
+ */
+const ZIP3: [number, number, string][] = [
+  [5, 5, 'NY'],
+  [6, 7, 'PR'],
+  [8, 8, 'VI'],
+  [9, 9, 'PR'],
+  [10, 27, 'MA'],
+  [28, 29, 'RI'],
+  [30, 38, 'NH'],
+  [39, 49, 'ME'],
+  [50, 54, 'VT'],
+  [55, 55, 'MA'],
+  [56, 59, 'VT'],
+  [60, 69, 'CT'],
+  [70, 89, 'NJ'],
+  [90, 99, 'AE'],
+  [100, 149, 'NY'],
+  [150, 196, 'PA'],
+  [197, 199, 'DE'],
+  [200, 200, 'DC'],
+  [201, 201, 'VA'],
+  [202, 205, 'DC'],
+  [206, 219, 'MD'],
+  [220, 246, 'VA'],
+  [247, 268, 'WV'],
+  [270, 289, 'NC'],
+  [290, 299, 'SC'],
+  [300, 319, 'GA'],
+  [320, 339, 'FL'],
+  [340, 340, 'AA'],
+  [341, 349, 'FL'],
+  [350, 369, 'AL'],
+  [370, 385, 'TN'],
+  [386, 397, 'MS'],
+  [398, 399, 'GA'],
+  [400, 427, 'KY'],
+  [430, 459, 'OH'],
+  [460, 479, 'IN'],
+  [480, 499, 'MI'],
+  [500, 528, 'IA'],
+  [530, 549, 'WI'],
+  [550, 567, 'MN'],
+  [569, 569, 'DC'],
+  [570, 577, 'SD'],
+  [580, 588, 'ND'],
+  [590, 599, 'MT'],
+  [600, 629, 'IL'],
+  [630, 658, 'MO'],
+  [660, 679, 'KS'],
+  [680, 693, 'NE'],
+  [700, 714, 'LA'],
+  [716, 729, 'AR'],
+  [730, 732, 'OK'],
+  [733, 733, 'TX'],
+  [734, 749, 'OK'],
+  [750, 799, 'TX'],
+  [800, 816, 'CO'],
+  [820, 831, 'WY'],
+  [832, 838, 'ID'],
+  [840, 847, 'UT'],
+  [850, 865, 'AZ'],
+  [870, 884, 'NM'],
+  [885, 885, 'TX'],
+  [889, 898, 'NV'],
+  [900, 961, 'CA'],
+  [962, 966, 'AP'],
+  [967, 968, 'HI'],
+  [969, 969, 'GU'],
+  [970, 979, 'OR'],
+  [980, 994, 'WA'],
+  [995, 999, 'AK'],
+];
+export function zipState(zip: string): string | undefined {
+  const n = Number(zip.trim().slice(0, 3));
+  return ZIP3.find(([a, b]) => n >= a && n <= b)?.[2];
+}
+
+const STATES = new Set(ZIP3.map((r) => r[2]));
+const STATE_NAMES: Record<string, string> = {
+  alabama: 'AL',
+  alaska: 'AK',
+  arizona: 'AZ',
+  arkansas: 'AR',
+  california: 'CA',
+  colorado: 'CO',
+  connecticut: 'CT',
+  delaware: 'DE',
+  'district of columbia': 'DC',
+  florida: 'FL',
+  georgia: 'GA',
+  hawaii: 'HI',
+  idaho: 'ID',
+  illinois: 'IL',
+  indiana: 'IN',
+  iowa: 'IA',
+  kansas: 'KS',
+  kentucky: 'KY',
+  louisiana: 'LA',
+  maine: 'ME',
+  maryland: 'MD',
+  massachusetts: 'MA',
+  michigan: 'MI',
+  minnesota: 'MN',
+  mississippi: 'MS',
+  missouri: 'MO',
+  montana: 'MT',
+  nebraska: 'NE',
+  nevada: 'NV',
+  'new hampshire': 'NH',
+  'new jersey': 'NJ',
+  'new mexico': 'NM',
+  'new york': 'NY',
+  'north carolina': 'NC',
+  'north dakota': 'ND',
+  ohio: 'OH',
+  oklahoma: 'OK',
+  oregon: 'OR',
+  pennsylvania: 'PA',
+  'rhode island': 'RI',
+  'south carolina': 'SC',
+  'south dakota': 'SD',
+  tennessee: 'TN',
+  texas: 'TX',
+  utah: 'UT',
+  vermont: 'VT',
+  virginia: 'VA',
+  washington: 'WA',
+  'west virginia': 'WV',
+  wisconsin: 'WI',
+  wyoming: 'WY',
+  'puerto rico': 'PR',
+  guam: 'GU',
+  'virgin islands': 'VI',
+};
+const stateCode = (s: string) => {
+  const t = s.trim().replace(/\.$/, '');
+  return /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : STATE_NAMES[t.toLowerCase()];
+};
+
+/** A US address: the ZIP code exists, and its state is the one the address names. */
+function addressHolds(text: string): boolean {
+  const m = /,?\s*([A-Za-z][A-Za-z .]*?)\s*,?\s+(\d{5})(?:-\d{4})?\s*$/.exec(text);
+  if (!m) return false;
+  const st = stateCode(
+    m[1]
+      .split(',')
+      .pop()!
+      .trim()
+      .split(/\s{2,}/)
+      .pop()!,
+  );
+  return !!st && STATES.has(st) && zipExists(m[2]) && zipState(m[2]) === st;
+}
+
+const STATE_WORD = `(?:[A-Z]{2}|${Object.keys(STATE_NAMES)
+  .map((n) => n.replace(/(^|\s)\w/g, (c) => c.toUpperCase()).replace(/ /g, '\\s'))
+  .join('|')})`;
+
+const BUILT_IN: ValueTypeDef[] = [
+  {
+    name: 'number',
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
+    check: isNumberText,
+    description: 'A number: digits, with a sign, a decimal point and thousands commas as written',
+    examples: ['42', '-3.5', '1,234.50'],
+  },
+  {
+    name: 'float',
+    of: 'number',
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
+    check: isNumberText,
+    examples: ['0.5'],
+  },
+  {
+    name: 'integer',
+    of: 'number',
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?![.\d])`,
+    check: (s) => isNumberText(s) && Number.isInteger(Number(plainNumber(s))),
+    examples: ['7', '-12', '1,000'],
+  },
+  {
+    name: 'count',
+    of: 'integer',
+    pattern: String.raw`(?<![-+\d])\d+(?![.\d])`,
+    check: (s) => /^\d+$/.test(s.trim()),
+    examples: ['0', '12'],
+  },
+  {
+    name: 'date',
+    pattern: String.raw`\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}`,
+    check: isDateText,
+    description: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
+    examples: ['2026-12-12', '12/10/2026'],
+  },
+  {
+    name: 'time',
+    pattern: String.raw`\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?`,
+    check: (s) => {
+      const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s?([AaPp])?/.exec(s);
+      if (!m) return false;
+      const h = Number(m[1]);
+      return (m[4] ? h >= 1 && h <= 12 : h <= 23) && Number(m[2]) <= 59 && Number(m[3] ?? 0) <= 59;
+    },
+    examples: ['9:30', '21:05:10', '9:30 PM'],
+  },
+  {
+    name: 'color',
+    pattern: String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|(?:rgb|hsl)a?\([^)]*\)`,
+    examples: ['#d32f2f', 'rgb(0, 128, 0)'],
+  },
+  {
+    name: 'email',
+    pattern: String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
+    examples: ['ada@example.com'],
+    generate: () => `user${Math.floor(Math.random() * 1e6)}@example.com`,
+  },
+  {
+    name: 'url',
+    pattern: String.raw`https?://[^\s"'<>]+[^\s"'<>.,;:!?)]`,
+    examples: ['https://example.com/help'],
+  },
+  {
+    name: 'phone',
+    pattern: String.raw`(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b`,
+    check: (s) => {
+      const d = s.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+      return d.length === 10 && /^[2-9]\d{2}[2-9]/.test(d);
+    },
+    description: 'A US phone number (ten digits; area code and exchange do not start with 0 or 1)',
+    examples: ['(602) 555-0143', '+1 602 555 0143'],
+  },
+  {
+    name: 'zip-code',
+    pattern: String.raw`\b\d{5}(?:-\d{4})?\b`,
+    check: zipExists,
+    description: 'A US ZIP code that exists (the US Census ZIP Code Tabulation Areas)',
+    examples: ['85004', '10001-1234'],
+  },
+  {
+    name: 'address',
+    pattern: String.raw`\b\d{1,6}\s+[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*(?:[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*)?[A-Za-z][A-Za-z .'-]*,\s*${STATE_WORD}\s+\d{5}(?:-\d{4})?\b`,
+    check: addressHolds,
+    description:
+      'A US street address whose ZIP code exists and belongs to the state it names (the US Census list)',
+    examples: ['200 W Washington St, Phoenix, AZ 85003'],
+  },
+  {
+    name: 'loose-address',
+    of: 'address',
+    pattern: String.raw`\b\d{1,6}\s+[^\n,]+(?:,\s*[^\n,]+){1,3}?,?\s+\d{5}(?:-\d{4})?\b`,
+    flags: 'i',
+    description: 'Anything that looks like a US street address with a five-digit code; nothing is checked',
+    examples: ['12 Nowhere Rd, Springfield 99999'],
+  },
+  {
+    name: 'uuid',
+    pattern: String.raw`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`,
+    examples: ['123e4567-e89b-12d3-a456-426614174000'],
+    generate: () => crypto.randomUUID(),
+  },
+];
+
+for (const d of BUILT_IN) {
+  TYPES.set(d.name, d);
+  SHIPPED.add(d.name);
+}

@@ -117,3 +117,14 @@ export {
   withData,
 } from './data.ts';
 export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';
+export {
+  defineValueType,
+  isWholeValue,
+  resetValueTypes,
+  type ValueTypeDef,
+  valuesIn,
+  valueTypeDef,
+  valueTypeNames,
+  zipExists,
+  zipState,
+} from './valuetypes.ts';

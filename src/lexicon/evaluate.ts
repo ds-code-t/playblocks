@@ -11,6 +11,7 @@
 //   filters (batch 26);
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
+import { isWholeValue, valueTypeDef, valuesIn } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './query.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './query.ts';
@@ -172,6 +173,15 @@ const RECOGNISE: Record<string, (x: unknown) => boolean> = {
  */
 export function holdsKind(word: string, have: unknown, vtype: string): boolean {
   if (typeof have !== 'string') return isOfValueType(have, vtype);
+  // A value type with a pattern finds itself in the text (an address spans several words).
+  if (!RECOGNISE[vtype] && valueTypeDef(vtype)) {
+    const t = have.trim();
+    if (word === 'equal' || word === 'is') return isWholeValue(t, vtype);
+    const found = valuesIn(t, vtype);
+    if (word === 'contain' || word === 'with') return found.length > 0;
+    if (word === 'start with') return found.some((v) => t.startsWith(v));
+    if (word === 'end with') return found.some((v) => t.endsWith(v));
+  }
   const text = have.trim();
   if (word === 'equal' || word === 'is') return isOfValueType(text, vtype);
   const toks = text.split(/\s+/).filter(Boolean);
@@ -204,6 +214,9 @@ export function holdsKind(word: string, have: unknown, vtype: string): boolean {
 }
 
 export function isOfValueType(x: unknown, vtype: string): boolean {
+  // A value type with a pattern (valuetypes.ts): the whole value matches it and passes its check.
+  if (!RECOGNISE[vtype] && valueTypeDef(vtype))
+    return (typeof x === 'string' || typeof x === 'number') && isWholeValue(String(x), vtype);
   const rule = RECOGNISE[vtype];
   if (!rule)
     throw new PbError(
@@ -418,9 +431,19 @@ export class Evaluator<N> {
         const inside = await this.set(o.inside, scope);
         if (o.vtype === 'count') return [{ value: inside.length }];
         if (o.vtype === 'matches') {
+          const out: Item<N>[] = [];
+          // A value type in the pattern's place (`the phone matches in the Address`): its pattern
+          // finds the candidates, its check keeps them (held 2026-12-12 02:51 to 02:56).
+          if (o.extra!.quote === 'kind') {
+            for (const it of inside) {
+              const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
+              const found = valuesIn(t, o.extra!.text);
+              for (const v of o.first ? found.slice(0, 1) : found) out.push({ value: v });
+            }
+            return out;
+          }
           const pv = plainValue(o.extra!, this.a);
           const re = new RegExp(pv instanceof RegExp ? pv.source : String(pv), 'g');
-          const out: Item<N>[] = [];
           for (const it of inside) {
             const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
             for (const m of t.matchAll(re)) {

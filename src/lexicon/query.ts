@@ -501,8 +501,12 @@ class Parser {
       const at = this.lw() === 'the' ? 1 : 0;
       const pt = this.peek(at);
       const mw = this.lw(at + 1);
-      if (pt?.t === 're' && (mw === 'matches' || mw === 'match') && this.lw(at + 2) === 'in') {
-        const pattern: Value = { kind: 'value', text: String(pt.v), quote: 'regex' };
+      // A value type stands where a pattern stands: `the phone matches in the Address`.
+      const vtHere = pt?.t === 'word' && isValueType(String(pt.v)) && String(pt.v) !== 'matches';
+      if ((pt?.t === 're' || vtHere) && (mw === 'matches' || mw === 'match') && this.lw(at + 2) === 'in') {
+        const pattern: Value = vtHere
+          ? { kind: 'value', text: String(pt!.v), quote: 'kind' }
+          : { kind: 'value', text: String(pt!.v), quote: 'regex' };
         this.i += at + 3;
         const of: OfWrapper = {
           kind: 'of',
@@ -1304,7 +1308,7 @@ export function writeOperand(o: Operand): string {
     case 'it':
       return o.word;
     case 'of':
-      return `${o.article ? `${o.article} ` : ''}${o.extra ? valueText(o.extra) : ''} ${o.first ? 'match' : 'matches'} in ${writeOperand(o.inside)}`;
+      return `${o.article ? `${o.article} ` : ''}${o.extra ? (o.extra.quote === 'kind' ? o.extra.text : valueText(o.extra)) : ''} ${o.first ? 'match' : 'matches'} in ${writeOperand(o.inside)}`;
     case 'thing': {
       if (o.countAfter) return `(${writeOperand({ ...o, vtype: undefined, countAfter: undefined })}) count`;
       const parts: string[] = [];

@@ -168,6 +168,15 @@ const BUILT_IN_VALUE_TYPES = [
   'key',
   'times',
   'matches',
+  // Value types with a pattern and a check (held 2026-12-12 02:51 to 02:56; valuetypes.ts).
+  'time',
+  'email',
+  'url',
+  'phone',
+  'zip-code',
+  'address',
+  'loose-address',
+  'uuid',
   // The tagged literals as value types (batch 16, G165): the data builder's; listed so the grammar
   // reads them and never flags them as unknown.
   'raw',
