@@ -247,3 +247,7 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`if <step>` and `if able to <step>` differ** (**Dan**, 03:20). Built.
 - **Claude's calls on forms, for Dan** (night calls 1, 2, 4, 9, 13, 14, 22, 38, 48): `where the query is "css=…"`; `is "x"` for what an element shows (`was "x"`, `has become "x"`); `equals`, `is at least`, `is at most`, `is greater than`, `is less than` as the one spelling each; `(the Cells containing "5") count`; a `where` filter never the claim; a part's claim as `the Textbox label is "Name"`; `save "x" mask as "pw"`; `under the hood, …` in front of a sentence; and the comparison word `as written` (no clean-up of spacing), added the morning after.
 
+## 17. Held, Dan, voice, 2026-12-12 12:21 (the call on the audit)
+
+- **Delimiters sit on word boundaries** (**Dan**): an opening delimiter after a space, a line start or the grammar's punctuation; a closing one before a space, a line end or the grammar's punctuation; for every delimiter, now and later. Full wording: `docs/design.md`, the entry of the same time. Not built. (Recorded 12:22 by `hold-1212b`.)
+
