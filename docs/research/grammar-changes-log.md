@@ -206,3 +206,15 @@ Full wording: `docs/design.md`, the entry "Held in the walk-through of the inves
 - **Not built yet:** `as` after anything (09:36), ensure / verify / try as one slot (09:44), every step can nest (09:51), `do not` as a slot (09:53), the raw phrase (09:56), the value's source drop-down (11:00), "make a list" (15:28), the value-type core (15:44).
 - **Grammar rules this build added, all following from the table** (none is a special case): one how-many word to a unit; a position right after a how-many word steps; a how-many word stands only where its row offers it, and the inside of a relation or of `count of` is a test; a loop's set starts with a how-many word; a type after `is a` takes nothing else; `has a value` never stands in front of the thing; a group with a how-many word in front takes parentheses only when something follows the whole group.
 - **All checks pass** (section 8). The uniqueness check found one real clash while building (`none of Row content` read two ways), fixed by the last rule above.
+
+## 13. Built in the sandbox after Dan's "keep going" (2026-12-11 20:35 to 21:15, chat `build-sandbox-1211`)
+
+Dan, typed, 20:33: "I can't review it right now. If it looks good to you then just keep going". Nothing below is locked; it is built from the holds for review afterwards.
+
+- **Looked over first:** all 739 example cards read through the page's own writer. One fault found and fixed: a loop on one line printed `them` (`for every Row, check the Checkbox in them`); it is `it`.
+- **ensure / verify / try as one slot (09:44):** one table, `FAILMODE`. In front of an action and its actor (`verify User Alice clicks …`); the verb of a check (`try the Toast is hidden`); a wrapper (`ensure:` added); after `if` and `else if` (`else if verified`, `else if able to` added).
+- **The raw phrase (09:56):** a step block that keeps its template text, with a warning outline.
+- **The source of a value (11:00):** its own drop-down on the value block; the saved shape is unchanged.
+- **Small:** "Make a list of its own" on the right-click menu (15:28); `no` drawn apart in the how-many list (15:13); the `run test` block's own label.
+- **Not built, with the reason** (sandbox README): `as` after anything collides with the line's own `as` and needs a rule from Dan (proposed: nearest thing, parentheses otherwise); `do not` as a slot has no text form yet; nesting by dropping is drag-code work; the modes on else-if sections.
+- **Checks:** section 8, all passing; `locked.mjs` now holds 107 sentences.

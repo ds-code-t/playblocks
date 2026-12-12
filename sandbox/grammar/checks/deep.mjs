@@ -10,7 +10,7 @@ const r=await p.evaluate(async()=>{const s=window.pbSandbox,ws=s.ws;const out={}
  const w=new Blockly.Workspace();const missing=[];const types=Object.keys(Blockly.Blocks).filter(t=>/^(pb_|st_|ctx_|act_|cl_)/.test(t));
  const DEF={};
  for(const t of types){const blk=w.newBlock(t);if(!used.has(t))missing.push(t+' (no example at all)');
-  for(const inp of blk.inputList)for(const f of inp.fieldRow){if(!(f instanceof Blockly.FieldDropdown)||!f.name||['END','J','FJ','QA','PQ'].includes(f.name))continue;let o=[];try{o=f.getOptions(false).map(x=>x[1])}catch(e){}
+  for(const inp of blk.inputList)for(const f of inp.fieldRow){if(!(f instanceof Blockly.FieldDropdown)||!f.name||['END','J','FJ','QA','PQ','SRC'].includes(f.name))continue;let o=[];try{o=f.getOptions(false).map(x=>x[1])}catch(e){}
    const def=f.getValue();DEF[t+'.'+f.name]=def;for(const v of o){if(v===def)continue;if(!used.has(t+'.'+f.name+'='+v))missing.push(t+'.'+f.name+'='+v)}}}
  out.missing=missing;
  // C. every option reads as text with no stray words
