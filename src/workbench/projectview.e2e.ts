@@ -64,6 +64,16 @@ test('the Project view: lanes, a file, a value type tried and made up, a project
   await page.click('#project-view [data-path="data/users.yaml"]');
   await page.waitForSelector('#project-view .pv-panel .pv-data');
   assert.match((await page.locator('#project-view .pv-panel').textContent()) ?? '', /ada\s*name\s*"Ada"/);
+  // Edit it: a file that would not read is refused; a good one is written and read again.
+  await page.fill('#project-view .pv-edit', 'ada: [unclosed');
+  await page.click('#project-view .pv-panel button:has-text("Save")');
+  await page.waitForSelector('#project-view .pv-err');
+  await page.fill('#project-view .pv-edit', 'ada:\n  name: Ada Lovelace\n');
+  await page.click('#project-view .pv-panel button:has-text("Save")');
+  await page.waitForFunction(() =>
+    /Ada Lovelace/.test(document.querySelector('#project-view .pv-data')?.textContent ?? ''),
+  );
+  assert.equal(readFileSync(join(dir, 'data/users.yaml'), 'utf8'), 'ada:\n  name: Ada Lovelace\n');
   // A value type: try it on text, make some up.
   await page.click('#project-view [data-type="address"]');
   await page.fill(

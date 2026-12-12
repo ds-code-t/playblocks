@@ -188,6 +188,19 @@
     paint();
   }
 
+  async function saveFile(p) {
+    if (p.draft === undefined) return;
+    try {
+      await call('project.save', { path: p.path, text: p.draft });
+      const [f] = await call('project.file', { path: p.path });
+      Object.assign(p, f, { draft: undefined, error: undefined });
+      view.note = `Saved ${p.path}`;
+    } catch (e) {
+      p.error = e.message;
+    }
+    paint();
+  }
+
   async function pickProfile(p) {
     view.pick = { what: 'profile', name: p.name, p, loading: true };
     paint();
@@ -315,7 +328,22 @@
           }
         </p>
         ${p.loading ? html`<p class="muted">Reading…</p>` : p.data !== undefined ? html`<h4>What it holds</h4>${dataView(p.data)}` : nothing}
-        ${p.text !== undefined ? html`<h4>Text</h4><pre class="pv-text">${p.text.length > 20000 ? `${p.text.slice(0, 20000)}\n…` : p.text}</pre>` : nothing}`;
+        ${
+          p.text === undefined
+            ? nothing
+            : /\.(ya?ml|json|csv|txt|xml|md)$/i.test(p.path)
+              ? html`<h4>Text</h4><textarea class="pv-edit mono" spellcheck="false" .value=${p.draft ?? p.text} @input=${(
+                  e,
+                ) => {
+                  p.draft = e.target.value;
+                }}></textarea>
+                <p class="pv-actions"><button type="button" @click=${() => saveFile(p)}>Save</button>
+                  <button type="button" @click=${() => {
+                    p.draft = undefined;
+                    paint();
+                  }}>Undo changes</button></p>`
+              : html`<h4>Text</h4><pre class="pv-text">${p.text.length > 20000 ? `${p.text.slice(0, 20000)}\n…` : p.text}</pre>`
+        }`;
     if (p.what === 'profile')
       return html`<h3>${p.name}</h3><p class="muted">A profile folder (profiles/${p.name}/)</p>${err}
         <p class="pv-actions"><button type="button" @click=${() => window.pbOpenProfileView?.(p.name)}>Open the profile</button></p>
