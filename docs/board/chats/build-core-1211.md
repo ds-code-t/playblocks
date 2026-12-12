@@ -1,9 +1,9 @@
 # Chat "build-core-1211"
 
-status: active
+status: ended
 purpose: Core build: Dan's definition of is (22:06): add is a <value type>; then the next slices
 started: 2026-12-12T05:07:27Z
-last seen: 2026-12-12T06:06:54Z
+last seen: 2026-12-12T06:06:56Z
 inbox mark: 2026-12-12T05:07:27Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-12T05:07:27Z
 - 2026-12-12T05:07:27Z started: Core build: Dan's definition of is (22:06): add is a <value type>; then the next slices
 - 2026-12-12T05:07:29Z claimed core-grammar-1211
 - 2026-12-12T06:06:54Z released core-grammar-1211
+- 2026-12-12T06:06:56Z ended
