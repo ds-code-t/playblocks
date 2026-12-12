@@ -279,3 +279,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:18 (review-1212): held, Dan, voice, 02:17: `under` dropped (a duplicate of `below`).
 - 2026-12-12 02:27 (review-1212): held, Dan, voice, 02:27: outcome verbs (open, close, minimize, maximize; each type defines how); `check` / `uncheck` verbs and `open "url"` dropped; states open / closed dropped (visible), expanded / collapsed kept, minimized / maximized added.
 - 2026-12-12 02:30 (review-1212): held, Dan, voice, 02:30: a flow's defaults are picked with `using "admin" profile`, maybe its own phrase; left like that for now.
+- 2026-12-12 02:33 (review-1212): held, Dan, voice, 02:31 to 02:32: a flow's set of defaults is a profile (`using the "admin" profile`); a profile may hold a map of values; `overwrite … with "x"` stays.
