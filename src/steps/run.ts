@@ -6150,10 +6150,27 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       break;
-    case 'type':
+    case 'type': {
+      // enter "x" with no target (held 2026-12-12 02:43): into the target the context gives (in the
+      // "Notes" Text Area, enter "hello"), else into the Active Element, what has focus now.
+      const root = ctx.root as Locator | undefined;
+      if (root && root !== (page as unknown) && typeof (root as Locator).count === 'function') {
+        const editable = await root
+          .first()
+          .evaluate(
+            (el) =>
+              el.matches('input, textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox]'),
+          )
+          .catch(() => false);
+        if (editable) {
+          await root.first().click({ timeout: ctx.timeout });
+          await page.keyboard.press('End').catch(() => {});
+        }
+      }
       if (human) await page.keyboard.type(textOut(a.value, 'typed'));
       else await page.keyboard.insertText(textOut(a.value, 'typed'));
       return;
+    }
     case 'assert':
       if (softCheck(a.check)) {
         // A verify fails softly: recorded, and the steps go on (its diagnosis uses the copy).

@@ -87,6 +87,14 @@ export const CATALOG: Record<string, Category> = {
   },
   spinbutton: { roles: ['spinbutton'], aliases: ['number field'], routes: CONTROL },
   searchbox: { roles: ['searchbox'], aliases: ['search box'], plural: 'searchboxes', routes: CONTROL },
+  // The Active Element (held 2026-12-12 02:43): whatever has the keyboard focus now, read from the
+  // browser, not by words. `enter "x"` with no target and no context enters into it.
+  'active element': {
+    roles: [],
+    css: ':focus',
+    wordless: true,
+    plural: 'active elements',
+  },
   'password box': {
     roles: [],
     css: 'input[type="password"]',

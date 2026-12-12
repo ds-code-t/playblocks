@@ -31,3 +31,22 @@ test('if <step> reads the step result; if able to <step> catches its failure', a
   await run('if able to click the "Absent" Button, save "yes" as "e", else save "no" as "e"');
   assert.equal(resolve('{{e}}'), 'no');
 });
+
+test('enter with no target: the context gives it, else the Active Element (held 2026-12-12 02:43)', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    ...(process.env.CHR ? { executablePath: process.env.CHR } : {}),
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<label>Name <input></label><label>Notes <textarea></textarea></label>');
+  const run = (s: string) => runSentence(page, s, { timeout: 800 });
+  await run('click the "Name" Textbox, then enter "Ada"');
+  assert.equal(await page.locator('input').inputValue(), 'Ada');
+  await run('in the "Notes" Text Area, enter "hello"');
+  assert.equal(await page.locator('textarea').inputValue(), 'hello');
+  await run('ensure the Active Element is the "Notes" Text Area');
+  await run('enter " there" into the Active Element');
+  assert.equal(await page.locator('textarea').inputValue(), 'hello there');
+});
