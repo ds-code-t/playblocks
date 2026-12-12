@@ -6494,6 +6494,12 @@ export async function pb(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
+  // A failure-mode word that only showed once the templates were filled (a raw phrase, held
+  // 2026-12-11 09:56: the dynamic step above, or bare templates filled by readStep) counts now.
+  if (plan.ifItFails) {
+    const late = failureSlot(plan.sentence);
+    if (late) return pb(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then);
+  }
   // Typed text normalised like the blocks (batch 26, judgment call 5): an older form runs as it
   // reads, with a quiet hint in the detailed log of how it is written now.
   {

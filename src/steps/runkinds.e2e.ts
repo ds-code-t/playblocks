@@ -1,5 +1,6 @@
 // run test "…" and run flow "…" in a real project (held by Dan on 2026-12-11 15:20, not locked):
 // the kind is said, so only that kind is run; a written name finds the one test with that title.
+// The same project holds the raw phrase's test (held 09:56), to start Playwright once.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
@@ -46,15 +47,33 @@ test('they are ordinary steps: the failure-mode slot, and use as a condition', a
   await pb('if able to run flow "Nowhere" then save "yes" as "missing"');
   expect(resolve('{{missing}}')).toBeNull();
 });
+
+// The raw phrase (held 2026-12-11 09:56): text whose templates are filled first and only then read as
+// grammar. The core had it already, as the dynamic step (2026-12-02) and as bare templates filled in
+// when the step does not read (batch 17). Its templates may supply the verb, and a failure-mode word.
+test('a raw phrase is read once its templates are filled, a failure-mode word included', async () => {
+  await pb('save "run flow" as "how"');
+  await pb('{{how}} "Greet"', { dynamic: true, name: 'd' });
+  expect(resolve('{{d}}')).toBe('Hello World!');
+  await pb('save "try run flow" as "how"');
+  expect(await pb('{{how}} "Nowhere"', { dynamic: true })).toBe(false);
+  expect(await pb('{{how}} "Greet"', { dynamic: true })).toBe(true);
+  // A bare template that leaves the step unreadable is filled in before the step is read (batch 17),
+  // so the same holds without the option.
+  expect(await pb('{{how}} "Nowhere"')).toBe(false);
+  expect(await pb('{{how}} "Greet"')).toBe(true);
+});
 `;
 
-test('run test and run flow in a project: only the kind said is run', { timeout: 280_000 }, async (t) => {
+test('run test and run flow in a project: only the kind said is run; a raw phrase is read late', {
+  timeout: 280_000,
+}, async (t) => {
   const twice = "import { test } from 'playblocks';\ntest('twice', async () => {});\n";
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ testDir: 'tests', workers: 1 });\n",
     'flows/greet.ts':
-      "import { flow } from 'playblocks';\nexport const greet = flow('Greet', async ({ who }) => 'Hello ' + who + '!');\n",
+      "import { flow } from 'playblocks';\nexport const greet = flow('Greet', async ({ who }) => 'Hello ' + who + '!', { defaults: { who: 'World' } });\n",
     'tests/target.spec.ts':
       "import { pb, test } from 'playblocks';\ntest('saves what it was given', async () => {\n  await pb(`save \"{{$default(given, 'nothing')}}\" as \"echo\"`);\n});\n",
     'tests/dup-a.spec.ts': twice,
@@ -63,5 +82,5 @@ test('run test and run flow in a project: only the kind said is run', { timeout:
   });
   const s = await runTests(dir, { files: ['tests/kinds.spec.ts'] }, { ...process.env });
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 3);
+  assert.equal(s.passed, 4);
 });

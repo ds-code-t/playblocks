@@ -98,6 +98,11 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - **`run test "checkout as a guest"`** runs a test and nothing else. A path says which file, as before. A written name is the test's title, and it has to name one test of the project (letter case aside): no such test, or two with the same title, is refused, and the answer gives the path form that says which. The test runs as its own separate run and gives back what it saved, as a test run by path always did.
   - **Ordinary steps:** the failure-mode slot (`try run flow "login"`, `verify run test "smoke"`), use as a condition (`if run flow "login" then …`, `if able to run test "smoke" then …`), `when the test ends, run flow "…"`, `in the background`, a map after `with`, and nested steps are the run step's own and all read.
   - **Tests:** `src/steps/runkinds.test.ts` (4) and `src/steps/runkinds.e2e.ts`, which builds a real project (a flows folder and four spec files) and runs it with the built package; it passes in Chrome here.
+- **Slice 7b, the raw phrase, looked at and finished 2026-12-11 22:44 to 22:48** (held 09:56). The core already runs it, in two ways, so nothing new was needed to run one: a step marked dynamic (`pb('{{verb}} the "Save" Button', { dynamic: true })`, 2026-12-02) fills its templates first and is read only then; and a bare template that leaves a step unreadable is filled in before the step is read (batch 17), with no mark at all.
+  - **Built:** a failure-mode word that a template supplies now counts in both. With `how` saved as `try run flow`, `{{how}} "Nowhere"` gives back false instead of stopping the test.
+  - **Left for the Workbench (item 10):** the block that holds the text as it is, and its warning outline. Today the Workbench leaves a dynamic step's grammar unchecked, which is the same idea without the outline.
+  - **For Dan:** the hold calls the raw phrase the writer's choice ("opt-in"), and batch 17's filling needs no choice: a step that does not read and has a bare template is filled and read again by itself. The two can live together (the mark is what tells the editor not to check the text), or the mark can be made necessary. Nothing was changed here.
+  - **Tests:** a fourth test in the real project of `src/steps/runkinds.e2e.ts`.
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -120,6 +125,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 22:48, after the raw phrase: the real-project test `src/steps/runkinds.e2e.ts` passes here (Chrome), four tests in the project.
 - 2026-12-11 22:43, after `run test` / `run flow`: the unit tests and the real-project test `src/steps/runkinds.e2e.ts` pass here (Chrome); `npm run check` run before the push.
 - 2026-12-11 22:38, after slice 6: `npm run check` passes; the four tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.
 - 2026-12-11 22:26, after slice 5: `npm run check` passes; `src/steps/lexicon.e2e.ts`, `inert.e2e.ts`, `round2.e2e.ts` and the Chrome tests of `wordsfirst.e2e.ts` pass in Chrome here (its two Firefox tests fail here as on CI, with and without this work).
