@@ -54,7 +54,8 @@ test('tables: a row by its text, positions, counts', async () => {
   await pb('ensure the "viewing A-2" Text is visible');
   await pb('click the last "View" Button in the "Orders" Table');
   await pb('ensure the "viewing A-3" Text is visible');
-  await pb('save the number of "open" Cells as "openCount"');
+  // A Cell is called by its column header; the cells that show a word are found by what they hold.
+  await pb('save the number of Cells with the text "open" as "openCount"');
   await pb('ensure "{{openCount}}" equals 2');
 });
 

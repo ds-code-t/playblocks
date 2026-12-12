@@ -55,9 +55,11 @@ const HELD: [Reader, string, string?][] = [
   ['check', 'the Cell contains a number'],
   ['check', 'the Cell contains a number or a date'],
   ['action', 'the Cell containing a number'],
-  // labelled, and what a comparison word reads (11:22, 17:35)
-  ['action', 'the Textbox labelled "Name"'],
-  ['check', 'the Textbox is labelled "Name"'],
+  // the label and the identifier named as parts (23:14, 23:27; labelled is not kept), and what a comparison word reads (17:35)
+  ['action', 'the Textbox with the label "Name"'],
+  ['action', 'the Field with the identifier containing "Case"'],
+  ['action', 'the Button with the identifier "save" ignoring case'],
+  ['check', 'the Textbox has the label "Name"'],
   ['check', 'the "Name" Textbox contains "Ada"'],
   ['action', 'the Textbox label matching /Name|Email/'],
   // has a value, is blank (15:08)

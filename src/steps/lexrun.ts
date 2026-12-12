@@ -100,17 +100,36 @@ async function nodesOf(loc: Locator): Promise<PageNode[]> {
 export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   const box = async (n: PageNode) => n.h.boundingBox();
   return {
-    async find(type, { name, within }) {
+    async find(type, { name, within, how }) {
+      // A comparison word on the identifier (with the identifier containing "Case"; held 2026-12-11
+      // 23:27) is the finder's own name match in that mode, so the type's definition of what it is
+      // found by decides, as it does for the text in front of a type.
+      const match =
+        how === 'start with' ? 'starts' : how === 'end with' ? 'ends' : how === 'match' ? 'regex' : undefined;
+      const loose = !!name && !!how && how !== 'equal';
       const d: Description = {
         ...(type ? { category: type } : {}),
         // A name no type has goes through Custom * (row 9).
         ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
         ...(name ? { text: String(lexValue(name) ?? '') } : {}),
-        exact: true,
+        ...(loose ? { byName: true } : {}),
+        ...(match ? { match } : {}),
+        ...(name?.modifier === 'ignoring case' ? { mode: 'ignore-case' as const } : {}),
+        exact: !loose,
         states: [],
         context: [],
         every: true,
       };
+      // A type called by its column header (a Cell; held 2026-12-11 23:29) is named from outside
+      // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
+      // the Row), so it is found on the whole page and kept when it is inside.
+      if (name && within && type && getCategory(type)?.routes?.includes('on it without a header')) {
+        const all = await nodesOf(await deps.locate(d, deps.root));
+        const inside: typeof all = [];
+        for (const n of all)
+          if (await within.h.evaluate((w, x) => (w as Node).contains(x as Node), n.h)) inside.push(n);
+        return inside;
+      }
       const loc = await deps.locate(d, within?.loc ?? deps.root);
       return nodesOf(loc);
     },

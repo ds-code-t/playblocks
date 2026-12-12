@@ -64,7 +64,7 @@ import {
   type Description,
   formatDescription,
   getCategory,
-  holdsValue,
+  namedApart,
   type Variant,
   variantFind,
   variantName,
@@ -560,8 +560,10 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // with). On a type whose elements hold a value of their own (a Textbox, a Dropdown) it is compared
   // with what is typed or chosen, and only the name in front of the type and "labelled" read the
   // label. On any other type what an element holds is its text, found as before.
-  if (d.text !== undefined && !d.exact && holdsValue(cat)) {
-    const pattern = nameMatcher(d.text, false, d);
+  // "with the text "Ann"" (batch 5) is the element's own text, exactly: the same reading.
+  const ownText = d.spelling?.textWord === 'with the text';
+  if (d.text !== undefined && (!d.exact || ownText) && !d.byName && namedApart(cat)) {
+    const pattern = nameMatcher(d.text, d.exact, d);
     return candidates(
       root,
       { ...d, text: undefined, exact: true, match: undefined, mode: undefined, caseSensitive: undefined },
@@ -687,7 +689,12 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
           });
     if (wq) {
       const wl = root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`);
-      loc = (cat.look && d.text === undefined) || cat.columnOnly || rowBandNow ? wl : loc.or(wl);
+      // A type whose own words name it only when it has no header (a Cell; held 2026-12-11 23:29)
+      // is found by its words through the route alone: the role's own name would bring back every
+      // cell that shows the words.
+      const headerNamed = d.text !== undefined && !!cat.routes?.includes('on it without a header');
+      loc =
+        (cat.look && d.text === undefined) || cat.columnOnly || rowBandNow || headerNamed ? wl : loc.or(wl);
     }
   }
   if (cat?.wordless)

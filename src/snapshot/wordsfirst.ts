@@ -419,6 +419,23 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     // Cells with no roles (div grids, custom tags): the leaf texts under the header.
     return leafCells(t).filter((e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2);
   };
+  /** Whether a cell sits under a column header of its table: it is then called by the header. */
+  const headed = (c: Element): boolean => {
+    const t = tableOf(c);
+    const cb = B(c);
+    if (!t || !cb) return false;
+    return [...t.querySelectorAll('th, [role=columnheader]')].some((h) => {
+      const hb = B(h);
+      return (
+        !!hb &&
+        h !== c &&
+        !contains(h, c) &&
+        cx(cb) >= hb.left - 2 &&
+        cx(cb) <= hb.right + 2 &&
+        cb.top >= hb.bottom - 2
+      );
+    });
+  };
   const valueBeside = (label: Element): [Element | undefined, string] => {
     const lb = B(label);
     if (!lb) return [undefined, ''];
@@ -808,8 +825,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     for (const { el: h, how: by } of hits) {
       if (q.human && by === 'text' && !env.shown(h)) continue;
       const tag = by === 'text' || by === 'whole text' ? '' : ` (by ${by})`;
-      if (has('on it')) {
+      if (has('on it') || has('on it without a header')) {
         const on = typed(h);
+        // Under a column header the element is called by the header, never by its own words.
+        if (on && !has('on it') && headed(on)) continue;
         if (on) {
           push(on, `on it${tag}`);
           continue;

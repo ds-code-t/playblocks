@@ -24,6 +24,8 @@ import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 /** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
 export const ROUTES = [
   'on it',
+  // Its own words, but only when nothing else names it: a Cell with no column header above it.
+  'on it without a header',
   'linked',
   'shared box',
   'flat run',
@@ -763,6 +765,16 @@ const VALUE_ROLES = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', '
  */
 export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined): boolean {
   return !!cat && (cat.content === 'value' || !!cat.roles?.some((r) => VALUE_ROLES.has(r)));
+}
+
+/**
+ * Whether what a type is called is something other than what its elements hold: a Textbox is called
+ * by its label and holds what is typed; a Cell is called by its column header and holds its text
+ * (held 2026-12-11 23:29). On such a type a comparison word with no part named reads what the
+ * element holds, and only the text in front of the type (its identifier) reads what it is called.
+ */
+export function namedApart(cat: Pick<Category, 'content' | 'roles' | 'routes'> | undefined): boolean {
+  return holdsValue(cat) || !!cat?.routes?.includes('on it without a header');
 }
 
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */

@@ -1,6 +1,7 @@
 // What a comparison word reads (held by Dan on 2026-12-11 17:35, not locked): what the element
-// holds. Only the name in front of a type and `labelled` read the label; a pattern on a name is
-// written with the part named (`the Textbox label matching /Name|Email/`).
+// holds. The text in front of a type is its identifier (what the type is found by); a part of the
+// element is compared by naming it: `the Textbox with the label containing "Nam"`, `with the
+// identifier "name" ignoring case` (held 23:14 and 23:27; `labelled` is not kept, 23:11).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Adapter, Evaluator, parseCheck, parseQuery, typesFrom, writeCheck } from './index.ts';
@@ -23,11 +24,19 @@ const PAGE: F[] = [
 ];
 
 const adapter: Adapter<F> = {
-  async find(type, { name }) {
-    return PAGE.filter(
-      (n) => (type === undefined || n.type === type) && (name === undefined || n.label === name.text),
-    );
+  async find(type, { name, how }) {
+    // What the type is found by: here, its label, compared by the word given (none: the name match).
+    const fold = (x: string) => (name?.modifier === 'ignoring case' ? x.toLowerCase() : x);
+    const named = (n: F) =>
+      name === undefined ||
+      (how === 'contain'
+        ? fold(n.label).includes(fold(name.text))
+        : how === 'start with'
+          ? fold(n.label).startsWith(fold(name.text))
+          : fold(n.label) === fold(name.text));
+    return PAGE.filter((n) => (type === undefined || n.type === type) && named(n));
   },
+
   async state(n, s) {
     return !!n.states?.includes(s);
   },
@@ -79,10 +88,25 @@ test('every comparison word reads what the element holds; the name picks it', as
   assert.deepEqual(await find('Button containing "order"'), ['Save order']);
 });
 
-test('the label is read by the name in front of a type, by labelled, and by the part named', async () => {
+test('the identifier and the label are compared by naming them', async () => {
   assert.deepEqual(await find('"Email" Textbox'), ['Email']);
-  assert.deepEqual(await find('Textbox labelled "Email"'), ['Email']);
-  assert.deepEqual(await find('Textbox labelled "ada@example.com"'), []);
+  assert.deepEqual(await find('Textbox with the identifier "Email"'), ['Email']);
+  assert.deepEqual(await find('Textbox with the identifier "ada@example.com"'), []);
+  assert.deepEqual(await find('Textbox with the identifier containing "mail"'), ['Email']);
+  assert.deepEqual(await find('Textbox with the identifier "email" ignoring case'), ['Email']);
+  assert.deepEqual(await find('Textbox with the identifier "email"'), []);
+  assert.deepEqual(await find('Textbox with the identifier starting with "N"'), ['Name', 'Notes']);
+  // The label itself, with any comparison word and modifier.
+  assert.deepEqual(await find('Textbox with the label "Email"'), ['Email']);
+  assert.deepEqual(await find('Textbox with the label containing "mail"'), ['Email']);
+  assert.deepEqual(await find('Textbox with the label "EMAIL" ignoring case'), ['Email']);
+  assert.deepEqual(await find('Textbox with the label matching /Name|Email/'), ['Name', 'Email']);
+  assert.deepEqual(await find('Textbox not with the label "Email"'), ['Name', 'Notes']);
+  // What it holds is named the same way.
+  assert.deepEqual(await find('Textbox with the value "ada@example.com"'), ['Email']);
+  assert.equal(await check('the Textbox with the label "Email" equals "ada@example.com"'), true);
+  assert.equal(await check('the "Name" Textbox has the label "Name"'), true);
+  assert.equal(await check('the "Name" Textbox has the label containing "Ada"'), false);
   // A pattern on a name: the part is named, and the comparison reads that part.
   assert.equal(await check('2 Textboxes label matching /Name|Email/ are visible'), true);
   assert.equal(await check('the Textbox label matching /Name|Email/ is visible'), true);

@@ -165,12 +165,16 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the Button containing "Save" is not the 1st Button');
   await ok('ensure the Button containing "Save" and that is a Button');
   await fails('ensure the Button containing "Save" and that is a Checkbox');
-  // labelled reads the label (held 11:22), as the name in front of a type does.
-  await ok('ensure the Button labelled "Save" is visible');
-  await fails('ensure the Button labelled "Nope" is visible');
-  await ok('ensure the 2nd Button is labelled "Save"');
-  await fails('ensure the 1st Button is labelled "Save"');
-  await ok('ensure the 1st Button is not labelled "Save"');
+  // with the identifier is the long form of the text in front of a type (held 23:27).
+  await ok('ensure the Button with the identifier "Save" is visible');
+  await fails('ensure the Button with the identifier "Nope" is visible');
+  await ok('ensure the 2nd Button has the identifier "Save"');
+  await fails('ensure the 1st Button has the identifier "Save"');
+  await ok('ensure the 1st Button does not have the identifier "Save"');
+  await ok('ensure the Button with the identifier containing "av" is visible');
+  await ok('ensure the Button with the identifier "save" ignoring case is visible');
+  await fails('ensure the Button with the identifier "save" is visible');
+  await ok('ensure the Button with the label starting with "Ad" is visible');
   // Where a word acts: a count says how many to take (the first ones, in page order).
   await ok('click 1 Button');
   assert.equal(await logOf(page), 'Add;');
@@ -261,7 +265,8 @@ const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
   <tr><th>Item</th><th>Amount</th></tr>
   <tr><td>Apple</td><td>5</td></tr>
   <tr><td>Bread</td><td>12</td></tr>
-</table>`;
+</table>
+<table><tr><td>Pear</td><td>7</td></tr><tr><td>Plum</td><td>9</td></tr></table>`;
 
 test('what a comparison word reads on a page (held 2026-12-11 17:35): what the element holds', async (t) => {
   const { browser, page } = await open();
@@ -306,9 +311,17 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await no('overwrite the Textbox containing "Email" with "nope"');
   await ok('select "Small" from the Dropdown containing "Large"');
   await ok('ensure the "Size" Dropdown equals "Small"');
-  // The label: the name in front of the type, labelled, and the part named.
-  await ok('ensure the Textbox labelled "Name" equals "Ada Lovelace"');
-  await no('ensure the Textbox labelled "Ada Lovelace" is visible');
+  // The identifier (the text in front of the type) and the label, named as parts.
+  await ok('ensure the Textbox with the identifier "Name" equals "Ada Lovelace"');
+  await no('ensure the Textbox with the identifier "Ada Lovelace" is visible');
+  await ok('ensure the Textbox with the identifier containing "mai" equals "grace@example.com"');
+  await ok('ensure the Textbox with the identifier "name" ignoring case equals "Ada Lovelace"');
+  await ok('ensure the Textbox with the label "Name" equals "Ada Lovelace"');
+  await ok('ensure the Textbox with the label containing "ote" is visible');
+  await ok('ensure 2 Textboxes with the label matching /Name|Email/ are visible');
+  await ok('ensure the "Size" Dropdown has the label "Size"');
+  await ok('overwrite the Textbox with the label "Notes" with "done"');
+  await ok('ensure the "Notes" Textbox equals "done"');
   await ok('ensure 2 Textboxes label matching /Name|Email/ are visible');
   await ok('ensure the "Name" Textbox label equals "Name"');
   await ok('ensure the "Size" Dropdown label equals "Size"');
@@ -328,4 +341,13 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure 0 Cells containing "Amount" are visible');
   await ok('ensure exactly 1 Row with a Cell containing "App" is visible');
   await ok('ensure the Cell equaling "12" is visible');
+  // A Cell is called by its column header (held 23:29): its own words are what it holds.
+  await no('ensure the "Apple" Cell is visible');
+  await ok('ensure the Cell containing "Apple" is visible');
+  await ok('ensure the "Amount" Cell in the Row containing "Bread" equals "12"');
+  await ok('ensure the "Amount" Cell in the Row containing "Bread" has text "12"');
+  await ok('ensure the Cell with the identifier "Amount" in the Row containing "Apple" equals "5"');
+  // With no header above it, a Cell answers to its own words (a call for this build).
+  await ok('ensure the "Pear" Cell is visible');
+  await ok('ensure the Cell containing "Plum" is visible');
 });

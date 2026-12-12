@@ -20,7 +20,11 @@ import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
-  find(type: string | undefined, opts: { name?: Value; within?: N }): Promise<N[]>;
+  /**
+   * `how` is a comparison word for the name (with the identifier containing "Case": contain, start
+   * with, end with, match); with none, the name is matched the way the text in front of a type is.
+   */
+  find(type: string | undefined, opts: { name?: Value; within?: N; how?: string }): Promise<N[]>;
   /** A state of an element (checked, visible, red, empty, blank...). */
   state(n: N, state: string): Promise<boolean>;
   /**
@@ -484,16 +488,16 @@ export class Evaluator<N> {
       for (const r of roots)
         set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
     } else {
-      // labelled "Name" on a thing with no name in front is that name (held 2026-12-11 11:22): one
-      // search, the same one `the "Name" Textbox` makes.
+      // with the identifier "Name" on a thing with no name in front is that name (held 2026-12-11
+      // 23:27): one search, the same one `the "Name" Textbox` makes.
       let name = th.name;
       if (!name) {
         const k = filters.findIndex(
           (f) =>
-            f.kind === 'couple' && f.word === 'labelled' && !f.not && !f.and && f.object.kind === 'value',
+            f.kind === 'part' && f.part === 'identifier' && !f.word && !f.not && f.object.kind === 'value',
         );
         if (k >= 0) {
-          name = (filters[k] as Extract<Filter, { kind: 'couple' }>).object as Value;
+          name = (filters[k] as Extract<Filter, { kind: 'part' }>).object as Value;
           filters = filters.filter((_, j) => j !== k);
         }
       }
@@ -574,6 +578,45 @@ export class Evaluator<N> {
     if (how === 'warn') this.warn(msg);
   }
 
+  /**
+   * A part of the thing against a value (held 2026-12-11 23:14, 23:27). The identifier is what the
+   * type is found by: the adapter is asked which elements answer to the words, the way the text in
+   * front of a type asks, so a type's own definition of its identifier (a list, an algorithm) is
+   * the one place that decides. Any other part (the label, the text, the value, the content) is
+   * read and compared; with no comparison word it equals.
+   */
+  async partHolds(
+    it: Item<N>,
+    f: { part: string; word?: string; object: Value | ValueList },
+    scope?: N,
+    type?: string,
+  ): Promise<boolean> {
+    if (!('node' in it))
+      throw new PbError('E_INPUT', `"the ${f.part}" is a part of an element, not of a value`);
+    const n = it.node;
+    const values =
+      f.object.kind === 'value' ? [f.object] : f.object.items.filter((x): x is Value => x.kind === 'value');
+    const res: boolean[] = [];
+    if (f.part === 'identifier') {
+      for (const name of values) {
+        let hit = false;
+        const found = await this.a.find(type, {
+          name,
+          ...(f.word ? { how: f.word } : {}),
+          ...(scope !== undefined ? { within: scope } : {}),
+        });
+        for (const m of found) if (await this.a.same(m, n)) hit = true;
+        res.push(hit);
+      }
+      return this.listHolds(f.object, res);
+    }
+    const have = await this.read({ node: n }, f.part, type);
+    const how = this.compareOpts(f.object, type);
+    for (const w of await this.set(f.object, scope))
+      res.push(compareValues(f.word ?? 'equal', have, 'value' in w ? w.value : undefined, how));
+    return this.listHolds(f.object, res);
+  }
+
   /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
   async valued(it: Item<N>): Promise<boolean> {
     if ('node' in it) return this.a.hasValue ? this.a.hasValue(it.node) : (await this.a.text(it.node)) !== '';
@@ -585,6 +628,7 @@ export class Evaluator<N> {
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
     if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
     if (f.kind === 'valued') return (await this.valued({ node: n })) !== !!f.not;
+    if (f.kind === 'part') return (await this.partHolds({ node: n }, f, scope, type)) !== !!f.not;
     return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
   }
 
@@ -615,20 +659,6 @@ export class Evaluator<N> {
         object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
       );
       return this.listHolds(object, parts);
-    }
-    if (word === 'labelled' && (object.kind === 'value' || object.kind === 'list')) {
-      // The label is asked the way the name in front of a type asks it: is this element among the
-      // ones the adapter finds under that name?
-      const names =
-        object.kind === 'value' ? [object] : object.items.filter((x): x is Value => x.kind === 'value');
-      const res: boolean[] = [];
-      for (const name of names) {
-        let hit = false;
-        for (const m of await this.a.find(type, { name, ...(scope !== undefined ? { within: scope } : {}) }))
-          if (await this.a.same(m, n)) hit = true;
-        res.push(hit);
-      }
-      return this.listHolds(object, res);
     }
     if ((object.kind === 'value' || object.kind === 'list') && hasKind(object)) {
       const how = this.compareOpts(object, type);
@@ -717,6 +747,9 @@ export class Evaluator<N> {
         break;
       case 'valued':
         r = await this.valued(it);
+        break;
+      case 'part':
+        r = await this.partHolds(it, c, scope, type);
         break;
       case 'same': {
         // is the …: the first element the description finds (a plain singular takes the first match).

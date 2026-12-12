@@ -101,6 +101,13 @@ export type Filter =
   | { kind: 'type'; type: string; not?: boolean }
   /** `that has a value`, `that has no value` (held 2026-12-11 15:08 and 23:33). */
   | { kind: 'valued'; not?: boolean }
+  /**
+   * A part of the thing compared (held 2026-12-11 23:14 and 23:27): `with the label "Name"`,
+   * `with the identifier containing "Case"`. The identifier is what the type is found by, the text
+   * in front of the type; with no comparison word it is exactly that match. The label is the label
+   * itself. Any comparison word and modifier of the grammar fits; with none, the part equals.
+   */
+  | { kind: 'part'; part: string; word?: string; object: Value | ValueList; not?: boolean }
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
 
 /** A value type wrapping what is on its right with `of` (batch 18): `count of Rows`, `matches of /x/ in ...`. */
@@ -129,6 +136,8 @@ export type Claim =
    * empty text are not.
    */
   | { kind: 'valued'; not?: boolean }
+  /** `has the label "Save"`, `has the identifier containing "Case"`: the claim form of the part filter. */
+  | { kind: 'part'; part: string; word?: string; object: Value | ValueList; not?: boolean }
   /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
   /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
@@ -777,6 +786,11 @@ class Parser {
         this.i++;
         continue;
       }
+      if (w === 'with' && this.partAt()) {
+        th.filters.push(this.part(not));
+        not = false;
+        continue;
+      }
       const cl = couplingAt(this.wordsAhead(4));
       if (cl && cl.role === 'filter') {
         this.i += cl.length;
@@ -815,6 +829,35 @@ class Parser {
       break;
     }
     if (not) this.fail('"not" with nothing after it');
+  }
+
+  /** At `with|has|have the <part>`: whether a part of the thing is named here. */
+  partAt(k = 0): boolean {
+    return this.lw(k + 1) === 'the' && PART_WORDS.has(this.lw(k + 2) ?? '');
+  }
+
+  /** `with the label "Name"`, `has the identifier containing "Case" ignoring case` (held 23:14, 23:27). */
+  part(not: boolean): Extract<Filter, { kind: 'part' }> {
+    this.i += 2;
+    const part = this.lw()!;
+    this.i++;
+    const cl = couplingAt(this.wordsAhead(4));
+    let word: string | undefined;
+    if (cl && cl.word.takes !== 'thing' && cl.word.kind === 'verb') {
+      word = cl.word.word;
+      this.i += cl.length;
+    }
+    if (!this.peek()) this.fail(`"with the ${part}" has nothing after it`);
+    const object = this.object(word ?? 'equal', 0);
+    if (object.kind !== 'value' && object.kind !== 'list')
+      this.fail(`"with the ${part}" takes a value`, `the Textbox with the ${part} "Name"`);
+    return {
+      kind: 'part',
+      part,
+      ...(word && word !== 'equal' ? { word } : {}),
+      object: object as Value | ValueList,
+      ...(not ? { not: true } : {}),
+    };
   }
 
   couple(th: Thing, word: string, not: boolean, depth: number): void {
@@ -929,6 +972,7 @@ class Parser {
         this.i += 3;
         return { kind: 'valued', not: true };
       }
+      if (w === 'have' && this.partAt()) return this.part(true);
       if (w === 'have') {
         this.i++;
         return { kind: 'couple', word: 'with', not: true, object: this.object('with', 0) };
@@ -994,6 +1038,7 @@ class Parser {
       this.i += 3;
       return { kind: 'valued', ...(none ? { not: true } : {}) };
     }
+    if ((w === 'has' || w === 'have') && this.partAt()) return this.part(false);
     if (w === 'has' || w === 'have') {
       this.i++;
       if (this.lw() === 'not') {
@@ -1089,13 +1134,15 @@ export function popClaim(subject: Operand): Check {
           ? { kind: 'type', type: last.type, ...(last.not ? { not: true } : {}) }
           : last.kind === 'valued'
             ? { kind: 'valued', ...(last.not ? { not: true } : {}) }
-            : {
-                kind: 'couple',
-                word: last.word,
-                object: last.object,
-                ...(last.and ? { and: last.and } : {}),
-                ...(last.not ? { not: true } : {}),
-              };
+            : last.kind === 'part'
+              ? { ...last }
+              : {
+                  kind: 'couple',
+                  word: last.word,
+                  object: last.object,
+                  ...(last.and ? { and: last.and } : {}),
+                  ...(last.not ? { not: true } : {}),
+                };
     return { subject: rest, claim, popped: 'filter' };
   }
   return { subject, claim: { kind: 'exists' }, popped: 'exists' };
@@ -1112,13 +1159,15 @@ export function pushClaim(c: Check): Operand {
         ? { kind: 'type', type: c.claim.type, ...(c.claim.not ? { not: true } : {}) }
         : c.claim.kind === 'valued'
           ? { kind: 'valued', ...(c.claim.not ? { not: true } : {}) }
-          : {
-              kind: 'couple',
-              word: c.claim.word,
-              object: c.claim.object,
-              ...(c.claim.and ? { and: c.claim.and } : {}),
-              ...(c.claim.not ? { not: true } : {}),
-            };
+          : c.claim.kind === 'part'
+            ? { ...c.claim }
+            : {
+                kind: 'couple',
+                word: c.claim.word,
+                object: c.claim.object,
+                ...(c.claim.and ? { and: c.claim.and } : {}),
+                ...(c.claim.not ? { not: true } : {}),
+              };
   return { ...c.subject, filters: [...c.subject.filters, f] };
 }
 
@@ -1221,6 +1270,8 @@ export function writeOperand(o: Operand): string {
           parts.push(
             `that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`,
           );
+        } else if (f.kind === 'part') {
+          parts.push(`${f.not ? 'not ' : ''}with ${partText(f)}`);
         } else if (f.kind === 'valued') {
           parts.push(`that ${o.plural && !o.quant ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`);
         } else if (f.kind === 'state') {
@@ -1234,6 +1285,13 @@ export function writeOperand(o: Operand): string {
       return parts.join(' ');
     }
   }
+}
+
+/** The parts of a thing that `with the …` names (held 2026-12-11 23:14, 23:27). */
+export const PART_WORDS = new Set(['identifier', 'label', 'text', 'value', 'content']);
+
+function partText(f: { part: string; word?: string; object: Value | ValueList }): string {
+  return `the ${f.part}${f.word ? ` ${formFor(f.word, 'filter')}` : ''} ${writeOperand(f.object)}`;
 }
 
 function writeTest(c: Claim): string {
@@ -1252,6 +1310,10 @@ export function writeClaim(c: Claim, plural: boolean): string {
       return `${be} ${c.not ? 'not ' : ''}${/^[aeiou]/i.test(c.type) ? 'an' : 'a'} ${c.type}`;
     case 'valued':
       return `${plural ? 'have' : 'has'} ${c.not ? 'no' : 'a'} value`;
+    case 'part':
+      return c.not
+        ? `${plural ? 'do' : 'does'} not have ${partText(c)}`
+        : `${plural ? 'have' : 'has'} ${partText(c)}`;
     case 'same':
       return `${be} ${c.not ? 'not ' : ''}${writeOperand(c.object)}`;
     case 'couple': {

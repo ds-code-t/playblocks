@@ -114,6 +114,16 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - **Open ends:** (a) a field that is not on the page yet when the check starts is still compared by its text; (b) `ensure the Dialog contains "…"` in the older reader reads the last browser message box, untouched; (c) the two matchers still tidy text differently (Unicode forms, line breaks; investigation 3), untouched; (d) the desktop adapter was not looked at; (e) a Checkbox is unchanged (its words are its label).
   - **Tests:** `src/lexicon/holds.test.ts` (4), `src/steps/holds.test.ts` (1), and a fifth test in the Chrome real-page test (36 lines).
 - **Slice 9, `has a value`, built 2026-12-11 23:35 to 23:40** (held 15:08; Dan, 23:33: "Empty text box does not have a value", which changes the 15:08 line that a control always counts). `has a value` / `has no value` / `does not have a value` as a claim, `that has a value` / `that has no value` as a filter. A value: unset, null and empty text are no value; 0, false and spaces are. A field: something is typed or chosen in it. Anything else: it shows text, or a field inside it has a value. All 62 held sentences are now read by the core.
+- **Slice 10, the identifier and the label as parts; `labelled` out; a Cell called by its column header; built 2026-12-11 23:41 to 23:57** (held 23:11 to 23:32).
+  - **`with the <part> …`** as a filter and **`has the <part> …`** as a claim, in the lexicon's reader, writer and evaluator: `the Textbox with the label "Name"`, `with the label containing "Nam"`, `with the label "name" ignoring case`, `with the label matching /Name|Email/`, `not with the label "Email"`, `ensure the "Size" Dropdown has the label "Size"`. The parts are identifier, label, text, value and content; any comparison word and modifier fits; with no comparison word the part equals.
+  - **The identifier** is what the type is found by. `the Button with the identifier "Save"` makes the very search `the "Save" Button` makes, and a comparison word or `ignoring case` goes to the finder's own name match (`with the identifier containing "av"`, `with the identifier "save" ignoring case`), so a type's definition of what it is found by is the one place that decides.
+  - **The older reader** reads `with the label …` and `with the identifier …` too (`overwrite the Textbox with the label "Notes" with "done"`), and writes them back as typed.
+  - **`labelled` is out** of the lexicon's word list, its evaluator and the tests.
+  - **A Cell is called by its column header** (`src/describe/catalog.ts`; a new route, "on it without a header"): `the "Amount" Cell in the Row containing "Bread"` is the cell under Amount; `the "Apple" Cell` no longer finds the cell showing Apple, which is `the Cell containing "Apple"` or `the Cell with the text "Apple"`. A comparison word on a Cell reads its own text. A Cell with no header above it still answers to its own words.
+  - **Fixed on the way:** in the lexicon's path a header-named Cell was never found inside a Row (`the "Amount" Cell in the … Row equals "12"` found nothing, since the header is outside the Row).
+  - **One example changed:** `examples/consumer/tests/10-kitchen-sink.spec.ts` counted `"open" Cells`; it now counts `Cells with the text "open"`.
+  - **Open ends:** the desktop (Windows) snapshot still finds a cell by its own text; `the "Bread" Row` in a plain table is not found by its first cell (as before tonight; a Row is called by its label column); in the lexicon, `with the identifier` and `with the label` are both built, but the older reader has one text and reads both words as what the type is found by.
+  - **Tests:** `src/lexicon/lexicon.test.ts` (the test that was `labelled`), `src/lexicon/holds.test.ts`, `src/steps/holds.test.ts`, 26 new lines in the Chrome real-page test, three more held sentences.
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -137,11 +147,17 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 17. A type word with a state only elements have asks the elements; with `empty` or `blank` it asks the value read.
 18. `matches` followed directly by a value is the claim, never the type word.
 19. `has a value` on something that is not a field: true when it shows any text, or when a field inside it has a value (so a Row holding one filled Textbox has a value, and a Row of empty Textboxes does not).
+20. `with the <part>` with no comparison word: the identifier is matched exactly as the text in front of a type is; any other part must equal the value.
+21. The parts `with the …` takes are identifier, label, text, value and content. `name` was left as it is (not dropped, not added here).
+22. A Cell with no column header answers to its own words (Dan's open question for after this build; his own first answer at 23:31).
+23. A type is treated as "called by something other than what it holds" when it holds a value of its own or is called by its column header. On those types a comparison word with no part named reads what the element holds.
+24. The older reader's `named`, `labeled`, `labelled`, `called` after a type (`the Button labelled "Save"`, read past as filler words since long before tonight) were left alone: they are not the lexicon's `labelled`.
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 23:57, after slices 9 and 10: `npm run check` passes; in Chrome here `lexicon.e2e.ts` (5), `round2.e2e.ts` (8), `batch14.e2e.ts` (2), `every`, `inert` and the four Chrome tests of `wordsfirst.e2e.ts` pass. The consumer example project was not run here.
 - 2026-12-11 23:06, after slice 8: `npm run check` passes; in Chrome here the five tests of `src/steps/lexicon.e2e.ts`, `every.e2e.ts`, `inert.e2e.ts`, the eight of `round2.e2e.ts` and the four Chrome tests of `wordsfirst.e2e.ts` pass (its two Firefox tests fail as before this build; Firefox is not installed here). CI for tonight's later pushes was not read.
 - 2026-12-11 22:48, after the raw phrase: the real-project test `src/steps/runkinds.e2e.ts` passes here (Chrome), four tests in the project.
 - 2026-12-11 22:43, after `run test` / `run flow`: the unit tests and the real-project test `src/steps/runkinds.e2e.ts` pass here (Chrome); `npm run check` run before the push.

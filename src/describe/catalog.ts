@@ -209,9 +209,12 @@ export const CATALOG: Record<string, Category> = {
   'row header': { roles: ['rowheader'], routes: OWN },
   // Cell is a value cell only (batch 5): header cells are their own types. Named by its own text,
   // or by its column header's words (the column band), in a row given as context.
+  // A Cell's identifier is its column header (held, Dan, 2026-12-11 23:29): `the "Price" Cell` is
+  // the cell under Price, and the cell showing $5 is `the Cell containing "$5"`. With no header
+  // above it, it answers to its own words (a call for this build; Dan's open question).
   cell: {
     roles: ['cell', 'gridcell'],
-    routes: ['on it', 'column band'],
+    routes: ['on it without a header', 'column band'],
     of: { 'column header': 'builtin:header' },
   },
   // The value cells under one column header, named by the header's words.

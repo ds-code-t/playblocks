@@ -519,7 +519,7 @@ describe('quantifiers: the worked table', () => {
       'the Element containing "Open" and that is a Row',
     );
   });
-  test('labelled reads the label, as the name in front of a type does (held 2026-12-11 11:22)', async () => {
+  test('with the identifier is the long form of the text in front of a type (held 2026-12-11 23:27)', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -528,25 +528,29 @@ describe('quantifiers: the worked table', () => {
         { type: 'Button', text: 'Name' },
       ],
     });
-    assert.deepEqual(await find(page, 'Textbox labelled "Name"'), ['Name']);
-    assert.deepEqual(await find(page, 'Textbox labelled "Name" or "Email"'), ['Name', 'Email']);
-    assert.deepEqual(await find(page, 'Textbox not labelled "Name"'), ['Email']);
-    assert.deepEqual(
-      await find(page, 'Textbox labeled "Email"'),
-      ['Email'],
-      'the other spelling is read too',
-    );
-    assert.equal((await check(page, 'the 1st Textbox is labelled "Name"')).pass, true);
-    assert.equal((await check(page, 'the 2nd Textbox is labelled "Name"')).pass, false);
-    assert.equal((await check(page, 'the 2nd Textbox is not labelled "Name"')).pass, true);
-    assert.equal(
-      writeOperand(parseQuery('the Textbox labelled "Name"', P).query),
-      'the Textbox labelled "Name"',
-    );
-    assert.equal(
-      writeCheck(parseCheck('the Textbox is labelled "Name"', P)),
-      'the Textbox is labelled "Name"',
-    );
+    assert.deepEqual(await find(page, 'Textbox with the identifier "Name"'), ['Name']);
+    assert.deepEqual(await find(page, '"Name" Textbox'), ['Name']);
+    assert.deepEqual(await find(page, 'Textbox with the identifier "Name" or "Email"'), ['Name', 'Email']);
+    assert.deepEqual(await find(page, 'Textbox not with the identifier "Name"'), ['Email']);
+    assert.equal((await check(page, 'the 1st Textbox has the identifier "Name"')).pass, true);
+    assert.equal((await check(page, 'the 2nd Textbox has the identifier "Name"')).pass, false);
+    assert.equal((await check(page, 'the 2nd Textbox does not have the identifier "Name"')).pass, true);
+    for (const s of [
+      'the Textbox with the identifier "Name"',
+      'the Textbox with the identifier containing "Nam"',
+      'the Textbox with the label "name" ignoring case',
+      'the Textbox with the label starting with "Na" and with the identifier "Name"',
+      'the Textbox not with the label "Name"',
+    ])
+      assert.equal(writeOperand(parseQuery(s, P).query), s);
+    for (const s of [
+      'the Textbox has the label "Name"',
+      'the Textboxes have the identifier containing "a"',
+      'the Textbox does not have the label matching /^N/',
+    ])
+      assert.equal(writeCheck(parseCheck(s, P)), s);
+    // labelled is not a word of the grammar any more (Dan, 23:11).
+    assert.throws(() => parseQuery('the Textbox labelled "Name"', P));
   });
   test('is asserts a value, a state, or the type of its owner; a comparison word takes a kind of value (Dan, 2026-12-11 22:06, 22:09)', async () => {
     const page = tree({

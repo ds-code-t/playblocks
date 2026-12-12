@@ -34,6 +34,7 @@ export {
   getCategory,
   categoryWord,
   holdsValue,
+  namedApart,
   suggestPlural,
   narrowCategory,
   registerCategory,

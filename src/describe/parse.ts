@@ -34,6 +34,12 @@ export interface Description {
   exact: boolean;
   /** Other text matches: starting with, ending with, matching (a regular expression, whole name). */
   match?: 'starts' | 'ends' | 'regex';
+  /**
+   * The text is the identifier (what the type is found by) even though it is not the exact name:
+   * `with the identifier containing "Case"` (held 2026-12-11 23:27). Without this, text that is not
+   * exact on a type that holds a value is compared with what the element holds (17:35).
+   */
+  byName?: boolean;
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
   /** How the text matches, from its quotes (Dan, 2026-12-03, locked): 'x' any case, `x` exact, ~x~ letters only; "x" normal. */
@@ -274,6 +280,21 @@ function parseHead(tokens: Token[], src: string): Description {
       d.states.push(w);
       continue;
     }
+    // "with the label "Name"", "with the identifier containing "Case"" (held 2026-12-11 23:14 and
+    // 23:27): the text in front of a type, written out. The older reader has one text, the name the
+    // type is found by, so both words reach it here; a comparison word after them is read below.
+    if (
+      w === 'with' &&
+      tokens[i + 1]?.text.toLowerCase() === 'the' &&
+      !tokens[i + 1].quoted &&
+      /^(label|identifier)$/i.test(tokens[i + 2]?.text ?? '') &&
+      !tokens[i + 2].quoted
+    ) {
+      d.byName = true;
+      d.spelling = { ...d.spelling, textWord: `with the ${tokens[i + 2].text.toLowerCase()}` };
+      i += 2;
+      continue;
+    }
     // "with the text "Ann"": the element's text is exactly that (batch 5, item 14).
     if (
       w === 'with' &&
@@ -443,10 +464,14 @@ export function formatDescription(d: Description): string {
   parts.push(...d.states);
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
   if (d.caseSensitive) parts.push('exactly');
-  const withText = d.spelling?.textWord === 'with the text' && d.text !== undefined && d.exact;
+  const partWord = /^with the (label|identifier)$/.test(d.spelling?.textWord ?? '')
+    ? d.spelling!.textWord!
+    : undefined;
+  const withText =
+    (d.spelling?.textWord === 'with the text' || !!partWord) && d.text !== undefined && d.exact;
   if (d.text !== undefined && d.exact && !withText) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(d.variant ? `${d.variant}_${typeWord(d)}` : typeWord(d));
-  if (withText) parts.push('with the text', quote(d.text!, d.mode));
+  if (withText) parts.push(partWord ?? 'with the text', quote(d.text!, d.mode));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact) {
     const word =
@@ -457,6 +482,7 @@ export function formatDescription(d: Description): string {
           : d.match === 'regex'
             ? 'matching'
             : 'containing';
+    if (partWord) parts.push(partWord);
     parts.push(word, quote(d.text, d.mode));
   }
   if (d.where !== undefined) parts.push('where', quote(d.where));
