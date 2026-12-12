@@ -8,7 +8,7 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 **Status of what is built here.** One part is locked: the definition of `is` and a kind of value after a comparison word (Dan, voice, 2026-12-11 23:08; `docs/design.md`, the entry "`is`, defined"). Nothing else is locked. It is built from the holds in `docs/design.md` (2026-12-11) and from the locked batches 29 to 37, for Dan's review afterwards. Where a hold left a choice open, Claude's call is listed under "Calls" below.
 
-## What is left, in order (written 2026-12-12 00:02; the build goes on)
+## What is left, in order (written 2026-12-12 00:00; the build goes on)
 
 1. **`as` after anything** (held 09:36): `as "d"` after any thing or line writes the name into the step's map, for the rest of the line and the steps nested under it. Read today only on `for … as "r":`, `save … as` and `get … as`. Found while looking: a loop's `as` already stores a named element through `namedStore` in `src/steps/run.ts` (`nameLocator` in `src/steps/named.ts`), and `{{d}}` in a thing slot is already that element, so the storing side exists. To build: the reader (a trailing `as "d"` on any phrase and on a colon header such as `wait for the Dialog as "d":`; `as` after a thing in the lexicon's reader), the call that it names the nearest thing before it and parentheses name something further out, and the runner storing what was found.
 2. **The sandbox brought in line** with the core: `labelled` out and `with the label …` / `with the identifier …` in, `is a <value type>`, `contains a number`, `any` after `in` allowed (the core has it, batch 26).
