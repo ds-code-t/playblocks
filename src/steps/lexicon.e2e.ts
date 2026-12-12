@@ -269,7 +269,8 @@ const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
 <table><tr><td>Pear</td><td>7</td></tr><tr><td>Plum</td><td>9</td></tr></table>
 <label>Agree <input type="checkbox"></label>
 <section aria-label="Box with a field"><input aria-label="Inner"></section>
-<section aria-label="Empty box"><div></div></section>`;
+<section aria-label="Empty box"><div></div></section>
+<table aria-label="Facts"><tr><th>Weight</th><td>3 kg</td></tr><tr><th>Colour</th><td>Red</td></tr></table>`;
 
 test('what a comparison word reads on a page (held 2026-12-11 17:35): what the element holds', async (t) => {
   const { browser, page } = await open();
@@ -344,6 +345,9 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure the "Agree" Checkbox has a value');
   await ok('ensure the "Box with a field" Region has a value');
   await ok('ensure the "Empty box" Region has no value');
+  // A sideways table: a Cell is called by its row header (locked 2026-12-12 01:45).
+  await ok('ensure the "Weight" Cell is "3 kg"');
+  await ok('ensure the "Colour" Cell in the "Facts" Table contains "Red"');
   // On a plain element what it holds is its text, as before.
   await ok('ensure the Button containing "order" is visible');
   await ok('ensure the "Save order" Button equals "Save order"');

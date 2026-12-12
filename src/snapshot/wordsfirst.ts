@@ -873,6 +873,27 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           continue;
         }
       }
+      // A row header in a sideways table names the value cells beside it (locked 2026-12-12 01:45).
+      if (has('row band')) {
+        const rh = h.closest('th[scope=row], [role=rowheader], th');
+        const row = rh?.closest('tr, [role=row]');
+        const isRowHeader =
+          !!rh &&
+          !!row &&
+          (rh.matches('[scope=row], [role=rowheader]') ||
+            (rh.tagName === 'TH' &&
+              !!row.querySelector('td, [role=cell], [role=gridcell]') &&
+              !row.querySelector('th ~ th')));
+        if (isRowHeader && row) {
+          const cells = [...row.querySelectorAll('td, [role=cell], [role=gridcell]')].filter(
+            (c) => c !== rh && !contains(rh!, c),
+          );
+          if (cells.length) {
+            for (const c of cells) push(c, `row band of "${q.words}"`);
+            continue;
+          }
+        }
+      }
       // Words on another control, or a label linked to one, name that control: they never reach a
       // different element of the type by climbing (batch 10 build: `the "Fruit" multiselect_Dropdown`
       // took the multi-select beside the plain one its label wraps).

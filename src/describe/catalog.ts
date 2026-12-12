@@ -222,7 +222,7 @@ export const CATALOG: Record<string, Category> = {
   // above it, it answers to its own words (a call for this build; Dan's open question).
   cell: {
     roles: ['cell', 'gridcell'],
-    routes: ['on it without a header', 'column band'],
+    routes: ['on it without a header', 'column band', 'row band'],
     of: { 'column header': 'builtin:header' },
   },
   // The value cells under one column header, named by the header's words.

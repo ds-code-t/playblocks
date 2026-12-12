@@ -30,6 +30,9 @@ export const ROUTES = [
   'shared box',
   'flat run',
   'column band',
+  // The value cells beside a row header, in a sideways table (locked 2026-12-12 01:45: a Cell is
+  // called by its column header or its row header).
+  'row band',
   'row label',
   'value beside',
   'linked name',
