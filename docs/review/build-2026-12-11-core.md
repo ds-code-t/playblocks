@@ -18,6 +18,9 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
 ## How much to test (Dan, typed, 2026-12-11 21:43; and 2026-12-12 00:26: "Why are you testing Linux?" Only the Windows CI result is read; the short Chrome runs here are on the build machine, which happens to be Linux)
 
+**From 2026-12-12 00:29 (Dan, typed):** "Let's do just very targeted testing on functionalities effected by the changes you make. I want faster itteration of updates and builds. Once we are done, I'll explicitly tell you to do broader testing". So for each change: the type check and lint (seconds), the test files of the area touched, and a Chrome page line only where the change is about a page. Not run until Dan says: the whole unit suite (`npm run check`), the example project, the other page suites, and reading CI. What this leaves open: a break outside the area touched is found only at the broader run.
+
+
 "Don't worry about broad testing. Targeted test on chrome and Windows is fine." So for this build: each slice gets its own unit tests and a targeted test on a real page in Chrome (`CHR=/usr/bin/google-chrome node --test src/steps/lexicon.e2e.ts` runs here), `npm run check` passes, and the Windows job on CI is looked at for the same tests. The other browsers and the desktop jobs are not chased.
 
 ## How the work is measured
