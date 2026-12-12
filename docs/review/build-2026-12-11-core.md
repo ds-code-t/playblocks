@@ -8,6 +8,10 @@ Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
 **Status of what is built here.** Nothing is locked. It is built from the holds in `docs/design.md` (2026-12-11) and from the locked batches 29 to 37, for Dan's review afterwards. Where a hold left a choice open, Claude's call is listed under "Calls" below.
 
+## How much to test (Dan, typed, 2026-12-11 21:43)
+
+"Don't worry about broad testing. Targeted test on chrome and Windows is fine." So for this build: each slice gets its own unit tests and a targeted test on a real page in Chrome (`CHR=/usr/bin/google-chrome node --test src/steps/lexicon.e2e.ts` runs here), `npm run check` passes, and the Windows job on CI is looked at for the same tests. The other browsers and the desktop jobs are not chased.
+
 ## How the work is measured
 
 `src/lexicon/held-2026-12-11.test.ts` (targets, checks, loop heads) and `src/steps/held-2026-12-11.test.ts` (whole sentences) hold one line per held sentence, each read by the core's own readers (`actionQuery`, `parseCheck`, `parseLoopHead`, `parseSentence`). A sentence the core does not read yet is marked `todo` with its slice. A slice is done when its marks are off, its own tests pass, and the type check, the lint and the whole unit suite pass. The sandbox's `checks/locked.mjs` holds the same sentences as blocks.
@@ -59,6 +63,7 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 - **A named step's values end with the test that ran it** (Dan, 18:03): `src/data/layers.ts`, a test in `src/data/data.test.ts`. Pushed 21:40.
 - **Slice 1, the how-many words, built 22:15 to 22:50.** `src/lexicon/quantity.ts` is the one table (ten rows). The reader and writer know `some` and `the only`; a check, both kinds of relation and an action read the table in place of their own branches; a loop takes any how-many word an action takes, and the four places that spelled out `for every|any|no` now read one pattern built from the table (`LOOP_START`). Five tests in `src/lexicon/lexicon.test.ts` ("one table: …"). Ten todo marks came off: 41 of the 57 held sentences are read, 16 are left.
   - **What changed for existing tests:** a count on a subject or a target is now used (calls 1 and 2). `click 3 Buttons` takes the first three and fails on fewer, where it used to act on every Button; `3 Rows are checked` asks that exactly three are checked, where it used to ask that every Row is.
+  - **Targeted test in Chrome, 2026-12-11 23:35** (`src/steps/lexicon.e2e.ts`, a third test on a real page): `some`, counts and `the only` as checks; a count, `the only` and `at most` as actions; counted loops. It found two things the unit tests could not, both fixed: `click some Buttons` was refused when read but not when run (the refusal is now where the action is carried out, from the table); and a loop whose set starts with a count was not found on the page (the loop now takes what the action would, through the same function).
   - **Not done in this slice:** the group's front words (slice 2); a project's own definition of a count word (the definition map takes the wrapping words only, as before); the Workbench's drop-downs.
 
 ## Calls
@@ -72,6 +77,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 23:40: the three tests of `src/steps/lexicon.e2e.ts` and `src/steps/every.e2e.ts` pass in Chrome here; `npm run check` passes.
 - 2026-12-11 23:00: `npm run check` (type check, lint, module boundaries, licences, the unit suite) passes. The first push of the held-sentence test broke the boundary rule (a test in `lexicon` imported the step reader); the whole sentences now live in `src/steps`. CI was already failing before this build on the end-to-end and desktop jobs (every push of 2026-12-11, the notes-only ones included); that is not from this work and is not looked into here.
 - 2026-12-11 22:50, after slice 1: type check clean; lint clean on `src/lexicon`; the whole unit suite passes (the 16 held sentences not read yet show as todo, not as failures). End-to-end tests: CI.
 - 2026-12-11 21:40, after the named-step fix: type check clean; lint clean on the changed files; 679 unit tests pass. The end-to-end tests were not run in this workspace (no Playwright browsers); CI runs them.

@@ -556,6 +556,11 @@ export class Evaluator<N> {
     const how = o.kind === 'thing' ? quantityIn(o) : undefined;
     if (!how) return { items: await this.set(o, scope) };
     const th = o as Thing;
+    // A word the table does not offer where a word acts (some): "at least one of them" names none.
+    if (!how.row.act)
+      throw new PbError('E_INPUT', `"${how.row.word}" does not say which to act on`, {
+        possibleCause: `this may be because ${how.row.word} is a word for checks (at least one passes); an action takes "any" (each one that exists) or "every"`,
+      });
     const want = this.countNumber(how.n);
     const take = how.row.take(want);
     if (take.none) return { items: [], noAction: 'no' };

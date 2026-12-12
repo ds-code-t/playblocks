@@ -131,3 +131,41 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   await run('for no Button, click it');
   assert.equal(await logOf(page), 'Save;Save;Save;Save;');
 });
+
+test('the how-many words on a page (held 2026-12-11): some, counts, the only, a counted loop', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string, why?: RegExp) =>
+    assert.rejects(runSentence(page, s, { timeout: 300 }), why ?? Error, s);
+  const checked = () =>
+    page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked));
+  // As a test: some is at least one; a count tallies the ones that pass; the only says how many there are.
+  await ok('ensure some Checkboxes are checked');
+  await fails('ensure some Buttons are checked');
+  await ok('ensure 3 Checkboxes are checked');
+  await fails('ensure 2 Checkboxes are checked');
+  await ok('ensure at least 2 Checkboxes are checked');
+  await fails('ensure more than 3 Checkboxes are checked');
+  await ok('ensure the only 3 checked Checkboxes are checked');
+  await fails('ensure the only 6 Checkboxes are checked');
+  await fails('ensure the only 2 checked Checkboxes are checked');
+  // Where a word acts: a count says how many to take (the first ones, in page order).
+  await ok('click 1 Button');
+  assert.equal(await logOf(page), 'Add;');
+  await ok('click the only "Save" Button');
+  assert.equal(await logOf(page), 'Add;Save;');
+  await fails('click 3 Buttons', /2 found, and it needs 3/);
+  await fails('click the only 1 Button', /"the only" says there are exactly 1/);
+  await ok('click at most 5 Buttons');
+  assert.equal(await logOf(page), 'Add;Save;Add;Save;');
+  await fails('click some Buttons', /does not say which to act on/);
+  // A loop takes what an action takes.
+  await ok('for 2 unchecked Checkboxes, check it');
+  assert.deepEqual(await checked(), [true, true, true, true, true, false]);
+  await ok('for the only 1 unchecked Checkbox, check it');
+  assert.deepEqual(await checked(), [true, true, true, true, true, true]);
+  await fails('for 3 Buttons, click it', /2 found, and it needs 3/);
+  await ok('for at most 5 Buttons, click it');
+  assert.equal(await logOf(page), 'Add;Save;Add;Save;Add;Save;');
+});

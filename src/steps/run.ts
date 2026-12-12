@@ -1626,7 +1626,13 @@ async function lexItems(
   | { items: unknown[]; locs: Locator[]; page: Page; locAt: (k: number) => Promise<Locator | undefined> }
   | undefined
 > {
-  if (!/^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+|[a-z]+\s+)*[A-Z]/.test(src))
+  // A description: an article, then ordinals, a count (for 3 Buttons, held 2026-12-11 18:25), names
+  // and lowercase words, up to a capitalised type.
+  if (
+    !/^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|\d+\s+|\{\{[^}]+\}\}\s+|"[^"]*"\s+|[a-z]+\s+)*[A-Z]/.test(
+      src,
+    )
+  )
     return undefined;
   const { parseQuery } = await import('../lexicon/index.ts');
   const { lexTypes } = await import('./grammar.ts');
@@ -1640,7 +1646,12 @@ async function lexItems(
   const ctx = ctxIn ?? (await newCtx({}, info()));
   if (!ctx.page) return undefined;
   const ev = lexEvaluator(ctx);
-  const found = await ev.set({ ...q, quant: undefined });
+  // A count in the set says how many the loop takes, as in an action (quantity.ts): the evaluator's
+  // own reading for an action, so a loop and an action can never differ. A wrapping word (every,
+  // any, no) is the loop's own word and is handled by the loop.
+  const found = q.count
+    ? (await ev.targets({ ...q, quant: undefined })).items
+    : await ev.set({ ...q, quant: undefined });
   // Data elements (row 16) go through as their values: `for every Data Row in {{orders}}:`.
   if (found.some((x) => 'node' in x && x.node instanceof DataNode))
     return {
