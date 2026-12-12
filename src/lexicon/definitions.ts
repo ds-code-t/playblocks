@@ -4,7 +4,7 @@
 //
 // - comparison modifiers: small flows returning true or false, chosen per comparison (`containing
 //   "x" ignoring case`); the global default is whitespace-normalised and case-sensitive (`normal`);
-//   PlayBlocks ships `ignoring case`; a profile can define more or change one;
+//   PlayBlocks ships `ignoring case` and `as written` (no clean-up of spacing); a profile can define more or change one;
 // - coupling words over values (`containing`, `equaling`, `starting with`, ...), definable per what
 //   they hold (text, a number, a regex), per type, variant and profile;
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;
@@ -199,6 +199,8 @@ function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
 ship('modifier', 'normal', (h, w, _word, base) => base(h, w));
 /** Shipped: ignoring case. */
 ship('modifier', 'ignoring case', (h, w, _word, base) => base(h.toLowerCase(), w.toLowerCase()));
+/** Shipped: as written, the text as it comes with no clean-up of spacing (evaluate.ts skips it). */
+ship('modifier', 'as written', (h, w, _word, base) => base(h, w));
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });
 ship('quantifier', 'any', { check: (p) => p > 0 });

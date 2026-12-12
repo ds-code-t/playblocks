@@ -399,3 +399,17 @@ test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is 
   await assert.rejects(run('click the "Nope" Button as "x"'));
   assert.equal(namedElement('x'), undefined);
 });
+
+test('as written on a page (held 2026-12-12 02:14): no clean-up of spacing', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent('<label>Note <input value="a  b"></label>');
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), Error, s);
+  await ok('ensure the "Note" Textbox equals "a b"');
+  await ok('ensure the "Note" Textbox equals "a  b" as written');
+  await ok('ensure the "Note" Textbox is "a  b" as written');
+  await ok('ensure the "Note" Textbox contains "a  b" as written');
+  await fails('ensure the "Note" Textbox equals "a b" as written');
+  await fails('ensure the "Note" Textbox is "a b" as written');
+});

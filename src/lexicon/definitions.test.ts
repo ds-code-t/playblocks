@@ -136,3 +136,19 @@ test('row 7: the most specific definition wins: variant, type, profile, global',
     resetDefinitions();
   }
 });
+
+test('row 3: as written switches off the clean-up of spacing, per comparison or as the run default (held 2026-12-12 02:14)', async () => {
+  const all = [{ type: 'Cell', text: 'Order  DONE' }];
+  assert.equal(compareValues('equal', 'Order  DONE', 'Order DONE'), true);
+  assert.equal(compareValues('equal', 'Order  DONE', 'Order DONE', { modifier: 'as written' }), false);
+  assert.equal(compareValues('equal', 'Order  DONE', 'Order  DONE', { modifier: 'as written' }), true);
+  assert.equal(compareValues('contain', ' a\tb ', 'a\tb', { modifier: 'as written' }), true);
+  assert.equal((await check(all, 'the Cell equaling "Order DONE"')).pass, true);
+  assert.equal((await check(all, 'the Cell equaling "Order DONE" as written')).pass, false);
+  assert.equal((await check(all, 'the Cell equaling "Order  DONE" as written')).pass, true);
+  assert.equal(
+    writeOperand(parseQuery('Cell equaling "x" as written', P).query),
+    'Cell equaling "x" as written',
+  );
+  assert.equal((await check(all, 'the Cell equaling "Order DONE"', { modifier: 'as written' })).pass, false);
+});

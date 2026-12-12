@@ -311,7 +311,11 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
           ? h >= w
           : h <= w;
   }
-  const h = norm(String(have ?? ''));
+  // `as written` switches off the clean-up of spacing (held 2026-12-12 02:14: a mechanism other
+  // than `exactly`): the text is compared as it comes, spaces, tabs and line breaks included.
+  const raw = (o.modifier ?? 'normal') === 'as written';
+  const clean = raw ? (s: string) => s : norm;
+  const h = clean(String(have ?? ''));
   if (want instanceof RegExp || word === 'match') {
     const re = want instanceof RegExp ? want : new RegExp(String(want));
     const src = re.source;
@@ -325,7 +329,7 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
             : src;
     return new RegExp(anchored, re.flags).test(h);
   }
-  const w = norm(String(want ?? ''));
+  const w = clean(String(want ?? ''));
   if (typeof have === 'number' && word === 'equal') return have === Number(want);
   const base = (a: string, b: string): boolean => {
     switch (word) {

@@ -134,6 +134,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
         ...(name?.modifier === 'ignoring case' ? { mode: 'ignore-case' as const } : {}),
+        ...(name?.modifier === 'as written' ? { mode: 'exact' as const } : {}),
         exact: !loose,
         states: [],
         context: [],
