@@ -10,7 +10,7 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 
 - **B6 `and`: closed, not an issue** (02:03): one meaning, "both of these", on different things.
 - **B2 `containing`: closed, not an issue** (02:06): it means "has this inside it", text or an element; `with` is the owner's relation to any related part (a label need not be inside). The two are **similar words** (held 02:12, `docs/design.md`), not duplicates.
-- **B1 `exactly`: held** (02:14): a count only; `the exactly "Save" Button` goes. To come back to: `exactly` as the strict comparison modifier (investigation 3).
+- **B1 `exactly`: held** (02:14): a count only; `the exactly "Save" Button` goes. Not `exactly` for switching off the default clean-up (02:14); some other mechanism, after the next build.
 - **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
 
 ## A. Two forms for one meaning, with no reason for both
