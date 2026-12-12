@@ -266,3 +266,16 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G186 (locked 2026-12-11 00:13 as the new batch 37; the earlier batches 37 and 38 and G187 are dropped; built in the sandbox 2026-12-11 01:30, editor parts only): the value member gives the original unless the value type defines its own value; original is always what was typed or read in. Also (batch 39 and G188 folded in): one conversion mechanism; a type word after a value, a comparison across types and a slot wanting another type all use the target type's conversion rule, which sees the whole incoming value and gives a plain new value.
 - G186 note (locked 2026-12-11 01:01, batch 37): also the value-type fields, date variants and Date textbox entry, type bubbles, operations branching on each side, parse before resolve with strict typing at references, one `element` type, saved queries (`query`). Not built yet.
+
+## From the locks of 2026-12-12 01:45 and the holds after them (added 11:31 by the audit, `docs/review/audit-2026-12-12-elegance.md`, finding 7)
+
+The night build (`docs/review/build-2026-12-12-night.md`) built the rest. G187 and G188 were used and dropped earlier, so the numbers go on from G189.
+
+- G189 (locked 2026-12-12 01:45; to build): the part word `name` is dropped. Still read (`ensure the Button name is "A"`), and still in the core's value-type list.
+- G190 (locked 2026-12-12 01:45; to build): a part is read as a value with the type followed by the part word, for every part. `the Button label` reads in a check; `the Button identifier` and `the Link attribute "href"` do not; `save the Button label as "x"` does not.
+- G191 (locked 2026-12-12 01:45; to build): a type name has a capital on each word and is case-sensitive. The shipped names are stored in lowercase and matched without case; `Close button`, `CLOSE BUTTON` and `Close_Button` all read; the check looks at the first letter only.
+- G192 (held 2026-12-12 02:39; to build): `mask`, `raw` and `key` are type words after any value (`enter "hunter2" mask into …`). Read after `save` only.
+- G193 (held 2026-12-12 03:13; to build): `first` and `1st` both stay, and the blocks print `first` for position one. The writer turns `first` into `1st`.
+- G194 (held 2026-12-12 02:53; to build): the shipped value types' older recognising rules become the patterns and checks. Both are in the core; `is a number` asks the older one.
+- G195 (held 2026-12-12 03:18; to build): the state `gone` is dropped. It still reads after `wait until`.
+
