@@ -11,7 +11,7 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 ## What is left, in order (written 2026-12-12 00:00; the build goes on)
 
 1. ~~`as` after anything~~ built 2026-12-12 00:11 (slice 11 below).
-2. **The sandbox brought in line** with the core: `labelled` out and `with the label …` / `with the identifier …` in, `is a <value type>`, `contains a number`, `any` after `in` allowed (the core has it, batch 26).
+2. ~~The sandbox brought in line~~ built 2026-12-12 00:34 (slice 13 below).
 3. ~~From investigation 6~~ built 2026-12-12 00:27 (slice 12 below), with what is left of large values listed there.
 4. **The Workbench** follows the lexicon (the failure-mode slot, the raw phrase's outline, the new forms), block cosmetics after that.
 5. **Not in this build:** the written form of `do not` as a slot; dropping the part word `name`; nesting by dropping.
@@ -147,6 +147,12 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
     - **Where it applies now:** every earlier entry of a name's save history (this is the bound on the save history: 200 saves of a 1 MB text keep one in memory, not 200), and every value in the run store's file (the file each worker re-reads stays small, and a binary value saved to the run now comes back as it was).
     - **Not built:** the latest value of a name saved inside a test is still held in memory as it is; the step record, the log and a ReportPortal upload do not point at these files yet; nothing is sent by fingerprint from a remote machine (a run map held by another machine keeps its values inline); the limit is read from `PLAYBLOCKS_LARGE_VALUE_BYTES` or set in code, not yet a setting in the settings blocks.
   - **Tests:** `src/template/owners.test.ts` (2), `src/data/large.test.ts` (5).
+- **Slice 13, the sandbox brought in line with the core, built 2026-12-12 00:31 to 00:34.** The previous page is kept as `sandbox/grammar/v11.html`.
+  - `labelled` is out; `with the label` / `has the label` and `with the identifier` / `has the identifier` are in, as relation rows.
+  - A kind of value stands alone after `is a` (`verify {{total}} is a number`) and as the object of a comparison word (`the Cell contains a number`, `click the Cell containing a number`), with its article.
+  - `any` after `in` and `of`: the place to look in carries the line's position, so `click the Cell in any Row` is allowed in an action; every other relation's object, and `count of`, still tests. This settles call 4 the way the core already reads it.
+  - The Reading panel says an empty Textbox has no value.
+  - **Checks run (targeted):** `locked.mjs` 113 of 113; `legalall.mjs` no failures; `menus.mjs` none refused-but-offered; `uniq.mjs` object and claim, 0 real collisions.
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -182,6 +188,8 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 29. The compiled-expression cache keeps 500.
 30. Large values: the files live in the results folder beside the run store, not in the launch's own folder beside the step pictures, because the launch folder is the reporter's and the workers do not know it; both are cleared when the next run starts.
 31. Large values went into the save history and the run store first, the two places the investigation measured growth, and the latest value of a name was left in memory: every path that changes a saved value in place reads it there.
+32. In the sandbox the inside of `in` and `of` carries the line's position (an action may say `in any Row`), and the inside of every other relation tests. Two words in one list, so a new relation is a test unless it is added there.
+33. In the sandbox a kind of value is allowed alone after `is a` and after the five comparison words, and nowhere else (`in a number` is refused).
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 

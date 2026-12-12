@@ -241,12 +241,12 @@ const NO_ORDER=new Set(['color','boolean','key']),hasNoOrder=w=>!!w&&(NO_ORDER.h
 const VARIANT_OF=new Set(Object.values(VARIANTS).flat());
 /* filter form, claim one, claim many, negated claim one, negated claim many */
 const V=(f,c,b)=>[f,c,b,'does not '+b,'do not '+b],P=(w)=>[w,'is '+w,'are '+w,'is not '+w,'are not '+w];
-const CPL={containing:V('containing','contains','contain'),equals:V('equaling','equals','equal'),'starting with':V('starting with','starts with','start with'),'ending with':V('ending with','ends with','end with'),matching:V('matching','matches','match'),labelled:['labelled','is labelled','are labelled','is not labelled','are not labelled'],
+const CPL={containing:V('containing','contains','contain'),equals:V('equaling','equals','equal'),'starting with':V('starting with','starts with','start with'),'ending with':V('ending with','ends with','end with'),matching:V('matching','matches','match'),'with the label':['with the label','has the label','have the label','does not have the label','do not have the label'],'with the identifier':['with the identifier','has the identifier','have the identifier','does not have the identifier','do not have the identifier'],
  with:['with','has','have','does not have','do not have'],of:P('of'),in:P('in'),near:P('near'),above:P('above'),below:P('below'),'left of':P('left of'),'right of':P('right of'),before:P('before'),after:P('after'),between:P('between'),is:['is','is','are','is not','are not'],'greater than':P('greater than'),'less than':P('less than')};
 /* position words take the immediately modifier (batch 31): close, nothing visible in between */
 const POSW=new Set(['above','below','left of','right of','before','after']);
 /* batch 17: how text is compared is a modifier; the default normalises white space and keeps case; "ignoring case" is built in */
-const TEXTCMP=new Set(['containing','equals','starting with','ending with','matching','labelled']);
+const TEXTCMP=new Set(['containing','equals','starting with','ending with','matching','with the label','with the identifier']);
 const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty','blank','truthy','falsy','true','false','a value','red','green','navy'];
 /* a colour name used as a state means the thing's colour is that named colour (batch 36: the nearest of the standard names) */
 const COLOURSTATES=new Set(['red','green','navy']);/* batch 32: truthy and falsy are loose (exists, set, not empty or zero), true and false strict */
@@ -334,14 +334,16 @@ const qRowOf=b=>!b?null:b.type==='pb_q'?QROW(b.getFieldValue('Q')):b.type==='pb_
 const COUNTACT='A count where a word acts says how many to take: its lower limit must be found or the step fails, and its upper limit caps what is taken (3: the first three; at least 3: all of them, failing on fewer; at most 3: up to three).';
 const TESTHOST=new Set(['st_check','ctx_if','ctx_repeat','cl_and']);
 /* where a slot stands: 'test' where a how-many word tests, 'act' where it acts, null loose on the bench */
+/* a relation that gives the place to look in (in, of) carries the line's position (batch 26: the 2nd Cell in any Row acts on each Row that has one); any other relation, and count of, tests */
+const PLACE_REL=new Set(['in','of']);
 function slotPos(host,name){for(let i=0;host&&i<80;i++){
   if(name==='C'||/^E[QC]\d+$/.test(name))return 'test';
-  if(host.type==='pb_cpl'||host.type==='pb_of')return 'test';
+  if(host.type==='pb_of'||(host.type==='pb_cpl'&&!PLACE_REL.has(host.getFieldValue('OP'))))return 'test';
   if(kind(host)){const x=chainCtx(host);host=x.host;name=x.name;continue}
   return TESTHOST.has(host.type)?'test':'act'}
  return null}
-/* every how-many word in a list, and inside its wrappers, must be one that is offered where it stands; the inside of a relation or of "count of" is a test */
-function quantOk(pos,list){for(const b of list){const r=qRowOf(b);if(r&&pos&&!r[pos])return false;const e=b.getInputTargetBlock&&b.getInputTargetBlock('E');if(e&&!quantOk(b.type==='pb_cpl'||b.type==='pb_of'?'test':pos,seq(e)))return false}return true}
+/* every how-many word in a list, and inside its wrappers, must be one that is offered where it stands */
+function quantOk(pos,list){for(const b of list){const r=qRowOf(b);if(r&&pos&&!r[pos])return false;const e=b.getInputTargetBlock&&b.getInputTargetBlock('E');if(e&&!quantOk(b.type==='pb_of'||(b.type==='pb_cpl'&&!PLACE_REL.has(b.getFieldValue('OP')))?'test':pos,seq(e)))return false}return true}
 /* the one drop-down of how-many words. A piece stores only the rows of its own shape; opened, the list shows every row offered where the piece stands,
    and choosing a row of the other shape swaps the piece (convertQuant), keeping everything it counted */
 function quantMenu(f,shape){const b=f&&f.getSourceBlock&&f.getSourceBlock();const lab=r=>r.shape===shape?(r.w||OFF):(r.menu||(r.shape==='count'?r.w+' 3 …':r.w+' …'));
@@ -387,7 +389,8 @@ const SORT={
  query:{starts:STARTS,label:'the subject or target of a step'},
  forset:{starts:['q','count'],one:true,label:'the set of a loop: it starts with a how-many word'},
  object:{starts:STARTS,label:'the object of a relation'},
- type:{starts:['thing'],one:true,bare:true,label:'after "is a": a type, and nothing else (a type check, no search)'},
+ type:{starts:['thing','vtype'],one:true,bare:true,kinds:true,label:'after "is a": a type, and nothing else (a type check, no search): an element type for an element, a value type for a value (is a Textbox, is a number)'},
+ compare:{starts:[...STARTS,'vtype'],kinds:true,label:'the object of a comparison word: a value, a thing, or a kind of value (contains a number; held 2026-12-11 22:09)'},
  same:{starts:['thing','value','state','pos','grp','of'],one:true,label:'after "is" with "the": a found element (is the 2nd checked Row), or a value (is "Open")'},
  inpos:{starts:['thing','value','count','state','grp'],ban:['pick'],label:'inside a position'},
  wrap:{starts:['thing','value','state','pos','grp'],label:'inside a how-many word (one how-many word to a unit; a position right after it steps)'},
@@ -407,6 +410,8 @@ function parseList(ps,sortName){const sort=SORT[sortName]||SORT.query,n=ps.lengt
  if(sort.only||(sort.preds&&n&&ps.every(b=>PRED.has(kind(b))))){ps.forEach((b,j)=>{if(!PRED.has(kind(b)))bad(j,'the claim takes states and relations')});return {us,preds:ps,err}}
  while(i<n){const u={blocks:[],pre:[],post:[],filters:[],head:null};us.push(u);const take=arr=>{const b=ps[i];u.blocks.push(b);if(arr)arr.push(b);i++;return b};
   if(!sort.free&&!sort.starts.includes(K(i)))bad(i,'cannot start here');if(sort.one&&us.length>1)bad(i,'one thing only');
+  /* a kind of value standing alone (is a number, contains a number): a unit by itself, where the sort allows it */
+  if(K(i)==='vtype'&&sort.kinds){u.head=take();u.kind=true;continue}
   if(DET.has(K(i))){u.det=true;u.head=take();if(i<n&&!u.head.getInputTargetBlock('E'))bad(i,'fill it first');else if(i<n&&(!STARTS.includes(K(i))||(K(i)==='state'&&!front(i))))bad(i,'it goes inside');continue}
   if(K(i)==='count')u.count=take(u.pre);
   while(K(i)==='state'){if(ps[i].getFieldValue('S')==='a value')bad(i,'"has a value" goes after the thing');take(u.pre)}
@@ -441,7 +446,9 @@ const STMTS_NEST=['st_check','act_one','act_into','act_from','act_drag','act_sav
 const rootOf=b=>{let x=b;while(x&&x.getSurroundParent&&x.outputConnection&&x.getParent())x=x.getParent();return x};
 /* a list of an action's own targets takes only and (batch 29); a list inside a relation's object is part of one query, so or is allowed there (batch 31) */
 const inActionCtx=b=>{for(let x=b,i=0;x&&i<60;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)break;const p=t.getSourceBlock();if(p.type==='pb_cpl'&&t.getParentInput()&&t.getParentInput().name==='E')return false;x=p}const r=rootOf(b);return !!(r&&(ACTIONS.has(r.type)||r.type==='ctx_for'))};
-function slotSort(p,name){if(name==='C'||/^EC\d+$/.test(name))return 'claim';if(name==='TV'||name==='NV')return 'value';if(p.type==='pb_cpl'&&name==='E')return p.getFieldValue('OP')==='is'?(p.getFieldValue('ART')==='the'?'same':'type'):'object';if(p.type==='pb_of'&&name==='E')return 'of';if(p.type==='pb_group'&&name==='E')return 'group';if(p.type==='pb_pos'&&name==='E')return 'inpos';if(name==='E')return 'wrap';if(p.type==='ctx_for')return 'forset';return 'query'}
+function slotSort(p,name){if(name==='C'||/^EC\d+$/.test(name))return 'claim';if(name==='TV'||name==='NV')return 'value';if(p.type==='pb_cpl'&&name==='E')return p.getFieldValue('OP')==='is'?(p.getFieldValue('ART')==='the'?'same':'type'):CMPW.has(p.getFieldValue('OP'))?'compare':'object';if(p.type==='pb_of'&&name==='E')return 'of';if(p.type==='pb_group'&&name==='E')return 'group';if(p.type==='pb_pos'&&name==='E')return 'inpos';if(name==='E')return 'wrap';if(p.type==='ctx_for')return 'forset';return 'query'}
+/* the comparison words: they take a kind of value as their object (held 2026-12-11 22:09). To add one: one entry */
+const CMPW=new Set(['containing','equals','starting with','ending with','matching']);
 const slotKind=slotSort;
 /* the one place that says whether c may go into parent p's input `name` (connections, plus menus and checks all use it) */
 /* the claim chain a piece sits in, and the block that owns that claim slot */
@@ -970,7 +977,7 @@ const OFFER={thing:()=>[['it (or them)',H('it'),'References'],...TYPES.filter(([
  pos:()=>[['the 2nd …',Pos(null,2),'Order'],['the last …',Pos(null,1,{end:'last'}),'Order'],['the 1st to 3rd …',Pos(null,1,{to:3}),'Order']],
  q:()=>QUANT.filter(r=>r.shape==='wrap').map(r=>[r.w+' …',Q(r.k)]),grp:()=>[['a group ( … )',Grp()]],of:()=>[['count of …',Of('count')],['matches of …',Of('matches')]]};
 const GORDER=['References','Clickables','Text inputs','Pick lists','Containers','Messages and text','Other elements','Value types','How many','States','Relations','Order','of','Group'];
-const VALUE_FIRST=new Set(['containing','equals','starting with','ending with','matching','labelled','greater than','less than']);
+const VALUE_FIRST=new Set(['containing','equals','starting with','ending with','matching','with the label','with the identifier','greater than','less than']);
 function groupRank(label,valueFirst){let i=GORDER.indexOf(label);if(i<0)return 100;if(valueFirst&&label==='Value types')return 0.5;return i}
 const KLABEL={within:'How many',thing:'Other elements',value:'Value types',count:'How many',state:'States',cpl:'Relations',pick:'Order',vtype:'Value types',pos:'Order',q:'How many',grp:'Group',of:'of',Clauses:'Add a condition with its own subject',Checks:'Add a check after this phrase',Conditions:'Add a condition',Loops:'Add a loop',Contexts:'Add a context',Wrappers:'Add a wrapper',Actions:'Add an action'};
 function mk(json){busy=true;let b;try{b=Blockly.serialization.blocks.append(json,ws)}finally{busy=false}return b}
@@ -1170,7 +1177,7 @@ const valWords=b=>{const t=b.getInputTargetBlock('TV');if(t)return words(seq(t),
 function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){const b=blocks[i];const k=kind(b);
  switch(k){case 'thing':out.push(['it','them'].includes(headName(b))?headName(b):(isPl(b)?plural(headName(b)):headName(b)));break;
   case 'value':out.push(vtext(b));break;case 'count':{const r=QROW(b.getFieldValue('CW')),n=b.getFieldValue('N');out.push(r&&r.k==='only'&&+n===1?r.w:((r&&r.w?r.w+' ':'')+n));break}
-  case 'state':out.push(b.getField('S').getText());break;case 'pick':{const pk=(n,e)=>e==='last'?(+n===1?'#last':`#${n} from last`):`#${n}`;out.push(pk(b.getFieldValue('N'),b.getFieldValue('END'))+(b.getFieldValue('TO')==='to'?' to '+pk(b.getFieldValue('N2'),b.getFieldValue('END2')):''));break}case 'within':out.push('within '+b.getFieldValue('N'));break;case 'vtype':out.push(b.getFieldValue('T'));break;
+  case 'state':out.push(b.getField('S').getText());break;case 'pick':{const pk=(n,e)=>e==='last'?(+n===1?'#last':`#${n} from last`):`#${n}`;out.push(pk(b.getFieldValue('N'),b.getFieldValue('END'))+(b.getFieldValue('TO')==='to'?' to '+pk(b.getFieldValue('N2'),b.getFieldValue('END2')):''));break}case 'within':out.push('within '+b.getFieldValue('N'));break;case 'vtype':{const t=b.getFieldValue('T');/* a kind of value standing alone takes its article (is a number, contains an integer) */const alone=!b.getParent()||(b.outputConnection&&b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput()&&b.outputConnection.targetConnection.getParentInput().name==='E'&&!b.getInputTargetBlock('R'));out.push(alone&&b.getParent()&&b.getParent().type==='pb_cpl'?(/^[aeiou]/i.test(t)?'an ':'a ')+t:t);break}
   case 'cpl':{const w=b.getFieldValue('OP');const im=POSW.has(w)&&b.getFieldValue('IM')==='yes';let t=b.getField('OP').getText();if(im)t=t.replace(new RegExp('(^|\\s)('+w+')'),'$1immediately $2');out.push(t);
    const obj=seq(b.getInputTargetBlock('E'));let ot=obj.length?words(obj,{article:w==='is'?(b.getFieldValue('ART')==='the'?'the':'a'):['with','containing'].includes(w)?'a':'the'}):'…';/* with a Cell, contains a Link, has a Cell: existence, at least one (batches 18, 20) */
    /* minimal parentheses: only an "and" between filters inside the object would climb out of it */
@@ -1210,12 +1217,13 @@ function howQuery(list,acc){for(let i=0;i<list.length;i++){const b=list[i];const
   if(b.getFieldValue('OP')==='containing')acc.add(hasThing?'contains with an element: checks that it sits inside (the left side owns the word; its branch for two elements).':'contains with a value: reads what the thing holds (the branch for a value).');
   else if(hasThing)acc.add('equals with an element: the element gives its value first (its text member by default), then the values are compared.')}
  if(k==='cpl'&&b.getInputTargetBlock('E')){const w=b.getFieldValue('OP'),o1=seq(b.getInputTargetBlock('E')),isVal=!o1.some(x=>kind(x)==='thing')||o1.some(x=>kind(x)==='vtype');
-  if(w==='labelled')acc.add('labelled reads the label: the name a person sees or hears for the thing. The name in front of a type reads the same label (the "Name" Textbox is the Textbox labelled "Name").');
-  else if(TEXTCMP.has(w)&&isVal)acc.add('A comparison word reads what the thing holds (its value): on a Textbox, what is typed in. On a plain element that is the same as its text. Only the name in front of a type and "labelled" read the label; a project can define any of this otherwise.');
+  if(w==='with the identifier')acc.add('The identifier is what the type is found by: the text in front of a type, written out (the "Name" Textbox is the Textbox with the identifier "Name"). Each type defines it; by default it is the label.');
+  else if(w==='with the label')acc.add('The label is the name a person sees or hears for the thing. It is a part like any other, so it is compared by naming it.');
+  else if(TEXTCMP.has(w)&&isVal&&!/^with the /.test(w))acc.add('A comparison word reads what the thing holds (its value): on a Textbox, what is typed in. On a plain element that is the same as its text. Only the name in front of a type and "labelled" read the label; a project can define any of this otherwise.');
   if(w==='is'){const art=b.getFieldValue('ART');acc.add(art!=='the'?'is a: a type check. Nothing is searched for.':isVal?'is with a value: a comparison word of its own; it means what equals means unless a project defines it otherwise.':'is the: a particular element found on the page (the first that matches); the check is that the two are the same element.')}}
  if(k==='cpl'&&b.getFieldValue('OP')==='between'&&b.getInputTargetBlock('E')&&units(seq(b.getInputTargetBlock('E'))).filter(u=>!u.filter).length!==2)notes.push({c:'err',t:'between takes exactly two.'});
  if(k==='within')acc.add('within on a count: a count is a comparison of a number, so it takes a margin like any number (3 Rows within 1 matches 2 to 4).');
- if(k==='state'&&b.getFieldValue('S')==='a value')acc.add('has a value: set, and not empty text (0, false and spaces are values). A container has a value only when something inside it does; a control (a Textbox, a Button) reads its own. A project can define it otherwise.');
+ if(k==='state'&&b.getFieldValue('S')==='a value')acc.add('has a value: set, and not empty text (0, false and spaces are values). A container has a value only when something inside it does; a field (a Textbox, a Dropdown) has one only when something is typed or chosen in it: an empty Textbox has no value (Dan, 2026-12-11 23:33). A project can define it otherwise.');
  if(k==='state'&&b.getFieldValue('S')==='blank')acc.add('blank: no text inside after trimming; a Textbox reads what is typed in.');
  if(k==='state'&&COLOURSTATES.has(b.getFieldValue('S')))acc.add('A colour name as a state: the thing\'s colour is that named colour, compared the way people see colour.');
  if(k==='cpl'){const obj=seq(b.getInputTargetBlock('E'));if(PAREN.get(b))acc.add('Parentheses: neither form would say where the "and" inside this object belongs.');if(roleOf(b)==='that')acc.add('A nested thing with two filters writes them as that-clauses, so the "and" between them stays with it; "and containing" would go back to the head of the phrase.');
@@ -1467,7 +1475,7 @@ function book(sections,tocId,itemsId,grid){const toc=document.getElementById(toc
  bindCards(root)}
 /* ---------- the portfolio ---------- */
 const NM=(v,t)=>row(Va(v),H(t));
-const TEXTW=['containing','equals','starting with','ending with','matching','labelled','greater than','less than'];
+const TEXTW=['containing','equals','starting with','ending with','matching','with the label','with the identifier','greater than','less than'];
 const objFor=w=>w==='is'?H('Textbox'):TEXTW.includes(w)?(w==='greater than'||w==='less than'?Va('5','number'):w==='matching'?Va('^A-\\d+$','regex'):Va('Done')):w==='with'?NM('Edit','Button'):w==='of'?H('Table'):w==='between'?row(NM('Start','Heading'),NM('End','Heading')):w==='in'?NM('Orders','Table'):NM('Email','Textbox');
 const subjFor=w=>w==='is'?H('Active Element'):TEXTW.includes(w)?(w==='greater than'||w==='less than'?row(H('Cell'),Vt('number')):H('Cell')):['above','below','left of','right of','near','before','after','between'].includes(w)?H('Label'):H('Row');
 const Pf=[];const sec=(h,intro,items)=>Pf.push([h,intro,items]);
@@ -1490,11 +1498,14 @@ sec('Positions and picks','A position filters first, then picks, and wraps every
  ['A position over filters',act('click',Pos(row(H('Row'),Cp('containing',NM('Save','Button'))),2))],['#2: pick, then filter',act('click',row(H('Checkbox'),Pk(2),St('checked')))],
  ['2nd checked against #2 that is checked',stack(act('click',Pos(row(St('checked'),H('Checkbox')),2)),act('click',row(H('Checkbox'),Pk(2),St('checked'))))],
  ['2nd Cell in all Rows (per member)',act('click',Pos(row(H('Cell'),Cp('in',Q('every',H('Row')))),2))],['A position in a claim',chk('ensure',Pos(H('Row'),1,{end:'last'}),Cp('containing',Va('Total')))]]);
-sec('Held on 2026-12-11: is, labelled, has a value, plain names, duration units, run test','Each of these is held, not locked. What a comparison word reads: what the thing holds; only the name in front of a type and "labelled" read the label.',[
+sec('Held on 2026-12-11: is, the label and the identifier, has a value, plain names, duration units, run test','Each of these is held, not locked (the definition of is was locked at 23:08). What a comparison word reads: what the thing holds. The text in front of a type is its identifier; a part is compared by naming it (with the label, with the identifier).',[
  ['is a: a type check',chk('verify',H('Active Element'),Cp('is',H('Textbox')))],['is with a value (means what equals means)',chk('verify',H('Status'),J('pb_cpl',{OP:'is',NEG:'no',ART:'the'},{E:{block:Va('Open')}}))],
  ['is the: the same found element',chk('ensure',H('Active Element'),J('pb_cpl',{OP:'is',NEG:'no',ART:'the'},{E:{block:row(Va('Name'),H('Textbox'))}}))],['is the, with a position',chk('ensure',H('Active Element'),J('pb_cpl',{OP:'is',NEG:'no',ART:'the'},{E:{block:Pos(row(St('checked'),H('Row')),2)}}))],
  ['is a, as a filter',act('click',row(H('Element'),Cp('starting with',Va('A')),Cp('is',H('Row'))))],
- ['labelled, a filter',act('click',row(H('Textbox'),Cp('labelled',Va('Name'))))],['labelled, the claim',chk('ensure',H('Textbox'),Cp('labelled',Va('Name')))],
+ ['with the label, a filter',act('click',row(H('Textbox'),Cp('with the label',Va('Name'))))],['has the label, the claim',chk('ensure',H('Textbox'),Cp('with the label',Va('Name')))],
+ ['with the identifier, a filter',act('click',row(H('Field'),Cp('with the identifier',Va('Case ID'))))],
+ ['is a value type',chk('verify',Va('total','ref'),Cp('is',Vt('number')))],['a kind of value after a comparison word',chk('verify',H('Cell'),Cp('containing',Vt('number')))],
+ ['any after in (the place to look in acts)',act('click',row(Pos(H('Cell'),2),Cp('in',Q('any',H('Row')))))],
  ['a comparison word reads what the thing holds',chk('ensure',row(Va('Name'),H('Textbox')),Cp('containing',Va('Ada')))],['a pattern on the name goes through label matching',act('click',row(H('Textbox'),Vt('label'),Cp('matching',Va('Name|Email','regex'))))],
  ['has a value, the claim',chk('verify',row(Va('Name'),H('Textbox')),St('a value'))],['has a value, a filter',act('click',row(H('Textbox'),St('a value')))],['has no value, a filter',act('click',row(H('Textbox'),St('a value',true)))],['blank, in front',act('click',row(St('blank'),H('Textbox')))],['is blank, the claim',chk('ensure',row(Va('Name'),H('Textbox')),St('blank'))],
  ['a duration in hours',chk('verify',row(H('Cell'),Vt('duration')),Cp('less than',row(Va('2','number'),Vt('hours'))))],['a duration in milliseconds',chk('verify',row(H('Cell'),Vt('duration')),Cp('less than',row(Va('250','number'),Vt('milliseconds'))))],['a duration in days',chk('verify',row(H('Cell'),Vt('duration')),Cp('greater than',row(Va('3','number'),Vt('days'))))],
