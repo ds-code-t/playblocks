@@ -283,3 +283,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:37 (review-1212): held, Dan, voice, 02:37: `run "X" passing the current context` replaces `as if nested` and `passing the parent's map`.
 - 2026-12-12 02:39 (review-1212): held, Dan, voice, 02:39: `as` only names; `mask` / `raw` / `key` stand after the value (`save "hunter2" mask as "pw"`).
 - 2026-12-12 02:43 (review-1212): held, Dan, voice, 02:43: `type` dropped as a verb; bare `enter "x"` goes to the context's target, else the Active Element.
+- 2026-12-12 02:46 (review-1212): held, Dan, voice, 02:46: `matches` is a comparison; `the /…/ matches in the Price` (every) and `the /…/ match in the Price` (the first). Active Element type to build.
