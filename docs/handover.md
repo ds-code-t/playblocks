@@ -287,3 +287,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-12 02:51 (review-1212): held, Dan, voice, 02:51: a pattern is compared with the ordinary words (`is` / `equals` full match, `contains` anywhere, `starts with`, `ends with`); `matches` / `matching` dropped as comparison words; `matches` only reads what a pattern finds.
 - 2026-12-12 02:53 (review-1212): held, Dan, voice, 02:53: every value type has a regex in its definition (plus its own check where a regex cannot settle it); a value type can stand where a pattern does (`the phone matches in the Address`).
 - 2026-12-12 02:56 (review-1212): held, Dan, voice, 02:56: extraction keeps only values that pass the type's check; a lenient variant (`loose-address`) for everything that looks like one. Address data source still open (Census or GeoNames).
+- 2026-12-12 02:57 (review-1212): held, Dan: the address check uses the US Census zip table (public domain, US only).

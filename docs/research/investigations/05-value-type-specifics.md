@@ -182,3 +182,7 @@ A "kind" on a list item is what makes one item easy to read by a filter (`{{buye
 
 - **AGENTS.md lists three runtime dependencies** (`linkedom`, `sql.js`, `yaml`); `package.json` has nine (also `@babel/parser`, `@paulirish/trace_engine`, `iconv-lite`, `jsonata`, `lighthouse`, `puppeteer-core`). Worth bringing up to date when it is next edited.
 - **A GTIN range for in-store use** may serve as that type's reserved range. Not checked.
+
+### Dan's answers (2026-12-12)
+
+- **Address data: the US Census table** (answered in the chat, 02:57). Public domain; US only. GeoNames is not used.
