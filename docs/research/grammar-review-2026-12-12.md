@@ -6,6 +6,12 @@ Asked by Dan, voice, 2026-12-12 01:45: "a deep review of all the grammar … for
 
 **How it was checked:** the word lists of the core (`src/lexicon/words.ts`: coupling words, states, value types, structure words, how-many words), the action verbs and their other spellings (`VERBS` in `src/steps/grammar.ts`), the sentence normaliser's rewrites (`src/lexicon/steps.ts`), the older description reader (`src/describe/parse.ts`), the sandbox's tables, and 90 probe sentences read by the core, each written back to see which ones turn into another form.
 
+## Walk-through with Dan (voice, 2026-12-12 from 02:00)
+
+- **B6 `and`: closed, not an issue** (02:03): one meaning, "both of these", on different things.
+- **B2 `containing`: closed, not an issue** (02:06): it means "has this inside it", text or an element; `with` is the owner's relation to any related part (a label need not be inside). The two are **similar words** (held 02:12, `docs/design.md`), not duplicates.
+- **Similar words** (held 02:12): two words with the same default, each with its own meaning and its own override; they stay. First pairs: `is` / `equals`, `with` / `containing`, `every` / `any`.
+
 ## A. Two forms for one meaning, with no reason for both
 
 Each is a second spelling the core reads and rewrites into the other. The recommendation in each case: keep one form; a typed second spelling is read with a quiet hint, as `all` → `every` already is.
