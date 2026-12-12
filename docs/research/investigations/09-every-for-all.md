@@ -98,7 +98,7 @@ From the page as it is on main, plus two sentences from the locked list. For the
    - `a Table with every Row checked`: short and already locked once; but with a relation the test and the filter look alike (`with every Row containing "A"`).
    - `a Table whose every Row is checked`: the claim form (`is checked`, `contains`) marks the test every time; it brings `whose` back for this one job.
 4. **A count never follows `every`.** `ensure all 3 Rows are checked` builds today. `every 3 Rows` reads as "every third Row", two letters from the real `every 3rd Row`. The meaning "there are exactly 3 and each passes" is `the only 3 Rows` (16:14), so nothing is lost.
-5. **`every 2nd Row` outside a loop.** The hold wants `ensure every 2nd Row is checked`; today the page refuses a position inside the quantifier piece. A build item, not a conflict.
+5. **`every 2nd Row` outside a loop.** The hold wants `ensure every 2nd Row is checked`; today the page refuses a position inside the quantifier piece. A build item, not a conflict. If position and quantity stay two kinds (item 1), the other quantity words take a stepping position by the same rule (`no 2nd Row is checked`: none of the 2nd, 4th, 6th …). It is legal and reads poorly, so it need not be offered in the menus until someone wants it.
 6. **The 16:05 and 15:46 examples use words the grammar does not have** (`exists`, `whose`). Noted in items 1 and above; the sentences need rewording whichever way those are settled.
 
 Nothing else depended on the old split. `for every` already used the word, the slot rule "no quantity word at the start of a loop's set" stays as it is, and the group's joiner had its own change at 10:54.

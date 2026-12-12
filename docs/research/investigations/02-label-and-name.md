@@ -72,7 +72,7 @@ Written 2026-12-11 16:40 (chat `investigations-1211`). Investigation only: nothi
 | --- | --- | --- | --- | --- |
 | `original` | every value | exactly what was typed or read | never | yes |
 | `text` | every type | the simplest reading of the original; for an element, its drawn text | yes | yes (it may be empty) |
-| `value` | every type | the text (item 8; batch 37 says "the original", which item 8 settles) | yes | yes |
+| `value` | every type | the original, read the way its type reads it (batch 37; item 8 keeps this and explains why it cannot be the text) | yes | yes |
 | `content` | every type | the text | yes | yes |
 | `label` | every element type, through `Element` | its sources, ending in the text | yes | yes |
 | a type's own parts (`zip`, `area-code` …) | only the types that define them | none | yes | only when the type sets it |
@@ -112,4 +112,4 @@ The hold was made so that a pattern can still match a name once the name slot ta
 3. **The label: any of its names, or only the first** (section 2). Recommended: any, as batch 5 has it, with the first as the value when one is needed.
 4. **The accessible name:** ship an optional `accessible-name` part, or leave it to projects.
 5. **`attribute` written through `of`** (`the "href" attribute of the Link`), as `key` is.
-6. **The member list in section 3.** Whether `value` defaults to the text or to the original is item 8's question.
+6. **The member list in section 3.** Item 8 looks at `value` and `content` more closely and comes to the same list.
