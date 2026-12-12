@@ -236,3 +236,11 @@ test('quantities in descriptions read and write back by their grammar', async ()
   // exactly is for numbers only (held 2026-12-12): not a case switch before text.
   assert.throws(() => parseDescription('exactly "Save" Button'));
 });
+
+test('what a type name may hold (locked 2026-12-12 01:45)', async () => {
+  const { checkTypeName } = await import('./index.ts');
+  for (const ok of ['Case ID', 'Column Header Cell', 'Row_Action', 'Date-Picker', 'Item2', 'Big button'])
+    checkTypeName(ok);
+  for (const bad of ['case', 'Case.ID', 'Case/ID', "Bob's Box", 'I', 'Case  ID', '2nd Box'])
+    assert.throws(() => checkTypeName(bad), bad);
+});

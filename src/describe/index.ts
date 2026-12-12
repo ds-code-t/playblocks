@@ -37,6 +37,7 @@ export {
   namedApart,
   suggestPlural,
   narrowCategory,
+  checkTypeName,
   registerCategory,
   type SlotKind,
   slotOf,

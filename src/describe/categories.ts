@@ -380,10 +380,27 @@ const MIGRATE_FIX =
  * Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }).
  * With aliases, a declared plural, routes, word slots, and variants (references and queries).
  */
+/**
+ * What an element type name may hold (locked 2026-12-12 01:45): it starts with a capital; letters,
+ * digits, underscores and dashes after the first letter; spaces between words; no dots, slashes,
+ * apostrophes or other punctuation; a lone `I` is the actor, never a type. (Each word starting with a
+ * capital is the rule for new names; names already written with a small second word still load.)
+ */
+export function checkTypeName(name: string): void {
+  const n = name.trim();
+  if (n === 'I') throw new PbError('E_INPUT', 'a type cannot be called "I": a lone I is the actor of a step');
+  if (!/^[A-Z][A-Za-z0-9_-]*(?: [A-Za-z0-9][A-Za-z0-9_-]*)*$/.test(n))
+    throw new PbError('E_INPUT', `"${name}" is not a type name`, {
+      possibleCause:
+        'this may be because a type name starts with a capital and holds only letters, digits, underscores, dashes and single spaces between words (no dots, slashes, apostrophes or other punctuation)',
+    });
+}
+
 export function registerCategory(
   name: string,
   input: Omit<Category, 'roles' | 'variants'> & { roles?: string[]; variants?: Variants },
 ): void {
+  checkTypeName(name);
   const cat = { ...input, ...(input.variants ? { variants: variantList(input.variants) } : {}) } as Omit<
     Category,
     'roles'
