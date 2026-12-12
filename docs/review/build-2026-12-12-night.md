@@ -4,6 +4,8 @@ Dan, voice, 2026-12-12 03:24 to 03:25: "make it a full release candidate … on 
 
 **Testing:** targeted only, on what each change touches, in Chrome (and Windows through CI when it is read). No broad testing until Dan says so explicitly (03:21).
 
+**Dan, voice, 03:26:** "don't stop … I don't want to see a message saying we did this, this, and except not that for no reason … make your own judgment calls. Keep a record of your judgment calls … you have a lot of leeway … it's on Git, so we can always undo things. But please finish it … And maybe after you finish everything one hundred percent, if I'm not awake, then go ahead and start the broad testing … limited to Windows and Chrome." So: finish every item below; then, if Dan has not written since, run the broad tests (the whole unit suite, the Chrome end-to-end suites, the example project, and read the Windows CI job), Chrome and Windows only, and fix what they find.
+
 **Source of what to build:** the holds and locks of 2026-12-11 23:10 to 2026-12-12 03:24 in `docs/design.md`, and the review walk-through in `docs/research/grammar-review-2026-12-12.md`. Judgment calls are listed at the end of this file, numbered, for Dan's review.
 
 ## Order of the work
