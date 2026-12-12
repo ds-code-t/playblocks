@@ -58,25 +58,46 @@
       return th;
     }
 
-    /** The claim's dropdown value: e (exists), s:<state>, c:<word>, with ! when negated. */
+    /**
+     * The claim's dropdown value, with ! when negated: e (exists), s:<state>, t:<type>, c:<word>,
+     * i (is with a value), m (is the same element), v (has a value), p:<part>[:<word>] (with the
+     * label, with the identifier containing; held 2026-12-11 23:14 to 23:27).
+     */
     function claimKey(c) {
       if (!c || c.kind === 'exists') return c?.not ? 'e!' : 'e';
-      if (c.kind === 'state') return `s${c.not ? '!' : ''}:${c.state}`;
-      if (c.kind === 'type') return `t${c.not ? '!' : ''}:${c.type}`;
-      return `c${c.not ? '!' : ''}:${c.word}`;
+      const n = c.not ? '!' : '';
+      if (c.kind === 'state') return `s${n}:${c.state}`;
+      if (c.kind === 'type') return `t${n}:${c.type}`;
+      if (c.kind === 'valued') return `v${n}`;
+      if (c.kind === 'same') return `m${n}`;
+      if (c.kind === 'part') return `p${n}:${c.part}${c.word ? `:${c.word}` : ''}`;
+      if (c.is) return `i${n}`;
+      return `c${n}:${c.word}`;
     }
     function filterKey(f) {
-      return f.kind === 'state' ? `s${f.not ? '!' : ''}:${f.state}` : `c${f.not ? '!' : ''}:${f.word}`;
+      return claimKey(f);
     }
     const EMPTY = { kind: 'value', text: '', quote: 'number' };
     /** A piece from its key, with an object (kept from the old piece when there was one). */
     function pieceOf(key, object, and) {
-      const m = /^([ecst])(!?)(?::(.*))?$/.exec(key);
+      const m = /^([ecstivmp])(!?)(?::(.*))?$/.exec(key);
       if (!m) return { kind: 'exists' };
       const not = m[2] ? { not: true } : {};
+      const value =
+        object && (object.kind === 'value' || object.kind === 'list')
+          ? object
+          : { kind: 'value', text: '', quote: 'double' };
       if (m[1] === 'e') return { kind: 'exists', ...not };
       if (m[1] === 's') return { kind: 'state', state: m[3], ...not };
       if (m[1] === 't') return { kind: 'type', type: m[3], ...not };
+      if (m[1] === 'v') return { kind: 'valued', ...not };
+      if (m[1] === 'm')
+        return { kind: 'same', object: object ?? { kind: 'thing', states: [], filters: [] }, ...not };
+      if (m[1] === 'i') return { kind: 'couple', word: 'equal', is: true, object: value, ...not };
+      if (m[1] === 'p') {
+        const [part, word] = m[3].split(':');
+        return { kind: 'part', part, ...(word ? { word } : {}), object: value, ...not };
+      }
       return {
         kind: 'couple',
         word: m[3],
@@ -94,7 +115,14 @@
     /** A filter's words in a set (filter form; a state after the type reads "that is"). */
     function filterLabel(key, plural) {
       const f = pieceOf(key, EMPTY);
-      if (f.kind === 'state') return `that ${plural ? 'are' : 'is'} ${f.not ? 'not ' : ''}${f.state}`;
+      const be = plural ? 'are' : 'is';
+      if (f.kind === 'state') return `that ${be} ${f.not ? 'not ' : ''}${f.state}`;
+      if (f.kind === 'type')
+        return `that ${be} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`;
+      if (f.kind === 'valued') return `that ${plural ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`;
+      if (f.kind === 'part')
+        return `${f.not ? 'not ' : ''}with the ${f.part}${f.word ? ` ${L.formFor(f.word, 'filter')}` : ''}`;
+      if (f.kind === 'same' || f.is) return `that ${be} ${f.not ? 'not ' : ''}`.trim();
       return `${f.not ? 'not ' : ''}${L.formFor(f.word, 'filter')}`;
     }
     /** Every state and coupling word, as dropdown keys (positive first, then negated). */
@@ -102,7 +130,12 @@
       const out = [];
       for (const s of L.stateWords()) out.push(`s:${s}`);
       for (const w of L.couplingWords()) out.push(`c:${w.word}`);
-      return [...out, ...out.map((k) => k.replace(':', '!:'))];
+      // has a value, and the parts named with their comparison words (held 2026-12-11).
+      out.push('v');
+      for (const part of ['identifier', 'label'])
+        for (const w of ['', 'contain', 'start with', 'end with', 'match'])
+          out.push(`p:${part}${w ? `:${w}` : ''}`);
+      return [...out, ...out.map((k) => (k.includes(':') ? k.replace(':', '!:') : `${k}!`))];
     }
 
     /** The check as text: a popped claim stays unwritten (in the set), a written one is written. */
@@ -442,7 +475,8 @@
         `${p}_F${k}`,
       );
       block.setFieldValue(key, `${p}_F${k}`);
-      if (fl.kind === 'couple')
+      // A piece with an object (a coupling word, a part named: with the label "Name").
+      if (fl.kind === 'couple' || fl.kind === 'part')
         row.appendField(new B.FieldTextInput(M.objectText(fl.object, fl.and)), `${p}_F${k}O`);
     });
     return { plural };
@@ -461,7 +495,7 @@
         (v) => {
           if (block.building_) return v;
           const had = !!block.getField(`${p}_CLO`);
-          const needs = /^c/.test(v);
+          const needs = /^[cpim]/.test(v);
           if (had !== needs) block.lexReshape_(p);
           setTimeout(() => markFields(block, p));
           return v;
@@ -475,7 +509,7 @@
       .setTooltip?.(
         'The claim slot (batch 24): the last state or coupling word of the subject moves here, in its claim form. Add a piece with + and it moves back into the set.',
       );
-    if (check.claim?.kind === 'couple')
+    if (check.claim?.kind === 'couple' || check.claim?.kind === 'part' || check.claim?.kind === 'same')
       row.appendField(new B.FieldTextInput(M.objectText(check.claim.object, check.claim.and)), `${p}_CLO`);
     if (check.claim && check.claim.kind !== 'exists')
       row.appendField(

@@ -860,9 +860,8 @@ describe('loops, waits and limits (batch 28)', () => {
     const r = normaliseSentence('repeat for every "Order" Rows: click it');
     assert.equal(r.text, 'for every "Order" Rows: click it');
     assert.equal(normaliseSentence('click the Row that contains "x"').text, 'click the Row containing "x"');
-    assert.ok(
-      normaliseSentence('ensure the "Name" Textbox is "Ada"').hints.some((h) => h.to === 'equals "…"'),
-    );
+    // is with a value is a word of its own (locked 2026-12-11 23:08): no hint towards equals.
+    assert.equal(normaliseSentence('ensure the "Name" Textbox is "Ada"').hints.length, 0);
     assert.equal(normaliseSentence('ensure the Textbox contains "is "').hints.length, 0);
     assert.ok(normaliseSentence('click no Button').hints.some((h) => /nothing is done/.test(h.why)));
     assert.equal(normaliseSentence('click {{which}} Button').hints.length, 0);

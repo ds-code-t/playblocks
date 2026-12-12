@@ -309,12 +309,8 @@ const HINT_ONLY: { re: RegExp; from: string; to: string; why: string }[] = [
     to: "the type's own name",
     why: 'no variant syntax (batch 15, G161): a variant is a type of its own that builds on another (Searchable-Dropdown)',
   },
-  {
-    re: /$^/,
-    from: 'is "…"',
-    to: 'equals "…"',
-    why: '"is" couples a state or a type; "equals" compares a value (batch 17)',
-  },
+  // `is "x"` is no longer hinted towards `equals "x"`: `is` with a value is a comparison word of its
+  // own (Dan, locked 2026-12-11 23:08).
 ];
 
 /** Run fn on the parts of text outside double quotes and {{ }}. */
@@ -366,12 +362,7 @@ export function normaliseSentence(sentence: string): { text: string; hints: Hint
   );
   const parts = text.split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/);
   for (const h of HINT_ONLY) {
-    const hit =
-      h.from === 'is "…"'
-        ? parts.some(
-            (p, k) => k % 2 === 0 && /\b(?:is|are)\s+(?:not\s+)?$/.test(p) && parts[k + 1]?.startsWith('"'),
-          )
-        : parts.some((p, k) => k % 2 === 0 && h.re.test(p));
+    const hit = parts.some((p, k) => k % 2 === 0 && h.re.test(p));
     if (hit) hints.push({ from: h.from, to: h.to, why: h.why });
   }
   const noop = noAction(text);

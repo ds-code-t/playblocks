@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 
-**Started again 2026-12-11 23:34 (chat `build-core2-1211`).** Dan, voice, 23:33: "you do your recommended approach for this current build, whatever you think is best, and you list them as judgment calls, okay, for everything. I want you to fully build everything up, so that PlayBlocks is fully caught up with all the decisions we made in the sandbox and elsewhere." His open questions stay open for the next build. **Earlier:** stopped 2026-12-11 23:06 at Dan's request, with everything pushed. Not finished: items 9 and 10 of the order below are not started, and item 8 has the open ends listed under slice 8.** **Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47, after a unit after a number, 48 (53 of 62 with the five sentences added for `is`), after the failure-mode slot, 58 of 62, after `run test` / `run flow`, 60 of 62 (the two left are `has a value`, which waits for Dan). The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Build finished 2026-12-12 00:39: everything in the list below is built, with targeted tests only (Dan, 00:29); the broad test run waits for Dan's word.** **Started again 2026-12-11 23:34 (chat `build-core2-1211`).** Dan, voice, 23:33: "you do your recommended approach for this current build, whatever you think is best, and you list them as judgment calls, okay, for everything. I want you to fully build everything up, so that PlayBlocks is fully caught up with all the decisions we made in the sandbox and elsewhere." His open questions stay open for the next build. **Earlier:** stopped 2026-12-11 23:06 at Dan's request, with everything pushed. Not finished: items 9 and 10 of the order below are not started, and item 8 has the open ends listed under slice 8.** **Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47, after a unit after a number, 48 (53 of 62 with the five sentences added for `is`), after the failure-mode slot, 58 of 62, after `run test` / `run flow`, 60 of 62 (the two left are `has a value`, which waits for Dan). The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -13,7 +13,7 @@ Started 2026-12-11 21:00 (chat `build-sandbox-1211`, then `build-core-1211`).
 1. ~~`as` after anything~~ built 2026-12-12 00:11 (slice 11 below).
 2. ~~The sandbox brought in line~~ built 2026-12-12 00:34 (slice 13 below).
 3. ~~From investigation 6~~ built 2026-12-12 00:27 (slice 12 below), with what is left of large values listed there.
-4. **The Workbench** follows the lexicon (the failure-mode slot, the raw phrase's outline, the new forms), block cosmetics after that.
+4. ~~The Workbench follows the lexicon~~ built 2026-12-12 00:39 (slice 14 below); block cosmetics after Dan's review.
 5. **Not in this build:** the written form of `do not` as a slot; dropping the part word `name`; nesting by dropping.
 
 ## How much to test (Dan, typed, 2026-12-11 21:43; and 2026-12-12 00:26: "Why are you testing Linux?" Only the Windows CI result is read; the short Chrome runs here are on the build machine, which happens to be Linux)
@@ -153,6 +153,13 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - `any` after `in` and `of`: the place to look in carries the line's position, so `click the Cell in any Row` is allowed in an action; every other relation's object, and `count of`, still tests. This settles call 4 the way the core already reads it.
   - The Reading panel says an empty Textbox has no value.
   - **Checks run (targeted):** `locked.mjs` 113 of 113; `legalall.mjs` no failures; `menus.mjs` none refused-but-offered; `uniq.mjs` object and claim, 0 real collisions.
+- **Slice 14, the Workbench following the lexicon, built 2026-12-12 00:38 to 00:39.**
+  - The rows know the new pieces: `has a value` / `has no value`, `with the label …` / `has the label …`, `with the identifier …` with any comparison word, `is "x"` as its own word, `is the …`, `that is a Row`. Each is offered in the drop-downs, labelled in its filter and claim forms, keeps an editable object field, and is written back as typed (`src/workbench/site/lexrows.js`).
+  - A phrase that names a part (`with the label`, `has the identifier`) is read by the lexicon, so it opens as editable rows.
+  - **Removed:** the normaliser's old hint that pointed `is "x"` at `equals "x"` (`is` with a value is its own word, locked 23:08).
+  - A spec using every held form opens as blocks with no step unreadable and no stray hint, and saves back byte for byte; an edited step keeps its `verify` / `try` word (`withFailureSlot`, slice 6).
+  - **Open ends:** `ensure the Status is "Open"` is read by the older reader and opens as a phrase kept as typed, not as rows; the `verify` / `try` word stays in the sentence text and is not lifted into the step's "if it fails" setting as `softly` / `try to` are; block cosmetics.
+  - **Tests (targeted):** `src/workbench/lexrows.test.ts` (6), `src/workbench/held1211.test.ts` (2), and a fifth test in `src/workbench/lexrows.e2e.ts` (Chrome).
 - **CI for slice 1, read 2026-12-11 21:48:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -190,11 +197,14 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
 31. Large values went into the save history and the run store first, the two places the investigation measured growth, and the latest value of a name was left in memory: every path that changes a saved value in place reads it there.
 32. In the sandbox the inside of `in` and `of` carries the line's position (an action may say `in any Row`), and the inside of every other relation tests. Two words in one list, so a new relation is a test unless it is added there.
 33. In the sandbox a kind of value is allowed alone after `is a` and after the five comparison words, and nowhere else (`in a number` is refused).
+34. In the Workbench a step typed with `verify` / `try` in front keeps the word in its sentence; it is not turned into the step's setting and written back as `softly` / `try to`.
+35. The hint `is "x"` → `equals "x"` is removed, following the lock of `is` (23:08).
 
 The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-12 00:39, after slices 13 and 14 (targeted, Dan 00:29): sandbox `locked.mjs` 113/113, `legalall`, `menus`, `uniq` object and claim 0 real collisions; type check; `lexrows.test.ts`, `held1211.test.ts`, `lexicon.test.ts`, `spec.test.ts`, the held-sentence tests and `nameas.test.ts` pass; in Chrome `lexrows.e2e.ts` (5) and the two comparison tests of `lexicon.e2e.ts` pass. Not run: the whole unit suite, the example project, CI.
 - 2026-12-12 00:27, after slice 12: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; of the example project, the specs for saving, scopes, saving rules, secrets and suites pass (21 passed, 4 skipped), and earlier the kitchen sink (8) and eleven specs that use the forms changed tonight (66 passed; one, `53-quantities`, failed once in the batch of eleven on "ensure all Tabs are visible" and passed alone, 5 of 5).
 - 2026-12-12 00:11, after slice 11: `npm run check` passes; `lexicon.e2e.ts` (6) passes in Chrome here; the real project of `runkinds.e2e.ts` passes (5 tests in it).
 - 2026-12-12 00:02: CI for the slice 8 push (`367ec2d`), Windows: 199 pass, 2 fail, the two Firefox tests known from before this build. The runs for slices 9 and 10 were still queued.

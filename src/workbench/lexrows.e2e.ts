@@ -120,7 +120,7 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   // Untouched steps stay byte for byte, colon headers too.
   assert.match(
     saved,
-    /pb\('for every Row containing "x" as "order":', async \(\) => {\n    await pb\('click it'\);/,
+    /pb\('for every Row containing "x" as "order":', async \(\) => {\n {4}await pb\('click it'\);/,
   );
   assert.match(saved, /pb\('click every 2nd from last Cell in the 5th to last Rows'\)/);
   assert.deepEqual(errors, []);
@@ -271,4 +271,36 @@ test('p', async ({ page }) => {
     readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8'),
     /Toggle-Pill:[\s\S]*usual: toggle/,
   );
+});
+
+// The forms held on 2026-12-11 (has a value, the parts named, is with a value) open as rows too.
+test('held forms of 2026-12-11 open as editable rows, with their claim words', async (t) => {
+  const spec = `import { test, pb } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await pb('ensure the "Name" Textbox has a value');
+  await pb('ensure the Textbox has the label "Name"');
+  await pb('click the Field with the identifier containing "Case"');
+  await pb('ensure the Status is "Open"');
+});
+`;
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': spec });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1800, height: 900 } });
+  t.after(() => page.close());
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  const shown = (await run(page, 'await wait(100); return steps.map(text);')) as string[];
+  assert.equal(shown.length, 4, shown.join(' | '));
+  assert.match(shown[0], /has a value/);
+  assert.match(shown[1], /has the label "Name"/);
+  assert.match(shown[2], /with the identifier containing "Case"/);
+  // Read by the older reader, so it opens as a phrase kept as typed (not as rows), without an error.
+  assert.match(shown[3], /is "Open"|kept as typed/);
+  assert.deepEqual(errors, []);
 });

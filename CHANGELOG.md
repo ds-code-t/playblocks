@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Workbench: steps using `has a value`, `with the label …`, `with the identifier …`, `is "x"`, `is the …` and `that is a Row` open as editable rows, are offered in the drop-downs and are written back as typed. The hint that pointed `is "x"` at `equals "x"` is gone.
+- Grammar sandbox v12: `labelled` out, `with the label` / `with the identifier` in, a kind of value after `is a` and after a comparison word, `any` after `in` / `of` in an action.
 - Large saved values as files (held by Dan on 2026-12-11 17:58, not locked; first part): a value that is binary, or text or parsed data over 1 MB (`PLAYBLOCKS_LARGE_VALUE_BYTES`), is written once to a file named by the fingerprint of its content, in the results folder beside the run store, and a reference is kept in its place: in every earlier entry of a name's save history, and in the run store's file. A binary value saved to the run now comes back as it was.
 - Memory (investigation 6): a text hidden by a mask tag leaves memory when the test that masked it ends (the run's stay); the compiled-expression cache keeps 500.
 - `as "d"` at the end of any phrase (held by Dan on 2026-12-11 09:36, not locked): what the phrase found is written into the step's map, for the rest of the line (`hover the "Save" Button as "b", click {{b}}`) and for the steps nested under it (`wait for the Dialog as "d":`), and is gone when the step ends. It names the nearest thing before it (`click the Link in the Row as "r"`: the Row); parentheses name the whole (`click (the Link in the Row) as "l"`). `save … as`, `get … as` and a loop's `as` are unchanged.

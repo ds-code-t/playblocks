@@ -84,3 +84,39 @@ test('which actions get rows here', () => {
   assert.equal(R.kindOf({ verb: 'click', lex: { query: {} } }), 'query');
   assert.equal(R.kindOf({ verb: 'click', target: {} }), undefined);
 });
+
+test('the forms held on 2026-12-11 open as rows and are written back unchanged', () => {
+  // Each claim: its key, then the piece from the key and its object, gives the same check back.
+  for (const t of [
+    'the "Name" Textbox has a value',
+    'the "Notes" Textbox has no value',
+    'the Textbox has the label "Name"',
+    'the Textbox has the identifier containing "Nam"',
+    'the Textbox does not have the label "name" ignoring case',
+    'the Status is "Open"',
+    'the Active Element is the 2nd Textbox',
+    'the Cell is a Textbox',
+  ]) {
+    const c = check(t);
+    const key = M.claimKey(c.claim);
+    const back = { ...c, claim: M.pieceOf(key, (c.claim as { object?: unknown }).object) };
+    assert.equal(L.writeCheck(back), t, `${t} (key ${key})`);
+    assert.ok(M.claimLabel(key, false).length, key);
+  }
+  // Each filter: its key and label, and the query written back.
+  for (const [t, label] of [
+    ['the Textbox with the label "Name"', 'with the label'],
+    ['the Field with the identifier containing "Case"', 'with the identifier containing'],
+    ['the Textbox that has a value', 'that has a value'],
+    ['the Element that is a Row', 'that is a Row'],
+  ] as const) {
+    const q = L.parseQuery(t).query as L.Thing;
+    const f = q.filters[q.filters.length - 1];
+    const key = M.filterKey(f);
+    assert.equal(M.filterLabel(key, false), label, t);
+    const piece = M.pieceOf(key, (f as { object?: unknown }).object);
+    assert.equal(L.writeOperand({ ...q, filters: [...q.filters.slice(0, -1), piece] }), t);
+  }
+  // The new pieces are offered in the drop-down.
+  for (const k of ['v', 'p:label', 'p:identifier:contain', 'v!']) assert.ok(M.pieceKeys().includes(k), k);
+});

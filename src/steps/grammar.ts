@@ -2645,6 +2645,8 @@ const LOCKED_ONLY = [
   /\b(?:more\s+than|fewer\s+than|at\s+least|at\s+most)\s+\d+\s+[a-z]*\s*[A-Z]/,
   /\b(?:with|has|have|containing)\s+\d+\s+[a-z]*\s*[A-Z]/,
   /\bequaling\b/i,
+  // A part named (held 2026-12-11 23:14 to 23:27): the lexicon reads it with any comparison word.
+  /\b(?:with|has|have)\s+the\s+(?:label|identifier)\b/i,
   /\b(?:count|matches)\s+of\b/,
   /[A-Za-z]\s+count\b/,
   /\bin\s+(?:every|any)\s+[A-Z]/,

@@ -1,0 +1,50 @@
+// The forms held on 2026-12-11, opened in the Workbench: a spec using them opens as blocks with no
+// step marked unreadable and no stray hint, and saves back byte for byte.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseSentence, withFailureSlot, writeSentence } from '../steps/index.ts';
+import { stepHints } from './ops.ts';
+import { emitSpec, parseSpec } from './spec.ts';
+
+const SENTENCES = [
+  'verify click the "Save" Button',
+  'try click the "Dismiss" Button',
+  'try the Toast is hidden',
+  'if able to click the "Close" Button then click the "OK" Button',
+  'if verified the Dialog is visible then click the "OK" Button',
+  'run test "checkout as a guest"',
+  'run flow "login"',
+  'click the Textbox with the label "Name"',
+  'click the Field with the identifier containing "Case"',
+  'ensure the "Name" Textbox has a value',
+  'ensure the "Notes" Textbox has no value',
+  'ensure the Cell duration is less than 2 hours',
+  'hover the "Save" Button as "b", click {{b}}',
+  'ensure the Cell contains a number',
+  'ensure the Status is "Open"',
+];
+
+const SPEC = [
+  "import { pb, test } from 'playblocks';",
+  '',
+  "test('held forms', async () => {",
+  ...SENTENCES.map((s) => `  await pb(${JSON.stringify(s)});`),
+  '  await pb(\'wait for the "Add" Button as "b":\', async () => {',
+  "    await pb('click {{b}}');",
+  '  });',
+  '});',
+  '',
+].join('\n');
+
+test('every held form reads, with no hint, and is written back as typed', () => {
+  for (const s of SENTENCES) {
+    const p = parseSentence(s);
+    assert.deepEqual(stepHints(s), [], s);
+    assert.equal(withFailureSlot(s, writeSentence(p.actions, p.raw, p.actions)), s, s);
+  }
+});
+
+test('a spec with the held forms opens as blocks and saves back byte for byte', () => {
+  const m = parseSpec(SPEC);
+  assert.equal(emitSpec(m), SPEC);
+});
