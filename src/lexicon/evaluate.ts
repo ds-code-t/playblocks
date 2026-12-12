@@ -341,11 +341,25 @@ export class Evaluator<N> {
       set = [];
       for (const r of roots)
         set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
-    } else
+    } else {
+      // labelled "Name" on a thing with no name in front is that name (held 2026-12-11 11:22): one
+      // search, the same one `the "Name" Textbox` makes.
+      let name = th.name;
+      if (!name) {
+        const k = filters.findIndex(
+          (f) =>
+            f.kind === 'couple' && f.word === 'labelled' && !f.not && !f.and && f.object.kind === 'value',
+        );
+        if (k >= 0) {
+          name = (filters[k] as Extract<Filter, { kind: 'couple' }>).object as Value;
+          filters = filters.filter((_, j) => j !== k);
+        }
+      }
       set = await this.a.find(th.type, {
-        ...(th.name ? { name: th.name } : {}),
+        ...(name ? { name } : {}),
         ...(scope !== undefined ? { within: scope } : {}),
       });
+    }
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
@@ -422,6 +436,20 @@ export class Evaluator<N> {
         object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
       );
       return this.listHolds(object, parts);
+    }
+    if (word === 'labelled' && (object.kind === 'value' || object.kind === 'list')) {
+      // The label is asked the way the name in front of a type asks it: is this element among the
+      // ones the adapter finds under that name?
+      const names =
+        object.kind === 'value' ? [object] : object.items.filter((x): x is Value => x.kind === 'value');
+      const res: boolean[] = [];
+      for (const name of names) {
+        let hit = false;
+        for (const m of await this.a.find(type, { name, ...(scope !== undefined ? { within: scope } : {}) }))
+          if (await this.a.same(m, n)) hit = true;
+        res.push(hit);
+      }
+      return this.listHolds(object, res);
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
       const wants = (await this.set(object as Operand, scope)).map((x) =>

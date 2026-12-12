@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `labelled` in the grammar module (held by Dan on 2026-12-11 11:22, not locked): `the Textbox labelled "Name"`, `ensure the 2nd Button is labelled "Save"`, `not labelled`, and the spelling `labeled`. It reads the label through the same search as the name in front of a type.
 - `is` (held by Dan on 2026-12-11 10:06 and 10:49, not locked): `is the …` checks that two descriptions find the same element (`ensure the Active Element is the 2nd checked Row`); `is a <Type>` works as a filter (`the Element starting with "A" and that is a Row`).
 - Changed: `is` with a value is kept as written and is a comparison word of its own (`verify the Status is "Open"`); it means what `equals` means unless a project defines `is` itself. It used to be rewritten to `equals` with a hint (batch 17).
 - A how-many word in front of a list of values (held by Dan on 2026-12-11 10:54, not locked): `verify the Paragraph contains none of "error" "failed"`, `… contains 2 of "terms" "privacy" "cookies"`, `… at least 2 of …`; as a filter too. A list's `and` and `or` tally through the same table as the other how-many words (`src/lexicon/quantity.ts`).

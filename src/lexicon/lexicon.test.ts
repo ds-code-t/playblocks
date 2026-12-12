@@ -515,6 +515,35 @@ describe('quantifiers: the worked table', () => {
       'the Element containing "Open" and that is a Row',
     );
   });
+  test('labelled reads the label, as the name in front of a type does (held 2026-12-11 11:22)', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Textbox', text: 'Name' },
+        { type: 'Textbox', text: 'Email' },
+        { type: 'Button', text: 'Name' },
+      ],
+    });
+    assert.deepEqual(await find(page, 'Textbox labelled "Name"'), ['Name']);
+    assert.deepEqual(await find(page, 'Textbox labelled "Name" or "Email"'), ['Name', 'Email']);
+    assert.deepEqual(await find(page, 'Textbox not labelled "Name"'), ['Email']);
+    assert.deepEqual(
+      await find(page, 'Textbox labeled "Email"'),
+      ['Email'],
+      'the other spelling is read too',
+    );
+    assert.equal((await check(page, 'the 1st Textbox is labelled "Name"')).pass, true);
+    assert.equal((await check(page, 'the 2nd Textbox is labelled "Name"')).pass, false);
+    assert.equal((await check(page, 'the 2nd Textbox is not labelled "Name"')).pass, true);
+    assert.equal(
+      writeOperand(parseQuery('the Textbox labelled "Name"', P).query),
+      'the Textbox labelled "Name"',
+    );
+    assert.equal(
+      writeCheck(parseCheck('the Textbox is labelled "Name"', P)),
+      'the Textbox is labelled "Name"',
+    );
+  });
   test('one table: a loop takes what an action takes', () => {
     assert.deepEqual(parseLoopHead('for 3 Buttons'), { kind: 'for', need: 'count', what: '3 Buttons' });
     assert.deepEqual(parseLoopHead('for the only 3 Rows as "r"'), {

@@ -67,6 +67,9 @@ const BUILT_IN_COUPLING: CouplingWord[] = [
   prep('right of', 'thing', 'none'),
   prep('greater than', 'value', 'none'),
   prep('less than', 'value', 'none'),
+  // labelled (held 2026-12-11 11:22): reads the label, as the name in front of a type does (the
+  // Textbox labelled "Name" is the "Name" Textbox). The comparison words read what the thing holds.
+  { ...prep('labelled', 'value', 'left'), also: ['labeled'] },
 ];
 
 /** States: one-parameter filters (section 2), `empty` and `blank` for values too (batch 24). */

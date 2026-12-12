@@ -50,8 +50,8 @@ const HELD: [Reader, string, string?][] = [
   ['check', 'the Active Element is the 2nd checked Row'],
   ['action', 'the Element starting with "A" and that is a Row'],
   // labelled, and what a comparison word reads (11:22, 17:35)
-  ['action', 'the Textbox labelled "Name"', 'labelled in the lexicon reader'],
-  ['check', 'the Textbox is labelled "Name"', 'labelled in the lexicon reader'],
+  ['action', 'the Textbox labelled "Name"'],
+  ['check', 'the Textbox is labelled "Name"'],
   ['check', 'the "Name" Textbox contains "Ada"'],
   ['action', 'the Textbox label matching /Name|Email/'],
   // has a value, is blank (15:08)

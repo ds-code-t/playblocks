@@ -164,6 +164,12 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the Button containing "Save" is not the 1st Button');
   await ok('ensure the Button containing "Save" and that is a Button');
   await fails('ensure the Button containing "Save" and that is a Checkbox');
+  // labelled reads the label (held 11:22), as the name in front of a type does.
+  await ok('ensure the Button labelled "Save" is visible');
+  await fails('ensure the Button labelled "Nope" is visible');
+  await ok('ensure the 2nd Button is labelled "Save"');
+  await fails('ensure the 1st Button is labelled "Save"');
+  await ok('ensure the 1st Button is not labelled "Save"');
   // Where a word acts: a count says how many to take (the first ones, in page order).
   await ok('click 1 Button');
   assert.equal(await logOf(page), 'Add;');

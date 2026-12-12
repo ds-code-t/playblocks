@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
-**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41, after slice 2, 43, after slice 3, 45, after `labelled`, 47. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -74,6 +74,9 @@ In a relation's object with no test of its own (`a Row with 3 Cells`) every memb
   - `is a <Type>` as a filter: `the Element starting with "A" and that is a Row`; `that is not a Row`.
   - One unit test and seven lines in the Chrome real-page test. 45 of the 57 held sentences are read; 12 are left.
   - **Not in this slice:** `Element` as the general type on a real page was not tried (the unit tests' fake page has no general type); the claim slot does not pop `is the …` in and out (it stays a claim).
+- **Slice 4, first half: `labelled`, built 2026-12-12 01:00 to 01:25** (held 11:22). A relation word that reads the label: `the Textbox labelled "Name"`, `… is labelled "Name"`, `not labelled`, a list after it, and the spelling `labeled`. It asks the label the way the name in front of a type does, through the same search, so the two can never differ. One unit test and five lines in the Chrome real-page test. 47 of the 57 held sentences are read; 10 are left.
+  - **Found while testing in Chrome, older than this build and not fixed here:** on a bare page, a Checkbox named only by an `aria-label` is not found by its name (`ensure the "b2" Checkbox is not checked` says it is checked; a Button by its name is found). `labelled` gives the same answer as the name in front, as it should, so the fault is in how that name is matched.
+  - **`has a value` is not built yet.** The hold (15:08) says a container has a value only when something inside does and that a control "always does"; what that means for an empty Textbox needs one line from Dan before it goes into the page reader.
 - **CI for slice 1, read 2026-12-12 00:00:** on Windows and on Linux the end-to-end job fails the same two Firefox tests as before this build and nothing else; every Chrome test passes on Windows.
 
 ## Calls
@@ -87,6 +90,7 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-12 01:25, after `labelled`: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
 - 2026-12-12 00:55, after slice 3: `npm run check` passes; `src/steps/lexicon.e2e.ts` passes in Chrome here.
 - 2026-12-12 00:20, after slice 2: `npm run check` passes; the three tests of `src/steps/lexicon.e2e.ts` pass in Chrome here.
 - 2026-12-11 23:40: the three tests of `src/steps/lexicon.e2e.ts` and `src/steps/every.e2e.ts` pass in Chrome here; `npm run check` passes.
