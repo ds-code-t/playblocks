@@ -250,4 +250,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 ## 17. Held, Dan, voice, 2026-12-12 12:21 (the call on the audit)
 
 - **Delimiters sit on word boundaries** (**Dan**): an opening delimiter after a space, a line start or the grammar's punctuation; a closing one before a space, a line end or the grammar's punctuation; for every delimiter, now and later. Full wording: `docs/design.md`, the entry of the same time. Not built. (Recorded 12:22 by `hold-1212b`.)
-
+- **A run of single quotes is a fence** (**Dan**, 12:23): a value opened by a run of single quotes closes only at a run of the same length (`''it's 'x' here''`); the length means nothing else; what a value is stays a word after it (`raw`, `mask`, `key`); double quotes keep one level. Not built. (Recorded 12:23 by `hold-1212b`.)
