@@ -2,7 +2,7 @@
 
 Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
-**Not finished. Read this first.** Of the 57 held sentences in `src/lexicon/held-2026-12-11.test.ts`, the core read 31 when this build started and 26 were marked todo. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
+**Not finished. Read this first.** Of the 57 held sentences in the two `held-2026-12-11.test.ts` files (`src/lexicon`, `src/steps`), the core read 31 when this build started and 26 were marked todo; after slice 1 it reads 41. The list at the end of this file says which slice builds each, and is kept current as slices land. Batches 29 to 37 (gaps G178 to G186, "the sandbox first, the application after") are in the same state: the core's grammar module (`src/lexicon`) is at batch 28.
 
 **Why now.** Dan, typed, 2026-12-11 20:33: "I can't review it right now. If it looks good to you then just keep going". Dan, typed, 20:58: "As long as the underlying math and logic of the grammar is good, then we can tweak the cosmetics of the blocks later. I want to prioritize integrating everything we decided into the core of PlayBlocks."
 
@@ -10,7 +10,7 @@ Started 2026-12-11 21:55 (chat `build-sandbox-1211`).
 
 ## How the work is measured
 
-`src/lexicon/held-2026-12-11.test.ts` holds one line per held sentence, each read by the core's own readers (`actionQuery`, `parseCheck`, `parseLoopHead`, `parseSentence`). A sentence the core does not read yet is marked `todo` with its slice. A slice is done when its marks are off, its own tests pass, and the type check, the lint and the whole unit suite pass. The sandbox's `checks/locked.mjs` holds the same sentences as blocks.
+`src/lexicon/held-2026-12-11.test.ts` (targets, checks, loop heads) and `src/steps/held-2026-12-11.test.ts` (whole sentences) hold one line per held sentence, each read by the core's own readers (`actionQuery`, `parseCheck`, `parseLoopHead`, `parseSentence`). A sentence the core does not read yet is marked `todo` with its slice. A slice is done when its marks are off, its own tests pass, and the type check, the lint and the whole unit suite pass. The sandbox's `checks/locked.mjs` holds the same sentences as blocks.
 
 ## Order of the work: the logic first
 
@@ -72,5 +72,6 @@ The sandbox's fifteen calls are in `sandbox/grammar/README.md`.
 
 ## Checks run
 
+- 2026-12-11 23:00: `npm run check` (type check, lint, module boundaries, licences, the unit suite) passes. The first push of the held-sentence test broke the boundary rule (a test in `lexicon` imported the step reader); the whole sentences now live in `src/steps`. CI was already failing before this build on the end-to-end and desktop jobs (every push of 2026-12-11, the notes-only ones included); that is not from this work and is not looked into here.
 - 2026-12-11 22:50, after slice 1: type check clean; lint clean on `src/lexicon`; the whole unit suite passes (the 16 held sentences not read yet show as todo, not as failures). End-to-end tests: CI.
 - 2026-12-11 21:40, after the named-step fix: type check clean; lint clean on the changed files; 679 unit tests pass. The end-to-end tests were not run in this workspace (no Playwright browsers); CI runs them.
