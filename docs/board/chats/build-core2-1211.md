@@ -3,8 +3,9 @@
 status: active
 purpose: Build everything decided into the core (Dan, voice, 2026-12-11 23:33): has a value, with the label / with the identifier, labelled out, then investigation 6 and the Workbench
 started: 2026-12-12T06:34:05Z
-last seen: 2026-12-12T06:34:05Z
+last seen: 2026-12-12T06:34:07Z
 inbox mark: 2026-12-12T06:34:05Z
 
 ## Log
 - 2026-12-12T06:34:05Z started: Build everything decided into the core (Dan, voice, 2026-12-11 23:33): has a value, with the label / with the identifier, labelled out, then investigation 6 and the Workbench
+- 2026-12-12T06:34:07Z claimed core-grammar-1211b
