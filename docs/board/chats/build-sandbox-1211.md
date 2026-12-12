@@ -3,7 +3,7 @@
 status: active
 purpose: Dan 20:33: keep going. Self-review of sandbox v11, then the holds still unbuilt
 started: 2026-12-12T03:35:52Z
-last seen: 2026-12-12T04:22:51Z
+last seen: 2026-12-12T04:22:53Z
 inbox mark: 2026-12-12T03:35:52Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-12T03:35:52Z
 - 2026-12-12T03:57:28Z released named-steps-end-with-test: built, unit-tested and pushed
 - 2026-12-12T04:04:46Z claimed core-grammar-1211
 - 2026-12-12T04:22:51Z released sandbox-build-holds-1211b: sandbox round done and published
+- 2026-12-12T04:22:53Z released core-grammar-1211: slice 1 (the how-many words) built and pushed; the rest is listed in docs/review/build-2026-12-11-core.md and is free to claim
