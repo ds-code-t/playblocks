@@ -108,6 +108,13 @@ const res=await p.evaluate(async()=>{const s=window.pbSandbox,ws=s.ws;const {H,V
  ['held 15:08 is blank','ensure the "Name" Textbox is blank',chk('ensure',row(Va('Name'),H('Textbox')),St('blank'))],
  ['held 09:30 the units of a duration','verify the Cell duration is less than 2 hours',chk('verify',row(H('Cell'),Vt('duration')),Cp('less than',row(Va('2','number'),Vt('hours'))))],
  ['held 15:20 run test','run test "checkout as a guest"',J('act_run',{V:'run test',N:'checkout as a guest'})],
+ ['held 09:44 verify in front of an action, and of its actor','verify User Alice clicks the "Save" Button',J('act_one',{V:'click',TRY:'verify',ACTOR:'User Alice'},{Q:{block:NM('Save','Button')}})],
+ ['held 09:44 try as the verb of a check','try the Toast is hidden',chk('try',H('Toast'),St('hidden'))],
+ ['b31 an actor on a check keeps its verb form','User Bob verifies the Toast is hidden',J('st_check',{VERB:'verify',ACTOR:'User Bob'},{Q:{block:H('Toast')},C:{block:St('hidden')}})],
+ ['held 09:44 the modes after else if','if the "Cookie" Dialog is visible then: /     click the "Accept" Button / else if verified the Dialog is visible then: /     click the "OK" Button',stack(IF(NM('Cookie','Dialog'),St('visible'),act('click',NM('Accept','Button'))),IF(H('Dialog'),St('visible'),act('click',NM('OK','Button')),null,{VERB:'else if verified'}))],
+ ['held 09:44 else if able to','if the "Cookie" Dialog is visible then: /     click the "Accept" Button / else if able to click the "Close" Button then: /     ensure the Dialog is hidden',stack(IF(NM('Cookie','Dialog'),St('visible'),act('click',NM('Accept','Button'))),J('ctx_ifable',{VERB:'else if able to',END:':'},{TRY:{block:act('click',NM('Close','Button'))},DO:{block:chk('ensure',H('Dialog'),St('hidden'))}}))],
+ ['held 16:14 ensure as a wrapper','ensure: /     click the "OK" Button',WR('ensure',act('click',NM('OK','Button')))],
+ ['held 09:56 a raw phrase keeps its text','click the "Edit" Button / {{verb}} {{target}}',stack(act('click',NM('Edit','Button')),J('act_raw',{T:'{{verb}} {{target}}'}))],
  ];
  const out=[];
  for(const [src,want,js] of X){ws.clear();let ok=true,why='';try{Blockly.serialization.blocks.append(js,ws)}catch(e){out.push([src,'LOAD ERROR '+e.message]);continue}
