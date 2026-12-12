@@ -20,4 +20,4 @@ Each item is its own file in [investigations/](investigations/README.md), writte
 7. [Chaining: can every step chain?](investigations/07-chaining.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
 8. [A small core for value types](investigations/08-value-type-core.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
 9. [Quantifiers: `every` in place of `all`](investigations/09-every-for-all.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
-10. [Query engine: evaluation order over the composite snapshot](investigations/10-query-engine-order.md): open.
+10. [Query engine: evaluation order over the composite snapshot](investigations/10-query-engine-order.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
