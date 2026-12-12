@@ -24,6 +24,8 @@ export {
   type Phrase,
   type Plan,
   ERROR_KINDS,
+  failureSlot,
+  withFailureSlot,
   parseSentence,
   parseSentenceWithIt,
   RECORD_BASE,

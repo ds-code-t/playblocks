@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { data, namedElement } from '../data/index.ts';
+import { outcome } from './outcome.ts';
 import { runSentence } from './run.ts';
 import { setSettings } from './settings.ts';
 
@@ -214,4 +215,37 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await page.evaluate(() => document.querySelector('button:last-of-type')?.remove());
   await ok('for at most 5 Buttons, click it');
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Add;Save;');
+});
+
+test('the failure-mode slot on a page (held 2026-12-11 09:44): verify and try before a step, if verified, if able to', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  const run = (s: string) => runSentence(page, s, { timeout: 300 });
+  // try: a failure is ignored, and the step gives back whether it worked.
+  assert.equal(await run('try click the "Nope" Button'), false);
+  assert.equal(await run('try click the "Add" Button'), true);
+  assert.equal(await logOf(page), 'Add;');
+  assert.equal(await run('try the "Nope" Button is visible'), false);
+  assert.equal(await run('try the "Add" Button is visible'), true);
+  // verify in front of an action: the failure is recorded as soft. Inside a Playwright test the test
+  // then carries on; here there is no Playwright test, so its soft expect throws, and only the
+  // record is counted.
+  const soft = async (s: string) => {
+    const before = outcome().soft;
+    await run(s).catch(() => undefined);
+    return outcome().soft - before;
+  };
+  assert.equal(await soft('verify click the "Nope" Button'), 1);
+  assert.equal(await soft('verify click the "Save" Button'), 0, 'a step that works records nothing');
+  assert.equal(await logOf(page), 'Add;Save;');
+  // if able to: the step is attempted; a failure gives false and is not recorded.
+  assert.equal(await soft('if able to click the "Nope" Button then click the "Save" Button'), 0);
+  assert.equal(await logOf(page), 'Add;Save;');
+  assert.equal(await soft('if able to click the "Add" Button then click the "Save" Button'), 0);
+  assert.equal(await logOf(page), 'Add;Save;Add;Save;');
+  // if verified: a condition that does not hold gives false and is also recorded as a soft failure.
+  assert.equal(await soft('if verified the "Nope" Button is visible then click the "Save" Button'), 1);
+  assert.equal(await logOf(page), 'Add;Save;Add;Save;');
+  assert.equal(await soft('if verified the "Add" Button is visible then click the "Save" Button'), 0);
+  assert.equal(await logOf(page), 'Add;Save;Add;Save;Save;');
 });

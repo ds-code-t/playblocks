@@ -28,6 +28,7 @@ import {
   RECORD_BASE,
   type StepAction,
   VERB_RESULT,
+  withFailureSlot,
   writeSentence,
   checkSettings,
   LAUNCH_ENV,
@@ -172,6 +173,9 @@ function writeEditedSteps(model: SpecModel): void {
       // Joiners chosen in the block (then, and, a comma, _) replace the ones typed.
       const raw = joins ? { ...p.raw, joins: joins.map((j, k) => j ?? p.raw.joins[k]) } : p.raw;
       let sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
+      // The failure-mode word typed in front of the step (verify, try) is not one of its actions:
+      // an edit in the blocks keeps it.
+      sentence = withFailureSlot(b.sentence, sentence);
       // A colon header edited in the blocks keeps its colon (its nested steps follow it).
       if (/:\s*$/.test(b.sentence) && !/:\s*$/.test(sentence)) sentence = `${sentence}:`;
       const slots = stepSlots(b.sentence);

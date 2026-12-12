@@ -139,6 +139,13 @@ export interface StepAction {
   negate?: boolean;
   /** A phrase used as a condition: true when it works, false when it fails. */
   works?: StepAction;
+  /**
+   * The failure-mode slot inside a condition (held 2026-12-11 09:44). `if verified …` is the verify
+   * mode: a condition that does not hold is also recorded as a soft failure. `if able to …` is the try
+   * mode, the phrase-as-condition above written with its words. Both read after `else if` too.
+   */
+  verified?: boolean;
+  able?: boolean;
   /** A context by position (Dan, 2026-12-03, locked): under (below), above or near the target. */
   relation?: 'under' | 'above' | 'near';
   /** Context phrases in a list: (in A, and not in B). */
@@ -400,6 +407,43 @@ export interface Plan {
   phrases: Phrase[];
   /** Each phrase as typed, and the joiner typed before each phrase after the first. */
   raw: { phrases: string[]; joins: string[] };
+  /** The failure-mode slot in front of the step (failureSlot): verify is soft, try is ignore. */
+  ifItFails?: 'soft' | 'ignore';
+}
+
+/**
+ * The failure-mode slot in front of a step (held 2026-12-11 09:44). ensure, verify and try are one
+ * family and differ only in what a failure does: ensure stops the flow (on an action it is the
+ * default and is not written), verify records a soft failure and goes on, try ignores the failure.
+ * They are the step's "if it fails" (stop, soft, ignore; locked 2026-12-02) written as one word.
+ * Read here: verify or try in front of an action or of its actor, and try in front of a claim.
+ * `ensure <claim>` and `verify <claim>` are the checks they always were, and `try to …` keeps its form.
+ */
+export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft' | 'ignore' } | undefined {
+  const m = /^\s*(verify|try)\s+(?!to\s)([\s\S]+)$/i.exec(sentence);
+  if (!m) return undefined;
+  const mode = m[1].toLowerCase();
+  const w = /^([A-Za-z][\w-]*)/.exec(m[2])?.[1] ?? '';
+  const action =
+    (VERB_WORDS.has(w.toLowerCase()) && !/^(ensure|verify|try)$/i.test(w)) ||
+    w === ACTOR_KEYWORD ||
+    w === 'I';
+  if (action) return { rest: m[2], ifItFails: mode === 'verify' ? 'soft' : 'ignore' };
+  return mode === 'try' ? { rest: `ensure ${m[2]}`, ifItFails: 'ignore' } : undefined;
+}
+
+/**
+ * Put the failure-mode word typed in front of a step back in front of its rewritten sentence (the
+ * writer writes a plan's actions, and the slot is not one of them). `try the Toast is hidden` is
+ * read as the check `ensure the Toast is hidden` with its failure ignored, so its `ensure` goes
+ * back to `try`.
+ */
+export function withFailureSlot(typed: string, written: string): string {
+  const slot = failureSlot(typed);
+  if (!slot) return written;
+  if (slot.ifItFails === 'soft') return `verify ${written}`;
+  const claim = !/^\s*try\s+ensure\b/i.test(typed) && /^ensure\s/.test(slot.rest);
+  return claim ? written.replace(/^ensure\s+/, 'try ') : `try ${written}`;
 }
 
 // ---------- the schema ----------
@@ -1113,8 +1157,16 @@ function modifiersOf(t: string): string[] {
 /** The condition of an inline if: a value read by a rule, or a check phrase. */
 function parseCondition(
   c: string,
-): Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works'> {
+): Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works' | 'verified' | 'able'> {
   const t = c.trim();
+  // The failure-mode slot inside a condition (held 2026-12-11 09:44): able to is the try mode (the
+  // step is attempted, and a failure gives false); verified is the verify mode (a condition that
+  // does not hold is also recorded as a soft failure). ensure is not read here: it stops the flow,
+  // so it could never give false.
+  const able = /^able\s+to\s+([\s\S]+)$/i.exec(t);
+  if (able) return { works: parsePhrase(able[1].trim()), able: true };
+  const verified = /^verified\s+([\s\S]+)$/i.exec(t);
+  if (verified) return { ...parseCondition(verified[1]), verified: true };
   // "not" flips a true-or-false value (Dan, 2026-12-03, locked).
   const not = /^not\s+([\s\S]+)$/i.exec(t);
   if (not) {
@@ -1170,15 +1222,16 @@ export function parseConditionAction(c: string): StepAction {
 
 /** The condition as written after "if". */
 function conditionText(
-  a: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works'>,
+  a: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works' | 'verified' | 'able'>,
 ): string {
+  if (a.verified) return `verified ${conditionText({ ...a, verified: false })}`;
   if (a.negate) return `not ${conditionText({ ...a, negate: false })}`;
   if (a.chain)
     return writeParenList(
       a.chain.items.map((x) => conditionText(x)),
       a.chain.by,
     );
-  if (a.works) return writeAction(a.works);
+  if (a.works) return `${a.able ? 'able to ' : ''}${writeAction(a.works)}`;
   if (a.cond) return writeAction(a.cond).replace(/^ensure\s+/, '');
   const rule = {
     true: '',
@@ -3564,6 +3617,8 @@ export function parseSentenceWithIt(sentence: string): Plan {
 }
 
 export function parseSentence(sentence: string): Plan {
+  const slot = failureSlot(sentence);
+  if (slot) return { ...parseSentence(slot.rest), sentence, ifItFails: slot.ifItFails };
   if (!tokensIn(sentence)) return parseSealed(sentence);
   const { text, restore } = seal(sentence);
   try {

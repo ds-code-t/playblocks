@@ -219,6 +219,7 @@ import {
   watchStep as watchTriggers,
 } from './triggers.ts';
 import {
+  failureSlot,
   listOf,
   parseSentence,
   parseSentenceWithIt,
@@ -3939,6 +3940,14 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
 
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
 async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
+  if (a.verified) {
+    // if verified (held 2026-12-11 09:44): the verify mode. A condition that does not hold gives
+    // false, as any condition does, and is also recorded as a soft failure.
+    const holds = await conditionHolds({ ...a, verified: false }, ctx);
+    if (!holds)
+      softFail(new PbError('E_ASSERT', `if verified: the condition did not hold (${writeAction(a)})`));
+    return holds;
+  }
   if (a.negate) return !(await conditionHolds({ ...a, negate: false }, ctx));
   if (a.chain) {
     for (const item of a.chain.items) {
@@ -6334,6 +6343,14 @@ export async function runSentence(
   opts: { mode?: StepMode; timeout?: number } = {},
 ): Promise<unknown> {
   ensureProfile(currentSettings().profile);
+  // The failure-mode slot (held 2026-12-11 09:44): verify in front of an action is soft, try is
+  // ignore; a try gives back whether the step worked.
+  const slot = failureSlot(sentence);
+  if (slot) {
+    readStep(slot.rest); // a step that cannot be read is refused, never tried and ignored
+    const r = await guarded(slot.ifItFails, () => runSentence(page, slot.rest, opts));
+    return slot.ifItFails === 'ignore' ? r.ok : r.value;
+  }
   const plan = readStep(sentence);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
@@ -6378,6 +6395,10 @@ export async function pb(
     !Object.keys(namedSelectors()).some((k) => sentence.includes(`@${k}`))
   )
     await loadFlows();
+  // The failure-mode slot (held 2026-12-11 09:44): verify or try in front of a step is its "if it
+  // fails" written as one word (verify: soft, try: ignore).
+  const slot = failureSlot(sentence);
+  if (slot) return pb(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then);
   // "softly ..." and "try to ..." set the sentence's "if it fails" (Dan, 2026-12-02, locked).
   const prefix = /^\s*(softly|try\s+to)\s+/i.exec(sentence);
   if (prefix)
