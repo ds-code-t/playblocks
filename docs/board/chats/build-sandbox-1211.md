@@ -3,7 +3,7 @@
 status: active
 purpose: Dan 20:33: keep going. Self-review of sandbox v11, then the holds still unbuilt
 started: 2026-12-12T03:35:52Z
-last seen: 2026-12-12T03:35:52Z
+last seen: 2026-12-12T03:42:19Z
 inbox mark: 2026-12-12T03:35:52Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-12T03:35:52Z
 - 2026-12-12T02:47:04Z released sandbox-build-holds-1211: Sandbox v11 built, checked, pushed and published; what is not built and the ten calls for review are in sandbox/grammar/README.md
 - 2026-12-12T02:47:07Z ended
 - 2026-12-12T03:35:52Z started: Dan 20:33: keep going. Self-review of sandbox v11, then the holds still unbuilt
+- 2026-12-12T03:42:19Z claimed sandbox-build-holds-1211b
