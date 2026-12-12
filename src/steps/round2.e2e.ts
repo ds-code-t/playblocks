@@ -1,10 +1,10 @@
-// The second round of the 2026-12-09 build on a real page: async `where` entries in steps, and the
+// The second round of the 2026-12-09 build on a real page: async `given` entries in steps, and the
 // grammar rows built in round 2 (judgment calls in docs/review/build-2026-12-09-round2-engine.md).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { where, withScope } from '../data/index.ts';
+import { given, withScope } from '../data/index.ts';
 import { runSentence } from './run.ts';
 
 async function open(html: string): Promise<{ browser: Browser; page: Page }> {
@@ -18,12 +18,12 @@ async function open(html: string): Promise<{ browser: Browser; page: Page }> {
   return { browser, page };
 }
 
-test('an async where entry (a subflow) is worked out before the phrase that reads it', async (t) => {
+test('an async given entry (a subflow) is worked out before the phrase that reads it', async (t) => {
   const { browser, page } = await open('<label>Order <input id="q"></label>');
   t.after(() => browser.close());
   let calls = 0;
   await withScope('step', 'async where', async () => {
-    where({
+    given({
       orderId: async () => {
         calls++;
         await new Promise((r) => setTimeout(r, 20));

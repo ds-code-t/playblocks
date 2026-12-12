@@ -1,4 +1,4 @@
-// Batch 17 (G166): caching in definitions (replacing Remember), generators, where blocks.
+// Batch 17 (G166): caching in definitions (replacing Remember), generators, given blocks (where blocks until 2026-12-12).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve, resolveAsync } from '../template/index.ts';
@@ -13,7 +13,7 @@ import {
   onDefinitionUse,
   setLoopPass,
   undefineValue,
-  where,
+  given,
   withScope,
 } from './index.ts';
 
@@ -114,11 +114,11 @@ test('generators take options', () => {
   assert.equal(generate.timestamp({ as: 'ms' })({ ...c, now: 42 }), 42);
 });
 
-test('where blocks: names for the step and its nested steps only, worked out when used', async () => {
+test('given blocks: names for the step and its nested steps only, worked out when used', async () => {
   let ran = 0;
   await withScope('test', 'w', async () => {
     await withScope('step', 'outer', async () => {
-      where({ A: () => ++ran, greeting: 'Hi {{who}}', who: 'Ada' });
+      given({ A: () => ++ran, greeting: 'Hi {{who}}', who: 'Ada' });
       assert.equal(ran, 0, 'never runs on its own');
       assert.equal(resolve('{{greeting}}'), 'Hi Ada');
       await withScope('step', 'inner', () => assert.equal(resolve('{{A}}'), 1));
@@ -137,7 +137,7 @@ test('an async definition (a subflow) is worked out when reached, nothing runs t
   let calls = 0;
   let sync = 0;
   await withScope('test', 'async', async () => {
-    where({
+    given({
       order: async () => {
         calls++;
         return { id: 'O-1' };
@@ -163,7 +163,7 @@ test('round 2: an async definition held for a phrase is read synchronously, once
   ]);
   await withScope('step', 'held', async () => {
     let calls = 0;
-    where({
+    given({
       order: async () => {
         calls++;
         return { id: `O-${calls}` };

@@ -8,7 +8,7 @@
 // `oncePerTest`, `forTime`, `once`) and generators with options (`generate.guid`, ...); a project
 // writes its own. Saving the value again under another key freezes it. No special syntax.
 //
-// `where` blocks (lexicon, 15:10 to 15:18): definitions sitting in place under a step. They never run
+// `given` blocks (lexicon, 15:10 to 15:18; called `where` blocks until 2026-12-12): definitions sitting in place under a step. They never run
 // on their own; their names belong to that step and its nested steps, gone when the step finishes;
 // they are referenced the normal way ({{A}}) and, like every definition, worked out only when used.
 // A profile is a collection of the same definition blocks (`defineValue` here, project-wide).
@@ -248,10 +248,11 @@ function makeDef(name: string, v: unknown, async?: boolean): Definition {
 }
 
 /**
- * A `where` block: definitions in place under a step (the current one by default). A plain value
- * (template text too) is a definition that returns itself; a function decides each time.
+ * A `given` block (the `where` block until 2026-12-12, renamed by Dan; only the name changed):
+ * definitions in place under a step (the current one by default). A plain value (template text
+ * too) is a definition that returns itself; a function decides each time.
  */
-export function where(defs: Record<string, unknown>, scope: Scope = currentScope()): void {
+export function given(defs: Record<string, unknown>, scope: Scope = currentScope()): void {
   const m = scopeDefs.get(scope) ?? new Map<string, Definition>();
   for (const [k, v] of Object.entries(defs)) {
     const d = makeDef(k, v);
@@ -271,7 +272,7 @@ export function undefineValue(name: string): boolean {
   return globalDefs.delete(name.trim());
 }
 
-/** The definition a scope itself holds under a name (a where block), if any. */
+/** The definition a scope itself holds under a name (a given block), if any. */
 export function scopeDefinition(scope: Scope, name: string): Definition | undefined {
   return scopeDefs.get(scope)?.get(name);
 }
@@ -281,7 +282,7 @@ export function globalDefinition(name: string): Definition | undefined {
   return globalDefs.get(name);
 }
 
-/** The definition a name reads from here: the nearest where block, else the project's. */
+/** The definition a name reads from here: the nearest given block, else the project's. */
 export function findDefinition(name: string, from: Scope = currentScope()): Definition | undefined {
   for (let s: Scope | undefined = from; s; s = s.parent) {
     const d = scopeDefs.get(s)?.get(name);
@@ -290,7 +291,7 @@ export function findDefinition(name: string, from: Scope = currentScope()): Defi
   return globalDefs.get(name);
 }
 
-/** Every definition name visible from here (where blocks inside out, then the project's). */
+/** Every definition name visible from here (given blocks inside out, then the project's). */
 export function definitionNames(from: Scope = currentScope()): string[] {
   const out = new Set<string>();
   for (let s: Scope | undefined = from; s; s = s.parent)

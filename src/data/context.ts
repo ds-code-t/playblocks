@@ -1,5 +1,5 @@
 // Scope chain for the current run, worker, test, and step.
-import { where } from './definitions.ts';
+import { given } from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,10 +182,10 @@ export interface StepOptions {
   /** This block is a flow: "end this flow" ends it (internal). */
   isFlow?: boolean;
   /**
-   * A `where` block (batch 17, G166): definitions belonging to this step and its nested steps,
+   * A `given` block (batch 17, G166; `where` until 2026-12-12): definitions belonging to this step and its nested steps,
    * worked out only when used, gone when the step finishes.
    */
-  where?: Record<string, unknown>;
+  given?: Record<string, unknown>;
 }
 
 /**
@@ -294,7 +294,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     return undefined as T;
   }
   const child = opts.scope ?? currentScope().child('step', title);
-  if (opts.where) where(opts.where, child);
+  if (opts.given) given(opts.given, child);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
   // A named step's record is live (Dan, 2026-12-03): running while it runs, then passed or failed,
   // with how many times it ran.
