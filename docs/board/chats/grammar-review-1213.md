@@ -3,7 +3,7 @@
 status: active
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-13T11:09:43Z
+last seen: 2026-12-13T11:19:56Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-13T10:43:09Z claimed grammar-review-1213
 - 2026-12-13T11:03:49Z claimed inventory-tooling-1213
 - 2026-12-13T11:09:43Z record read; inventory re-sorted (layers, review marks, older forms list); writing the decisions and the report
+- 2026-12-13T11:19:56Z released inventory-tooling-1213: inventory sorted into layers with review marks, the older-forms list and tests for its two operations; pushed
