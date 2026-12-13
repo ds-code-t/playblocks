@@ -279,3 +279,7 @@ The night build (`docs/review/build-2026-12-12-night.md`) built the rest. G187 a
 - G194 (held 2026-12-12 02:53; to build): the shipped value types' older recognising rules become the patterns and checks. Both are in the core; `is a number` asks the older one.
 - G195 (held 2026-12-12 03:18; to build): the state `gone` is dropped. It still reads after `wait until`.
 
+
+## From the lock of 2026-12-12 21:30, the call on the audit (design.md, "Locked: every hold of the call on the audit")
+
+- G196 (locked 2026-12-12 21:30; to build, when Dan says, in the phases of the core redesign): everything in section 17 of `docs/research/grammar-changes-log.md` that the lock covers. None of it is built; each entry in `docs/design.md` says what the core does today. Phase 0, the paper spec, comes first and has not been started.

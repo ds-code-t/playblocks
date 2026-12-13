@@ -1,6 +1,6 @@
 # Word identities: where several written forms are one word (2026-12-12)
 
-Asked by Dan, typed, 2026-12-12 16:22, right after holding that a how-many word is one identity with two written forms (`every Row` / `all of {{names}}`): "check for similar opportunities where word form variations can be grouped under the same word identity". Chat `hold-1212b`, written 16:25. **Candidates only: nothing here is held.** For the phase 0 spec and the phase 1 audit of the core redesign (`docs/design.md`, "The core redesign, planned in phases").
+Asked by Dan, typed, 2026-12-12 16:22, right after holding that a how-many word is one identity with two written forms (`every Row` / `all of {{names}}`): "check for similar opportunities where word form variations can be grouped under the same word identity". Chat `hold-1212b`, written 16:25. **Candidates only when written.** Since then candidates 1 to 4 were held one by one and locked by Dan at 21:30 with the rest of the call (`docs/design.md`); candidate 5, `wait`, is paused; 6 to 12 are not yet gone through. For the phase 0 spec and the phase 1 audit of the core redesign (`docs/design.md`, "The core redesign, planned in phases").
 
 **The test** (held 16:22): a form is the same key in a different position, chosen by what follows; a duplicate is a second word in the same position, and goes.
 
@@ -18,7 +18,7 @@ Asked by Dan, typed, 2026-12-12 16:22, right after holding that a how-many word 
 
 ### 1. Comparison words: in a count, and on a value
 
-**Held by Dan, 17:13** (`docs/design.md`), except `exactly` beside `equals`, which was not covered.
+**Held by Dan, 17:13, locked 21:30** (`docs/design.md`), except `exactly` beside `equals`, which was not covered.
 
 `more than 3 Rows` and `is greater than 3`; `fewer than 3 Rows` and `is less than 3`; `at least` and `at most` in both places; `exactly 3 Rows` and `equals 3`.
 
@@ -28,7 +28,7 @@ One identity each (more, fewer, at least, at most, exactly), with a form before 
 
 ### 2. Relations as openers
 
-**Held by Dan, 20:12** (`docs/design.md`): an opener is a relation word standing in front, a filter on everything after the colon; every relation can open a scope.
+**Held by Dan, 20:12, locked 21:30** (`docs/design.md`): an opener is a relation word standing in front, a filter on everything after the colon; every relation can open a scope.
 
 `in the Table, click the Cell`, `below the "Orders" Heading, click the 1st Link`, `near …`, `above …` are the relation words (`the Cell in the Table`, `the Link below the Heading`) standing in the opener's position. `in` as a context and as a relation was closed as one meaning at 02:16. In the code the opener is a separate key, `context`, holding five words (`in`, `not in`, `below`, `above`, `near`).
 
@@ -38,7 +38,7 @@ One identity per relation, with the opener as one more position; then every rela
 
 ### 3. Failure modes after `if`
 
-**Held by Dan, 20:59** (`docs/design.md`): each failure mode is one word with a form inside a condition; `verified` and `able to` are forms, not similar words.
+**Held by Dan, 20:59, locked 21:30** (`docs/design.md`): each failure mode is one word with a form inside a condition; `verified` and `able to` are forms, not similar words.
 
 `verify <step>` and `if verified <claim>`; `try <step>` and `if able to <step>`; `ensure` (unwritten on an action) and a plain `if`. All read today.
 
@@ -46,7 +46,7 @@ One identity per failure mode (stop, note, ignore), with a form in front of a st
 
 ### 4. Tense on a claim
 
-**Held by Dan, 21:21** (`docs/design.md`): two tenses, `is` and `was`, on every claim; `has become` and `has appeared` dropped. His yes came before the check against the 12-04 lock (below) was put to him; at 21:24 he kept the hold: "it would just be done with two different checks, that was not there before and is now".
+**Held by Dan, 21:21, locked 21:30** (`docs/design.md`): two tenses, `is` and `was`, on every claim; `has become` and `has appeared` dropped. His yes came before the check against the 12-04 lock (below) was put to him; at 21:24 he kept the hold: "it would just be done with two different checks, that was not there before and is now".
 
 **Talked over by voice, 21:00 to 21:04, not held** (recorded 21:06). Dan: every past tense reaches back by the same rule, to the last phrase or step by default, or over a window that is named (`was displayed in the last 5 seconds`, where `in` does its usual narrowing, over time and not place); and `has become visible` should not be an option at all ("you can just say it's currently" visible, and what it was before "is a separate check … that's only confusing"). That would leave `is` and `was`, with `has become` and `has appeared` both gone. To check against the record before it is held: how far `was` reaches back today. **Checked 21:22:** the tenses are locked (Dan, voice, 2026-12-04 12:56 to 13:06; `docs/plan.md`, "Every check gets a tense"; `src/steps/tense.ts`). `was` is true if it was so at some moment since the last block, now included; the window is "since the last block" by default and can be named (`was visible in the last 5 seconds`), as Dan said. The new tense (`has appeared`, `has become "x"`) is not "is so now": it is true only if it was not so when the last block started and became so after, whether or not it still is (the lock's example: a second "Saved" toast, not the old one still fading). `is visible` and `was visible` both pass on the old toast, so dropping the new tense removes that one check; without it the step waits for the old one to go, acts, then checks `was visible`. To put to Dan before anything is held.
 
@@ -57,6 +57,8 @@ Tested: the "new" tense reads in two cases only, each with its own words: `has b
 One tense dimension on every claim (now, before, new), so `has become checked` reads. `has appeared` is then either the form `visible` takes in the new tense (an irregular form, stored in its entry) or a duplicate of `has become visible`.
 
 ### 5. `wait`
+
+**Paused by Dan, 21:30, to revisit; not held** (recorded 21:32). Talked over by voice from 21:25: Dan asked whether `for` is needed at all ("it seems kind of … duplicating": `wait for the "Done" Text` is `wait until the "Done" Text is visible` with the claim unsaid), then whether `for` could be the only word (`wait for 2 seconds`, and `for` in place of `until`), then noted that a state in front of a type is a filter, so `wait for the checked Checkbox` would wait until one is there, the check every action makes. Claude's view: two shapes, a time (`wait 2 seconds`) or `until` and a claim; `for` dropped, since `until` takes an ordinary claim unchanged, is needed for what a description cannot say (`wait until {{count}} is greater than 5`, claims joined by `or`), and `for` would only ever be the second spelling. Still to bring up when it is revisited: the two words for the time limit (`up to` and `within`), below.
 
 **Tested 21:24, for the walk-through:** `wait for 2 seconds` reads and is written back `wait 2 seconds`; `wait for the "Done" Text` and `wait until the "Done" Text` both read and are kept as typed; `wait for the "Done" Text to be visible` and `… to disappear` are refused. The time limit has two words, each in one shape only: `wait up to 5 seconds for the "Done" Text` reads and `wait up to 5 seconds until … is visible` is refused; `wait until … is visible within 5 seconds` reads and `ensure … is visible within 5 seconds` is refused; `wait at most 5 seconds for …` (the held comparison word) is refused.
 
