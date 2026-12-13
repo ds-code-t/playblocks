@@ -310,3 +310,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`set … to` replaces `overwrite`** (**Dan**, 2026-12-13 00:53): an outcome verb, element first then `to`; each type defines how. Asked: `set` on a saved name. Not built. (Recorded 00:53 by `hold-1212b`.)
 - **`set` on a saved name writes it clean** (**Dan**, 2026-12-13 00:57): history wiped, one value; `set "a.b"` changes only `b`. Asked: `a` missing. Not built. (Recorded 00:57 by `hold-1212b`.)
 - **`set` builds a missing path** (**Dan**, 2026-12-13 00:58): `set "a.b" to 5` creates `a`, as `save` already does; a query path writes only into its matches. Not built. (Recorded 00:59 by `hold-1212b`.)
+- **The raw page query goes** (**Dan**, 2026-12-13 01:01): `where the query is "css=…"` dropped as locked; `where` stays for comparing a part. Not built. (Recorded 01:01 by `hold-1212b`.)
