@@ -227,7 +227,9 @@ Full wording: `docs/design.md`, the entry "`is`, defined". In short: `is` with a
 
 Everything held in the call of 2026-12-11 23:10 to 2026-12-12 01:45, as written in `docs/design.md`: the label as a part and `labelled` dropped; the identifier (the text in front of a type), a list each type defines, a definition that can do anything, a Cell's identifier its column or row header and with none its content; an empty Textbox has no value; a pattern in front of a type (`the /^Case/ Field`); what a type name may hold; `do not` dropped; the part word `name` dropped; `where` compares a part with the comparison always written, `with` relates things, `which` and the description `where "…"` dropped, the `where` block renamed `given`, `of` only between element types; two queries per definition and a phrase's exception to human mode; in human mode what is not shown is not there. (`is`, with `is the …` and `that is a <Type>`, was locked at 23:08 and 01:37.) Parked, not locked: the possessive. Holds of 2026-12-11 before 23:10 are not part of this lock.
 
-## 16. Held, Dan, voice, 2026-12-12 02:03 to 03:25 (the review walk-through), and what the builds did with it
+## 16. Held, Dan, voice, 2026-12-12 02:03 to 03:25 (the review walk-through), and what the builds did with it; locked 23:48
+
+**Locked, Dan, voice, 2026-12-12 23:48 ("Yes"), after a check that they fit the call's locks:** every hold of this section; `as written` is replaced by the adverb `precisely` (13:00). (Recorded 23:48 by `hold-1212b`.)
 
 Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1212`) and the morning chat (`day-1212`) changed the grammar and did not write here. Full wording of each hold: `docs/design.md`, the entries dated 2026-12-12 02:05 to 03:24. What the builds did, with their judgment calls: `docs/review/build-2026-12-12-night.md`. What is not built as held: `docs/review/audit-2026-12-12-elegance.md`, finding 7.
 
