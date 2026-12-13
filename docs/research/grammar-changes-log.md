@@ -331,3 +331,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`until` ends its condition with `then`** (**Dan**, 2026-12-13 02:30). For the research: naming a step's running time and pass count, assumed to exist. Not built. (Recorded 02:31 by `hold-1212b`.)
 
 **Locked, Dan, voice, 2026-12-13 02:31 ("let's lock in everything we held today"):** every line of this section recorded after the 21:30 lock, from 23:15 to 02:30, except what a line marks as asked, raised, not settled or for the research. (Recorded 02:31 by `hold-1212b`.)
+- **`color` and `regex`** (**Dan**, 2026-12-13 03:16): the value types' spellings, as in the code; `colour` and `pattern` in earlier entries mean these. (Recorded 03:16 by `hold-1212b`.)

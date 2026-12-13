@@ -30,7 +30,7 @@ In the order I would take them. Each is a decision, not a change made.
 4. **`Matches`, the plural of the element type `Match`, has the spelling of the dropped comparison word `matches`.** The capital tells them apart, as with `data` and `Data`, which Dan accepted at 02:16.
 5. **`that`** is read by the code as a structure word and has no category. Since 23:27 `the` and `a` are written forms of the default how-many word with no meaning; `that` is the same kind of thing: the written form of a state's filter after a pick (`Checkbox #2 that is checked`). It could be listed as that form of every state, not as a word.
 6. **The default adverb has a name in the code, `normal`.** The 12:56 hold says each word names its default adverb, so the default has a name a reference can choose. Is it `normal`?
-7. **The value type's name:** the record says `colour` and `pattern`; the code says `color` and `regex`. One spelling each to choose.
+7. ~~**The value type's name.**~~ **Settled (Dan, voice, 03:16): `color` and `regex`,** as the code has them.
 8. **Older verbs still built on dropped words:** `check the clip` and `check the frozen page` use `check`, dropped as a verb at 02:18; `set the browser's …`, `save the browser's …` and `clear the browser's …` are `set`, `save` and `clear` on a browser thing (cookies, storage) and could fold into those verbs.
 9. **`to`** is read as a position word (`2nd to last`?) and is not in the record; `loose-address` is a value type with no decision behind it.
 10. **`wait` with a time:** the 02:26 example writes `wait 1 second`, the 02:24 hold `wait for 2 seconds`. One form.
