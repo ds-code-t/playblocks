@@ -302,3 +302,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **Ordinal words go** (**Dan**, 23:57): `second` to `tenth` dropped; a position is `2nd`; `first`, `1st` and `last` stay. Not built. (Recorded 23:57 by `hold-1212b`.)
 - **`there is` goes** (**Dan**, 2026-12-13 00:03): a one-off sentence shape; `no "Error" Text exists` stays. Not built. (Recorded 00:03 by `hold-1212b`.)
 - **One how-many word per noun; `no` is zero** (**Dan**, 2026-12-13 00:07): no stacking (`no at least 3`); the reverse of a count is a count; `not` reverses a claim; `if no "Error" Text` is a bare query judged by its set. Not built. (Recorded 00:07 by `hold-1212b`.)
+- **`present` replaces `exists`** (**Dan**, 2026-12-13 00:08): `exists` goes; opposite `not present`; reverses the night's drop of `is present`. Not built. (Recorded 00:08 by `hold-1212b`.)
