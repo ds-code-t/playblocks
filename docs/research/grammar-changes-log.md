@@ -329,3 +329,5 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`until` is an opener that loops; `wait until` dropped** (**Dan**, 2026-12-13 02:26): `until {{count}} is greater than 5, wait 1 second` polls; with a colon it loops over nested steps. Not built. (Recorded 02:26 by `hold-1212b`.)
 - **`while` goes; a loop's limit is an `or` condition** (**Dan**, 2026-12-13 02:29): `until … or the step's duration is greater than 30 seconds`; a project setting caps loops overall. Raised: `until` ending its condition like `if`. Not built. (Recorded 02:30 by `hold-1212b`.)
 - **`until` ends its condition with `then`** (**Dan**, 2026-12-13 02:30). For the research: naming a step's running time and pass count, assumed to exist. Not built. (Recorded 02:31 by `hold-1212b`.)
+
+**Locked, Dan, voice, 2026-12-13 02:31 ("let's lock in everything we held today"):** every line of this section recorded after the 21:30 lock, from 23:15 to 02:30, except what a line marks as asked, raised, not settled or for the research. (Recorded 02:31 by `hold-1212b`.)
