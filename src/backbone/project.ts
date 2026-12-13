@@ -1,0 +1,216 @@
+// A project's own definitions on top of the shipped ones: more kinds, templates and words, written
+// in the same shape. The merged set goes through the same proof; a set that does not pass never
+// loads.
+//
+// What a project may do:
+//   - add a kind, a template or a word;
+//   - take a shipped word out (`remove`), and so replace it: take it out and give it again.
+// What it may not do:
+//   - take out a word that is marked fixed, or a word of a structure kind;
+//   - give a word, a template or a kind under a name that is already taken. Nothing is replaced
+//     without being named under `remove`, so a project never loses a shipped word by accident.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import type { Problem } from './compile.ts';
+import { ENGINE_VERSION, type Engine } from './engine.ts';
+import type { Definitions, KindDef, TemplateDef, WordDef } from './language.ts';
+import {
+  type Counts,
+  checkExamples,
+  countsOf,
+  type ExampleProblem,
+  engineFor,
+  hashOf,
+  readStored,
+  type StoredProof,
+} from './prove.ts';
+
+export interface ProjectDefinitions {
+  kinds?: KindDef[];
+  templates?: TemplateDef[];
+  words?: WordDef[];
+  /** Keys of shipped words the project takes out. */
+  remove?: string[];
+  /** More of the narrowing tree, for slots the project adds. */
+  within?: Record<string, string | string[]>;
+  /** Lines of the project that must read. */
+  examples?: string[];
+  /** Lines that must stay refused. */
+  refused?: string[];
+}
+
+const PARTS = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused'];
+
+export interface Merged {
+  defs: Definitions;
+  /** What the project asked for that it may not do. */
+  problems: Problem[];
+}
+
+export function withProject(base: Definitions, project: ProjectDefinitions): Merged {
+  const problems: Problem[] = [];
+  const layerOf = new Map(base.kinds.map((k) => [k.id, k.layer]));
+  const shipped = new Map(base.words.map((w) => [w.key, w]));
+  const locked = (key: string): string | undefined => {
+    const w = shipped.get(key);
+    if (!w) return undefined;
+    if (w.fixed) return `it is fixed: ${w.fixed}`;
+    if (layerOf.get(w.kind) === 'structure') return 'it is part of the structure of the grammar';
+    return undefined;
+  };
+  const refuse = (key: string, what: string, why: string): void => {
+    problems.push({ kind: 'fixed', message: `a project may not ${what} "${key}": ${why}`, subjects: [key] });
+  };
+
+  const removed = new Set<string>();
+  for (const key of project.remove ?? []) {
+    const why = locked(key);
+    if (why) refuse(key, 'take out', why);
+    else if (!shipped.has(key))
+      problems.push({
+        kind: 'definition',
+        message: `"${key}" is not a shipped word, so it cannot be taken out`,
+        subjects: [key],
+      });
+    else removed.add(key);
+  }
+  const added: WordDef[] = [];
+  for (const w of project.words ?? []) {
+    const was = shipped.get(w.key);
+    const why = locked(w.key);
+    if (why) refuse(w.key, 'redefine', why);
+    else if (was && !removed.has(w.key))
+      problems.push({
+        kind: 'definition',
+        message: `"${w.key}" is already a word (a ${was.kind}); to replace it, list it under remove as well`,
+        subjects: [w.key],
+      });
+    else added.push(w);
+  }
+  const taken = <T extends { id: string }>(what: string, mine: T[], theirs: T[] = []): T[] => {
+    const ids = new Set(mine.map((x) => x.id));
+    const fresh: T[] = [];
+    for (const x of theirs) {
+      if (ids.has(x.id))
+        problems.push({
+          kind: 'definition',
+          message: `the ${what} ${x.id} is already defined; a project adds ${what}s under names of its own`,
+          subjects: [x.id],
+        });
+      else fresh.push(x);
+      ids.add(x.id);
+    }
+    return [...mine, ...fresh];
+  };
+  const defs: Definitions = {
+    ...base,
+    kinds: taken('kind', base.kinds, project.kinds),
+    templates: taken('template', base.templates, project.templates),
+    words: [...base.words.filter((w) => !removed.has(w.key)), ...added],
+    within: { ...base.within, ...(project.within ?? {}) },
+  };
+  return { defs, problems };
+}
+
+/** A project's definitions from a JSON file. */
+export function readProject(file: string): ProjectDefinitions {
+  if (!existsSync(file)) throw new Error(`no definitions file at ${file}`);
+  const data = JSON.parse(readFileSync(file, 'utf8')) as ProjectDefinitions;
+  for (const key of Object.keys(data))
+    if (!PARTS.includes(key))
+      throw new Error(`${file}: "${key}" is not a part of a project's definitions (${PARTS.join(', ')})`);
+  return data;
+}
+
+export type Loaded = { ok: true; engine: Engine } | { ok: false; problems: Problem[] };
+
+/** The engine for the shipped definitions and a project's: only when every check passes. */
+export function loadProject(base: Definitions, project: ProjectDefinitions): Loaded {
+  const merged = withProject(base, project);
+  const engine = engineFor(merged.defs);
+  const problems = [...merged.problems, ...engine.problems];
+  return problems.length ? { ok: false, problems } : { ok: true, engine };
+}
+
+/** Where a project's passing proof is kept: beside its definitions. */
+export function proofFileOf(file: string): string {
+  return `${file.replace(/\.json$/i, '')}.proof.json`;
+}
+
+export interface ProjectProof {
+  ok: boolean;
+  hash: string;
+  from: 'stored' | 'run';
+  stored: 'current' | 'stale' | 'missing';
+  counts: Counts;
+  problems: Problem[];
+  /** The project's own lines. */
+  examples: { read: number; of: number; refused: number; refusedOf: number; problems: ExampleProblem[] };
+  /**
+   * Shipped example lines whose outcome the project changed: a line that no longer reads, or a
+   * refused line that now reads. For the project to see; not a failure, since a project may take a
+   * word out or add a name on purpose.
+   */
+  changed: ExampleProblem[];
+}
+
+export interface ProjectProofOptions {
+  /** Where the proof is kept. */
+  file?: string;
+  /** Keep the passing proof. */
+  write?: boolean;
+  force?: boolean;
+}
+
+/** The proof for the shipped definitions and a project's, with the project's own lines. */
+export function proveProject(
+  base: Definitions,
+  project: ProjectDefinitions,
+  opts: ProjectProofOptions = {},
+): ProjectProof {
+  const merged = withProject(base, project);
+  const lines = { examples: project.examples ?? [], refused: project.refused ?? [] };
+  const hash = createHash('sha256').update(hashOf(merged.defs)).update(JSON.stringify(lines)).digest('hex');
+  const stored = opts.file ? readStored(opts.file) : undefined;
+  if (!opts.force && !merged.problems.length && stored?.hash === hash)
+    return {
+      ok: true,
+      hash,
+      from: 'stored',
+      stored: 'current',
+      counts: stored.counts,
+      problems: [],
+      examples: {
+        read: stored.examples,
+        of: stored.examples,
+        refused: stored.refused,
+        refusedOf: stored.refused,
+        problems: [],
+      },
+      changed: [],
+    };
+  const engine = engineFor(merged.defs);
+  const problems = [...merged.problems, ...engine.problems];
+  const own = checkExamples(
+    engine,
+    lines.examples.map((text) => ({ text, group: 'project' })),
+    lines.refused.map((text) => ({ text, why: 'the project lists it as refused' })),
+  );
+  const changed = problems.length ? [] : checkExamples(engine).problems;
+  const ok = problems.length === 0 && own.problems.length === 0;
+  const counts = countsOf(engine);
+  let state: ProjectProof['stored'] = stored ? 'stale' : 'missing';
+  if (ok && opts.write && opts.file) {
+    const record: StoredProof = {
+      hash,
+      engine: ENGINE_VERSION,
+      mode: 'lalr',
+      counts,
+      examples: own.of,
+      refused: own.refusedOf,
+    };
+    writeFileSync(opts.file, `${JSON.stringify(record, null, 2)}\n`);
+    state = 'current';
+  }
+  return { ok, hash, from: 'run', stored: state, counts, problems, examples: own, changed };
+}

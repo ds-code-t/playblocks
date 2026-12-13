@@ -12,11 +12,11 @@
 //   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
 //                a template that needs a partner (`else`) takes the nearest free one before it
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
-import type { Definitions, TemplateDef } from './language.ts';
+import { type Definitions, distance, type TemplateDef } from './language.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-1';
+export const ENGINE_VERSION = 'backbone-2';
 
 export interface Engine {
   defs: Definitions;
@@ -337,6 +337,7 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     if (have === undefined) out[p.label] = p.reading;
     else out[p.label] = Array.isArray(have) ? [...have, p.reading] : [have as Reading, p.reading];
   }
+  for (const [name, text] of Object.entries(meta.said ?? {})) if (out[name] === undefined) out[name] = text;
   const t = engine.templates.get(meta.template as string);
   return t?.run ? attach(engine, out, t) : out;
 }
@@ -422,7 +423,128 @@ export function show(r: Reading | Reading[] | string | number): string {
 
 export type ReadResult =
   | { ok: true; reading: Reading; needsBefore?: string[] }
-  | { ok: false; at: number; message: string; expected?: string[] };
+  | {
+      ok: false;
+      at: number;
+      message: string;
+      expected?: string[];
+      /** The line with one small change that makes it read, when there is one. */
+      tryThis?: string[];
+    };
+
+/** Marks that end a piece: putting one in would "fix" almost any line, so no hint offers them. */
+const ENDERS = new Set(["'.'", "';'", "'->'", "':'", "','"]);
+
+/**
+ * One small change near the place a line stops, for each change that makes the whole line read:
+ * a comma put before a joiner or taken away, `that` after it, two words swapped, a grammar word put
+ * in at the stop or one word before it, or the word at the stop taken out.
+ */
+function repairs(
+  engine: Engine,
+  text: string,
+  tokens: Token[],
+  got: Token | undefined,
+  expected: string[],
+): string[] {
+  const { defs, compiled, tables } = engine;
+  const idx = got ? tokens.indexOf(got) : tokens.length;
+  const vocabulary = new Set(defs.kinds.filter((k) => k.layer === 'vocabulary').map((k) => k.id));
+  const aliases = new Set(compiled.forms.filter((f) => f.alias).map((f) => f.text));
+  const first = new Set([
+    ...defs.words.filter((w) => w.kind === 'article').map((w) => w.key),
+    ...(defs.marks ?? []).map(([m]) => m),
+  ]);
+  /** The grammar words that could stand where these terminals are expected: plain ones, then joiners. */
+  const wordsFor = (terms: string[]): { plain: string[]; joiners: string[] } => {
+    const plain: string[] = [];
+    const joiners: string[] = [];
+    for (const e of terms) {
+      if (ENDERS.has(e)) continue;
+      if (e.startsWith("'")) plain.push(e.slice(1, -1));
+      else if (/^,?[a-z]+~/.test(e)) joiners.push(e.replace(/~.*$/, '').replace(/^,/, ', '));
+      else if (e.endsWith('!')) {
+        // One word stands for its class: the first that is no alias and no vocabulary.
+        for (const [w, entry] of compiled.lexicon)
+          if (entry.term === e && entry.info && !vocabulary.has(entry.info.kind) && !aliases.has(w)) {
+            plain.push(w);
+            break;
+          }
+      }
+    }
+    const tidy = (ws: string[]): string[] =>
+      [...new Set(ws)]
+        .filter((w) => !aliases.has(w))
+        .sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
+    return { plain: tidy(plain), joiners: [...new Set(joiners)] };
+  };
+  const insertInto = (line: string, at: number, word: string): string =>
+    at < line.length
+      ? `${line.slice(0, at)}${word} ${line.slice(at)}`.replace(/ ,/g, ',')
+      : `${line.trimEnd()} ${word}`;
+  const startOfToken = (k: number): number => (k < tokens.length ? tokens[k].at : text.length);
+  const tries: string[] = [];
+  if (got) {
+    const before = text.slice(0, got.at);
+    const rest = text.slice(got.at + got.text.length);
+    if (/^,?[a-z]+~/.test(got.term)) {
+      // A joiner: with its comma, without it, or with `that`.
+      const word = got.text.replace(/^,\s*/, '');
+      if (got.term.startsWith(',')) tries.push(`${before.trimEnd()} ${word}${rest}`);
+      else tries.push(`${before.trimEnd()}, ${word}${rest}`);
+      tries.push(`${before}${got.text} that${rest}`);
+    }
+    // A comma where a joiner belongs.
+    if (got.term === "','") for (const j of defs.joiners) tries.push(`${before.trimEnd()} ${j}${rest}`);
+    // The word before and this one, the other way round (a name after its type).
+    const prev = tokens[idx - 1];
+    if (prev) tries.push(`${text.slice(0, prev.at)}${got.text} ${prev.text}${rest}`);
+  }
+  const here = wordsFor(expected);
+  for (const w of here.plain) tries.push(insertInto(text, startOfToken(idx), w));
+  if (idx > 0) {
+    // One word earlier: what could have stood there is what the line up to it expects next.
+    const head = parse(tables, tokens.slice(0, idx - 1));
+    if (!head.ok && head.at < 0)
+      for (const w of wordsFor(head.expected).plain) tries.push(insertInto(text, startOfToken(idx - 1), w));
+  }
+  for (const w of here.joiners) tries.push(insertInto(text, startOfToken(idx), w));
+  // Two words: a mark and what it needs after it (`that is`).
+  for (const w of here.plain.filter((x) => first.has(x))) {
+    const line = insertInto(text, startOfToken(idx), w);
+    const lexed = lex(engine, line);
+    if (!lexed.ok) continue;
+    const p = parse(tables, lexed.tokens);
+    if (p.ok || !p.got || p.at !== startOfToken(idx) + w.length + 1) continue;
+    for (const w2 of wordsFor(p.expected).plain) tries.push(insertInto(line, p.at, w2));
+  }
+  if (got)
+    tries.push(`${text.slice(0, got.at)}${text.slice(got.at + got.text.length)}`.replace(/\s+/g, ' ').trim());
+  const out: string[] = [];
+  for (const t of [...new Set(tries)].slice(0, 400)) {
+    if (out.length === 3) break;
+    if (t !== text && read(engine, t, { hints: false }).ok) out.push(t);
+  }
+  return out;
+}
+
+/** A word that is not known: the known words spelt nearly like it that make the line read. */
+function respell(engine: Engine, text: string, at: number): string[] {
+  const word = /^[\w-]+/.exec(text.slice(at))?.[0];
+  if (!word) return [];
+  const near = [...new Set(engine.compiled.forms.map((f) => f.text))]
+    .filter((f) => !f.includes(' ') && distance(f.toLowerCase(), word.toLowerCase()) <= 2)
+    .sort(
+      (a, b) => distance(a.toLowerCase(), word.toLowerCase()) - distance(b.toLowerCase(), word.toLowerCase()),
+    );
+  const out: string[] = [];
+  for (const n of near.slice(0, 12)) {
+    if (out.length === 3) break;
+    const t = `${text.slice(0, at)}${n}${text.slice(at + word.length)}`;
+    if (read(engine, t, { hints: false }).ok) out.push(t);
+  }
+  return out;
+}
 
 /** Every template node of a reading, in the order written. */
 function walk(r: Reading | Reading[] | string | number, visit: (n: ReadingNode) => void): void {
@@ -433,17 +555,24 @@ function walk(r: Reading | Reading[] | string | number, visit: (n: ReadingNode) 
   }
 }
 
-export function read(engine: Engine, text: string): ReadResult {
+export function read(engine: Engine, text: string, opts: { hints?: boolean } = {}): ReadResult {
+  const hints = opts.hints !== false;
   const lexed = lex(engine, text);
-  if (!lexed.ok) return lexed;
+  if (!lexed.ok) {
+    const tryThis = hints && /is not a known/.test(lexed.message) ? respell(engine, text, lexed.at) : [];
+    return tryThis.length ? { ...lexed, tryThis } : lexed;
+  }
   const parsed = parse(engine.tables, lexed.tokens);
   if (!parsed.ok) {
     const expected = [...new Set(parsed.expected.map((t) => engine.compiled.sample(t)))].sort();
+    const at = parsed.at < 0 ? text.length : parsed.at;
+    const tryThis = hints ? repairs(engine, text, lexed.tokens, parsed.got, parsed.expected) : [];
     return {
       ok: false,
-      at: parsed.at < 0 ? text.length : parsed.at,
+      at,
       message: parsed.got ? `"${parsed.got.text}" cannot stand here` : 'the line stops too early',
       expected,
+      ...(tryThis.length ? { tryThis } : {}),
     };
   }
   let reading: Reading;

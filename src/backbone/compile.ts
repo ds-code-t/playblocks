@@ -12,6 +12,8 @@ import {
   formsOf,
   type Part,
   parsePattern,
+  sForm,
+  stemOf,
   type TemplateDef,
   type WordDef,
 } from './language.ts';
@@ -31,7 +33,7 @@ export const LEXEMES = [
 ];
 
 export interface Problem {
-  kind: 'definition' | 'narrowing' | 'join' | 'conflict' | 'names';
+  kind: 'definition' | 'narrowing' | 'join' | 'conflict' | 'names' | 'fixed';
   message: string;
   /** The words or templates it is about. */
   subjects: string[];
@@ -50,6 +52,8 @@ export interface ProdMeta {
   word?: { key: string; kind: string; role: string };
   /** Parts of the reading that the production itself fixes: the word written out in it. */
   fixed?: Record<string, string>;
+  /** The fixed words a word brings to its template, by the name of the part (`link: 'into'`). */
+  said?: Record<string, string>;
 }
 
 export interface LexEntry {
@@ -68,6 +72,8 @@ export interface FormRow {
   tags?: string[];
   /** Made by rule from the key, not given by hand. */
   made: boolean;
+  /** Another spelling of a form, not the form itself. */
+  alias?: boolean;
 }
 
 /** One way a word fills one template: the template, and what the word bound in it. */
@@ -309,6 +315,16 @@ export function compile(defs: Definitions): Compiled {
       continue;
     }
     const rows = formsOf(w, kind).map((f) => ({ ...f, key: w.key, kind: w.kind }));
+    // A kind that makes its forms from the key without its `s`: the key is the form that has it.
+    if (kind.stem === 'unS' && stemOf(w.key, 'unS') === w.key) {
+      const made = kind.roles.filter((r) => r.make && r.make !== 'key' && !w.forms?.[r.id]);
+      if (made.length)
+        bad(
+          'definition',
+          `"${w.key}": a ${kind.id} is written in the form that ends in s ("${w.key.replace(/^\S+/, sForm)}"), from which its other forms are made; or give its ${made.map((r) => r.id).join(', ')} forms by hand`,
+          [w.key],
+        );
+    }
     for (const role of kind.roles)
       if (!role.optional && !rows.some((r) => r.role === role.id))
         bad(
@@ -418,7 +434,12 @@ export function compile(defs: Definitions): Compiled {
   const literalWords = new Set<string>();
   const literals = new Map<string, string[]>();
   const usedJoins = new Set<string>();
-  type Piece = { sym: string | { lit: string }; label: string | null; fixed?: string };
+  type Piece = {
+    sym: string | { lit: string };
+    label: string | null;
+    fixed?: string;
+    said?: [string, string];
+  };
   /** Classes of words that may stand as a list: the class, and the joiner class of its list. */
   const wordLists = new Map<string, string>();
   type Group = { filling: Filling; members: WordDef[] };
@@ -522,7 +543,12 @@ export function compile(defs: Definitions): Compiled {
       return opt([[{ sym, label: named(p.label, lowerFirst(p.name)) }]]);
     }
     const fixed = group.filling.words[p.name];
-    if (fixed !== undefined) return opt([lits(t, fixed)]);
+    if (fixed !== undefined) {
+      // The word's own fixed words are part of what was said: the reading names them.
+      const written = lits(t, fixed);
+      if (written.length) written[0] = { ...written[0], said: [p.name, fixed] };
+      return opt([written]);
+    }
     const kind = kinds.get(t.boundTo as string);
     // Not a form of the word: the word must bind it. A word that does not, leaves the form out.
     if (!kind?.roles.some((r) => r.id === p.name)) return [];
@@ -614,6 +640,7 @@ export function compile(defs: Definitions): Compiled {
             continue;
           }
           const fixed = s.find((x) => x.fixed)?.fixed;
+          const said = s.flatMap((x) => (x.said ? [x.said] : []));
           raw.push({
             lhs: inst.makes,
             rhs: s.map((x) => x.sym),
@@ -623,6 +650,7 @@ export function compile(defs: Definitions): Compiled {
               template: t.id,
               tag: form.tag,
               fixed: fixed ? { word: fixed } : undefined,
+              said: said.length ? Object.fromEntries(said) : undefined,
             },
             id: form.tag ? `${t.id}/${form.tag}` : t.id,
           });

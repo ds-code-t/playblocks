@@ -25,6 +25,16 @@ export {
 } from './engine.ts';
 export { EXAMPLES, type Example, REFUSED } from './examples.ts';
 export type { Definitions, KindDef, RoleDef, TemplateDef, Use, WordDef } from './language.ts';
+export {
+  type Loaded,
+  loadProject,
+  type ProjectDefinitions,
+  type ProjectProof,
+  proofFileOf,
+  proveProject,
+  readProject,
+  withProject,
+} from './project.ts';
 export { type Answer, type Hit, indexOf, lookup } from './lookup.ts';
 export { buildTables, type Conflict, parse, type Production, type Tables } from './lr.ts';
 export { ops } from './ops.ts';
@@ -39,3 +49,4 @@ export {
   readStored,
   type StoredProof,
 } from './prove.ts';
+export { type LineScope, type StepScope, scopes, type Under } from './scope.ts';

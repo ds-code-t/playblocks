@@ -69,6 +69,8 @@ export const EXAMPLES: Example[] = [
     'log in',
     'log in to the "Admin" App',
     'run "Checkout" using the "admin" Profile',
+    'run "Checkout" passing the current context',
+    'run flow "login" passing the current context',
     'run test "checkout as a guest"',
     'go offline',
     'forget "token" and "orderId"',

@@ -1,10 +1,15 @@
 // The backbone's commands: `npx playblocks grammar.prove`, `grammar.lookup`, `grammar.read`,
-// `grammar.templates`. They read the shipped definitions and change nothing.
-import { defineOp, type OpDef } from '../registry/index.ts';
+// `grammar.templates` and `grammar.keep`. Each reads the shipped definitions, or those with a
+// project's own on top (`--definitions file.json`). Only `grammar.keep` writes: a project's passing
+// proof, beside its definitions.
+import { isAbsolute, join } from 'node:path';
+import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';
 import { DEFINITIONS } from './definitions.ts';
-import { read, show } from './engine.ts';
+import { type Engine, type ReadingNode, read, show } from './engine.ts';
 import { type Hit, indexOf, lookup, makesOf } from './lookup.ts';
+import { loadProject, proofFileOf, proveProject, readProject } from './project.ts';
 import { engineFor, prove } from './prove.ts';
+import { scopes, type Under } from './scope.ts';
 
 const READ = {
   input: ['human', 'control'],
@@ -12,6 +17,47 @@ const READ = {
   on: ['cli', 'mcp', 'gui'],
   effect: 'read',
 } as const;
+
+const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'write' } as const;
+
+const DEFS_PARAM = {
+  type: 'string',
+  desc: "a JSON file with a project's own kinds, templates and words, read on top of the shipped ones",
+} as const;
+
+const fileOf = (file: string, ctx: OpContext): string => (isAbsolute(file) ? file : join(ctx.cwd, file));
+
+const project = (file: string, ctx: OpContext) => {
+  try {
+    return readProject(fileOf(file, ctx));
+  } catch (e) {
+    throw new PbError('E_INPUT', (e as Error).message);
+  }
+};
+
+/** The engine a command reads with: the shipped one, or a project's when its definitions pass. */
+function engineOf(i: { definitions?: string }, ctx: OpContext): Engine {
+  if (!i.definitions) return engineFor();
+  const loaded = loadProject(DEFINITIONS, project(i.definitions, ctx));
+  if (!loaded.ok)
+    throw new PbError(
+      'E_CONFIG',
+      `the definitions in ${i.definitions} do not pass the proof, so they are not loaded`,
+      {
+        possibleCause: loaded.problems[0]?.message,
+        candidates: loaded.problems.slice(1, 6).map((p) => p.message),
+      },
+    );
+  return loaded.engine;
+}
+
+const under = (u: Under) => ({
+  openers: u.openers.map((o) => show(o)),
+  conditions: u.conditions.map((c) => ({
+    branch: c.branch,
+    condition: c.cond ? show(c.cond) : 'the `if` of the line before',
+  })),
+});
 
 /** One line a person can read for each thing found. */
 function brief(h: Hit): string {
@@ -51,6 +97,37 @@ function brief(h: Hit): string {
   }
 }
 
+/** The proof for a project's definitions on top of the shipped ones. */
+function projectProof(file: string, ctx: OpContext, opts: { force?: boolean; write?: boolean }) {
+  const path = fileOf(file, ctx);
+  const r = proveProject(DEFINITIONS, project(file, ctx), { file: proofFileOf(path), ...opts });
+  return {
+    ok: r.ok,
+    proved: r.ok
+      ? `every line has at most one reading (${r.from === 'stored' ? 'the kept proof has this hash' : `built now, ${r.counts.states} states, no conflict`})`
+      : `${r.problems.length + r.examples.problems.length} problems`,
+    hash: r.hash,
+    from: r.from,
+    stored: r.stored,
+    keptIn: proofFileOf(path),
+    counts: r.counts,
+    examples: `${r.examples.read} of ${r.examples.of} of the project's lines read; ${r.examples.refused} of ${r.examples.refusedOf} refused as they should be`,
+    problems: [...r.problems, ...r.examples.problems],
+    changed: r.changed.map((c) =>
+      c.kind === 'reads' ? `now reads: ${c.text}` : `no longer reads: ${c.text} (${c.message})`,
+    ),
+  };
+}
+
+export const grammarKeep = defineOp({
+  name: 'grammar.keep',
+  summary:
+    "Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes",
+  tags: WRITE,
+  params: { definitions: { ...DEFS_PARAM, required: true, pos: 0 } },
+  run: (i: { definitions: string }, ctx) => projectProof(i.definitions, ctx, { force: true, write: true }),
+});
+
 export const grammarProve = defineOp({
   name: 'grammar.prove',
   summary:
@@ -63,8 +140,10 @@ export const grammarProve = defineOp({
       enum: ['lalr', 'lr1'],
       desc: 'which tables to build: lalr (default, small) or lr1 (the exact ones, much larger)',
     },
+    definitions: DEFS_PARAM,
   },
-  run: (i: { force?: boolean; tables?: 'lalr' | 'lr1' }) => {
+  run: (i: { force?: boolean; tables?: 'lalr' | 'lr1'; definitions?: string }, ctx) => {
+    if (i.definitions) return projectProof(i.definitions, ctx, { force: i.force });
     const r = prove(DEFINITIONS, { force: i.force, mode: i.tables });
     return {
       ok: r.ok,
@@ -94,9 +173,10 @@ export const grammarLookup = defineOp({
       pos: 0,
       desc: 'what to look up, e.g. contains, "more than", then, claimverb, relation, Claim',
     },
+    definitions: DEFS_PARAM,
   },
-  run: (i: { word: string }) => {
-    const a = lookup(i.word, indexOf());
+  run: (i: { word: string; definitions?: string }, ctx) => {
+    const a = lookup(i.word, indexOf(engineOf(i, ctx).defs));
     return {
       query: a.query,
       found: a.hits.length,
@@ -112,13 +192,14 @@ export const grammarLookup = defineOp({
 export const grammarRead = defineOp({
   name: 'grammar.read',
   summary:
-    'Read one line with the grammar backbone: its one reading, or where it stops and what could stand there',
+    'Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read',
   tags: READ,
   params: {
     line: { type: 'string', required: true, pos: 0, desc: 'the line to read' },
+    definitions: DEFS_PARAM,
   },
-  run: (i: { line: string }) => {
-    const r = read(engineFor(), i.line);
+  run: (i: { line: string; definitions?: string }, ctx) => {
+    const r = read(engineOf(i, ctx), i.line);
     if (!r.ok)
       return {
         ok: false,
@@ -126,8 +207,17 @@ export const grammarRead = defineOp({
         stopsAt: i.line.slice(r.at, r.at + 24),
         message: r.message,
         couldBe: r.expected,
+        tryThis: r.tryThis,
       };
-    return { ok: true, shown: show(r.reading), needsBefore: r.needsBefore, reading: r.reading };
+    const s = scopes(r.reading);
+    return {
+      ok: true,
+      shown: show(r.reading),
+      needsBefore: r.needsBefore,
+      steps: s.steps.map((st) => ({ at: st.at, step: show(st.step as ReadingNode), ...under(st) })),
+      handsDown: s.down ? under(s.down) : undefined,
+      reading: r.reading,
+    };
   },
 });
 
@@ -139,9 +229,10 @@ export const grammarTemplates = defineOp({
   params: {
     makes: { type: 'string', desc: 'only the templates that make this (Claim, Filter, Action …)' },
     kind: { type: 'string', desc: 'only the templates the words of this kind fill' },
+    definitions: DEFS_PARAM,
   },
-  run: (i: { makes?: string; kind?: string }) => {
-    const ts = DEFINITIONS.templates.filter(
+  run: (i: { makes?: string; kind?: string; definitions?: string }, ctx) => {
+    const ts = engineOf(i, ctx).defs.templates.filter(
       (t) =>
         (!i.makes ||
           makesOf(t).some((m) => m.toLowerCase() === i.makes?.toLowerCase()) ||
@@ -163,4 +254,4 @@ export const grammarTemplates = defineOp({
   },
 });
 
-export const ops: OpDef[] = [grammarProve, grammarLookup, grammarRead, grammarTemplates];
+export const ops: OpDef[] = [grammarProve, grammarLookup, grammarRead, grammarTemplates, grammarKeep];

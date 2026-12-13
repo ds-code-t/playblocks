@@ -351,6 +351,15 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'enter "Dan"',
   },
   {
+    id: 'action.flag',
+    makes: 'Action',
+    boundTo: 'verb',
+    choices: { A: ACT },
+    pattern: 'Adverb? <base>~Phrase {A/s} <flag> | Adverb? <s>~Phrase {A/s} <flag>',
+    what: 'A verb, what it acts on, and a fixed phrase of its own that says how.',
+    example: 'run "Checkout" passing the current context',
+  },
+  {
     id: 'action.name',
     makes: 'Action',
     boundTo: 'verb',
@@ -1212,9 +1221,17 @@ export const WORDS: WordDef[] = [
   verb('log in', [maybePuts('-', 'to', 'Thing')], 'flow', {
     note: 'With no place named it logs in where the project says.',
   }),
-  verb('run', [maybePuts('Text', 'using', 'Thing')], 'flow', {
-    note: '`run "Checkout" using the "admin" Profile`.',
-  }),
+  verb(
+    'run',
+    [
+      maybePuts('Text', 'using', 'Thing'),
+      { template: 'action.flag', accepts: { A: 'Text' }, words: { flag: 'passing the current context' } },
+    ],
+    'flow',
+    {
+      note: '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48).',
+    },
+  ),
   ...['run test', 'run flow'].map((k) =>
     word('verb', k, {
       variantOf: 'run',
