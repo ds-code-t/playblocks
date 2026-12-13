@@ -139,7 +139,7 @@ export const REWORDED: Reworded[] = [
     form: 'User Alice',
     was: 'User Alice clicks the Row',
     now: 'User "Alice" clicks the Row',
-    why: 'A name is a written text, in quotes, like every other name: a bare capitalised word is a type, and two of them never stand side by side (call B8; question 1 of the report).',
+    why: 'A name is a written text, in quotes, like every other name: a bare capitalised word is a type, and two of them never stand side by side (call B27; question 1 of the report).',
   },
 ];
 
@@ -317,7 +317,7 @@ export const OLDER: Older[] = [
     text: 'end the test here',
     now: ['fail the test', 'fail the test with "x"'],
     out: ['end the test here', 'end the test here because "done"'],
-    call: 'Half in. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question for Dan).',
+    call: 'Half in. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question 6 of the report).',
   },
   {
     text: 'forget',
@@ -383,7 +383,7 @@ export const OLDER: Older[] = [
   {
     text: 'accept the next Dialog',
     now: ['accept the next Dialog'],
-    call: 'In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question for Dan).',
+    call: 'In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question 7 of the report).',
   },
   {
     text: 'has an error',

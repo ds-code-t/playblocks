@@ -1343,7 +1343,7 @@ The word inventory (`src/inventory/words.ts`) records every decided word by cate
 
 | Form | Was | Now | Why |
 |---|---|---|---|
-| `User Alice` | `User Alice clicks the Row` | `User "Alice" clicks the Row` | A name is a written text, in quotes, like every other name: a bare capitalised word is a type, and two of them never stand side by side (call B8; question 1 of the report). |
+| `User Alice` | `User Alice clicks the Row` | `User "Alice" clicks the Row` | A name is a written text, in quotes, like every other name: a bare capitalised word is a type, and two of them never stand side by side (call B27; question 1 of the report). |
 
 ### Forms the backbone leaves out
 
@@ -1405,7 +1405,7 @@ The forms the step reader of today still reads that the inventory has no entry f
 | clock steps | `set the Clock to "10:00"`<br>`pause the Clock at '10:00'`<br>`resume the Clock` | `let the clock run`<br>`move the clock forward 5 minutes` | In with the type Clock. `let the clock run` is a second spelling of `resume the Clock` and goes; `forward` has no entry. |
 | passkey steps |  | `add a passkey device to the browser`<br>`save the passkeys as "keys"`<br>`use the passkeys` | Out: `passkey` things have no type, and each step is a phrase of its own. They need a type and a decision. |
 | wait for the download | `wait for the Download` |  | In: `wait for` and the type Download. |
-| end the test here | `fail the test`<br>`fail the test with "x"` | `end the test here`<br>`end the test here because "done"` | Half in. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question for Dan). |
+| end the test here | `fail the test`<br>`fail the test with "x"` | `end the test here`<br>`end the test here because "done"` | Half in. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question 6 of the report). |
 | forget | `forget "token" and "orderId"` | `forget "token", "orderId"` | In; its list takes `and` like every list (19:01). |
 | track |  | `track it as a "case"`<br>`track "{{id}}" as an "order" that was created` | Out: `as` only names (02:38), and here it would say a kind. It needs another word or its own decision. |
 | attach a new file | `attach "notes.txt" to the "File" Field` | `attach a new file "notes.txt" with "x" to the "File" Field` | Out: three slots, and `with` as a link word is also a filter. Writing the file and attaching it are two steps. |
@@ -1417,7 +1417,7 @@ The forms the step reader of today still reads that the inventory has no entry f
 | horizontally first |  | `hover over the Row horizontally first` | Out: an adverb stands right before its verb (12:56), and these two have no entry. |
 | new / previous / next / other | `switch to the previous Tab`<br>`click the next Dialog`<br>`click the new Tab`<br>`click the other Tab` |  | In as position words, by their job (`last` is one). Not decided by Dan. |
 | Alice's Browser | `switch to the "Alice" Browser` | `switch to Alice’s Browser` | Out as written: the possessive is parked. A name in front of the type says the same. |
-| accept the next Dialog | `accept the next Dialog` |  | In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question for Dan). |
+| accept the next Dialog | `accept the next Dialog` |  | In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question 7 of the report). |
 | has an error | `ensure the Field has an "is required" error` | `ensure the Field has an error "is required"` | The value stands in front of the part (01:17). |
 | has the … attribute | `ensure the Field has a "Ada" value` | `ensure the Field has the value attribute "Ada"` | Out: a third way to write an attribute. A named value type says it. |
 | the title / the URL | `ensure the title is "Shop"`<br>`ensure the url contains "/cart"` | `verify the URL contains "/cart"` | In as value types (`title`, `url`), lowercase like every value type. |

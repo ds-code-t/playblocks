@@ -8,7 +8,7 @@ Written by chat `grammar-review-1213` on Dan's brief of 2026-12-13 13:24, and br
 
 **Every line that can be written has at most one reading.** This is checked by a program, not argued: `npx playblocks grammar.prove`.
 
-The check passes today for 18 kinds, 113 templates and 321 words (755 written forms). The parser built from them has 1,036 rules, 1,801 states and no conflict. The larger, exact tables (77,745 states) have none either. 246 example sentences read, and 35 sentences that must be refused are refused.
+The check passes today for 18 kinds, 115 templates and 321 words (755 written forms). The parser built from them has 1,020 rules, 1,756 states and no conflict. The larger, exact tables (76,311 states) have none either. 256 example sentences read, and 37 sentences that must be refused are refused.
 
 What the proof does not say:
 
@@ -164,8 +164,8 @@ The templates and words are turned into rules, and an LR parser is built from th
 
 Two sizes of table are built:
 
-- the merged tables (LALR(1), 1,801 states): the default, built in a fifth of a second;
-- the exact tables (canonical LR(1), 77,745 states): built in the tests, in three seconds. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
+- the merged tables (LALR(1), 1,756 states): the default, built in a fifth of a second;
+- the exact tables (canonical LR(1), 76,311 states): built in the tests, in three seconds. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
 
 A conflict is reported in words: `after "return", the next word "3" can be read two ways: it goes on with det.number, or action.do ends before it`.
 
@@ -178,11 +178,13 @@ After a noun comes a flat row of links (filters and `that`-clauses). The parse d
 | The link | Describes |
 |---|---|
 | a filter with nothing in front | the nearest noun before it |
-| `and` + a filter | the first noun of the phrase |
+| `and` or `or` + a filter | the first noun of the phrase |
 | `that` + a claim | the nearest noun before it |
-| `and that` + a claim | the same noun as the `that` before it |
+| `and that` or `or that` + a claim | the same noun as the `that` before it |
 
 A function of one parse gives one result.
+
+All that describes one noun is one list, so it has one joiner, and the noun keeps the one that was written (`join=or`). Two descriptions with no word between them both hold; `or` after them would mix two joiners and is refused, in the same step of the reading.
 
 A phrase is one item of a slot: one object of an action, one subject of a check, one object of a claim. An opener is a phrase whose first noun is `anything`, unwritten.
 
@@ -214,6 +216,10 @@ Words that only hold a sentence together (`is`, `than`, `the` before `only`) are
 | a colon at the end of the line | hands what is in force down to the lines under it |
 
 A condition lasts to the end of its sentence, whichever mark follows it (`then`, a comma, a colon: batch 31). An `else` at the start of a line answers the `if` of the line before, which the line cannot see; the result says so.
+
+An opener or a condition may stand after a step, for the rest of the sentence (batch 31: no word is a starter only): in `click the Row, in the Table, click the Cell` only the Cell is looked for in the Table. Openers are listed in the order they were opened, each with the openers it was itself opened under: in `in the Table, verify the "Total" Text exists, in the Row:` the lines under it get the Row, found in the Table.
+
+A mode word with a colon right after it (`verify:`, `try as "login":`) holds like a colon opener: for the rest of its line and the lines under it. A mode word in front of one step is that step's own.
 
 ### 5.7 A refused line and the nearest line that reads
 
@@ -247,7 +253,7 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 2. **A comma always ends a piece.** It never joins by itself. `"Red", "Blue"` is `"Red" and "Blue"`.
 3. **Every two items of a list have a joiner between them.** Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count.
 4. **One joiner per list; a group mixes them.** `checked and enabled or selected` is refused; `checked and (enabled or selected)` reads. `not` over a list takes the group: `is not (checked and enabled)`. Items, states and claims have groups.
-5. **A filter describes the nearest noun; `and` goes back to the first; `and that` stays with `that`.** (section 5.3)
+5. **A filter describes the nearest noun; `and` or `or` goes back to the first; `and that` stays with `that`.** One joiner for all that describes one noun. (section 5.3)
 6. **An ordering after a noun takes `that is`.** `at least` and `at most` also count things in front of a noun (`at least 3 Rows`). As bare filters, `… and at least 3 …` could go on with a filter or with a thing. All four ordering words follow the same rule: `a number that is greater than 5`.
 7. **Inside `that`, one claim with one object.** A second claim repeats `that`: `that is checked and that is enabled`. A list there would be taken for the list around it: in `click the Row that contains "A" and the Cell`, the Cell is clicked.
 8. **After `is`, a noun needs `the`, `a` or `an`.** `is at least 3 Rows` could otherwise be "is at least" + a value or "is" + a counted noun.
@@ -257,22 +263,24 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 12. **Verbs are a list only when they fill their template alike, and only when something follows them.** `hover over and click the Button` is a list. `press and click …` is not (a key, a thing). `go back and reload the page` is two steps: there is nothing to share.
 13. **A number right before `of` counts.** `the Row containing 3 of the Cells`.
 14. **A margin stands right after the value it belongs to**: `equals 5 within 1`.
-15. **`return` takes a value.** `return 3 times` would read two ways if it could stand alone.
+15. **`return` always names what it returns**, a value or a thing. `return 3 times` would read two ways if it could stand alone.
 16. **A verb whose fixed word is also a filter word takes written values in its first slot**: `select "Large" from the "Size" Dropdown`.
 17. **An action says which things; a check says how many.** `click 3 Buttons`, `click every Row`; `ensure exactly 3 Rows are visible`. `click at least 3 Buttons` and `ensure 3 Rows are visible` are refused (section 3.5).
-18. **A name for what a step found ends the action, before a count:** `click the Row as "r"`, `click the Row as "r" 3 times`.
+18. **A name for what a step found ends the action, before a count:** `click the Row as "r"`, `click the Row as "r" 3 times`. `save` is a verb like any other and takes the same name: `save the "Total" Text as "t"`; with none, it is named after what it found.
 19. **`then` stands between two steps, with or without a comma before it.** `and then` is refused: a joiner and a mark for one job.
 20. **A claim that takes no object may end with one filter, which narrows the claim:** `was displayed in the last 5 seconds`, `exists in the Table`. After a claim with an object, a filter describes that object, as everywhere.
 21. **A time window is a noun:** `the last 5 seconds`, after `in`.
 22. **A verb's own phrase is written whole and belongs to that verb:** `run "Checkout" passing the current context`.
+23. **An opener or a condition may stand wherever a step may**, and holds for the rest of the sentence: `click the Row, if the Cell is visible then click it`.
+24. **A mode word with a colon holds for the lines under it:** `try as "login":`.
 
 ## 8. The smallest set of templates
 
-21 templates are pairings that words fill. They are the grammar a project extends:
+20 templates are pairings that words fill. They are the grammar a project extends:
 
 | Family | Templates | Filled by | Covers |
 |---|---|---|---|
-| actions | `action.do`, `action.put`, `action.put.optional`, `action.flag`, `action.name` | 52 verbs | `click T`, `go back`, `set T to V`, `enter V` / `enter V into T`, `run "x" passing the current context`, `save O as "n"` |
+| actions | `action.do`, `action.put`, `action.put.optional`, `action.flag` | 52 verbs | `click T`, `go back`, `save O`, `set T to V`, `enter V` / `enter V into T`, `run "x" passing the current context` |
 | actors | `actor.self`, `actor.named` | `I`, `User` | `I click`, `User "Alice" clicks` |
 | conditions | `cond.branch`, `cond.loop` | `if`, `until` | tried once (takes `else`), tried again |
 | `relation` | claim, filter | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
@@ -281,7 +289,7 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 | `alone` | claim, claim with one filter after it, filter | `exists` | no object |
 | `order` | claim, count, count of a set | 5 ordering words | `is greater than 5`, `more than 3 Rows`, `at least 2 of the Rows` |
 
-The other 92 are structure that no word fills: the line, its marks and its steps; openers; checks, claims, groups and the linking words; runs; slots; nouns; values. Each is listed with its pattern on the generated page.
+The other 95 are structure that no word fills: the line, its marks and its steps; openers; checks, claims, groups and the linking words; runs; slots; nouns; values. Each is listed with its pattern on the generated page.
 
 Checked against the plan's principles:
 
@@ -289,7 +297,7 @@ Checked against the plan's principles:
 |---|---|
 | 1. Template first | A word carries no grammar of its own: only a kind, forms, and which templates it fills. |
 | 2. Templates belong to pairings of kinds | No pattern names a vocabulary word. Fixed words in patterns are structure only (`then`, `that`, `not`, `as`, `of`, `times` …). |
-| 3. One template, many words | 52 verbs share 5 templates; 12 relations share 2 families; 144 types, 34 states and 34 value types fill no template of their own. |
+| 3. One template, many words | 52 verbs share 4 templates, and none belongs to one verb; 12 relations share 2 families; 144 types, 34 states and 34 value types fill no template of their own. |
 | 4. A variant may only be stricter | Checked on the definitions (section 3.6) and again by the proof. |
 | 5. No ambiguity, marks included | Commas, colons, periods, `then`, `that`, `than`, `to`, `of` are symbols of the same grammar and go through the same proof. |
 
