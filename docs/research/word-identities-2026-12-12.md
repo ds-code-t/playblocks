@@ -121,3 +121,40 @@ And four keys hold duplicates dropped at 15:34, still in the table until the bui
 ## What the registry needs from this
 
 Each entry lists its forms by the position each one fits: before a type, before a group, after `is`, as a filter, as a claim, as an opener, after `if`, negated, by tense, by number. A form is then never a word of its own, and a word that sits in a position already filled shows up as a duplicate.
+
+## Triage of everything left, against the lock of 21:30 (asked by Dan, typed, 23:00; written 23:07)
+
+Dan: "Review these remaining issues with what we locked down for the previous ones in mind. Any of them got closed by themselves, or just need a quick confirmation to close?" Claude's reading; nothing here is held until Dan says so, one item at a time.
+
+**Closed by what is already locked (nothing to decide):**
+
+- Candidate 7, `without`: stays dropped (15:34, locked). By the 16:22 test it is a second word in the position of `not with`; by the opposites rule (14:27) a word that is only another word with `not` adds nothing.
+- Candidate 13, an outcome verb and its state: two entries joined by "ends in"; nothing to decide. The reverse table: split by the registry (one key per word); `context` and `assert` were settled by candidates 2 and 3.
+- `that is <state>` with no pick (audit, judgment call 7): the state's forms are one entry by position (12:30 registry); typed after a plain noun it reads, and the blocks print `the checked Row` (agreement is cosmetic, 15:38; a form typed in another position reads the same, 20:08).
+- Type names, one spelling (audit decision 4): locked at 01:45 (G191); the core does not enforce it yet. A build item.
+- The noun after `some` (audit decision 11): agreement is cosmetic and the blocks fix it (15:38).
+- Audit decisions 1 (one reader), 6 (older drops), 7 (`as written`, now `precisely`, 13:00), 12 (batches 30 to 37, built in the phases), 13 (opposites, 14:27): settled by the lock.
+- A saved list read as one value gives its last entry (audit decision 9): the locked saving rule says a plain read of a name gives the latest. The odd one out is `the /…/ match in`, which takes the first of several matches where `the Button` with several is an error (`E_AMBIGUOUS`); it should follow `the`.
+- Pattern slashes against the code: a phase 1 check, not a decision. Chaining comparison words on one value: left out at 17:13.
+
+**Need only a quick yes (Claude's proposal in each):**
+
+1. Does the lock also take in the night's holds (02:03 to 03:25)? Several closures here rest on them (02:46 patterns, 03:13 `first`, 03:15 drops).
+2. `exactly` (parked point b, and `exactly` beside `equals`): by the 17:13 rule `exactly 3 Rows` is the count form of `equals` (as `more than 3 Rows` is of `is greater than 3`), and a bare `3 Rows` its empty form (20:15); the blocks always print `exactly` (Dan, 15:10). Changes Claude's earlier view that they are two words.
+3. `anything` is the form `Element` takes in front of an opener, not a new word (the 16:22 test: same meaning, another position).
+4. Candidates 8 and 9: unit abbreviations (`2 sec`, `min`, `ms`) and ordinal words (`second` to `tenth`) are written forms of the value, like a date's (13:29; units are value types, 14:22): read, and printed one way: the full unit word (`500 milliseconds` too, not `500 ms`), the number for a position (`2nd`), and `first` and `last` at the ends (03:13).
+5. Candidate 10: `there is no "Error" Text` goes. Nothing chooses it over `no "Error" Text exists` (same claim, free word order), so by the 16:22 test it is a duplicate; `exists` stays and `there is a …` is not added.
+6. The adverb that forces a comparison as text (Left open): none is needed. A type word converts (14:22) and two texts compare as text, so `equals {{n}} text` compares as text and `equals "02" number` as numbers; `numerically` (13:08) goes too.
+7. `overwrite the Textbox with "x"` (Left open): on a field it is a duplicate of `enter`, which already replaces what is there, so it goes. Only `overwrite "total" with "5"` on a saved name stays (it replaces the name's whole history), and needs a word other than `with` (the 02:30 precedent, `using`).
+8. The page query `where the query is "css=…"` (audit decision 2, night call 1) goes, as locked at 01:45; a raw query lives in a type's or a named selector's definition.
+9. `red`, `green`, `blue` (audit decision 5) go until the colour work; a registry entry carries its definition (12:30), and colour is its own type, so they come back as colour values, not states.
+10. `get … matching` (audit decision 8) folds into `the /…/ match in`, the one way to read what a pattern finds (02:46).
+11. A comma or a colon after `for`, `if` and `as` works as after `in` (follows from 12:30 and 20:57; never said).
+
+**Still need a real talk:**
+
+- Repeating and waiting, taken together: `wait` (5, paused by Dan), `times` (6), `until` and `while` (12). By the opposites rule `while` would go as `without` did; whether `repeat` stays as a word in front of `3 times` and `until`.
+- `a`, `some` and `any` (candidate 11, widened): by the 16:22 test they are one word, at least one; the code already reads `any` in a check as `some`, with a hint. Which form the blocks print where. Changes the 16:22 table, which lists them as separate keys.
+- `every` inside a relation (parked point a; audit decision 10).
+- `or` between verbs (Dan's deeper look, 20:00).
+- The ZIP code list (audit decision 3): a licence choice, not grammar.
