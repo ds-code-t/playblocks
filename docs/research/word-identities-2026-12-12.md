@@ -28,6 +28,8 @@ One identity each (more, fewer, at least, at most, exactly), with a form before 
 
 ### 2. Relations as openers
 
+**Held by Dan, 20:12** (`docs/design.md`): an opener is a relation word standing in front, a filter on everything after the colon; every relation can open a scope.
+
 `in the Table, click the Cell`, `below the "Orders" Heading, click the 1st Link`, `near …`, `above …` are the relation words (`the Cell in the Table`, `the Link below the Heading`) standing in the opener's position. `in` as a context and as a relation was closed as one meaning at 02:16. In the code the opener is a separate key, `context`, holding five words (`in`, `not in`, `below`, `above`, `near`).
 
 One identity per relation, with the opener as one more position; then every relation can open a scope, not five of them.
