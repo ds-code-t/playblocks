@@ -322,3 +322,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`data` value type with JSON, YAML, XML variants** (**Dan**, 2026-12-13 02:03): the original form kept; conversion drops extras in the copy only; file editors edit the file. Not built. (Recorded 02:04 by `hold-1212b`.)
 - **A save with no `as` is named after what it found; `get` is a similar word to `save`** (**Dan**, 2026-12-13 02:05). Asked: the name for a raw pattern or literal. Not built. (Recorded 02:05 by `hold-1212b`.)
 - **The default name falls back to the type's own name** (**Dan**, 2026-12-13 02:06): `match`, `text`; no general key. (Recorded 02:06 by `hold-1212b`.)
+- **`get` fetches without saving** (**Dan**, 2026-12-13 02:08): gives `it` / `them`, no saved name; changes 02:05 (`get` no longer a similar word to `save`). Not built. (Recorded 02:08 by `hold-1212b`.)
