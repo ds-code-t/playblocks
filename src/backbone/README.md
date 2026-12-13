@@ -1,0 +1,37 @@
+# backbone
+
+The grammar backbone (asked by Dan, 2026-12-13; brief: `docs/research/grammar-ground-up-plan.md`): a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
+
+**Standalone.** Nothing in the running project reads it, and it reads nothing of the running project (`src/steps/grammar.ts` is untouched). It is built so that the core redesign can be put on top of it.
+
+How it works and why it is a proof: `docs/research/grammar-backbone-math.md`. Every kind, template, word and example reading: `docs/research/grammar-backbone.md` (generated).
+
+## Commands
+
+```
+npx playblocks grammar.prove            # the proof; answers from the kept proof when no definition changed
+npx playblocks grammar.prove --force    # build and check now
+npx playblocks grammar.lookup contains  # what a word, form, alias, fixed word, template, family, kind or slot is
+npx playblocks grammar.read 'click the "Save" Button'   # a line's one reading, or where it stops
+npx playblocks grammar.templates --makes Filter         # the templates, all or some
+npm run backbone                        # after changing a definition: prove, keep the hash, rewrite the page
+```
+
+## Files
+
+| File | What it is |
+|---|---|
+| `language.ts` | The template language: what a kind, a template and a word are, the pattern syntax, the forms made from a key. The one locked layer, with `lr.ts`. |
+| `lr.ts` | The parser generator: LALR(1) tables (default) or canonical LR(1), every conflict reported with the words that lead to it. No dependencies. |
+| `compile.ts` | Definitions into one grammar over written words; the checks on the definitions themselves (complete, narrowed, one spelling one word). |
+| `engine.ts` | `build` (tables, joiner classes, names, conflicts in words) and `read` (words, parse, attach). |
+| `definitions.ts` | PlayBlocks' own kinds, templates and words, written as a project would write them. |
+| `examples.ts` | The example sentences, and the sentences that must be refused. |
+| `prove.ts` | The proof run, its hash, and the kept proof (`proof.json`). |
+| `lookup.ts` | The lookup. |
+| `report.ts` | The generated page. |
+| `ops.ts` | The four commands. |
+
+## Changing a definition
+
+Edit `definitions.ts` (a word is one line; a template is one entry), then `npm run backbone`. If the proof fails it says which words or templates collide and the kept proof is left alone. If it passes, commit `proof.json` and the page with the change. A test fails when the kept hash is not the hash of the definitions.

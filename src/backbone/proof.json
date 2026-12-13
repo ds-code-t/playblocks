@@ -1,0 +1,16 @@
+{
+  "hash": "eceb0ebc18cad57ffafe48bf0c6a876e19224a9cd7a969bec6b0646749a759f2",
+  "engine": "backbone-1",
+  "mode": "lalr",
+  "counts": {
+    "kinds": 18,
+    "templates": 99,
+    "words": 184,
+    "forms": 311,
+    "productions": 574,
+    "terminals": 171,
+    "states": 946
+  },
+  "examples": 190,
+  "refused": 27
+}

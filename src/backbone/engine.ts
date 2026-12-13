@@ -1,0 +1,463 @@
+// The engine: definitions in, a proved grammar out, and a reader that gives a line its one reading.
+//
+//   build(definitions)  compiles them, builds the LR tables, and lists every problem:
+//                       a definition that is not complete, a variant wider than its parent,
+//                       a word that could begin two joiner classes, a conflict in the tables.
+//                       No problems means: every line has at most one reading.
+//   read(engine, text)  the reading of one line, or where it stops and what could stand there.
+//
+// A reading is made in three steps, each with exactly one result:
+//   1. words     the text is cut into words; a joiner is read with the class of the word after it
+//   2. parse     the LR tables give the one parse (the proof is that they have no conflict)
+//   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
+//                a template that needs a partner (`else`) takes the nearest free one before it
+import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
+import type { Definitions, TemplateDef } from './language.ts';
+import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
+
+/** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
+export const ENGINE_VERSION = 'backbone-1';
+
+export interface Engine {
+  defs: Definitions;
+  compiled: Compiled;
+  tables: Tables;
+  templates: Map<string, TemplateDef>;
+  /** Terminal -> the joiner class it begins. */
+  joinClass: Map<string, string>;
+  problems: Problem[];
+  hash: string;
+}
+
+const isCapitalTerm = (t: string): boolean => t === 'TYPE' || /^'[A-Z]/.test(t);
+
+export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): Engine {
+  const compiled = compile(defs);
+  const problems = [...compiled.problems];
+  const tables = buildTables(compiled.start, compiled.productions, { mode: opts.mode ?? 'lalr' });
+  const templates = new Map(defs.templates.map((t) => [t.id, t]));
+
+  // ---- joiner classes: like joins like, and the word after the joiner says which
+  const joinClass = new Map<string, string>();
+  const skipTerms = new Set([...compiled.lexicon.values()].filter((e) => e.skip).map((e) => e.term));
+  for (const [cls, anchors] of Object.entries(defs.joinClasses)) {
+    const own = new Set<string>();
+    for (const a of anchors) {
+      const first = tables.first.get(a);
+      if (first) for (const t of first) own.add(t);
+      else own.add(compiled.lexicon.get(a)?.term ?? a);
+    }
+    for (const t of own) {
+      if (skipTerms.has(t) || /~/.test(t)) continue;
+      const have = joinClass.get(t);
+      if (have && have !== cls)
+        problems.push({
+          kind: 'join',
+          message: `after "and" or "or", the word "${compiled.sample(t)}" could begin ${have} or ${cls}: a joiner must know what it joins from the word after it`,
+          subjects: [compiled.sample(t), have, cls],
+        });
+      else joinClass.set(t, cls);
+    }
+  }
+
+  // ---- names: two capitalised names never stand side by side, so a run of capitals is one name
+  const namePairs = new Set<string>();
+  tables.action.forEach((row) => {
+    for (const [term, act] of row) {
+      if (act.type !== 'shift' || !isCapitalTerm(term)) continue;
+      for (const next of tables.action[act.to].keys())
+        if (isCapitalTerm(next)) namePairs.add(`${compiled.sample(term)} ${compiled.sample(next)}`);
+    }
+  });
+  for (const pair of namePairs)
+    problems.push({
+      kind: 'names',
+      message: `two names can stand side by side ("${pair}"), so a run of capitalised words could be one name or two`,
+      subjects: pair.split(' '),
+    });
+
+  // ---- conflicts, in words
+  const seen = new Set<string>();
+  for (const c of tables.conflicts) {
+    const a = compiled.owner(c.productions[0]);
+    const b = compiled.owner(c.productions[1]);
+    const key = `${c.on}|${[a, b].sort().join('|')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const before = c.path.map((s) => compiled.sample(s)).join(' ');
+    const next = compiled.sample(c.on);
+    problems.push({
+      kind: 'conflict',
+      message:
+        c.kind === 'shift-reduce'
+          ? `after "${before}", the next word "${next}" can be read two ways: it goes on with ${a}, or ${b} ends before it`
+          : `after "${before}", with "${next}" next, what was read is both ${a} and ${b}`,
+      subjects: [...new Set([a, b])],
+    });
+  }
+  return {
+    defs,
+    compiled,
+    tables,
+    templates,
+    joinClass,
+    problems,
+    hash: hashDefinitions(defs, ENGINE_VERSION),
+  };
+}
+
+// ---------- step 1: written text to words ----------
+
+export type LexResult = { ok: true; tokens: Token[] } | { ok: false; at: number; message: string };
+
+const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
+
+export function lex(engine: Engine, text: string): LexResult {
+  const { lexicon, capitals } = engine.compiled;
+  const tokens: Token[] = [];
+  const skips: boolean[] = [];
+  const push = (
+    term: string,
+    at: number,
+    end: number,
+    info?: Record<string, unknown>,
+    skip = false,
+  ): void => {
+    tokens.push({ term, text: text.slice(at, end), at, info });
+    skips.push(skip);
+  };
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    const rest = text.slice(i);
+    if (ch === '"') {
+      const end = text.indexOf('"', i + 1);
+      if (end < 0) return { ok: false, at: i, message: 'a double quote is never closed' };
+      push('TEXT', i, end + 1);
+      i = end + 1;
+    } else if (ch === "'") {
+      // A run of single quotes is a fence: it closes at a run of the same length.
+      const open = (/^'+/.exec(rest) as RegExpExecArray)[0].length;
+      let j = i + open;
+      let end = -1;
+      while (j < text.length) {
+        if (text[j] === "'") {
+          const run = (/^'+/.exec(text.slice(j)) as RegExpExecArray)[0].length;
+          if (run === open) {
+            end = j + run;
+            break;
+          }
+          j += run;
+        } else j++;
+      }
+      if (end < 0) return { ok: false, at: i, message: 'a single quote is never closed' };
+      push('VALUE', i, end);
+      i = end;
+    } else if (rest.startsWith('{{')) {
+      const end = text.indexOf('}}', i);
+      if (end < 0) return { ok: false, at: i, message: 'a reference is never closed' };
+      push('REF', i, end + 2);
+      i = end + 2;
+    } else if (ch === '/') {
+      const m = /^\/(?:[^/\\]|\\.)+\/[a-z]*/.exec(rest);
+      if (!m) return { ok: false, at: i, message: 'a pattern is never closed' };
+      push('PATTERN', i, i + m[0].length);
+      i += m[0].length;
+    } else if (rest.startsWith('->')) {
+      push("'->'", i, i + 2);
+      i += 2;
+    } else if ('(),;:'.includes(ch)) {
+      push(`'${ch}'`, i, i + 1);
+      i++;
+    } else if (ch === '.') {
+      // Right after a word with no space, a dot reads a member; anywhere else it ends a sentence.
+      const m = /^\.[A-Za-z0-9][\w-]*/.exec(rest);
+      if (m && i > 0 && !/\s/.test(text[i - 1])) {
+        push('MEMBER', i, i + m[0].length);
+        i += m[0].length;
+      } else {
+        push("'.'", i, i + 1);
+        i++;
+      }
+    } else if (ch === '#') {
+      const m = PICK.exec(rest);
+      if (!m) return { ok: false, at: i, message: 'a # must be followed by a number' };
+      push('PICK', i, i + m[0].length);
+      i += m[0].length;
+    } else if (/\d/.test(ch)) {
+      const ord = /^\d+(st|nd|rd|th)\b/.exec(rest);
+      const num = /^\d+\b/.exec(rest);
+      // A number right before `of` counts out of a set: the two are read as one word.
+      const of = /^\d+ of\b/.exec(rest);
+      if (of) {
+        push('COUNTOF', i, i + of[0].length);
+        i += of[0].length;
+      } else if (ord) {
+        push('ORDINAL', i, i + ord[0].length);
+        i += ord[0].length;
+      } else if (num) {
+        push('NUMBER', i, i + num[0].length);
+        i += num[0].length;
+      } else
+        return {
+          ok: false,
+          at: i,
+          message: 'a number with letters or a decimal point goes in single quotes',
+        };
+    } else if (/[A-Z]/.test(ch)) {
+      // A run of capitalised words is one name: the longest known name that starts here.
+      const run = (/^[A-Z][\w-]*( [A-Z][\w-]*)*/.exec(rest) as RegExpExecArray)[0];
+      const words = run.split(' ');
+      let found: string | undefined;
+      for (let n = words.length; n > 0 && !found; n--) {
+        const name = words.slice(0, n).join(' ');
+        if (capitals.has(name)) found = name;
+      }
+      if (!found) return { ok: false, at: i, message: `"${words[0]}" is not a known name` };
+      const e = capitals.get(found) as { term: string; info?: Record<string, unknown> };
+      push(e.term, i, i + found.length, e.info);
+      i += found.length;
+    } else {
+      const m = /^[a-z][\w-]*/.exec(rest);
+      if (!m) return { ok: false, at: i, message: `"${ch}" cannot stand here` };
+      const e = lexicon.get(m[0]);
+      if (!e) return { ok: false, at: i, message: `"${m[0]}" is not a known word` };
+      push(e.joiner ? `${m[0]}~` : e.term, i, i + m[0].length, e.info, e.skip);
+      i += m[0].length;
+    }
+  }
+  // A joiner is read with the class of what follows it; a comma right before it belongs to it.
+  const out: Token[] = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k];
+    if (!tok.term.endsWith('~')) {
+      out.push(tok);
+      continue;
+    }
+    let n = k + 1;
+    while (n < tokens.length && skips[n]) n++;
+    const next = tokens[n];
+    const cls = next && engine.joinClass.get(next.term);
+    if (!cls)
+      return {
+        ok: false,
+        at: tok.at,
+        message: next
+          ? `"${tok.text}" cannot join what "${next.text}" begins`
+          : `nothing follows "${tok.text}"`,
+      };
+    const comma = out.length > 0 && out[out.length - 1].term === "','";
+    if (comma) {
+      const c = out.pop() as Token;
+      out.push({ term: `,${tok.term}${cls}`, text: text.slice(c.at, tok.at + tok.text.length), at: c.at });
+    } else out.push({ ...tok, term: `${tok.term}${cls}` });
+  }
+  return { ok: true, tokens: out };
+}
+
+// ---------- steps 2 and 3: the reading ----------
+
+export interface ReadingNode {
+  is: string;
+  at: number;
+  [part: string]: Reading | Reading[] | string | number;
+}
+export type Reading = string | ReadingNode;
+
+class ReadError extends Error {
+  at: number;
+  constructor(at: number, message: string) {
+    super(message);
+    this.at = at;
+  }
+}
+
+const startOf = (n: Node | Token): number =>
+  'term' in n ? n.at : n.children.length ? startOf(n.children[0]) : 0;
+const baseId = (is: string): string => is.split('/')[0];
+
+function toReading(engine: Engine, n: Node | Token): Reading | null {
+  if ('term' in n) {
+    if (/~/.test(n.term)) return n.text.replace(/^,\s*/, '');
+    if (n.term.startsWith("'") && !n.info) return null;
+    if (n.info?.key) return String(n.info.key);
+    return n.term === 'COUNTOF' ? n.text.replace(/ of$/, '') : n.text;
+  }
+  const meta = engine.compiled.meta.get(n.id);
+  if (!meta) return null;
+  if (meta.shape === 'word') return (meta.word as { key: string }).key;
+  const parts: { label: string; reading: Reading }[] = [];
+  n.children.forEach((c, i) => {
+    const label = meta.labels[i];
+    if (!label) return;
+    const r = toReading(engine, c);
+    if (r !== null) parts.push({ label, reading: r });
+  });
+  if (meta.shape === 'class' || meta.shape === 'pass') return parts[0]?.reading ?? null;
+  const is = meta.tag ? `${meta.template}/${meta.tag}` : (meta.template as string);
+  const at = startOf(n);
+  if (meta.shape === 'list') {
+    const items: Reading[] = [];
+    let join = '';
+    for (const p of parts) {
+      if (p.label === 'join') join = p.reading as string;
+      else if (typeof p.reading === 'object' && p.reading.is === is && Array.isArray(p.reading.items))
+        items.push(...(p.reading.items as Reading[]));
+      else items.push(p.reading);
+    }
+    return { is, at, join, items };
+  }
+  if (meta.shape === 'seq') {
+    const items: Reading[] = [];
+    for (const p of parts) {
+      if (typeof p.reading === 'object' && p.reading.is === is && Array.isArray(p.reading.items))
+        items.push(...(p.reading.items as Reading[]));
+      else items.push(p.reading);
+    }
+    return items.length === 1 ? items[0] : { is, at, items };
+  }
+  const out: ReadingNode = { is, at, ...(meta.fixed ?? {}) };
+  for (const p of parts) {
+    if (typeof p.reading === 'object' && engine.templates.get(baseId(p.reading.is))?.inline) {
+      const { is: _is, at: _at, ...own } = p.reading;
+      Object.assign(out, own);
+      continue;
+    }
+    const have = out[p.label];
+    if (have === undefined) out[p.label] = p.reading;
+    else out[p.label] = Array.isArray(have) ? [...have, p.reading] : [have as Reading, p.reading];
+  }
+  const t = engine.templates.get(meta.template as string);
+  return t?.run ? attach(engine, out) : out;
+}
+
+/** The first noun in a reading, in the order written, without looking inside another noun. */
+function findNoun(
+  engine: Engine,
+  r: Reading | Reading[] | string | number | undefined,
+): ReadingNode | undefined {
+  if (r === undefined || typeof r === 'string' || typeof r === 'number') return undefined;
+  if (Array.isArray(r)) {
+    for (const x of r) {
+      const found = findNoun(engine, x);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (engine.templates.get(baseId(r.is))?.opens) return r;
+  for (const [k, v] of Object.entries(r)) {
+    if (k === 'is' || k === 'at' || k === 'filters') continue;
+    const found = findNoun(engine, v as Reading);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** A run: each link after the head joins the noun its template names. The result is the head. */
+function attach(engine: Engine, run: ReadingNode): Reading {
+  const head = run.head as Reading;
+  const links = run.links as Reading;
+  const list: Reading[] =
+    typeof links === 'object' && Array.isArray(links.items) && !engine.templates.get(baseId(links.is))?.attach
+      ? (links.items as Reading[])
+      : [links];
+  const nouns: ReadingNode[] = [];
+  const first = findNoun(engine, head);
+  if (first) nouns.push(first);
+  const lastOf = new Map<string, ReadingNode>();
+  for (const link of list) {
+    if (typeof link !== 'object') continue;
+    const t = engine.templates.get(baseId(link.is));
+    let target: ReadingNode | undefined;
+    if (t?.attach === 'first') target = nouns[0];
+    else if (t?.attach === 'like') {
+      for (const id of t.like ?? []) target ??= lastOf.get(id);
+      if (!target)
+        throw new ReadError(
+          link.at,
+          t.miss ?? `this needs ${(t.like ?? []).join(' or ')} before it, to say what it describes`,
+        );
+    } else target = nouns[nouns.length - 1];
+    if (!target) throw new ReadError(link.at, 'there is no thing before this for it to describe');
+    lastOf.set(baseId(link.is), target);
+    const what = link.what as Reading;
+    target.filters = [...((target.filters as Reading[]) ?? []), what];
+    const opened = findNoun(engine, what);
+    if (opened) nouns.push(opened);
+  }
+  return head;
+}
+
+/** A reading on one line: `template(part=… part=…)`. The same tree, written to be compared. */
+export function show(r: Reading | Reading[] | string | number): string {
+  if (typeof r === 'string' || typeof r === 'number') return String(r);
+  if (Array.isArray(r)) return `[${r.map(show).join(' ')}]`;
+  const parts = Object.entries(r)
+    .filter(([k]) => k !== 'is' && k !== 'at')
+    .map(([k, v]) => `${k}=${show(v as Reading)}`);
+  return parts.length ? `${r.is}(${parts.join(' ')})` : r.is;
+}
+
+export type ReadResult =
+  | { ok: true; reading: Reading; needsBefore?: string[] }
+  | { ok: false; at: number; message: string; expected?: string[] };
+
+/** Every template node of a reading, in the order written. */
+function walk(r: Reading | Reading[] | string | number, visit: (n: ReadingNode) => void): void {
+  if (Array.isArray(r)) for (const x of r) walk(x, visit);
+  else if (typeof r === 'object') {
+    visit(r);
+    for (const [k, v] of Object.entries(r)) if (k !== 'is' && k !== 'at') walk(v as Reading, visit);
+  }
+}
+
+export function read(engine: Engine, text: string): ReadResult {
+  const lexed = lex(engine, text);
+  if (!lexed.ok) return lexed;
+  const parsed = parse(engine.tables, lexed.tokens);
+  if (!parsed.ok) {
+    const expected = [...new Set(parsed.expected.map((t) => engine.compiled.sample(t)))].sort();
+    return {
+      ok: false,
+      at: parsed.at < 0 ? text.length : parsed.at,
+      message: parsed.got ? `"${parsed.got.text}" cannot stand here` : 'the line stops too early',
+      expected,
+    };
+  }
+  let reading: Reading;
+  try {
+    reading = toReading(engine, parsed.tree) as Reading;
+  } catch (e) {
+    if (e instanceof ReadError) return { ok: false, at: e.at, message: e.message };
+    throw e;
+  }
+  // Partners: a template that needs one (`else` needs an `if`) takes the nearest earlier one that
+  // is still free; at the very start of a line it may be on the line before.
+  const free: ReadingNode[] = [];
+  let needsBefore: string[] | undefined;
+  let orphan: ReadingNode | undefined;
+  walk(reading, (n) => {
+    const needs = engine.templates.get(baseId(n.is))?.partner;
+    if (needs) {
+      let i = free.length - 1;
+      while (i >= 0 && !needs.includes(baseId(free[i].is))) i--;
+      if (i >= 0) free.splice(i, 1);
+      else if (n.at === 0) needsBefore = needs;
+      else orphan ??= n;
+    }
+    free.push(n);
+  });
+  if (orphan) {
+    const t = engine.templates.get(baseId(orphan.is)) as TemplateDef;
+    return {
+      ok: false,
+      at: orphan.at,
+      message: t.miss ?? `this needs ${(t.partner ?? []).join(' or ')} before it on the line`,
+    };
+  }
+  return needsBefore ? { ok: true, reading, needsBefore } : { ok: true, reading };
+}

@@ -1,0 +1,274 @@
+// The template language: the one locked layer of the grammar backbone, with the proof (lr.ts).
+// Everything below it is a definition: kinds, templates and words, PlayBlocks' own included
+// (docs/research/grammar-ground-up-plan.md, principles 1 to 5).
+//
+//   kind      a category of words: the forms each of its words has, and what each must be able to make
+//   template  what may stand next to what, in what order: a pairing of kinds, never of words
+//   word      a key, its kind, its forms and aliases, and which templates it fills
+//
+// A template's pattern is one or more forms separated by ` | `. A form is a line of parts:
+//
+//   Thing            a slot: another template's result, a kind's words (`State`, `Be.past`),
+//                    or a built-in lexeme
+//   Thing:target     the same, named `target` in the reading
+//   'then'           a fixed word (or several: 'from last'); it carries nothing into the reading
+//   <ing>            a form of the member word (by role), or a fixed word the member word binds
+//   {Obj}            a slot the member word narrows to one of the template's choices ('-': nothing);
+//                    the word picks what it takes (Thing), the template the shape: {Obj/1} is one,
+//                    bare (Thing1), {Obj} one with what describes it (Thing), {Obj/s} a list (Things)
+//   Thing:skip       a part left out of the reading
+//   and~Item         a joiner, read together with the class of what follows it; `&~Item` is any
+//                    joiner; `,&~Item` is the joiner with a comma before it; `,?&~Item` is either
+//   X?               optional
+//   [past] …         a name for this form, shown in the reading
+//
+// Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, NUMBER 3,
+// COUNTOF `3 of`, ORDINAL 2nd, PICK #2, MEMBER .name, TYPE (a capitalised type name). Marks are
+// fixed words: ','.
+
+export type Layer = 'structure' | 'grammar' | 'vocabulary';
+
+export interface RoleDef {
+  id: string;
+  what: string;
+  /**
+   * Made from the word's stem when the word does not give it: `key` is the key itself, `stem` the
+   * stem, `s`, `ing`, `past` and `plural` the usual English forms. Absent: the word gives it.
+   */
+  make?: 'key' | 'stem' | 's' | 'ing' | 'past' | 'plural';
+  /** A word may leave it out; it is then never made. */
+  optional?: boolean;
+}
+
+export interface KindDef {
+  id: string;
+  layer: Layer;
+  job: string;
+  roles: RoleDef[];
+  /** How the stem is found from the key: `unS` takes the `s` off its first word (`contains`). */
+  stem?: 'key' | 'unS';
+  /** What each of its words must be able to make through the templates it fills: its completeness. */
+  complete?: string[];
+}
+
+export interface TemplateDef {
+  id: string;
+  /** What the template builds. Several templates may build the same thing. */
+  makes: string;
+  pattern: string;
+  what: string;
+  example?: string;
+  /** Templates of one family are one pairing in several positions: a word fills them all, bound alike. */
+  family?: string;
+  /** The kind whose words fill the `<…>` and `{…}` parts; each word says so in its `uses`. */
+  boundTo?: string;
+  /** For each `{Slot}`: what a word may narrow it to. The first is the widest. */
+  choices?: Record<string, string[]>;
+  /** Must come after one of these earlier on its line, or on the line before (`else` after `if`). */
+  partner?: string[];
+  /** What to say when its partner, or the link it is `like`, is missing. */
+  miss?: string;
+  /** A list of the pattern's one slot, joined by joiners of this class. One joiner per list. */
+  list?: { join: string; comma: 'never' | 'optional' };
+  /** Written as its own recursion (`Step | Steps Sep Step`): the reading is the run of its parts. */
+  seq?: boolean;
+  /** Builds nothing of its own: the reading is that of its one part. */
+  pass?: boolean;
+  /** Its parts belong to the template that holds it: the reading puts them there. */
+  inline?: boolean;
+  /** A noun: what comes after it in a run may describe it. */
+  opens?: boolean;
+  /** Holds a run: a `head` and the `links` after it, each of which joins a noun by its `attach`. */
+  run?: boolean;
+  /**
+   * For a link in a run, which noun it describes: `nearest` is the last noun before it, `first`
+   * the first noun of the run, `like` the noun that the last link named in `like` described.
+   */
+  attach?: 'nearest' | 'first' | 'like';
+  like?: string[];
+}
+
+export interface Use {
+  /** A template, or a family of templates. */
+  template: string;
+  /** Fixed words this word supplies for `<name>` parts that are not one of its forms. */
+  words?: Record<string, string>;
+  /** What it narrows each `{Slot}` to. Absent: the widest choice. */
+  accepts?: Record<string, string>;
+}
+
+export interface WordDef {
+  /** The reference spelling, and the key everything else is made from. */
+  key: string;
+  kind: string;
+  /** Forms given by hand, by role; the rest are made from the key. */
+  forms?: Record<string, string>;
+  /** Other spellings of a form with the same meaning; tags say where each fits. */
+  aliases?: { text: string; role: string; tags?: string[] }[];
+  uses?: Use[];
+  /** A parent word: this one inherits its uses and may only narrow them. */
+  variantOf?: string;
+  /** A label for sorting and lookup (identity, order, inclusion, position …). */
+  group?: string;
+  /** Why a project may not redefine it. */
+  fixed?: string;
+  note?: string;
+}
+
+export interface Definitions {
+  kinds: KindDef[];
+  templates: TemplateDef[];
+  words: WordDef[];
+  /** What a line is. */
+  start: string;
+  /**
+   * Joiner classes: a joiner (`and`, `or`) is read with the class of the word after it, so that
+   * like joins like. Each class lists what it joins; no word may begin two classes.
+   */
+  joinClasses: Record<string, string[]>;
+  joiners: string[];
+  /** Kinds whose words are passed over when a joiner looks at the word after it (adverbs). */
+  joinSkips: string[];
+  /**
+   * Which slot is narrower than which (`Things` is within `Anys`): what a word, and a variant of a
+   * word, may narrow a `{Slot}` to. A variant may only move down this tree, never up or sideways.
+   */
+  within: Record<string, string>;
+  /** What each fixed word and mark does, in words: for lookup only, the templates hold the rules. */
+  marks?: [string, string][];
+}
+
+// ---------- patterns ----------
+
+export type Part =
+  | { type: 'slot'; name: string; label?: string; optional: boolean }
+  | { type: 'word'; text: string; optional: boolean }
+  | { type: 'role'; name: string; optional: boolean }
+  | { type: 'choice'; name: string; shape: string; label?: string; optional: boolean }
+  | { type: 'join'; word: string; cls: string; comma: 'no' | 'yes' | 'either'; optional: boolean };
+
+export interface Form {
+  tag?: string;
+  parts: Part[];
+}
+
+const PART = new RegExp(
+  [
+    "^(?:'(?<word>[^']*)'",
+    '<(?<role>[a-z]+)>',
+    '\\{(?<choice>[A-Za-z0-9]+)(?:/(?<shape>[a-z0-9]+))?(?::(?<clabel>[a-z]+))?\\}',
+    '(?<comma>,\\??)?(?<joiner>[a-z&]+)~(?<cls>[A-Z]\\w*)',
+    '(?<slot>[A-Za-z][\\w.]*)(?::(?<label>[a-z]+))?)(?<opt>\\?)?$',
+  ].join('|'),
+);
+
+export function parsePattern(pattern: string): Form[] {
+  const forms: Form[] = [];
+  for (const alt of pattern.split(' | ')) {
+    const form: Form = { parts: [] };
+    // Split on spaces, keeping a quoted run of words whole.
+    const tokens = alt.match(/'[^']*'\??|\S+/g) ?? [];
+    for (const [i, tok] of tokens.entries()) {
+      const tag = /^\[([\w-]+)\]$/.exec(tok);
+      if (tag && i === 0) {
+        form.tag = tag[1];
+        continue;
+      }
+      const g = PART.exec(tok)?.groups;
+      if (!g) throw new Error(`cannot read "${tok}" in the pattern "${pattern}"`);
+      const optional = !!g.opt;
+      if (g.word !== undefined) form.parts.push({ type: 'word', text: g.word, optional });
+      else if (g.role) form.parts.push({ type: 'role', name: g.role, optional });
+      else if (g.choice)
+        form.parts.push({ type: 'choice', name: g.choice, shape: g.shape ?? '', label: g.clabel, optional });
+      else if (g.joiner)
+        form.parts.push({
+          type: 'join',
+          word: g.joiner,
+          cls: g.cls,
+          comma: g.comma === ',' ? 'yes' : g.comma === ',?' ? 'either' : 'no',
+          optional,
+        });
+      else form.parts.push({ type: 'slot', name: g.slot, label: g.label, optional });
+    }
+    if (!form.parts.length) throw new Error(`the pattern "${pattern}" has an empty form`);
+    forms.push(form);
+  }
+  return forms;
+}
+
+// ---------- forms made from a key ----------
+
+const VOWEL = /[aeiou]/;
+/** Words whose last consonant doubles (`overlap` → `overlapping`). */
+const DOUBLES = new Set(['overlap', 'drag', 'log', 'set', 'get', 'run', 'drop', 'stop', 'swap', 'tap']);
+const IRREGULAR_PAST: Record<string, string> = {
+  have: 'had',
+  set: 'set',
+  get: 'got',
+  run: 'ran',
+  go: 'went',
+  take: 'took',
+  is: 'was',
+};
+
+/** Applies `f` to the first written word of a phrase (`start with` → `starts with`). */
+const onFirst = (phrase: string, f: (w: string) => string): string => {
+  const [head, ...rest] = phrase.split(' ');
+  return [f(head), ...rest].join(' ');
+};
+const doubled = (w: string): string =>
+  DOUBLES.has(w) && /[^aeiou][aeiou][bdgmnprt]$/.test(w) ? w + w[w.length - 1] : w;
+
+export function sForm(w: string): string {
+  if (/(s|x|z|ch|sh|o)$/.test(w)) return `${w}es`;
+  if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ies`;
+  return `${w}s`;
+}
+export function ingForm(w: string): string {
+  if (/[^aeiou]e$/.test(w) && w.length > 2) return `${w.slice(0, -1)}ing`;
+  return `${doubled(w)}ing`;
+}
+export function pastForm(w: string): string {
+  if (IRREGULAR_PAST[w]) return IRREGULAR_PAST[w];
+  if (w.endsWith('e')) return `${w}d`;
+  if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ied`;
+  return `${doubled(w)}ed`;
+}
+
+/** The stem of a key: the key, or the key with the `s` off its first word (`contains` → `contain`). */
+export function stemOf(key: string, stem: KindDef['stem']): string {
+  if (stem !== 'unS') return key;
+  return onFirst(key, (w) => (/[^s]s$/.test(w) ? w.slice(0, -1) : w));
+}
+
+/** The form a role is made of when the word does not give it. Undefined: nothing can be made. */
+export function makeForm(key: string, make: RoleDef['make'], stem?: KindDef['stem']): string | undefined {
+  if (!make) return undefined;
+  if (make === 'key') return key;
+  const base = stemOf(key, stem);
+  if (make === 'stem') return base;
+  if (make === 'plural') {
+    const words = key.split(' ');
+    const last = words[words.length - 1];
+    return [...words.slice(0, -1), sForm(last)].join(' ');
+  }
+  if (!VOWEL.test(base)) return undefined;
+  return onFirst(base, make === 's' ? sForm : make === 'ing' ? ingForm : pastForm);
+}
+
+/** Every written form of a word: role, text, and the tags of an alias. */
+export function formsOf(
+  word: WordDef,
+  kind: KindDef,
+): { role: string; text: string; tags?: string[]; made: boolean }[] {
+  const out: { role: string; text: string; tags?: string[]; made: boolean }[] = [];
+  for (const role of kind.roles) {
+    const given = word.forms?.[role.id];
+    const text = given ?? (role.optional ? undefined : makeForm(word.key, role.make, kind.stem));
+    if (text === undefined) continue;
+    out.push({ role: role.id, text, made: given === undefined && role.make !== 'key' });
+  }
+  for (const a of word.aliases ?? []) out.push({ role: a.role, text: a.text, tags: a.tags, made: false });
+  return out;
+}

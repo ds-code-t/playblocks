@@ -167,6 +167,12 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
+  {
+    group: 'grammar',
+    summary:
+      'The grammar on paper: the word inventory and its check, and the backbone (prove it, look a word up, read a line, list the templates)',
+    ops: ['grammar'],
+  },
   { group: 'tools', summary: 'This index, and running any operation by name', ops: ['ops', 'run'] },
 ];
 

@@ -1,0 +1,691 @@
+// The grammar backbone, proved on itself: the proof over every example, clashes refused, variants
+// narrowed and never widened, the kept proof current, the lookup, and the commands.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { invoke, Registry, SURFACES } from '../registry/index.ts';
+import {
+  build,
+  buildTables,
+  checkExamples,
+  DEFINITIONS,
+  type Definitions,
+  EXAMPLES,
+  engineFor,
+  hashOf,
+  lex,
+  lookup,
+  ops,
+  parse,
+  prove,
+  REFUSED,
+  type ReadingNode,
+  read,
+  readStored,
+  show,
+  type TemplateDef,
+  type WordDef,
+} from './index.ts';
+
+const engine = engineFor();
+/** The shipped definitions with something added or changed. */
+const withDefs = (change: (d: Definitions) => void): Definitions => {
+  const d = structuredClone(DEFINITIONS);
+  change(d);
+  return d;
+};
+const reading = (text: string): string => {
+  const r = read(engine, text);
+  assert.ok(r.ok, `${text}: ${r.ok ? '' : r.message}`);
+  return show(r.reading);
+};
+const refusal = (text: string): string => {
+  const r = read(engine, text);
+  assert.ok(!r.ok, `${text} should not read`);
+  return r.message;
+};
+
+// ---------- the table builder ----------
+
+const P = (lhs: string, ...rhs: string[]) => ({ lhs, rhs, id: `${lhs}→${rhs.join(' ')}` });
+
+test('the table builder: a clean grammar has no conflict and parses; an ambiguous one is reported', () => {
+  const sums = [
+    P('E', 'E', '+', 'T'),
+    P('E', 'T'),
+    P('T', 'T', '*', 'F'),
+    P('T', 'F'),
+    P('F', '(', 'E', ')'),
+    P('F', 'n'),
+  ];
+  for (const mode of ['lr1', 'lalr'] as const) {
+    const t = buildTables('E', sums, { mode });
+    assert.equal(t.conflicts.length, 0, mode);
+    const tokens = ['n', '+', 'n', '*', '(', 'n', ')'].map((term, at) => ({ term, text: term, at }));
+    assert.ok(parse(t, tokens).ok, mode);
+    assert.ok(!parse(t, tokens.slice(0, 2)).ok, mode);
+  }
+  const ambiguous = buildTables('E', [P('E', 'E', '+', 'E'), P('E', 'n')], { mode: 'lalr' });
+  assert.equal(ambiguous.conflicts[0].kind, 'shift-reduce');
+  assert.equal(ambiguous.conflicts[0].on, '+');
+  assert.deepEqual(ambiguous.conflicts[0].path, ['E', '+', 'E']);
+});
+
+test('the table builder: lr1 accepts a grammar that the merged tables refuse, and never the reverse', () => {
+  const g = [
+    P('S', 'a', 'A', 'd'),
+    P('S', 'b', 'B', 'd'),
+    P('S', 'a', 'B', 'e'),
+    P('S', 'b', 'A', 'e'),
+    P('A', 'c'),
+    P('B', 'c'),
+  ];
+  assert.equal(buildTables('S', g, { mode: 'lr1' }).conflicts.length, 0);
+  assert.ok(buildTables('S', g, { mode: 'lalr' }).conflicts.length > 0);
+});
+
+test('the table builder handles more than 32 terminals (lookahead sets span several words)', () => {
+  const many = Array.from({ length: 70 }, (_, i) => P('X', `t${i}`));
+  const t = buildTables('S', [P('S', 'X'), P('S', 'S', ',', 'X'), ...many], { mode: 'lalr' });
+  assert.equal(t.conflicts.length, 0);
+  assert.ok(
+    parse(
+      t,
+      ['t69', ',', 't31', ',', 't32'].map((term, at) => ({ term, text: term, at })),
+    ).ok,
+  );
+});
+
+// ---------- the proof ----------
+
+test('the proof: the shipped definitions have no problem of any kind', () => {
+  assert.deepEqual(engine.problems, []);
+  assert.equal(engine.tables.conflicts.length, 0);
+});
+
+test('the proof over every example: each reads, and each refused or replaced wording has no reading', () => {
+  const r = checkExamples(engine);
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.read, EXAMPLES.length);
+  assert.equal(r.refused, REFUSED.length + EXAMPLES.filter((e) => e.was).length);
+  assert.ok(EXAMPLES.length >= 150);
+});
+
+test('the kept proof is current: after changing a definition, run `npm run backbone` and commit it', () => {
+  const stored = readStored();
+  assert.ok(stored, 'src/backbone/proof.json is missing');
+  assert.equal(stored.hash, hashOf(DEFINITIONS), 'the definitions changed since the proof was kept');
+  const r = prove();
+  assert.equal(r.from, 'stored');
+  assert.equal(r.ok, true);
+});
+
+test('a change to any definition reruns the proof; words that only explain do not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-'));
+  const file = join(dir, 'proof.json');
+  try {
+    const first = prove(DEFINITIONS, { file, write: true });
+    assert.equal(first.from, 'run');
+    assert.equal(first.stored, 'current');
+    assert.equal(prove(DEFINITIONS, { file }).from, 'stored');
+
+    const added = withDefs((d) => d.words.push({ key: 'Widget', kind: 'type' }));
+    assert.notEqual(hashOf(added), hashOf(DEFINITIONS));
+    const again = prove(added, { file });
+    assert.equal(again.from, 'run');
+    assert.equal(again.stored, 'stale');
+    assert.equal(again.ok, true);
+
+    const template = withDefs((d) => {
+      (d.templates.find((t) => t.id === 'repeat') as TemplateDef).pattern = "NUMBER:count 'times' 'over'";
+    });
+    assert.notEqual(hashOf(template), hashOf(DEFINITIONS));
+
+    const reworded = withDefs((d) => {
+      d.templates[0].what = 'said another way';
+      d.words[0].note = 'a note';
+    });
+    assert.equal(hashOf(reworded), hashOf(DEFINITIONS));
+
+    // A proof that fails is never kept.
+    const broken = withDefs((d) => d.words.push({ key: 'open', kind: 'state' }));
+    const bad = prove(broken, { file, write: true });
+    assert.equal(bad.ok, false);
+    assert.equal(readStored(file)?.hash, hashOf(DEFINITIONS));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------- clashes are refused ----------
+
+test('a clashing word is refused: one spelling is one word', () => {
+  // `open` is a verb; it cannot also be a state.
+  const twice = build(withDefs((d) => d.words.push({ key: 'open', kind: 'state' })));
+  assert.equal(twice.problems.length, 1);
+  assert.match(
+    twice.problems[0].message,
+    /the key "open" is defined twice \(as a verb and as a state\): one key is one word/,
+  );
+  assert.deepEqual(twice.problems[0].subjects, ['open']);
+  // Nor may another word have a form spelt like it, given by hand or made by rule.
+  const alias = build(
+    withDefs((d) => d.words.push({ key: 'ajar', kind: 'state', aliases: [{ text: 'open', role: 'word' }] })),
+  );
+  assert.match(
+    alias.problems[0].message,
+    /"open" is a form of both "open" \(verb\) and "ajar" \(state\): one spelling is one word/,
+  );
+  const made = build(withDefs((d) => d.words.push({ key: 'Statu', kind: 'type' })));
+  assert.match(
+    made.problems[0].message,
+    /"Status" is a form of both "Status" \(type\) and "Statu" \(type\): one spelling is one word/,
+  );
+});
+
+test('a clashing word is refused: an ordering word as a bare filter collides with its own count form', () => {
+  // The reason `greater than`, `at least` … take `that is` after a noun: in `… and at least 3 …`
+  // the joiner could not tell a second filter from a second thing.
+  const e = build(
+    withDefs((d) => {
+      d.templates.push({
+        id: 'order.bare',
+        makes: 'Filter',
+        boundTo: 'order',
+        pattern: '<word> Value1:obj',
+        what: 'test',
+      });
+      (d.words.find((w) => w.key === 'at least') as WordDef).uses?.push({ template: 'order.bare' });
+    }),
+  );
+  const p = e.problems.find((x) => x.kind === 'join');
+  assert.ok(p, 'no join problem reported');
+  assert.match(p.message, /the word "at" could begin (Item or Filter|Filter or Item)/);
+  assert.deepEqual(p.subjects.slice().sort(), ['Filter', 'Item', 'at']);
+});
+
+test('a clashing word is refused: a verb that may stand alone and may take a number', () => {
+  // `return 3 times`: the value 3, or three times.
+  const e = build(
+    withDefs((d) => {
+      (d.words.find((w) => w.key === 'return') as WordDef).uses?.push({
+        template: 'action.do',
+        accepts: { Obj: '-' },
+      });
+    }),
+  );
+  const p = e.problems.find((x) => x.kind === 'conflict');
+  assert.ok(p, 'no conflict reported');
+  assert.match(p.message, /after "return", the next word "3" can be read two ways/);
+  assert.ok(p.subjects.includes('action.do'));
+});
+
+test('a clashing template is refused, and the report names it', () => {
+  // A list right inside a claim: `contains a Row and a Cell` would be one check or two.
+  const e = build(
+    withDefs((d) =>
+      d.templates.push({ id: 'bad.inner-list', makes: 'Any1', pattern: 'Any1 and~Item Any1', what: 'test' }),
+    ),
+  );
+  const conflicts = e.problems.filter((x) => x.kind === 'conflict');
+  assert.ok(conflicts.length > 0, 'no conflict reported');
+  assert.ok(conflicts.some((p) => p.subjects.includes('bad.inner-list')));
+  assert.ok(conflicts.every((p) => /can be read two ways|is both/.test(p.message)));
+
+  // The same parts under two names.
+  const twice = build(
+    withDefs((d) =>
+      d.templates.push({
+        id: 'repeat.again',
+        makes: 'Repeat',
+        pattern: "NUMBER:count 'times'",
+        what: 'test',
+      }),
+    ),
+  );
+  const same = twice.problems.find((x) => x.subjects.includes('repeat.again'));
+  assert.match(same?.message ?? '', /repeat and repeat\.again both make Repeat from the same parts/);
+});
+
+test('two names side by side are refused: a run of capitals must be one name', () => {
+  const e = build(
+    withDefs((d) =>
+      d.templates.push({ id: 'bad.pair', makes: 'NounT', pattern: 'TYPE:owner TYPE:type', what: 'test' }),
+    ),
+  );
+  assert.ok(e.problems.some((p) => p.kind === 'names' || p.kind === 'conflict'));
+});
+
+test('definitions that are not complete are refused, each with the word it is about', () => {
+  const problems = (change: (d: Definitions) => void): string[] =>
+    build(withDefs(change)).problems.map((p) => p.message);
+  // A relation must be a claim, a filter and an opener: a word that fills none is not complete.
+  assert.ok(
+    problems((d) => d.words.push({ key: 'beside', kind: 'relation' })).some((m) =>
+      /"beside" fills no template that makes ClaimCore, which every relation needs/.test(m),
+    ),
+  );
+  // A form its kind needs and no rule can make.
+  assert.ok(
+    problems((d) => d.words.push({ key: 'was-ish', kind: 'be' })).some((m) =>
+      /"was-ish" has no past form/.test(m),
+    ),
+  );
+  // A type in lower case.
+  assert.ok(
+    problems((d) => d.words.push({ key: 'widget', kind: 'type' })).some((m) =>
+      /must start with a capital letter/.test(m),
+    ),
+  );
+  // A key twice, a kind that does not exist, a template that does not exist.
+  assert.ok(
+    problems((d) => d.words.push({ key: 'click', kind: 'verb' })).some((m) =>
+      /"click" is defined twice/.test(m),
+    ),
+  );
+  assert.ok(
+    problems((d) => d.words.push({ key: 'x', kind: 'nope' })).some((m) =>
+      /kind "nope", which is not defined/.test(m),
+    ),
+  );
+  assert.ok(
+    problems((d) => d.words.push({ key: 'poke', kind: 'verb', uses: [{ template: 'action.nope' }] })).some(
+      (m) => /"action\.nope", which is not a template or a family/.test(m),
+    ),
+  );
+  // A slot nothing builds.
+  assert.ok(
+    problems((d) =>
+      d.templates.push({ id: 't.x', makes: 'Step', pattern: "'poke' Nothing", what: 'test' }),
+    ).some((m) => /t\.x names "Nothing", which no template builds/.test(m)),
+  );
+});
+
+// ---------- variants ----------
+
+test('a variant that narrows its parent is accepted, and reads only what it was narrowed to', () => {
+  const defs = withDefs((d) => {
+    // Inherits everything from its parent.
+    d.words.push({ key: 'tap', kind: 'verb', variantOf: 'click' });
+    // `wait for` takes a thing or a value; this one only a thing.
+    d.words.push({
+      key: 'await',
+      kind: 'verb',
+      variantOf: 'wait for',
+      uses: [{ template: 'action.do', accepts: { Obj: 'Thing' } }],
+    });
+    // `contains` takes a thing or a value; this one only a value, in every position of the family.
+    d.words.push({
+      key: 'mentions',
+      kind: 'claimverb',
+      variantOf: 'contains',
+      uses: [{ template: 'pred.verb', accepts: { Obj: 'Value' } }],
+    });
+  });
+  const e = build(defs);
+  assert.deepEqual(e.problems, []);
+  assert.ok(read(e, 'tap the "Save" Button').ok);
+  assert.ok(read(e, 'await the Dialog').ok);
+  assert.ok(!read(e, 'await 2 seconds').ok);
+  assert.ok(read(e, 'wait for 2 seconds').ok);
+  assert.ok(read(e, 'ensure the Row mentions "Dan"').ok);
+  assert.ok(read(e, 'click the Row mentioning "Dan"').ok);
+  assert.ok(!read(e, 'ensure the Row mentions a Link').ok);
+  assert.ok(read(e, 'ensure the Row contains a Link').ok);
+});
+
+test('a variant that widens its parent is refused, whichever way it widens', () => {
+  const narrowing = (w: WordDef): string[] =>
+    build(withDefs((d) => d.words.push(w)))
+      .problems.filter((p) => p.kind === 'narrowing')
+      .map((p) => p.message);
+  // A wider slot: `click` takes things, the variant things or values.
+  assert.match(
+    narrowing({
+      key: 'tap',
+      kind: 'verb',
+      variantOf: 'click',
+      uses: [{ template: 'action.do', accepts: { Obj: 'Any' } }],
+    })[0],
+    /"tap" takes Any in the slot Obj of action\.do, where its parent "click" takes Thing: a variant may narrow a slot, never widen it/,
+  );
+  // A sideways slot: a value where the parent takes a thing.
+  assert.equal(
+    narrowing({
+      key: 'tap',
+      kind: 'verb',
+      variantOf: 'click',
+      uses: [{ template: 'action.do', accepts: { Obj: 'Value' } }],
+    }).length,
+    1,
+  );
+  // A template its parent does not fill.
+  assert.match(
+    narrowing({
+      key: 'tap',
+      kind: 'verb',
+      variantOf: 'click',
+      uses: [{ template: 'action.put', accepts: { A: 'Thing', B: 'Thing' }, words: { link: 'onto' } }],
+    })[0],
+    /fills the template action\.put, which its parent "click" does not/,
+  );
+  // Another fixed word: that is a new word, not a variant.
+  assert.match(
+    narrowing({
+      key: 'key in',
+      kind: 'verb',
+      variantOf: 'enter',
+      uses: [{ template: 'action.put', accepts: { A: 'Value', B: 'Thing' }, words: { link: 'onto' } }],
+    })[0],
+    /changes the fixed word of action\.put from "into" to "onto"/,
+  );
+  // Something where the parent takes nothing.
+  assert.match(
+    narrowing({
+      key: 'go home',
+      kind: 'verb',
+      variantOf: 'go back',
+      uses: [{ template: 'action.do', accepts: { Obj: 'Thing' } }],
+    })[0],
+    /takes Thing in the slot Obj of action\.do, where its parent "go back" takes nothing/,
+  );
+  // Another kind.
+  assert.match(
+    narrowing({ key: 'tapped', kind: 'state', variantOf: 'click' })[0],
+    /a variant keeps its parent's kind/,
+  );
+});
+
+// ---------- before and after ----------
+
+test('before and after on the page, in a Data list and in a written list', () => {
+  // On the page: both sides are things.
+  assert.equal(
+    reading('ensure the "Save" Button is before the "Cancel" Button'),
+    'step.check(mode=ensure checks=check(subject=noun.thing(det=the name="Save" type=Button) claims=pred.is.claim(tense=is/now word=before obj=noun.thing(det=the name="Cancel" type=Button))))',
+  );
+  assert.equal(
+    reading('click the Row after the "Totals" Row'),
+    'step.act(action=action.do(word=click obj=noun.thing(det=the type=Row filters=[pred.is.filter(word=after obj=noun.thing(det=the name="Totals" type=Row))])))',
+  );
+  // In a Data list: the opener names the stored list, both sides are values.
+  assert.equal(
+    reading('in {{letters}}, ensure "b" is before "c"'),
+    'chain.opener(opener=pred.is.opener(word=in obj={{letters}}) mark=mark.opener/comma then=step.check(mode=ensure checks=check(subject="b" claims=pred.is.claim(tense=is/now word=before obj="c"))))',
+  );
+  // In a list written in the text: the opener holds the list as a group.
+  assert.equal(
+    reading('in ("a" and "b" and "c"), ensure "b" is before "c" and "c" is after "a"'),
+    'chain.opener(opener=pred.is.opener(word=in obj=noun.group(group=anys(join=and items=["a" "b" "c"]))) mark=mark.opener/comma then=step.check(mode=ensure checks=checks(join=and items=[check(subject="b" claims=pred.is.claim(tense=is/now word=before obj="c")) check(subject="c" claims=pred.is.claim(tense=is/now word=after obj="a"))])))',
+  );
+  // Each is one word with one template family, whatever stands on its sides.
+  for (const w of ['before', 'after']) {
+    const hit = lookup(w).hits.find((h) => h.is === 'word');
+    assert.ok(hit?.is === 'word');
+    assert.deepEqual(
+      hit.fills.map((f) => f.id),
+      ['pred.is.claim', 'pred.is.filter', 'pred.is.opener'],
+    );
+    assert.deepEqual(hit.fills[0].takes, { Obj: 'Any' });
+  }
+});
+
+// ---------- one reading: where things attach ----------
+
+test('a filter describes the nearest noun; after `and` the first noun of the phrase; `and that` the same as `that`', () => {
+  const filtersOf = (text: string): { row: string[]; cell: string[] } => {
+    const r = read(engine, text);
+    assert.ok(r.ok, text);
+    const row = ((r.reading as ReadingNode).action as ReadingNode).obj as ReadingNode;
+    const rowFilters = (row.filters as ReadingNode[]) ?? [];
+    const cell = rowFilters[0].obj as ReadingNode;
+    const objects = (fs: ReadingNode[]): string[] =>
+      fs.map((f) =>
+        f.claim
+          ? `that ${show((f.claim as ReadingNode).obj)}`
+          : typeof f.obj === 'string'
+            ? f.obj
+            : ((f.obj as ReadingNode).type as string),
+      );
+    return { row: objects(rowFilters), cell: objects((cell.filters as ReadingNode[]) ?? []) };
+  };
+  assert.deepEqual(filtersOf('click the Row with a Cell containing "A" with a Button'), {
+    row: ['Cell'],
+    cell: ['"A"', 'Button'],
+  });
+  assert.deepEqual(filtersOf('click the Row with a Cell containing "A" and with a Button'), {
+    row: ['Cell', 'Button'],
+    cell: ['"A"'],
+  });
+  assert.deepEqual(filtersOf('click the Row with a Cell containing "A" and containing "B"'), {
+    row: ['Cell', '"B"'],
+    cell: ['"A"'],
+  });
+  assert.deepEqual(filtersOf('click the Row with a Cell that contains "A" and that contains "B"'), {
+    row: ['Cell'],
+    cell: ['that "A"', 'that "B"'],
+  });
+  // A claim's object starts a phrase of its own.
+  assert.match(
+    reading('ensure the Table contains a Row containing "A" and containing "B"'),
+    /obj=noun\.thing\(det=a type=Row filters=\[pred\.verb\.filter\(word=contains obj="A"\) pred\.verb\.filter\(word=contains obj="B"\)\]\)/,
+  );
+  assert.match(
+    refusal('click the Row with a Cell and that is checked'),
+    /`and that` needs a `that` before it/,
+  );
+  assert.match(
+    refusal('ensure the Row contains "A" in the Table'),
+    /no thing before this for it to describe/,
+  );
+});
+
+test('`and` joins like with like: a thing, a claim, a state, a step, each told by the word after it', () => {
+  assert.match(reading('click the "Save" Button and the "Cancel" Button'), /obj=things\(join=and items=\[/);
+  assert.match(reading('ensure the Row and the Cell are visible'), /subject=anys\(join=and items=\[/);
+  assert.match(
+    reading('ensure the Row is checked and the Cell is visible'),
+    /checks=checks\(join=and items=\[check\(/,
+  );
+  assert.match(
+    reading('ensure the Row is checked and is enabled'),
+    /claims=claims\(join=and items=\[claim\.state/,
+  );
+  assert.match(
+    reading('ensure the Row is checked and enabled'),
+    /states=states\(join=and items=\[checked enabled\]\)/,
+  );
+  assert.match(
+    reading('click the "Save" Button and click the "Next" Button'),
+    /^steps\(items=\[step\.act.* mark\.step\/join\(join=and\) step\.act/,
+  );
+  // An adverb is passed over: the joiner looks at the word it belongs to.
+  assert.match(reading('ensure the Row is checked and loosely contains "dan"'), /claims=claims\(join=and/);
+  // One joiner per list.
+  assert.ok(refusal('ensure the Row is visible and checked or enabled'));
+  assert.match(refusal('click the Row and'), /nothing follows "and"/);
+});
+
+test('`else` answers the nearest free `if`; at the start of a line it asks for one on the line before', () => {
+  const r = read(engine, 'if the Row is checked then click it, else click the Cell');
+  assert.ok(r.ok && !r.needsBefore);
+  const alone = read(engine, 'else click the Cell');
+  assert.ok(alone.ok);
+  assert.deepEqual(alone.needsBefore, ['cond.branch']);
+  assert.match(refusal('click the Row, else click the Cell'), /`else` needs an `if` before it/);
+  assert.match(
+    refusal('if the Row is checked then click it, else click the Cell, else click the Link'),
+    /`else` needs an `if` before it/,
+  );
+  // `until` is not an `if`: nothing answers it.
+  assert.ok(refusal('until the Row is checked then click it, else click the Cell'));
+  // Two ifs, two elses: each else takes the nearest free one.
+  assert.ok(
+    read(
+      engine,
+      'if the Row is checked then if the Cell is visible then click it, else click the Cell, else click the Link',
+    ).ok,
+  );
+});
+
+// ---------- words ----------
+
+test('written text is cut into words one way: names, quotes, picks, members, counts', () => {
+  const terms = (text: string): string[] => {
+    const r = lex(engine, text);
+    assert.ok(r.ok, text);
+    return r.tokens.map((t) => t.term);
+  };
+  // A run of capitals is one name: the longest known one.
+  assert.deepEqual(terms('the Active Element').slice(1), ['TYPE']);
+  assert.deepEqual(terms('the Root Context').slice(1), ['TYPE']);
+  // Fenced single quotes hold single quotes.
+  assert.deepEqual(terms("''it's 'x' here''"), ['VALUE']);
+  // A dot right after a word reads a member; with a space before or nothing after, it ends a sentence.
+  assert.deepEqual(terms('{{user}}.name'), ['REF', 'MEMBER']);
+  assert.deepEqual(terms('click it.').slice(-1), ["'.'"]);
+  // A pick takes "from last" and a range with it; a number right before `of` counts.
+  assert.deepEqual(terms('Row #2 from last'), ['TYPE', 'PICK']);
+  assert.deepEqual(terms('Rows #1 to #3'), ['TYPE', 'PICK']);
+  assert.deepEqual(terms('2 of the Rows')[0], 'COUNTOF');
+  assert.deepEqual(terms('2nd'), ['ORDINAL']);
+  // A comma right before a joiner belongs to it.
+  assert.ok(terms('click it, and click it').includes(',and~Phrase'));
+  assert.ok(terms('click it, click it').includes("','"));
+  // What is not a word is said plainly.
+  const unknown = lex(engine, 'clik the Row');
+  assert.ok(!unknown.ok && /"clik" is not a known word/.test(unknown.message));
+  const name = lex(engine, 'click the Wibble');
+  assert.ok(!name.ok && /"Wibble" is not a known name/.test(name.message));
+});
+
+test('every form is made from its key: plurals, tenses and the forms of two-word verbs', () => {
+  const forms = (key: string): Record<string, string> =>
+    Object.fromEntries(
+      engine.compiled.forms.filter((f) => f.key === key && !f.tags).map((f) => [f.role, f.text]),
+    );
+  assert.deepEqual(forms('contains'), {
+    one: 'contains',
+    many: 'contain',
+    ing: 'containing',
+    past: 'contained',
+  });
+  assert.deepEqual(forms('starts with'), {
+    one: 'starts with',
+    many: 'start with',
+    ing: 'starting with',
+    past: 'started with',
+  });
+  assert.deepEqual(forms('overlaps'), {
+    one: 'overlaps',
+    many: 'overlap',
+    ing: 'overlapping',
+    past: 'overlapped',
+  });
+  assert.deepEqual(forms('with'), { one: 'has', many: 'have', ing: 'with', past: 'had' });
+  assert.deepEqual(forms('go back'), { base: 'go back', s: 'goes back' });
+  assert.deepEqual(forms('press the mouse on'), { base: 'press the mouse on', s: 'presses the mouse on' });
+  assert.deepEqual(forms('Active Element'), { one: 'Active Element', many: 'Active Elements' });
+  assert.deepEqual(forms('Checkbox'), { one: 'Checkbox', many: 'Checkboxes' });
+  assert.deepEqual(forms('greater than'), { word: 'greater than', count: 'more than' });
+  // No spelling is two words: every written form belongs to one key.
+  const owners = new Map<string, Set<string>>();
+  for (const f of engine.compiled.forms) owners.set(f.text, (owners.get(f.text) ?? new Set()).add(f.key));
+  assert.deepEqual(
+    [...owners].filter(([, keys]) => keys.size > 1).map(([text]) => text),
+    [],
+  );
+});
+
+// ---------- lookup ----------
+
+test('lookup answers what any word, form, alias, fixed word, template, family, kind or slot is', () => {
+  const one = (q: string) => lookup(q).hits;
+  const containing = one('containing')[0];
+  assert.ok(containing.is === 'word');
+  assert.equal(containing.key, 'contains');
+  assert.equal(containing.kind, 'claimverb');
+  assert.equal(containing.role, 'ing');
+  assert.equal(containing.made, true);
+  assert.deepEqual(
+    containing.fills.map((f) => f.id),
+    ['pred.verb.claim', 'pred.verb.filter', 'pred.verb.opener'],
+  );
+
+  const are = one('are')[0];
+  assert.ok(are.is === 'word' && are.key === 'is' && are.tags?.includes('many'));
+  const more = one('more than')[0];
+  assert.ok(more.is === 'word' && more.key === 'greater than' && more.role === 'count');
+  const rows = one('Rows')[0];
+  assert.ok(rows.is === 'word' && rows.key === 'Row' && rows.kind === 'type');
+
+  const then = one('then')[0];
+  assert.ok(then.is === 'fixed word');
+  assert.ok(then.templates.some((t) => t.id === 'chain.cond'));
+  assert.ok(one('and').some((h) => h.is === 'fixed word'));
+  assert.ok(one(',').some((h) => h.is === 'fixed word'));
+
+  const template = one('action.put')[0];
+  assert.ok(template.is === 'template');
+  assert.ok(template.words.some((w) => w.key === 'enter' && w.fixedWords.link === 'into'));
+  const family = one('pred.is')[0];
+  assert.ok(family.is === 'family' && family.words.includes('in') && family.templates.length === 3);
+  const kind = one('relation')[0];
+  assert.ok(kind.is === 'kind' && kind.words.includes('before') && kind.complete?.includes('Opener'));
+  assert.ok(one('Claim').some((h) => h.is === 'slot'));
+  assert.ok(one('"Save"').some((h) => h.is === 'lexeme' && h.name === 'TEXT'));
+  assert.ok(one('Item').some((h) => h.is === 'joiner class'));
+
+  // A word that does not exist: nothing, and what is close.
+  const miss = lookup('contians');
+  assert.equal(miss.hits.length, 0);
+  assert.ok(miss.near.includes('contains'));
+  assert.equal(lookup('zzzzqq').near.length, 0);
+});
+
+// ---------- the commands ----------
+
+test('the operations: grammar.prove, grammar.lookup, grammar.read and grammar.templates', async () => {
+  const reg = new Registry().add(...ops);
+  const run = async (name: string, input: Record<string, unknown>): Promise<any> =>
+    ((await invoke(reg, name, input, { surface: SURFACES.agent })) as any).items[0];
+
+  const proved = await run('grammar.prove', {});
+  assert.equal(proved.ok, true);
+  assert.equal(proved.from, 'stored');
+  const forced = await run('grammar.prove', { force: true });
+  assert.equal(forced.ok, true);
+  assert.equal(forced.from, 'run');
+  assert.equal(forced.hash, proved.hash);
+  assert.deepEqual(forced.problems, []);
+  assert.match(forced.examples, /^\d+ of \d+ read; \d+ of \d+ refused/);
+
+  const found = await run('grammar.lookup', { word: 'has' });
+  assert.equal(found.found, 1);
+  assert.match(found.brief[0], /"has": the one form of the claimverb "with"/);
+  const missing = await run('grammar.lookup', { word: 'hass' });
+  assert.match(missing.brief[0], /nothing is called "hass"; close: .*has/);
+
+  const ok = await run('grammar.read', { line: 'click the "Save" Button' });
+  assert.equal(ok.ok, true);
+  assert.equal(
+    ok.shown,
+    'step.act(action=action.do(word=click obj=noun.thing(det=the name="Save" type=Button)))',
+  );
+  const stops = await run('grammar.read', { line: 'click the Row "Dan"' });
+  assert.equal(stops.ok, false);
+  assert.equal(stops.at, 14);
+  assert.ok(stops.couldBe.includes('containing'));
+
+  const all = await run('grammar.templates', {});
+  assert.equal(all.count, DEFINITIONS.templates.length);
+  const claims = await run('grammar.templates', { makes: 'ClaimCore' });
+  assert.ok(claims.templates.some((t: { id: string }) => t.id === 'pred.verb.claim'));
+  const verbs = await run('grammar.templates', { kind: 'verb' });
+  assert.deepEqual(
+    verbs.templates.map((t: { id: string }) => t.id),
+    ['action.do', 'action.put', 'action.name'],
+  );
+});

@@ -37,7 +37,8 @@
       "search",
       "remote",
       "lexicon",
-      "inventory"
+      "inventory",
+      "backbone"
     ]
   },
   "config": {
@@ -184,5 +185,9 @@
   "inventory": {
     "side": "library",
     "deps": ["registry", "lexicon", "steps"]
+  },
+  "backbone": {
+    "side": "library",
+    "deps": ["registry"]
   }
 }

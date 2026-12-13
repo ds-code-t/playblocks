@@ -1,0 +1,801 @@
+// Turns definitions (kinds, templates, words) into one grammar over written words, for lr.ts.
+//
+// A template becomes productions over kinds. A word becomes a production of its kind: a form of
+// several written words (`greater than`) is a production over those words, so the proof covers
+// multi-word forms and fixed template words exactly like everything else. Words that behave alike
+// (single written words of one class, used nowhere else) share one class terminal, which keeps the
+// tables small without changing what is proved.
+import { createHash } from 'node:crypto';
+import {
+  type Definitions,
+  type Form,
+  formsOf,
+  type Part,
+  parsePattern,
+  type TemplateDef,
+  type WordDef,
+} from './language.ts';
+import type { Production } from './lr.ts';
+
+export const LEXEMES = [
+  'TEXT',
+  'VALUE',
+  'PATTERN',
+  'REF',
+  'NUMBER',
+  'COUNTOF',
+  'ORDINAL',
+  'PICK',
+  'MEMBER',
+  'TYPE',
+];
+
+export interface Problem {
+  kind: 'definition' | 'narrowing' | 'join' | 'conflict' | 'names';
+  message: string;
+  /** The words or templates it is about. */
+  subjects: string[];
+}
+
+export interface ProdMeta {
+  /** How the reading is built from the production's parts. */
+  shape: 'plain' | 'pass' | 'seq' | 'list' | 'class' | 'word';
+  /** The template it came from. */
+  template?: string;
+  /** The name of the template's form (`past`). */
+  tag?: string;
+  /** For each part of the production: its name in the reading, or null when it carries nothing. */
+  labels: (string | null)[];
+  /** For a word production: the word it is. */
+  word?: { key: string; kind: string; role: string };
+  /** Parts of the reading that the production itself fixes: the word written out in it. */
+  fixed?: Record<string, string>;
+}
+
+export interface LexEntry {
+  term: string;
+  info?: { key: string; kind: string; role: string; plural?: boolean };
+  joiner?: boolean;
+  /** Passed over when a joiner looks at the word after it. */
+  skip?: boolean;
+}
+
+export interface FormRow {
+  text: string;
+  key: string;
+  kind: string;
+  role: string;
+  tags?: string[];
+  /** Made by rule from the key, not given by hand. */
+  made: boolean;
+}
+
+/** One way a word fills one template: the template, and what the word bound in it. */
+export interface Filling {
+  template: string;
+  words: Record<string, string>;
+  accepts: Record<string, string>;
+}
+
+export interface Compiled {
+  start: string;
+  productions: Production[];
+  meta: Map<string, ProdMeta>;
+  /** Lower-case written word -> its terminal. */
+  lexicon: Map<string, LexEntry>;
+  /** Capitalised name (one or more words) -> its terminal. */
+  capitals: Map<string, LexEntry>;
+  forms: FormRow[];
+  /** Word key -> the templates it fills, with what it bound in each. */
+  fills: Map<string, Filling[]>;
+  /** Template id -> the fixed written words in it. */
+  literals: Map<string, string[]>;
+  problems: Problem[];
+  /** A short written example for a symbol, for conflict reports. */
+  sample: (symbol: string) => string;
+  /** Who a production belongs to, in words: a template id or a word key. */
+  owner: (productionId: string) => string;
+}
+
+/** Names a reading keeps for itself. */
+const RESERVED = ['is', 'at', 'filters', 'items', 'join'];
+const q = (w: string): string => `'${w}'`;
+const isCapital = (text: string): boolean => /^[A-Z]/.test(text);
+const lowerFirst = (s: string): string => s[0].toLowerCase() + s.slice(1);
+
+/** A hash of everything that decides the grammar: the proof is cached under it. */
+export function hashDefinitions(defs: Definitions, engineVersion: string): string {
+  const stable = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(stable)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.entries(v as Record<string, unknown>)
+              .filter(
+                ([k, x]) =>
+                  !['what', 'job', 'note', 'example', 'group', 'fixed', 'marks'].includes(k) &&
+                  x !== undefined,
+              )
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([k, x]) => [k, stable(x)]),
+          )
+        : v;
+  return createHash('sha256')
+    .update(engineVersion)
+    .update(JSON.stringify(stable(defs)))
+    .digest('hex');
+}
+
+/** Fixed words as terminals: a run of capitalised words is one name, every other word stands alone. */
+function literalTerms(text: string): string[] {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = (): void => {
+    if (run.length) out.push(run.join(' '));
+    run = [];
+  };
+  for (const w of text.split(' ').filter(Boolean)) {
+    if (isCapital(w)) run.push(w);
+    else {
+      flush();
+      out.push(w);
+    }
+  }
+  flush();
+  return out;
+}
+
+export function compile(defs: Definitions): Compiled {
+  const problems: Problem[] = [];
+  const bad = (kind: Problem['kind'], message: string, subjects: string[]): void => {
+    problems.push({ kind, message, subjects });
+  };
+  const kinds = new Map(defs.kinds.map((k) => [k.id, k]));
+  const templates = new Map<string, TemplateDef>();
+  for (const t of defs.templates) {
+    if (templates.has(t.id)) bad('definition', `the template ${t.id} is defined twice`, [t.id]);
+    templates.set(t.id, t);
+  }
+  const families = new Map<string, TemplateDef[]>();
+  for (const t of defs.templates)
+    if (t.family) families.set(t.family, [...(families.get(t.family) ?? []), t]);
+  // One key is one word: a second definition of a key is reported and left out.
+  const words = new Map<string, WordDef>();
+  for (const w of defs.words) {
+    const have = words.get(w.key);
+    if (have)
+      bad(
+        'definition',
+        `the key "${w.key}" is defined twice${have.kind === w.kind ? '' : ` (as a ${have.kind} and as a ${w.kind})`}: one key is one word`,
+        [w.key],
+      );
+    else words.set(w.key, w);
+  }
+  const wordList = [...words.values()];
+  const made = new Set(defs.templates.map((t) => t.makes));
+  const parsed = new Map<string, Form[]>();
+  for (const t of defs.templates) {
+    try {
+      parsed.set(t.id, parsePattern(t.pattern));
+    } catch (e) {
+      bad('definition', `${t.id}: ${(e as Error).message}`, [t.id]);
+      parsed.set(t.id, []);
+    }
+  }
+
+  // ---- what a slot may be narrowed to
+  const isWithin = (inner: string, outer: string): boolean => {
+    for (let s: string | undefined = inner; s; s = defs.within[s]) if (s === outer) return true;
+    return false;
+  };
+
+  // ---- how each word fills its templates; a variant takes its parent's and may only narrow them
+  const fills = new Map<string, Filling[]>();
+  const own = (w: WordDef): Filling[] => {
+    const out: Filling[] = [];
+    for (const u of w.uses ?? []) {
+      const ts = templates.has(u.template)
+        ? [templates.get(u.template) as TemplateDef]
+        : families.get(u.template);
+      if (!ts) {
+        bad('definition', `"${w.key}" fills "${u.template}", which is not a template or a family`, [w.key]);
+        continue;
+      }
+      for (const t of ts) {
+        if (t.boundTo !== w.kind)
+          bad(
+            'definition',
+            `"${w.key}" is a ${w.kind} and fills ${t.id}, which ${t.boundTo ? `is for a ${t.boundTo}` : 'no word fills'}`,
+            [w.key, t.id],
+          );
+        const accepts: Record<string, string> = {};
+        for (const [slot, list] of Object.entries(t.choices ?? {})) {
+          const pick = u.accepts?.[slot] ?? list[0];
+          if (!list.includes(pick))
+            bad(
+              'definition',
+              `"${w.key}" narrows the slot ${slot} of ${t.id} to ${pick}, which is not one of its choices (${list.join(', ')})`,
+              [w.key, t.id],
+            );
+          accepts[slot] = pick;
+        }
+        for (const slot of Object.keys(u.accepts ?? {}))
+          if (!ts.some((x) => x.choices?.[slot]))
+            bad('definition', `"${w.key}" narrows the slot ${slot}, which ${u.template} does not have`, [
+              w.key,
+              u.template,
+            ]);
+        out.push({ template: t.id, words: u.words ?? {}, accepts });
+      }
+    }
+    return out;
+  };
+  const resolve = (w: WordDef, seen: string[] = []): Filling[] => {
+    const done = fills.get(w.key);
+    if (done) return done;
+    let mine = own(w);
+    if (w.variantOf) {
+      const parent = words.get(w.variantOf);
+      if (!parent || seen.includes(w.key))
+        bad(
+          'definition',
+          `"${w.key}" is a variant of "${w.variantOf}", which ${parent ? 'is a variant of it in turn' : 'is not defined'}`,
+          [w.key],
+        );
+      else {
+        if (parent.kind !== w.kind)
+          bad(
+            'narrowing',
+            `"${w.key}" is a ${w.kind} and its parent "${parent.key}" is a ${parent.kind}: a variant keeps its parent's kind`,
+            [w.key, parent.key],
+          );
+        const theirs = resolve(parent, [...seen, w.key]);
+        if (!w.uses) mine = theirs;
+        else
+          for (const f of mine) {
+            const same = theirs.filter((x) => x.template === f.template);
+            if (!same.length) {
+              bad(
+                'narrowing',
+                `"${w.key}" fills the template ${f.template}, which its parent "${parent.key}" does not: a variant may only be stricter than its parent`,
+                [w.key, parent.key, f.template],
+              );
+              continue;
+            }
+            // It must sit inside one of its parent's fillings of that template.
+            const wider = (p: Filling): string | undefined => {
+              for (const [slot, pick] of Object.entries(f.accepts))
+                if (!isWithin(pick, p.accepts[slot]))
+                  return `takes ${pick === '-' ? 'nothing' : pick} in the slot ${slot} of ${f.template}, where its parent "${parent.key}" takes ${p.accepts[slot] === '-' ? 'nothing' : p.accepts[slot]}: a variant may narrow a slot, never widen it`;
+              for (const name of new Set([...Object.keys(p.words), ...Object.keys(f.words)]))
+                if (f.words[name] !== p.words[name])
+                  return `changes the fixed word of ${f.template} from "${p.words[name] ?? ''}" to "${f.words[name] ?? ''}": that is a new word, not a variant`;
+              return undefined;
+            };
+            const reasons = same.map(wider);
+            if (reasons.every((r) => r !== undefined))
+              bad('narrowing', `"${w.key}" ${reasons[0]}`, [w.key, parent.key, f.template]);
+          }
+      }
+    }
+    fills.set(w.key, mine);
+    return mine;
+  };
+  for (const w of wordList) resolve(w);
+
+  // ---- every written form
+  const forms: FormRow[] = [];
+  const formsByWord = new Map<string, FormRow[]>();
+  const spelt = new Map<string, FormRow>();
+  for (const w of wordList) {
+    const kind = kinds.get(w.kind);
+    if (!kind) {
+      bad('definition', `"${w.key}" has the kind "${w.kind}", which is not defined`, [w.key]);
+      continue;
+    }
+    const rows = formsOf(w, kind).map((f) => ({ ...f, key: w.key, kind: w.kind }));
+    for (const role of kind.roles)
+      if (!role.optional && !rows.some((r) => r.role === role.id))
+        bad(
+          'definition',
+          `"${w.key}" has no ${role.id} form (${role.what}), which every ${kind.id} needs: it is not complete`,
+          [w.key],
+        );
+    for (const a of w.aliases ?? [])
+      if (!kind.roles.some((r) => r.id === a.role))
+        bad(
+          'definition',
+          `the alias "${a.text}" of "${w.key}" names the role ${a.role}, which a ${kind.id} does not have`,
+          [w.key],
+        );
+    for (const role of Object.keys(w.forms ?? {}))
+      if (!kind.roles.some((r) => r.id === role))
+        bad('definition', `"${w.key}" gives a ${role} form, which a ${kind.id} does not have`, [w.key]);
+    formsByWord.set(w.key, rows);
+    forms.push(...rows);
+    // One spelling is one word: a form may not be spelt like a form of another word.
+    for (const r of rows) {
+      const other = spelt.get(r.text);
+      if (other && other.key !== w.key)
+        bad(
+          'definition',
+          `"${r.text}" is a form of both "${other.key}" (${other.kind}) and "${w.key}" (${w.kind}): one spelling is one word`,
+          [other.key, w.key],
+        );
+      else spelt.set(r.text, r);
+    }
+    // Completeness: what every word of the kind must be able to make.
+    const makes = new Set((fills.get(w.key) ?? []).map((f) => templates.get(f.template)?.makes));
+    for (const need of kind.complete ?? [])
+      if (!makes.has(need))
+        bad(
+          'definition',
+          `"${w.key}" fills no template that makes ${need}, which every ${kind.id} needs: it is not complete`,
+          [w.key],
+        );
+  }
+
+  // ---- classes of words: a kind's role, for all its words or for the group that binds a template alike
+  interface Member {
+    cls: string;
+    text: string;
+    word: { key: string; kind: string; role: string };
+  }
+  const members: Member[] = [];
+  const classNames = new Set<string>();
+  const groupNames = new Map<string, string>();
+  const classFor = (
+    kindId: string,
+    role: string,
+    group: WordDef[] | undefined,
+    forTemplate?: string,
+  ): string => {
+    let cls = `${kindId}.${role}`;
+    if (group) {
+      const sig = `${cls}|${group.map((w) => w.key).join('|')}`;
+      let name = groupNames.get(sig);
+      if (!name) {
+        name = `${cls}/${group[0].key.replace(/ /g, '-')}`;
+        for (let i = 2; classNames.has(name); i++) name = `${cls}/${group[0].key.replace(/ /g, '-')}.${i}`;
+        groupNames.set(sig, name);
+      }
+      cls = name;
+    }
+    if (classNames.has(cls)) return cls;
+    classNames.add(cls);
+    for (const w of group ?? wordList.filter((x) => x.kind === kindId)) {
+      const fs = (formsByWord.get(w.key) ?? []).filter((f) => f.role === role && f.text);
+      if (!fs.length && forTemplate)
+        bad('definition', `"${w.key}" fills ${forTemplate}, which needs its ${role} form, and has none`, [
+          w.key,
+          forTemplate,
+        ]);
+      for (const f of fs) members.push({ cls, text: f.text, word: { key: w.key, kind: w.kind, role } });
+    }
+    return cls;
+  };
+
+  /** What a slot name stands for: a template's result, a kind's words, or a lexeme. */
+  const symbolOf = (name: string): { sym: string; label: string } => {
+    if (LEXEMES.includes(name)) return { sym: name, label: name.toLowerCase() };
+    if (made.has(name)) return { sym: name, label: lowerFirst(name) };
+    const [k, role] = name.split('.');
+    const kind = kinds.get(k.toLowerCase());
+    if (kind) {
+      const roleId = role ?? kind.roles[0]?.id;
+      if (kind.roles.some((r) => r.id === roleId))
+        return { sym: classFor(kind.id, roleId, undefined), label: kind.id };
+    }
+    return { sym: name, label: lowerFirst(name) };
+  };
+
+  // ---- templates into productions over symbols and fixed words
+  interface Raw {
+    lhs: string;
+    rhs: (string | { lit: string })[];
+    labels: (string | null)[];
+    meta: Omit<ProdMeta, 'labels'>;
+    id: string;
+  }
+  const raw: Raw[] = [];
+  const literalWords = new Set<string>();
+  const literals = new Map<string, string[]>();
+  const usedJoins = new Set<string>();
+  type Piece = { sym: string | { lit: string }; label: string | null; fixed?: string };
+  type Group = { filling: Filling; members: WordDef[] };
+
+  // The words that bind each template alike. A word in two such groups for the same form (`enter "A"`
+  // and `enter "A" into …`) is written out in each, so nothing has to be decided at the word itself.
+  const groupsOf = new Map<string, Group[]>();
+  const sigsOf = new Map<string, Set<string>>();
+  const kindRoles = (t: TemplateDef): string[] => {
+    const kind = kinds.get(t.boundTo ?? '');
+    const out = new Set<string>();
+    for (const f of parsed.get(t.id) ?? [])
+      for (const p of f.parts)
+        if (p.type === 'role' && kind?.roles.some((r) => r.id === p.name)) out.add(p.name);
+    return [...out];
+  };
+  for (const t of defs.templates) {
+    const bound = (parsed.get(t.id) ?? []).some((f) =>
+      f.parts.some((p) => p.type === 'role' || p.type === 'choice'),
+    );
+    if (!bound || t.list) continue;
+    if (!t.boundTo || !kinds.has(t.boundTo)) {
+      bad('definition', `${t.id} has parts a word must fill, and names no kind that fills them`, [t.id]);
+      continue;
+    }
+    const bySig = new Map<string, Group>();
+    for (const w of wordList)
+      for (const f of fills.get(w.key) ?? []) {
+        if (f.template !== t.id) continue;
+        const sig = JSON.stringify([Object.entries(f.accepts).sort(), Object.entries(f.words).sort()]);
+        const g = bySig.get(sig) ?? { filling: f, members: [] };
+        if (!g.members.includes(w)) g.members.push(w);
+        bySig.set(sig, g);
+      }
+    groupsOf.set(t.id, [...bySig.values()]);
+    for (const g of bySig.values()) {
+      const sig = g.members.map((w) => w.key).join('|');
+      for (const role of kindRoles(t))
+        for (const w of g.members) {
+          const k = `${t.boundTo}.${role}|${w.key}`;
+          sigsOf.set(k, (sigsOf.get(k) ?? new Set()).add(sig));
+        }
+    }
+  }
+  // The same holds for a word written alike in two of its roles (`at least` as a claim and as a count).
+  const rolesOfText = new Map<string, Set<string>>();
+  for (const f of forms)
+    rolesOfText.set(f.text, (rolesOfText.get(f.text) ?? new Set()).add(`${f.kind}.${f.role}`));
+  const isSplit = (kindId: string, role: string, w: WordDef): boolean =>
+    (sigsOf.get(`${kindId}.${role}|${w.key}`)?.size ?? 0) > 1 ||
+    (formsByWord.get(w.key) ?? []).some((f) => f.role === role && (rolesOfText.get(f.text)?.size ?? 0) > 1);
+
+  const lits = (t: TemplateDef, text: string, fixed?: string): Piece[] => {
+    const terms = literalTerms(text);
+    if (!fixed) literals.set(t.id, [...new Set([...(literals.get(t.id) ?? []), ...terms])]);
+    for (const w of terms) literalWords.add(w);
+    return terms.map((lit, i) => ({ sym: { lit }, label: null, fixed: i === 0 ? fixed : undefined }));
+  };
+
+  const piecesOf = (t: TemplateDef, p: Part, group: Group | undefined): Piece[][] => {
+    const opt = (alts: Piece[][]): Piece[][] => (p.optional ? [[], ...alts] : alts);
+    const named = (label: string | undefined, fallback: string): string | null => {
+      const name = label ?? fallback;
+      if (RESERVED.includes(name))
+        bad(
+          'definition',
+          `${t.id} names a part "${name}", which the reading keeps for itself: give the part another name`,
+          [t.id],
+        );
+      return name === 'skip' ? null : name;
+    };
+    if (p.type === 'word') return opt([lits(t, p.text)]);
+    if (p.type === 'slot') {
+      const { sym, label } = symbolOf(p.name);
+      return opt([[{ sym, label: named(p.label, label) }]]);
+    }
+    if (p.type === 'join') {
+      const out: Piece[][] = [];
+      for (const j of p.word === '&' ? defs.joiners : [p.word]) {
+        if (!defs.joiners.includes(j))
+          bad('definition', `${t.id} uses "${j}" as a joiner, which is not one`, [t.id]);
+        for (const comma of p.comma === 'either' ? ['', ','] : [p.comma === 'yes' ? ',' : '']) {
+          const sym = `${comma}${j}~${p.cls}`;
+          usedJoins.add(sym);
+          out.push([{ sym, label: 'join' }]);
+        }
+      }
+      if (!defs.joinClasses[p.cls])
+        bad('definition', `${t.id} joins by the class ${p.cls}, which is not a joiner class`, [t.id]);
+      return opt(out);
+    }
+    if (!group) return [[]];
+    if (p.type === 'choice') {
+      const pick = group.filling.accepts[p.name];
+      if (pick === undefined) {
+        bad('definition', `${t.id} has the slot {${p.name}} and lists no choices for it`, [t.id]);
+        return [[]];
+      }
+      if (pick === '-') return [[]];
+      const { sym } = symbolOf(`${pick}${p.shape}`);
+      return opt([[{ sym, label: named(p.label, lowerFirst(p.name)) }]]);
+    }
+    const fixed = group.filling.words[p.name];
+    if (fixed !== undefined) return opt([lits(t, fixed)]);
+    const kind = kinds.get(t.boundTo as string);
+    // Not a form of the word: the word must bind it. A word that does not, leaves the form out.
+    if (!kind?.roles.some((r) => r.id === p.name)) return [];
+    const out: Piece[][] = [];
+    const together = group.members.filter((w) => !isSplit(kind.id, p.name, w));
+    if (together.length) out.push([{ sym: classFor(kind.id, p.name, together, t.id), label: 'word' }]);
+    for (const w of group.members.filter((x) => isSplit(kind.id, p.name, x))) {
+      const fs = (formsByWord.get(w.key) ?? []).filter((f) => f.role === p.name && f.text);
+      if (!fs.length)
+        bad('definition', `"${w.key}" fills ${t.id}, which needs its ${p.name} form, and has none`, [
+          w.key,
+          t.id,
+        ]);
+      for (const f of fs) out.push(lits(t, f.text, w.key));
+    }
+    return opt(out);
+  };
+
+  for (const t of defs.templates) {
+    const formsOfT = parsed.get(t.id) ?? [];
+    if (t.list) {
+      const item = formsOfT[0]?.parts[0];
+      if (formsOfT.length !== 1 || formsOfT[0].parts.length !== 1 || item?.type !== 'slot') {
+        bad('definition', `${t.id} is a list: its pattern is the one slot it lists`, [t.id]);
+        continue;
+      }
+      if (!defs.joinClasses[t.list.join])
+        bad('definition', `${t.id} joins by the class ${t.list.join}, which is not a joiner class`, [t.id]);
+      const x = symbolOf(item.name).sym;
+      raw.push({
+        lhs: t.makes,
+        rhs: [x],
+        labels: ['item'],
+        meta: { shape: 'pass', template: t.id },
+        id: t.id,
+      });
+      for (const j of defs.joiners) {
+        const run = `${t.makes}&${j}`;
+        raw.push({
+          lhs: t.makes,
+          rhs: [run],
+          labels: ['item'],
+          meta: { shape: 'pass', template: t.id },
+          id: t.id,
+        });
+        for (const comma of t.list.comma === 'optional' ? ['', ','] : ['']) {
+          const sym = `${comma}${j}~${t.list.join}`;
+          usedJoins.add(sym);
+          for (const first of [x, run])
+            raw.push({
+              lhs: run,
+              rhs: [first, sym, x],
+              labels: ['items', 'join', 'items'],
+              meta: { shape: 'list', template: t.id },
+              id: t.id,
+            });
+        }
+      }
+      continue;
+    }
+    const bound = formsOfT.some((f) => f.parts.some((p) => p.type === 'role' || p.type === 'choice'));
+    const groups: (Group | undefined)[] = bound ? (groupsOf.get(t.id) ?? []) : [undefined];
+    for (const g of groups)
+      for (const form of formsOfT) {
+        let seqs: Piece[][] = [[]];
+        for (const p of form.parts) {
+          const alts = piecesOf(t, p, g);
+          seqs = seqs.flatMap((s) => alts.map((a) => [...s, ...a]));
+        }
+        for (const s of seqs) {
+          if (!s.length) {
+            if (!g)
+              bad('definition', `${t.id} may be empty: every template must hold at least one word`, [t.id]);
+            continue;
+          }
+          const fixed = s.find((x) => x.fixed)?.fixed;
+          raw.push({
+            lhs: t.makes,
+            rhs: s.map((x) => x.sym),
+            labels: s.map((x) => x.label),
+            meta: {
+              shape: t.seq ? 'seq' : t.pass ? 'pass' : 'plain',
+              template: t.id,
+              tag: form.tag,
+              fixed: fixed ? { word: fixed } : undefined,
+            },
+            id: form.tag ? `${t.id}/${form.tag}` : t.id,
+          });
+        }
+      }
+  }
+
+  // ---- which written words need a terminal of their own
+  const classesOfText = new Map<string, Set<string>>();
+  for (const m of members) {
+    if (isCapital(m.text)) continue;
+    const ws = m.text.split(' ');
+    if (ws.length > 1) for (const w of ws) literalWords.add(w);
+    const set = classesOfText.get(m.text) ?? new Set();
+    set.add(m.cls);
+    classesOfText.set(m.text, set);
+  }
+  for (const [text, set] of classesOfText) if (set.size > 1 && !text.includes(' ')) literalWords.add(text);
+  for (const j of defs.joiners) {
+    if (literalWords.has(j) || classesOfText.has(j))
+      bad('definition', `"${j}" is a joiner and cannot also be another word`, [j]);
+    literalWords.delete(j);
+  }
+
+  // ---- the productions
+  const productions: Production[] = [];
+  const meta = new Map<string, ProdMeta>();
+  const lexicon = new Map<string, LexEntry>();
+  const capitals = new Map<string, LexEntry>();
+  const seenProd = new Map<string, string>();
+  const add = (lhs: string, rhs: string[], m: ProdMeta, idBase: string): void => {
+    const sig = `${lhs}→${rhs.join(' ')}`;
+    const have = seenProd.get(sig);
+    if (have !== undefined) {
+      const other = meta.get(have);
+      if (m.template && other?.template && other.template !== m.template)
+        bad(
+          'conflict',
+          `the templates ${other.template} and ${m.template} both make ${lhs} from the same parts`,
+          [other.template, m.template],
+        );
+      return;
+    }
+    let id = idBase;
+    for (let i = 2; meta.has(id); i++) id = `${idBase}~${i}`;
+    seenProd.set(sig, id);
+    productions.push({ lhs, rhs, id });
+    meta.set(id, m);
+  };
+  for (const j of defs.joiners) lexicon.set(j, { term: j, joiner: true });
+  for (const w of literalWords) {
+    if (isCapital(w)) capitals.set(w, { term: q(w) });
+    else lexicon.set(w, { term: q(w) });
+  }
+  for (const r of raw)
+    add(
+      r.lhs,
+      r.rhs.map((s) => (typeof s === 'string' ? s : q(s.lit))),
+      { ...r.meta, labels: r.labels },
+      r.id,
+    );
+  for (const m of members) {
+    if (m.word.kind === 'type') {
+      // A type name is one lexeme (a run of capitalised words): the lexer finds it whole.
+      capitals.set(m.text, { term: 'TYPE', info: { ...m.word, plural: m.word.role === 'many' } });
+      continue;
+    }
+    if (isCapital(m.text)) {
+      capitals.set(m.text, { term: q(m.text), info: m.word });
+      add(m.cls, [q(m.text)], { shape: 'word', labels: [null], word: m.word }, `${m.cls}:${m.text}`);
+      continue;
+    }
+    const ws = m.text.split(' ');
+    if (ws.length === 1 && !literalWords.has(m.text)) {
+      const term = `${m.cls}!`;
+      lexicon.set(m.text, { term, info: m.word });
+      add(m.cls, [term], { shape: 'class', labels: ['word'] }, `${m.cls}:class`);
+    } else
+      add(
+        m.cls,
+        ws.map(q),
+        { shape: 'word', labels: ws.map(() => null), word: m.word },
+        `${m.cls}:${m.text}`,
+      );
+  }
+  // The `type` kind: its words reach the grammar as the TYPE lexeme, whether or not a template names it.
+  for (const w of wordList)
+    if (w.kind === 'type')
+      for (const f of formsByWord.get(w.key) ?? [])
+        if (f.text) {
+          if (!isCapital(f.text))
+            bad(
+              'definition',
+              `the type "${f.text}" must start with a capital letter: case tells a type from every other word`,
+              [w.key],
+            );
+          capitals.set(f.text, {
+            term: 'TYPE',
+            info: { key: w.key, kind: 'type', role: f.role, plural: f.role === 'many' },
+          });
+        }
+  // A lower-case form may not be spelt like a type, and no other form may start with a capital
+  // unless its kind is written that way on purpose (an actor).
+  for (const f of forms) {
+    const first = f.text.split(' ')[0];
+    if (f.kind !== 'type' && isCapital(first) && capitals.get(f.text)?.term === 'TYPE')
+      bad('names', `"${f.text}" is both a type and a ${f.kind}`, [f.key]);
+  }
+
+  // ---- words a joiner passes over when it looks at what follows
+  const firstWordKinds = new Map<string, Set<string>>();
+  for (const f of forms) {
+    const first = f.text.split(' ')[0];
+    if (!first) continue;
+    firstWordKinds.set(first, (firstWordKinds.get(first) ?? new Set()).add(f.kind));
+  }
+  for (const [w, e] of lexicon) {
+    const ks = firstWordKinds.get(w);
+    if (ks?.size && [...ks].every((k) => defs.joinSkips.includes(k))) e.skip = true;
+  }
+
+  // ---- every slot must be something
+  const lhsSet = new Set(productions.map((p) => p.lhs));
+  const known = (s: string): boolean =>
+    lhsSet.has(s) || LEXEMES.includes(s) || s.startsWith("'") || s.endsWith('!') || usedJoins.has(s);
+  for (const p of productions)
+    for (const s of p.rhs)
+      if (!known(s)) {
+        const who = meta.get(p.id)?.template ?? p.id;
+        bad('definition', `${who} names "${s}", which no template builds and no kind has`, [who]);
+      }
+  for (const [c, anchors] of Object.entries(defs.joinClasses))
+    for (const anchor of anchors)
+      if (!lhsSet.has(anchor) && !LEXEMES.includes(anchor) && !literalWords.has(anchor))
+        bad('definition', `the joiner class ${c} names "${anchor}", which no template builds`, [c]);
+  if (!lhsSet.has(defs.start))
+    bad('definition', `nothing builds "${defs.start}", which a line is`, [defs.start]);
+
+  // ---- a written example of any symbol, for reports
+  const shortest = new Map<string, string[]>();
+  const SAMPLES: Record<string, string> = {
+    TEXT: '"Save"',
+    VALUE: "'5'",
+    PATTERN: '/\\d+/',
+    REF: '{{x}}',
+    NUMBER: '3',
+    COUNTOF: '3 of',
+    ORDINAL: '2nd',
+    PICK: '#2',
+    MEMBER: '.name',
+    TYPE: 'Row',
+    $end: 'the end of the line',
+  };
+  const termSample = new Map<string, string>();
+  for (const [w, e] of lexicon) if (!termSample.has(e.term)) termSample.set(e.term, w);
+  const sampleTerm = (s: string): string => {
+    if (s.startsWith("'")) return s.slice(1, -1);
+    if (SAMPLES[s]) return SAMPLES[s];
+    const j = /^(,?)([a-z]+)~/.exec(s);
+    if (j) return `${j[1] ? ', ' : ''}${j[2]}`;
+    return termSample.get(s) ?? s;
+  };
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const p of productions) {
+      const parts: string[] = [];
+      let ok = true;
+      for (const s of p.rhs) {
+        if (lhsSet.has(s)) {
+          const sub = shortest.get(s);
+          if (!sub) {
+            ok = false;
+            break;
+          }
+          parts.push(...sub);
+        } else parts.push(sampleTerm(s));
+      }
+      if (!ok) continue;
+      const have = shortest.get(p.lhs);
+      if (!have || parts.length < have.length) {
+        shortest.set(p.lhs, parts);
+        changed = true;
+      }
+    }
+  }
+  for (const s of lhsSet)
+    if (!shortest.has(s))
+      bad('definition', `"${s}" can never be finished: its templates only lead back to themselves`, [s]);
+  const sample = (s: string): string => (shortest.get(s) ?? [sampleTerm(s)]).join(' ');
+  const owner = (id: string): string => {
+    const m = meta.get(id);
+    if (m?.template) return m.template;
+    if (m?.word) return `the word "${m.word.key}"`;
+    return id.replace(/:class$/, '');
+  };
+
+  return {
+    start: defs.start,
+    productions,
+    meta,
+    lexicon,
+    capitals,
+    forms,
+    fills,
+    literals,
+    problems,
+    sample,
+    owner,
+  };
+}
