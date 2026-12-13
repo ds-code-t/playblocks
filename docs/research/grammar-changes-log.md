@@ -324,3 +324,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **The default name falls back to the type's own name** (**Dan**, 2026-12-13 02:06): `match`, `text`; no general key. (Recorded 02:06 by `hold-1212b`.)
 - **`get` fetches without saving** (**Dan**, 2026-12-13 02:08): gives `it` / `them`, no saved name; changes 02:05 (`get` no longer a similar word to `save`). Not built. (Recorded 02:08 by `hold-1212b`.)
 - **`Data` element type with Table, Row, Cell variants; `query` value type** (**Dan**, 2026-12-13 02:16): `get every 'users[active].name' query Data in {{data}}`. Not built. (Recorded 02:16 by `hold-1212b`.)
+- **A query in front of `Data` needs no type word** (**Dan**, 2026-12-13 02:18): `get every 'users[active].name' Data in {{data}}`; a query shaped like a number or date takes `query`. Not built. (Recorded 02:18 by `hold-1212b`.)
