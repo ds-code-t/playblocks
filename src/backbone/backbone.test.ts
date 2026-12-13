@@ -390,9 +390,11 @@ test('a variant that widens its parent is refused, whichever way it widens', () 
       key: 'key in',
       kind: 'verb',
       variantOf: 'enter',
-      uses: [{ template: 'action.put', accepts: { A: 'Value', B: 'Thing' }, words: { link: 'onto' } }],
+      uses: [
+        { template: 'action.put.optional', accepts: { A: 'Value', B: 'Thing' }, words: { link: 'onto' } },
+      ],
     })[0],
-    /changes the fixed word of action\.put from "into" to "onto"/,
+    /changes the fixed word of action\.put\.optional from "into" to "onto"/,
   );
   // Something where the parent takes nothing.
   assert.match(
@@ -426,12 +428,12 @@ test('before and after on the page, in a Data list and in a written list', () =>
   // In a Data list: the opener names the stored list, both sides are values.
   assert.equal(
     reading('in {{letters}}, ensure "b" is before "c"'),
-    'chain.opener(opener=relation.opener(word=in obj={{letters}}) mark=mark.opener/comma then=step.check(mode=ensure checks=check(subject="b" claims=relation.claim(tense=is/now word=before obj="c"))))',
+    'chain.opener(opener=opener(head=noun.ref(word=anything filters=[relation.filter(word=in obj={{letters}})])) mark=mark.opener/comma then=step.check(mode=ensure checks=check(subject="b" claims=relation.claim(tense=is/now word=before obj="c"))))',
   );
   // In a list written in the text: the opener holds the list as a group.
   assert.equal(
-    reading('in ("a" and "b" and "c"), ensure "b" is before "c" and "c" is after "a"'),
-    'chain.opener(opener=relation.opener(word=in obj=noun.group(group=anys(join=and items=["a" "b" "c"]))) mark=mark.opener/comma then=step.check(mode=ensure checks=checks(join=and items=[check(subject="b" claims=relation.claim(tense=is/now word=before obj="c")) check(subject="c" claims=relation.claim(tense=is/now word=after obj="a"))])))',
+    reading('in ("a" and "b" and "c"), ensure "b" is before "c", and "c" is after "a"'),
+    'chain.opener(opener=opener(head=noun.ref(word=anything filters=[relation.filter(word=in obj=noun.group(group=anys(join=and items=["a" "b" "c"])))])) mark=mark.opener/comma then=step.check(mode=ensure checks=checks(join=and items=[check(subject="b" claims=relation.claim(tense=is/now word=before obj="c")) check(subject="c" claims=relation.claim(tense=is/now word=after obj="a"))])))',
   );
   // Each is one word with one template family, whatever stands on its sides.
   for (const w of ['before', 'after']) {
@@ -439,7 +441,7 @@ test('before and after on the page, in a Data list and in a written list', () =>
     assert.ok(hit?.is === 'word');
     assert.deepEqual(
       hit.fills.map((f) => f.id),
-      ['relation.claim', 'relation.filter', 'relation.opener'],
+      ['relation.claim', 'relation.filter'],
     );
     assert.deepEqual(hit.fills[0].takes, { Obj: 'Any' });
   }
@@ -489,18 +491,25 @@ test('a filter describes the nearest noun; after `and` the first noun of the phr
     refusal('click the Row with a Cell and that is checked'),
     /`and that` needs a `that` before it/,
   );
+  // A written value takes no filter: there is no noun for it to describe.
+  assert.ok(refusal('ensure the Row contains "A" in the Table'));
+  // An opener is a filter with nothing before it: it describes anything, and `and` goes back to that.
   assert.match(
-    refusal('ensure the Row contains "A" in the Table'),
-    /no thing before this for it to describe/,
+    reading('in the Table and above the Footer, click the Link'),
+    /opener=opener\(head=noun\.ref\(word=anything filters=\[relation\.filter\(word=in obj=noun\.thing\(det=the type=Table\)\) relation\.filter\(word=above/,
+  );
+  assert.match(
+    reading('in the Table with a Checkbox, click the Link'),
+    /filters=\[relation\.filter\(word=in obj=noun\.thing\(det=the type=Table filters=\[claimverb\.filter\(word=with/,
   );
   // What follows a part describes the thing the part is read from.
   assert.equal(
     reading('log the Button label in the Table'),
     'step.act(action=action.do(word=log obj=noun.part(of=noun.thing(det=the type=Button filters=[relation.filter(word=in obj=noun.thing(det=the type=Table))]) parts=part(type=label))))',
   );
-  // After a claim with two ends, the nearest noun is the second end.
+  // After a filter with two ends, the nearest noun is the second end.
   assert.match(
-    reading('ensure {{n}} is between the Header and the Footer in the Table'),
+    reading('click the Row between the Header and the Footer in the Table'),
     /to=noun\.thing\(det=the type=Footer filters=\[relation\.filter\(word=in/,
   );
 });
@@ -508,10 +517,31 @@ test('a filter describes the nearest noun; after `and` the first noun of the phr
 test('`and` joins like with like: a thing, a claim, a state, a step, each told by the word after it', () => {
   assert.match(reading('click the "Save" Button and the "Cancel" Button'), /obj=things\(join=and items=\[/);
   assert.match(reading('ensure the Row and the Cell are visible'), /subject=anys\(join=and items=\[/);
+  // A check with its own subject comes after a comma; with no comma, `and` goes on with a list.
   assert.match(
-    reading('ensure the Row is checked and the Cell is visible'),
+    reading('ensure the Row is checked, and the Cell is visible'),
     /checks=checks\(join=and items=\[check\(/,
   );
+  assert.match(refusal('ensure the Row is checked and the Cell is visible'), /"and" cannot stand here/);
+  assert.match(
+    reading('ensure the Cell contains a number or a date'),
+    /obj=anys\(join=or items=\[noun\.value\(det=a type=number\) noun\.value\(det=a type=date\)\]\)/,
+  );
+  // Inside `that`, a claim takes one object, so `and` goes back to the list of the action.
+  assert.match(
+    reading('click the Row that contains "A" and the Cell'),
+    /obj=things\(join=and items=\[noun\.thing\(det=the type=Row filters=\[that\(.*\)\]\) noun\.thing\(det=the type=Cell\)\]\)/,
+  );
+  // Verbs that fill their template alike are a list too, and share what follows them.
+  assert.match(
+    reading('hover over and click the "Save" Button'),
+    /action=action\.do\(word=words\(join=and items=\[hover over click\]\) obj=noun\.thing/,
+  );
+  assert.match(
+    reading('go back and reload the page'),
+    /^steps\(items=\[step\.act\(action=action\.do\(word=go back\)\)/,
+  );
+  assert.ok(refusal('press and click the "Save" Button'));
   assert.match(
     reading('ensure the Row is checked and is enabled'),
     /claims=claims\(join=and items=\[claim\.state/,
@@ -635,7 +665,7 @@ test('lookup answers what any word, form, alias, fixed word, template, family, k
   assert.equal(containing.made, true);
   assert.deepEqual(
     containing.fills.map((f) => f.id),
-    ['claimverb.claim', 'claimverb.filter', 'claimverb.opener'],
+    ['claimverb.claim', 'claimverb.filter'],
   );
 
   const are = one('are')[0];
@@ -651,14 +681,14 @@ test('lookup answers what any word, form, alias, fixed word, template, family, k
   assert.ok(one('and').some((h) => h.is === 'fixed word'));
   assert.ok(one(',').some((h) => h.is === 'fixed word'));
 
-  const template = one('action.put')[0];
+  const template = one('action.put.optional')[0];
   assert.ok(template.is === 'template');
   assert.ok(template.words.some((w) => w.key === 'enter' && w.fixedWords.link === 'into'));
   // `relation` is a kind of word and the family of templates its words fill: both are found.
   const family = one('relation').find((h) => h.is === 'family');
-  assert.ok(family?.is === 'family' && family.words.includes('in') && family.templates.length === 3);
+  assert.ok(family?.is === 'family' && family.words.includes('in') && family.templates.length === 2);
   const kind = one('relation').find((h) => h.is === 'kind');
-  assert.ok(kind?.is === 'kind' && kind.words.includes('before') && kind.complete?.includes('Opener'));
+  assert.ok(kind?.is === 'kind' && kind.words.includes('before') && kind.complete?.includes('Filter'));
   assert.ok(one('Claim').some((h) => h.is === 'slot'));
   assert.ok(one('"Save"').some((h) => h.is === 'lexeme' && h.name === 'TEXT'));
   assert.ok(one('Item').some((h) => h.is === 'joiner class'));
@@ -711,7 +741,7 @@ test('the operations: grammar.prove, grammar.lookup, grammar.read and grammar.te
   const verbs = await run('grammar.templates', { kind: 'verb' });
   assert.deepEqual(
     verbs.templates.map((t: { id: string }) => t.id),
-    ['action.do', 'action.put', 'action.name'],
+    ['action.do', 'action.put', 'action.put.optional', 'action.name'],
   );
 });
 

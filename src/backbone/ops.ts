@@ -3,7 +3,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { DEFINITIONS } from './definitions.ts';
 import { read, show } from './engine.ts';
-import { type Hit, indexOf, lookup } from './lookup.ts';
+import { type Hit, indexOf, lookup, makesOf } from './lookup.ts';
 import { engineFor, prove } from './prove.ts';
 
 const READ = {
@@ -143,7 +143,10 @@ export const grammarTemplates = defineOp({
   run: (i: { makes?: string; kind?: string }) => {
     const ts = DEFINITIONS.templates.filter(
       (t) =>
-        (!i.makes || t.makes.toLowerCase() === i.makes.toLowerCase()) && (!i.kind || t.boundTo === i.kind),
+        (!i.makes ||
+          makesOf(t).some((m) => m.toLowerCase() === i.makes?.toLowerCase()) ||
+          t.makes.replace('@', '').toLowerCase() === i.makes.toLowerCase()) &&
+        (!i.kind || t.boundTo === i.kind),
     );
     return {
       count: ts.length,

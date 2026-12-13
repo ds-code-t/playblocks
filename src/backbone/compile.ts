@@ -172,16 +172,30 @@ export function compile(defs: Definitions): Compiled {
     else words.set(w.key, w);
   }
   const wordList = [...words.values()];
-  const made = new Set(defs.templates.map((t) => t.makes));
+  // A template with shapes is written once and stands once per shape: `@` is the shape.
+  interface Inst {
+    t: TemplateDef;
+    makes: string;
+    forms: Form[];
+  }
+  const insts: Inst[] = [];
   const parsed = new Map<string, Form[]>();
   for (const t of defs.templates) {
-    try {
-      parsed.set(t.id, parsePattern(t.pattern));
-    } catch (e) {
-      bad('definition', `${t.id}: ${(e as Error).message}`, [t.id]);
-      parsed.set(t.id, []);
+    const all: Form[] = [];
+    for (const shape of t.shapes ?? [undefined]) {
+      const sub = (x: string): string => (shape === undefined ? x : x.replaceAll('@', shape));
+      let forms: Form[] = [];
+      try {
+        forms = parsePattern(sub(t.pattern));
+      } catch (e) {
+        bad('definition', `${t.id}: ${(e as Error).message}`, [t.id]);
+      }
+      insts.push({ t, makes: sub(t.makes), forms });
+      all.push(...forms);
     }
+    parsed.set(t.id, all);
   }
+  const made = new Set(insts.map((i) => i.makes));
 
   // ---- what a slot may be narrowed to
   const isWithin = (inner: string, outer: string): boolean => {
@@ -325,7 +339,9 @@ export function compile(defs: Definitions): Compiled {
       else spelt.set(r.text, r);
     }
     // Completeness: what every word of the kind must be able to make.
-    const makes = new Set((fills.get(w.key) ?? []).map((f) => templates.get(f.template)?.makes));
+    const makes = new Set(
+      (fills.get(w.key) ?? []).map((f) => templates.get(f.template)?.makes.replace('@', '')),
+    );
     for (const need of kind.complete ?? [])
       if (!makes.has(need))
         bad(
@@ -402,6 +418,8 @@ export function compile(defs: Definitions): Compiled {
   const literals = new Map<string, string[]>();
   const usedJoins = new Set<string>();
   type Piece = { sym: string | { lit: string }; label: string | null; fixed?: string };
+  /** Classes of words that may stand as a list: the class, and the joiner class of its list. */
+  const wordLists = new Map<string, string>();
   type Group = { filling: Filling; members: WordDef[] };
 
   // The words that bind each template alike. A word in two such groups for the same form (`enter "A"`
@@ -509,7 +527,17 @@ export function compile(defs: Definitions): Compiled {
     if (!kind?.roles.some((r) => r.id === p.name)) return [];
     const out: Piece[][] = [];
     const together = group.members.filter((w) => !isSplit(kind.id, p.name, w));
-    if (together.length) out.push([{ sym: classFor(kind.id, p.name, together, t.id), label: 'word' }]);
+    if (together.length) {
+      const cls = classFor(kind.id, p.name, together, t.id);
+      out.push([{ sym: cls, label: 'word' }]);
+      // Several words that fill the template alike, joined: they share what follows them.
+      if (p.join) {
+        if (!defs.joinClasses[p.join])
+          bad('definition', `${t.id} joins by the class ${p.join}, which is not a joiner class`, [t.id]);
+        wordLists.set(cls, p.join);
+        out.push([{ sym: `${cls}&list`, label: 'word' }]);
+      }
+    }
     for (const w of group.members.filter((x) => isSplit(kind.id, p.name, x))) {
       const fs = (formsByWord.get(w.key) ?? []).filter((f) => f.role === p.name && f.text);
       if (!fs.length)
@@ -522,8 +550,9 @@ export function compile(defs: Definitions): Compiled {
     return opt(out);
   };
 
-  for (const t of defs.templates) {
-    const formsOfT = parsed.get(t.id) ?? [];
+  for (const inst of insts) {
+    const t = inst.t;
+    const formsOfT = inst.forms;
     if (t.list) {
       const item = formsOfT[0]?.parts[0];
       if (formsOfT.length !== 1 || formsOfT[0].parts.length !== 1 || item?.type !== 'slot') {
@@ -534,22 +563,26 @@ export function compile(defs: Definitions): Compiled {
         bad('definition', `${t.id} joins by the class ${t.list.join}, which is not a joiner class`, [t.id]);
       const x = symbolOf(item.name).sym;
       raw.push({
-        lhs: t.makes,
+        lhs: inst.makes,
         rhs: [x],
         labels: ['item'],
         meta: { shape: 'pass', template: t.id },
         id: t.id,
       });
       for (const j of defs.joiners) {
-        const run = `${t.makes}&${j}`;
+        const run = `${inst.makes}&${j}`;
         raw.push({
-          lhs: t.makes,
+          lhs: inst.makes,
           rhs: [run],
           labels: ['item'],
           meta: { shape: 'pass', template: t.id },
           id: t.id,
         });
-        for (const comma of t.list.comma === 'optional' ? ['', ','] : ['']) {
+        for (const comma of t.list.comma === 'optional'
+          ? ['', ',']
+          : t.list.comma === 'only'
+            ? [',']
+            : ['']) {
           const sym = `${comma}${j}~${t.list.join}`;
           usedJoins.add(sym);
           for (const first of [x, run])
@@ -581,7 +614,7 @@ export function compile(defs: Definitions): Compiled {
           }
           const fixed = s.find((x) => x.fixed)?.fixed;
           raw.push({
-            lhs: t.makes,
+            lhs: inst.makes,
             rhs: s.map((x) => x.sym),
             labels: s.map((x) => x.label),
             meta: {
@@ -594,6 +627,37 @@ export function compile(defs: Definitions): Compiled {
           });
         }
       }
+  }
+
+  // ---- lists of words in a form position (`hover over and click the Button`). A list shares what
+  // follows it, so a class that can also stand last in its template takes none: after it, a joiner
+  // starts the next piece.
+  const wordListSym = (s: string | { lit: string }): string | undefined =>
+    typeof s === 'string' && s.endsWith('&list') ? s.slice(0, -'&list'.length) : undefined;
+  const endsWith = new Set(
+    raw.map((r) => r.rhs[r.rhs.length - 1]).filter((s): s is string => typeof s === 'string'),
+  );
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const cls = raw[i].rhs.map(wordListSym).find((c) => c !== undefined);
+    const last = wordListSym(raw[i].rhs[raw[i].rhs.length - 1]);
+    if (cls !== undefined && (last !== undefined || endsWith.has(cls))) raw.splice(i, 1);
+  }
+  for (const [cls, join] of wordLists) {
+    if (endsWith.has(cls) || !raw.some((r) => r.rhs.includes(`${cls}&list`))) continue;
+    for (const j of defs.joiners) {
+      const run = `${cls}&${j}`;
+      const sym = `${j}~${join}`;
+      usedJoins.add(sym);
+      raw.push({ lhs: `${cls}&list`, rhs: [run], labels: ['item'], meta: { shape: 'pass' }, id: 'words' });
+      for (const first of [cls, run])
+        raw.push({
+          lhs: run,
+          rhs: [first, sym, cls],
+          labels: ['items', 'join', 'items'],
+          meta: { shape: 'list', template: 'words' },
+          id: 'words',
+        });
+    }
   }
 
   // ---- which written words need a terminal of their own
@@ -732,11 +796,13 @@ export function compile(defs: Definitions): Compiled {
     ...productions.flatMap((p) => p.rhs),
     ...Object.values(defs.joinClasses).flat(),
   ]);
-  for (const t of defs.templates)
-    if (!taken.has(t.makes))
-      bad('definition', `${t.id} makes ${t.makes}, which no template takes: it could never be written`, [
-        t.id,
-      ]);
+  for (const inst of insts)
+    if (!taken.has(inst.makes))
+      bad(
+        'definition',
+        `${inst.t.id} makes ${inst.makes}, which no template takes: it could never be written`,
+        [inst.t.id],
+      );
 
   // ---- a written example of any symbol, for reports
   const shortest = new Map<string, string[]>();

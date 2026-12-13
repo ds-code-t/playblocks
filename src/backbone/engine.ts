@@ -338,7 +338,7 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     else out[p.label] = Array.isArray(have) ? [...have, p.reading] : [have as Reading, p.reading];
   }
   const t = engine.templates.get(meta.template as string);
-  return t?.run ? attach(engine, out) : out;
+  return t?.run ? attach(engine, out, t) : out;
 }
 
 /** The nouns in a reading, in the order written, without looking inside another noun. */
@@ -364,29 +364,39 @@ function findNouns(
 /**
  * A run: each link after the head joins the noun its template names. The result is the head.
  * `nearest` is the last noun written before the link, `first` the first noun of the run, `like`
- * the noun that the last link of the named templates joined.
+ * the noun that the last link of the named templates joined. A run with no head written has an
+ * implied one (`anything`): its first filter describes that, and the result keeps the run.
  */
-function attach(engine: Engine, run: ReadingNode): Reading {
-  const head = run.head as Reading;
-  if (run.links === undefined) return head;
-  const links = run.links as Reading;
-  const list: Reading[] =
-    typeof links === 'object' && Array.isArray(links.items) && !engine.templates.get(baseId(links.is))?.attach
-      ? (links.items as Reading[])
-      : [links];
+function attach(engine: Engine, run: ReadingNode, t: TemplateDef): Reading {
+  const list: Reading[] = [];
+  let head = run.head as Reading;
+  if (t.implied) {
+    head = { is: t.implied.is, at: run.at, word: t.implied.word };
+    list.push({ is: '(first)', at: run.at, what: run.first as Reading });
+  }
+  const links = run.links as Reading | undefined;
+  if (links !== undefined) {
+    if (
+      typeof links === 'object' &&
+      Array.isArray(links.items) &&
+      !engine.templates.get(baseId(links.is))?.attach
+    )
+      list.push(...(links.items as Reading[]));
+    else list.push(links);
+  }
   const nouns = findNouns(engine, head);
   const lastOf = new Map<string, ReadingNode>();
   for (const link of list) {
     if (typeof link !== 'object') continue;
-    const t = engine.templates.get(baseId(link.is));
+    const lt = engine.templates.get(baseId(link.is));
     let target: ReadingNode | undefined;
-    if (t?.attach === 'first') target = nouns[0];
-    else if (t?.attach === 'like') {
-      for (const id of t.like ?? []) target ??= lastOf.get(id);
+    if (lt?.attach === 'first') target = nouns[0];
+    else if (lt?.attach === 'like') {
+      for (const id of lt.like ?? []) target ??= lastOf.get(id);
       if (!target)
         throw new ReadError(
           link.at,
-          t.miss ?? `this needs ${(t.like ?? []).join(' or ')} before it, to say what it describes`,
+          lt.miss ?? `this needs ${(lt.like ?? []).join(' or ')} before it, to say what it describes`,
         );
     } else target = nouns[nouns.length - 1];
     if (!target) throw new ReadError(link.at, 'there is no thing before this for it to describe');
@@ -395,7 +405,9 @@ function attach(engine: Engine, run: ReadingNode): Reading {
     target.filters = [...((target.filters as Reading[]) ?? []), what];
     nouns.push(...findNouns(engine, what));
   }
-  return head;
+  if (!t.implied) return head;
+  const { first: _first, links: _links, ...rest } = run;
+  return { ...rest, head } as ReadingNode;
 }
 
 /** A reading on one line: `template(part=… part=…)`. The same tree, written to be compared. */

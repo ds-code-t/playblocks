@@ -64,6 +64,9 @@ export const EXAMPLES: Example[] = [
     'save "hunter2" mask as "pw"',
     'save every phone Match in the Address as "phones"',
     'immediately click the "Save" Button',
+    'hover over and click the "Save" Button',
+    'click or hover over the "Menu" Button',
+    'enter and paste "x" into the "Name" Textbox',
   ]),
   ...g('who and how', [
     'I click the "Save" Button',
@@ -74,6 +77,8 @@ export const EXAMPLES: Example[] = [
       1,
     ],
     'verify User "Alice" clicks the "Save" Button',
+    'User "Bob" verifies the Row is checked',
+    'I verify the Row is checked',
     'try the Toast is hidden',
     'click the "Add" Button 3 times',
     '3 times: click the "Add" Button',
@@ -171,20 +176,21 @@ export const EXAMPLES: Example[] = [
     'ensure the Row is the 2nd checked Row',
     'ensure they are disabled',
     'ensure the Row is in the Root Context',
-    [
-      'ensure the Cell contains (a number or a date)',
-      'ensure the Cell contains a number or a date',
-      'After a claim, `and` or `or` in front of a thing starts a new check; a list inside a claim is a group.',
-      3,
-    ],
+    'ensure the Cell contains a number or a date',
+    'ensure the Cell contains (a number or a date) and is enabled',
+    'ensure the Row is in the Table or the Dialog',
+    'ensure the Cell equals "a" or "b"',
   ]),
   ...g('several checks and claims', [
-    'ensure the Row is checked and the Cell is visible',
     'ensure the Row is checked, and the Cell is visible',
     'ensure exactly 3 Rows exist, and every Row is checked',
+    'ensure the Row contains a Link, and the Button in it is visible',
+    'ensure the Row is checked, or the Cell is visible',
     'ensure the Row and the Cell are visible',
     'ensure the Row is checked and is enabled',
-    'ensure the Row contains "Dan", and is enabled',
+    'ensure the Row contains "Dan" and is enabled',
+    'ensure the Row contains "Dan" or is disabled',
+    'ensure the Price is greater than 5 and is less than 10',
     'ensure the Row is near the Cell and is above the Footer',
   ]),
   ...g('filters', [
@@ -220,9 +226,9 @@ export const EXAMPLES: Example[] = [
   ...g('lists', [
     'click the "Save" Button and the "Cancel" Button',
     [
-      'select "Red" and "Blue" from the "Colors" Dropdown',
-      'select "Red", "Blue" from the "Colors" Dropdown',
-      'A comma always ends a piece; only `and` and `or` join.',
+      'select "Red" and "Blue" and "Green" from the "Colors" Dropdown',
+      'select "Red" "Blue" and "Green" from the "Colors" Dropdown',
+      'Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count. So every two items have a joiner between them.',
       5,
     ],
   ]),
@@ -246,6 +252,9 @@ export const EXAMPLES: Example[] = [
     'for the only 3 Rows:',
     'for every phone Match in the Address:',
     'with a Checkbox: click the Row',
+    'in the Table and above the Footer, click the Link',
+    'in the Table with a Checkbox, click the Link',
+    'for every Row in the Table as "r":',
   ]),
   ...g('conditions', [
     'if the "Save" Button is visible then click it',
@@ -259,7 +268,12 @@ export const EXAMPLES: Example[] = [
     'else:',
     'else if verified the Row is checked then click it',
     'until {{count}} is greater than 5, wait for 1 second',
-    'until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second',
+    [
+      'until {{count}} is greater than 5, or the Step duration is greater than 30 seconds then wait for 1 second',
+      'until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second',
+      'A check with its own subject comes after a comma (the rule of 2026-12-12 19:01); with no comma, `or` goes on with the list it is in.',
+      3,
+    ],
   ]),
   ...g('before and after', [
     // On the page: the order things are shown in.
@@ -268,7 +282,7 @@ export const EXAMPLES: Example[] = [
     // In a Data list: its own order.
     'in {{letters}}, ensure "b" is before "c"',
     // In a list written in the text: the order written.
-    'in ("a" and "b" and "c"), ensure "b" is before "c" and "c" is after "a"',
+    'in ("a" and "b" and "c"), ensure "b" is before "c", and "c" is after "a"',
   ]),
 ];
 
@@ -278,10 +292,25 @@ export const REFUSED: { text: string; why: string }[] = [
   { text: 'click the Table Row', why: 'Two type names never stand side by side.' },
   { text: 'click the Row "Dan"', why: 'A name stands in front of its type.' },
   { text: 'click the Row and', why: 'A joiner needs something after it.' },
-  { text: 'ensure the Row is checked and the Cell', why: 'Each of several checks needs its claim.' },
   {
-    text: 'ensure the Table contains a Row and a Cell',
-    why: 'After a claim, `and` starts a new check, which needs its claim; a list inside a claim is a group.',
+    text: 'ensure the Row is checked and the Cell',
+    why: 'After a claim that takes nothing, `and` cannot go on with a thing.',
+  },
+  {
+    text: 'ensure the Row is checked and the Cell is visible',
+    why: 'A check with its own subject comes after a comma: `, and the Cell is visible`.',
+  },
+  {
+    text: 'ensure the Row contains "Dan", and is enabled',
+    why: 'Claims about one subject are joined with no comma: `contains "Dan" and is enabled`.',
+  },
+  {
+    text: 'select "Red", "Blue" from the "Colors" Dropdown',
+    why: 'A comma ends a piece; it never joins.',
+  },
+  {
+    text: 'press and click the "Save" Button',
+    why: 'Verbs are a list only when they fill their template alike: `press` takes a key, `click` a thing.',
   },
   {
     text: 'ensure the Row is checked, the Cell is visible',

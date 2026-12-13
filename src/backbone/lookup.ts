@@ -95,6 +95,22 @@ const LEXEME_NOTES: Record<string, [string, string, RegExp]> = {
   TYPE: ['A type name: one capitalised word or a run of them.', 'Row', /^$/],
 };
 
+/** What a template makes: one thing, or one per shape (`ClaimCore@` is ClaimCore1 and ClaimCores). */
+export function makesOf(t: TemplateDef): string[] {
+  return t.shapes ? t.shapes.map((x) => t.makes.replaceAll('@', x)) : [t.makes];
+}
+
+/** A template's pattern, once per shape. */
+function formsIn(t: TemplateDef): ReturnType<typeof parsePattern> {
+  try {
+    return (t.shapes ?? ['']).flatMap((x) =>
+      parsePattern(t.shapes ? t.pattern.replaceAll('@', x) : t.pattern),
+    );
+  } catch {
+    return [];
+  }
+}
+
 function info(t: TemplateDef): TemplateInfo {
   const notes: string[] = [];
   if (t.list)
@@ -155,38 +171,30 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
   const templates = new Map(defs.templates.map((t) => [t.id, t]));
   const kinds = new Map(defs.kinds.map((k) => [k.id, k]));
   const words = new Map(defs.words.map((w) => [w.key, w]));
-  const madeNames = new Set(defs.templates.map((t) => t.makes));
+  const madeNames = new Set(defs.templates.flatMap(makesOf));
   const slotUses = (name: string): string[] =>
     defs.templates
-      .filter((t) => {
-        try {
-          return parsePattern(t.pattern).some((f) =>
-            f.parts.some(
-              (p) =>
-                (p.type === 'slot' && p.name === name) ||
-                (p.type === 'choice' && (t.choices?.[p.name] ?? []).some((c) => `${c}${p.shape}` === name)),
-            ),
-          );
-        } catch {
-          return false;
-        }
-      })
+      .filter((t) =>
+        formsIn(t).some((f) =>
+          f.parts.some(
+            (p) =>
+              (p.type === 'slot' && p.name === name) ||
+              (p.type === 'choice' && (t.choices?.[p.name] ?? []).some((c) => `${c}${p.shape}` === name)),
+          ),
+        ),
+      )
       .map((t) => t.id);
   /** Templates any word of a kind can stand in, without filling them: they name the kind as a slot. */
   const openTo = (kindId: string): TemplateInfo[] =>
     defs.templates
-      .filter((t) => {
-        try {
-          return parsePattern(t.pattern).some((f) =>
-            f.parts.some(
-              (p) =>
-                p.type === 'slot' && !madeNames.has(p.name) && p.name.split('.')[0].toLowerCase() === kindId,
-            ),
-          );
-        } catch {
-          return false;
-        }
-      })
+      .filter((t) =>
+        formsIn(t).some((f) =>
+          f.parts.some(
+            (p) =>
+              p.type === 'slot' && !madeNames.has(p.name) && p.name.split('.')[0].toLowerCase() === kindId,
+          ),
+        ),
+      )
       .map(info);
 
   const wordHit = (row: FormRow): WordHit => {
@@ -295,7 +303,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
           is: 'slot',
           name,
           what: 'What templates build, and other templates take as a part.',
-          madeBy: defs.templates.filter((t) => t.makes === name).map(info),
+          madeBy: defs.templates.filter((t) => makesOf(t).includes(name)).map(info),
           usedIn: slotUses(name),
         });
     for (const [name, [what, example, shape]] of Object.entries(LEXEME_NOTES))

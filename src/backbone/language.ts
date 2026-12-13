@@ -12,7 +12,8 @@
 //                    or a built-in lexeme
 //   Thing:target     the same, named `target` in the reading
 //   'then'           a fixed word (or several: 'from last'); it carries nothing into the reading
-//   <ing>            a form of the member word (by role), or a fixed word the member word binds
+//   <ing>            a form of the member word (by role), or a fixed word the member word binds;
+//                    `<base>~Phrase` also takes several words that fill the template alike, joined
 //   {Obj}            a slot the member word narrows to one of the template's choices ('-': nothing);
 //                    the word picks what it takes (Thing), the template the shape: {Obj/1} is one,
 //                    bare (Thing1), {Obj} one with what describes it (Thing), {Obj/s} a list (Things)
@@ -21,6 +22,9 @@
 //                    joiner; `,&~Item` is the joiner with a comma before it; `,?&~Item` is either
 //   X?               optional
 //   [past] …         a name for this form, shown in the reading
+//   @                in a template with `shapes`: the template is written once and stands in each
+//                    shape (`ClaimCore@` with `{Obj/@}` is ClaimCore1 with one object, ClaimCores
+//                    with a list)
 //
 // Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, NUMBER 3,
 // COUNTOF `3 of`, ORDINAL 2nd, PICK #2, MEMBER .name, TYPE (a capitalised type name). Marks are
@@ -68,8 +72,13 @@ export interface TemplateDef {
   partner?: string[];
   /** What to say when its partner, or the link it is `like`, is missing. */
   miss?: string;
-  /** A list of the pattern's one slot, joined by joiners of this class. One joiner per list. */
-  list?: { join: string; comma: 'never' | 'optional' };
+  /**
+   * A list of the pattern's one slot, joined by joiners of this class. One joiner per list. The
+   * comma before the joiner is never written, may be written, or is the only way to write it.
+   */
+  list?: { join: string; comma: 'never' | 'optional' | 'only' };
+  /** The shapes the template stands in: each `@` in `makes` and `pattern` is one of them in turn. */
+  shapes?: string[];
   /** Written as its own recursion (`Step | Steps Sep Step`): the reading is the run of its parts. */
   seq?: boolean;
   /** Builds nothing of its own: the reading is that of its one part. */
@@ -80,6 +89,8 @@ export interface TemplateDef {
   opens?: boolean;
   /** Holds a run: a `head` and the `links` after it, each of which joins a noun by its `attach`. */
   run?: boolean;
+  /** For a run with no head written: the noun that is meant (`anything`). Its first link is `first`. */
+  implied?: { is: string; word: string };
   /**
    * For a link in a run, which noun it describes: `nearest` is the last noun before it, `first`
    * the first noun of the run, `like` the noun that the last link named in `like` described.
@@ -143,7 +154,7 @@ export interface Definitions {
 export type Part =
   | { type: 'slot'; name: string; label?: string; optional: boolean }
   | { type: 'word'; text: string; optional: boolean }
-  | { type: 'role'; name: string; optional: boolean }
+  | { type: 'role'; name: string; join?: string; optional: boolean }
   | { type: 'choice'; name: string; shape: string; label?: string; optional: boolean }
   | { type: 'join'; word: string; cls: string; comma: 'no' | 'yes' | 'either'; optional: boolean };
 
@@ -155,7 +166,7 @@ export interface Form {
 const PART = new RegExp(
   [
     "^(?:'(?<word>[^']*)'",
-    '<(?<role>[a-z]+)>',
+    '<(?<role>[a-z]+)>(?:~(?<rjoin>[A-Z]\\w*))?',
     '\\{(?<choice>[A-Za-z0-9]+)(?:/(?<shape>[a-z0-9]+))?(?::(?<clabel>[a-z]+))?\\}',
     '(?<comma>,\\??)?(?<joiner>[a-z&]+)~(?<cls>[A-Z]\\w*)',
     '(?<slot>[A-Za-z][\\w.]*)(?::(?<label>[a-z]+))?)(?<opt>\\?)?$',
@@ -178,7 +189,7 @@ export function parsePattern(pattern: string): Form[] {
       if (!g) throw new Error(`cannot read "${tok}" in the pattern "${pattern}"`);
       const optional = !!g.opt;
       if (g.word !== undefined) form.parts.push({ type: 'word', text: g.word, optional });
-      else if (g.role) form.parts.push({ type: 'role', name: g.role, optional });
+      else if (g.role) form.parts.push({ type: 'role', name: g.role, join: g.rjoin, optional });
       else if (g.choice)
         form.parts.push({ type: 'choice', name: g.choice, shape: g.shape ?? '', label: g.clabel, optional });
       else if (g.joiner)
@@ -199,7 +210,7 @@ export function parsePattern(pattern: string): Form[] {
 
 // ---------- forms made from a key ----------
 
-const VOWEL = /[aeiou]/;
+const VOWEL = /[aeiouy]/;
 /** Words whose last consonant doubles (`overlap` → `overlapping`). */
 const DOUBLES = new Set(['overlap', 'drag', 'log', 'set', 'get', 'run', 'drop', 'stop', 'swap', 'tap']);
 const IRREGULAR_PAST: Record<string, string> = {
