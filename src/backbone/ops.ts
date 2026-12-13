@@ -58,14 +58,14 @@ export const grammarProve = defineOp({
   tags: READ,
   params: {
     force: { type: 'boolean', desc: 'build and check even when the kept proof has the same hash' },
-    mode: {
+    tables: {
       type: 'string',
       enum: ['lalr', 'lr1'],
-      desc: 'lalr (default) or the larger canonical lr1 tables',
+      desc: 'which tables to build: lalr (default, small) or lr1 (the exact ones, much larger)',
     },
   },
-  run: (i: { force?: boolean; mode?: 'lalr' | 'lr1' }) => {
-    const r = prove(DEFINITIONS, { force: i.force, mode: i.mode });
+  run: (i: { force?: boolean; tables?: 'lalr' | 'lr1' }) => {
+    const r = prove(DEFINITIONS, { force: i.force, mode: i.tables });
     return {
       ok: r.ok,
       proved: r.ok

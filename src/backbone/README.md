@@ -11,6 +11,7 @@ How it works and why it is a proof: `docs/research/grammar-backbone-math.md`. Ev
 ```
 npx playblocks grammar.prove            # the proof; answers from the kept proof when no definition changed
 npx playblocks grammar.prove --force    # build and check now
+npx playblocks grammar.prove --tables lr1  # the exact tables: the same proof, much larger
 npx playblocks grammar.lookup contains  # what a word, form, alias, fixed word, template, family, kind or slot is
 npx playblocks grammar.read 'click the "Save" Button'   # a line's one reading, or where it stops
 npx playblocks grammar.templates --makes Filter         # the templates, all or some

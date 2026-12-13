@@ -716,6 +716,10 @@ test('the operations: grammar.prove, grammar.lookup, grammar.read and grammar.te
   assert.equal(forced.hash, proved.hash);
   assert.deepEqual(forced.problems, []);
   assert.match(forced.examples, /^\d+ of \d+ read; \d+ of \d+ refused/);
+  const exact = await run('grammar.prove', { tables: 'lr1' });
+  assert.equal(exact.ok, true);
+  assert.equal(exact.mode, 'lr1');
+  assert.ok(exact.counts.states > forced.counts.states);
 
   const found = await run('grammar.lookup', { word: 'has' });
   assert.equal(found.found, 1);

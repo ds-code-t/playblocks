@@ -165,7 +165,12 @@ export function prove(defs: Definitions = DEFINITIONS, opts: ProveOptions = {}):
   const checked = checkExamples(engine, examples, refused);
   const ok = engine.problems.length === 0 && checked.problems.length === 0;
   const counts = countsOf(engine);
-  let state: ProofResult['stored'] = stored ? (stored.hash === hash ? 'current' : 'stale') : 'missing';
+  // The kept proof is current when it is the proof of these definitions, whichever tables it used.
+  let state: ProofResult['stored'] = stored
+    ? stored.hash === hashOf(defs, stored.mode)
+      ? 'current'
+      : 'stale'
+    : 'missing';
   if (ok && opts.write) {
     const record: StoredProof = {
       hash,
