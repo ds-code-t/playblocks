@@ -334,3 +334,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`color` and `regex`** (**Dan**, 2026-12-13 03:16): the value types' spellings, as in the code; `colour` and `pattern` in earlier entries mean these. (Recorded 03:16 by `hold-1212b`.)
 - **`has` is the claim form of `with`; `has a value` is `has` with the part `value`** (**Dan**, 2026-12-13 03:19): claims are `is` with the filter form, or a word's own claim form; no exceptions. Not built. (Recorded 03:19 by `hold-1212b`.)
 - **An opener is a position; `for` is a relation** (**Dan**, 2026-12-13 03:25): sorting only; an action with a colon hands its result down. (Recorded 03:25 by `hold-1212b`.)
+- **`that` turns any claim into a filter** (**Dan**, 2026-12-13 03:28): a structure word; every claim has a filter form (`the Cell that was displayed`); changes batch 19. Asked: which form the blocks print. Not built. (Recorded 03:28 by `hold-1212b`.)

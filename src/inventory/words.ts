@@ -1019,6 +1019,15 @@ export const ENTRIES: Entry[] = [
     note: 'the first that holds; between verbs still open',
   },
 
+  // ---- that
+  {
+    key: 'that',
+    category: 'naming',
+    forms: [f('that', 'before a claim inside a description: makes it a filter')],
+    status: L,
+    source: '2026-12-13 03:28',
+    note: 'filed with `as` until the registry decides; it marks a filter, `as` names',
+  },
   // ---- negation and naming
   {
     key: 'not',
