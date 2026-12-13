@@ -79,7 +79,7 @@ Boil everything decided so far down to the fewest templates that cover it: actio
 
 - The template language is written down.
 - The smallest set of templates covers every sentence locked so far.
-- Every locked example sentence parses to exactly one reading.
+- Every locked example sentence parses to exactly one reading, or has a cleaner wording proposed as a question for Dan (section 10).
 - The proof passes, run by a parser generator over the templates.
 - Example cases for each kind, including `before` and `after` on the page, in a Data list and in a list written in the text.
 
@@ -95,3 +95,8 @@ Boil everything decided so far down to the fewest templates that cover it: actio
 
 - Rename Active Element to Focused Element ("active" also means pressed in browsers); cosmetic, after the research (12:38).
 - Let projects add their own templates through the Workbench.
+
+## 10. How the work is scoped (Dan, voice, 13:23)
+
+- **A standalone backbone.** The engines are built and tested on their own: run from the command line and covered by unit tests. They are not integrated into PlayBlocks. They are designed so the project can be integrated into them later. No time goes on cosmetics, the Workbench or today's definition structure; that structure may be redesigned.
+- **The locked sentences are a guide, not a constraint.** Aim to cover them. Where one would force a tweak or an ambiguity, don't bend the engine: propose a cleaner wording and list it as a question for Dan. Elegance wins over backward compatibility.
