@@ -302,6 +302,12 @@ test('definitions that are not complete are refused, each with the word it is ab
       (m) => /"action\.nope", which is not a template or a family/.test(m),
     ),
   );
+  // Something nothing takes: it could never be written.
+  assert.ok(
+    problems((d) =>
+      d.templates.push({ id: 't.y', makes: 'Orphan', pattern: "'poke' TEXT", what: 'test' }),
+    ).some((m) => /t\.y makes Orphan, which no template takes/.test(m)),
+  );
   // A slot nothing builds.
   assert.ok(
     problems((d) =>
@@ -486,6 +492,16 @@ test('a filter describes the nearest noun; after `and` the first noun of the phr
   assert.match(
     refusal('ensure the Row contains "A" in the Table'),
     /no thing before this for it to describe/,
+  );
+  // What follows a part describes the thing the part is read from.
+  assert.equal(
+    reading('log the Button label in the Table'),
+    'step.act(action=action.do(word=log obj=noun.part(of=noun.thing(det=the type=Button filters=[pred.is.filter(word=in obj=noun.thing(det=the type=Table))]) parts=part(type=label))))',
+  );
+  // After a claim with two ends, the nearest noun is the second end.
+  assert.match(
+    reading('ensure {{n}} is between the Header and the Footer in the Table'),
+    /to=noun\.thing\(det=the type=Footer filters=\[pred\.is\.filter\(word=in/,
   );
 });
 
@@ -696,4 +712,113 @@ test('the operations: grammar.prove, grammar.lookup, grammar.read and grammar.te
     verbs.templates.map((t: { id: string }) => t.id),
     ['action.do', 'action.put', 'action.name'],
   );
+});
+
+// ---------- the prover itself, checked another way ----------
+
+/** How many ways `sym` derives tokens[i..j): plain counting over spans, with no tables involved. */
+function derivations(productions: { lhs: string; rhs: string[] }[], start: string, tokens: string[]): number {
+  const byLhs = new Map<string, string[][]>();
+  for (const p of productions) byLhs.set(p.lhs, [...(byLhs.get(p.lhs) ?? []), p.rhs]);
+  const memo = new Map<string, number>();
+  const count = (sym: string, i: number, j: number): number => {
+    const rules = byLhs.get(sym);
+    if (!rules) return j === i + 1 && tokens[i] === sym ? 1 : 0;
+    const key = `${sym}|${i}|${j}`;
+    const have = memo.get(key);
+    if (have !== undefined) return have;
+    memo.set(key, 0);
+    let total = 0;
+    for (const rhs of rules) total += rest(rhs, 0, i, j);
+    memo.set(key, total);
+    return total;
+  };
+  const rest = (rhs: string[], k: number, i: number, j: number): number => {
+    const left = rhs.length - k - 1;
+    if (left === 0) return count(rhs[k], i, j);
+    let total = 0;
+    for (let m = i + 1; m <= j - left; m++) {
+      const head = count(rhs[k], i, m);
+      if (head) total += head * rest(rhs, k + 1, m, j);
+    }
+    return total;
+  };
+  return count(start, 0, tokens.length);
+}
+
+test('the prover checked another way: sentences made at random from the rules each have exactly one derivation', () => {
+  const { productions, start } = engine.compiled;
+  const byLhs = new Map<string, string[][]>();
+  for (const p of productions) byLhs.set(p.lhs, [...(byLhs.get(p.lhs) ?? []), p.rhs]);
+  // The shortest sentence of each symbol, to close a derivation that has grown long enough.
+  const short = new Map<string, number>();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const p of productions) {
+      const n = p.rhs.reduce(
+        (sum, s) => sum + (byLhs.has(s) ? (short.get(s) ?? Number.POSITIVE_INFINITY) : 1),
+        0,
+      );
+      if (n < (short.get(p.lhs) ?? Number.POSITIVE_INFINITY)) {
+        short.set(p.lhs, n);
+        changed = true;
+      }
+    }
+  }
+  let seed = 20261213;
+  const random = (n: number): number => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed % n;
+  };
+  const make = (sym: string, budget: number, out: string[]): void => {
+    const rules = byLhs.get(sym);
+    if (!rules) {
+      out.push(sym);
+      return;
+    }
+    const size = (rhs: string[]): number =>
+      rhs.reduce((sum, s) => sum + (byLhs.has(s) ? (short.get(s) as number) : 1), 0);
+    // Among the rules that fit, lean towards the longer ones, so that the budget gets used.
+    const fits = rules.filter((r) => size(r) <= budget);
+    let rhs = rules.reduce((a, b) => (size(b) < size(a) ? b : a));
+    if (fits.length) {
+      const a = fits[random(fits.length)];
+      const b = fits[random(fits.length)];
+      const c = fits[random(fits.length)];
+      rhs = [a, b, c].reduce((x, y) => (size(y) > size(x) ? y : x));
+    }
+    // What is left of the budget goes to the parts that can grow, the last of them taking the rest.
+    let left = budget - size(rhs);
+    const growing = rhs.filter((x) => byLhs.has(x)).length;
+    let seen = 0;
+    for (const x of rhs) {
+      if (!byLhs.has(x)) {
+        out.push(x);
+        continue;
+      }
+      seen++;
+      const extra = seen === growing ? left : random(left + 1);
+      left -= extra;
+      make(x, (short.get(x) as number) + extra, out);
+    }
+  };
+  let longest = 0;
+  for (let n = 0; n < 400; n++) {
+    const tokens: string[] = [];
+    make(start, 6 + random(30), tokens);
+    longest = Math.max(longest, tokens.length);
+    const written = tokens.map((t) => engine.compiled.sample(t)).join(' ');
+    assert.equal(derivations(productions, start, tokens), 1, written);
+    assert.ok(
+      parse(
+        engine.tables,
+        tokens.map((term, at) => ({ term, text: term, at })),
+      ).ok,
+      written,
+    );
+  }
+  assert.ok(longest >= 15);
+  // The counter does find two derivations where the grammar has them.
+  const g = [P('E', 'E', '+', 'E'), P('E', 'n')];
+  assert.equal(derivations(g, 'E', ['n', '+', 'n', '+', 'n']), 2);
 });

@@ -113,7 +113,7 @@ export function hashDefinitions(defs: Definitions, engineVersion: string): strin
             Object.entries(v as Record<string, unknown>)
               .filter(
                 ([k, x]) =>
-                  !['what', 'job', 'note', 'example', 'group', 'fixed', 'marks'].includes(k) &&
+                  !['what', 'job', 'note', 'example', 'group', 'fixed', 'marks', 'miss'].includes(k) &&
                   x !== undefined,
               )
               .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -726,6 +726,17 @@ export function compile(defs: Definitions): Compiled {
         bad('definition', `the joiner class ${c} names "${anchor}", which no template builds`, [c]);
   if (!lhsSet.has(defs.start))
     bad('definition', `nothing builds "${defs.start}", which a line is`, [defs.start]);
+  // What a template makes must be taken by another template, or it could never be written.
+  const taken = new Set<string>([
+    defs.start,
+    ...productions.flatMap((p) => p.rhs),
+    ...Object.values(defs.joinClasses).flat(),
+  ]);
+  for (const t of defs.templates)
+    if (!taken.has(t.makes))
+      bad('definition', `${t.id} makes ${t.makes}, which no template takes: it could never be written`, [
+        t.id,
+      ]);
 
   // ---- a written example of any symbol, for reports
   const shortest = new Map<string, string[]>();

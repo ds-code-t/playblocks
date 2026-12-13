@@ -748,9 +748,8 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'noun.part',
     makes: 'NounP',
-    opens: true,
     pattern: 'NounT:of Parts:parts | Group:of Parts:parts | Pronoun:of Parts:parts',
-    what: 'A part of a thing: the value type right after the noun reads it.',
+    what: 'A part of a thing: the value type right after the noun reads it. What follows describes the thing, not the part.',
     example: 'the Row label',
   },
   {

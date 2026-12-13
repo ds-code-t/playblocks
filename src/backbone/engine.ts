@@ -341,39 +341,40 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
   return t?.run ? attach(engine, out) : out;
 }
 
-/** The first noun in a reading, in the order written, without looking inside another noun. */
-function findNoun(
+/** The nouns in a reading, in the order written, without looking inside another noun. */
+function findNouns(
   engine: Engine,
   r: Reading | Reading[] | string | number | undefined,
-): ReadingNode | undefined {
-  if (r === undefined || typeof r === 'string' || typeof r === 'number') return undefined;
+  out: ReadingNode[] = [],
+): ReadingNode[] {
+  if (r === undefined || typeof r === 'string' || typeof r === 'number') return out;
   if (Array.isArray(r)) {
-    for (const x of r) {
-      const found = findNoun(engine, x);
-      if (found) return found;
-    }
-    return undefined;
+    for (const x of r) findNouns(engine, x, out);
+    return out;
   }
-  if (engine.templates.get(baseId(r.is))?.opens) return r;
-  for (const [k, v] of Object.entries(r)) {
-    if (k === 'is' || k === 'at' || k === 'filters') continue;
-    const found = findNoun(engine, v as Reading);
-    if (found) return found;
+  if (engine.templates.get(baseId(r.is))?.opens) {
+    out.push(r);
+    return out;
   }
-  return undefined;
+  for (const [k, v] of Object.entries(r))
+    if (k !== 'is' && k !== 'at' && k !== 'filters') findNouns(engine, v as Reading, out);
+  return out;
 }
 
-/** A run: each link after the head joins the noun its template names. The result is the head. */
+/**
+ * A run: each link after the head joins the noun its template names. The result is the head.
+ * `nearest` is the last noun written before the link, `first` the first noun of the run, `like`
+ * the noun that the last link of the named templates joined.
+ */
 function attach(engine: Engine, run: ReadingNode): Reading {
   const head = run.head as Reading;
+  if (run.links === undefined) return head;
   const links = run.links as Reading;
   const list: Reading[] =
     typeof links === 'object' && Array.isArray(links.items) && !engine.templates.get(baseId(links.is))?.attach
       ? (links.items as Reading[])
       : [links];
-  const nouns: ReadingNode[] = [];
-  const first = findNoun(engine, head);
-  if (first) nouns.push(first);
+  const nouns = findNouns(engine, head);
   const lastOf = new Map<string, ReadingNode>();
   for (const link of list) {
     if (typeof link !== 'object') continue;
@@ -392,8 +393,7 @@ function attach(engine: Engine, run: ReadingNode): Reading {
     lastOf.set(baseId(link.is), target);
     const what = link.what as Reading;
     target.filters = [...((target.filters as Reading[]) ?? []), what];
-    const opened = findNoun(engine, what);
-    if (opened) nouns.push(opened);
+    nouns.push(...findNouns(engine, what));
   }
   return head;
 }
