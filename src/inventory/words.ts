@@ -315,7 +315,7 @@ export const ENTRIES: Entry[] = [
     forms: [f('wait for', 'action: the meaning the thing’s type defines')],
     status: L,
     source: '2026-12-13 02:24',
-    note: 'an element until displayed, Loading until gone, a duration that long; the 02:26 hold’s own example writes `wait 1 second`, with no `for` (see the open questions)',
+    note: 'an element until displayed, Loading until gone, a duration that long; a time is written `wait for 1 second`; the bare `wait 1 second` is dropped (03:31)',
   },
   {
     key: 'take a screenshot',
@@ -491,9 +491,11 @@ export const ENTRIES: Entry[] = [
   {
     key: 'for',
     category: 'relation',
-    forms: [f('for', 'opener position: hands the thing down as `it`, filtering nothing')],
+    similar: 'in',
+    forms: [f('for', 'filter and opener: the thing is the context and `it`')],
     status: L,
-    source: '2026-12-12 13:45 to 14:22',
+    source: '2026-12-12 13:45 to 14:22; 2026-12-13 03:35',
+    note: 'no loop without a how-many word; a type may define it apart from `in`',
   },
 
   // ---- how-many words
@@ -1396,6 +1398,7 @@ export const DROPPED: Dropped[] = [
   { text: 'get … matching', instead: 'save the /…/ Match in … as', source: '2026-12-13 01:18' },
   { text: 'ignoring case', instead: 'loosely', source: '2026-12-12 13:00' },
   { text: 'colour', instead: 'color', source: '2026-12-13 03:16' },
+  { text: 'wait 1 second', instead: 'wait for 1 second', source: '2026-12-13 03:31' },
   { text: 'pattern', instead: 'regex (the value type’s name)', source: '2026-12-13 03:16' },
 ];
 

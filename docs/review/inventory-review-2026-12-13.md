@@ -33,7 +33,7 @@ In the order I would take them. Each is a decision, not a change made.
 7. ~~**The value type's name.**~~ **Settled (Dan, voice, 03:16): `color` and `regex`,** as the code has them.
 8. **Older verbs still built on dropped words:** `check the clip` and `check the frozen page` use `check`, dropped as a verb at 02:18; `set the browser's …`, `save the browser's …` and `clear the browser's …` are `set`, `save` and `clear` on a browser thing (cookies, storage) and could fold into those verbs.
 9. **`to`** is read as a position word (`2nd to last`?) and is not in the record; `loose-address` is a value type with no decision behind it.
-10. **`wait` with a time:** the 02:26 example writes `wait 1 second`, the 02:24 hold `wait for 2 seconds`. One form.
+10. ~~**`wait` with a time.**~~ **Settled (Dan, voice, 03:31):** `wait for 1 second`; the bare form goes.
 
 ## Not built (from the code comparison)
 
