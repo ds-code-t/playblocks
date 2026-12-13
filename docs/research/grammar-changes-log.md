@@ -304,3 +304,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **One how-many word per noun; `no` is zero** (**Dan**, 2026-12-13 00:07): no stacking (`no at least 3`); the reverse of a count is a count; `not` reverses a claim; `if no "Error" Text` is a bare query judged by its set. Not built. (Recorded 00:07 by `hold-1212b`.)
 - **`present` replaces `exists`** (**Dan**, 2026-12-13 00:08): `exists` goes; opposite `not present`; reverses the night's drop of `is present`. Not built. (Recorded 00:08 by `hold-1212b`.)
 - **`present` and `exists` are similar words** (**Dan**, 2026-12-13 00:10; replaces 00:08): same default, `present` for the screen, `exists` for data; elements are usually checked with `is displayed`. Not built. (Recorded 00:11 by `hold-1212b`.)
+- **No adverb for comparing as text** (**Dan**, 2026-12-13 00:15): closed; quotes and type words already cover it. (Recorded 00:15 by `hold-1212b`.)
