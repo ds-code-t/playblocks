@@ -312,3 +312,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`set` builds a missing path** (**Dan**, 2026-12-13 00:58): `set "a.b" to 5` creates `a`, as `save` already does; a query path writes only into its matches. Not built. (Recorded 00:59 by `hold-1212b`.)
 - **The raw page query goes** (**Dan**, 2026-12-13 01:01): `where the query is "css=…"` dropped as locked; `where` stays for comparing a part. Not built. (Recorded 01:01 by `hold-1212b`.)
 - **`with` takes parts; `where` freed** (**Dan**, 2026-12-13 01:09, unsure): `the Textbox with a label containing "Na"`; lowercase marks a value type; changes the 01:45 lock. Not built. (Recorded 01:09 by `hold-1212b`.)
+- **No `value` word to mark a part** (**Dan**, 2026-12-13 01:10). (Recorded 01:10 by `hold-1212b`.)
