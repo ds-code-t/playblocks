@@ -3,7 +3,7 @@
 status: active
 purpose: record Dan's holds from the voice call on the audit (docs only)
 started: 2026-12-12T19:22:07Z
-last seen: 2026-12-13T10:37:49Z
+last seen: 2026-12-13T10:37:52Z
 inbox mark: 2026-12-12T19:22:07Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-12T19:22:07Z
 - 2026-12-13T09:35:01Z claimed word-inventory-1213
 - 2026-12-13T09:42:22Z released word-inventory-1213
 - 2026-12-13T10:37:49Z released holds-1212-delimiters
+- 2026-12-13T10:37:52Z released word-identities-1212
