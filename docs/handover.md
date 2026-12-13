@@ -4,6 +4,8 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 1. What we are doing right now
 
+**State on 2026-12-13, later (`grammar-review-1213`): the grammar backbone is built, standalone, and waits for Dan.** Start with `docs/review/grammar-backbone-2026-12-13.md` (not finished, judgment calls B1 to B42, 12 questions to go through one at a time), then `docs/research/grammar-backbone-math.md`. The code is `src/backbone/` (README there); `npx playblocks grammar.prove`, `grammar.lookup <word>`, `grammar.read '<line>'`; after any change to `src/backbone/definitions.ts`, `npm run backbone`. Nothing is held or locked; the step reader is untouched.
+
 **State on 2026-12-13 04:15 (`grammar-review-1213`): the grammar review is written: `docs/review/grammar-review-2026-12-13.md`.** It lists what is not finished, the fixes to the record (F1 to F14), Claude's calls (J1 to J22, waiting for Dan's yes, each marked in `src/inventory/words.ts`) and 26 questions for Dan, to go through one at a time. Next: that walk-through; then, on Dan's word, phase 0 of the core redesign. Nothing is built.
 
 **State on 2026-12-13 03:40 (`hold-1212b`): read `docs/review/handover-2026-12-13-grammar.md` first.** Everything Dan held in the call of 2026-12-12 and 2026-12-13 is locked and not built; the word inventory is in `src/inventory/`; the next task is a heavy review of the core grammar, syntax, lexicon and the categorization of every word; the open questions are listed there.

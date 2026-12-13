@@ -8,12 +8,12 @@ Written by chat `grammar-review-1213` on Dan's brief of 2026-12-13 13:24. The pl
 
 **Every line that can be written has at most one reading.** This is checked by a program, not argued: `npx playblocks grammar.prove`.
 
-The check passes today for 18 kinds, 99 templates and 186 words (313 written forms). The parser built from them has 956 states and no conflict. The larger, exact tables (33,000 states) have none either. 190 example sentences read, and 27 sentences that must be refused are refused.
+The check passes today for 18 kinds, 102 templates and 186 words (316 written forms). The parser built from them has 1,411 states and no conflict. The larger, exact tables (48,665 states) have none either. 204 example sentences read, and 30 sentences that must be refused are refused.
 
 What the proof does not say:
 
 - It does not say a person will find every sentence easy. It says the machine never finds two meanings.
-- It does not check agreement. `the Rows is checked` reads the same as `the Rows are checked` (question 14 in the report).
+- It does not check agreement. `the Rows is checked` reads the same as `the Rows are checked` (question 9 in the report).
 - It says nothing about what a word does when it runs. The grammar is the pattern only (plan, section 3).
 
 ## 2. The layers
@@ -32,7 +32,7 @@ A kind is a category of words. It says three things:
 
 - **the forms each of its words has** (its roles). A claim verb has four: `contains` (about one thing), `contain` (about several, and after `does not`), `containing` (the filter), `contained` (the past).
 - **how a form is made from the key.** The engine makes plurals, `-s`, `-ing` and past forms by rule; a word gives a form by hand only when the rule would be wrong (`has`, `had`).
-- **what each word must be able to make** to be complete. A relation must make a claim, a filter and an opener. A claim verb must make a claim and a filter. This is Dan's rule that a query word is not complete until both forms exist: a word that fills only one is refused.
+- **what each word must be able to make** to be complete. A relation and a claim verb must each make a claim and a filter. This is Dan's rule that a query word is not complete until both forms exist: a word that fills only one is refused.
 
 There are 18 kinds: 3 of structure (`be`, `do`, `reference`), 11 of grammar words (`mode`, `actor`, `condition`, `article`, `quantifier`, `order`, `position`, `relation`, `claimverb`, `adverb`, `unit`) and 4 of vocabulary (`verb`, `state`, `valuetype`, `type`).
 
@@ -46,17 +46,19 @@ A template says what may stand next to what, and in what order. It names kinds a
 | `Thing:name` | the same, named in the reading | `TEXT:name` |
 | `'then'` | a fixed word or mark | `'given' TEXT:name 'is' Any:value` |
 | `<ing>` | a form of the word that fills the template, or a fixed word that word supplies | `<ing> {Obj/1}` |
+| `<base>~Phrase` | the same, or several such words joined, when they fill the template alike | `hover over and click the Button` |
 | `{Obj}` | a slot the word narrows (section 3.5) | `<base> {Obj/s}` |
 | `and~Item` | a joiner, read with what follows it (section 4.3) | `and~Filter Filter:what` |
 | `X?` | optional | `Mode? Actor? Action Repeat?` |
 | `A \| B` | two forms of the same template | `[now] <one> {Obj/1} \| [past] <past> {Obj/1}` |
+| `@` | the template is written once and stands in each of its shapes | `ClaimCore@` with `{Obj/@}` |
 
-Templates nest because a slot may name what another template makes. `That` is `'that' ClaimCore`, and a claim's object may be a noun that carries its own `that`.
+Templates nest because a slot may name what another template makes. `That` is `'that' ClaimCore1`, and a claim's object may be a noun that carries its own `that`.
 
 Three shapes have a rule of their own, because a plain pattern cannot say them:
 
-- **A list** (`things`, `checks`, `claims`, `states`): items joined by `and` or by `or`. One joiner per list; mixing the two needs parentheses.
-- **A run** (`thing`, `value`, `any`, `claim`): a noun and the links after it (section 5.3).
+- **A list** (`things`, `checks`, `claims`, `states`, a list of verbs): items joined by `and` or by `or`. One joiner per list; mixing the two needs parentheses.
+- **A run** (`thing`, `value`, `any`, `same`, `opener`): a noun and the links after it (section 5.3).
 - **A partner** (`else`): the template needs another one before it (section 5.4).
 
 ### 3.3 Words
@@ -65,7 +67,7 @@ A word is its key, its kind, and which templates it fills:
 
 ```ts
 word('claimverb', 'contains', { uses: [{ template: 'claimverb', accepts: { Obj: 'Any' } }] })
-verb('enter', [does('Value'), puts('Value', 'into', 'Thing')])
+verb('enter', [maybePuts('Value', 'into', 'Thing')])
 word('type', 'Row')
 ```
 
@@ -79,20 +81,23 @@ A family is a group of templates that a word fills together, bound the same way.
 
 | Position | Template | Example |
 |---|---|---|
-| a claim | `Is Not? Adverb? <word> {Obj/1}` | `the Row is in the Table` |
+| a claim | `Is Not? Adverb? <word> {Obj/@}` | `the Row is in the Table` |
 | a filter | `Not? <word> {Obj/1}` | `the Row in the Table` |
-| an opener | `<word> {Obj} Naming?` | `in the Table, click the Row` |
 
-One line defines `in` for all three. This is "assertion and query are the same thing in different forms" made into a rule.
+One line defines `in` for both. This is "assertion and query are the same thing in different forms" made into a rule.
+
+The third position, the opener, needs no template of its own. **An opener is a filter with nothing before it**: it describes `anything`, written or not. So `in the Table, click the Cell` and every other relation in front of a sentence come for free, and `in the Table and above the Footer, …` reads by the same rule as `the Link in the Table and above the Footer` (section 5.3).
 
 ### 3.5 What a slot accepts
 
 A word says **what** it takes; the template says in **what shape**.
 
 - What: `Thing`, `Value`, `Any` (either), `Text` (a written or stored value only), or nothing.
-- Shape: `{Obj/1}` is one, bare. `{Obj}` is one with what describes it. `{Obj/s}` is a list.
+- Shape: `{Obj/1}` is one, bare. `{Obj}` is one with what describes it. `{Obj/s}` is a list, each item with what describes it.
 
 The kinds of object are told apart by how they are written, never by meaning: a thing is a noun with a type (`the "Save" Button`), a value is a quoted text, a number, a part (`the Row label`) or a value noun (`a number`). So `click the Row label` is refused in the grammar itself.
+
+A claim is written once and stands in two shapes: at the top of a check its object is a list (`contains a number or a date`); inside `that` it is one, bare (`that contains "A"`).
 
 Narrowing follows a small tree: `Thing` and `Value` are inside `Any`; `Text` is inside `Value`.
 
@@ -113,9 +118,7 @@ Narrowing only removes sentences, so it cannot add an ambiguity. The proof runs 
 
 Each written word is a symbol. A form of several words (`greater than`, `press the mouse on`) is a rule over those words, so the proof covers multi-word forms and fixed words the same way as everything else. There is no separate "longest match" step that could hide a clash.
 
-Words that behave exactly alike (single words of one kind, used nowhere else) share one symbol. This only makes the tables smaller.
-
-A word that fills two templates (`enter "A"` and `enter "A" into …`) is written out in both rules, so the parser does not have to decide which one it is at the word itself.
+Words that behave exactly alike (single words of one kind, bound alike, used nowhere else) share one symbol. This only makes the tables smaller.
 
 ### 4.2 Built-in pieces
 
@@ -130,7 +133,7 @@ An LR parser looks one word ahead. In four places the decision needs two, so the
 | Read together | Why |
 |---|---|
 | `and` / `or` with the **class** of the word after it | Like joins like. `and the` joins things, `and contains` joins claims, `and containing` joins filters, `and that`, `and enabled`, `and click`. |
-| a comma with the `and` / `or` right after it | `, and` belongs to the joiner; any other comma ends a piece. |
+| a comma with the `and` / `or` right after it | `, and` starts a new check or step; any other comma ends a piece. |
 | a number with `of` | `3 of the Rows` always counts. |
 | `#2` with `from last` or `to #3` | `Row #2 from last`. |
 
@@ -150,10 +153,12 @@ The templates and words are turned into rules, and an LR parser is built from th
 
 Two sizes of table are built:
 
-- the merged tables (LALR(1), 956 states): the default, built in a tenth of a second;
-- the exact tables (canonical LR(1), 33,370 states): built in the tests. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
+- the merged tables (LALR(1), 1,411 states): the default, built in a tenth of a second;
+- the exact tables (canonical LR(1), 48,665 states): built in the tests, in two seconds. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
 
 A conflict is reported in words: `after "return", the next word "3" can be read two ways: it goes on with det.number, or action.do ends before it`.
+
+The table builder is itself checked a second way. A test makes 400 sentences at random from the rules and counts how many ways each can be derived, with a plain counter that uses no tables. Each has exactly one.
 
 ### 5.3 Step 3: links are attached
 
@@ -166,7 +171,9 @@ After a noun comes a flat row of links (filters and `that`-clauses). The parse d
 | `that` + a claim | the nearest noun before it |
 | `and that` + a claim | the same noun as the `that` before it |
 
-A function of one parse gives one result. A link with no noun to describe is an error, not a guess.
+A function of one parse gives one result.
+
+A phrase is one item of a slot: one object of an action, one subject of a check, one object of a claim. An opener is a phrase whose first noun is `anything`, unwritten.
 
 Why a rule and not the parser: nesting in the grammar needs every filter and claim template twice (one that ends in a noun, one that does not). The rule gives the same readings with half the templates, and it is Dan's rule of 2026-12-11 09:22 word for word.
 
@@ -185,36 +192,39 @@ Why a rule and not the parser: nesting in the grammar needs every filter and cla
 
 These are the rules the proof forced or confirmed. Each is one rule with no exception. The ones that change a locked sentence are questions in the report.
 
-1. **`and` and `or` join like with like, at the top of the phrase.** In an action they join its objects: `click the Row and the Cell`. In a check, before the claim they join subjects (`the Row and the Cell are visible`); after a claim they start a new check (`the Row is checked and the Cell is visible`). A list deeper inside is written in parentheses: `contains (a number or a date)`.
-2. **A comma always ends a piece.** It never joins. `"Red", "Blue"` is `"Red" and "Blue"`.
-3. **One joiner per list.** `checked and enabled or selected` needs parentheses.
-4. **A filter describes the nearest noun; `and` goes back to the first; `and that` stays with `that`.** (section 5.3)
-5. **After `that`, one claim.** A second one repeats it: `that is checked and that is enabled`.
+1. **A joiner goes on with the list it is in; a comma closes it.** In an action `and` joins the objects: `click the Row and the Cell`. In a check, before the claim it joins subjects (`the Row and the Cell are visible`); after a claim word it joins that claim's objects (`contains a number or a date`); before a claim word it joins claims (`is checked and is enabled`). A check with its own subject comes after a comma: `ensure the Row is checked, and the Cell is visible`. This is the rule of 2026-12-12 19:01 and 20:00.
+2. **A comma always ends a piece.** It never joins by itself. `"Red", "Blue"` is `"Red" and "Blue"`.
+3. **Every two items of a list have a joiner between them.** Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count.
+4. **One joiner per list.** `checked and enabled or selected` needs parentheses.
+5. **A filter describes the nearest noun; `and` goes back to the first; `and that` stays with `that`.** (section 5.3)
 6. **An ordering after a noun takes `that is`.** `at least` and `at most` also count things in front of a noun (`at least 3 Rows`). As bare filters, `… and at least 3 …` could go on with a filter or with a thing. All four ordering words follow the same rule: `a number that is greater than 5`.
-7. **After `is`, a noun needs `the`, `a` or `an`.** `is at least 3 Rows` could otherwise be "is at least" + a value or "is" + a counted noun.
-8. **A noun with no how-many word starts with its name or its type** (`Row #2`, `"Save" Buttons`). With a state in front it needs one (`the checked Rows`): otherwise `and visible` could be a state or a thing.
-9. **An adverb stands before a verb or after `is`**, not in a bare filter: `the Row that loosely contains "A"`.
-10. **A name stands in front of what it names**: `the "Save" Button`, `the Link "href" attribute`, and by the same rule `User "Alice"`.
-11. **A number right before `of` counts.** `the Row containing 3 of the Cells`.
-12. **`return` takes a value.** `return 3 times` would read two ways if it could stand alone.
-13. **A verb whose fixed word is also a filter word takes written values in its first slot**: `select "Large" from the "Size" Dropdown`.
+7. **Inside `that`, one claim with one object.** A second claim repeats `that`: `that is checked and that is enabled`. A list there would be taken for the list around it: in `click the Row that contains "A" and the Cell`, the Cell is clicked.
+8. **After `is`, a noun needs `the`, `a` or `an`.** `is at least 3 Rows` could otherwise be "is at least" + a value or "is" + a counted noun.
+9. **A noun with no how-many word starts with its name or its type** (`Row #2`, `"Save" Buttons`). With a state in front it needs one (`the checked Rows`): otherwise `and visible` could be a state or a thing.
+10. **An adverb stands before a verb or after `is`**, not in a bare filter: `the Row that loosely contains "A"`.
+11. **A name stands in front of what it names**: `the "Save" Button`, `the Link "href" attribute`, and by the same rule `User "Alice"`.
+12. **Verbs are a list only when they fill their template alike, and only when something follows them.** `hover over and click the Button` is a list. `press and click …` is not (a key, a thing). `go back and reload the page` is two steps: there is nothing to share.
+13. **A number right before `of` counts.** `the Row containing 3 of the Cells`.
+14. **A margin stands right after the value it belongs to**: `equals 5 within 1`.
+15. **`return` takes a value.** `return 3 times` would read two ways if it could stand alone.
+16. **A verb whose fixed word is also a filter word takes written values in its first slot**: `select "Large" from the "Size" Dropdown`.
 
 ## 8. The smallest set of templates
 
-21 templates are pairings that words fill. They are the grammar a project extends:
+19 templates are pairings that words fill. They are the grammar a project extends:
 
 | Family | Templates | Filled by | Covers |
 |---|---|---|---|
-| actions | `action.do`, `action.put`, `action.name` | 39 verbs | `click T`, `go back`, `enter V into T`, `save O as "n"` |
+| actions | `action.do`, `action.put`, `action.put.optional`, `action.name` | 39 verbs | `click T`, `go back`, `set T to V`, `enter V` / `enter V into T`, `save O as "n"` |
 | actors | `actor.self`, `actor.named` | `I`, `User` | `I click`, `User "Alice" clicks` |
 | conditions | `cond.branch`, `cond.loop` | `if`, `until` | tried once (takes `else`), tried again |
-| `relation` | claim, filter, opener | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
-| `span` | claim, filter, opener | `between` | two ends |
-| `claimverb` | claim (4 forms), filter, opener | 6 claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
+| `relation` | claim, filter | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
+| `span` | claim, filter | `between` | two ends |
+| `claimverb` | claim (4 forms), filter | 6 claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
 | `alone` | claim, filter | `exists` | no object |
 | `order` | claim, count, count of a set | 5 ordering words | `is greater than 5`, `more than 3 Rows`, `at least 2 of the Rows` |
 
-The other 78 are structure that no word fills: the line and its marks (10), steps (7), checks, claims and the linking words (14), runs (6), slots (14), nouns (21), values (6). 18 of them only name a group of slots and build nothing.
+The other 83 are structure that no word fills: the line and its marks (10), steps and openers (8), checks, claims and the linking words (16), runs (6), slots (14), nouns (21), values (8). 21 of them only name a group of slots and build nothing.
 
 Checked against the plan's principles:
 
@@ -222,7 +232,7 @@ Checked against the plan's principles:
 |---|---|
 | 1. Template first | A word carries no grammar of its own: only a kind, forms, and which templates it fills. |
 | 2. Templates belong to pairings of kinds | No pattern names a vocabulary word. Fixed words in patterns are structure only (`then`, `that`, `not`, `as`, `of`, `times` …). |
-| 3. One template, many words | 39 verbs share 3 templates; 12 relations share 2 families. |
+| 3. One template, many words | 39 verbs share 4 templates; 12 relations share 2 families. |
 | 4. A variant may only be stricter | Checked on the definitions (section 3.6) and again by the proof. |
 | 5. No ambiguity, marks included | Commas, colons, periods, `then`, `that`, `than`, `to`, `of` are symbols of the same grammar and go through the same proof. |
 

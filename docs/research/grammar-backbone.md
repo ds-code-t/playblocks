@@ -837,7 +837,7 @@ A reading is written `template(part=… part=…)`; `filters=[…]` on a noun ho
   - `step.act(action=action.do(word=click obj=noun.thing(det=the type=Button filters=[claimverb.filter(word=with obj=noun.value(det=a type=color filters=[claimverb.filter(word=equals obj='red')]))])))`
 - `click the Cell with a number that is greater than 5`
   - `step.act(action=action.do(word=click obj=noun.thing(det=the type=Cell filters=[claimverb.filter(word=with obj=noun.value(det=a type=number filters=[that(claim=order.claim(tense=is/now word=greater than obj=5))]))])))`
-  - **was** `click the Cell number greater than 5`. `at least` and `at most` also count things in front of a noun, so a bare ordering word after a noun would be one spelling with two jobs; all four take `that is`. (question 4)
+  - **was** `click the Cell number greater than 5`. `at least` and `at most` also count things in front of a noun, so a bare ordering word after a noun would be one spelling with two jobs; all four take `that is`. (question 3)
 - `given "x" is the Row with a "red" Cell`
   - `step.given(name="x" value=noun.thing(det=the type=Row filters=[claimverb.filter(word=with obj=noun.thing(det=a name="red" type=Cell))]))`
 
@@ -864,7 +864,7 @@ A reading is written `template(part=… part=…)`; `filters=[…]` on a noun ho
   - `step.act(action=action.do(word=click obj=things(join=and items=[noun.thing(det=the name="Save" type=Button) noun.thing(det=the name="Cancel" type=Button)])))`
 - `select "Red" and "Blue" and "Green" from the "Colors" Dropdown`
   - `step.act(action=action.put(word=select a=texts(join=and items=["Red" "Blue" "Green"]) b=noun.thing(det=the name="Colors" type=Dropdown)))`
-  - **was** `select "Red" "Blue" and "Green" from the "Colors" Dropdown`. Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count. So every two items have a joiner between them. (question 5)
+  - **was** `select "Red" "Blue" and "Green" from the "Colors" Dropdown`. Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count. So every two items have a joiner between them. (question 4)
 
 ### Steps in a row
 
@@ -938,7 +938,7 @@ A reading is written `template(part=… part=…)`; `filters=[…]` on a noun ho
   - `chain.cond(cond=cond.loop(word=until checks=check(subject={{count}} claims=order.claim(tense=is/now word=greater than obj=5))) mark=mark.cond/comma then=step.act(action=action.do(word=wait for obj=lit.amount(count=1 unit=second))))`
 - `until {{count}} is greater than 5, or the Step duration is greater than 30 seconds then wait for 1 second`
   - `chain.cond(cond=cond.loop(word=until checks=checks(join=or items=[check(subject={{count}} claims=order.claim(tense=is/now word=greater than obj=5)) check(subject=noun.part(of=noun.thing(det=the type=Step) parts=part(type=duration)) claims=order.claim(tense=is/now word=greater than obj=lit.amount(count=30 unit=second)))])) mark=mark.cond/then then=step.act(action=action.do(word=wait for obj=lit.amount(count=1 unit=second))))`
-  - **was** `until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second`. A check with its own subject comes after a comma (the rule of 2026-12-12 19:01); with no comma, `or` goes on with the list it is in. (question 3)
+  - **was** `until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second`. Not a lock: the review wrote it with no comma. A check with its own subject comes after one (the rule of 2026-12-12 19:01).
 
 ### Before and after
 

@@ -210,7 +210,7 @@ export const EXAMPLES: Example[] = [
       'click the Cell with a number that is greater than 5',
       'click the Cell number greater than 5',
       '`at least` and `at most` also count things in front of a noun, so a bare ordering word after a noun would be one spelling with two jobs; all four take `that is`.',
-      4,
+      3,
     ],
     'given "x" is the Row with a "red" Cell',
   ]),
@@ -229,7 +229,7 @@ export const EXAMPLES: Example[] = [
       'select "Red" and "Blue" and "Green" from the "Colors" Dropdown',
       'select "Red" "Blue" and "Green" from the "Colors" Dropdown',
       'Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count. So every two items have a joiner between them.',
-      5,
+      4,
     ],
   ]),
   ...g('steps in a row', [
@@ -271,8 +271,8 @@ export const EXAMPLES: Example[] = [
     [
       'until {{count}} is greater than 5, or the Step duration is greater than 30 seconds then wait for 1 second',
       'until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second',
-      'A check with its own subject comes after a comma (the rule of 2026-12-12 19:01); with no comma, `or` goes on with the list it is in.',
-      3,
+      'Not a lock: the review wrote it with no comma. A check with its own subject comes after one (the rule of 2026-12-12 19:01).',
+      0,
     ],
   ]),
   ...g('before and after', [
