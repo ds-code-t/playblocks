@@ -3,7 +3,7 @@
 // mathematical"). It reports; it changes nothing. A flag is something for Dan to decide, not an error,
 // except the few that make the inventory itself unreadable (`broken`).
 
-import type { Category, Dropped, Entry } from './words.ts';
+import type { Category, Dropped, Entry, Uncovered } from './words.ts';
 
 export type FlagKind =
   | 'broken' // the inventory itself is malformed: an unknown category, a key twice, no reason
@@ -16,6 +16,9 @@ export type FlagKind =
   | 'opposite' // an opposite that is not a state, or names no word
   | 'dropped-but-live' // a dropped word is also a live form
   | 'open' // a word still asked, not settled
+  | 'review-call' // changed by a review's judgment call; waits for Dan's yes
+  | 'fixed' // one word fixed inside a category that can be overridden, and why
+  | 'code-uncovered' // the code reads it; listed as an older form for phase 1 to sort
   | 'code-lacks' // the inventory has it, the code does not read it (not built)
   | 'code-extra' // the code reads it, the inventory does not have it
   | 'code-dropped'; // the code still reads a dropped word (to build)
@@ -49,6 +52,16 @@ const CODE_LISTED = new Set([
 
 const norm = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
+/**
+ * A spelling as the grammar tells words apart: case is meaning for a capitalised type name (the case
+ * rule, batch 18: `Data` the element type and `data` the value type are two words; so are `Matches`
+ * and the dropped `matches`). Everything else compares without case.
+ */
+const spelt = (s: string): string => {
+  const t = s.trim().replace(/\s+/g, ' ');
+  return /^[A-Z][a-z]/.test(t) ? t : t.toLowerCase();
+};
+
 /** The spellings a written form also takes in a claim (`in` / `is in`), for matching code lists. */
 function variants(text: string): string[] {
   const t = norm(text);
@@ -60,6 +73,7 @@ export function checkInventory(
   entries: Entry[],
   dropped: Dropped[],
   code: CodeWords[] = [],
+  uncovered: Uncovered[] = [],
 ): Flag[] {
   const flags: Flag[] = [];
   const add = (kind: FlagKind, subject: string, detail: string) => flags.push({ kind, subject, detail });
@@ -70,6 +84,9 @@ export function checkInventory(
     if (catKeys.has(c.key)) add('broken', c.key, 'category listed twice');
     catKeys.set(c.key, c);
     if (!c.reason.trim() || !c.job.trim()) add('broken', c.key, 'category without a job or a reason');
+    if (!['structure', 'grammar', 'vocabulary'].includes(c.layer))
+      add('broken', c.key, 'category without a layer (structure, grammar or vocabulary)');
+    if (c.review) add('review-call', c.key, `the category: review call ${c.review}`);
   }
   const byKey = new Map<string, Entry>();
   for (const e of entries) {
@@ -79,7 +96,13 @@ export function checkInventory(
     if (!e.source.trim()) add('broken', e.key, 'no source');
     if (!e.forms.length) add('broken', e.key, 'no written form');
     if (e.status === 'open') add('open', e.key, e.note ?? 'asked, not settled');
+    if (e.review) add('review-call', e.key, `review call ${e.review}`);
+    if (e.fixed !== undefined) {
+      if (!e.fixed.trim()) add('broken', e.key, 'fixed with no reason');
+      else add('fixed', e.key, e.fixed);
+    }
   }
+  for (const d of dropped) if (d.review) add('review-call', d.text, `dropped: review call ${d.review}`);
 
   // Categories: empty, or one word.
   for (const c of categories) {
@@ -98,7 +121,7 @@ export function checkInventory(
   for (const e of entries)
     for (const form of e.forms) {
       if (!form.text) continue;
-      const k = norm(form.text);
+      const k = spelt(form.text);
       const list = spelling.get(k) ?? [];
       if (!list.includes(e)) list.push(e);
       spelling.set(k, list);
@@ -130,7 +153,7 @@ export function checkInventory(
 
   // Dropped words that are still live forms.
   for (const d of dropped) {
-    const live = spelling.get(norm(d.text));
+    const live = spelling.get(spelt(d.text));
     if (live)
       add(
         'dropped-but-live',
@@ -144,13 +167,21 @@ export function checkInventory(
     const read = new Map<string, string>(); // word -> where the code reads it
     for (const c of code) for (const w of c.words) if (!read.has(norm(w))) read.set(norm(w), c.source);
     const live = new Set<string>();
+    // A capitalised type name is not the lowercase word the code lists (the case rule).
     for (const e of entries)
-      for (const form of e.forms) if (form.text) for (const v of variants(form.text)) live.add(v);
+      for (const form of e.forms)
+        if (form.text && spelt(form.text) === norm(form.text))
+          for (const v of variants(form.text)) live.add(v);
     const droppedSet = new Map(dropped.map((d) => [norm(d.text), d]));
+    const uncoveredSet = new Map(uncovered.map((u) => [norm(u.text), u]));
     for (const [w, where] of read) {
       if (live.has(w)) continue;
-      const d = droppedSet.get(w) ?? droppedSet.get(w.replace(/^(is|are) /, ''));
-      if (d)
+      // Plain `not` and a live word is no word of its own (the opposites rule, 2026-12-12 14:27).
+      if (w.startsWith('not ') && live.has(w.slice(4))) continue;
+      const d = droppedSet.get(w) ?? droppedSet.get(w.replace(/^(is|are) /, '')) ?? droppedSet.get(`is ${w}`);
+      const u = uncoveredSet.get(w);
+      if (u) add('code-uncovered', w, `${u.what} (${where}); ${u.fits}`);
+      else if (d)
         add(
           'code-dropped',
           w,
@@ -185,10 +216,13 @@ export const FLAG_ORDER: FlagKind[] = [
   'dropped-but-live',
   'empty-category',
   'open',
-  'code-dropped',
+  'review-call',
   'code-extra',
+  'code-dropped',
+  'code-uncovered',
   'code-lacks',
   'single-explained',
+  'fixed',
 ];
 
 export const FLAG_TITLES: Record<FlagKind, string> = {
@@ -201,6 +235,9 @@ export const FLAG_TITLES: Record<FlagKind, string> = {
   'dropped-but-live': 'A dropped word that is still a live form',
   'empty-category': 'A category with no words',
   open: 'Asked, not settled',
+  'review-call': 'Changed by a review call, waiting for Dan',
+  fixed: 'One word fixed where its category can be overridden, and why',
+  'code-uncovered': 'The code reads an older form with no entry (phase 1 to sort)',
   'code-dropped': 'The code still reads a dropped word (to build)',
   'code-extra': 'The code reads a word the inventory lacks',
   'code-lacks': 'The inventory has a word the code does not read (not built)',

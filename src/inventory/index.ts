@@ -20,6 +20,9 @@ export {
   ENTRIES,
   type Entry,
   type Form,
+  type Layer,
   OPEN,
   type Status,
+  UNCOVERED,
+  type Uncovered,
 } from './words.ts';

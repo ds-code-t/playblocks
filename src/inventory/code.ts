@@ -10,7 +10,7 @@ import {
   stateWords,
   valueTypeWords,
 } from '../lexicon/index.ts';
-import { OPS, VERBS } from '../steps/index.ts';
+import { CHECK_STATES, OPS, VERBS } from '../steps/index.ts';
 import type { CodeWords } from './check.ts';
 
 export function codeWords(): CodeWords[] {
@@ -18,6 +18,7 @@ export function codeWords(): CodeWords[] {
   return [
     { source: 'the older reader’s verbs (src/steps/grammar.ts VERBS)', words: VERBS.flatMap((v) => v.words) },
     { source: 'the older reader’s comparison words (OPS)', words: OPS.flatMap((o) => o.words) },
+    { source: 'the older reader’s states (CHECK_STATES)', words: [...CHECK_STATES] },
     { source: 'the lexicon’s relation and comparison words', words: coupling },
     { source: 'the lexicon’s states', words: stateWords() },
     { source: 'the lexicon’s value types', words: valueTypeWords() },

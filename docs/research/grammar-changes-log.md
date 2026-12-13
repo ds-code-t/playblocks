@@ -338,3 +338,47 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **The blocks print the shortest filter form** (**Dan**, 2026-12-13 03:29). **`wait for 1 second`; bare `wait 1 second` goes** (03:31). **`for` is a similar word to `in`** (03:35): the thing is the context and `it`; no loop without a how-many word; replaces 20:12. Not built. (Recorded 03:35 by `hold-1212b`.)
 
 **Locked, Dan, voice, 2026-12-13 03:36 ("lock everything"):** every line of this section from 03:15 to 03:35. Open questions stay open (`docs/review/handover-2026-12-13-grammar.md`). (Recorded 03:37 by `hold-1212b`.)
+
+## 18. The grammar review, 2026-12-13 03:42 onward (chat `grammar-review-1213`): fixes to the record, and Claude's calls
+
+Asked by Dan, typed, 03:42: a deep review of the core grammar, syntax, lexicon and every word's category; "make judgment calls and fix what needs fixing … record every judgment call and every fix". **None of this is held or locked.** The fixes (F) bring the record in step with a decision already in it. The calls (J) are Claude's and wait for Dan's yes. Full wording: `docs/design.md`, the entry "The grammar review of 2026-12-13"; reasons, and the questions for Dan: `docs/review/grammar-review-2026-12-13.md`. Nothing is built into the reader.
+
+**Fixes to the record**
+
+- **F1** `for` as the "neutral opener" (14:22, 20:12, 20:15, 03:25) now points at 03:35 (`for` is a similar word to `in`).
+- **F2** `wait 1 second` in the 02:26 example reads `wait for 1 second` (03:31).
+- **F3** "`precisely` never converts" (13:45) points at 00:40 (`literally` has that job).
+- **F4** Inventory: the similar words `invisible` / `hidden` and `with` / `containing` were locked and not listed.
+- **F5** Inventory: locked words that were missing (ten states of 2026-12-05, `;`, `->`, `given`, the range `to`, `does not`, `boolean`, `element`, `lowercase`, `uppercase`, `times`, the tagged literals, `run`'s slot words).
+- **F6** Inventory: `not in` is `not` and `in`, not a word.
+- **F7** Inventory: `#2` is the after-the-type form of the position `2nd`; `every 2nd` is `every` and a position.
+- **F8** Inventory: `raw`, `mask`, `key` are value types; the category "value word" is gone.
+- **F9** Inventory: every relation has the same three positions.
+- **F10** `loose-address` is a variant of `address` (02:56).
+- **F11** The 02:05 default save name changes batch 31's "keys are always explicit".
+- **F12** Inventory: eleven dropped spellings that were missing from the list.
+- **F13** The inventory check follows the case rule (`Data` / `data`).
+
+**Claude's calls (for Dan)**
+
+- **J1** Three layers: structure (fixed), grammar words in a fixed slot (meaning overridable, a word can be added), vocabulary (open).
+- **J2** `then` and `that` are marks.
+- **J3** `select`, `attach`, `switch to`, `accept`, `dismiss`, `wait for` are outcome verbs; `take a screenshot` a flow verb.
+- **J4** `return` is a verb by position, marked fixed.
+- **J5** `overlaps` is a relation.
+- **J6** `contains` stays a comparison word, similar to `with`; the family is a question for Dan.
+- **J7** The count position takes a how-many word or an ordering comparison's count form; both locks stand.
+- **J8** `append` goes (`enter` adds since 00:46).
+- **J9** `equals … exactly` goes (`precisely equals`); `about` is open beside `loosely`.
+- **J10** A bare `User` goes (`I`).
+- **J11** The mark after `for`, `if`, `until`, `as`: follows from 20:57, 02:26, 02:30 and batch 31.
+- **J12** Past forms of the claim words with their own verb (`contained`, `had`, `existed` …).
+- **J13** A plural with no word is `every` only where members are acted on or judged.
+- **J14** `ensure` takes a bare query, as `if` does.
+- **J15** The `given` line: `given "x" is <thing>`.
+- **J16** `first` / `1st`: two written forms of one position.
+- **J17** `within N` is an adverb that stands after the value.
+- **J18** The similar-word pairs checked; `every` / `any` are two words, not similar words.
+- **J19** The older forms the code still reads are listed apart, undecided, for phase 1.
+- **J20** Actors (`I`, `User Alice`) are a category.
+- **J21** `error`, `warning`, `info` are parts.
