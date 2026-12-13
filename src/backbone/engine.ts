@@ -453,24 +453,37 @@ function repairs(
 ): string[] {
   const { defs, compiled, tables } = engine;
   const idx = got ? tokens.indexOf(got) : tokens.length;
-  const vocabulary = new Set(defs.kinds.filter((k) => k.layer === 'vocabulary').map((k) => k.id));
+  const fillers = new Set(defs.hints?.kinds ?? []);
+  const never = new Set(defs.hints?.never ?? []);
+  /** The joiner class of a step: what begins it, begins a new step. */
+  const stepClass = Object.entries(defs.joinClasses).find(([, anchors]) =>
+    anchors.some((a) => /^(Step|Phrase)$/.test(a)),
+  )?.[0];
   const aliases = new Set(compiled.forms.filter((f) => f.alias).map((f) => f.text));
   const first = new Set([
-    ...defs.words.filter((w) => w.kind === 'article').map((w) => w.key),
+    ...defs.words.filter((w) => fillers.has(w.kind)).map((w) => w.key),
     ...(defs.marks ?? []).map(([m]) => m),
   ]);
+  /** Words that carry a meaning of their own: a hint puts one in only to finish a word of several. */
+  const meaning = new Set(compiled.forms.filter((f) => !fillers.has(f.kind)).map((f) => f.text));
+  const multi = compiled.forms.map((f) => f.text).filter((f) => f.includes(' '));
+  const finishes = (before: string | undefined, word: string): boolean =>
+    before !== undefined &&
+    multi.some((f) => f === `${before} ${word}` || f.startsWith(`${before} ${word} `));
   /** The grammar words that could stand where these terminals are expected: plain ones, then joiners. */
-  const wordsFor = (terms: string[]): { plain: string[]; joiners: string[] } => {
+  const wordsFor = (terms: string[], before?: string): { plain: string[]; joiners: string[] } => {
     const plain: string[] = [];
     const joiners: string[] = [];
     for (const e of terms) {
       if (ENDERS.has(e)) continue;
-      if (e.startsWith("'")) plain.push(e.slice(1, -1));
-      else if (/^,?[a-z]+~/.test(e)) joiners.push(e.replace(/~.*$/, '').replace(/^,/, ', '));
+      if (e.startsWith("'")) {
+        const word = e.slice(1, -1);
+        if (!never.has(word) && (!meaning.has(word) || finishes(before, word))) plain.push(word);
+      } else if (/^,?[a-z]+~/.test(e)) joiners.push(e.replace(/~.*$/, '').replace(/^,/, ', '));
       else if (e.endsWith('!')) {
-        // One word stands for its class: the first that is no alias and no vocabulary.
+        // One word stands for its class: the first that is no alias, of a kind a hint may put in.
         for (const [w, entry] of compiled.lexicon)
-          if (entry.term === e && entry.info && !vocabulary.has(entry.info.kind) && !aliases.has(w)) {
+          if (entry.term === e && entry.info && fillers.has(entry.info.kind) && !aliases.has(w)) {
             plain.push(w);
             break;
           }
@@ -504,15 +517,15 @@ function repairs(
     const prev = tokens[idx - 1];
     if (prev) tries.push(`${text.slice(0, prev.at)}${got.text} ${prev.text}${rest}`);
   }
-  const here = wordsFor(expected);
+  const here = wordsFor(expected, tokens[idx - 1]?.text);
   for (const w of here.plain) tries.push(insertInto(text, startOfToken(idx), w));
   if (idx > 0) {
     // One word earlier: what could have stood there is what the line up to it expects next.
     const head = parse(tables, tokens.slice(0, idx - 1));
     if (!head.ok && head.at < 0)
-      for (const w of wordsFor(head.expected).plain) tries.push(insertInto(text, startOfToken(idx - 1), w));
+      for (const w of wordsFor(head.expected, tokens[idx - 2]?.text).plain)
+        tries.push(insertInto(text, startOfToken(idx - 1), w));
   }
-  for (const w of here.joiners) tries.push(insertInto(text, startOfToken(idx), w));
   // Two words: a mark and what it needs after it (`that is`).
   for (const w of here.plain.filter((x) => first.has(x))) {
     const line = insertInto(text, startOfToken(idx), w);
@@ -520,16 +533,25 @@ function repairs(
     if (!lexed.ok) continue;
     const p = parse(tables, lexed.tokens);
     if (p.ok || !p.got || p.at !== startOfToken(idx) + w.length + 1) continue;
-    for (const w2 of wordsFor(p.expected).plain) tries.push(insertInto(line, p.at, w2));
+    // Not where a new step could begin: that would be a second step, not a repair of this one.
+    if (p.expected.some((t) => engine.joinClass.get(t) === stepClass)) continue;
+    for (const w2 of wordsFor(p.expected, w).plain) tries.push(insertInto(line, p.at, w2));
   }
+  const keep = (lines: string[]): string[] => {
+    const out: string[] = [];
+    for (const t of [...new Set(lines)].slice(0, 400)) {
+      if (out.length === 3) break;
+      if (t !== text && read(engine, t, { hints: false }).ok) out.push(t);
+    }
+    return out;
+  };
+  const found = keep(tries);
+  if (found.length) return found;
+  // Nothing so far: a joiner put in, or the word at the stop taken out. Both change more.
+  const last = here.joiners.map((w) => insertInto(text, startOfToken(idx), w));
   if (got)
-    tries.push(`${text.slice(0, got.at)}${text.slice(got.at + got.text.length)}`.replace(/\s+/g, ' ').trim());
-  const out: string[] = [];
-  for (const t of [...new Set(tries)].slice(0, 400)) {
-    if (out.length === 3) break;
-    if (t !== text && read(engine, t, { hints: false }).ok) out.push(t);
-  }
-  return out;
+    last.push(`${text.slice(0, got.at)}${text.slice(got.at + got.text.length)}`.replace(/\s+/g, ' ').trim());
+  return keep(last);
 }
 
 /** A word that is not known: the known words spelt nearly like it that make the line read. */

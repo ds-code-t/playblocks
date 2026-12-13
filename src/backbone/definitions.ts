@@ -1407,6 +1407,7 @@ export const DEFINITIONS: Definitions = {
   },
   joinSkips: ['adverb'],
   joinPast: ['('],
+  hints: { kinds: ['article', 'be', 'do', 'mode', 'order'], never: ['not', 'as'] },
   within: { Thing: 'Any', Value: ['Any', 'ActAny'], Text: 'Value', ActThing: 'ActAny' },
   marks: MARKS,
 };

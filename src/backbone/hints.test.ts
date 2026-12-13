@@ -79,3 +79,27 @@ test('every hint reads; a line with no near reading has none; a line that reads 
   const fine = read(engine, 'wait for 1 second');
   assert.ok(fine.ok && !('tryThis' in fine));
 });
+
+test('a hint puts in grammar words only: never a relation, a name, `not` or `as`, and never a second step', () => {
+  // An article, not a relation between the two nouns, and not `not`.
+  assert.deepEqual(hints('ensure the Row is Row #2'), [
+    'ensure the Row is the Row #2',
+    'ensure the Row is a Row #2',
+  ]);
+  // The count word, not a relation before the type.
+  assert.deepEqual(hints('click the Row with 2 Cells'), ['click the Row with exactly 2 Cells']);
+  // The mode word, and not `else` with it.
+  assert.deepEqual(hints('the Row is checked'), ['ensure the Row is checked']);
+  // A word with a meaning is put in only where it finishes a word of several: the verb `wait for`.
+  assert.deepEqual(hints('wait 1 second'), ['wait for 1 second']);
+  for (const line of [
+    'click the Row "Dan"',
+    'click the Table Row',
+    'click the Row the Cell',
+    'ensure the Row contains 3 Cells',
+  ])
+    for (const h of hints(line)) {
+      assert.doesNotMatch(h, / (from|with|of|for|in|as|not) /, `${h} (hint for: ${line})`);
+      assert.doesNotMatch(h, /then ensure|else /, `${h} (hint for: ${line})`);
+    }
+});

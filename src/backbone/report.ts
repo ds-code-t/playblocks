@@ -3,6 +3,7 @@
 import { LEXEMES } from './compile.ts';
 import { type Engine, read, show } from './engine.ts';
 import { EXAMPLES, type Example, REFUSED } from './examples.ts';
+import { ADDED, CARRIED, CATEGORY_HOW, CATEGORY_KINDS, LEFT_OUT, OLDER, REWORDED } from './inventory-map.ts';
 import type { ProofResult } from './prove.ts';
 
 const code = (s: string): string => `\`${s.replace(/\|/g, '\\|')}\``;
@@ -174,13 +175,68 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
     }
     p('');
   }
-  p('## Sentences that are refused', '', '| Sentence | Where it stops | Why |', '|---|---|---|');
+  p(
+    '## Sentences that are refused',
+    '',
+    'The last column is the nearest line that does read, found by the reader itself (one small change, checked by reading it). The reader never applies it.',
+    '',
+    '| Sentence | Where it stops | Why | Nearest line that reads |',
+    '|---|---|---|---|',
+  );
   for (const e of REFUSED) {
     const r = read(engine, e.text);
     p(
-      `| ${code(e.text)} | ${r.ok ? '**it reads**' : r.at >= e.text.length ? 'at the end' : code(e.text.slice(r.at, r.at + 18))} | ${cell(e.why)} |`,
+      `| ${code(e.text)} | ${r.ok ? '**it reads**' : r.at >= e.text.length ? 'at the end' : code(e.text.slice(r.at, r.at + 18))} | ${cell(e.why)} | ${!r.ok && r.tryThis?.length ? code(r.tryThis[0]) : ''} |`,
     );
   }
+  p('');
+
+  // ----- the word inventory
+  p(
+    '## The word inventory in the backbone',
+    '',
+    'The word inventory (`src/inventory/words.ts`) records every decided word by category. Each of its forms is a form of a backbone word, or is listed here; `src/backbone/inventory.test.ts` checks every line both ways.',
+    '',
+    '| Category of the inventory | In the backbone |',
+    '|---|---|',
+  );
+  for (const [c, kinds] of Object.entries(CATEGORY_KINDS)) p(`| ${c} | words of kind ${kinds.join(', ')} |`);
+  for (const [c, how] of Object.entries(CATEGORY_HOW)) p(`| ${c} | ${cell(how)} |`);
+  p(
+    '',
+    '### Forms written in the templates, each with a line that reads',
+    '',
+    '| Form | Line |',
+    '|---|---|',
+  );
+  for (const c of CARRIED) p(`| ${code(c.form)} | ${code(c.line)} |`);
+  p('', '### Forms the backbone writes another way', '', '| Form | Was | Now | Why |', '|---|---|---|---|');
+  for (const r of REWORDED) p(`| ${code(r.form)} | ${code(r.was)} | ${code(r.now)} | ${cell(r.why)} |`);
+  p('', '### Forms the backbone leaves out', '', '| Form | Refused line | Why |', '|---|---|---|');
+  for (const l of LEFT_OUT) p(`| ${code(l.form)} | ${code(l.line)} | ${cell(l.why)} |`);
+  p(
+    '',
+    '### Words of the backbone that the inventory does not hold',
+    '',
+    'Types aside (an open set: the catalog and the example types).',
+    '',
+    '| Word | Where it comes from |',
+    '|---|---|',
+  );
+  for (const [w, why] of Object.entries(ADDED)) p(`| ${code(w)} | ${cell(why)} |`);
+  p(
+    '',
+    "## The older reader's forms, sorted or left out",
+    '',
+    'The forms the step reader of today still reads that the inventory has no entry for. None was decided by Dan: each row is a call of the backbone work, for review.',
+    '',
+    '| Older form | Reads | Refused | Call |',
+    '|---|---|---|---|',
+  );
+  for (const o of OLDER)
+    p(
+      `| ${cell(o.text.trim() || 'the separator `_`')} | ${(o.now ?? []).map(code).join('<br>')} | ${(o.out ?? []).map(code).join('<br>')} | ${cell(o.call)} |`,
+    );
   p('');
   return out.join('\n');
 }

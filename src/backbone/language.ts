@@ -143,6 +143,12 @@ export interface Definitions {
   /** Marks a joiner looks past in the same way: an opening parenthesis, so that a group joins like its first word. */
   joinPast?: string[];
   /**
+   * What a hint may put into a refused line. `kinds`: the kinds whose words carry the grammar and
+   * no meaning of their own (an article, the linking word, a mode word); a hint never adds a
+   * relation, a verb or a name. `never`: fixed words that would change what the line says (`not`).
+   */
+  hints?: { kinds: string[]; never?: string[] };
+  /**
    * Which slot is narrower than which (`Things` is within `Anys`): what a word, and a variant of a
    * word, may narrow a `{Slot}` to. A variant may only move down this tree, never up or sideways.
    */
