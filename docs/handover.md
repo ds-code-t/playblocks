@@ -4,6 +4,8 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 1. What we are doing right now
 
+**State on 2026-12-13 04:15 (`grammar-review-1213`): the grammar review is written: `docs/review/grammar-review-2026-12-13.md`.** It lists what is not finished, the fixes to the record (F1 to F14), Claude's calls (J1 to J22, waiting for Dan's yes, each marked in `src/inventory/words.ts`) and 25 questions for Dan, to go through one at a time. Next: that walk-through; then, on Dan's word, phase 0 of the core redesign. Nothing is built.
+
 **State on 2026-12-13 03:40 (`hold-1212b`): read `docs/review/handover-2026-12-13-grammar.md` first.** Everything Dan held in the call of 2026-12-12 and 2026-12-13 is locked and not built; the word inventory is in `src/inventory/`; the next task is a heavy review of the core grammar, syntax, lexicon and the categorization of every word; the open questions are listed there.
 
 **State on 2026-12-12 11:32 (`audit-1212`); the rest of this section is as written on 2026-12-09.** The sandbox is at v13. The core has the holds and locks of 2026-12-11 and of the night of 2026-12-12 (`docs/review/build-2026-12-12-night.md`), with seven items not built as locked (gaps G189 to G195); batches 30 to 37 are still only in the sandbox (G179 to G186). The elegance audit (`docs/review/audit-2026-12-12-elegance.md`) is the next thing to walk through with Dan, one question at a time: it recommends one reader for step sentences (the lexicon) and lists 13 decisions.

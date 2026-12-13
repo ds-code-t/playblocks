@@ -358,6 +358,7 @@ Asked by Dan, typed, 03:42: a deep review of the core grammar, syntax, lexicon a
 - **F11** The 02:05 default save name changes batch 31's "keys are always explicit".
 - **F12** Inventory: eleven dropped spellings that were missing from the list.
 - **F13** The inventory check follows the case rule (`Data` / `data`).
+- **F14** "`or` only in checks and conditions" (19:01) points at 20:00 (`or` on an action's target).
 
 **Claude's calls (for Dan)**
 
@@ -382,3 +383,4 @@ Asked by Dan, typed, 03:42: a deep review of the core grammar, syntax, lexicon a
 - **J19** The older forms the code still reads are listed apart, undecided, for phase 1.
 - **J20** Actors (`I`, `User Alice`) are a category.
 - **J21** `error`, `warning`, `info` are parts.
+- **J22** `close` ends in `not visible`, not `hidden` (`hidden` needs the thing there since 03:01 and 14:27).

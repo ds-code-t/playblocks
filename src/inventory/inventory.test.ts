@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import { checkInventory } from './check.ts';
 import { codeWords } from './code.ts';
+import { ops } from './ops.ts';
 import { inventoryReport } from './report.ts';
 import { CATEGORIES, DROPPED, ENTRIES } from './words.ts';
 
@@ -111,6 +113,27 @@ test('a review call, a fixed word and an older form the code reads are each flag
   assert.ok(kinds.includes('fixed:y'));
   assert.ok(kinds.includes('code-uncovered:old form'));
   assert.ok(kinds.includes('code-extra:unknown'));
+});
+
+test('the operations: grammar.inventory looks a word or a layer up, grammar.check counts the flags', async () => {
+  const reg = new Registry().add(...ops);
+  const word = await invoke(reg, 'grammar.inventory', { word: 'has' }, { surface: SURFACES.agent });
+  assert.ok(word.ok);
+  const found = (word.items?.[0] ?? word) as { entries: { key: string; category: string }[] };
+  assert.deepEqual(
+    found.entries.map((e) => `${e.key}:${e.category}`),
+    ['with:relation'],
+  );
+  const layer = await invoke(reg, 'grammar.inventory', { layer: 'structure' }, { surface: SURFACES.agent });
+  const fixed = (layer.items?.[0] ?? layer) as { categories: { key: string }[]; entries: { key: string }[] };
+  assert.ok(fixed.categories.some((c) => c.key === 'mark'));
+  assert.ok(fixed.entries.some((e) => e.key === 'then'));
+  assert.ok(!fixed.entries.some((e) => e.key === 'click'));
+  const check = await invoke(reg, 'grammar.check', { code: false }, { surface: SURFACES.agent });
+  const counts = ((check.items?.[0] ?? check) as { counts: Record<string, number> }).counts;
+  assert.equal(counts.broken, 0);
+  assert.equal(counts['one-spelling-two-words'], 0);
+  assert.equal(counts['dropped-but-live'], 0);
 });
 
 test('the page docs/review/word-inventory.md is up to date (npm run inventory)', () => {

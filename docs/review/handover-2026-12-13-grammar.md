@@ -2,6 +2,8 @@
 
 Written 2026-12-13 03:40 by chat `hold-1212b`, at Dan's request (voice, 03:36): "start a brand new chat … a heavy review of just the core grammar and syntax of the language, and lexicon, and the categorization of each of the words … lock everything … make sure that another chat can take over so there's no loose ends." Read this first; where the documents it points to say more, they win.
 
+**Done since (2026-12-13 04:15, chat `grammar-review-1213`): the review of section 2 is written, `docs/review/grammar-review-2026-12-13.md`.** Dan's request at 03:42 went further than section 2's "report, change nothing": "make judgment calls and fix what needs fixing". So the record and the inventory were changed: fixes F1 to F14 and calls J1 to J22, listed in `docs/design.md` ("The grammar review of 2026-12-13"). None is held or locked. Of section 3 below: item 2 is closed by call J11; item 9 is closed except the default adverb's name and `numerically` (question 15) and the older verbs (call J19); items 1, 3, 5 and 6 have a proposal each; items 4, 7, 8 and 10 are carried as questions. Start from the report's part 4.
+
 ## 1. Where things stand
 
 - **Everything Dan held in the call is locked.** Four locks, all not built:

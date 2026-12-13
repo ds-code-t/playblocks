@@ -384,7 +384,8 @@ export const ENTRIES: Entry[] = [
     forms: [f('close', 'action')],
     status: L,
     source: '2026-12-12 02:18',
-    note: 'ends in `hidden`',
+    note: 'ends in `not visible`: the 02:27 hold said `hidden`, which since 03:01 needs the thing still there',
+    review: 'J22',
   },
   {
     key: 'expand',
@@ -1877,6 +1878,15 @@ export const OPEN: { topic: string; source: string; proposal?: string }[] = [
     source: '2026-12-12 12:56, 13:08; batch 36',
   },
   { topic: 'the level words of `log`, as adverbs', source: '2026-12-12 13:45 to 14:22' },
+  {
+    topic:
+      'may a verb use a grammar word as its own slot word (`accept the next Dialog with "Ava"`, `track it as a "case"`, `press … for Mac`)',
+    source: '2026-12-13 00:53; review question 19',
+  },
+  {
+    topic: 'is `return` the only verb a project may not redefine (`end the test here`, `fail the test with`)',
+    source: '2026-12-12 13:45 to 14:22; review question 20',
+  },
   {
     topic: 'which of `visible` and `displayed` `invisible` is the opposite of, where a type tells them apart',
     source: '2026-12-12 03:01, 14:27',
