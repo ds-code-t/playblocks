@@ -92,7 +92,7 @@ export const grammarLookup = defineOp({
       type: 'string',
       required: true,
       pos: 0,
-      desc: 'what to look up, e.g. contains, "more than", then, pred.verb, relation, Claim',
+      desc: 'what to look up, e.g. contains, "more than", then, claimverb, relation, Claim',
     },
   },
   run: (i: { word: string }) => {

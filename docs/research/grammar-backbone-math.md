@@ -64,7 +64,7 @@ Three shapes have a rule of their own, because a plain pattern cannot say them:
 A word is its key, its kind, and which templates it fills:
 
 ```ts
-word('claimverb', 'contains', { uses: [{ template: 'pred.verb', accepts: { Obj: 'Any' } }] })
+word('claimverb', 'contains', { uses: [{ template: 'claimverb', accepts: { Obj: 'Any' } }] })
 verb('enter', [does('Value'), puts('Value', 'into', 'Thing')])
 word('type', 'Row')
 ```
@@ -75,7 +75,7 @@ word('type', 'Row')
 
 ### 3.4 Families: one pairing, several positions
 
-A family is a group of templates that a word fills together, bound the same way. `in` fills the family `pred.is`:
+A family is a group of templates that a word fills together, bound the same way. `in` fills the family `relation`:
 
 | Position | Template | Example |
 |---|---|---|
@@ -208,10 +208,10 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 | actions | `action.do`, `action.put`, `action.name` | 39 verbs | `click T`, `go back`, `enter V into T`, `save O as "n"` |
 | actors | `actor.self`, `actor.named` | `I`, `User` | `I click`, `User "Alice" clicks` |
 | conditions | `cond.branch`, `cond.loop` | `if`, `until` | tried once (takes `else`), tried again |
-| `pred.is` | claim, filter, opener | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
-| `pred.span` | claim, filter, opener | `between` | two ends |
-| `pred.verb` | claim (4 forms), filter, opener | 6 claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
-| `pred.self` | claim, filter | `exists` | no object |
+| `relation` | claim, filter, opener | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
+| `span` | claim, filter, opener | `between` | two ends |
+| `claimverb` | claim (4 forms), filter, opener | 6 claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
+| `alone` | claim, filter | `exists` | no object |
 | `order` | claim, count, count of a set | 5 ordering words | `is greater than 5`, `more than 3 Rows`, `at least 2 of the Rows` |
 
 The other 78 are structure that no word fills: the line and its marks (10), steps (7), checks, claims and the linking words (14), runs (6), slots (14), nouns (21), values (6). 18 of them only name a group of slots and build nothing.

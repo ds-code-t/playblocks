@@ -446,8 +446,8 @@ export const TEMPLATES: TemplateDef[] = [
 
   // ----- the predicate families: one pairing, in every position it can stand
   {
-    id: 'pred.is.claim',
-    family: 'pred.is',
+    id: 'relation.claim',
+    family: 'relation',
     makes: 'ClaimCore',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -456,8 +456,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'is in the Table',
   },
   {
-    id: 'pred.is.filter',
-    family: 'pred.is',
+    id: 'relation.filter',
+    family: 'relation',
     makes: 'Filter',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -466,8 +466,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'the Row in the Table',
   },
   {
-    id: 'pred.is.opener',
-    family: 'pred.is',
+    id: 'relation.opener',
+    family: 'relation',
     makes: 'Opener',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -476,8 +476,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'in the Table, click the Cell',
   },
   {
-    id: 'pred.span.claim',
-    family: 'pred.span',
+    id: 'span.claim',
+    family: 'span',
     makes: 'ClaimCore',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -486,8 +486,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'is between 3 and 5',
   },
   {
-    id: 'pred.span.filter',
-    family: 'pred.span',
+    id: 'span.filter',
+    family: 'span',
     makes: 'Filter',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -496,8 +496,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'the Row between the Header and the Footer',
   },
   {
-    id: 'pred.span.opener',
-    family: 'pred.span',
+    id: 'span.opener',
+    family: 'span',
     makes: 'Opener',
     boundTo: 'relation',
     choices: { Obj: OBJ },
@@ -506,8 +506,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'between the Header and the Footer, click the Row',
   },
   {
-    id: 'pred.verb.claim',
-    family: 'pred.verb',
+    id: 'claimverb.claim',
+    family: 'claimverb',
     makes: 'ClaimCore',
     boundTo: 'claimverb',
     choices: { Obj: OBJ },
@@ -517,8 +517,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'contains "Dan"',
   },
   {
-    id: 'pred.verb.filter',
-    family: 'pred.verb',
+    id: 'claimverb.filter',
+    family: 'claimverb',
     makes: 'Filter',
     boundTo: 'claimverb',
     choices: { Obj: OBJ },
@@ -527,8 +527,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'the Row containing "Dan"',
   },
   {
-    id: 'pred.verb.opener',
-    family: 'pred.verb',
+    id: 'claimverb.opener',
+    family: 'claimverb',
     makes: 'Opener',
     boundTo: 'claimverb',
     choices: { Obj: OBJ },
@@ -537,8 +537,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'with a Checkbox: click the Row',
   },
   {
-    id: 'pred.self.claim',
-    family: 'pred.self',
+    id: 'alone.claim',
+    family: 'alone',
     makes: 'ClaimCore',
     boundTo: 'claimverb',
     pattern: '[now] <one> | [now] <many> | [not] Dont:tense <many> | [past] <past>',
@@ -546,8 +546,8 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'exists',
   },
   {
-    id: 'pred.self.filter',
-    family: 'pred.self',
+    id: 'alone.filter',
+    family: 'alone',
     makes: 'Filter',
     boundTo: 'claimverb',
     pattern: 'Not? <ing>',
@@ -911,9 +911,9 @@ const puts = (a: string, link: string, b: string): Use => ({
 const verb = (key: string, uses: Use[], group: string, extra: Partial<WordDef> = {}): WordDef =>
   word('verb', key, { uses, group, ...extra });
 const rel = (key: string, obj: string, group: string, extra: Partial<WordDef> = {}): WordDef =>
-  word('relation', key, { uses: [{ template: 'pred.is', accepts: { Obj: obj } }], group, ...extra });
+  word('relation', key, { uses: [{ template: 'relation', accepts: { Obj: obj } }], group, ...extra });
 const claimVerb = (key: string, obj: string, group: string, extra: Partial<WordDef> = {}): WordDef =>
-  word('claimverb', key, { uses: [{ template: 'pred.verb', accepts: { Obj: obj } }], group, ...extra });
+  word('claimverb', key, { uses: [{ template: 'claimverb', accepts: { Obj: obj } }], group, ...extra });
 
 export const WORDS: WordDef[] = [
   // ----- structure
@@ -996,7 +996,7 @@ export const WORDS: WordDef[] = [
   rel('after', 'Any', 'order', {
     note: 'Later in the order of what it compares: on the page for things, in the list for values.',
   }),
-  word('relation', 'between', { uses: [{ template: 'pred.span', accepts: { Obj: 'Any' } }], group: 'order' }),
+  word('relation', 'between', { uses: [{ template: 'span', accepts: { Obj: 'Any' } }], group: 'order' }),
   claimVerb('contains', 'Any', 'inclusion'),
   claimVerb('equals', 'Value', 'identity'),
   claimVerb('starts with', 'Value', 'inclusion'),
@@ -1006,7 +1006,7 @@ export const WORDS: WordDef[] = [
     forms: { one: 'has', many: 'have', ing: 'with', past: 'had' },
     note: 'The filter is `with`; the claim is `has`.',
   }),
-  word('claimverb', 'exists', { uses: [{ template: 'pred.self' }], group: 'presence' }),
+  word('claimverb', 'exists', { uses: [{ template: 'alone' }], group: 'presence' }),
   ...many('adverb', 'loosely, precisely, literally, numerically', { group: 'comparing' }),
   word('adverb', 'immediately', { group: 'timing' }),
   ...many('unit', 'millisecond, second, minute, hour, day'),
