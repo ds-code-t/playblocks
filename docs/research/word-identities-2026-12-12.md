@@ -38,6 +38,8 @@ One identity per relation, with the opener as one more position; then every rela
 
 ### 3. Failure modes after `if`
 
+**Held by Dan, 20:59** (`docs/design.md`): each failure mode is one word with a form inside a condition; `verified` and `able to` are forms, not similar words.
+
 `verify <step>` and `if verified <claim>`; `try <step>` and `if able to <step>`; `ensure` (unwritten on an action) and a plain `if`. All read today.
 
 One identity per failure mode (stop, note, ignore), with a form in front of a step and a form after `if`. `verified` and `able to` then stop being words of their own.
