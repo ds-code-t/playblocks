@@ -154,7 +154,7 @@ Dan: "Review these remaining issues with what we locked down for the previous on
 **Still need a real talk:**
 
 - Repeating and waiting, taken together: `wait` (5, paused by Dan), `times` (6), `until` and `while` (12). By the opposites rule `while` would go as `without` did; whether `repeat` stays as a word in front of `3 times` and `until`.
-- `a`, `some` and `any` (candidate 11, widened): by the 16:22 test they are one word, at least one; the code already reads `any` in a check as `some`, with a hint. Which form the blocks print where. Changes the 16:22 table, which lists them as separate keys.
+- `a`, `some` and `any` (candidate 11, widened): by the 16:22 test they are one word, at least one; the code already reads `any` in a check as `some`, with a hint. **Corrected 23:38:** wrong for `any` in an action, which is locked as each one there, nothing on none (2026-12-11 15:56); and `a` is settled by the 23:27 hold. Which form the blocks print where. Changes the 16:22 table, which lists them as separate keys.
 - `every` inside a relation (parked point a; audit decision 10).
 - `or` between verbs (Dan's deeper look, 20:00).
 - The ZIP code list (audit decision 3): a licence choice, not grammar.
