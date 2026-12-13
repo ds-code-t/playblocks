@@ -85,6 +85,19 @@ Each has its reason. A call that changes a locked sentence is also a question in
 - **B41. Four small touches outside `src/backbone/`**, all registration: `src/cli/catalog.ts` (two lines), `src/modules.json`, `package.json` (`npm run backbone`), and a `grammar` group in `src/cli/ops.ts`. The last one also fixes a test that the inventory commands had left failing on main.
 - **B42. The reference page is generated** (`npm run backbone`), like the word inventory page.
 
+### The earlier review, tested against the backbone
+
+The review of 03:42 was an input to test against. Most of its calls stand as they were, or are about what a word means and not where it stands. Six come out differently or get settled:
+
+| Review call | Under the backbone |
+|---|---|
+| J3: action, outcome, data and flow verbs are four categories | One kind, `verb`: they stand in the same places and have the same forms. The four names are kept as the label `group`. |
+| J5: `overlaps` is a relation | A claim verb by form (it needs no `is`), with the label `place`. |
+| J6: `contains` and `with` are similar words in two categories | Both are claim verbs now, so the pair is in one kind. |
+| J7: two kinds of word stand in the count position (`exactly`, `at least`) | One kind, `order`: `exactly` has only the count form, the others a claim form too. |
+| J16: `first` and `1st` are two forms of one position | Both read. `1st` is a place by number like `2nd`; `first` is a word. They are not tied together in the grammar. |
+| J17: `within N` is the one adverb after the value | It is part of the value it follows (`5 within 1`), not an adverb. |
+
 ## 3. Questions for you, one at a time
 
 The first four would change a locked sentence. For each: the wording, why, and my view.

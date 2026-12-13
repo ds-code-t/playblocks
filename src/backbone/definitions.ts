@@ -1083,7 +1083,7 @@ export const WORDS: WordDef[] = [
   verb('log in to', [does('Thing')], 'flow'),
   verb('run', [does('Text')], 'flow'),
   verb('call', [does('Text')], 'flow'),
-  verb('return', [does('Value')], 'flow'),
+  verb('return', [does('Value')], 'flow', { fixed: 'ends a called step with its value' }),
   verb('take a screenshot', [maybePuts('-', 'of', 'Thing')], 'flow'),
 
   // ----- states

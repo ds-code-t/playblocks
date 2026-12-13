@@ -342,7 +342,7 @@ the step does something
 | `log in to` | base: `log in to`, s: `logs in to`° |  | action.do (Obj=Thing) | flow |  |
 | `run` | base: `run`, s: `runs`° |  | action.do (Obj=Text) | flow |  |
 | `call` | base: `call`, s: `calls`° |  | action.do (Obj=Text) | flow |  |
-| `return` | base: `return`, s: `returns`° |  | action.do (Obj=Value) | flow |  |
+| `return` | base: `return`, s: `returns`° |  | action.do (Obj=Value) | flow | fixed: ends a called step with its value |
 | `take a screenshot` | base: `take a screenshot`, s: `takes a screenshot`° |  | action.put.optional (A=nothing, B=Thing, link="of") | flow |  |
 
 ### state (vocabulary)
