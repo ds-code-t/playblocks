@@ -92,14 +92,6 @@ export const CATEGORIES: Category[] = [
     position: 'opens a step or a sentence',
   },
   {
-    key: 'opener',
-    job: 'hands a thing down without filtering',
-    reason: 'a relation in front is already an opener (2026-12-12 20:12); `for` is the neutral one',
-    position: 'opens a step or a sentence',
-    single:
-      '`for` is the only opener that is not a relation standing in front; every relation can open a scope (20:12)',
-  },
-  {
     key: 'how-many',
     job: 'says how many of a set, for the whole description',
     reason: 'one slot in front of the type, one word per noun (2026-12-13 00:07)',
@@ -498,8 +490,8 @@ export const ENTRIES: Entry[] = [
   // ---- opener
   {
     key: 'for',
-    category: 'opener',
-    forms: [f('for', 'opens a scope; hands the thing down as `it`')],
+    category: 'relation',
+    forms: [f('for', 'opener position: hands the thing down as `it`, filtering nothing')],
     status: L,
     source: '2026-12-12 13:45 to 14:22',
   },
