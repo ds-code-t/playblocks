@@ -336,3 +336,5 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **An opener is a position; `for` is a relation** (**Dan**, 2026-12-13 03:25): sorting only; an action with a colon hands its result down. (Recorded 03:25 by `hold-1212b`.)
 - **`that` turns any claim into a filter** (**Dan**, 2026-12-13 03:28): a structure word; every claim has a filter form (`the Cell that was displayed`); changes batch 19. Asked: which form the blocks print. Not built. (Recorded 03:28 by `hold-1212b`.)
 - **The blocks print the shortest filter form** (**Dan**, 2026-12-13 03:29). **`wait for 1 second`; bare `wait 1 second` goes** (03:31). **`for` is a similar word to `in`** (03:35): the thing is the context and `it`; no loop without a how-many word; replaces 20:12. Not built. (Recorded 03:35 by `hold-1212b`.)
+
+**Locked, Dan, voice, 2026-12-13 03:36 ("lock everything"):** every line of this section from 03:15 to 03:35. Open questions stay open (`docs/review/handover-2026-12-13-grammar.md`). (Recorded 03:37 by `hold-1212b`.)
