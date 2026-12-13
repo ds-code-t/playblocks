@@ -44,6 +44,7 @@
     "check:boundaries": "node scripts/check-boundaries.ts",
     "regression:coverage": "node scripts/coverage-strict.ts",
     "check:licenses": "node scripts/check-licenses.ts",
+    "inventory": "node scripts/inventory.ts",
     "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:licenses && npm run test:unit"
   },
   "peerDependencies": {

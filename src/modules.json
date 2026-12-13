@@ -36,7 +36,8 @@
       "sandbox",
       "search",
       "remote",
-      "lexicon"
+      "lexicon",
+      "inventory"
     ]
   },
   "config": {
@@ -179,5 +180,9 @@
   "lexicon": {
     "side": "library",
     "deps": ["registry"]
+  },
+  "inventory": {
+    "side": "library",
+    "deps": ["registry", "lexicon", "steps"]
   }
 }
