@@ -349,14 +349,14 @@ Asked by Dan, typed, 03:42: a deep review of the core grammar, syntax, lexicon a
 - **F2** `wait 1 second` in the 02:26 example reads `wait for 1 second` (03:31).
 - **F3** "`precisely` never converts" (13:45) points at 00:40 (`literally` has that job).
 - **F4** Inventory: the similar words `invisible` / `hidden` and `with` / `containing` were locked and not listed.
-- **F5** Inventory: locked words that were missing (ten states of 2026-12-05, `;`, `->`, `given`, the range `to`, `does not`, `boolean`, `element`, `lowercase`, `uppercase`, `times`, the tagged literals, `run`'s slot words).
+- **F5** Inventory: locked words that were missing (ten states of 2026-12-05, `true` / `false` / `truthy` / `falsy` of batch 32, `;`, `->`, `given`, the range `to`, `does not`, `boolean`, `element`, `lowercase`, `uppercase`, `times`, the tagged literals, `run`'s slot words).
 - **F6** Inventory: `not in` is `not` and `in`, not a word.
 - **F7** Inventory: `#2` is the after-the-type form of the position `2nd`; `every 2nd` is `every` and a position.
 - **F8** Inventory: `raw`, `mask`, `key` are value types; the category "value word" is gone.
 - **F9** Inventory: every relation has the same three positions.
 - **F10** `loose-address` is a variant of `address` (02:56).
 - **F11** The 02:05 default save name changes batch 31's "keys are always explicit".
-- **F12** Inventory: eleven dropped spellings that were missing from the list.
+- **F12** Inventory: ten dropped spellings that were missing from the list.
 - **F13** The inventory check follows the case rule (`Data` / `data`).
 - **F14** "`or` only in checks and conditions" (19:01) points at 20:00 (`or` on an action's target).
 

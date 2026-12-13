@@ -15,10 +15,10 @@ Where things are:
 
 1. **The older reader was not gone through line by line.** I read its word tables, its state lists, its table of example sentences (165 of them) and the patterns of its main function. That gave about fifty step forms that no grammar decision covers. They are listed, with where the locked rules would put each, and not decided (call J19). Sorting them is phase 1 of the core redesign, which you plan first.
 2. **The sandbox was checked through its notes and word tables, not its whole page.** It is at version 13 (the night of 2026-12-12). It holds none of the four locks of the call, so it differs from the record in every place those locks changed. I did not run its checks.
-3. **The older batches (15 to 27) and the holds of 2026-12-11 were read in summary.** I cross-checked them only where a later lock touches them. The holds of 2026-12-11 before 23:10 were never locked (the 01:45 lock says so); I treated them as held.
+3. **The older batches (15 to 27), batch 32 and the holds of 2026-12-11 were read in summary.** I cross-checked them only where a later lock touches them. The holds of 2026-12-11 before 23:10 were never locked (the 01:45 lock says so); I treated them as held.
 4. **Four documents are still out of date** and I left them: `docs/research/lexicon.md` (last changed 2026-12-11), `docs/research/grammar-dictionary.md`, `docs/research/quantifiers-worked-examples.md` and the sandbox README. Phase 0's written spec replaces them.
 5. **Only the tests the change touches were run** (the inventory's, the coverage map's, the gaps list's and the agent guide's, with the type check, lint and the boundary check), as you asked for builds. The inventory is a list beside the reader; the reader is not changed. One thing found on the way and fixed: the two inventory operations of the 02:41 build had no test, so the coverage test (`src/cli/coverage.test.ts`) was failing on main. Both now have one.
-6. **25 questions are open** (part 4). Thirteen are new from this review; the rest were open already.
+6. **26 questions are open** (part 4). Fourteen are new from this review; the rest were open already.
 
 ## Part 2. The words, in two lists
 
@@ -28,11 +28,11 @@ You asked whether 157 words was too many (the inventory had 156). Most of them a
 | --- | --- | --- | --- |
 | Grammar words: structure | 7 | 21 | Each mark or word is a rule of the grammar by itself. Fixed. Adding one changes the grammar. |
 | Grammar words: words in a fixed slot | 9 | 53 | The slot is fixed. The word's meaning is a default a project may override. A project may add a word with no new rule. |
-| Vocabulary | 7 | 109 | Open sets. A project adds and redefines them like any definition. |
+| Vocabulary | 7 | 113 | Open sets. A project adds and redefines them like any definition. |
 
-So the grammar is **74 words**, 21 of them fixed outright. The other 109 are vocabulary. (183 in all: 27 more than before, because locked words that were missing are now listed. See F5.)
+So the grammar is **74 words**, 21 of them fixed outright. The other 113 are vocabulary. (187 in all: 31 more than before, because locked words that were missing are now listed. See F5.)
 
-The test for structure is the one you gave at 12:56: if a project changed it, would its sentences read differently from everyone else's? A colon passes that test. `every` does not: a project that changes what `every` does on an empty set still reads the sentence the same way.
+The test for structure is the one held at 12:56: if a project changed it, would its sentences read differently from everyone else's? A colon passes that test. `every` does not: a project that changes what `every` does on an empty set still reads the sentence the same way.
 
 ### Grammar words: structure (21)
 
@@ -62,7 +62,7 @@ One verb is fixed too: `return` (J4).
 | failure mode (3) | `ensure`, `verify` / `verified`, `try` / `able to` |
 | actor (2) | `I`, `User Alice` |
 
-### Vocabulary (109)
+### Vocabulary (113)
 
 | Category | How many | Examples |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ One verb is fixed too: `return` (J4).
 | outcome verb | 14 | `open`, `close`, `set`, `select`, `wait for` |
 | data verb | 3 | `save`, `get`, `insert` |
 | flow verb | 6 | `run`, `call`, `log`, `return` |
-| state | 31 | `visible`, `checked`, `empty`, `invalid` |
+| state | 35 | `visible`, `checked`, `empty`, `invalid`, `truthy` |
 | value type | 34 | `number`, `date`, `color`, `label`, `mask` |
 | element type | 5 | `Element`, `Active Element`, `Match`, `Data`, `Loading` (the ones the grammar relies on; the catalog is ordinary) |
 
@@ -81,7 +81,7 @@ The full lists are on the inventory page.
 ### What the review found, in short
 
 - **Contradictions between decisions: 7.** All were an earlier line left standing after a later lock changed it. Fixed with a pointer to the later lock: F1, F2, F3, F11, F14, and two that needed a call (J9, J22).
-- **Words the record names that the inventory lacked: 30.** Added: 19 by F5; the actors (J20); the three markers (J21); `within` (J17); and four listed as open (`about`, `resolve`, `unmask`, the default adverb). Two similar-word pairs were missing too (F4).
+- **Words the record names that the inventory lacked: 34.** Added: 24 by F5; the actors (J20); the three markers (J21); `within` (J17); and four listed as open (`about`, `resolve`, `unmask`, the default adverb). Two similar-word pairs were missing too (F4).
 - **Words listed that are not words: 3** (`not in`, `every 2nd`, and a whole category, "value word"). Removed (F6, F7, F8).
 - **Words in the wrong category: 14.** Moved (F7, F8, J2, J3, J5).
 - **Duplicates, two words in one position: 4 clear ones** (`append`, `equals … exactly`, a bare `User`, and `about` beside `loosely`). Three are dropped by call (J8, J9, J10); `about` is a question. Three more are for you: `present` / `exists`, `first` / `1st`, `select` / `set … to` (questions 7, 8, 9).
@@ -97,14 +97,14 @@ The full lists are on the inventory page.
 | F2 | The 02:26 example read `wait 1 second`. | `wait for 1 second`. The inventory's open question on it is closed. | 03:31 |
 | F3 | "`precisely` never converts." | Never converting is `literally`; `precisely` is each value type's own. | 00:40 |
 | F4 | The inventory lacked two similar-word pairs. | `invisible` / `hidden` and `with` / `containing` are recorded. | 03:01, 02:12 |
-| F5 | The inventory lacked locked words. | Added: the states `invalid` / `valid`, `inert` / `interactive`, `pressed` / `unpressed`, `busy`, `current`, `unselected`, `optional`; the marks `;` and `->`; `given`; the range word `to`; `does not`; the value types `boolean`, `element`, `lowercase`, `uppercase`, `times`; the tagged literals; `run`'s words `using` and `passing the current context`. | 2026-12-05 22:16; 2026-12-03; 13:45 to 14:22; batches 16, 17, 28, 33, 37; 13:03; 02:30 |
+| F5 | The inventory lacked locked words. | Added: the states `invalid` / `valid`, `inert` / `interactive`, `pressed` / `unpressed`, `busy`, `current`, `unselected`, `optional`, and `true`, `false`, `truthy`, `falsy`; the marks `;` and `->`; `given`; the range word `to`; `does not`; the value types `boolean`, `element`, `lowercase`, `uppercase`, `times`; the tagged literals; `run`'s words `using` and `passing the current context`. | 2026-12-05 22:16; 2026-12-03; 13:45 to 14:22; batches 16, 17, 28, 32, 33, 37; 13:03; 02:30 |
 | F6 | `not in` was listed as a relation "because the code keeps it". | Gone from the list. It is `not` and `in`, as `without` became `not with`. It still reads, by the general rule. | 14:27, 15:34 |
 | F7 | `#2` was filed as a member mark, and `every 2nd` as a word. | `#2` is the form `2nd` takes after a type: one position, two written forms. `every 2nd` is `every` and a position. | batch 30, batch 27 |
 | F8 | `raw`, `mask`, `key` had a category of their own, "value word". | They are value types. The category is gone. | 02:39 ("type words, like `number` or `date`") |
 | F9 | Some relations listed an opener form and some did not. | Every relation has the same three positions: filter, opener, claim. | 20:12 |
 | F10 | The handover said `loose-address` has no decision behind it. | It has: a variant of `address`. | 02:56 |
 | F11 | Nothing said the default save name changes an earlier lock. | The 02:05 entry says it changes batch 31's "keys are always explicit". | 02:05 |
-| F12 | The dropped list lacked eleven spellings. | Added: the states `open` and `closed`, `hover`, `labelled`, `do not` in front of an action, `Main Area`, `as if nested`, `passing the parent's map`, `run … with`, `where the query is`. | 02:27, 03:15, 01:45, 21:19, 02:37, 02:30, 01:01 |
+| F12 | The dropped list lacked ten spellings. | Added: the states `open` and `closed`, `hover`, `labelled`, `do not` in front of an action, `Main Area`, `as if nested`, `passing the parent's map`, `run … with`, `where the query is`. | 02:27, 03:15, 01:45, 21:19, 02:37, 02:30, 01:01 |
 | F13 | The check flagged `Data` / `data` and `Matches` / `matches` as one spelling. | It follows the case rule: a capital makes a different word. | batch 18 |
 | F14 | "`or` only in checks and conditions." | Points at the line an hour later that lets `or` join an action's targets. | 20:00 |
 
@@ -112,9 +112,9 @@ The full lists are on the inventory page.
 
 Each is one line to undo in `src/inventory/words.ts`.
 
-**J1. Three layers.** Described in part 2. I filed joiners, conditions, failure modes and how-many words as words with a default meaning, since principle 22 names them, and `not`, `as`, `it` and the marks as structure. Example: a project may make `every` warn on an empty set; it may not change what `not` or a colon does.
+**J1. Three layers.** Described in part 2. I filed joiners, conditions, failure modes and how-many words as words with a default meaning, since principle 22 covers every keyword ("quantifiers and acting words included", the lexicon's change table, row 7), and `not`, `as`, `it` and the marks as structure. Example: a project may make `every` warn on an empty set; it may not change what `not` or a colon does.
 
-**J2. `then` and `that` are marks.** The inventory had `then` with the conditions and `that` with `as`, both marked "until the registry decides". A condition word opens a branch; `then` ends one. `as` names; `that` names nothing. Both only say where a piece starts or ends, which is a mark's job. Example: `if the "Save" Button is visible then click it`; `the Checkbox that is checked is displayed`.
+**J2. `then` and `that` are marks.** The inventory had `then` with the conditions and `that` with `as`, each noted as provisional. A condition word opens a branch; `then` ends one. `as` names; `that` names nothing. Both only say where a piece starts or ends, which is a mark's job. Example: `if the "Save" Button is visible then click it`; `the Checkbox that is checked is displayed`.
 
 **J3. Six verbs are outcome verbs, one is a flow verb.** Your line at 00:46: an action verb names the input itself; an outcome verb names the end state, and each type says how. By that line:
 
@@ -150,7 +150,7 @@ Left as action verbs: `navigate to`, `go back`, `go forward`, `reload the page` 
 
 **J13. A plural with no word.** At 23:38 you held that it is `every` (`click the Buttons` is `click every Button`). `the Rows count` must stay one number. So: it is `every` where the members are acted on or judged. A slot that takes the set as one thing (a type word after it, `save`, `get`, `in the Rows`) takes the set. This is how the sandbox already works.
 
-**J14. `ensure` takes a bare query, as `if` does.** You held `if no "Error" Text` (00:07). Nothing said whether `ensure no "Error" Text` reads. You held that words that judge truth take anything (2026-12-11 16:14, 03:20), so it does.
+**J14. `ensure` takes a bare query, as `if` does.** You held `if no "Error" Text` (00:07). Nothing said whether `ensure no "Error" Text` reads. You held that words that judge truth take anything (2026-12-11 16:14, 03:20), and batch 32 says a check's empty claim slot holds `is truthy`. So it does.
 
 **J15. The `given` line.** The lock's example is `given x is the Row with the red Cell`. I wrote the form as `given "x" is <thing>`: the name in double quotes, like every other name that is given (`as "x"`, `set "x" to 5`), and the `is` as `given`'s own word. A bare `x` would be the one bare word that is not in the registry. Question 13.
 
@@ -206,10 +206,11 @@ Each has my view, so a yes is enough.
 
 **1. Is `contains` a comparison word or a relation?**
 `the Row contains "Dan"` compares text. `the Row contains a Link` relates two things. You paired it with `with` as similar words, and `with` is a relation. It decides which family's rules it follows.
+Batch 33 called the whole family "Relations" and left splitting it open; the 12:30 lock names both kinds without saying where `contains` goes.
 My view: a relation, beside `with`. Similar words do the same job, so they belong in one category.
 
 **2. Is `at least 3 Rows` a how-many word, like `exactly 3 Rows`?**
-At 17:13 `at least` in a count became a form of the comparison word. At 23:15 `exactly` in a count stayed its own how-many word, "not `equals`". The difference shows when a project redefines `at least`: does `the Row with at least 3 Cells` change with it?
+At 17:13 `at least` in a count became a form of the comparison word. At 23:15 `exactly` in a count stayed its own how-many word, "not `equals`". (Batch 33's menu lists the five count words together.) The difference shows when a project redefines `at least`: does `the Row with at least 3 Cells` change with it?
 My view: yes, it changes, as you held at 17:13. Then `exactly` is the odd one, and that is fine because it has its own form in an action (`the only`).
 
 **3. Are `some`, `any` and the unwritten default one word?**
@@ -281,17 +282,21 @@ My view: no. A verb's slot word is never a relation, `as` or a how-many word. Th
 `end the test here` and `fail the test with "…"` end the run the same way.
 My view: all three are fixed.
 
+**21. Does `falsy` need the value to be set?**
+Batch 33 counts an unset value as falsy. Then `ensure {{flag}} is falsy` and `ensure {{flag}} is not truthy` are the same check. By the opposites rule (14:27) a named opposite means the thing is there, in the other state.
+My view: `falsy` follows the rule: set, and not truthy. An unset value is `not truthy`.
+
 **Still parked or waiting, nothing new:**
 
-- 21. The possessive (`the Link's "href" attribute`), parked at 01:26.
-- 22. The time window after `in` (`was visible in the last 5 seconds`): `last` stands in front of a value there, which no rule covers.
-- 23. `in any Table, click Row #2`: skip the Tables with no second Row? Parked on 2026-12-11.
-- 24. A query in front of `Data`: always say `query`? After the next build.
-- 25. The ZIP code list. A licence choice, not grammar.
+- 22. The possessive (`the Link's "href" attribute`), parked at 01:26.
+- 23. The time window after `in` (`was visible in the last 5 seconds`): `last` stands in front of a value there, which no rule covers.
+- 24. `in any Table, click Row #2`: skip the Tables with no second Row? Parked on 2026-12-11.
+- 25. A query in front of `Data`: always say `query`? After the next build.
+- 26. The ZIP code list. A licence choice, not grammar.
 
 ## How it was checked
 
-- Read in full: `AGENTS.md`; the handover; the entries of `docs/design.md` from "The word inventory" down to "`is`, defined"; batches 28 to 36; all of `docs/research/grammar-changes-log.md`; `docs/research/word-identities-2026-12-12.md`; the inventory and its review; the elegance audit.
+- Read in full: `AGENTS.md`; the handover; the entries of `docs/design.md` from "The word inventory" down to "`is`, defined"; batches 28 to 31 and 33 to 36, and the index of batch 32; all of `docs/research/grammar-changes-log.md`; `docs/research/word-identities-2026-12-12.md`; the inventory and its review; the elegance audit.
 - Read for their words: `src/lexicon/words.ts` and `quantity.ts`, the verb table, the example table and the state lists of `src/steps/grammar.ts`, `src/describe/states.ts` and `parse.ts`, the sandbox README.
 - Every word of the inventory was held against the decision it names, and every similar-word pair against your test.
 - After the changes: `npm run inventory`; the type check, lint and boundary check; the inventory's tests, the coverage test, the gaps test and the agent guide test pass. `grammar.check` reports nothing malformed, no spelling shared by two words, no dropped word still listed as live, and one similar-word pair across two categories (J6).

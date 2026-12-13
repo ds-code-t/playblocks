@@ -563,7 +563,7 @@ export const ENTRIES: Entry[] = [
     forms: [f('ensure', 'in front of a claim'), f('', 'in front of an action'), f('', 'inside `if`')],
     status: L,
     source: '2026-12-12 20:58 to 20:59',
-    note: 'a failed action stops the test; a claim stands as a test only with `ensure` or `verify` written; a bare query after it is judged by its set, as after `if` (review call J14)',
+    note: 'a failed action stops the test; a claim stands as a test only with `ensure` or `verify` written; a bare query after it is judged by its set, as after `if`: the empty claim slot holds `is truthy` (batch 32; review call J14)',
   },
   {
     key: 'verify',
@@ -1158,6 +1158,45 @@ export const ENTRIES: Entry[] = [
     forms: [f('current', 'filter, claim after `is`')],
     status: L,
     source: '2026-12-05 22:16',
+    review: 'F5',
+  },
+
+  {
+    key: 'true',
+    category: 'state',
+    forms: [f('true', 'filter, claim after `is`')],
+    opposite: 'false',
+    status: L,
+    source: 'batch 32; batch 33',
+    note: 'strict: the value is true; also one of the two values of `boolean`',
+    review: 'F5',
+  },
+  {
+    key: 'false',
+    category: 'state',
+    forms: [f('false', 'filter, claim after `is`')],
+    status: L,
+    source: 'batch 32; batch 33',
+    note: 'strict: set, and false; an unset value is neither true nor false',
+    review: 'F5',
+  },
+  {
+    key: 'truthy',
+    category: 'state',
+    forms: [f('truthy', 'filter, claim after `is`')],
+    opposite: 'falsy',
+    status: L,
+    source: 'batch 32',
+    note: 'loose: there, set, not empty or zero; what a check with no claim asks (batch 32)',
+    review: 'F5',
+  },
+  {
+    key: 'falsy',
+    category: 'state',
+    forms: [f('falsy', 'filter, claim after `is`')],
+    status: L,
+    source: 'batch 32; batch 33',
+    note: 'batch 33 counts an unset value as falsy, which makes it the same as `not truthy`; by the opposites rule (2026-12-12 14:27) a named opposite needs the thing there (open question)',
     review: 'F5',
   },
 
@@ -1894,6 +1933,11 @@ export const OPEN: { topic: string; source: string; proposal?: string }[] = [
   {
     topic: 'a named actor is written `User Alice` (name after, no quotes), not `the "Alice" User`',
     source: '2026-12-02; 2026-12-11 09:59',
+  },
+  {
+    topic:
+      '`falsy`: batch 33 counts an unset value as falsy, so `is falsy` is `is not truthy`; the opposites rule wants a named opposite to need the thing there',
+    source: 'batch 32; batch 33; 2026-12-12 14:27; review question 21',
   },
   {
     topic: 'the possessive (`the Link’s "href" attribute`, `the step’s duration`)',
