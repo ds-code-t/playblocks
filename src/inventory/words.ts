@@ -137,13 +137,6 @@ export const CATEGORIES: Category[] = [
     position: 'right before a verb or a comparison word',
   },
   {
-    key: 'tense',
-    job: 'says when a claim holds',
-    reason: 'two tenses, on every claim (2026-12-12 21:21)',
-    position: 'after the subject of a claim',
-    single: 'one word, `be`, in two tenses (`is`, `was`); a second tense word was dropped at 21:21',
-  },
-  {
     key: 'reference',
     job: 'points back to a thing, or names the starting set',
     reason: 'one `it` rule (2026-12-12 13:45 to 14:22); the starting set has a name (20:15)',
@@ -620,10 +613,17 @@ export const ENTRIES: Entry[] = [
   {
     key: 'is',
     category: 'comparison',
-    forms: [f('is', 'claim, with a value')],
+    forms: [
+      f('is', 'claim, with a value; before a state or a relation’s filter form'),
+      f('is a', 'claim, with a type'),
+      f('are', 'plural'),
+      f('was', 'past (2026-12-12 21:21)'),
+      f('were', 'past, plural'),
+    ],
     similar: 'equals',
     status: L,
-    source: '2026-12-11 23:08',
+    source: '2026-12-11 23:08; 2026-12-12 21:21',
+    note: 'one word; what follows picks the check: a value compares, a type checks the kind, a state or a relation makes the claim; `was` reaches back to the last step or a named window (Dan, 2026-12-13 03:15)',
   },
   {
     key: 'contains',
@@ -994,21 +994,6 @@ export const ENTRIES: Entry[] = [
     status: L,
     source: 'batch 2026-12-10',
     note: 'a modifier on above, below, before, after, left of, right of',
-  },
-
-  // ---- tense
-  {
-    key: 'be',
-    category: 'tense',
-    forms: [
-      f('is', 'present, singular'),
-      f('are', 'present, plural'),
-      f('was', 'past, singular'),
-      f('were', 'past, plural'),
-    ],
-    status: L,
-    source: '2026-12-12 21:21',
-    note: '`was` reaches back to the last step, or over a named window (`in the last 5 seconds`)',
   },
 
   // ---- references
