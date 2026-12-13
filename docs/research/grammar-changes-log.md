@@ -314,3 +314,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`with` takes parts; `where` freed** (**Dan**, 2026-12-13 01:09, unsure): `the Textbox with a label containing "Na"`; lowercase marks a value type; changes the 01:45 lock. Not built. (Recorded 01:09 by `hold-1212b`.)
 - **No `value` word to mark a part** (**Dan**, 2026-12-13 01:10). (Recorded 01:10 by `hold-1212b`.)
 - **The colour states go** (**Dan**, 2026-12-13 01:14): `is red` and `the red Button` dropped; `the Button with a colour equaling 'red'`. Raised: `with 'red' colour`. Not built. (Recorded 01:15 by `hold-1212b`.)
+- **A value in front of a part's type is the short form of equals** (**Dan**, 2026-12-13 01:17): `the Button with 'red' colour`; the long form for other comparisons; the blocks print the shortest. Not built. (Recorded 01:17 by `hold-1212b`.)
