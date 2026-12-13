@@ -299,3 +299,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`anything` is its own word** (**Dan**, 23:50): whatever the current context holds, of any kind (elements, records, matches in text); not a form of `Element`. Not built. (Recorded 23:50 by `hold-1212b`.)
 - **Value types take aliases** (**Dan**, 23:53): a second name meaning the same; which short unit names the core ships is decided per unit in the phase 1 audit. Not built. (Recorded 23:53 by `hold-1212b`.)
 - **Value types have plurals, as forms** (**Dan**, 23:56): spelled the same as the singular or differently; the blocks print the one that agrees. `'1h 30m'` is one duration in a written form, not unit words. Not built. (Recorded 23:56 by `hold-1212b`.)
+- **Ordinal words go** (**Dan**, 23:57): `second` to `tenth` dropped; a position is `2nd`; `first`, `1st` and `last` stay. Not built. (Recorded 23:57 by `hold-1212b`.)
