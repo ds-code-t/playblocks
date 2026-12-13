@@ -1,6 +1,6 @@
 // The element types PlayBlocks ships (the catalog of src/describe/catalog.ts), as names only: the
 // backbone needs to know what is a type, not how one is found. A copy, kept in step by a test
-// (backbone.test.ts), so that the backbone reads nothing of the running project.
+// (catalog.test.ts), so that the backbone reads nothing of the running project.
 export interface TypeName {
   name: string;
   /** Its declared plural, when the rule would not make it. */

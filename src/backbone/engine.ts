@@ -25,6 +25,8 @@ export interface Engine {
   templates: Map<string, TemplateDef>;
   /** Terminal -> the joiner class it begins. */
   joinClass: Map<string, string>;
+  /** The marks a joiner looks past (an opening parenthesis), as terminals. */
+  joinPast: Set<string>;
   problems: Problem[];
   hash: string;
 }
@@ -40,6 +42,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
   // ---- joiner classes: like joins like, and the word after the joiner says which
   const joinClass = new Map<string, string>();
   const skipTerms = new Set([...compiled.lexicon.values()].filter((e) => e.skip).map((e) => e.term));
+  const joinPast = new Set((defs.joinPast ?? []).map((m) => `'${m}'`));
   for (const [cls, anchors] of Object.entries(defs.joinClasses)) {
     const own = new Set<string>();
     for (const a of anchors) {
@@ -48,7 +51,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
       else own.add(compiled.lexicon.get(a)?.term ?? a);
     }
     for (const t of own) {
-      if (skipTerms.has(t) || /~/.test(t)) continue;
+      if (skipTerms.has(t) || joinPast.has(t) || /~/.test(t)) continue;
       const have = joinClass.get(t);
       if (have && have !== cls)
         problems.push({
@@ -101,6 +104,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
     tables,
     templates,
     joinClass,
+    joinPast,
     problems,
     hash: hashDefinitions(defs, ENGINE_VERSION),
   };
@@ -245,7 +249,7 @@ export function lex(engine: Engine, text: string): LexResult {
       continue;
     }
     let n = k + 1;
-    while (n < tokens.length && skips[n]) n++;
+    while (n < tokens.length && (skips[n] || engine.joinPast.has(tokens[n].term))) n++;
     const next = tokens[n];
     const cls = next && engine.joinClass.get(next.term);
     if (!cls)

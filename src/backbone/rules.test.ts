@@ -1,0 +1,231 @@
+// The rules added when the backbone was completed (2026-12-13): the how-many words of an action
+// and of a check, the catalog's types, time windows, naming, `then`, and a verb's own fixed words.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build, DEFINITIONS, type Definitions, engineFor, lookup, read, show } from './index.ts';
+
+const engine = engineFor();
+const reading = (text: string): string => {
+  const r = read(engine, text);
+  assert.ok(r.ok, `${text}: ${r.ok ? '' : r.message}`);
+  return show(r.reading);
+};
+const refused = (text: string): void => {
+  assert.equal(read(engine, text).ok, false, `${text} should not read`);
+};
+const withDefs = (change: (d: Definitions) => void): Definitions => {
+  const d = structuredClone(DEFINITIONS);
+  change(d);
+  return d;
+};
+
+test('what an action acts on says which: an article, every, any, no, a plain number, the only', () => {
+  const det = (text: string): string => /det=([^ ]+(?:\([^)]*\))?)/.exec(reading(text))?.[1] ?? '';
+  assert.equal(det('click the Row'), 'the');
+  assert.equal(det('click a Row'), 'a');
+  assert.equal(det('click every Row'), 'every');
+  assert.equal(det('click any Row'), 'any');
+  assert.equal(det('click no Row'), 'no');
+  assert.equal(det('click 3 Buttons'), 'det.number(count=3)');
+  assert.equal(det('click the only Row'), 'det.only');
+  assert.match(
+    reading('click 2 of the Rows'),
+    /noun\.of\(det=of\.number\(count=2\) of=noun\.thing\(det=the type=Row\)\)/,
+  );
+  // A count does not say which ones, and `some` asks: neither stands in an action (held 23:36, 23:41).
+  for (const line of [
+    'click at least 3 Buttons',
+    'click exactly 3 Buttons',
+    'click some Rows',
+    'click some of the Rows',
+    'click at most 2 of the Rows',
+    'drag at least 2 Rows to the Cell',
+  ])
+    refused(line);
+  // The same holds for every verb, through its template, and for the opener `for`.
+  assert.match(reading('drag 2 Rows to the Cell'), /a=noun\.thing\(det=det\.number\(count=2\) type=Row\)/);
+  assert.match(
+    reading('for 3 Buttons:'),
+    /relation\.filter\(word=for obj=noun\.thing\(det=det\.number\(count=3\) type=Button\)\)/,
+  );
+  refused('for at least 3 Buttons:');
+});
+
+test('what a check or a filter asks about says how many in words: a count word, some, every, any, no', () => {
+  assert.match(reading('ensure at least 3 Rows are visible'), /det=order\.count\(word=at least count=3\)/);
+  assert.match(reading('ensure exactly 3 Rows are visible'), /det=order\.count\(word=exactly count=3\)/);
+  assert.match(reading('ensure some Rows are checked'), /det=some/);
+  assert.match(reading('ensure no Row is checked'), /det=no/);
+  assert.match(
+    reading('ensure at least 2 of the Rows are checked'),
+    /noun\.of\(det=order\.of\(word=at least count=2\)/,
+  );
+  assert.match(
+    reading('ensure the Row contains exactly 3 Cells'),
+    /obj=noun\.thing\(det=order\.count\(word=exactly count=3\) type=Cell\)/,
+  );
+  assert.match(
+    reading('click the Row with at least 2 Cells'),
+    /claimverb\.filter\(word=with obj=noun\.thing\(det=order\.count/,
+  );
+  // A plain number is refused where something is asked: it would not say at least or exactly (held 23:45).
+  for (const line of [
+    'ensure 3 Rows are visible',
+    'ensure the Row contains 3 Cells',
+    'click the Row with 2 Cells',
+    'ensure 2 of the Rows are checked',
+    'if 3 Rows are visible then click the Link',
+  ])
+    refused(line);
+  // Inside an action, what a filter asks follows the asking rule, not the acting one.
+  assert.match(
+    reading('click every Row with some Cells'),
+    /det=every type=Row filters=\[claimverb\.filter\(word=with obj=noun\.thing\(det=some/,
+  );
+});
+
+test("the catalog's types are words of the backbone: several words, plurals, other names", () => {
+  assert.match(reading('click the Date Picker'), /type=Date Box\)/);
+  assert.match(reading('click the "Total" Sort Control'), /name="Total" type=Sort Control/);
+  assert.match(reading('ensure the Active Element is the "Name" Textbox'), /type=Active Element/);
+  assert.match(reading('click every Checkbox in the Data Grid'), /type=Checkbox .*type=Table/);
+  // Two type names never stand side by side, whatever their length.
+  refused('click the Table Row');
+  refused('click the Date Box Button');
+  const hit = lookup('Date Picker').hits[0];
+  assert.ok(hit.is === 'word' && hit.key === 'Date Box' && hit.kind === 'type');
+});
+
+test('a time window is a noun, and one filter may follow a claim that takes no object', () => {
+  assert.match(
+    reading('in the last 5 seconds, ensure the Toast was displayed'),
+    /relation\.filter\(word=in obj=noun\.window\(det=the position=position\.end\(word=last count=5\) unit=second\)\)/,
+  );
+  assert.match(
+    reading('ensure the Toast was displayed in the last 5 seconds'),
+    /claim\.state\.where\(tense=is\/past states=displayed where=relation\.filter\(word=in obj=noun\.window/,
+  );
+  assert.match(
+    reading('ensure the Row exists in the Table'),
+    /alone\.claim\.where\/now\(word=exists where=relation\.filter\(word=in/,
+  );
+  // After a claim with an object, a filter describes that object, as before.
+  assert.match(
+    reading('ensure the Row contains a Cell in the Table'),
+    /claimverb\.claim\/now\(word=contains obj=noun\.thing\(det=a type=Cell filters=\[relation\.filter\(word=in/,
+  );
+  // One filter only: a second one would have two nouns to choose from.
+  refused('ensure the Row exists in the Table above the Footer');
+});
+
+test('a name for what a step found, `then` between steps, and a step that opens a block', () => {
+  assert.match(
+    reading('click the "Save" Button as "save"'),
+    /step\.act\(action=action\.do\(.*\) naming=naming\(name="save"\)\)/,
+  );
+  assert.match(
+    reading('User "Bob" clicks the Row as "r"'),
+    /actor=actor\.named\(word=User name="Bob"\).* naming=naming\(name="r"\)/,
+  );
+  const two =
+    'steps(items=[step.act(action=action.do(word=click obj=noun.thing(det=the type=Row))) mark.step/then step.act(action=action.do(word=click obj=noun.thing(det=the type=Cell)))])';
+  assert.equal(reading('click the Row then click the Cell'), two);
+  assert.equal(reading('click the Row, then click the Cell'), two);
+  assert.match(reading('click the Row:'), /^chain\.block\(steps=step\.act/);
+  // The count ends the action; the name comes before it.
+  assert.match(reading('click the Row as "r" 3 times'), /naming=naming\(name="r"\) repeat=/);
+  refused('click the Row 3 times as "r"');
+});
+
+test("a reading names the fixed words a verb brings to its template: the link and the verb's own phrase", () => {
+  assert.equal(
+    reading('enter "Dan" into the "Name" Textbox'),
+    'step.act(action=action.put.optional(word=enter a="Dan" b=noun.thing(det=the name="Name" type=Textbox) link=into))',
+  );
+  assert.equal(reading('enter "Dan"'), 'step.act(action=action.put.optional(word=enter a="Dan"))');
+  assert.equal(
+    reading('run "Checkout" passing the current context'),
+    'step.act(action=action.flag(word=run a="Checkout" flag=passing the current context))',
+  );
+  assert.equal(
+    reading('run "Checkout" using the "admin" Profile'),
+    'step.act(action=action.put.optional(word=run a="Checkout" b=noun.thing(det=the name="admin" type=Profile) link=using))',
+  );
+  // The phrase is the verb's own: no other verb takes it, and it is written whole.
+  refused('click "Checkout" passing the current context');
+  refused('run "Checkout" passing the context');
+  // A verb with two phrases of its own: each is its own reading, told apart by the phrase.
+  const two = build(
+    withDefs((d) => {
+      const run = d.words.find((w) => w.key === 'run');
+      run?.uses?.push({
+        template: 'action.flag',
+        accepts: { A: 'Text' },
+        words: { flag: 'keeping the session' },
+      });
+    }),
+  );
+  assert.deepEqual(two.problems, []);
+  const kept = read(two, 'run "Checkout" keeping the session');
+  assert.ok(kept.ok);
+  assert.match(show(kept.reading), /flag=keeping the session/);
+});
+
+test('`end the test here` is refused: `end` would begin both a claim and a step after a joiner', () => {
+  refused('end the test here');
+  const withEnd = build(
+    withDefs((d) => {
+      d.words.push({
+        key: 'end',
+        kind: 'verb',
+        uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+      });
+    }),
+  );
+  assert.deepEqual(
+    withEnd.problems.map((p) => p.message),
+    [
+      'after "and" or "or", the word "end" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
+      'after "and" or "or", the word "ends" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
+    ],
+  );
+});
+
+test('one joiner in a list, and a group to mix them: items, states and claims alike', () => {
+  refused('ensure the Row is visible and checked or enabled');
+  assert.equal(
+    reading('ensure the Row is visible and (checked or enabled)'),
+    'step.check(mode=ensure checks=check(subject=noun.thing(det=the type=Row) claims=claim.state(tense=is/now states=states(join=and items=[visible state.group(group=states(join=or items=[checked enabled]))]))))',
+  );
+  assert.match(
+    reading('ensure the Row is (visible and checked) or enabled'),
+    /states\(join=or items=\[state\.group\(group=states\(join=and items=\[visible checked\]\)\) enabled\]\)/,
+  );
+  // `not` over a list takes the group.
+  assert.match(
+    reading('ensure the Row is not (checked and enabled)'),
+    /not=not states=state\.group\(group=states\(join=and items=\[checked enabled\]\)\)/,
+  );
+  refused('ensure the Row is not checked and enabled or visible');
+  // Claims: the joiner tells what it joins from the first word inside the group.
+  assert.match(
+    reading('ensure the Row (contains "A" or contains "B") and is enabled'),
+    /claims\(join=and items=\[claim\.group\(group=claims\(join=or items=\[claimverb\.claim\/now\(word=contains obj="A"\) claimverb\.claim\/now\(word=contains obj="B"\)\]\)\) claim\.state/,
+  );
+  assert.match(
+    reading('ensure the Row contains "A" and (is enabled or is checked)'),
+    /claims\(join=and items=\[claimverb\.claim\/now\(word=contains obj="A"\) claim\.group\(/,
+  );
+  // Items, as before; and groups nest.
+  assert.match(
+    reading('click the Row and (the Cell or the Link)'),
+    /things\(join=and items=\[noun\.thing\(det=the type=Row\) noun\.group\(/,
+  );
+  assert.match(
+    reading('ensure the Row is (checked or (enabled and visible))'),
+    /state\.group\(group=states\(join=or items=\[checked state\.group\(/,
+  );
+  // A group joins like its first word: a state does not join a thing.
+  refused('ensure the Row is visible and (the Cell)');
+  refused('ensure the Row is (checked or enabled');
+});

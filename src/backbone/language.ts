@@ -140,6 +140,8 @@ export interface Definitions {
   joiners: string[];
   /** Kinds whose words are passed over when a joiner looks at the word after it (adverbs). */
   joinSkips: string[];
+  /** Marks a joiner looks past in the same way: an opening parenthesis, so that a group joins like its first word. */
+  joinPast?: string[];
   /**
    * Which slot is narrower than which (`Things` is within `Anys`): what a word, and a variant of a
    * word, may narrow a `{Slot}` to. A variant may only move down this tree, never up or sideways.
