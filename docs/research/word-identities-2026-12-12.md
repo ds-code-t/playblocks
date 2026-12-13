@@ -18,6 +18,8 @@ Asked by Dan, typed, 2026-12-12 16:22, right after holding that a how-many word 
 
 ### 1. Comparison words: in a count, and on a value
 
+**Held by Dan, 17:13** (`docs/design.md`), except `exactly` beside `equals`, which was not covered.
+
 `more than 3 Rows` and `is greater than 3`; `fewer than 3 Rows` and `is less than 3`; `at least` and `at most` in both places; `exactly 3 Rows` and `equals 3`.
 
 Tested: each form reads only in its own position. `ensure more than 3 Rows are checked` and `ensure the Rows count is greater than 3` read; `ensure greater than 3 Rows are checked` and `ensure the Rows count is more than 3` are refused. So they already behave as two forms of one word. In the code they are two lists (`COUNT_WORDS` and the coupling words).
