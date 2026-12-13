@@ -157,6 +157,12 @@ export function lex(engine: Engine, text: string): LexResult {
       if (end < 0) return { ok: false, at: i, message: 'a single quote is never closed' };
       push('VALUE', i, end);
       i = end;
+    } else if (rest.startsWith('[~')) {
+      // A tagged literal: `[~raw: …~]`.
+      const end = text.indexOf('~]', i);
+      if (end < 0) return { ok: false, at: i, message: 'a tagged literal is never closed' };
+      push('VALUE', i, end + 2);
+      i = end + 2;
     } else if (rest.startsWith('{{')) {
       const end = text.indexOf('}}', i);
       if (end < 0) return { ok: false, at: i, message: 'a reference is never closed' };

@@ -1013,8 +1013,8 @@ export const WORDS: WordDef[] = [
   ...many('unit', 'millisecond, second, minute, hour, day'),
 
   // ----- verbs
-  ...['click', 'double-click', 'right-click', 'hover over', 'press the mouse on', 'move the mouse to'].map(
-    (k) => verb(k, [does('Thing')], 'input'),
+  ...['click', 'double-click', 'right-click', 'hover over', 'press the mouse on'].map((k) =>
+    verb(k, [does('Thing')], 'input'),
   ),
   ...[
     'open',
@@ -1038,6 +1038,7 @@ export const WORDS: WordDef[] = [
   verb('scroll', [does('-'), puts('-', 'to', 'Thing')], 'input'),
   verb('drag', [puts('Thing', 'to', 'Thing')], 'input'),
   verb('release the mouse', [does('-'), puts('-', 'on', 'Thing')], 'input'),
+  verb('move the mouse', [puts('-', 'to', 'Thing')], 'input'),
   verb('navigate to', [does('Value')], 'input'),
   ...['go back', 'go forward', 'reload the page'].map((k) => verb(k, [does('-')], 'input')),
   verb('set', [puts('Any', 'to', 'Value')], 'outcome'),
@@ -1103,6 +1104,7 @@ export const WORDS: WordDef[] = [
   word('valuetype', 'error', { forms: { many: 'errors' } }),
   word('valuetype', 'warning', { forms: { many: 'warnings' } }),
   word('valuetype', 'info'),
+  ...many('valuetype', 'resolve, unmask', { note: 'Open in the word inventory: not settled as words yet.' }),
 
   // ----- types: the ones the grammar itself relies on, and enough page types for the examples
   word('type', 'Element', { fixed: 'the type every thing has' }),
@@ -1150,6 +1152,7 @@ export const MARKS: [string, string][] = [
   ['within', 'After a compared value: how far off it may be.'],
   ['"…"', 'A name or a text, in double quotes.'],
   ["'…'", 'A value, in single quotes; doubled single quotes fence a value that holds one.'],
+  ['[~raw: …~]', 'A tagged literal: a value with its kind written inside the brackets.'],
   ['/…/', 'A pattern.'],
   ['{{…}}', 'A stored value or thing, by name.'],
   ['#2', 'A pick by number, right after the type: `Row #2`, `Row #2 from last`, `Rows #1 to #3`.'],

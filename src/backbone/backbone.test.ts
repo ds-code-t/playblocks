@@ -105,6 +105,13 @@ test('the proof: the shipped definitions have no problem of any kind', () => {
   assert.equal(engine.tables.conflicts.length, 0);
 });
 
+test('the proof holds in the canonical LR(1) tables too, not only in the merged ones', () => {
+  const full = build(DEFINITIONS, { mode: 'lr1' });
+  assert.deepEqual(full.problems, []);
+  assert.ok(full.tables.states > engine.tables.states);
+  assert.deepEqual(checkExamples(full).problems, []);
+});
+
 test('the proof over every example: each reads, and each refused or replaced wording has no reading', () => {
   const r = checkExamples(engine);
   assert.deepEqual(r.problems, []);
@@ -543,6 +550,7 @@ test('written text is cut into words one way: names, quotes, picks, members, cou
   assert.deepEqual(terms('the Root Context').slice(1), ['TYPE']);
   // Fenced single quotes hold single quotes.
   assert.deepEqual(terms("''it's 'x' here''"), ['VALUE']);
+  assert.deepEqual(terms('[~raw: a "b" c~]'), ['VALUE']);
   // A dot right after a word reads a member; with a space before or nothing after, it ends a sentence.
   assert.deepEqual(terms('{{user}}.name'), ['REF', 'MEMBER']);
   assert.deepEqual(terms('click it.').slice(-1), ["'.'"]);
