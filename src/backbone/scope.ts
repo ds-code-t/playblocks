@@ -4,14 +4,31 @@
 //   - a colon reaches to the end of the line, and to the lines under it;
 //   - a period ends a sentence: its comma openers and its conditions; not a colon opener;
 //   - `else` turns the nearest `if` that has none to its other branch, and ends the ones inside it;
+//   - a mode word with a colon right after it (`try:`) holds like a colon opener (batch 31);
 //   - a line that ends with a colon hands what is in force at that point down to the lines under it.
 import type { Reading, ReadingNode } from './engine.ts';
 
+export interface OpenerScope {
+  opener: ReadingNode;
+  /** How far it reaches: its sentence (a comma after it) or the line and the lines under it (a colon). */
+  reach: 'sentence' | 'line';
+  /**
+   * The openers it was itself opened under, outermost first: in `in the Table, in the Row: …` the
+   * Row is found in the Table, and stays that Row after the Table's own reach has ended.
+   */
+  inside: ReadingNode[];
+}
+
 export interface Under {
-  /** The openers in force, outermost first. */
-  openers: ReadingNode[];
+  /** The openers in force, in the order they were opened: outermost first. */
+  openers: OpenerScope[];
   /** The conditions in force, outermost first. A missing `cond` is the `if` of the line before. */
   conditions: { cond?: ReadingNode; branch: 'then' | 'else' }[];
+  /**
+   * The mode words with a colon in force (`verify:`, `try as "login":`), outermost first: each holds
+   * for the rest of its line and the lines under it.
+   */
+  modes: { mode: string; name?: string }[];
 }
 
 export interface StepScope extends Under {
@@ -30,14 +47,16 @@ const tag = (is: string): string | undefined => is.split('/')[1];
 
 export function scopes(reading: Reading): LineScope {
   const out: LineScope = { steps: [] };
-  /** Colon openers: they last to the end of the line. */
-  const line: ReadingNode[] = [];
+  /** The openers in force, in the order opened. A period ends those that reach their sentence only. */
+  let openers: OpenerScope[] = [];
+  const modes: { mode: string; name?: string }[] = [];
   const sentence = (node: Reading): void => {
-    const openers: ReadingNode[] = [];
+    openers = openers.filter((o) => o.reach === 'line');
     const conditions: { cond?: ReadingNode; branch: 'then' | 'else' }[] = [];
     const now = (): Under => ({
-      openers: [...line, ...openers],
+      openers: openers.map((o) => ({ ...o })),
       conditions: conditions.map((c) => ({ ...c })),
+      modes: modes.map((m) => ({ ...m })),
     });
     const walk = (n: Reading | undefined): void => {
       if (n === undefined || typeof n === 'string') return;
@@ -46,15 +65,26 @@ export function scopes(reading: Reading): LineScope {
         for (const item of n.items as Reading[]) walk(item);
       } else if (id.startsWith('step.')) {
         out.steps.push({ at: n.at, step: n, ...now() });
+      } else if (id === 'chain.after') {
+        // Steps first, then an opener or a condition for the rest of the sentence.
+        walk(n.steps as Reading);
+        walk(n.then as Reading);
       } else if (id === 'chain.block') {
         walk(n.steps as Reading);
         out.down = { ...now(), step: out.steps[out.steps.length - 1]?.step };
       } else if (id === 'chain.opener') {
-        const opener = n.opener as ReadingNode;
-        const colon =
-          tag(n.is) === 'block' ||
-          base((n.mark as ReadingNode).is) + '/' + tag((n.mark as ReadingNode).is) === 'mark.opener/colon';
-        (colon ? line : openers).push(opener);
+        const mark = n.mark as ReadingNode | undefined;
+        const colon = tag(n.is) === 'block' || (mark !== undefined && tag(mark.is) === 'colon');
+        openers.push({
+          opener: n.opener as ReadingNode,
+          reach: colon ? 'line' : 'sentence',
+          inside: openers.map((o) => o.opener),
+        });
+        if (tag(n.is) === 'block') out.down = now();
+        else walk(n.then as Reading);
+      } else if (id === 'chain.mode') {
+        const name = (n.naming as ReadingNode | undefined)?.name;
+        modes.push({ mode: n.mode as string, ...(typeof name === 'string' ? { name } : {}) });
         if (tag(n.is) === 'block') out.down = now();
         else walk(n.then as Reading);
       } else if (id === 'chain.cond') {

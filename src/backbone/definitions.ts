@@ -226,18 +226,39 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'if the "Save" Button is visible then click it, else click the "Retry" Button',
   },
   {
-    id: 'chain.opener',
+    id: 'chain.scene',
     makes: 'Chain',
+    pass: true,
+    pattern: 'Scene',
+    what: 'A sentence that starts with an opener or a condition.',
+  },
+  {
+    id: 'chain.after',
+    makes: 'Chain',
+    pattern: 'Steps:steps StepSep:mark Scene:then',
+    what: 'Steps, then an opener or a condition for the rest of the sentence: one may stand wherever a step may.',
+    example: 'in the Table, verify the "Total" Text exists, in the Row:',
+  },
+  {
+    id: 'chain.opener',
+    makes: 'Scene',
     pattern: "Opener:opener OpenerSep:mark Chain:then | [block] Opener:opener ':'",
     what: 'An opener sets the scene for what follows it: the rest of the sentence after a comma, the rest of the line and the lines under it after a colon.',
     example: 'in the Table, click the Cell',
   },
   {
     id: 'chain.cond',
-    makes: 'Chain',
+    makes: 'Scene',
     pattern: "Cond:cond CondSep:mark Chain:then | [block] Cond:cond ':' | [block] Cond:cond 'then' ':'",
     what: 'A condition and what depends on it. A colon at the end hands it to the lines under it.',
     example: 'if the "Save" Button is visible then click it',
+  },
+  {
+    id: 'chain.mode',
+    makes: 'Scene',
+    pattern: "Mode.front:mode Naming? ':' Chain:then | [block] Mode.front:mode Naming? ':'",
+    what: 'A mode word with a colon right after it holds for the rest of the line and the lines under it; a name after it names how they went.',
+    example: 'try as "login":',
   },
   {
     id: 'else',
@@ -358,15 +379,6 @@ export const TEMPLATES: TemplateDef[] = [
     pattern: 'Adverb? <base>~Phrase {A/s} <flag> | Adverb? <s>~Phrase {A/s} <flag>',
     what: 'A verb, what it acts on, and a fixed phrase of its own that says how.',
     example: 'run "Checkout" passing the current context',
-  },
-  {
-    id: 'action.name',
-    makes: 'Action',
-    boundTo: 'verb',
-    choices: { Obj: ACT.slice(0, 3) },
-    pattern: "Adverb? <base>~Phrase {Obj/s} 'as' TEXT:name | Adverb? <s>~Phrase {Obj/s} 'as' TEXT:name",
-    what: 'A verb that keeps what it reads under a name.',
-    example: 'save the Row label as "name"',
   },
 
   // ----- conditions and openers
@@ -1230,7 +1242,9 @@ export const WORDS: WordDef[] = [
   }),
   verb('attach', [puts('Text', 'to', 'Thing')], 'outcome'),
   verb('wait for', [does('Any')], 'outcome'),
-  verb('save', [{ template: 'action.name', accepts: { Obj: 'ActAny' } }], 'data'),
+  verb('save', [does('Any')], 'data', {
+    note: 'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
+  }),
   verb('get', [does('Any')], 'data'),
   verb('insert', [puts('Value', 'into', 'Value')], 'data'),
   verb('log', [does('Value')], 'flow'),
@@ -1267,7 +1281,7 @@ export const WORDS: WordDef[] = [
     note: OLDER,
   }),
   verb('call', [does('Text')], 'flow'),
-  verb('return', [does('Value')], 'flow', { fixed: 'ends a called step with its value' }),
+  verb('return', [does('Any')], 'flow', { fixed: 'ends a called step with what it names' }),
   verb('take a screenshot', [maybePuts('-', 'of', 'Thing')], 'flow'),
 
   // ----- states
@@ -1407,7 +1421,7 @@ export const DEFINITIONS: Definitions = {
   },
   joinSkips: ['adverb'],
   joinPast: ['('],
-  hints: { kinds: ['article', 'be', 'do', 'mode', 'order'], never: ['not', 'as'] },
+  hints: { kinds: ['article', 'be', 'do', 'mode', 'order', 'reference'], never: ['not', 'as'] },
   within: { Thing: 'Any', Value: ['Any', 'ActAny'], Text: 'Value', ActThing: 'ActAny' },
   marks: MARKS,
 };

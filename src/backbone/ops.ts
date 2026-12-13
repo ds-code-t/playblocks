@@ -52,11 +52,16 @@ function engineOf(i: { definitions?: string }, ctx: OpContext): Engine {
 }
 
 const under = (u: Under) => ({
-  openers: u.openers.map((o) => show(o)),
+  openers: u.openers.map((o) => ({
+    opener: show(o.opener),
+    reach: o.reach,
+    ...(o.inside.length ? { foundIn: o.inside.map((x) => show(x)) } : {}),
+  })),
   conditions: u.conditions.map((c) => ({
     branch: c.branch,
     condition: c.cond ? show(c.cond) : 'the `if` of the line before',
   })),
+  modes: u.modes,
 });
 
 /** One line a person can read for each thing found. */

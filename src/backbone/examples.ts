@@ -59,6 +59,7 @@ export const EXAMPLES: Example[] = [
     'run "cleanup"',
     'call "login"',
     'return {{total}}',
+    'return the Price',
     'insert "x" into {{list}}',
     'save the Row label as "name"',
     'save "hunter2" mask as "pw"',
@@ -68,7 +69,12 @@ export const EXAMPLES: Example[] = [
     'middle-click the Row',
     'log in',
     'log in to the "Admin" App',
-    'run "Checkout" using the "admin" Profile',
+    [
+      'run "Checkout" using the "admin" Profile',
+      'run "Checkout" using "admin" profile',
+      'A profile is a thing with a name, and every type is capitalised and takes its name in front. As a lowercase word after the name, `profile` would be a fixed word that only this verb knows.',
+      5,
+    ],
     'run "Checkout" passing the current context',
     'run flow "login" passing the current context',
     'run test "checkout as a guest"',
@@ -289,6 +295,12 @@ export const EXAMPLES: Example[] = [
   ...g('openers', [
     'in the Table, click the Cell.',
     'in the Table: click the Cell. click the Link.',
+    'in the Table, verify the "Total" Text exists, in the Row:',
+    'click the Row, in the Table, click the Cell',
+    'click the Row, if the Cell is visible then click it',
+    'verify:',
+    'try as "login":',
+    'try: click the Row. click the Cell.',
     'in every Table: click the first Row',
     'for every Row, click it.',
     'for every Row:',
@@ -408,6 +420,6 @@ export const REFUSED: { text: string; why: string }[] = [
   { text: 'ensure the Row is checked 3 times', why: 'Only an action is repeated.' },
   {
     text: 'return',
-    why: '`return 3 times` would read two ways if `return` could stand alone, so it always takes a value.',
+    why: '`return 3 times` would read two ways if `return` could stand alone, so it always names what it returns.',
   },
 ];

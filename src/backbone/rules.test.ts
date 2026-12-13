@@ -250,3 +250,28 @@ test('one joiner in a list, and a group to mix them: items, states and claims al
   refused('ensure the Row is visible and (the Cell)');
   refused('ensure the Row is (checked or enabled');
 });
+
+test("`save` is a verb like any other: the name is the step's own `as`, and may be left out", () => {
+  // Held 2026-12-13 02:05: a save with no `as` is named after what it found.
+  assert.equal(
+    reading('save the "Total" Text'),
+    'step.act(action=action.do(word=save obj=noun.thing(det=the name="Total" type=Text)))',
+  );
+  assert.equal(
+    reading('save the "Total" Text as "t"'),
+    'step.act(action=action.do(word=save obj=noun.thing(det=the name="Total" type=Text)) naming=naming(name="t"))',
+  );
+  // The same `as` as after any other step (held 2026-12-11 09:36: with or without `save`).
+  assert.match(reading('click the Row as "r"'), /\) naming=naming\(name="r"\)\)$/);
+  assert.match(
+    reading('save every phone Match in the Address as "phones"'),
+    /naming=naming\(name="phones"\)/,
+  );
+  assert.match(reading('save "abc"'), /action\.do\(word=save obj="abc"\)/);
+  // What is saved is written: `it`, not nothing.
+  refused('save as "total"');
+  assert.match(reading('save it as "total"'), /obj=noun\.ref\(word=it\)\) naming=/);
+  // No template is bound to one verb only: every action template is shared.
+  const templates = DEFINITIONS.templates.filter((t) => t.boundTo === 'verb').map((t) => t.id);
+  assert.deepEqual(templates, ['action.do', 'action.put', 'action.put.optional', 'action.flag']);
+});

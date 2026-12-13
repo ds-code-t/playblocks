@@ -17,8 +17,11 @@ const under = (line: string) => {
   const r = read(engine, line);
   assert.ok(r.ok, `${line}: ${r.ok ? '' : r.message}`);
   const s = scopes(r.reading);
-  const one = (u: { openers: Reading[]; conditions: { cond?: Reading; branch: string }[] }): string =>
-    `${u.openers.map(brief).join('+') || '-'} | ${u.conditions.map((c) => `${c.branch} ${c.cond ? brief(c.cond) : '?'}`).join(', ') || '-'}`;
+  const one = (u: {
+    openers: { opener: Reading }[];
+    conditions: { cond?: Reading; branch: string }[];
+  }): string =>
+    `${u.openers.map((o) => brief(o.opener)).join('+') || '-'} | ${u.conditions.map((c) => `${c.branch} ${c.cond ? brief(c.cond) : '?'}`).join(', ') || '-'}`;
   return { steps: s.steps.map(one), down: s.down ? one(s.down) : undefined };
 };
 
@@ -83,4 +86,71 @@ test('a line that ends with a colon hands what is in force down to the lines und
   assert.deepEqual(block, { steps: ['- | -'], down: '- | -' });
   // A colon opener and a block under it.
   assert.deepEqual(under('in the Table: if the Row is checked:'), { steps: [], down: 'Table | then Row' });
+});
+
+test('an opener or a condition may stand after a step; an opener remembers what it was opened under', () => {
+  // The first step is under nothing; what follows the opener is under it, to the end of the sentence.
+  assert.deepEqual(under('click the Row, in the Table, click the Cell. click the Link').steps, [
+    '- | -',
+    'Table | -',
+    '- | -',
+  ]);
+  assert.deepEqual(under('click the Row, if the Cell is visible then click it, else click the Link').steps, [
+    '- | -',
+    '- | then Cell',
+    '- | else Cell',
+  ]);
+  // The record's own line (2026-12-12 20:57): the colon belongs to the opener right before it, and
+  // the Row is found in the Table.
+  const line = 'in the Table, verify the "Total" Text exists, in the Row:';
+  assert.deepEqual(under(line), { steps: ['Table | -'], down: 'Table+Row | -' });
+  const r = read(engine, line);
+  assert.ok(r.ok);
+  const down = scopes(r.reading).down;
+  assert.deepEqual(
+    down?.openers.map((o) => [brief(o.opener), o.reach, o.inside.map(brief)]),
+    [
+      ['Table', 'sentence', []],
+      ['Row', 'line', ['Table']],
+    ],
+  );
+  // After the period the Table's reach has ended; the Row is still the Row found in the Table.
+  const later = read(engine, 'in the Table, in the Row: click the Cell. click the Link');
+  assert.ok(later.ok);
+  const last = scopes(later.reading).steps[1];
+  assert.deepEqual(
+    last.openers.map((o) => [brief(o.opener), o.reach, o.inside.map(brief)]),
+    [['Row', 'line', ['Table']]],
+  );
+});
+
+test('a mode word with a colon holds for the rest of its line and the lines under it', () => {
+  const modes = (line: string) => {
+    const r = read(engine, line);
+    assert.ok(r.ok, `${line}: ${r.ok ? '' : r.message}`);
+    const s = scopes(r.reading);
+    return { steps: s.steps.map((st) => st.modes), down: s.down?.modes };
+  };
+  // Batch 31: `verify:` / `try:` wrap the nested steps; `try as "login":` names how they went.
+  assert.deepEqual(modes('try:'), { steps: [], down: [{ mode: 'try' }] });
+  assert.deepEqual(modes('try as "login":'), { steps: [], down: [{ mode: 'try', name: '"login"' }] });
+  // On one line the colon reaches across the period, like a colon opener.
+  assert.deepEqual(modes('try: click the Row. click the Cell.').steps, [
+    [{ mode: 'try' }],
+    [{ mode: 'try' }],
+  ]);
+  // A mode word in front of one step is that step's own, and wraps nothing.
+  const own = read(engine, 'try click the Row. click the Cell.');
+  assert.ok(own.ok);
+  assert.deepEqual(
+    scopes(own.reading).steps.map((st) => [st.modes, (st.step as { mode?: string }).mode]),
+    [
+      [[], 'try'],
+      [[], undefined],
+    ],
+  );
+  // Under an opener, and around a condition.
+  assert.deepEqual(modes('in the Table, verify: if the Row is checked then click it').steps, [
+    [{ mode: 'verify' }],
+  ]);
 });

@@ -49,4 +49,4 @@ export {
   readStored,
   type StoredProof,
 } from './prove.ts';
-export { type LineScope, type StepScope, scopes, type Under } from './scope.ts';
+export { type LineScope, type OpenerScope, type StepScope, scopes, type Under } from './scope.ts';
