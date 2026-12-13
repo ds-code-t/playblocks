@@ -694,7 +694,7 @@ export const ENTRIES: Entry[] = [
     forms: [f('with', 'filter'), f('has', 'claim'), f('have', 'claim, plural subject')],
     status: L,
     source: '2026-12-11; 2026-12-13 01:09',
-    note: 'also takes parts (01:09, with Dan’s doubt noted)',
+    note: 'also takes parts (01:09, with Dan’s doubt noted); `has` is its claim form, one word in two positions (2026-12-13 03:19)',
   },
   {
     key: 'in',
@@ -943,13 +943,6 @@ export const ENTRIES: Entry[] = [
     key: 'blank',
     category: 'state',
     forms: [f('blank', 'filter, claim after `is`')],
-    status: L,
-    source: '2026-12-12 03:04',
-  },
-  {
-    key: 'has a value',
-    category: 'state',
-    forms: [f('has a value', 'claim'), f('with a value', 'filter')],
     status: L,
     source: '2026-12-12 03:04',
   },
@@ -1292,7 +1285,12 @@ export const ENTRIES: Entry[] = [
   {
     key: 'value',
     category: 'value-type',
-    forms: [f('value', 'part: the text in a box')],
+    forms: [
+      f(
+        'value',
+        'part: the text in a box; `has a value` / `with a value` is `with` with this part (2026-12-13 03:19)',
+      ),
+    ],
     status: L,
     source: '2026-12-13 01:10',
   },
