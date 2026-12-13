@@ -297,3 +297,4 @@ Added 11:31 by `audit-1212`: these lines were missing; the night build (`night-1
 - **`no` in an action reads and does nothing, with no hint** (**Dan**, 23:47): the word may come from a template; no exceptions for forms that look pointless. Not built. (Recorded 23:47 by `hold-1212b`.)
 - **A Workbench notice for a pointless literal** (**Dan**, 23:47): when `no` (or another legal but pointless form) is written as a literal, not from a template, the Workbench may say the step does nothing; the step still reads and runs. (Recorded 23:47 by `hold-1212b`.)
 - **`anything` is its own word** (**Dan**, 23:50): whatever the current context holds, of any kind (elements, records, matches in text); not a form of `Element`. Not built. (Recorded 23:50 by `hold-1212b`.)
+- **Value types take aliases** (**Dan**, 23:53): a second name meaning the same; which short unit names the core ships is decided per unit in the phase 1 audit. Not built. (Recorded 23:53 by `hold-1212b`.)
