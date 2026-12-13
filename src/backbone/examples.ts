@@ -262,6 +262,8 @@ export const EXAMPLES: Example[] = [
     'given "x" is the Row with a "red" Cell',
   ]),
   ...g('where a filter belongs', [
+    'click the Row in the Table or above the Footer',
+    'click the Row that is checked or that is enabled',
     'click the Row with a Cell containing "A" with a Button',
     'click the Row with a Cell containing "A" and with a Button',
     'click the Row with a Cell containing "A" and containing "B"',
@@ -312,6 +314,7 @@ export const EXAMPLES: Example[] = [
     'for every phone Match in the Address:',
     'with a Checkbox: click the Row',
     'in the Table and above the Footer, click the Link',
+    'in the Table or in the List, click the Link',
     'in the Table with a Checkbox, click the Link',
     'for every Row in the Table as "r":',
   ]),
@@ -393,6 +396,10 @@ export const REFUSED: { text: string; why: string }[] = [
   {
     text: 'click the Row that is checked and is enabled',
     why: 'After `that`, a second claim repeats `that`: `and that is enabled`.',
+  },
+  {
+    text: 'click the Row with a Cell and with a Link or in the Table',
+    why: 'All that describes one thing is one list, and a list uses one joiner.',
   },
   {
     text: 'click the Row with a Cell and that is checked',

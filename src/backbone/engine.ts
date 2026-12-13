@@ -420,6 +420,18 @@ function attach(engine: Engine, run: ReadingNode, t: TemplateDef): Reading {
     if (!target) throw new ReadError(link.at, 'there is no thing before this for it to describe');
     lastOf.set(baseId(link.is), target);
     const what = link.what as Reading;
+    // All that describes one noun is one list: one joiner, or none (each of them holds).
+    const have = (target.filters as Reading[] | undefined)?.length ?? 0;
+    const joiner = typeof link.join === 'string' ? link.join : undefined;
+    if (joiner) {
+      const before = (target.join as string | undefined) ?? (have > 1 ? 'and' : undefined);
+      if (before && before !== joiner)
+        throw new ReadError(
+          link.at,
+          `"${joiner}" here mixes two joiners in what describes one thing: a list uses one (after two descriptions with no word between them, the joiner is "and")`,
+        );
+      target.join = joiner;
+    }
     target.filters = [...((target.filters as Reading[]) ?? []), what];
     nouns.push(...findNouns(engine, what));
   }

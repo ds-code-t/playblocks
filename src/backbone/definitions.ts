@@ -700,8 +700,8 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'link.and',
     makes: 'Link',
     attach: 'first',
-    pattern: 'and~Filter Filter:what',
-    what: 'A filter after `and` goes back to the first noun of the phrase.',
+    pattern: '&~Filter Filter:what',
+    what: 'A filter after `and` or `or` goes back to the first noun of the phrase. One joiner for all that describes one noun.',
     example: 'the Row with a Cell containing "A" and with a Button',
   },
   {
@@ -718,8 +718,8 @@ export const TEMPLATES: TemplateDef[] = [
     attach: 'like',
     like: ['link.that', 'link.andthat'],
     miss: '`and that` needs a `that` before it: it describes the same thing',
-    pattern: 'and~That That:what',
-    what: '`and that` describes the same noun as the `that` before it.',
+    pattern: '&~That That:what',
+    what: '`and that` or `or that` describes the same noun as the `that` before it.',
     example: 'a Cell that contains "A" and that contains "B"',
   },
   {

@@ -485,7 +485,31 @@ test('a filter describes the nearest noun; after `and` the first noun of the phr
   // A claim's object starts a phrase of its own.
   assert.match(
     reading('ensure the Table contains a Row containing "A" and containing "B"'),
-    /obj=noun\.thing\(det=a type=Row filters=\[claimverb\.filter\(word=contains obj="A"\) claimverb\.filter\(word=contains obj="B"\)\]\)/,
+    /obj=noun\.thing\(det=a type=Row filters=\[claimverb\.filter\(word=contains obj="A"\) claimverb\.filter\(word=contains obj="B"\)\] join=and\)/,
+  );
+  // `or` joins filters by the same rule, and the noun keeps the joiner that was written.
+  assert.match(
+    reading('click the Row in the Table or above the Footer'),
+    /type=Row filters=\[relation\.filter\(word=in obj=noun\.thing\(det=the type=Table\)\) relation\.filter\(word=above obj=noun\.thing\(det=the type=Footer\)\)\] join=or\)/,
+  );
+  assert.match(
+    reading('click the Row with a Cell that is checked or that is enabled'),
+    /type=Cell filters=\[that\(claim=claim\.state\(tense=is\/now states=checked\)\) that\(claim=claim\.state\(tense=is\/now states=enabled\)\)\] join=or\)/,
+  );
+  assert.match(
+    reading('in the Table or in the List, click the Link'),
+    /word=anything filters=\[.*\] join=or\)\)/,
+  );
+  // All that describes one thing is one list: one joiner. Two descriptions with no word between
+  // them both hold, so `or` after them would mix.
+  assert.match(
+    refusal('click the Row with a Cell and with a Link or in the Table'),
+    /mixes two joiners in what describes one thing/,
+  );
+  assert.match(refusal('click the Row containing "A" in the Table or with a Link'), /mixes two joiners/);
+  assert.match(
+    reading('click the Row containing "A" in the Table and with a Link'),
+    /filters=\[claimverb\.filter\(word=contains obj="A"\) relation\.filter\(word=in .*claimverb\.filter\(word=with .*\] join=and\)/,
   );
   assert.match(
     refusal('click the Row with a Cell and that is checked'),
