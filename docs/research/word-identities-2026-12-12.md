@@ -46,6 +46,8 @@ One identity per failure mode (stop, note, ignore), with a form in front of a st
 
 ### 4. Tense on a claim
 
+**Talked over by voice, 21:00 to 21:04, not held** (recorded 21:06). Dan: every past tense reaches back by the same rule, to the last phrase or step by default, or over a window that is named (`was displayed in the last 5 seconds`, where `in` does its usual narrowing, over time and not place); and `has become visible` should not be an option at all ("you can just say it's currently" visible, and what it was before "is a separate check … that's only confusing"). That would leave `is` and `was`, with `has become` and `has appeared` both gone. To check against the record before it is held: how far `was` reaches back today.
+
 `is checked`, `was checked`; `is "Done"`, `was "Done"`, `has become "Done"`; `is visible`, `was visible`, `has appeared`.
 
 Tested: the "new" tense reads in two cases only, each with its own words: `has become` with a value, `has appeared` for `visible`. `ensure the "A" Checkbox has become checked` and `ensure the "Saved" Text has become visible` are refused.
