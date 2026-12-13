@@ -11,7 +11,7 @@ Asked by Dan, typed, 2026-12-12 16:22, right after holding that a how-many word 
 - **Coupling words**: one word, a filter form and claim forms (`containing` / `contains` / `contain`; `with` / `has` / `have`; `in` / `is in` / `are in`). Twenty words, all the same shape.
 - **States**: one word, three forms (`checked Row`, `that is checked`, `is checked`), locked in batch 26.
 - **Types**: singular and plural (`Row`, `Rows`).
-- **`it` / `them`**: one block whose form follows the grammar (batch 32).
+- **`it` / `them`**: one block whose form follows the grammar (batch 32). `they` added as the form for several things as the subject of a claim (held by Dan, 2026-12-12 20:03; `docs/design.md`).
 - **`a` / `an`**: by the sound that follows.
 
 ## Candidates, clearest first
