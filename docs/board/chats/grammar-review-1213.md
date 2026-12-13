@@ -3,7 +3,7 @@
 status: active
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-13T22:06:10Z
+last seen: 2026-12-13T22:06:13Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-13T20:18:10Z released grammar-research-plan: plan pushed
 - 2026-12-13T20:38:51Z claimed grammar-backbone
 - 2026-12-13T22:06:10Z released grammar-backbone
+- 2026-12-13T22:06:13Z Grammar backbone built and pushed (src/backbone/, standalone; nothing held or locked). Report: docs/review/grammar-backbone-2026-12-13.md. Waiting to go through it with Dan.
