@@ -1,5 +1,7 @@
 # Grammar dictionary: the finding layer (held, for following along)
 
+> **Out of date on the grammar (noted 2026-12-13 by chat `grammar-review-1213`; found by the review of that day, `docs/review/grammar-review-2026-12-13.md`).** This document was written before the decisions of 2026-12-11 to 2026-12-13 and was not brought in line with them. Kept for its history; do not work from it. The current state: the decisions in `docs/design.md`; every decided word, by category, in `docs/review/word-inventory.md` (from `src/inventory/words.ts`); the proved grammar backbone, with every template, word and example reading, in `docs/research/grammar-backbone.md` (how it works: `docs/research/grammar-backbone-math.md`). To ask about one word: `npx playblocks grammar.lookup <word>`.
+
 Dan, voice, 2026-12-07 17:52 to 17:54: a dictionary of the grammar to follow along with. It covers word kinds, examples, and how each keyword narrows a set when keywords are chained. No JSONata. A Blockly sandbox with the same words in its toolbox is at `sandbox/grammar/index.html`: drag the words, combine them, and read each combination back as a sentence and as a chain of filters. Background: `docs/research/finding-layer.md` and `step-grammar.md`. Nothing is locked.
 
 ## The one idea
