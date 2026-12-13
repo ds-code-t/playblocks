@@ -199,8 +199,9 @@ export function compile(defs: Definitions): Compiled {
 
   // ---- what a slot may be narrowed to
   const isWithin = (inner: string, outer: string): boolean => {
-    for (let s: string | undefined = inner; s; s = defs.within[s]) if (s === outer) return true;
-    return false;
+    if (inner === outer) return true;
+    const up = defs.within[inner];
+    return (Array.isArray(up) ? up : up ? [up] : []).some((x) => isWithin(x, outer));
   };
 
   // ---- how each word fills its templates; a variant takes its parent's and may only narrow them

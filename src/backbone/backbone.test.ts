@@ -327,7 +327,7 @@ test('a variant that narrows its parent is accepted, and reads only what it was 
       key: 'await',
       kind: 'verb',
       variantOf: 'wait for',
-      uses: [{ template: 'action.do', accepts: { Obj: 'Thing' } }],
+      uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
     });
     // `contains` takes a thing or a value; this one only a value, in every position of the family.
     d.words.push({
@@ -360,9 +360,9 @@ test('a variant that widens its parent is refused, whichever way it widens', () 
       key: 'tap',
       kind: 'verb',
       variantOf: 'click',
-      uses: [{ template: 'action.do', accepts: { Obj: 'Any' } }],
+      uses: [{ template: 'action.do', accepts: { Obj: 'ActAny' } }],
     })[0],
-    /"tap" takes Any in the slot Obj of action\.do, where its parent "click" takes Thing: a variant may narrow a slot, never widen it/,
+    /"tap" takes ActAny in the slot Obj of action\.do, where its parent "click" takes ActThing: a variant may narrow a slot, never widen it/,
   );
   // A sideways slot: a value where the parent takes a thing.
   assert.equal(
@@ -380,7 +380,7 @@ test('a variant that widens its parent is refused, whichever way it widens', () 
       key: 'tap',
       kind: 'verb',
       variantOf: 'click',
-      uses: [{ template: 'action.put', accepts: { A: 'Thing', B: 'Thing' }, words: { link: 'onto' } }],
+      uses: [{ template: 'action.put', accepts: { A: 'ActThing', B: 'ActThing' }, words: { link: 'onto' } }],
     })[0],
     /fills the template action\.put, which its parent "click" does not/,
   );
@@ -391,7 +391,7 @@ test('a variant that widens its parent is refused, whichever way it widens', () 
       kind: 'verb',
       variantOf: 'enter',
       uses: [
-        { template: 'action.put.optional', accepts: { A: 'Value', B: 'Thing' }, words: { link: 'onto' } },
+        { template: 'action.put.optional', accepts: { A: 'Value', B: 'ActThing' }, words: { link: 'onto' } },
       ],
     })[0],
     /changes the fixed word of action\.put\.optional from "into" to "onto"/,
@@ -402,9 +402,9 @@ test('a variant that widens its parent is refused, whichever way it widens', () 
       key: 'go home',
       kind: 'verb',
       variantOf: 'go back',
-      uses: [{ template: 'action.do', accepts: { Obj: 'Thing' } }],
+      uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
     })[0],
-    /takes Thing in the slot Obj of action\.do, where its parent "go back" takes nothing/,
+    /takes ActThing in the slot Obj of action\.do, where its parent "go back" takes nothing/,
   );
   // Another kind.
   assert.match(

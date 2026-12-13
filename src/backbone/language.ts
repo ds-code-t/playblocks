@@ -144,7 +144,7 @@ export interface Definitions {
    * Which slot is narrower than which (`Things` is within `Anys`): what a word, and a variant of a
    * word, may narrow a `{Slot}` to. A variant may only move down this tree, never up or sideways.
    */
-  within: Record<string, string>;
+  within: Record<string, string | string[]>;
   /** What each fixed word and mark does, in words: for lookup only, the templates hold the rules. */
   marks?: [string, string][];
 }
