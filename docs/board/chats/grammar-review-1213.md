@@ -3,7 +3,7 @@
 status: active
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-13T11:19:58Z
+last seen: 2026-12-13T11:20:00Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-13T11:09:43Z record read; inventory re-sorted (layers, review marks, older forms list); writing the decisions and the report
 - 2026-12-13T11:19:56Z released inventory-tooling-1213: inventory sorted into layers with review marks, the older-forms list and tests for its two operations; pushed
 - 2026-12-13T11:19:58Z released grammar-review-1213: report docs/review/grammar-review-2026-12-13.md pushed with fixes F1-F14 and calls J1-J22 in design.md and the changes log; the walk-through with Dan is next
+- 2026-12-13T11:20:00Z review pushed; waiting to go through the 26 questions with Dan, one at a time
