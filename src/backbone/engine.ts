@@ -16,7 +16,7 @@ import { type Definitions, distance, type TemplateDef } from './language.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-2';
+export const ENGINE_VERSION = 'backbone-3';
 
 export interface Engine {
   defs: Definitions;
@@ -27,6 +27,8 @@ export interface Engine {
   joinClass: Map<string, string>;
   /** The marks a joiner looks past (an opening parenthesis), as terminals. */
   joinPast: Set<string>;
+  /** `kind.role` -> what that form adds to the reading of its piece. */
+  roleSets: Map<string, [string, string]>;
   problems: Problem[];
   hash: string;
 }
@@ -105,6 +107,11 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
     templates,
     joinClass,
     joinPast,
+    roleSets: new Map(
+      defs.kinds.flatMap((k) =>
+        k.roles.flatMap((r) => (r.sets ? [[`${k.id}.${r.id}`, r.sets] as [string, [string, string]]] : [])),
+      ),
+    ),
     problems,
     hash: hashDefinitions(defs, ENGINE_VERSION),
   };
@@ -301,11 +308,16 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
   if (!meta) return null;
   if (meta.shape === 'word') return (meta.word as { key: string }).key;
   const parts: { label: string; reading: Reading }[] = [];
+  /** What the forms of the words written here add to this piece (`number: many`). */
+  const added: [string, string][] = [];
   n.children.forEach((c, i) => {
     const label = meta.labels[i];
     if (!label) return;
     const r = toReading(engine, c);
     if (r !== null) parts.push({ label, reading: r });
+    const info = 'term' in c ? c.info : undefined;
+    const sets = info && engine.roleSets.get(`${info.kind}.${info.role}`);
+    if (sets) added.push(sets);
   });
   if (meta.shape === 'class' || meta.shape === 'pass') return parts[0]?.reading ?? null;
   const is = meta.tag ? `${meta.template}/${meta.tag}` : (meta.template as string);
@@ -342,6 +354,7 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     else out[p.label] = Array.isArray(have) ? [...have, p.reading] : [have as Reading, p.reading];
   }
   for (const [name, text] of Object.entries(meta.said ?? {})) if (out[name] === undefined) out[name] = text;
+  for (const [name, value] of added) if (out[name] === undefined) out[name] = value;
   const t = engine.templates.get(meta.template as string);
   return t?.run ? attach(engine, out, t) : out;
 }

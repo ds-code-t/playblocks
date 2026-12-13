@@ -169,7 +169,7 @@ export const KINDS: KindDef[] = [
     job: 'a kind of thing on the page, or in the data',
     roles: [
       { id: 'one', what: 'one of them', make: 'key' },
-      { id: 'many', what: 'several', make: 'plural' },
+      { id: 'many', what: 'several', make: 'plural', sets: ['number', 'many'] },
     ],
   },
 ];

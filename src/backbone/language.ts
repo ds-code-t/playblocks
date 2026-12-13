@@ -42,6 +42,11 @@ export interface RoleDef {
   make?: 'key' | 'stem' | 's' | 'ing' | 'past' | 'plural';
   /** A word may leave it out; it is then never made. */
   optional?: boolean;
+  /**
+   * What this form adds to the reading of the piece it stands in, as a name and a value: the
+   * plural of a type sets `number` to `many`. For a form that says something the key does not.
+   */
+  sets?: [string, string];
 }
 
 export interface KindDef {

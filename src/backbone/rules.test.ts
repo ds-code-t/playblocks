@@ -30,7 +30,7 @@ test('what an action acts on says which: an article, every, any, no, a plain num
   assert.equal(det('click the only Row'), 'det.only');
   assert.match(
     reading('click 2 of the Rows'),
-    /noun\.of\(det=of\.number\(count=2\) of=noun\.thing\(det=the type=Row\)\)/,
+    /noun\.of\(det=of\.number\(count=2\) of=noun\.thing\(det=the type=Row number=many\)\)/,
   );
   // A count does not say which ones, and `some` asks: neither stands in an action (held 23:36, 23:41).
   for (const line of [
@@ -43,12 +43,33 @@ test('what an action acts on says which: an article, every, any, no, a plain num
   ])
     refused(line);
   // The same holds for every verb, through its template, and for the opener `for`.
-  assert.match(reading('drag 2 Rows to the Cell'), /a=noun\.thing\(det=det\.number\(count=2\) type=Row\)/);
+  assert.match(
+    reading('drag 2 Rows to the Cell'),
+    /a=noun\.thing\(det=det\.number\(count=2\) type=Row number=many\)/,
+  );
   assert.match(
     reading('for 3 Buttons:'),
-    /relation\.filter\(word=for obj=noun\.thing\(det=det\.number\(count=3\) type=Button\)\)/,
+    /relation\.filter\(word=for obj=noun\.thing\(det=det\.number\(count=3\) type=Button number=many\)\)/,
   );
   refused('for at least 3 Buttons:');
+});
+
+test('a reading keeps the number of a type as written: with no how-many word it is the meaning', () => {
+  // Held 2026-12-12 23:38: a plural with no how-many word is every one; a singular is the first found.
+  assert.equal(
+    reading('click the Row'),
+    'step.act(action=action.do(word=click obj=noun.thing(det=the type=Row)))',
+  );
+  assert.equal(
+    reading('click the Rows'),
+    'step.act(action=action.do(word=click obj=noun.thing(det=the type=Row number=many)))',
+  );
+  assert.match(reading('click Rows'), /noun\.thing\(type=Row number=many\)/);
+  assert.match(reading('click the "Save" Buttons'), /name="Save" type=Button number=many/);
+  // Where a how-many word owns the form, the number is English agreement (held 15:38): both read.
+  assert.match(reading('click every Row'), /det=every type=Row\)/);
+  assert.match(reading('click every Rows'), /det=every type=Row number=many\)/);
+  assert.match(reading('ensure the Rows is checked'), /type=Row number=many\) claims=claim\.state/);
 });
 
 test('what a check or a filter asks about says how many in words: a count word, some, every, any, no', () => {
@@ -62,7 +83,7 @@ test('what a check or a filter asks about says how many in words: a count word, 
   );
   assert.match(
     reading('ensure the Row contains exactly 3 Cells'),
-    /obj=noun\.thing\(det=order\.count\(word=exactly count=3\) type=Cell\)/,
+    /obj=noun\.thing\(det=order\.count\(word=exactly count=3\) type=Cell number=many\)/,
   );
   assert.match(
     reading('click the Row with at least 2 Cells'),
