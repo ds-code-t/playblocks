@@ -46,7 +46,7 @@ One identity per failure mode (stop, note, ignore), with a form in front of a st
 
 ### 4. Tense on a claim
 
-**Held by Dan, 21:21** (`docs/design.md`): two tenses, `is` and `was`, on every claim; `has become` and `has appeared` dropped. His yes came before the check against the 12-04 lock (below) was put to him; awaiting his word on it.
+**Held by Dan, 21:21** (`docs/design.md`): two tenses, `is` and `was`, on every claim; `has become` and `has appeared` dropped. His yes came before the check against the 12-04 lock (below) was put to him; at 21:24 he kept the hold: "it would just be done with two different checks, that was not there before and is now".
 
 **Talked over by voice, 21:00 to 21:04, not held** (recorded 21:06). Dan: every past tense reaches back by the same rule, to the last phrase or step by default, or over a window that is named (`was displayed in the last 5 seconds`, where `in` does its usual narrowing, over time and not place); and `has become visible` should not be an option at all ("you can just say it's currently" visible, and what it was before "is a separate check … that's only confusing"). That would leave `is` and `was`, with `has become` and `has appeared` both gone. To check against the record before it is held: how far `was` reaches back today. **Checked 21:22:** the tenses are locked (Dan, voice, 2026-12-04 12:56 to 13:06; `docs/plan.md`, "Every check gets a tense"; `src/steps/tense.ts`). `was` is true if it was so at some moment since the last block, now included; the window is "since the last block" by default and can be named (`was visible in the last 5 seconds`), as Dan said. The new tense (`has appeared`, `has become "x"`) is not "is so now": it is true only if it was not so when the last block started and became so after, whether or not it still is (the lock's example: a second "Saved" toast, not the old one still fading). `is visible` and `was visible` both pass on the old toast, so dropping the new tense removes that one check; without it the step waits for the old one to go, acts, then checks `was visible`. To put to Dan before anything is held.
 
@@ -57,6 +57,8 @@ Tested: the "new" tense reads in two cases only, each with its own words: `has b
 One tense dimension on every claim (now, before, new), so `has become checked` reads. `has appeared` is then either the form `visible` takes in the new tense (an irregular form, stored in its entry) or a duplicate of `has become visible`.
 
 ### 5. `wait`
+
+**Tested 21:24, for the walk-through:** `wait for 2 seconds` reads and is written back `wait 2 seconds`; `wait for the "Done" Text` and `wait until the "Done" Text` both read and are kept as typed; `wait for the "Done" Text to be visible` and `… to disappear` are refused. The time limit has two words, each in one shape only: `wait up to 5 seconds for the "Done" Text` reads and `wait up to 5 seconds until … is visible` is refused; `wait until … is visible within 5 seconds` reads and `ensure … is visible within 5 seconds` is refused; `wait at most 5 seconds for …` (the held comparison word) is refused.
 
 `wait 2 seconds`, `wait for the "Done" Text`, `wait until the "Done" Text is visible`, `wait up to 5 seconds for …`. One key in the code already. The word after `wait` follows what comes next: nothing before a duration, `for` before a thing, `until` before a claim. Worth writing down as forms so nobody takes `wait for` and `wait until` for two verbs.
 
