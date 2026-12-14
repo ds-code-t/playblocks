@@ -3,7 +3,7 @@
 status: active
 purpose: Fix the grammar-core open failures; Windows+Chrome targeted tests, then Windows+Chrome full regression cycles
 started: 2026-12-14T04:38:11Z
-last seen: 2026-12-14T08:27:12Z
+last seen: 2026-12-14T08:43:30Z
 inbox mark: 2026-12-14T08:26:41Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-14T08:26:41Z
 - 2026-12-14T08:07:58Z Close check is on main (d0368716). Unit tests 872 passed in 0.42 min. Shared Notepad has unsaved tabs, so the title-bar close and 45 are not run. Next is the Chrome browser run without those files.
 - 2026-12-14T08:26:47Z Desktop clear received. The Calculator failure was during Dan's window and is not counted. Rerunning 45-windows-apps and notepad.e2e.ts.
 - 2026-12-14T08:27:12Z Regression stopped per Dan 1:26 AM MST. Not starting 45 or notepad.e2e. Next is agent live-session control and the efficiency audit.
+- 2026-12-14T08:43:30Z Snap head now says when a window is minimized and how many controls can be acted on. Regression still paused.
