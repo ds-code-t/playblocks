@@ -3,7 +3,7 @@
 status: active
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-14T03:58:15Z
+last seen: 2026-12-14T04:05:00Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -26,3 +26,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-14T03:38:20Z Grammar core pushed (7c8e034). Checks: unit steps 184/0 plus core tests; step and Workbench browser tests 157/158 (flipbook fails only when run side by side, passes alone); consumer suite not green: touched files 37 pass / 9 fail, Chrome only per Dan 20:28; open failures listed in docs/review/grammar-core-2026-12-13.md (Not finished, 3). Windows not tested.
 - 2026-12-14T03:38:23Z released core-grammar: Grammar core integrated; report C1-C51 for review; consumer failures listed as open items
 - 2026-12-14T03:58:15Z claimed grammar-cleanup
+- 2026-12-14T04:05:00Z released grammar-cleanup: Unworded forms removed and listed as tech debt; open failures in docs/review/grammar-core-open-failures.md
