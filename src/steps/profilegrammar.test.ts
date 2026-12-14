@@ -131,3 +131,34 @@ test('a meaning set in a profile applies where it is in force; a bad one is refu
     soft: true,
   });
 });
+
+test('a value type given in a profile is in force there and in the profiles inside it, over the project and PlayBlocks', async () => {
+  const { valueTypeDef, isWholeValue, useProfilesInForce } = await import('../lexicon/index.ts');
+  const save = (...a: string[]) => run('valuetypes.save', ...a);
+  assert.ok((await save('order-id', 'ORD-\\d{4}')).ok);
+  const own = await save('order-id', 'PEGA-\\d{6}', '--profile', 'Pega', '--examples', 'PEGA-123456');
+  assert.ok(own.ok, JSON.stringify(own));
+  // A shipped type may be given again in a profile (never in the project file).
+  assert.ok((await save('number', '\\d+', '--profile', 'Pega/Claims')).ok);
+  assert.equal((await save('number', '\\d+')).ok, false);
+  assert.equal(valueTypeDef('order-id', [])?.pattern, 'ORD-\\d{4}');
+  assert.equal(valueTypeDef('order-id', ['Pega'])?.pattern, 'PEGA-\\d{6}');
+  assert.equal(valueTypeDef('order-id', ['Pega', 'Pega/Claims'])?.pattern, 'PEGA-\\d{6}');
+  assert.equal(valueTypeDef('number', ['Pega'])?.from, undefined);
+  // The lookup the evaluator uses asks who is in force.
+  useProfilesInForce(() => ['Pega']);
+  assert.ok(isWholeValue('PEGA-123456', 'order-id'));
+  useProfilesInForce(() => []);
+  assert.ok(isWholeValue('ORD-1234', 'order-id'));
+  const list = (await run('valuetypes.list', '--profile', 'Pega')).items as {
+    name: string;
+    profile?: string;
+  }[];
+  assert.equal(list.find((v) => v.name === 'order-id')?.profile, 'Pega');
+  assert.ok((await run('valuetypes.remove', 'order-id', '--profile', 'Pega')).ok);
+  assert.equal(valueTypeDef('order-id', ['Pega'])?.pattern, 'ORD-\\d{4}');
+  assert.match(
+    readFileSync(join(dir, 'profiles', 'Pega', 'Claims', 'valuetypes.selectors.yaml'), 'utf8'),
+    /number/,
+  );
+});

@@ -13,7 +13,7 @@
 import { playwrightProxy } from '../config/index.ts';
 import { currentSettings } from './settings.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import type {
   Browser,
   BrowserContext,
@@ -525,20 +525,26 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     // flags, mustMatch, of, description, examples } }, or a name and its pattern alone.
     if (v.valueTypes !== undefined) {
       const { defineValueType } = await import('../lexicon/index.ts');
+      // A file in a profile folder gives that profile's own value types (profiles/default: the project's).
+      const rel = relative(root, e.file).split(sep);
+      const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
       for (const [name, d] of Object.entries(v.valueTypes as Record<string, unknown>)) {
         const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
         if (typeof def?.pattern !== 'string')
           throw new PbError('E_INPUT', `${e.file}: value type "${name}" needs a pattern (a regex)`);
-        defineValueType({
-          name,
-          pattern: def.pattern,
-          ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
-          ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
-          ...(typeof def.of === 'string' ? { of: def.of } : {}),
-          ...(typeof def.description === 'string' ? { description: def.description } : {}),
-          ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
-          from: e.file,
-        });
+        defineValueType(
+          {
+            name,
+            pattern: def.pattern,
+            ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
+            ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
+            ...(typeof def.of === 'string' ? { of: def.of } : {}),
+            ...(typeof def.description === 'string' ? { description: def.description } : {}),
+            ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
+            from: e.file,
+          },
+          profile && profile !== 'default' ? { profile } : {},
+        );
       }
     }
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;

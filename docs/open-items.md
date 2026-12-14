@@ -178,7 +178,7 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Locked, to build (not open, listed so nothing is lost)
 
-From Dan's lock of 2026-12-14 1:47 PM MST (one profile and inheritance system for every word; `docs/design.md`, last section): built the same day as A54 (profile and project `grammar.json` with words, remove and meanings, proved per chain, `profile.grammar`, the Definitions tree). **Still to build:** value types per profile (today `valuetypes.selectors.yaml` is project-wide and value types are looked up by name alone, so a profile scope needs the lookup to know the profiles in force).
+From Dan's lock of 2026-12-14 1:47 PM MST (one profile and inheritance system for every word; `docs/design.md`, last section): built the same day as A54 and A56: profile and project `grammar.json` with words, remove and meanings, proved per chain (`profile.grammar`); value types per profile (`valuetypes.* --profile`); both in the Definitions tree. Not run in a browser yet (Grok's GUI test).
 
 Built 2026-12-09 (Dan 02:58: build everything locked): G149, G150, G153 and G154 (both attended on Windows), G161 to G177, with the provisional fill-ins P1 to P10 as defaults. Calls: `docs/review/judgment-calls-2026-12-09.md` and each report: `docs/review/build-2026-12-09-grammar.md`, `-data.md`, `-pages.md`, `-round2-engine.md`, `-round2-workbench.md` (each lists what is not built at the top). G130 to G135, G141, G144, G148, G157 to G160 were already built (checked 03:05). Still attended: G152, G153, G154.
 

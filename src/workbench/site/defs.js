@@ -192,6 +192,7 @@
     }
     const p = partsOf(n.pointer);
     if (p?.section === 'words') return inspectWord(n, p, box);
+    if (p?.section === 'valuetypes') return inspectValueType(n, p, box);
     if (n.kind === 'group' && n.pointer.endsWith('/words')) return inspectWords(n, box);
     if (!p || n.kind !== 'entry' || p.section === 'valuetypes') return;
     const [eff] = await call('profile.effective', { name: p.profile, section: p.section });
@@ -318,6 +319,56 @@
       ],
       ['Set a meaning…', () => setMeaning(profile, '')],
     ]);
+  }
+
+  async function inspectValueType(n, p, box) {
+    const all = await call('valuetypes.list', { profile: p.profile });
+    const v = all.find((x) => x.name === p.key);
+    if (!v) return;
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(v, null, 2);
+    box.append(pre);
+    const save = (extra) =>
+      call('valuetypes.save', {
+        name: v.name,
+        pattern: v.pattern,
+        ...(v.flags ? { flags: v.flags } : {}),
+        ...(v.mustMatch ? { mustMatch: v.mustMatch } : {}),
+        ...(v.of ? { of: v.of } : {}),
+        ...(v.description ? { description: v.description } : {}),
+        ...(v.examples?.length ? { examples: v.examples } : {}),
+        profile: p.profile,
+        ...extra,
+      }).then(() => draw());
+    const list = [];
+    if (n.mark === 'own' || n.mark === 'overrides') {
+      list.push([
+        'Change its pattern…',
+        async () => {
+          const pattern = prompt(`The regex a ${v.name} is found by:`, v.pattern);
+          if (pattern) await save({ pattern });
+        },
+      ]);
+      list.push([
+        n.mark === 'overrides' ? 'Reset to inherited' : 'Remove here',
+        () => call('valuetypes.remove', { name: v.name, profile: p.profile }).then(() => draw()),
+      ]);
+    } else
+      list.push([
+        `Copy to ${p.profile} and edit`,
+        async () => {
+          const go = await ask(
+            'Value type',
+            `${v.name} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are.`,
+            [
+              ['copy', `Copy to ${p.profile} and edit`],
+              ['cancel', 'Cancel'],
+            ],
+          );
+          if (go === 'copy') await save({});
+        },
+      ]);
+    actions(box, list);
   }
 
   async function open(li) {

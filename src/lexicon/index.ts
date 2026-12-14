@@ -129,6 +129,8 @@ export {
   valuesIn,
   valueTypeDef,
   valueTypeNames,
+  valueTypeProfiles,
+  useProfilesInForce,
   zipExists,
   zipState,
 } from './valuetypes.ts';

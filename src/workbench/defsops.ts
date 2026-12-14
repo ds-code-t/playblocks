@@ -228,20 +228,33 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
   }
   const [group, ...leaf] = tail;
   if (group === 'valuetypes') {
-    const vts = await read<{ name: string; of?: string; from?: string; description?: string }[]>(
-      ctx,
-      'valuetypes.list',
+    // Value types follow the chain too (Dan, 2026-12-14 1:47 PM): the profile's own, then the
+    // project's, then PlayBlocks'.
+    type V = { name: string; of?: string; from?: string; description?: string; profile?: string };
+    const vts = await read<V[]>(ctx, 'valuetypes.list', { profile });
+    const shipped = new Set(
+      (await read<V[]>(ctx, 'valuetypes.list', {})).filter((v) => v.from === 'PlayBlocks').map((v) => v.name),
     );
     const under = leaf.length ? leaf.at(-1) : undefined;
+    const markV = (v: V): { mark: Mark; from: string } =>
+      v.profile === profile
+        ? { mark: shipped.has(v.name) ? 'overrides' : 'own', from: profile }
+        : v.profile
+          ? { mark: 'inherited', from: v.profile }
+          : v.from === 'PlayBlocks'
+            ? { mark: 'locked', from: 'PlayBlocks' }
+            : profile === 'default'
+              ? { mark: 'own', from: 'the project' }
+              : { mark: 'inherited', from: 'the project' };
     return vts
       .filter((v) => (under ? v.of === under : !v.of || !vts.some((x) => x.name === v.of)))
+      .filter((v) => inherited || under || ['own', 'overrides'].includes(markV(v).mark))
       .map((v) => ({
         name: v.name,
         pointer: p(v.name),
-        kind: 'entry',
-        mark: v.from === 'PlayBlocks' ? 'locked' : 'own',
-        ...(v.from ? { from: v.from } : {}),
-        detail: v.description ? preview(v.description) : 'project-wide',
+        kind: 'entry' as const,
+        ...markV(v),
+        detail: v.description ? preview(v.description) : '',
         expandable: vts.some((x) => x.of === v.name),
       }));
   }

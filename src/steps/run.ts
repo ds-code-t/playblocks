@@ -245,6 +245,7 @@ import {
   definitionOf,
   Evaluator,
   normaliseSentence,
+  useProfilesInForce,
   withData,
 } from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
@@ -4546,6 +4547,14 @@ function lexEvaluator(
  * The profiles in force for definitions (lexicon row 7): the built-in profile tree's branch, the
  * platform profiles switched on, then the project's profile and its parents (`Pega/Claims`).
  */
+// A profile's own value types apply where it is in force (Dan, 2026-12-14 1:47 PM).
+useProfilesInForce(() => {
+  try {
+    return profilesNow();
+  } catch {
+    return [];
+  }
+});
 function profilesNow(): string[] {
   const p = (currentSettings().profile ?? '').split(/[\\/]/).filter(Boolean);
   return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];

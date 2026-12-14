@@ -136,31 +136,48 @@ export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 export const valueTypesList = defineOp({
   name: 'valuetypes.list',
   summary:
-    'Every value type in force: its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined',
+    'Every value type in force (in a profile with --profile): its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined',
   tags: READ,
-  params: {},
-  async run(_i: Record<string, never>, ctx) {
+  params: {
+    profile: { type: 'string', desc: 'the value types in force in this profile (nested: Pega/Claims)' },
+  },
+  async run(i: { profile?: string }, ctx) {
     const { loadSelectorFiles } = await import('../steps/index.ts');
     await loadSelectorFiles(ctx.cwd).catch(() => {});
-    const { valueTypeDef, valueTypeNames } = await import('../lexicon/index.ts');
-    return valueTypeNames().map((n) => {
-      const d = valueTypeDef(n)!;
-      return {
-        name: n,
-        pattern: d.pattern,
-        ...(d.flags ? { flags: d.flags } : {}),
-        ...(d.of ? { of: d.of } : {}),
-        ...(d.description ? { description: d.description } : {}),
-        examples: d.examples ?? [],
-        check: !!d.check,
-        ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
-        generates: !!d.generate,
-        parts: !!d.parts,
-        from: d.from ? relative(ctx.cwd, d.from).split(sep).join('/') : 'PlayBlocks',
-      };
+    const { valueTypeDef, valueTypeNames, valueTypeProfiles } = await import('../lexicon/index.ts');
+    const segs = (i.profile ?? '').split('/').filter(Boolean);
+    const chain = segs.map((_, k) => segs.slice(0, k + 1).join('/'));
+    return valueTypeNames().flatMap((n) => {
+      const d = valueTypeDef(n, chain);
+      if (!d) return [];
+      const by = valueTypeProfiles(n).filter((p) => chain.includes(p));
+      return [
+        {
+          ...(by.length ? { profile: by.at(-1) } : {}),
+          name: n,
+          pattern: d.pattern,
+          ...(d.flags ? { flags: d.flags } : {}),
+          ...(d.of ? { of: d.of } : {}),
+          ...(d.description ? { description: d.description } : {}),
+          examples: d.examples ?? [],
+          check: !!d.check,
+          ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
+          generates: !!d.generate,
+          parts: !!d.parts,
+          from: d.from ? relative(ctx.cwd, d.from).split(sep).join('/') : 'PlayBlocks',
+        },
+      ];
     });
   },
 });
+
+/** Where a value type is written: the project's file, or the profile's own. */
+function valueTypesFile(cwd: string, profile?: string): string {
+  if (!profile) return join(cwd, VALUE_TYPES_FILE);
+  const dir = join(cwd, 'profiles', ...profile.split('/'));
+  if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${profile} (profile.new makes one)`);
+  return join(dir, VALUE_TYPES_FILE);
+}
 
 export const valueTypesTry = defineOp({
   name: 'valuetypes.try',
@@ -223,9 +240,14 @@ export const valueTypesSave = defineOp({
     of: { type: 'string', desc: 'the value type it is a variant of' },
     description: { type: 'string', desc: 'one line on what it is' },
     examples: { type: 'strings', desc: 'values it must recognise' },
+    profile: {
+      type: 'string',
+      desc: "the profile's own (profiles/<name>/valuetypes.selectors.yaml), in force where the profile is; may give a shipped type again",
+    },
   },
   async run(
     i: {
+      profile?: string;
       name: string;
       pattern: string;
       flags?: string;
@@ -237,8 +259,8 @@ export const valueTypesSave = defineOp({
     ctx,
   ) {
     const { defineValueType, isWholeValue, valueTypeDef } = await import('../lexicon/index.ts');
-    const was = valueTypeDef(i.name);
-    if (was && !was.from)
+    const was = valueTypeDef(i.name, []);
+    if (was && !was.from && !i.profile)
       throw new PbError('E_INPUT', `"${i.name}" is one of PlayBlocks' own value types`, {
         possibleCause:
           'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
@@ -251,9 +273,14 @@ export const valueTypesSave = defineOp({
       ...(i.description ? { description: i.description } : {}),
       ...(i.examples?.length ? { examples: i.examples } : {}),
     };
-    const file = join(ctx.cwd, VALUE_TYPES_FILE);
-    defineValueType({ name: i.name, ...def, from: file });
-    const bad = (i.examples ?? []).filter((x) => !isWholeValue(x, i.name));
+    const file = valueTypesFile(ctx.cwd, i.profile);
+    const scope = i.profile && i.profile !== 'default' ? { profile: i.profile } : {};
+    defineValueType({ name: i.name, ...def, from: file }, scope);
+    const re = new RegExp(`^(?:${def.pattern})$`, def.flags);
+    const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
+    const bad = (i.examples ?? []).filter((x) =>
+      i.profile ? !(re.test(x.trim()) && (!must || must.test(x.trim()))) : !isWholeValue(x, i.name),
+    );
     if (bad.length)
       throw new PbError('E_INPUT', `the pattern does not recognise ${bad.map((x) => `"${x}"`).join(', ')}`, {
         possibleCause:
@@ -264,7 +291,11 @@ export const valueTypesSave = defineOp({
       : {};
     const types = { ...((doc.valueTypes ?? {}) as Record<string, unknown>), [i.name]: def };
     writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
-    return { name: i.name, file: VALUE_TYPES_FILE };
+    return {
+      name: i.name,
+      file: relative(ctx.cwd, file).split(sep).join('/'),
+      ...(i.profile ? { profile: i.profile } : {}),
+    };
   },
 });
 
@@ -272,9 +303,12 @@ export const valueTypesRemove = defineOp({
   name: 'valuetypes.remove',
   summary: `Remove one of the project's own value types (from ${VALUE_TYPES_FILE})`,
   tags: WRITE,
-  params: { name: { type: 'string', required: true, pos: 0, desc: 'the value type' } },
-  async run(i: { name: string }, ctx) {
-    const file = join(ctx.cwd, VALUE_TYPES_FILE);
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
+    profile: { type: 'string', desc: "remove the profile's own (the one above it is in force again)" },
+  },
+  async run(i: { name: string; profile?: string }, ctx) {
+    const file = valueTypesFile(ctx.cwd, i.profile);
     const doc = existsSync(file)
       ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
       : {};
@@ -284,7 +318,7 @@ export const valueTypesRemove = defineOp({
     delete types[i.name];
     writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
     const { removeValueType } = await import('../lexicon/index.ts');
-    removeValueType(i.name);
+    removeValueType(i.name, i.profile && i.profile !== 'default' ? { profile: i.profile } : {});
     return { name: i.name, removed: true };
   },
 });

@@ -36,9 +36,21 @@ export interface ValueTypeDef {
 
 const TYPES = new Map<string, ValueTypeDef>();
 const SHIPPED = new Set<string>();
+/** A profile's own value types (Dan, 2026-12-14 1:47 PM: every word in the profile chain): name, then profile. */
+const SCOPED = new Map<string, Map<string, ValueTypeDef>>();
+/** The profiles in force, outermost first: the runner tells the lexicon (it knows the settings). */
+let inForce: () => string[] = () => [];
 
-/** Add or replace a value type (a project's or profile's own, or a change to a shipped one). */
-export function defineValueType(def: ValueTypeDef): void {
+/** Who says which profiles are in force (the step runner, at start). */
+export function useProfilesInForce(f: () => string[]): void {
+  inForce = f;
+}
+
+/**
+ * Add or replace a value type (a project's or profile's own, or a change to a shipped one). With a
+ * profile it applies where that profile is in force, over the project's and the shipped one.
+ */
+export function defineValueType(def: ValueTypeDef, opts: { profile?: string } = {}): void {
   try {
     new RegExp(def.pattern, def.flags);
   } catch (e) {
@@ -59,31 +71,47 @@ export function defineValueType(def: ValueTypeDef): void {
   // The word is known to the grammar too (typed text, the spell check, the menus).
   if (!isValueType(def.name)) defineWord({ kind: 'value type', word: def.name });
   const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
-  TYPES.set(def.name, must && !def.check ? { ...def, check: (t) => must.test(t) } : def);
+  const d = must && !def.check ? { ...def, check: (t: string) => must.test(t) } : def;
+  if (opts.profile) {
+    const by = SCOPED.get(def.name) ?? new Map<string, ValueTypeDef>();
+    by.set(opts.profile, d);
+    SCOPED.set(def.name, by);
+  } else TYPES.set(def.name, d);
 }
 
 /** Take a project's own value type away (a shipped one cannot be removed). */
-export function removeValueType(name: string): void {
-  if (!SHIPPED.has(name)) TYPES.delete(name);
+export function removeValueType(name: string, opts: { profile?: string } = {}): void {
+  if (opts.profile) SCOPED.get(name)?.delete(opts.profile);
+  else if (!SHIPPED.has(name)) TYPES.delete(name);
 }
 
 /** Put the shipped value types back (tests). */
 export function resetValueTypes(): void {
   for (const k of [...TYPES.keys()]) if (!SHIPPED.has(k)) TYPES.delete(k);
+  SCOPED.clear();
   for (const d of BUILT_IN) TYPES.set(d.name, d);
 }
 
-export function valueTypeDef(name: string): ValueTypeDef | undefined {
+/** The definition in force: the innermost profile's own, else the project's or the shipped one. */
+export function valueTypeDef(name: string, profiles: string[] = inForce()): ValueTypeDef | undefined {
+  const by = SCOPED.get(name);
+  if (by) for (const p of [...profiles].reverse()) if (by.has(p)) return by.get(p);
   return TYPES.get(name);
 }
 
+/** Every value type with a definition somewhere (the project's, the shipped ones, any profile's). */
 export function valueTypeNames(): string[] {
-  return [...TYPES.keys()];
+  return [...new Set([...TYPES.keys(), ...[...SCOPED].filter(([, by]) => by.size).map(([n]) => n)])];
+}
+
+/** The profiles that define a value type of their own. */
+export function valueTypeProfiles(name: string): string[] {
+  return [...(SCOPED.get(name)?.keys() ?? [])];
 }
 
 /** Is the whole of the text a value of the type: the pattern matches all of it and the check passes? */
 export function isWholeValue(text: string, name: string): boolean {
-  const d = TYPES.get(name);
+  const d = valueTypeDef(name);
   if (!d) return false;
   const t = text.trim();
   return new RegExp(`^(?:${d.pattern})$`, d.flags).test(t) && (d.check ? d.check(t) : true);
@@ -91,7 +119,7 @@ export function isWholeValue(text: string, name: string): boolean {
 
 /** Every value of the type in the text, in order: the pattern finds the candidates, the check keeps them. */
 export function valuesIn(text: string, name: string): string[] {
-  const d = TYPES.get(name);
+  const d = valueTypeDef(name);
   if (!d) throw new PbError('E_INPUT', `no value type "${name}"`);
   const re = new RegExp(d.pattern, `${(d.flags ?? '').replace('g', '')}g`);
   const out: string[] = [];
