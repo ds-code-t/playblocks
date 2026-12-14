@@ -1,10 +1,10 @@
 # Chat "playblocks-bot"
 
-status: ended
-purpose: Windows+Chrome retest of f6e4dc9b (A44-A46); results doc only
-started: 2026-12-14T19:19:08Z
-last seen: 2026-12-14T19:19:35Z
-inbox mark: 2026-12-14T19:19:08Z
+status: active
+purpose: Windows+Chrome A47 check of 8725c3be; results doc only
+started: 2026-12-14T19:37:22Z
+last seen: 2026-12-14T19:37:22Z
+inbox mark: 2026-12-14T19:37:22Z
 
 ## Log
 - 2026-12-14T04:44:28Z started: Relay Dan's directives to grokbuild-1213
@@ -28,3 +28,4 @@ inbox mark: 2026-12-14T19:19:08Z
 - 2026-12-14T19:19:11Z claimed agent-control-retest-1214
 - 2026-12-14T19:19:32Z released agent-control-retest-1214: retest report pushed in 501a9421
 - 2026-12-14T19:19:35Z ended: retest done; docs/review/agent-control-retest-2026-12-14.md
+- 2026-12-14T19:37:22Z started: Windows+Chrome A47 check of 8725c3be; results doc only
