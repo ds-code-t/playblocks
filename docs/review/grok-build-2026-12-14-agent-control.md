@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A34 are in the judgment file. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A35 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -365,11 +365,46 @@ None in this step. G199 to G205 record the earlier calls A1, A4, A13, A18, A31 a
 
 - `14cefa58` the layered tool map, strategies, and leak tracing
 
+## Dogfood
+
+Two rounds through the CLI and MCP, Windows and Chrome, against a page this session served. No product code changed. The loop stops here: round 2 found nothing this chat can change.
+
+Round 1 drove a live session (navigate, a missing button, `find`, click, ensure), saved the sentences with `make.into` and `spec.save`, and checked the file. The live calls succeeded. The saved-file rerun then timed out with no request at the server. That was the harness: `spawnSync` blocked the server's event loop, so Chrome's request was never answered. A plain `chromium.launch` of the same Chrome, and the same file run with the server left on the event loop, both got HTTP 200. The generated spec is `async () =>` with three `pb()` sentences. Requesting the page fixture was tried and is not required.
+
+Round 2 repeated the live isolate, saved `dogfood-round-two.spec.ts`, and reran that file while the server could accept connections. The file passed (1 passed, 0 failed) in 4942 ms. `make.into` refuses to overwrite an existing file (`E_INPUT`, and the cause is present). That is the existing behaviour, and it is not a defect.
+
+The one product defect in the loop is the empty `err.cause` on `E_NOT_FOUND` for a missing control. A35 leaves it while grokbuild-1213 holds the step path.
+
+### Tests
+
+No library test was added. The dogfood file run is the check.
+
+| Run | Result |
+| --- | --- |
+| Round 1 live CLI and MCP | session start, navigate, find, click, ensure, `make.into`, `spec.open`, `spec.save`, `check` all ok. The missing step returned `E_NOT_FOUND` as expected |
+| Round 1 file rerun under `spawnSync` | failed, 0 server hits. Harness, not the product |
+| File rerun with the server on the event loop | pass, 4676 ms wall, 1 passed, hits `GET /` and `GET /favicon.ico` |
+| Round 2 live path plus `cli test` of the saved spec | pass, 1 passed, 0 failed, 4942 ms |
+
+`npm run typecheck` and `npm run backbone` were not re-run for this record. No source file changed. The final step's proof still stands (hash `48aca361479a`).
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, dogfood". The `ops` index stayed 2173 bytes. A saving is not shown. No opt-in feature became a default.
+
+### Judgment calls
+
+A35. The empty possibleCause stays blocked.
+
+### Commits
+
+The record commit is named in the following commit, the same way the phase records are.
+
 ## Not finished
 
-The dogfood loop, then Workbench menus and rows generated from the grammar, then the fuller current design in `docs/handover.md`.
+Workbench menus and rows generated from the grammar, then the fuller current design in `docs/handover.md`, then attention rules as definitions a project can override.
 
-A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The short state is at the top of that file. The `file:` audit in that message is done as snapshot mode (A21).
+A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: Workbench menus and rows generated from the grammar, and `docs/handover.md` brought up to the current design. The dogfood loop in that message is done. The short state is at the top of the handover. The `file:` audit in that message is done as snapshot mode (A21).
 
 DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built. Phase 70 items 10, 11, 13, 14 and `eval --pure` are built. The rest of item 17 is A34.
 

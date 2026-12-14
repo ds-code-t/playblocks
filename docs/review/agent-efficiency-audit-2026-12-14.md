@@ -414,3 +414,44 @@ Measured on this machine on 2026-12-14, the same way. The final step adds no ope
 | --- | --- | --- | --- |
 | `ops` index | 2173 bytes, 733 ms | 2173 bytes, 734 ms | no saving, and no growth. The wall time is one run |
 | First page | 8161 bytes | 8253 bytes | the page grew by 92 bytes so an agent can find `tools`. It stays one short page |
+
+## Agent control build, dogfood
+
+Measured on this machine on 2026-12-14, the same way. No operation was added, so the index cannot shrink. The before column is the final step's after column. Round 2 is the clean loop (the server stayed on the event loop). Round 1's file rerun is not in the table: `spawnSync` blocked that server, the page never got a response, and that is the harness.
+
+### Before
+
+| Call | Wall ms | Bytes | Tokens (about) |
+| --- | --- | --- | --- |
+| `ops` (fresh process, final step) | 734 | 2173 | 543 |
+| `guide/README.md` | | 8253 | 2063 |
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 44, 45, 41 | | | one process each. The final step's starts were 33, 30, 30 |
+| `ops` (fresh process) | 771 | 2173 | 543 | same index. The wall time is one run |
+
+### Round 2, one Chrome session, then the saved file
+
+| Call | Wall ms | Bytes | Tokens (about) | Result |
+| --- | --- | --- | --- | --- |
+| `session start` (CLI, `--channel chrome`) | 415 | 163 | 41 | ok |
+| `step` navigate | 254 | 256 | 64 | ok |
+| `step` click the missing button (`--timeout 4000`) | 4153 | 125 | 31 | `E_NOT_FOUND`, cause empty (A35) |
+| `find` the Go button | 156 | 61 | 15 | ok |
+| `step` click Go | 214 | 260 | 65 | ok |
+| `step` ensure Clicked | 134 | 157 | 39 | ok |
+| MCP `make.into` | 2 | 82 | 21 | wrote `dogfood-round-two.spec.ts` |
+| MCP `spec.open` | 13 | 1939 | 485 | ok |
+| MCP `spec.save` (unchanged model) | 20 | 111 | 28 | changed false |
+| `test` of that file | 4942 | 304 | 76 | 1 passed, 0 failed |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2173 bytes, 734 ms | 2173 bytes, 771 ms | no saving. No new operation |
+| A live step after the session is up | | 134 to 254 ms, 157 to 260 bytes | the missing-button call is the timeout it was given, not a second cost |
+| The saved spec, rerun as a file | the blocked-server run never reached the page | 4942 ms, 1 passed | the file run works. A saving against the live session is not the question, and is not shown |
