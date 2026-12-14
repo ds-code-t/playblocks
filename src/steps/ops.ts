@@ -24,6 +24,7 @@ import {
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
 import { writeLine as writeSentence } from './write.ts';
+import { stepEngine } from './core.ts';
 import { migrateFile } from './migrate.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
@@ -165,9 +166,19 @@ export const schemaOp = defineOp({
       functions: Object.fromEntries(FUNCTION_DEFS),
       functionHelp: FUNCTION_HELP,
       queryFunctions: queryFunctionNames(),
+      // The grammar's own words by kind (the grammar core, 2026-12-13): what the menus may offer.
+      grammar: grammarWords(ctx.cwd),
     };
   },
 });
+
+/** The words of the project's grammar by kind, with their written forms. */
+function grammarWords(cwd: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const w of stepEngine(cwd).defs.words) (out[w.kind] ??= []).push(w.key);
+  for (const k of Object.keys(out)) out[k].sort();
+  return out;
+}
 
 export const writeOp = defineOp({
   name: 'phrases.write',

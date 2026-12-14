@@ -289,6 +289,9 @@ function writeStep0(given: StepAction): string {
         return a.orTime && a.timeout !== undefined
           ? untilLimited(a.until, a.timeout)
           : `until ${a.until} then wait for 1 second`;
+      // `wait for the "Done" Text or 20 seconds`: at most that long, quietly.
+      if (a.timeout !== undefined && a.orTime && a.target)
+        return `wait for ${T(a.target)} or ${duration(a.timeout)}`;
       if (a.timeout !== undefined)
         // `wait up to` (dropped 02:28): a limit is a claim joined by `or`.
         return untilLimited(`${T(a.target)} is visible`, a.timeout);
@@ -644,7 +647,7 @@ function writeGet(a: StepAction): string {
   const x = g.items[0];
   let thing: string;
   // `get "caseId" matching …`: the list was saved under its name, so it is a save now.
-  const name = 'match' in x && x.pattern !== undefined ? x.match : a.saveAs;
+  const name = 'match' in x ? x.match : a.saveAs;
   if ('match' in x) thing = x.pattern !== undefined ? `every /${x.pattern}/ Match` : `every ${x.match} Match`;
   else if ('property' in x) thing = `every '**.${x.property}' Data`;
   else thing = `every '${x.query}' Data`;
@@ -722,10 +725,13 @@ function writeGroup(a: StepAction): string {
 }
 
 /** A plan's actions as one line of the grammar. */
-export function writeLine(actions: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
+export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
   // A line read whole and left as it was is written back as typed.
-  if (raw && original && raw.phrases.length === 1 && JSON.stringify(actions) === JSON.stringify(original))
+  if (raw && original && raw.phrases.length === 1 && JSON.stringify(given) === JSON.stringify(original))
     return raw.phrases[0];
+  // An opener's time window is carried by each check after it (`within`), which writes it.
+  const actions = given.filter((x) => !(x.verb === 'group' && !x.group?.length && x.window !== undefined));
+  if (actions.length !== given.length) raw = undefined;
   const typed = raw && raw.phrases.length === actions.length ? raw : undefined;
   let out = '';
   actions.forEach((a, i) => {

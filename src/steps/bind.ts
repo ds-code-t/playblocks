@@ -439,7 +439,7 @@ function thingOf(r: N, c: BindCtx): Operand {
   if (r.name !== undefined) {
     const nv = litValue(r.name as string);
     // A pattern in front of a type is its identifier's (locked 2026-12-12): `the /^Na/ Textbox`.
-    if (nv.quote === 'regex')
+    if (nv.quote === 'regex' && str(r.type) !== 'Match')
       t.filters.push({ kind: 'part', part: 'identifier', word: 'contain', front: true, object: nv });
     else t.name = nv;
   }
@@ -1211,8 +1211,12 @@ defineBinder('open', (v) => {
 });
 for (const k of ['accept', 'dismiss'] as const)
   defineBinder(k, (v) => {
-    if (typeOf(v.a) === 'Dialog')
+    if (typeOf(v.a) === 'Dialog') {
+      // An answer to a prompt is its own step: `with "Ava"` here would only describe the Dialog.
+      if (isNode(v.a) && many((v.a as N).filters).length && positionWord(v.a) === 'next')
+        throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the next Dialog`');
       return { verb: 'dialog', dialog: k, ...(positionWord(v.a) === 'next' ? {} : { now: true }) };
+    }
     return { verb: k === 'accept' ? 'click' : 'close', ...el(v.a, v.ctx) };
   });
 
@@ -1310,6 +1314,15 @@ defineBinder('wait for', (v) => {
       .map((x) => str(x))
       .find((x) => x === 'finished' || x === 'running' || x === 'passed' || x === 'failed');
     return { verb: 'wait', value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
+  }
+  // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
+  if (isNode(a) && idOf(a) === 'anys' && a.join === 'or') {
+    const items = a.items as Reading[];
+    const last = items[items.length - 1];
+    if (items.length === 2 && isNode(last) && idOf(last) === 'lit.amount') {
+      const o = operand(items[0], v.ctx);
+      return { verb: 'wait', ...element(o), gone: false, timeout: msOf(last), orTime: true };
+    }
   }
   const o = operand(a, v.ctx);
   const target = element(o);

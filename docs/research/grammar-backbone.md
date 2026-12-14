@@ -1508,6 +1508,8 @@ Types aside (an open set: the catalog and the example types).
 | `leave this flow` | A fixed verb: ends this flow, passed (the older `end this flow`). the grammar core (2026-12-13), a call for review. |
 | `fail this flow` | A fixed verb: ends this flow, failed. the grammar core (2026-12-13), a call for review. |
 | `soft-fail this flow` | A fixed verb: ends this flow, failed softly. the grammar core (2026-12-13), a call for review. |
+| `fail` | A verb: ends a named block the step is inside, failed (the older `end "Checkout" as failed`); the reason goes after `because`. the grammar core (2026-12-13), a call for review. |
+| `soft-fail` | A verb: ends a named block, failed softly. the grammar core (2026-12-13), a call for review. |
 | `leave` | A verb: ends a named block the step is inside, passed (the older `end "Checkout"`). the grammar core (2026-12-13), a call for review. |
 | `trace` | A verb: logs at the trace level (the older `log … as trace`). the grammar core (2026-12-13), a call for review. |
 | `debug` | A verb: logs at the debug level. the grammar core (2026-12-13), a call for review. |

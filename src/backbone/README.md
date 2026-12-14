@@ -2,7 +2,7 @@
 
 The grammar backbone (asked by Dan, 2026-12-13; brief: `docs/research/grammar-ground-up-plan.md`): a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
 
-**Standalone.** Nothing in the running project reads it, and it reads nothing of the running project (`src/steps/grammar.ts` is untouched). It is built so that the core redesign can be put on top of it.
+**At the core (2026-12-13, Dan, 17:18).** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, `src/steps/write.ts` writes a plan back, and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone itself still reads nothing of the running project: the steps module puts the two together. Report: `docs/review/grammar-core-2026-12-13.md`.
 
 How it works and why it is a proof: `docs/research/grammar-backbone-math.md`. Every kind, template, word and example reading: `docs/research/grammar-backbone.md` (generated).
 

@@ -1,0 +1,84 @@
+# The grammar at the core: report (2026-12-13)
+
+By chat `grammar-review-1213`, on Dan's word at 17:18: "Integrate the project fully with the grammar engine and template approach at it's core", his answer on the five locked wordings ("Make and note any judgement calls, but ensure everything is complete with no excuses") and his word at 17:24: "Adjust for any incompatiblies by following the guiding principles of templating and decoupling. Make all judgement calls".
+
+Nothing here is held or locked: every call below is for your review, one at a time.
+
+## What is in place
+
+- **One reader.** Every step `pb()`, the Workbench, the CLI and the agents read goes through the backbone (`src/backbone/`). `parseSentence` reads with the project's grammar and binds the one reading into the plan the runner runs (`src/steps/bind.ts`). The older reader is kept as `parseLegacy`, for `grammar.migrate` only; nothing runs through it.
+- **One writer.** Every plan is written back in the grammar's wording (`src/steps/write.ts`, exported as `writeSentence`), and everything it writes reads back to the same plan. An unchanged line is written back as it was typed.
+- **The project's grammar** (`src/steps/core.ts`): the shipped definitions, the project's element types (catalog, profiles, `registerCategory`), the names of its pattern library (`data/patterns.*`, as value types of a Match) and `grammar.json` at the project root (its own kinds, templates and words). The whole set goes through the proof before it is used; a set that does not pass is refused with the reason. A name no definition has is a type of its own (the fallback `Custom *`).
+- **Binders, not grammar, carry behaviour.** Each verb's meaning is a binder keyed by the verb (`defineBinder`, which a project can replace). A verb a project adds with no binder runs as the project's own step of that name.
+- **Moving older lines:** `npx playblocks grammar migrate <files> [--write]` reads each line with the older reader, writes it in the grammar's wording, keeps it only if the grammar reads it, and says whether the new line reads to the same plan. Lines it cannot move are listed with the reason.
+- **The proof:** 134 templates, 395 words, 2,241 states, no conflict; 256 examples read, 37 refused.
+- **Moved:** the project's own browser tests, the consumer examples (`examples/consumer`), the step lists of the page fixtures (`scripts/fixtures`) and the agent guide (`guide/writing.md`). Unit tests of the older reader call `parseLegacy`.
+- **The phrase table (`PHRASES`) is in the grammar's wording,** each example as the writer writes it, and each reads back to itself (tested). The older table is `LEGACY_PHRASES`, for the older reader's own tests.
+- **Tests:** `src/steps/core.test.ts` (reading, binding, the older forms and their plans, writing, a project's grammar file, `grammar.migrate`); the targeted unit run (steps, backbone, lexicon, cli, workbench, agent, mcp, describe) passes, 504 tests.
+
+## Not finished, and why
+
+1. **The browser tests were run in part.** The step browser tests that failed after the switch were fixed one by one (the runner read some of its own steps, such as `ensure it is checked`, which the grammar binds differently; see C30). The full run of the step and Workbench browser tests and the consumer suite is in the board note of this chat with its result.
+2. **The Workbench's menus are not yet built from the templates.** `phrases.schema` now serves the grammar's words by kind (`grammar`), and what the blocks write and open goes through the grammar's writer and reader, so a block can only hold a line the grammar reads; the menus' own labels are still the ones they had (some name older verbs, such as `overwrite`, and write the grammar's wording). Building the menus from the definitions is the next step (open items).
+3. **A few older forms have no wording** (each says so when written, with the reason): a quiet condition after an action (`click … if visible`; written as an `if` before it), several gets in one step, a query written in a step (`where the query is`, dropped 2026-12-13 01:01: a type is defined by it), a linked map keyed by something other than its writer.
+
+## Judgment calls
+
+### How it fits together
+
+- **C1. The backbone is the only gate.** No step reaches the runner without a reading. Reason: your 17:18 word, and AGENTS.md rule 24 (one grammar model; a sentence that breaks the grammar cannot be built).
+- **C2. Readings bind straight into the runner's plan; no text is read twice.** Reason: decoupling; the reading is the meaning.
+- **C3. The runner's own fields where they say it all, the lexicon's query where they do not.** A simple element is a description; anything with quantifiers, counts, parts, modifiers or data goes to the evaluator. Reason: every driver (browser, desktop, remote) runs descriptions today; the lexicon runs only in the browser.
+- **C4. Verb behaviour is a binder keyed by the verb word.** A project replaces it with `defineBinder`; a verb with no binder is the project's own step. Reason: templating (the template says what can be written) apart from behaviour (the binder says what it does).
+- **C5. The older reader is kept, for migration only.** Reason: you said old files are moved once (my reading of your answer); a second reader at run time would be a second logic space.
+- **C6. Registered regex sentences (`registerSentence`) still run** when the grammar does not read a line. Reason: they are a project's own, not the older grammar; a project can move them to `grammar.json`.
+- **C7. The project's grammar file is `grammar.json` at the root.** Reason: the backbone's loader already reads that shape (`grammar.keep`).
+- **C8. An unknown capitalised name is a type of its own** (`the Order Card`). Reason: the record's fallback `Custom *` (row 9).
+- **C9. The pattern library's names are value types** (`every caseId Match in "{{email}}"`). Reason: a project's vocabulary feeds its grammar, as its element types do.
+- **C10. Type names are written in capitals, word by word** (`Icon Button`, `Toggle Box`, `Dropdown Selection`). The finder looks them up whatever their case. Reason: the backbone's one spelling; the older lowercase second word (`Icon button`) is moved.
+
+### Shared templates (your 17:24 word on templating)
+
+- **C11. Two shared option templates replace five that each served one verb**: `action.options` (save, run, open, leave, fail) and `action.options.after` (track, take a screenshot, the end steps with a reason). Each verb narrows the option slot to its own kind, so no verb takes another's options. Reason: the plan's rule that one template serves many words, and B57 (no action template belongs to one verb).
+- **C12. `action.flag` is kept** with no word using it: a project can give a verb a fixed phrase of its own through it.
+
+### New wordings for older forms (none decided by you)
+
+- **C13. Run options before the name, the profile last:** `run "Checkout" passing the current context in the background using the "admin" Profile`. A profile is a thing a filter could describe further, so it comes last.
+- **C14. `open a new Browser having "Device" set to "iPhone 13" as "Tokyo"`.** `with` after a thing reads as a filter, and `setting` is a value type.
+- **C15. `take a screenshot of the "Total" Section reaching 10 pixels around it`.** A number right after the verb would be a count of times.
+- **C16. The end step (locked 2026-12-03) in words that are not `end`:** `pass the test`, `fail the test with "why"`, `soft-fail the test`, `leave this flow`, `fail this flow`, `leave the "Checkout" Step`, `fail the "Checkout" Step because "why"`; `anyway`, `returning {{x}}` and `without cleanup` after them. `end` cannot be a verb (it would begin both `ends with` and a step). A named block's reason takes `because`, as `with` after a thing reads as a filter.
+- **C17. Log levels are verbs:** `trace`, `debug`, `log`, `warn`, and `fail the step with "x"` for the error level. `log … as warn` cannot be read: `as` names.
+- **C18. The options a Dropdown offers:** `ensure the "Color" Dropdown options equal "Red" and "Blue"` (all of them), `… options contain "Red"`, `… options do not contain "Purple"`.
+- **C19. `under the hood, …` is an opener** (and `under the hood: …`). The backbone first left it out as a setting on the step; the Workbench and the steps use it as written (CS 27).
+- **C20. Named selectors stay:** `the @ui.nameBox`, from a selectors file. A query written in a step does not (dropped 01:01); the examples that used one now define a type with it (`registerCategory('Red Button', { query: … })`).
+- **C21. A loop over a stored list is `for all of {{orders}}:`** (`for any of`, `for none of`). The older `for every {{orders}}` and `for any orders` move to it.
+- **C22. The comparison modifiers are the held adverbs:** `as written` is `literally`, `ignoring case` is `loosely` (held 13:00 and 00:40). A filter takes the adverb as `that loosely equals "x"`.
+- **C23. Counts outside an action say their word:** `ensure exactly 3 Checkboxes are checked` (held 23:45). The migration adds `exactly`.
+- **C24. `click at most 5 Buttons` stays refused** (held 23:36: counts other than a plain number are for checks). The lexicon browser test expected it to act; it now uses `every` and checks the refusal.
+- **C25. In-chain tests move to filters:** `the Row with every Checkbox checked` is `the Row has no Checkbox that is not checked`; `any` is `a … that is`.
+- **C26. `set "x" to "y"` on a saved name:** a name with a path (`users[role='admin'].status`) sets every match, as the older `set` did; a plain name is written clean (held 00:57). `overwrite` is dropped (00:53).
+- **C27. Lists join by `and` or `or` without commas; parentheses group:** `none of ("Save" and "Delete")`, `ensure A is visible, or B is visible`. One of the five locked wordings this changes (the comma between checks, 14:59 on 2026-12-03): a check after a comma says its own `ensure`.
+- **C28. `the "Save" Element` is anything called that** (the older `click "Save"`); a stored thing alone is its reference (`click {{b}}`).
+- **C29. `the Item of …`, `the Parent of …` and `Group` are types** (the plan, 4.3), bound to the runner's item, parent and group levels.
+
+### Keeping the runner's meaning
+
+- **C30. The runner's own steps read the grammar too** (`ensure it is checked`, used to test a state). A check on `it` binds to the runner's target `it`; that was the cause of most browser failures after the switch.
+- **C31. With no claim written, the last filter is the claim** (`ensure the Row containing "Done"`), as the locked grammar says.
+- **C32. `displayed` stays apart from `visible`** (a type may give it its own meaning, G137); `read-only` is the runner's `readonly`.
+- **C33. A count in an action takes the first that many found** (held 23:41); it goes to the lexicon, as the runner's quantity is exact.
+- **C34. A how-many word in a place (`in every Row`) works per member,** so it stays with the lexicon.
+- **C35. `save every /R-(\d+)/ Match in … as "ref"` is the runner's get,** which keeps a pattern's group, as the older `get "ref" matching …` did.
+- **C36. One quantified slot per step** (`drag every Card to every Region` is refused, batch 28), checked for every verb.
+- **C38. `accept the next Dialog with "Ava"` is refused** with the wording that answers a prompt (`answer "Ava" to the next Dialog`): read as written, `with "Ava"` would only describe the Dialog, and the answer would be lost without a word.
+- **C39. `wait for the "Done" Text or 20 seconds`** reads and waits at most that long, quietly, as the older reader did.
+- **C37. A test that presses and releases the mouse by hand runs before any drag:** after a drag, the browser's own mouse state leaves the release unseen. Not a grammar matter; noted for the runner.
+
+## Questions for you, one at a time
+
+1. **The five locked wordings switched** (C16, C17, C22, C27, and `has the … attribute` to a part in front): keep them, or say which to go back to?
+2. **`because` for a named block's reason** (C16): keep it, or another word?
+3. **`reaching 10 pixels around it`** (C15): keep it, or another phrase?
+4. **`having … set to …`** for a new Browser (C14): keep it?
+5. **`for all of {{orders}}:`** (C21): keep it, or another wording for a loop over stored data?

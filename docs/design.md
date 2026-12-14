@@ -1624,6 +1624,8 @@ Kept from pickleball: chat in the page or a popup, question cards, read receipts
 
 ## Implementation decisions
 
+- **The grammar at the core** (2026-12-13, chat `grammar-review-1213`, on Dan's word at 17:18 and 17:24; calls for review, none held): the backbone is the only reader of steps; readings bind into the runner's plan (`src/steps/bind.ts`), plans are written in the grammar's wording (`src/steps/write.ts`), a project's grammar adds its types, pattern names and `grammar.json` (`src/steps/core.ts`), and older lines move once with `grammar.migrate`. Each call and its reason: `docs/review/grammar-core-2026-12-13.md` (C1 to C37).
+
 Decisions made while building, recorded here so they stay reviewable.
 
 ### Phase 0: tooling

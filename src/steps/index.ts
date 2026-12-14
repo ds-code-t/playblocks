@@ -21,6 +21,7 @@ export {
   writeLegacySentence,
   parseLegacy,
   PHRASES,
+  LEGACY_PHRASES,
   phraseTable,
   type Phrase,
   type Plan,

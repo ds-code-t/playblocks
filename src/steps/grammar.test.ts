@@ -4,7 +4,7 @@ import { main } from '../cli/index.ts';
 import {
   agree,
   joinPhrases,
-  PHRASES,
+  LEGACY_PHRASES as PHRASES,
   parseLegacy,
   registerActorName,
   registerSentence,

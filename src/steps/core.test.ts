@@ -8,7 +8,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import { bindLine, defineBinder } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
-import { parseLegacy, parseSentence } from './grammar.ts';
+import { PHRASES, parseLegacy, parseSentence } from './grammar.ts';
 import { migrateLine, migrateText } from './migrate.ts';
 import { ops } from './ops.ts';
 import { writeLine } from './write.ts';
@@ -172,10 +172,32 @@ test('grammar.migrate moves the steps of a file once, and lists what cannot move
   assert.ok(text.includes("`await pb('wait 2 seconds')`"));
 });
 
+test('the Root Context is the desktop: switching to it leaves every app', () => {
+  for (const { step } of [{ step: 'switch to the Root Context' }])
+    assert.deepEqual(plan(step), [{ verb: 'switch', kind: 'app', app: { desktop: true } }]);
+});
+
 test('an element named in an app says which app: the runner looks there', () => {
   for (const { step } of [{ step: 'click the "7" Button in the "Calculator" App' }]) {
     const [a] = plan(step);
     assert.deepEqual(a.inApp, { name: 'Calculator' });
     assert.equal(writeLine([a]), step);
   }
+});
+
+test('the phrase table is in the grammar: each example reads and writes back as it is', () => {
+  for (const p of PHRASES) {
+    const plan = bindLine(p.example, stepEngine());
+    assert.equal(writeLine(plan.actions), p.example, p.example);
+  }
+});
+
+test('phrases.schema serves the grammar words by kind, for the menus', async () => {
+  const reg = new Registry().add(...ops);
+  const out = (await invoke(reg, 'phrases.schema', {}, { surface: SURFACES.agent, cwd: process.cwd() })) as {
+    items: { grammar: Record<string, string[]> }[];
+  };
+  const g = out.items[0].grammar;
+  assert.ok(g.verb.includes('click') && g.verb.includes('pass the test'));
+  assert.ok(g.state.includes('checked') && g.modifier === undefined);
 });

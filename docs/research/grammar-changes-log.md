@@ -384,3 +384,13 @@ Asked by Dan, typed, 03:42: a deep review of the core grammar, syntax, lexicon a
 - **J20** Actors (`I`, `User Alice`) are a category.
 - **J21** `error`, `warning`, `info` are parts.
 - **J22** `close` ends in `not visible`, not `hidden` (`hidden` needs the thing there since 03:01 and 14:27).
+
+## The grammar at the core (2026-12-13, chat `grammar-review-1213`; calls C1 to C37 of `docs/review/grammar-core-2026-12-13.md`, none held)
+
+- **C1** The backbone is the only reader of steps; the older reader is kept for migration only.
+- **C11** Two shared option templates (`action.options`, `action.options.after`) replace five that each served one verb; each verb narrows the option slot to its own kind.
+- **C13 to C21** New wordings for older forms: run options with the profile last; `open a new Browser having … set to …`; `take a screenshot of … reaching N pixels around it`; the end step as `pass` / `fail` / `soft-fail the test`, `leave` / `fail this flow`, `leave` / `fail the "X" Step because …`; log levels as verbs; `… options equal / contain …`; `under the hood,` as an opener; named selectors (`the @ui.nameBox`); `for all of {{orders}}:`.
+- **C22** `as written` and `ignoring case` are the held adverbs `literally` and `loosely`.
+- **C27** Lists join by `and` or `or` without commas; a check after a comma says its own `ensure` (changes the comma rule of 2026-12-03 14:59).
+- **C28, C29** `the "Save" Element`; `the Item of`, `the Parent of` and `Group` as types.
+

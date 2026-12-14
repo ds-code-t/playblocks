@@ -193,14 +193,14 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
     .locator('#phrase-add option')
     .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
   for (const p of PHRASES) assert.ok(offered.includes(p.example), p.example);
-  await page.selectOption('#phrase-add', 'wait 2 seconds');
+  await page.selectOption('#phrase-add', 'wait for 2 seconds');
   await page.click('#phrase-dialog button[value="ok"]');
   await page.waitForFunction(
     () =>
       (window as any).pbWorkspace
         .getAllBlocks(true)
         .find((x: any) => x.type === 'pb_step')
-        .getFieldValue('SENTENCE') === 'dance with the "Buy" Button, then wait 2 seconds',
+        .getFieldValue('SENTENCE') === 'dance with the "Buy" Button, then wait for 2 seconds',
   );
   // A sentence the grammar does not read stays a text (custom) step.
   const [custom] = await page.evaluate(async () =>
