@@ -9,6 +9,9 @@ import { crop, decodePng, encodePng } from '../select/index.ts';
 import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { describeProtocol, listProtocol } from './protocol.ts';
+import { stateDiff, stateDigest } from './state.ts';
+import { matchesView, viewDrop, viewList, viewSentence, viewSet } from './views.ts';
+import { descriptionOf } from '../record-tools/index.ts';
 import type { Hub } from './hub.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import {
@@ -204,8 +207,9 @@ export const snap = defineOp({
       desc: 'zoom in (G131): a ref or a region x,y,w,h; the reply is the focused mini composite, saved beside the snapshot',
     },
     margin: { type: 'number', desc: 'with focus: widen the region by this many pixels' },
+    view: { type: 'string', desc: 'a standing view (view.set): only the element that sentence names' },
   },
-  async run(i: { session?: string; max?: number; focus?: string; margin?: number }, ctx) {
+  async run(i: { session?: string; max?: number; focus?: string; margin?: number; view?: string }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     const full = await m.snap(s);
@@ -236,9 +240,15 @@ export const snap = defineOp({
       reachable: c.reachable,
       ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),
     };
-    const lines = outline(sn, { mode: ctx.mode, max: i.max })
+    let lines = outline(sn, { mode: ctx.mode, max: i.max })
       .split('\n')
       .filter((l) => l.length > 0);
+    if (i.view) {
+      const refs = new Set(
+        query(sn, descriptionOf(viewSentence(s, i.view)), { mode: ctx.mode }).map((h) => h.ref),
+      );
+      lines = lines.filter((l) => [...refs].some((ref) => l.startsWith(`${ref} `)));
+    }
     // A parked or maximized window is not in the ordinary outline (C69). One line names it.
     const mark = windowLine(sn);
     if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
@@ -954,6 +964,7 @@ export const watch = defineOp({
     fields: { type: 'strings', desc: 'keep only these keys of each row' },
     human: { type: 'boolean', desc: "only the person's own input" },
     wait: { type: 'number', desc: 'wait up to this many ms for a matching row' },
+    view: { type: 'string', desc: 'a standing view: only rows that name its element' },
   },
   async run(
     i: {
@@ -966,6 +977,7 @@ export const watch = defineOp({
       fields?: string[];
       human?: boolean;
       wait?: number;
+      view?: string;
     },
     ctx,
   ) {
@@ -981,7 +993,10 @@ export const watch = defineOp({
     };
     if (i.wait) ctx.progress?.({ progress: 1, message: 'watch' });
     const r = i.wait ? await raceSignal(w.wait(q, i.wait), ctx.signal) : w.read(q);
-    return { rows: r.rows, next: r.next };
+    const rows = i.view
+      ? r.rows.filter((row) => matchesView(viewSentence(sessionsOf(ctx).get(i.session), i.view!), row))
+      : r.rows;
+    return { rows, next: r.next };
   },
 });
 
@@ -1043,4 +1058,9 @@ export const ops: OpDef[] = [
   logs,
   watch,
   diagnoseOp,
+  viewSet,
+  viewList,
+  viewDrop,
+  stateDigest,
+  stateDiff,
 ];

@@ -3,6 +3,7 @@
 import { request } from 'node:http';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
+import { attachAttention } from '../agent/index.ts';
 import {
   asLines,
   type Envelope,
@@ -403,6 +404,9 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           } catch (e) {
             env = { ok: false, op: op ?? name, ms: 0, err: toErrorInfo(e) };
           }
+          // The host attaches breadcrumbs when the call was forwarded. A local session call does it here.
+          if (op && o.services && !(o.forward && o.registry.get(op).host === 'session'))
+            attachAttention(env, o.services, { ...readOpts, cwd: o.cwd }, args);
           // A cancelled request gets no response (the notification already stopped it).
           if (flight.done || ac.signal.aborted) return;
           const text = encoding === 'lines' ? asLines(env) : JSON.stringify(env);

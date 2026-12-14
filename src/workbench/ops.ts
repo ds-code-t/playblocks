@@ -3,7 +3,15 @@
 // the GUI. None of them is available to finished tests (no "library" tag).
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
+import {
+  locate,
+  matchesView,
+  revealNode,
+  type Session,
+  type SessionManager,
+  sessionsOf,
+  viewSentence,
+} from '../agent/index.ts';
 import { resetCatalog, yaml } from '../data/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
@@ -1734,12 +1742,29 @@ export const eventsWait = defineOp({
     id: { type: 'string', desc: 'with --until: only an event with this id' },
     types: { type: 'strings', desc: 'only these event types' },
     timeout: { type: 'number', default: 60_000, desc: 'ms; returns what arrived so far' },
+    view: { type: 'string', desc: 'a standing view: only events that name its element' },
+    session: { type: 'string' },
   },
-  async run(i: { after: number; until?: string; id?: string; types?: string[]; timeout: number }, ctx) {
+  async run(
+    i: {
+      after: number;
+      until?: string;
+      id?: string;
+      types?: string[];
+      timeout: number;
+      view?: string;
+      session?: string;
+    },
+    ctx,
+  ) {
     ctx.progress?.({ progress: 1, message: 'events.wait' });
     const r = await raceSignal(collabOf(ctx).waitEvents(i.after, i), ctx.signal);
     // Compact: no timestamps; the cursor is the last seq.
-    const events = r.events.map(({ at: _at, topic: _topic, ...e }) => e);
+    let events = r.events.map(({ at: _at, topic: _topic, ...e }) => e);
+    if (i.view) {
+      const sentence = viewSentence(sessionsOf(ctx).get(i.session), i.view);
+      events = events.filter((e) => matchesView(sentence, e as Record<string, unknown>));
+    }
     return r.timedOut ? { cursor: r.cursor, events, timedOut: true } : { cursor: r.cursor, events };
   },
 });

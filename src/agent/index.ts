@@ -26,6 +26,8 @@ export {
 } from './host.ts';
 export { Hub, type HubEvent, type WaitOptions } from './hub.ts';
 export { locate, revealNode, sessionsOf } from './ops.ts';
+export { attachAttention } from './attention.ts';
+export { matchesView, viewSentence } from './views.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
 export { runOnDriver } from './drivestep.ts';
 export const ops = [...agentOps, ...hostOps, stepOp];

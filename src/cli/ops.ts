@@ -50,6 +50,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'network',
       'vitals',
       'watch',
+      'view',
       'overlay',
       'overlap',
       'open',
@@ -168,7 +169,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'devtools',
     summary: 'Chrome DevTools on the live page: one command, a subscription, or what a method takes',
-    ops: ['cdp'],
+    ops: ['cdp', 'state'],
   },
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
   {

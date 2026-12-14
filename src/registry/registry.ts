@@ -162,6 +162,8 @@ export interface Envelope {
   items?: unknown[];
   next?: string;
   trunc?: { at: number; total: number; file?: string };
+  /** A few pointers to what happened in the session since the last call. Not an instruction. */
+  attention?: { ptr: string; reason: string }[];
   err?: ErrorInfo;
 }
 

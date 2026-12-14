@@ -51,6 +51,12 @@ export interface Session {
   debugPort?: number;
   /** Performance and Runtime domains already enabled on `cdp`. */
   countersReady?: boolean;
+  /** Standing views: a name and the step sentence that was set. */
+  views?: Map<string, string>;
+  /** Attention keys already shown, so a flag is not repeated. */
+  shownFlags?: Set<string>;
+  /** The last watch seq breadcrumbs were taken from. */
+  attentionAt?: number;
   startedAt: string;
 }
 
@@ -138,6 +144,8 @@ export class SessionManager {
       logs: [],
       network: [],
       cdpOpens: 0,
+      views: new Map(),
+      shownFlags: new Set(),
       startedAt: new Date().toISOString(),
       ...extra,
     };

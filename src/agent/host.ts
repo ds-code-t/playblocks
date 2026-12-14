@@ -25,6 +25,7 @@ import {
   writeHost,
 } from './client.ts';
 import { Hub, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
+import { attachAttention } from './attention.ts';
 import { SessionManager } from './sessions.ts';
 
 async function body(req: IncomingMessage): Promise<string> {
@@ -229,6 +230,7 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
             ...(page ? { page: true } : {}),
           },
         });
+        attachAttention(env, { ...opts.services, sessions }, { ...rest, cwd: opts.cwd }, r.input);
         if (streamProgress) res.end(`${JSON.stringify({ envelope: env })}\n`);
         else res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
         return;

@@ -33,5 +33,6 @@ export function asLines(env: Envelope): string {
   const next = env.next ?? (only && typeof only === 'object' ? only.next : undefined);
   if (next !== undefined) out.push(`next=${token(next)}`);
   if (env.trunc) out.push(`trunc ${itemLine(env.trunc)}`);
+  for (const flag of env.attention ?? []) out.push(`attention ${itemLine(flag)}`);
   return out.join('\n');
 }
