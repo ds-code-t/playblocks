@@ -78,8 +78,8 @@ export function labelOf(b: Block): string {
 const kidsOf = (b: Block): { at: string; b: Block }[] => {
   const out: { at: string; b: Block }[] = [];
   const body = (b as { body?: Block[] }).body ?? [];
-  body.forEach((c, k) => out.push({ at: String(k), b: c }));
-  if (b.kind === 'if') (b.else ?? []).forEach((c, k) => out.push({ at: `e${k}`, b: c }));
+  for (const [k, c] of body.entries()) out.push({ at: String(k), b: c });
+  if (b.kind === 'if') for (const [k, c] of (b.else ?? []).entries()) out.push({ at: `e${k}`, b: c });
   return out;
 };
 
