@@ -12,6 +12,7 @@ import { auditPage, captureScreen } from '../steps/index.ts';
 import { describeProtocol, listProtocol } from './protocol.ts';
 import { stateDiff, stateDigest } from './state.ts';
 import { matchesView, viewDrop, viewList, viewSentence, viewSet } from './views.ts';
+import { attentionRules } from './attention.ts';
 import { descriptionOf } from '../record-tools/index.ts';
 import type { Hub } from './hub.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
@@ -1224,6 +1225,7 @@ export const ops: OpDef[] = [
   diagnoseOp,
   viewSet,
   viewList,
+  attentionRules,
   viewDrop,
   stateDigest,
   stateDiff,

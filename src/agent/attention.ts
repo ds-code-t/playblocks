@@ -1,21 +1,32 @@
 // Breadcrumbs (A2). A reply may carry a few pointers to what happened since the last call.
-// The rules are data: a project turns one off, and the shipped defaults stay.
+// The rules are definitions (principle 22): shipped defaults that a project's attention.json
+// overrides, removes or adds to, checked so that a row never meets two rules of the same reach.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Envelope } from '../registry/index.ts';
+import { defineOp, type Envelope } from '../registry/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import type { WatchRow } from '../watch/index.ts';
 
-export interface FlagRule {
-  id: string;
-  /** Shipped on. A project file can turn it off. Dense rules ship off. */
-  on: boolean;
+/**
+ * What a rule tests on a watch row. Every field is an equality on the row, except `level`
+ * (this or worse) and `codePrefix` (the row's code starts with it). The watch gives issue rows
+ * the DevTools issue code (`Cookie`, `Cors`, `MixedContent`) and failed requests the network
+ * error (`ERR_CERT_AUTHORITY_INVALID`), so no rule searches free text.
+ */
+export interface FlagCondition {
   kind: string;
   sub?: string;
-  /** When set, the row's text must contain this code. The code is the rule, not a search. */
   code?: string;
-  /** When set, the row's level must be this or worse. */
+  codePrefix?: string;
   level?: 'warn' | 'error';
+}
+
+/** One attention definition: a shipped default a project can override, remove or add to. */
+export interface FlagRule {
+  id: string;
+  /** Shipped on, except the dense rules. */
+  on: boolean;
+  when: FlagCondition;
   reason: string;
 }
 
@@ -25,67 +36,204 @@ export interface AttentionFlag {
   code: string;
 }
 
-/** What raises a flag. Violation and preload ship off (dense diagnostics). */
+/** The project's own attention definitions, read from `attention.json` at the project's root. */
+export const ATTENTION_FILE = 'attention.json';
+
+export interface AttentionDefinitions {
+  /** A shipped id overrides the fields it names; a new id adds a rule (`when` and `reason`). */
+  rules?: (Partial<FlagRule> & { id: string })[];
+  /** Shipped ids the project takes out. */
+  remove?: string[];
+}
+
+/** The shipped defaults. Violation and preload ship off (dense diagnostics). */
 export const ATTENTION_RULES: FlagRule[] = [
-  { id: 'page-error', on: true, kind: 'error', reason: 'the page threw' },
-  { id: 'failed-request', on: true, kind: 'net', sub: 'failed', reason: 'a request failed' },
+  { id: 'page-error', on: true, when: { kind: 'error' }, reason: 'the page threw' },
+  { id: 'failed-request', on: true, when: { kind: 'net', sub: 'failed' }, reason: 'a request failed' },
+  {
+    id: 'cert',
+    on: true,
+    when: { kind: 'net', sub: 'failed', codePrefix: 'ERR_CERT_' },
+    reason: 'a certificate error',
+  },
   {
     id: 'http-error',
     on: true,
-    kind: 'net',
-    sub: 'response',
-    level: 'warn',
+    when: { kind: 'net', sub: 'response', level: 'warn' },
     reason: 'a request returned an error',
   },
-  { id: 'dialog', on: true, kind: 'dialog', reason: 'a dialog opened' },
-  { id: 'navigation', on: true, kind: 'nav', sub: 'committed', reason: 'the page navigated' },
-  { id: 'popup', on: true, kind: 'popup', reason: 'a new window opened' },
-  { id: 'crash', on: true, kind: 'log', sub: 'crash', reason: 'the page crashed' },
-  { id: 'cookie', on: true, kind: 'log', sub: 'issue', code: 'Cookie', reason: 'a cookie was blocked' },
-  { id: 'cors', on: true, kind: 'log', sub: 'issue', code: 'Cors', reason: 'a request was blocked (CORS)' },
+  { id: 'dialog', on: true, when: { kind: 'dialog' }, reason: 'a dialog opened' },
+  { id: 'navigation', on: true, when: { kind: 'nav', sub: 'committed' }, reason: 'the page navigated' },
+  { id: 'popup', on: true, when: { kind: 'popup' }, reason: 'a new window opened' },
+  { id: 'crash', on: true, when: { kind: 'log', sub: 'crash' }, reason: 'the page crashed' },
+  {
+    id: 'cookie',
+    on: true,
+    when: { kind: 'log', sub: 'issue', code: 'Cookie' },
+    reason: 'a cookie was blocked',
+  },
+  {
+    id: 'cors',
+    on: true,
+    when: { kind: 'log', sub: 'issue', code: 'Cors' },
+    reason: 'a request was blocked (CORS)',
+  },
   {
     id: 'mixed',
     on: true,
-    kind: 'log',
-    sub: 'issue',
-    code: 'MixedContent',
+    when: { kind: 'log', sub: 'issue', code: 'MixedContent' },
     reason: 'the page loaded mixed content',
   },
-  { id: 'cert', on: true, kind: 'log', sub: 'issue', code: 'cert', reason: 'a certificate error' },
-  { id: 'bfcache', on: true, kind: 'log', sub: 'bfcache', reason: 'the back-forward cache was not used' },
-  { id: 'violation', on: false, kind: 'log', sub: 'violation', reason: 'a long task or a violation' },
-  { id: 'preload', on: false, kind: 'log', sub: 'issue', code: 'Preload', reason: 'a preload failed' },
+  {
+    id: 'bfcache',
+    on: true,
+    when: { kind: 'log', sub: 'bfcache' },
+    reason: 'the back-forward cache was not used',
+  },
+  {
+    id: 'violation',
+    on: false,
+    when: { kind: 'log', sub: 'violation' },
+    reason: 'a long task or a violation',
+  },
+  {
+    id: 'preload',
+    on: false,
+    when: { kind: 'log', sub: 'issue', code: 'Preload' },
+    reason: 'a preload failed',
+  },
 ];
 
 const RANK: Record<string, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
-/** Apply `{ rules: [{ id, on }] }` over the shipped rules. An unknown id is ignored. */
-export function mergeRules(base: FlagRule[], patch?: { id: string; on: boolean }[]): FlagRule[] {
-  if (!patch?.length) return base.map((r) => ({ ...r }));
-  const on = new Map(patch.map((p) => [p.id, p.on]));
-  return base.map((r) => (on.has(r.id) ? { ...r, on: on.get(r.id)! } : { ...r }));
-}
-
-export function rulesFromFile(cwd: string): FlagRule[] {
-  const file = join(cwd, '.playblocks', 'attention.json');
-  if (!existsSync(file)) return mergeRules(ATTENTION_RULES);
-  try {
-    const body = JSON.parse(readFileSync(file, 'utf8')) as { rules?: { id: string; on: boolean }[] };
-    return mergeRules(ATTENTION_RULES, body.rules);
-  } catch {
-    return mergeRules(ATTENTION_RULES);
+/** `a` tests everything `b` tests, at least as strictly (a is the same set of rows or a narrower one). */
+function within(a: FlagCondition, b: FlagCondition): boolean {
+  if (a.kind !== b.kind) return false;
+  if (b.sub !== undefined && a.sub !== b.sub) return false;
+  if (b.code !== undefined && a.code !== b.code) return false;
+  if (b.codePrefix !== undefined) {
+    const own = a.code ?? a.codePrefix;
+    if (own === undefined || !own.startsWith(b.codePrefix)) return false;
   }
-}
-
-function ruleHits(rule: FlagRule, row: WatchRow): boolean {
-  if (!rule.on || row.kind !== rule.kind) return false;
-  if (rule.sub && row.sub !== rule.sub) return false;
-  if (rule.level) {
-    const have = RANK[String(row.level ?? 'info')] ?? 1;
-    if (have < RANK[rule.level]) return false;
-  }
-  if (rule.code && !String(row.text ?? '').includes(rule.code)) return false;
+  if (b.level !== undefined && (a.level === undefined || RANK[a.level] < RANK[b.level])) return false;
   return true;
+}
+
+/** No row can meet both. */
+function disjoint(a: FlagCondition, b: FlagCondition): boolean {
+  if (a.kind !== b.kind) return true;
+  if (a.sub !== undefined && b.sub !== undefined && a.sub !== b.sub) return true;
+  if (a.code !== undefined && b.code !== undefined && a.code !== b.code) return true;
+  const fixed = (x: FlagCondition, y: FlagCondition) =>
+    x.code !== undefined && y.codePrefix !== undefined && !x.code.startsWith(y.codePrefix);
+  if (fixed(a, b) || fixed(b, a)) return true;
+  if (
+    a.codePrefix !== undefined &&
+    b.codePrefix !== undefined &&
+    !a.codePrefix.startsWith(b.codePrefix) &&
+    !b.codePrefix.startsWith(a.codePrefix)
+  )
+    return true;
+  return false;
+}
+
+/**
+ * The check every rule set passes before it is used: any two rules are either disjoint or one is
+ * strictly narrower than the other. Then the rules a row meets form a chain, and the narrowest
+ * one names it, so a row never has two readings. Two rules with the same test are a conflict.
+ */
+export function checkRules(rules: FlagRule[]): string[] {
+  const problems: string[] = [];
+  for (const r of rules) {
+    if (!r.when?.kind) problems.push(`${r.id}: a rule needs when.kind`);
+    if (!r.reason) problems.push(`${r.id}: a rule needs a reason`);
+  }
+  for (let i = 0; i < rules.length; i++)
+    for (let j = i + 1; j < rules.length; j++) {
+      const a = rules[i].when;
+      const b = rules[j].when;
+      if (!a?.kind || !b?.kind || disjoint(a, b)) continue;
+      const ab = within(a, b);
+      const ba = within(b, a);
+      if (ab && ba) problems.push(`${rules[i].id} and ${rules[j].id} test the same rows`);
+      else if (!ab && !ba)
+        problems.push(
+          `${rules[i].id} and ${rules[j].id} overlap and neither is narrower: a row could meet both`,
+        );
+    }
+  return problems;
+}
+
+export interface MergedRules {
+  rules: FlagRule[];
+  problems: string[];
+}
+
+/**
+ * The shipped rules with a project's definitions on top. A set with problems is not used: the
+ * shipped rules stay, and the problems are reported (`attention.rules`).
+ */
+export function withProjectRules(base: FlagRule[], project?: AttentionDefinitions): MergedRules {
+  const problems: string[] = [];
+  const shipped = new Set(base.map((r) => r.id));
+  const removed = new Set(project?.remove ?? []);
+  for (const id of removed) if (!shipped.has(id)) problems.push(`${id}: no shipped rule to remove`);
+  const out = base.filter((r) => !removed.has(r.id)).map((r) => ({ ...r, when: { ...r.when } }));
+  const byId = new Map(out.map((r) => [r.id, r]));
+  const seen = new Set<string>();
+  for (const entry of project?.rules ?? []) {
+    if (!entry?.id) {
+      problems.push('a rule needs an id');
+      continue;
+    }
+    if (seen.has(entry.id)) problems.push(`${entry.id}: given twice`);
+    seen.add(entry.id);
+    const have = byId.get(entry.id);
+    if (have) {
+      Object.assign(have, entry, entry.when ? { when: { ...entry.when } } : {});
+      continue;
+    }
+    if (removed.has(entry.id)) {
+      problems.push(`${entry.id}: removed and given again; give the fields to change instead`);
+      continue;
+    }
+    const rule: FlagRule = { on: true, reason: '', ...entry, when: { ...(entry.when as FlagCondition) } };
+    out.push(rule);
+    byId.set(rule.id, rule);
+  }
+  problems.push(...checkRules(out));
+  if (problems.length) return { rules: base.map((r) => ({ ...r, when: { ...r.when } })), problems };
+  return { rules: out, problems };
+}
+
+export function rulesFromFile(cwd: string): MergedRules {
+  const file = join(cwd, ATTENTION_FILE);
+  if (!existsSync(file)) return withProjectRules(ATTENTION_RULES);
+  try {
+    return withProjectRules(ATTENTION_RULES, JSON.parse(readFileSync(file, 'utf8')) as AttentionDefinitions);
+  } catch (e) {
+    return { ...withProjectRules(ATTENTION_RULES), problems: [`${ATTENTION_FILE}: ${(e as Error).message}`] };
+  }
+}
+
+function meets(when: FlagCondition, row: WatchRow): boolean {
+  if (row.kind !== when.kind) return false;
+  if (when.sub !== undefined && row.sub !== when.sub) return false;
+  const code = typeof row.code === 'string' ? row.code : undefined;
+  if (when.code !== undefined && code !== when.code) return false;
+  if (when.codePrefix !== undefined && !code?.startsWith(when.codePrefix)) return false;
+  if (when.level !== undefined && (RANK[String(row.level ?? 'info')] ?? 1) < RANK[when.level]) return false;
+  return true;
+}
+
+/** The narrowest rule that is on and that the row meets (the checked set makes it unique). */
+export function ruleFor(rules: FlagRule[], row: WatchRow): FlagRule | undefined {
+  let best: FlagRule | undefined;
+  for (const r of rules) {
+    if (!r.on || !meets(r.when, row)) continue;
+    if (!best || within(r.when, best.when)) best = r;
+  }
+  return best;
 }
 
 function flagKey(rule: FlagRule, row: WatchRow): string {
@@ -107,14 +255,12 @@ export function collectFlags(
   const out: AttentionFlag[] = [];
   for (const row of rows) {
     if (row.seq <= since) continue;
-    for (const rule of rules) {
-      if (!ruleHits(rule, row)) continue;
-      const key = flagKey(rule, row);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ ptr: `watch:${row.seq}`, reason: rule.reason, code: rule.id });
-      break;
-    }
+    const rule = ruleFor(rules, row);
+    if (!rule) continue;
+    const key = flagKey(rule, row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ptr: `watch:${row.seq}`, reason: rule.reason, code: rule.id });
     if (out.length >= max) break;
   }
   return out;
@@ -136,7 +282,7 @@ export function attachAttention(
   const asked = typeof input?.session === 'string' ? input.session : undefined;
   const s: Session | undefined = asked ? m.sessions.get(asked) : m.sessions.get(m.current ?? '');
   if (!s?.watch) return;
-  const rules = rulesFromFile(opts.cwd ?? m.cwd);
+  const { rules } = rulesFromFile(opts.cwd ?? m.cwd);
   // A copy, so a budget that drops the flags leaves them unshown for the next call.
   const seen = new Set(s.shownFlags ?? []);
   const flags = collectFlags(s.watch.rows, rules, seen, s.attentionAt ?? 0);
@@ -148,3 +294,21 @@ export function attachAttention(
   if (!flags.length) return;
   env.attention = flags.map(({ ptr, reason }) => ({ ptr, reason }));
 }
+
+/** The rules in force for this folder, and any problem that kept the project's file out. */
+export const attentionRules = defineOp({
+  name: 'attention.rules',
+  summary:
+    'The attention rules in force (shipped defaults plus attention.json) and any problem with that file',
+  tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: { off: { type: 'boolean' } },
+  run(i: { off?: boolean }, ctx) {
+    const { rules, problems } = rulesFromFile(ctx.cwd ?? process.cwd());
+    const shown = i.off ? rules : rules.filter((r) => r.on);
+    return {
+      file: ATTENTION_FILE,
+      problems,
+      rules: shown.map((r) => ({ id: r.id, on: r.on, when: r.when, reason: r.reason })),
+    };
+  },
+});

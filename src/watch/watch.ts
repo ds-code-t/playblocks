@@ -28,6 +28,12 @@ export type WatchKind =
   | 'cdp'
   | 'step';
 
+/** The network error of a failed request without its `net::` prefix (`ERR_CERT_DATE_INVALID`). */
+export function codeOf(errorText: string | undefined): string | undefined {
+  const m = /\b(ERR_[A-Z0-9_]+)/.exec(errorText ?? '');
+  return m?.[1];
+}
+
 export interface WatchRow {
   seq: number;
   at: string;
@@ -629,6 +635,7 @@ export class Watch {
         method: r.method(),
         url: redactUrl(r.url(), new Set()),
         text: r.failure()?.errorText,
+        ...(codeOf(r.failure()?.errorText) ? { code: codeOf(r.failure()?.errorText) } : {}),
       });
     });
     page.on('websocket', (ws) => {
@@ -726,6 +733,7 @@ export class Watch {
             kind: 'log',
             sub: 'issue',
             level: 'warn',
+            code: e.issue.code.replace(/Issue$/, ''),
             text,
             ...(url ? { where: cap(redactText(url, new Set())) } : {}),
           }),

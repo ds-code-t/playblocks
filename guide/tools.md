@@ -38,6 +38,7 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 - `events_wait` reads the next hub events. A listen request on MCP is the same stream, pushed. Next: the operation the event names. `watch --since <seq>` is the cursor when you subscribed with `cdp_subscribe`.
 - `view_set <name> "click the \"Save\" Button"` keeps one element. Next: `snap --view <name>` or `watch --view <name>`. A view is opt-in. The full outline stays the default.
 - `batch` runs an ordered list of `{op, input}` and stops on the first error. Next: any `attention` pointers on the reply. A pointer is not an instruction.
+- `attention_rules` lists the rules that raise those pointers and any problem with the project's `attention.json` (it overrides a shipped rule's fields, adds a rule, or removes one; a set where two rules could name the same row is refused).
 
 ## DevTools
 

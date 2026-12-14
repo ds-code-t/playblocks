@@ -2,6 +2,7 @@
 export {
   BODY_CAP,
   BODY_CAP_DENSE,
+  codeOf,
   diagnose,
   frameBytes,
   type NetBody,
