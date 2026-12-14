@@ -105,6 +105,8 @@ Dan authorized these (board, 2026-12-14 04:48Z). Each follows a guiding principl
 - **C59. Keep `reaching N pixels around it`.** Principle 24: a bare number after the verb would be a count of times. Provisional answer to question 3.
 - **C60. Keep `having … set to …` for a new Browser.** Principle 24: `with` after a thing is a filter, and `setting` is a value type. Provisional answer to question 4.
 - **C61. Keep `for all of {{orders}}:`.** Principle 24: that is the loop over stored data the grammar reads. Provisional answer to question 5.
+- **C62. A compared value keeps its adverb and its margin.** `ensure "{{total}}" loosely equals "12.50" within '0.01'` is the runner's comparison (`compare: 'ignore-case'`, `margin: 0.01`), and it is written back the same way. `literally` is `exact`. The older single-quote form does not carry ignore-case (C22, C48): the Workbench's compare field is the adverb, and the margin field stays beside it. A margin with no adverb is unchanged (`equals "12.5" within '0.01'`). Letters only (`~x~`) still has no wording. Principle 24: the grammar already reads both words on one claim. Principle 22: ignore-case and the margin are the runner's own fields, not a second check. No template changed.
+- **C63. A pointer path is the points of every batch.** The sampler takes at most 20 moves a second and sends them in batches (`src/watch/watch.ts`). One gesture on a busy machine is several batches, so the timeline test counts the points of every path batch. It still requires at least 3 points, and the flipbook pointer still requires length at least 3. The 20-a-second cap stays.
 
 ## Questions for you, one at a time
 

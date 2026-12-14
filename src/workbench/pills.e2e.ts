@@ -160,7 +160,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ === '' })()`,
   );
 
-  // A value check: its compare dropdown writes the quote style; a margin is a field.
+  // A value check: its compare dropdown writes the adverb; a margin is a field beside it (C22, C62).
   const vrow = (await blocks(
     page,
     `const b = ${phrase(1)}; return [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_VOP'), b.getFieldValue('R0_CMP')];`,
@@ -170,9 +170,8 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     page,
     `const b = ${phrase(1)}; b.setFieldValue('ignore-case', 'R0_CMP'); b.setFieldValue('0.01', 'R0_MARGIN');`,
   );
-  // Either side's style applies to both sides, so the writer styles both.
-  // (A decimal margin is a value in single quotes in the grammar.)
-  await save(page, dir, `ensure \\'{{total}}\\' equals \\'12.50\\' within \\'0.01\\'`);
+  // The spec quotes the sentence in single quotes, so the margin's quotes are escaped in the file.
+  await save(page, dir, `ensure "{{total}}" loosely equals "12.50" within \\'0.01\\'`);
 
   // Saving: how it saves and the rules, on the key-name pill's row.
   await blocks(

@@ -262,7 +262,7 @@ const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
 };
 
 function writeStep0(given: StepAction): string {
-  // A value compared in an older quote style: the adverb before the comparison word.
+  // A value compared with an adverb (C22). A margin stays on the same comparison (C62).
   if (given.verb === 'assert' && given.expect === 'compare' && given.compare && given.subject !== undefined) {
     const adv = ADVERB[given.compare];
     const w = given.op ? OP_WORD[given.op] : undefined;
@@ -275,9 +275,10 @@ function writeStep0(given: StepAction): string {
       );
     const v = (x: unknown) => `"${String(x).replace(/"/g, '\\"')}"`;
     const head = given.check === 'verify' ? 'verify' : 'ensure';
+    const within = given.margin !== undefined ? ` within ${given.margin}` : '';
     return given.not
-      ? `${head} ${v(given.subject)} does not ${adv} ${w[1]} ${v(given.value)}`
-      : `${head} ${v(given.subject)} ${adv} ${w[0]} ${v(given.value)}`;
+      ? `${head} ${v(given.subject)} does not ${adv} ${w[1]} ${v(given.value)}${within}`
+      : `${head} ${v(given.subject)} ${adv} ${w[0]} ${v(given.value)}${within}`;
   }
   // An element named in an older quote style: its label compared with the adverb.
   const tm = given.target && !('it' in given.target) ? (given.target as Description) : undefined;

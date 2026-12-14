@@ -75,10 +75,12 @@ test('a brief toast, the deltas and the input track on one timeline', async (t) 
     dump(),
   );
   // The input track: the pointer's path and the press, with times, from plain Playwright and pb alike.
-  assert.ok(
-    log.some((e) => e.k === 'input' && e.d?.sub === 'path' && e.d.pts.length >= 3),
-    dump(),
-  );
+  // Moves are sampled at 20 a second and sent in batches (src/watch/watch.ts). A busy machine
+  // splits one gesture across batches, so the path is the points of every batch together.
+  const pathPts = log
+    .filter((e) => e.k === 'input' && e.d?.sub === 'path')
+    .reduce((n: number, e) => n + (e.d.pts?.length ?? 0), 0);
+  assert.ok(pathPts >= 3, dump());
   assert.ok(
     log.some((e) => e.k === 'input' && e.d?.sub === 'down' && typeof e.d.x === 'number'),
     dump(),

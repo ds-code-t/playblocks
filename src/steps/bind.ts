@@ -860,6 +860,26 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
   return d.quantity === 'no' ? { target: d, noAction: 'no' } : { target: d };
 }
 
+/**
+ * A value compared with a value, when every modifier is one the runner stores (C22, C62).
+ * `loosely` is ignore-case, `literally` is exact, `numerically` is the ordinary comparison.
+ * Anything else stays with the lexicon.
+ */
+function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exact' | 'plain' | undefined {
+  if (subject.kind !== 'value' || claim.kind !== 'couple' || claim.object.kind !== 'value') return undefined;
+  if (subject.quote === 'kind' || claim.object.quote === 'kind') return undefined;
+  const mods = [subject.modifier, claim.object.modifier].filter((m): m is string => !!m);
+  if (mods.length && (subject.quote === 'regex' || claim.object.quote === 'regex')) return undefined;
+  if (!mods.length) return 'plain';
+  const modes = mods.map((m) =>
+    m === 'ignoring case' ? 'ignore-case' : m === 'as written' ? 'exact' : m === 'normal' ? 'plain' : 'other',
+  );
+  if (modes.includes('other') || (modes.includes('ignore-case') && modes.includes('exact'))) return undefined;
+  if (modes.includes('ignore-case')) return 'ignore-case';
+  if (modes.includes('exact')) return 'exact';
+  return 'plain';
+}
+
 /** A check as the runner's assert. */
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
@@ -894,15 +914,18 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   if (idOf(r) !== 'check') throw cannot(r, c.line, 'this check cannot be read');
   const subjR = r.subject as Reading;
   const b = claimOf(r.claims as Reading, c);
-  // A comparison modifier is read by the lexicon's comparison, not the runner's own fields.
+  // A comparison modifier the runner does not store is the lexicon's.
+  // Ignoring case and as written are the runner's compare (C22), so a margin stays with them (C62).
   // The options of a Dropdown are the runner's, with a compare mode (below).
   const optionsOf =
     isNode(subjR) &&
     idOf(subjR) === 'noun.part' &&
     many(subjR.parts).length === 1 &&
     str((many(subjR.parts)[0] as N).type) === 'option';
+  const held = heldValueCompare(operand(subjR, c), b.claim);
   if (
     !optionsOf &&
+    held === undefined &&
     (JSON.stringify(b.claim).includes('"modifier"') ||
       JSON.stringify(operand(subjR, c)).includes('"modifier"'))
   )
@@ -992,17 +1015,23 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     if (!d) throw cannot(r, c.line, 'a marker or an attribute is checked on one described thing');
     return { ...base, target: d, ...b.special };
   }
-  // A margin: two values compared, so far apart at most.
+  // A margin: two values compared, so far apart at most. An adverb on that comparison stays (C62).
   if (b.margin !== undefined && b.claim.kind === 'couple') {
-    return {
-      ...base,
-      expect: 'compare',
-      subject: subject.kind === 'value' ? valueText(subject) : undefined,
-      op: opOf(b.claim),
-      value: valueText(b.claim.object),
-      margin: b.margin,
-      ...(b.claim.not ? { not: true } : {}),
-    };
+    const mode =
+      subject.kind === 'value' && b.claim.object.kind === 'value'
+        ? heldValueCompare(subject, b.claim)
+        : ('plain' as const);
+    if (mode !== undefined)
+      return {
+        ...base,
+        expect: 'compare',
+        subject: subject.kind === 'value' ? valueText(subject) : undefined,
+        op: opOf(b.claim),
+        value: valueText(b.claim.object),
+        margin: b.margin,
+        ...(mode === 'ignore-case' || mode === 'exact' ? { compare: mode } : {}),
+        ...(b.claim.not ? { not: true } : {}),
+      };
   }
   // A written text with a state only an element has (`"PlayBlocks" is not displayed`): the thing
   // called that, as the older reader read it (`the "PlayBlocks" Element`).
@@ -1044,24 +1073,27 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     }
   }
   // Two values compared (`{{r}} contains "Bo"`): the runner's own comparison.
+  // `loosely` and `literally` are that comparison's mode (C22), not a separate lexicon check.
   if (
     subject.kind === 'value' &&
-    !subject.modifier &&
     b.within === undefined &&
     b.claim.kind === 'couple' &&
     b.claim.object.kind === 'value' &&
-    !b.claim.object.modifier &&
     b.claim.object.quote !== 'kind' &&
     OPS[b.claim.word] !== undefined
-  )
-    return {
-      ...base,
-      expect: 'compare',
-      subject: valueText(subject),
-      op: opOf(b.claim),
-      value: valueText(b.claim.object),
-      ...(b.claim.not ? { not: true } : {}),
-    };
+  ) {
+    const mode = heldValueCompare(subject, b.claim);
+    if (mode !== undefined)
+      return {
+        ...base,
+        expect: 'compare',
+        subject: valueText(subject),
+        op: opOf(b.claim),
+        value: valueText(b.claim.object),
+        ...(mode === 'ignore-case' || mode === 'exact' ? { compare: mode } : {}),
+        ...(b.claim.not ? { not: true } : {}),
+      };
+  }
   // `ensure "{{subject}}" is resolved`: the runner's own check (the writer's word is `resolved`).
   if (
     subject.kind === 'value' &&
