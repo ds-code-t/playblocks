@@ -179,8 +179,9 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
   {
     group: 'devtools',
-    summary: 'Chrome DevTools on the live page: one command, a subscription, or what a method takes',
-    ops: ['cdp', 'state', 'net', 'perf', 'emulate', 'styles', 'listeners', 'ax'],
+    summary:
+      'Chrome DevTools on the live page: commands, subscriptions, network rules, logpoints and a heap summary',
+    ops: ['cdp', 'state', 'net', 'perf', 'emulate', 'styles', 'listeners', 'ax', 'logpoint', 'mem'],
   },
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
   {

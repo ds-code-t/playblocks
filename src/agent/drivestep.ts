@@ -121,7 +121,7 @@ export const stepOp = defineOp({
     receipt: {
       type: 'boolean',
       default: true,
-      desc: 'add one line: the ref acted on, its box, and whether the outline changed (--receipt false turns it off)',
+      desc: 'add one line: the ref acted on, its box, whether the outline changed, and any network rules',
     },
     counters: {
       type: 'boolean',
@@ -152,7 +152,10 @@ export const stepOp = defineOp({
       const body = { done: result.done, saved: result.saved, ...(counters ? { counters } : {}) };
       if (!result.receipt) return body;
       const r = result.receipt;
-      return [body, `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`];
+      // Loaded here so this file and the route table do not import each other at startup.
+      const routes = s.page ? (await import('./phase70.ts')).ruleNote(s.page) : '';
+      const line = `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`;
+      return [body, routes ? `${line} routes=${routes}` : line];
     } catch (e) {
       await cap?.finish().catch(() => {});
       throw e;

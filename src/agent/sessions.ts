@@ -10,6 +10,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
+import { armDenseExceptions } from './phase70.ts';
 
 export interface LogEntry {
   at: number;
@@ -63,6 +64,14 @@ export interface Session {
   lastTrace?: string;
   /** A trace is being recorded on the session's DevTools connection. */
   tracing?: boolean;
+  /** Keep larger bodies, and read locals at an uncaught exception before resuming. */
+  dense?: boolean;
+  /** Locals from the last uncaught pause. The pageerror row consumes them. */
+  exceptionLocals?: string;
+  /** Debugger.enable has been sent, and a pause always resumes. */
+  debuggerArmed?: boolean;
+  /** Pause-on-uncaught is set. The page is resumed after the locals are read. */
+  exceptionsArmed?: boolean;
   startedAt: string;
 }
 
@@ -198,6 +207,7 @@ export class SessionManager {
     await recordCanvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
+    if (o.dense) s.dense = true;
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
@@ -227,6 +237,9 @@ export class SessionManager {
     s.cdpDomains = undefined;
     s.cdpSubs = undefined;
     s.countersReady = undefined;
+    s.debuggerArmed = undefined;
+    s.exceptionsArmed = undefined;
+    s.exceptionLocals = undefined;
     s.page = page;
     s.context = context;
     s.driver = new BrowserDriver(page);
@@ -242,8 +255,11 @@ export class SessionManager {
       pushCapped(s.logs, { at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
     });
     page.on('pageerror', (e) => {
-      pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) });
+      const extra = s.exceptionLocals ? ` locals ${s.exceptionLocals}` : '';
+      s.exceptionLocals = undefined;
+      pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text: `${e.message}${extra}`.slice(0, 1000) });
     });
+    if (s.dense) void armDenseExceptions(s).catch(() => {});
     page.on('requestfinished', async (r) => {
       const res = await r.response().catch(() => null);
       pushCapped(s.network, {

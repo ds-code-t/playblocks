@@ -89,6 +89,8 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   styles: 'agent',
   listeners: 'agent',
   ax: 'agent',
+  logpoint: 'agent',
+  mem: 'agent',
   view: 'agent',
   state: 'agent',
   vitals: 'agent',

@@ -3,6 +3,7 @@ import { devtoolsOps } from './devtools.ts';
 import { stepOp } from './drivestep.ts';
 import { hostOps } from './hostops.ts';
 import { ops as agentOps } from './ops.ts';
+import { phase70Ops } from './phase70.ts';
 
 export {
   createHost,
@@ -31,4 +32,4 @@ export { attachAttention } from './attention.ts';
 export { matchesView, viewSentence } from './views.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
 export { runOnDriver } from './drivestep.ts';
-export const ops = [...agentOps, ...hostOps, ...devtoolsOps, stepOp];
+export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...phase70Ops, stepOp];

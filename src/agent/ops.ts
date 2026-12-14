@@ -156,7 +156,7 @@ export const sessionStart = defineOp({
     },
     dense: {
       type: 'boolean',
-      desc: 'keep response bodies up to 4 MB (the default cap is 256 KB)',
+      desc: 'keep response bodies up to 4 MB, and on an uncaught error read local values then resume',
     },
   },
   async run(
@@ -785,8 +785,12 @@ export const evalOp = defineOp({
   summary: 'Evaluate JavaScript in the page (control tier)',
   tags: CONTROL_WRITE,
   host: 'session',
-  params: { js: { type: 'string', required: true, pos: 0 }, ...sessionParam },
-  async run(i: { js: string; session?: string }, ctx) {
+  params: {
+    js: { type: 'string', required: true, pos: 0 },
+    pure: { type: 'boolean', desc: 'read without changing the page; a write is refused' },
+    ...sessionParam,
+  },
+  async run(i: { js: string; pure?: boolean; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
     // Scripts in the page are what a page can notice: not when agents are kept quiet.
@@ -795,6 +799,10 @@ export const evalOp = defineOp({
         possibleCause:
           'intrusiveness.agents may be quiet here (or intrusiveness.never on), so only snapshot and evidence read the page',
       });
+    if (i.pure) {
+      const { pureEval } = await import('./phase70.ts');
+      return { value: await pureEval(s, i.js) };
+    }
     // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is
     // an expression whose value is not a function, so it is not called again).
     const value = await s.page.evaluate(
