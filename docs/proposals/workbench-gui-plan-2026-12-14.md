@@ -1,6 +1,6 @@
 # Workbench GUI reorganization: plan
 
-Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI, and his decisions and notes from the agent-driven tour, about 3:10 to 3:20 PM MST (m30, m35); running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI, and his decisions and notes from the agent-driven tour, about 3:10 to 3:20 PM MST (m30, m35), and his direction on the pill editor (voice, about 3:33 PM MST); running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
 
 Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
 
@@ -48,6 +48,13 @@ Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regr
 19. **Three distinct highlight kinds** (m35): (a) selected blocks (P15); (b) the existing agent-cue blink, which works as it should; (c) new, an **execution trail**: the currently executing block is highlighted, the previous block a little dimmer, and the one before that dimmer still. All three must be visually distinct from each other (4.5.3).
 20. **Names and labels are self-explanatory**: Dan did not know what the canvas tab names and Explorer mode names refer to (P17, 4.8).
 21. **Pace of agent-driven tours and tutorials:** one step at a time, and wait for the person after each (4.8, 9.3).
+
+**Dan's direction on the pill editor (voice, about 3:33 PM MST).** Clicking any value pill on the canvas, such as "people" in the step `save "{{users}}" as "people"` in `examples/consumer/tests/9-tables-and-rows.spec.ts`, opens the generic pill editor popup (`#pill-dialog`; built in `src/workbench/site/app.js` around lines 230 to 300: a `#pill-kind` select with 12 kinds, then a value field).
+
+22. **Remove the redundant labels:** no "Kind" label on the Kind dropdown and no "Value" label on the input; the dropdown and the field stand alone, with no titles.
+23. **Remove the duplicated "value":** the popup shows "Value" as a bold header (`<h3>Value</h3>`) and again as a label over the entry field. Keep one or neither.
+24. **Shrink the popup:** compact by default, expandable to a larger view on request.
+25. **Explore making the pill editor a miniature Blockly workspace** instead of a plain form, so editing a value stays inside the Blockly model. This matches how clicking a reference to another flow or file opens it in a small editor, and the mini workspace can expand to a fuller view. **Dan's open question:** does a simple value entry really need a block canvas, or is a clean input enough? The expandable version may resolve that (Q31, 5.2).
 
 **Core requirements added by Dan (t214u), binding on everything below:**
 
@@ -403,13 +410,29 @@ Dan's GUI principle (section 1, t224u): one consistent editing model, no one-off
 | Type dialog (`#type-dialog`), Categories list, query dialog's definition role, Project view's value-type panel | separate editors for definitions | Exceptions: **retire in W7**, in the same phase as the Blockly leaf editors. |
 | Data dialog (`#data-dialog`) | data as blocks in a dialog | Replaced by the data tree editor (the one non-Blockly editor, t213u): **retire in W4**. |
 | Builder (`#builder`, "New step…") | dialog with its own small workspace | A separate editor for a definition: an exception; **retire in W7** when own steps open as Blockly leaves. |
-| Table dialog (`#table-dialog`), pill editor (`#pill-dialog`), phrase dialog (`#phrase-dialog`), "Make into" (`#make-dialog`) | editors inside a block | Field editors of a block; Q9 already asks whether they must be Blockly. Not decided here. |
+| Pill editor (`#pill-dialog`) | generic value popup: a Kind dropdown with 12 kinds, then a value field | Field editor of a block. **Dan's direction (voice, about 3:33 PM MST):** remove the redundant labels and the duplicated "value", and make it compact by default and expandable on request; explore a miniature Blockly workspace instead of the form (5.2). Whether it stays a popup, becomes a mini workspace, or is edited in place is not decided (Q31); the tension with t223u and t224u is noted there. |
+| Table dialog (`#table-dialog`), phrase dialog (`#phrase-dialog`), "Make into" (`#make-dialog`) | editors inside a block | Field editors of a block; Q9 already asks whether they must be Blockly. Not decided here. |
 | Query builder (`#query-dialog`) | blocks in a dialog | Blocks in a dialog: whether it becomes a view in the main editor is not decided (Q26). |
 | Split dialog (`#split-dialog`), run target (`#run-target`), shortcuts list, picker (`#picker`, the add-step box) | choosing a file, a target, a shortcut list, adding a step | Choosers and lists, not editors of content; the plan does not change them. |
 | Audit, diagnosis, flip-book, picture options dialogs | views of results | Views, not editors; the plan does not change them. |
 | **First-edit prompt** and **"Edit the original" warning** (section 5) | modal choice, then a firm warning | **Genuine confirmations that Dan himself asked for** (t210u, t211u): they stop an edit and ask what to do. Whether a confirmation of this kind counts as a one-off popup under t224u is **not decided**; flagged as Q27. |
 | Unsaved-change guard, conflict banner, "Rename everywhere" list (8.4, 4.3) | confirmations before losing or changing things | Confirmations, not editing surfaces; the same question applies (Q27). |
 | Parity gate (9.4) and A52 ("dialogs stay until parity") | old dialog and its test stay until the new test passes | Keeping the old path reachable after its replacement works contradicts "clean up after changes". Under t224u the replacement and the removal happen in the same phase; the tests move with the feature. See 9.4 and section 11. |
+
+### 5.2 The pill editor (Dan's direction, voice, about 3:33 PM MST)
+
+**Today.** Clicking a value pill on the canvas opens `#pill-dialog`: a heading "Value", a `#pill-kind` select with 12 kinds labelled "Kind", and, for the text kinds, an input labelled "Value", then Cancel and OK. It is a plain form in a popup.
+
+**Dan's direction.**
+
+1. **No redundant labels.** No "Kind" label on the Kind dropdown and no "Value" label on the input. The dropdown and the field stand alone, with no titles. (For accessibility the controls still need a name for screen readers; how that is given without a visible label is a build detail.)
+2. **No duplicated "value".** "Value" appears as the bold header and again as the label over the entry field. Keep one or neither.
+3. **Compact by default, expandable on request.** The popup is small by default and can be expanded to a larger view.
+4. **Explore a miniature Blockly workspace** instead of the plain form, so editing a value stays inside the Blockly model. Clicking a reference to another flow or file already opens it in a small editor; the mini workspace can expand to a fuller view. **Open question from Dan:** does a simple value entry really need a block canvas, or is a clean input enough? The expandable version may resolve it (Q31).
+
+**Ops (thin overlay).** The pill's value is saved through the spec save path (`spec.save`, as today). An agent reading and setting a pill, opening and closing the editor, and expanding it need ops if none exist; the build checks `ops` first and names any gap (principle 9).
+
+**Phase.** W2 (canvas and block menu), because the pill editor opens from the canvas.
 
 ## 6. The master block frames the editor (Dan, t213u; locked design)
 
@@ -671,6 +694,8 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 
 **W2. Canvas and block menu**
 - Features: tabs with dirty dots and guards, the canvas toolbar (view switch, log selectors), the categorized block menu with search and recents (derived from the grammar model and block registry), context toolbar. **Dan's decision m30:** the canvas shows only test steps; retire the folded file-header row in W2 (cleanup rule, t224u), with imports, boilerplate and file headers handled invisibly and saved back unchanged, and the code reachable through the Code view or Files. Also plain-language names and labels for the canvas tabs (P17), and the `wb.blocks` search fix (G8).
+- **Pill editor (Dan's direction, voice, about 3:33 PM MST; 5.2):** no "Kind" or "Value" labels on the dropdown and the input; "Value" kept once or not at all; compact by default, expandable on request; explore a miniature Blockly workspace instead of the form, subject to Dan's open question Q31.
+- Tests for the pill editor: e2e that opens the pill "people" in `9-tables-and-rows.spec.ts`, checks that no visible "Kind" or "Value" label sits on the dropdown or the input and that "Value" is not shown twice, and checks the compact and expanded sizes; the pill's saved text is unchanged when nothing is edited.
 - Ops: `wb.blocks` (read), fixed to match words in the step text (G8); an op that adds a block from the window (G6, ✚). Tests: e2e (menu, search, add block, view switch, `wb.view` still drives it); e2e that no header row or import block is on the canvas and that an untouched file saves byte for byte (`spec.test.ts` assertions carried over, never weakened); Code view still shows the imports.
 - HCR: 49, 50, 51, 55.
 
@@ -815,6 +840,14 @@ Every proposal was read against AGENTS.md principles 1 to 24 and the locked batc
 | Data dialog versus the data tree editor | The data tree is the one non-Blockly editor (t213u); retiring the dialog is consistent. |
 | Field editors inside blocks (pill, table, phrase) | Q9 is still open. |
 
+**Dan's pill editor direction (voice, about 3:33 PM MST), checked against the principles and locks.**
+
+| Item | Result |
+| --- | --- |
+| Remove labels and the duplicated "value"; compact, expandable | No conflict found. Visible labels removed; screen-reader names stay (8.6). |
+| The pill editor is a popup | **Tension flagged:** t224u says no one-off popups as exceptions to the editing model, and t223u says the master block is edited in the main workspace, with no popup or mini-editor. The pill editor is a popup today. Not resolved. |
+| Miniature Blockly workspace for the pill (item 4) | Keeps value editing inside Blockly (principle 14), but a mini workspace is a separate editor, which t223u ruled out for the master block ("not a ... separate mini-editor"). Whether that applies to a pill's field editor is part of Dan's open question (Q31). Q9 also asks whether field editors inside blocks must be Blockly. |
+
 **Dan's direction t220u, checked against the principles and locks.**
 
 | Item (t220u) | Result |
@@ -868,6 +901,7 @@ Each is a question; nothing is decided here. The plan's recommendation is in bra
 28. **Hidden boilerplate (m30).** Does "only Playwright Test steps" leave raw-code steps inside a test as blocks (they are steps), and is any boilerplate that changes behaviour ever hidden? Principle 14 says unrepresentable text opens as a read-only code block.
 29. **Execution trail (m35).** How long does the trail stay after a run ends or stops?
 30. **Names (P17).** Which names should the canvas tabs and Explorer modes use? (Not proposed here.)
+31. **The pill editor (Dan's direction, voice, about 3:33 PM MST).** Does a simple value entry really need a block canvas, or is a clean input enough? The expandable version (compact by default, larger on request) may resolve it. Also: does t223u's "no mini-editor" for the master block, and t224u's "no one-off popups", apply to the pill editor, so that it is edited in place on the canvas rather than in a popup or a mini workspace? Related to Q9.
 
 ## 13. Decision log
 
@@ -890,6 +924,7 @@ Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does wi
 | m30 (about 3:10 to 3:20 PM) | Dan's decision: "Only Playwright Test steps need to be represented in blockly. Not code like imports or any other boiler plate and file headers." The canvas shows only test steps; imports, boilerplate and file headers are handled invisibly and saved back unchanged; code stays reachable through Code view or Files. Supersedes the folded file-header row (W0) and P13 | 1 (18), 2.1 (P13), 3, 4.5, 8.1, 8.2, 10 (W0, W2), 11, 12 (Q22, Q28) |
 | m35 (about 3:10 to 3:20 PM) | Dan's note: three distinct highlight kinds: selected blocks (P15), the existing agent-cue blink (works as it should), and a new execution trail (current block, previous dimmer, the one before dimmer still) | 1 (19), 4.5.3, 8.2, 10 (W11), 11, 12 (Q29) |
 | tour notes (about 3:10 to 3:20 PM) | Dan does not know what the canvas tab names and Explorer mode names refer to (P17); agent-control gaps G1 to G9 found while the agent drove the GUI; pace: one step at a time, wait for the person after each | 1 (20, 21), 2.1 (P17), 4.8, 8.2, 9.3, 9.8, 10 (W14), 12 (Q30) |
+| voice (about 3:33 PM) | Dan's direction on the pill editor: no "Kind" label on the dropdown and no "Value" label on the input; "value" shown twice (bold header and label) kept once or not at all; compact by default, expandable on request; explore a miniature Blockly workspace instead of the form; open question: does a simple value entry need a block canvas, or is a clean input enough? | 1 (22 to 25), 5.1, 5.2, 10 (W2), 11, 12 (Q31) |
 | (proposals, accepted or not objected to by Dan) | Folded import header; Tests naming; block menu categories (adjusted to the real blocks); four menus plus Run button; four panels; three Explorer modes; scope checkboxes with `tag:` and `key:`; built-ins locked with the copy-first dialog | 4, 5 |
 | (proposals made in this plan, not yet seen by Dan) | A fourth Explorer mode (Definitions); command palette and shortcut map; control chip in the top bar; light theme; the tab and follow-the-agent behaviour; the new ops and HCR cases | marked "proposal" where they appear; questions 4, 8, 14, 15 |
 
