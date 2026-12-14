@@ -1,6 +1,6 @@
-STATUS: PAUSED — the build chat `grokbuild-1214c` exited at 7:56 AM MST on 2026-12-14 (max turns reached) while rewriting `docs/handover.md`, and Dan asked for a pause at 8:52 AM MST. Phases 65 to 70, the final step, two dogfood rounds and the Workbench rows are built on main (playblocks-bot checked each phase's pushed code against its plan); the items under "Not done" at the end are not. The documents were brought up to date by `playblocks-bot` (9:20 AM MST).
+STATUS: BLOCKED — the Windows runs are not done: the desktop reruns (G207), the real Phase 69 runs and dogfood round 3 (G212), and the first run of the new Chrome e2e cases. The resumed build (`claude-1214`, Linux, no Windows desktop) built every other open item, and Dan said Grok runs the Windows tests. `letters only` in the menus needs Dan (G213).
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A36 are in the judgment file. Full regression was not run (A14).
+Build chats `grokbuild-1214c` (Phases 65 to 70, the final step, dogfood rounds 1 and 2, the Workbench rows; until 7:56 AM MST) and `claude-1214` (the open items, 9:40 to 10:30 AM MST, last section). Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A43 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -428,22 +428,43 @@ A36. Rows and menus use the writer's words. The phrase list stays the phrase tab
 
 - `f3fcbc31` the writer lines on a group row, the compare adverbs, and `set … to`
 
+## Resumed build (`claude-1214`, 2026-12-14 9:40 to 10:30 AM MST)
+
+What was checked first. This chat checked main against the "Not done" list and the code each item touches. It did not re-audit the code of each earlier phase item by item; playblocks-bot had checked each phase's pushed code against its plan at the pause. Differences found against the plan and the earlier reports:
+
+- The `npm run check` failures were 7 lint errors and 1 boundary error in files from `grokbuild-1213` (and `src/snapshot/outline.ts` from Phase 68), as the pause update said.
+- The shipped `cert` attention rule could never fire. It looked for the letters `cert` in DevTools issue rows, but a certificate failure is a failed request (`net::ERR_CERT_…`), and `failed-request` came first.
+- The empty `err.cause` of A35 came from `queryOne` in `src/snapshot/query.ts`, not from `src/steps/ondriver.ts`.
+- A page dialog froze an agent session with no message. The watch listens for dialogs, so Playwright no longer dismisses them, and nothing reported the open one.
+- `.playblocks/attention.json` was a definition file in a git-ignored folder.
+- Playwright always launches Chrome with `--disable-back-forward-cache`, so the `bfcache` flag may never fire in a PlayBlocks session (the new e2e will tell).
+
+Done, in order (each item claimed and released on the board; calls in the judgment file):
+
+| Item | Commit | Call | Tests run here |
+| --- | --- | --- | --- |
+| `npm run check` lint and boundary errors | `ea84bf4` | (no call: no rule loosened) | typecheck, lint, boundaries, `migrate`/`ondriver` units |
+| Attention rules as definitions, `attention.rules`, cert fixed | `d2fcc20` | A37 | `attention.test.ts` (8), `agentguide.test.ts`, watch units |
+| A35 cause; a page dialog as a blocking state, `dialog` | `cc9bcc5` | A38 | `snapshot.test.ts` (22), `dialog.test.ts`, `receipt.test.ts`, `ondriver.test.ts` |
+| Composite snapshot as one timeline entry | `3b3255c` | A39 | `window.test.ts` (one hit carries `snap:` and `img:`) |
+| Saved-record items: counters, scores, state digest, `ax.json`, `state.clear` | `3455fd7` | A40 | `dashboard.test.ts` (schema 7, rebuild), `watch/state.test.ts`, `records.test.ts`, agent `state`/`counters` units |
+| Dense DevTools items, `net.resend`, `audit.forms`, `emulate --sensor` | `6dc8d38` | A41 | `dense.test.ts` |
+| Desktop safety: a pre-existing window is never closed; Notepad tests own their window or skip | `7c5d9cb` | A42 | `windows.test.ts` (41) |
+| Workbench compare and path menus from the binder's adverbs | `daa9001` | A43 | `held1211.test.ts`, `core.test.ts`, `held-2026-12-11.test.ts`, `apps.test.ts` |
+
+`npm run backbone` after the grammar-adjacent changes: 136 templates, 395 words, 2260 states, no conflict, hash `48aca361479a` kept (no template was added). Typecheck, lint (`biome check src scripts`) and the boundary and licence checks pass. Only the unit tests for the files changed were run (Dan, 9:52 AM MST: targeted tests, no duplicates); the full unit suite was not.
+
+Written, not run (Windows and Chrome, for Grok): `src/agent/attention.e2e.ts` (cert, bfcache, crash, a reason from `attention.json`, a blocking confirm), the new cases in `src/agent/phase67.e2e.ts` (`state.clear`), `src/agent/phase70.e2e.ts` (`net.resend`, `audit.forms`, `emulate --sensor`) and `src/records/records.e2e.ts` (state at start and end). This session runs on Linux, and Dan's rule is Windows and Chrome only, so no browser ran here.
+
+Measurements: the `ops` index is 2,173 bytes before and after (`b927e0f` against `daa9001`); the operations went from 329 to 334 (`attention.rules`, `dialog`, `state.clear`, `net.resend`, `audit.forms`). No live call was timed, because no browser ran here.
+
 ## Not done
 
-Status on 2026-12-14, 9:20 AM MST. Everything below is open. The sources are the audit of 85 agreed items (`/workspace/playblocks-build/review/audit-2026-12-14.md` on the bot's computer: 57 done, about 14 partly done) and the board messages from playblocks-bot to `grokbuild-1214c`: `20261214T102831Z` (Dan, 3:25 AM MST), `20261214T110929Z` (3:57 AM), `20261214T124034Z` (review note on attention rules), `20261214T154630Z` and `20261214T154700Z` (8:45 to 8:47 AM), `20261214T154739Z` (quick, targeted tests, Windows and Chrome only) and `20261214T155306Z` (pause). The build never read the last four: it had already exited. Each item has a gap row in `docs/review/gaps.md` and is the list in `docs/handover.md`, "What's next".
-
-1. **Attention rules as definitions** (`124034Z`; roadmap Phase 67 item 1; G208). `ATTENTION_RULES` in `src/agent/attention.ts` is a TypeScript table; `.playblocks/attention.json` only switches a shipped rule on or off. Needed: shipped defaults a project can override or extend, conditions as data, tests for an overridden and an added rule, and an e2e for the crash, mixed-content, certificate and back-forward cache flags.
-2. **Saved-record items** (`154630Z`, `154700Z` item 2; A23, A31; G204): per-step counter columns and insight-score columns in saved records, the full accessibility tree in failure records, dense-mode per-step counter capture, an automatic state digest at test start and end (principle 15) and `state.clear`. The claim on `src/steps/run.ts` and `src/steps/bind.ts` was released at 8:46 AM MST, so these are no longer blocked.
-3. **A35** (G209): `E_NOT_FOUND` on a missing control still has an empty `err.cause` (`src/steps/ondriver.ts`). The reason given for leaving it (the `grokbuild-1213` claim) was wrong: that claim named `src/steps/bind.ts` and `src/steps/run.ts` only.
-4. **A pop-up dialog as a blocking state** in snapshots and step results; today only the `dialog` attention flag exists (`154700Z` item 3; G210).
-5. **Composite snapshots on the timeline:** the picture side (`img:<hash>`) is on `log.find` and `runs.window`; snapshot outline entries beside it, and a test showing one hit with both, are not (`154700Z` item 4; roadmap Phase 68 item 4; G210).
-6. **Dense-mode DevTools items nowhere built and not declined** (`154700Z` item 5; G211): async stack depth, media errors, the Reporting API, `Audits.checkFormsIssues`, `Network.configureDurableMessages`, `net.resend`, `emulate --sensor`. The structured console argument previews (`row.args`, 3 arguments of 80 characters) are built but not in the guide or the changelog.
-7. **Desktop safety and reruns** (`154700Z` item 6; G206, G207): audit proposals 6 (do not mark an already-open window as launched) and 7 (desktop tests open and close their own Notepad window) are accepted as judgment calls by playblocks-bot and not built. After that, `45-windows-apps`, `notepad.e2e`, `graft.e2e` and `44-desktop-apps` run once each on Windows to confirm the Notepad close fix; a test that cannot avoid existing windows is not run.
-8. **Real Windows runs of Phase 69** (`154700Z` item 7; G212): the two-run stale-baseline test from the roadmap and the consumer test run twice, once changed. Only the unit fixtures and the existing Calculator records were used.
-9. **`npm run check` is not green** (`154700Z` item 9; G212): 7 lint errors (`src/driver-windows/notepad.e2e.ts`, `src/snapshot/outline.ts`, `src/steps/migrate.ts`, `src/steps/ondriver.ts`, `src/steps/ondriver.test.ts`) and 1 boundary error (`notepad.e2e.ts` imports `steps/lock.ts`). They were on main when the build began (this report called them pre-existing). Four of the five files were last changed by `grokbuild-1213` commits; `src/snapshot/outline.ts` was edited in Phase 68 (`04cd1d2b`) without clearing it.
-10. **Dogfood round 3** (`154700Z` item 8; `102831Z` item 1; G212): the Windows desktop through the CLI and MCP and the Workbench UI, not only Chrome; a test built from live sentences and saved; fresh metrics; fix and repeat until a round finds nothing. Rounds 1 and 2 were Chrome only and stopped at A35.
-11. **Workbench menus** (`154700Z` item 10; A36; G213): the adverbs the menus lack (`precisely`, `numerically`, the path adverbs, `letters only` need a writer wording first). The Phrases menu stays the phrase table.
-12. **Housekeeping:** this report's STATUS line, `docs/plan.md`, `docs/review/gaps.md`, the judgment file, `guide/tools.md` and `docs/handover.md` must be refreshed again when items 1 to 11 land.
+1. **Desktop reruns** (G207): `45-windows-apps`, `notepad.e2e`, `graft.e2e` and `44-desktop-apps`, once each on Windows. The Notepad tests now skip with a reason when a Notepad window is already open; close it first to run them.
+2. **Real Windows runs of Phase 69** (G212): the two-run stale-baseline test and the consumer test run twice, once changed.
+3. **Dogfood round 3** (G212): the Windows desktop and the Workbench UI through the CLI and MCP, a test built from live sentences and saved with `spec.save`, a failure isolated on the live session, fresh metrics, repeated until a round finds nothing.
+4. **The first run of the new e2e cases** listed above.
+5. **`letters only` in the menus** (G213, needs Dan): it has no adverb in the grammar.
 
 Also not done, by decision (call numbers in the judgment file): the MCP SDK (A1), `chrome-devtools-mcp` (A18), a CLI daemon (A15), BiDi (A16), pausing breakpoints (A20), DuckDB and Parquet (A13), WebMCP, a `webauthn` family, JS coverage, an animations flag and Recorder import (A34), the Lighthouse `agentic-browsing` category (refused on the pinned 12.8.2). Not run: the full regression (A14) and its per-part timings.
 

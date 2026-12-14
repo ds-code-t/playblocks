@@ -482,3 +482,7 @@ Measured on this machine on 2026-12-14, the same way, before and after the Workb
 | --- | --- | --- | --- |
 | `ops` index | 2173 bytes, 774 ms | 2173 bytes, 745 ms | no saving, and no growth. The wall time is one run |
 | First page | 8253 bytes | 8253 bytes | unchanged |
+
+## Agent control build, open items (`claude-1214`)
+
+Method as above, where it could run. The `ops` index is 2,173 bytes at `b927e0f` and at `daa9001` (unchanged); the operations grew from 329 to 334 (`attention.rules`, `dialog`, `state.clear`, `net.resend`, `audit.forms`), which the grouped index does not list one by one. No live call was timed: this session runs on Linux and Dan's rule is Windows and Chrome only. What changes the reply on a live call, to time on Windows: an `E_NOT_FOUND` now carries a cause (one line naming what the page has of that type), and an open page dialog turns a call that would wait until its timeout into an immediate `E_STATE` reply.

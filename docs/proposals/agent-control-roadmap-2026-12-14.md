@@ -2,7 +2,7 @@
 
 Phases 65 to 70 and a final step. Written by the PlayBlocks bot on 2026-12-14 for an unattended build, from Dan's word "Make your own judgment calls and implement everything fully with no excuses" and his priority of 1:26 AM MST: direct, dynamic agent control through the Workbench, MCP and CLI is the top and only build priority.
 
-**Status (2026-12-14, 9:20 AM MST): paused.** Built on main: Phases 65 to 70, the final step, two dogfood rounds and the Workbench rows (calls A1 to A36; commits and measurements in `docs/review/grok-build-2026-12-14-agent-control.md`). Not done: attention rules as overridable definitions, the saved-record counter, score and accessibility-tree items, A35, dialogs as a blocking state, snapshot entries on the timeline, the remaining dense DevTools items, the desktop safety changes and reruns, the real Windows runs of Phase 69, dogfood round 3, `npm run check` green and the missing menu adverbs. The list, with sources, is in `docs/handover.md` ("What's next") and `docs/review/gaps.md` (G204, G206 to G213).
+**Status (2026-12-14, 10:30 AM MST): built except the Windows runs.** Phases 65 to 70, the final step, dogfood rounds 1 and 2 and the Workbench rows (`grokbuild-1214c`), then every open item (`claude-1214`: calls A37 to A43). Not done: the desktop reruns, the real Windows runs of Phase 69, dogfood round 3 and the first run of the new e2e cases (Windows and Chrome, for Grok), and `letters only` in the menus (needs Dan). Details: `docs/review/grok-build-2026-12-14-agent-control.md` (STATUS line first) and `docs/review/gaps.md` (G207, G212, G213).
 
 Read with:
 
