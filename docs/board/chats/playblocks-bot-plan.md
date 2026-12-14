@@ -1,9 +1,9 @@
 # Chat "playblocks-bot-plan"
 
-status: active
+status: ended
 purpose: composite snapshot standing rule and block info direction
 started: 2026-12-14T22:50:13Z
-last seen: 2026-12-14T22:51:33Z
+last seen: 2026-12-14T22:51:36Z
 inbox mark: 2026-12-14T22:50:13Z
 
 ## Log
@@ -34,3 +34,4 @@ inbox mark: 2026-12-14T22:50:13Z
 - 2026-12-14T22:50:13Z started: composite snapshot standing rule and block info direction
 - 2026-12-14T22:50:16Z claimed workbench-gui-plan
 - 2026-12-14T22:51:33Z released workbench-gui-plan: Composite snapshot direction added
+- 2026-12-14T22:51:36Z ended: GUI plan updated with composite snapshot direction
