@@ -14,13 +14,13 @@ test('dates: arithmetic, formats in a zone, durations, business days', async () 
 
 test('forget saved values', async () => {
   await pb('save "abc" as "token", then save "7" as "orderId"');
-  await pb('forget "token", "orderId"');
+  await pb('forget "token" and "orderId"');
   expect(resolve('{{$default(token, "gone")}}')).toBe('gone');
 });
 
 test('end the test here: the later steps are skipped and the test passes', async () => {
   await pb('save "1" as "before"');
-  await pb('end the test here because "nothing more to check"');
+  await pb('pass the test with "nothing more to check"');
   await pb('fail the test with "this never runs"');
   expect(resolve('{{before}}')).toBe('1');
 });
@@ -32,7 +32,7 @@ test('fail the test with a message', async () => {
 test('attach a new file made on the spot', async ({ page }) => {
   await page.setContent('<label>Upload <input type="file" id="f"></label>');
   await pb('save "line one" as "notes"');
-  await pb('attach a new file "notes.txt" with "{{notes}}" to the "Upload" Input, then save it as "made"');
+  await pb('attach a new "notes.txt" File containing "{{notes}}" to the "Upload" Input, then save it as "made"');
   expect(readFileSync(resolve('{{made.file}}') as string, 'utf8')).toBe('line one');
   expect(await page.evaluate(() => (document.querySelector('#f') as HTMLInputElement).files?.[0]?.name)).toBe('notes.txt');
 });

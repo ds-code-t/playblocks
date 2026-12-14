@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { attempt, ensure, flow, log, pb, resolve, test, verify } from 'playblocks';
 
 const pick = flow('Pick a plan', async ({ plan }) => {
-  await pb('if "{{plan}}" is "free", end this flow returning "nothing to pay"');
+  await pb('if "{{plan}}" is "free" then leave this flow returning "nothing to pay"');
   await pb('save "card" as "method"');
   return 'pay by card';
 });
@@ -14,16 +14,16 @@ test('end this flow returns a value; end a named block by name', async () => {
   await log(
     'Check accounts',
     async () => {
-      await pb('save "1" as "seen" to the test');
-      await pb('end "Check accounts" returning "done early"');
-      await pb('save "2" as "seen" to the test');
+      await pb('save "1" to the test as "seen"');
+      await pb('leave the "Check accounts" Step returning "done early"');
+      await pb('save "2" to the test as "seen"');
     },
     { type: 'container', name: 'Check accounts' },
   );
   expect(resolve('{{seen}}')).toBe('1');
-  await expect(pb('end "Nowhere"')).rejects.toThrow(/not inside a block named "Nowhere"/);
+  await expect(pb('leave the "Nowhere" Step')).rejects.toThrow(/not inside a block named "Nowhere"/);
   await expect(
-    log('Must fail', () => pb('end "Must fail" as failed because "no stock"'), { type: 'container' }),
+    log('Must fail', () => pb('fail the "Must fail" Step because "no stock"'), { type: 'container' }),
   ).rejects.toThrow(/no stock/);
 });
 
@@ -65,8 +65,8 @@ test('the one condition block: try asks with steps, a no goes on quietly (Dan, 2
 });
 
 test('a group of steps folded into a pill gives what its return phrase returns', async () => {
-  await pb('save "{{step: save "5" as "n", then return "{{n}}"}}" as "total"');
+  await pb('save "{{step: save \\"5\\" as \\"n\\", then return \\"{{n}}\\"}}" as "total"');
   expect(resolve('{{total}}')).toBe('5');
-  await pb('save "{{step: save "7" as "m"}}" as "last"');
+  await pb('save {{step: save "7" as "m"}} as "last"');
   expect(resolve('{{last}}')).toBe('7');
 });

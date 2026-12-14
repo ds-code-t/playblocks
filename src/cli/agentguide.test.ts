@@ -62,11 +62,11 @@ test("the guide's example sentences are real sentences", () => {
   assert.ok(sentences.length >= 4);
   for (const s of sentences) assert.doesNotThrow(() => parseSentence(s), s);
   for (const s of [
-    'click (the "Save" Button, or the "OK" Button)',
-    'ensure 5 is greater than (6, 5, or 4)',
-    'end the test as soft failed because "x"',
-    'save "{{x}}" as "k" as a secret',
-    'save "{{x}}" as "k" keeping the last 3',
+    'click the "Save" Button or the "OK" Button',
+    'ensure 5 is greater than 6 or 5 or 4',
+    'soft-fail the test with "x"',
+    'save "{{x}}" kept secret as "k"',
+    'save "{{x}}" keeping the last 3 as "k"',
   ])
     assert.doesNotThrow(() => parseSentence(s), s);
 });

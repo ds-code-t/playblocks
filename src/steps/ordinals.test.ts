@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
 import { encodePng } from '../select/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
+import { registerCategory } from '../describe/index.ts';
 
 // The tree order is how the program added them (scrambled on purpose); reading order is
 // Top left, Top right, Middle, Bottom left, Bottom right. "Plain" is grey.
@@ -58,7 +59,9 @@ function host(kind: 'desktop' | 'browser' = 'desktop') {
   return { h, acted, names };
 }
 
-const RED = 'Button where the query is "paint~#d32f2f>40%"';
+// A query is part of a type's definition (`where the query is` was dropped 2026-12-13 01:01).
+registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
+const RED = 'Red Button';
 
 test('G153: the 1st, the 2nd and the last red Button are counted in reading order of the drawn boxes', async () => {
   for (const [ordinal, want] of [

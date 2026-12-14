@@ -3,9 +3,9 @@
   "steps": [
     { "key": "name", "step": "enter \"Ada\" into the \"Name\" Textbox" },
     { "key": "email", "step": "ensure the \"Email\" Textbox is required", "check": true },
-    { "key": "country", "step": "select \"Spain\" in the \"Country\" Dropdown" },
+    { "key": "country", "step": "select \"Spain\" from the \"Country\" Dropdown" },
     { "key": "subscribe", "step": "click the \"Subscribe\" Checkbox" },
-    { "key": "plan-pro", "step": "click the \"Pro\" Radio button" },
+    { "key": "plan-pro", "step": "click the \"Pro\" Radio Button" },
     { "key": "cancel", "step": "ensure the \"Cancel\" Button is disabled", "check": true },
     { "key": "save", "step": "click the \"Save\" Button" },
     { "key": "help", "step": "click the \"Help\" Link" },
@@ -13,7 +13,7 @@
     { "key": "more", "step": "click the More Button" },
     { "key": "details-tab", "step": "click the \"Details\" Tab" },
     { "key": "edit-1002", "step": "click the \"Edit\" Button in the Row containing \"Order 1002\"" },
-    { "key": "error", "step": "ensure the Error banner is displayed", "check": true },
-    { "key": "success", "step": "ensure the \"Saved\" Success banner is displayed", "check": true }
+    { "key": "error", "step": "ensure the Error Banner is displayed", "check": true },
+    { "key": "success", "step": "ensure the \"Saved\" Success Banner is displayed", "check": true }
   ]
 }

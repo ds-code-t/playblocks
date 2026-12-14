@@ -30,7 +30,7 @@ test('every step keeps a record: status, error, return value', async () => {
   expect(await pb('ensure the "Save" Button is visible', { ifItFails: 'ignore' })).toBe(true);
   // Every phrase gives back a value: a check true, a click the element; {{it}} is the phrase just before.
   expect(await pb('ensure the "Save" Button is visible')).toBe(true);
-  await pb('click the "Save" Button, then save as "clicked"');
+  await pb('click the "Save" Button, then save it as "clicked"');
   expect(resolve('{{clicked.element}}')).toBe('the "Save" Button');
   // The log container: steps inside, a message when it starts, finishes or fails; true or false.
   expect(

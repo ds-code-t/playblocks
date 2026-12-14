@@ -22,7 +22,7 @@ after(async () => {
 const SPEC = `import { test, pb } from 'playblocks';
 
 test('p', async ({ page }) => {
-  await pb("run \\"Checkout\\" using the \\"admin\\" profile passing the current context", async () => {
+  await pb("run \\"Checkout\\" passing the current context using the \\"admin\\" Profile", async () => {
     await pb('save "{{$RETURN}}" as "result"');
   });
   await pb('call the "Get user" Service');
@@ -86,7 +86,7 @@ test('the run block, and steps nested under a step', async (t) => {
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out,
-    /await pb\('run "Checkout" using the "admin" profile passing the current context in the background'\);/,
+    /await pb\('run "Checkout" passing the current context in the background using the "admin" Profile'\);/,
   );
   assert.match(out, /await pb\('call the "Get user" Service'\);/);
   assert.match(

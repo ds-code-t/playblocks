@@ -25,7 +25,7 @@ test('p', async ({ page }) => {
   await pb('enter "{{users.admin.name}}" into the "Name" Textbox');
   await pb('ensure "{{total}}" equals "12.50"');
   await pb('save "{{total}}" as "kept"');
-  await pb('click the "Save" Button, then wait 1 second');
+  await pb('click the "Save" Button, then wait for 1 second');
 });
 `;
 
@@ -170,7 +170,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     page,
     `const b = ${phrase(2)}; b.setFieldValue('constant', 'R0_HOW'); b.setFieldValue('numbers', 'R0_KEEP'); b.setFieldValue('run', 'R0_TO');`,
   );
-  await save(page, dir, 'save "{{total}}" as "kept" as a constant keeping numbers only to the run');
+  await save(page, dir, 'save "{{total}}" to the run kept constant keeping numbers only as "kept"');
 
   // A position block around a pill writes the zero-based form around the whole query.
   await blocks(
@@ -197,7 +197,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     page,
     `const b = ${phrase(3)}; b.getInputTargetBlock('R1_VAL').setPill_('done'); b.setFieldValue('warn', 'R1_LEVEL');`,
   );
-  await save(page, dir, 'click the "Save" Button and log "done" as warn');
+  await save(page, dir, 'click the "Save" Button, then warn "done"');
 });
 
 test('C14: a verb change reshapes safely, even when the block is deleted at once, and one undo restores it', async (t) => {
@@ -245,8 +245,8 @@ test('under the hood: a light bluish outline and a tooltip, no text label (CS 27
     'p.spec.ts': `import { test, pb } from 'playblocks';
 
 test('h', async ({ page }) => {
-  await pb('ensure the "Name" Textbox has the value attribute "Ada"');
-  await pb('click the Button where the query is "css=[data-id=x]"');
+  await pb('ensure the "Name" Textbox "value" attribute is "Ada"');
+  await pb('click the @save');
   await pb('click the "Save" Button');
 });
 `,
@@ -280,7 +280,7 @@ test('h', async ({ page }) => {
   for (const m of marks.slice(0, 2))
     for (const [cls, stroke] of m.pills) assert.ok(cls && stroke === '#8ec5ff');
   assert.match(marks[0].tip, /value attribute.*not visible in the app's interface/);
-  assert.match(marks[1].tip, /page query/);
+  assert.match(marks[1].tip, /named selector/);
   assert.deepEqual([marks[2].pills.length, marks[2].step], [0, false]);
   // No "under the hood" text on any block.
   const texts = await page.locator('.blocklyText').allTextContents();

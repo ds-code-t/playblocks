@@ -16,7 +16,7 @@
     },
     {
       "key": "summary",
-      "step": "ensure the Error banner is displayed",
+      "step": "ensure the Error Banner is displayed",
       "check": true
     },
     {

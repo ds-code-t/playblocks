@@ -19,7 +19,7 @@ test('a run in the background: the test moves on; its record is live', async () 
     await new Promise((r) => setTimeout(r, 20));
   });
   expect(polls).toBeGreaterThan(1);
-  await pb('wait until the "Slow job" step has finished');
+  await pb('wait for the "Slow job" Step that is finished');
   expect(resolve('{{Slow job.$status}}')).toBe('passed');
   expect(resolve('{{Slow job.$RETURN}}')).toBe(42);
   expect(resolve('{{Slow job.$runs}}')).toBe(1);
@@ -35,7 +35,7 @@ test('a background failure shows when something waits on it', async () => {
   inBackground('Wobbly', async () => {
     throw new Error('wobble');
   }, { ifItFails: 'ignore' });
-  await pb('wait until the "Wobbly" step has failed');
+  await pb('wait for the "Wobbly" Step that is failed');
 });
 
 // The ordered suite's tests: they only run as part of it (the suite map exists then).

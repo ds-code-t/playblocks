@@ -14,9 +14,9 @@ test('return values, key: and step:', async () => {
 });
 
 test('log steps: levels, and error fails the step', async () => {
-  await pb('log "Starting the order" as info');
-  await pb('log "{{users.alice.name}} is here" as debug');
-  await expect(pb('log "Something is wrong" as error')).rejects.toThrow(/Something is wrong/);
+  await pb('log "Starting the order"');
+  await pb('debug "{{users.alice.name}} is here"');
+  await expect(pb('fail the step with "Something is wrong"')).rejects.toThrow(/Something is wrong/);
 });
 
 test("the project's own step and function (from blocks/)", async () => {

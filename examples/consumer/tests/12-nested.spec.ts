@@ -30,7 +30,7 @@ test.describe('checkout', () => {
     test('a sentence runs a flow by name and uses what it gave back', async () => {
       await pb('navigate to the "Kitchen" Page');
       await pb('save "Grace" as "who"');
-      await pb('run "Fill the name" with {{({"name": who})}}', { name: 'ran' });
+      await pb('run "Fill the name" passing {{({"name": who})}}', { name: 'ran' });
       expect(resolve('{{ran}}')).toBe(5);
       await pb('ensure the "Full name" Textbox is "Grace"');
     });
@@ -40,7 +40,7 @@ test.describe('checkout', () => {
     data.set('secret', 's3');
     expect(await peek()).toEqual({ note: 'default note', secret: false, fromParent: 's3', viaTemplate: 's3' });
     expect((await peek({ note: 'given' })).note).toBe('given');
-    await expect(pb('run "Peek" with "just text"')).rejects.toThrow(/map of named values/);
+    await expect(pb('run "Peek" passing "just text"')).rejects.toThrow(/map of named values/);
   });
 
   test('a flow takes a page passed on purpose', async ({ browser }) => {

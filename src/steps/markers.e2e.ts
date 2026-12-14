@@ -32,18 +32,18 @@ test('markers: errors, warnings and info attached to a field', async () => {
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
     const bad = async (s: string) => assert.rejects(() => ok(s));
     await ok('ensure the "Email" Textbox has an error');
-    await ok('ensure the "Email" Textbox has an error "is required"');
-    await bad('ensure the "Email" Textbox has an error "too long"');
-    await ok('ensure the "Password" Textbox has info "8 letters"');
+    await ok('ensure the "Email" Textbox has an "is required" error');
+    await bad('ensure the "Email" Textbox has a "too long" error');
+    await ok('ensure the "Password" Textbox has a "8 letters" info');
     await ok('ensure the "Password" Textbox has no error');
-    await ok('ensure the "Name" Textbox has a warning "short"');
+    await ok('ensure the "Name" Textbox has a "short" warning');
     await ok('ensure the "City" Textbox has no error');
     await ok('ensure the "City" Textbox has no warning');
     await bad('ensure the "City" Textbox has an error');
     // An element type sets the look: hidden markers never count.
     registerCategory('Error', { roles: ['generic'], css: '.note-bad' });
     await ok('ensure the "Zip" Textbox has no error');
-    await ok('ensure the "Phone" Textbox has an error "Bad phone"');
+    await ok('ensure the "Phone" Textbox has a "Bad phone" error');
     // The snapshot path (desktop apps and stored pages) finds the same.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());
     const email = snap.node(queryOne(snap, 'the "Email" Textbox').ref);
@@ -70,7 +70,7 @@ test('live state versus attributes: plain words read what a person sees now (cal
       <label><input type="checkbox"> News</label>`);
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
     const bad = async (s: string) => assert.rejects(() => ok(s));
-    await ok('overwrite the "Name" Textbox with "New"');
+    await ok('set the "Name" Textbox to "New"');
     await ok('enter "Paris" into the "City" Textbox');
     await ok('click the "Terms" Checkbox');
     await ok('click the "News" Checkbox');
@@ -79,10 +79,10 @@ test('live state versus attributes: plain words read what a person sees now (cal
     await ok('ensure the "Terms" Checkbox is unchecked');
     await ok('ensure the "News" Checkbox is checked');
     // Named under the hood: the HTML attribute, still the starting value.
-    await ok('ensure the "Name" Textbox has the value attribute "Old"');
-    await bad('ensure the "Name" Textbox has the value attribute "New"');
-    await ok('ensure the "Terms" Checkbox has the checked attribute');
-    await ok('ensure the "News" Checkbox has no checked attribute');
+    await ok('ensure the "Name" Textbox "value" attribute is "Old"');
+    await bad('ensure the "Name" Textbox "value" attribute is "New"');
+    await ok('ensure the "Terms" Checkbox has a "checked" attribute');
+    await ok('ensure the "News" Checkbox has no "checked" attribute');
     // "filled" and "empty" as filters read the live value too.
     await ok('ensure the 2nd filled Textbox is "Paris"');
     await ok('ensure the empty Textbox is ""');

@@ -40,14 +40,14 @@ test('holds: keys held while the keys inside run, and holds inside holds', async
 });
 
 test('modifier clicks and the middle button', async ({ page }) => {
-  await pb('click the "Row 3" Button holding "Shift"');
+  await pb('shift-click the "Row 3" Button');
   await pb('control-click the "Row 3" Button');
   await pb('middle-click the "Docs" Link');
   expect(await logText(page)).toBe('click+shift click+ctrl aux1');
 });
 
 test('press, move and release the mouse; drag by an offset', async ({ page }) => {
-  await pb('press the mouse on the "Pad" Region, then move the mouse by 50, 0, then release the mouse');
-  await pb('drag the "Pad" Region by -30, 10');
+  await pb('press the mouse on the "Pad" Region, then move the mouse by \'50, 0\', then release the mouse');
+  await pb('drag the "Pad" Region by \'-30, 10\'');
   expect(await logText(page)).toBe('down up dx=50 down up dx=-30');
 });

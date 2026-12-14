@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { getWorkerScope, readRunStore, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { parseSentence, writeSentence } from './grammar.ts';
+import { parseLegacy, writeLegacySentence } from './grammar.ts';
 import { checkSettings, settingsWithSources } from './settings.ts';
 import { partNeeds, scanProject, scanSource } from './desktopscan.ts';
 
@@ -71,14 +71,14 @@ test('the run map keeps linked maps too, and templates read them by key', (t) =>
 
 test('"save ... as a linked map under ..." reads and writes back', () => {
   const s = 'save "{{x}}" as a linked map "seen" under "login"';
-  const a = parseSentence(s).actions[0];
+  const a = parseLegacy(s).actions[0];
   assert.equal(a.saveHow?.linked, true);
   assert.equal(a.saveHow?.as, 'login');
   assert.equal(
-    writeSentence(parseSentence(s).actions),
+    writeLegacySentence(parseLegacy(s).actions),
     'save "{{x}}" as "seen" as a linked map under "login"',
   );
-  assert.equal(parseSentence('save "{{x}}" as "seen" as a linked map').actions[0].saveHow?.linked, true);
+  assert.equal(parseLegacy('save "{{x}}" as "seen" as a linked map').actions[0].saveHow?.linked, true);
 });
 
 test('the desktop scan: direct steps, flows called by name or variable, and what it cannot follow', (t) => {

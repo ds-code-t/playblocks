@@ -19,11 +19,11 @@ test('G136: a label wrapped round a dropdown names it by its own words, not the 
       <label>Country <select><option>France</option><option>Spain</option></select></label>
       <label>Size <select class="pick"><option>SM</option><option>LG</option></select></label>`);
     const ok = (s: string) => runSentence(page, s, { timeout: 2000 });
-    await ok('select "Spain" in the "Country" Dropdown');
+    await ok('select "Spain" from the "Country" Dropdown');
     assert.equal(await page.locator('select').first().inputValue(), 'Spain');
     await ok('ensure the "Country" Dropdown is displayed');
     registerCategory('Picker', { query: 'css=select.pick' });
-    await ok('select "LG" in the "Size" Picker');
+    await ok('select "LG" from the "Size" Picker');
     assert.equal(await page.locator('select.pick').inputValue(), 'LG');
     await ok('ensure the "Size" Picker is displayed');
   } finally {
@@ -62,16 +62,16 @@ test('G137: Selection, Dropdown selection, and an Option is displayed when a per
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
     const bad = async (s: string) => assert.rejects(() => runSentence(page, s, { timeout: 500 }));
     await ok('ensure the Selection in the "Country" Dropdown is "France"');
-    await ok('ensure the "Country" Dropdown with the Selection "France" is displayed');
-    await ok('ensure the Dropdown selection is "France"');
-    await ok('ensure the "France" Dropdown selection is displayed');
+    await ok('ensure the "Country" Dropdown containing the "France" Selection is displayed');
+    await ok('ensure the Dropdown Selection is "France"');
+    await ok('ensure the "France" Dropdown Selection is displayed');
     await ok('ensure the "Pro" Selection is displayed');
     await ok('ensure the "Two" Selection is displayed');
     await bad('ensure the "One" Selection is displayed');
     await ok('ensure the "Spain" Option is displayed');
     await bad('ensure the "Mars" Option is displayed');
-    await ok('select "Spain" in the "Country" Dropdown');
-    await ok('ensure the Dropdown selection is "Spain"');
+    await ok('select "Spain" from the "Country" Dropdown');
+    await ok('ensure the Dropdown Selection is "Spain"');
     await bad('ensure the Selection in the "Country" Dropdown is "France"');
   } finally {
     await browser.close();
@@ -108,10 +108,10 @@ test('G138, G147: named variants, lowercase_Type in steps, sub-definitions never
     await page.setContent(`
       <span role="switch" class="fancy is-on" aria-checked="false" aria-label="Wifi" tabindex="0">Wifi</span>
       <label><input type="checkbox" checked> Sound</label>`);
-    await ok('ensure the "Wifi" Toggle box is checked');
-    await ok('ensure the "Wifi" fancy_Toggle box is checked');
-    await ok('ensure the "Sound" Toggle box is checked');
-    await ok('ensure the checked Toggle box is "Wifi"');
+    await ok('ensure the "Wifi" Toggle Box is checked');
+    await ok('ensure the "Wifi" fancy_Toggle Box is checked');
+    await ok('ensure the "Sound" Toggle Box is checked');
+    await ok('ensure the checked Toggle Box is "Wifi"');
   } finally {
     unregisterCategory('Toggle box');
     await browser.close();

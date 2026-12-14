@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
+import { registerCategory } from '../describe/index.ts';
 
 const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),
@@ -76,7 +77,7 @@ test('a reduced desktop tree: the step looks at the pixels before failing (C6)',
       screenshot: async () => encodePng(img as never),
       act: async () => {},
     } as unknown as Driver;
-    await assert.rejects(runOnDriver(driverHost(driver), 'click the "File" Menu item'), (e: Error) => {
+    await assert.rejects(runOnDriver(driverHost(driver), 'click the "File" Menu Item'), (e: Error) => {
       assert.match(e.message, /looks reduced/);
       assert.match(e.message, said);
       return true;
@@ -137,6 +138,8 @@ test('a reduced desktop tree tries OCR first: the word becomes a node, acted on 
   assert.equal(h.last?.node(acted[0]).src, 'ocr');
 });
 
+registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
+
 test('a picture operand on the desktop is scored: one red Danger button, not 7 (Casita retest 3)', async () => {
   const dir = join(import.meta.dirname, 'fixtures');
   const file = JSON.parse(readFileSync(join(dir, 'desktop-testapp.json'), 'utf8'));
@@ -149,17 +152,17 @@ test('a picture operand on the desktop is scored: one red Danger button, not 7 (
     act: async (ref: string) => void acted.push(ref),
   } as unknown as Driver;
   const h = driverHost(driver, process.cwd());
-  await runOnDriver(h, 'click the Button where the query is "paint~#d32f2f>40%"', { mode: 'human' });
+  await runOnDriver(h, 'click the Red Button', { mode: 'human' });
   assert.equal(acted.length, 1);
   assert.equal(h.last?.node(acted[0]).name, 'Danger');
   // The same with every: only the red one; and a check sees it too.
   acted.length = 0;
-  await runOnDriver(h, 'click every Button where the query is "paint~#d32f2f>40%"', { mode: 'human' });
+  await runOnDriver(h, 'click every Red Button', { mode: 'human' });
   assert.deepEqual(
     acted.map((r) => h.last?.node(r).name),
     ['Danger'],
   );
-  await runOnDriver(h, 'ensure the Button where the query is "paint~#d32f2f>40%" is "Danger"', {
+  await runOnDriver(h, 'ensure the Red Button is "Danger"', {
     mode: 'human',
   });
 });
@@ -317,9 +320,9 @@ test('outcome verbs in an app: expand and collapse a tree item, minimize, maximi
   } as unknown as Driver;
   const h = driverHost(driver, process.cwd());
   const run = (s: string) => runOnDriver(h, s, { mode: 'full', timeout: 1500 });
-  await run('expand the "Docs" Tree item');
-  await run('expand the "Docs" Tree item'); // already expanded: no click
-  await run('collapse the "Docs" Tree item');
+  await run('expand the "Docs" Tree Item');
+  await run('expand the "Docs" Tree Item'); // already expanded: no click
+  await run('collapse the "Docs" Tree Item');
   assert.deepEqual(clicks, ['n6', 'n6']);
   await run('maximize the "Untitled - Notepad" Window');
   await run('maximize the "Untitled - Notepad" Window'); // already maximized

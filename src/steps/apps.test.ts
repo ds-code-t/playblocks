@@ -17,7 +17,7 @@ import {
   setDesktopDriverFactory,
   switchApp,
 } from './apps.ts';
-import { parseSentence, writeAction } from './grammar.ts';
+import { parseLegacy, writeAction } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
@@ -32,7 +32,7 @@ async function notepad() {
 }
 
 test('the grammar: apps and the desktop are contexts like browsers', () => {
-  const w = (s: string) => parseSentence(s).actions.map(writeAction).join(' | ');
+  const w = (s: string) => parseLegacy(s).actions.map(writeAction).join(' | ');
   assert.equal(w('open the "Calculator" App'), 'open the "Calculator" App');
   assert.equal(w('switch to the "Calculator" App'), 'switch to the "Calculator" App');
   assert.equal(w('switch to the desktop'), 'switch to the desktop');
@@ -49,8 +49,8 @@ test('the grammar: apps and the desktop are contexts like browsers', () => {
   );
   assert.equal(w('click the "Start" Button on the desktop'), 'click the "Start" Button on the desktop');
   // A web app is still navigated to, and "in Alice's Browser" is still a browser.
-  assert.equal(parseSentence('navigate to the "CRM" App').actions[0].place, 'app');
-  assert.ok(parseSentence('click the "Go" Button in the "Admin" Browser').actions[0].inBrowser);
+  assert.equal(parseLegacy('navigate to the "CRM" App').actions[0].place, 'app');
+  assert.ok(parseLegacy('click the "Go" Button in the "Admin" Browser').actions[0].inBrowser);
 });
 
 test('the Library runner: a sentence on a recorded Notepad acts by real input at element centres', async () => {
@@ -63,11 +63,11 @@ test('the Library runner: a sentence on a recorded Notepad acts by real input at
   assert.deepEqual(r.done, ['enter', 'assert']);
   assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
   // Values pass through the caller's resolver ({{templates}} in tests).
-  await runOnDriver(h, 'click the "File" Menu item, then ensure the "Exit" Menu item is visible', {
+  await runOnDriver(h, 'click the "File" Menu Item, then ensure the "Exit" Menu Item is visible', {
     text: (v) => v.replace('{{x}}', 'Exit'),
   });
   const saved: Record<string, string> = {};
-  const s = await runOnDriver(h, 'save the "File" Menu item as "menu"', { save: (n, v) => (saved[n] = v) });
+  const s = await runOnDriver(h, 'save the "File" Menu Item as "menu"', { save: (n, v) => (saved[n] = v) });
   assert.equal(s.saved.menu, 'File');
   assert.equal(saved.menu, 'File');
   await assert.rejects(runOnDriver(h, 'navigate to "https://example.com"'), /needs a browser/);
@@ -76,11 +76,11 @@ test('the Library runner: a sentence on a recorded Notepad acts by real input at
 test('drag, tabs and dialogs on a desktop app', async () => {
   const { b, d } = await notepad();
   const h = driverHost(d);
-  await runOnDriver(h, 'drag the "File" Menu item by 30, 0');
+  await runOnDriver(h, 'drag the "File" Menu Item by \'30, 0\'');
   const drag = b.calls.find((c) => c.fn === 'drag');
   assert.ok(drag, JSON.stringify(b.calls));
   assert.equal((drag.args[2] as number) - (drag.args[0] as number), 30);
-  await runOnDriver(h, 'drag the "File" Menu item to the "Help" Menu item');
+  await runOnDriver(h, 'drag the "File" Menu Item to the "Help" Menu Item');
   assert.equal(b.calls.filter((c) => c.fn === 'drag').length, 2);
   await runOnDriver(h, 'close the Tab');
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+W'] });
@@ -89,7 +89,7 @@ test('drag, tabs and dialogs on a desktop app', async () => {
   // No dialog appears in the recording: the answer stays armed, nothing is pressed.
   // How long it looks is the dialogWait setting (Dan, voice, 17:30), not the step timeout.
   const t0 = Date.now();
-  await runOnDriver(h, 'accept the next Dialog, then click the "File" Menu item', {
+  await runOnDriver(h, 'accept the next Dialog, then click the "File" Menu Item', {
     timeout: 5000,
     dialogWait: 300,
   });

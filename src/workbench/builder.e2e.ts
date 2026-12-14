@@ -93,7 +93,7 @@ defineStep('set the {theme} theme', {
   await page.fill('#picker-q', 'wait 2 seconds');
   await page.waitForSelector('#picker-list li .group:text("Sentence")');
   await page.keyboard.press('Enter');
-  await save(`click the "Save" Button, then wait 2 seconds`);
+  await save(`click the "Save" Button, then wait for 2 seconds`);
 
   // Show as text, then as blocks again.
   await page.evaluate(async () => {
@@ -106,7 +106,7 @@ defineStep('set the {theme} theme', {
       .filter((x: any) => x.type === 'pb_step')
       .map((x: any) => x.getFieldValue('SENTENCE')),
   );
-  assert.ok(asText.includes('click the "Save" Button, then wait 2 seconds'), String(asText));
+  assert.ok(asText.includes('click the "Save" Button, then wait for 2 seconds'), String(asText));
 
   // The builder: a step with a typed slot and a body from blocks, written into blocks/.
   await page.click('#build');

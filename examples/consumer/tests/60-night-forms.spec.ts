@@ -28,11 +28,11 @@ test('outcome verbs end in their states', async ({ page }) => {
 
 test('where, patterns, matches and counts', async ({ page }) => {
   await page.setContent(PAGE);
-  await pb('ensure the Textbox where the label is "Case Note" is "hello"');
-  await pb('ensure 2 /^Case/ Textboxes exist');
+  await pb('ensure the Textbox with a label equaling "Case Note" is "hello"');
+  await pb('ensure exactly 2 /^Case/ Textboxes exist');
   await pb('ensure the "Case ID" Textbox starts with "C-"');
   await pb('ensure the "Case ID" Textbox ends with "1"');
-  await pb('save the phone matches in the Text containing "Call" as "phones"');
+  await pb('save every phone Match in the Text containing "Call" as "phones"');
   expect(resolve('{{phones}}')).toBeTruthy();
   await pb('save (the Cells containing "open") count as "open"');
   expect(String(resolve('{{open}}'))).toBe('2');

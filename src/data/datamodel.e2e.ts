@@ -32,7 +32,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   }, { name: 'maker' });
   expect(resolve('{{maker.local}}')).toBe(1);
   // The run step runs a flow by name with a map of values, then comes back.
-  await pb('run "Sign in" with "{{users.admin}}"');
+  await pb('run "Sign in" passing "{{users.admin}}"');
   await pb('ensure the "Name" Textbox is "Ada"');
   expect(resolve('{{Sign in.signedIn}}')).toBe('Ada');
   // Named selectors and categories from a selectors file.

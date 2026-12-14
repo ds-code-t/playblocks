@@ -10,24 +10,24 @@ const PAGE = `
 
 test('lists of elements and of values', async ({ page }) => {
   await page.setContent(PAGE);
-  await pb('ensure (the "Main" Heading, the "Ads" Heading, and the "OK" Button) are visible');
-  await pb('click (the "Save" Button, or the "OK" Button)');
+  await pb('ensure the "Main" Heading and the "Ads" Heading and the "OK" Button are visible');
+  await pb('click (the "Save" Button or the "OK" Button)');
   await pb('ensure 5 is greater than (4, 3, and 1)');
   await pb('ensure 5 is greater than (6, 5, or 4)');
   await expect(pb('ensure 5 is greater than (6, and 4)')).rejects.toThrow();
-  await pb('ensure "b" is ("a", "b", or "c")');
+  await pb('ensure "b" is "a" or "b" or "c"');
 });
 
 test('condition chains, not, and a phrase as a condition', async ({ page }) => {
   await page.setContent(PAGE);
-  await pb('if (the "Main" Heading is visible, and not {{missing}}), save "yes" as "chain"');
+  await pb('if the "Main" Heading is visible, and "{{missing}}" is false then save "yes" as "chain"');
   expect(resolve('{{chain}}')).toBe('yes');
-  await pb('if not (the "Nope" Button is visible, or the "Gone" Text is visible), save "none" as "neither"');
+  await pb('if the "Nope" Button is visible, or the "Gone" Text is visible then save "none" as "neither"');
   expect(resolve('{{neither}}')).toBe('none');
   // if able to catches the failure; a bare step runs for real (held 2026-12-12 03:18 to 03:20).
   await pb('if able to click the "Absent" Button, save "clicked" as "phrase", else save "failed quietly" as "phrase"');
   expect(resolve('{{phrase}}')).toBe('failed quietly');
-  await pb('ensure (the "Nope" Button is visible, or the "OK" Button is visible)');
+  await pb('ensure the "Nope" Button is visible, or the "OK" Button is visible');
 });
 
 test('context lists and "not in"', async ({ page }) => {
@@ -35,10 +35,10 @@ test('context lists and "not in"', async ({ page }) => {
   await pb('not in the "Ads" Section, click the "Buy" Button');
   await pb('ensure the "Bought main" Button is visible');
   await page.setContent(PAGE);
-  await pb('(in the "Main" Section, or in the "Ads" Section), click the "Buy" Button');
+  await pb('in the "Main" Section or in the "Ads" Section, click the "Buy" Button');
   await pb('ensure the "Bought main" Button is visible');
   await page.setContent(PAGE);
-  await pb('in (the "Nope" Section, or the "Ads" Section), click the "Buy" Button');
+  await pb('in (the "Nope" Section or the "Ads" Section), click the "Buy" Button');
   await pb('ensure the "Bought ad" Button is visible');
 });
 
@@ -50,5 +50,5 @@ test('under, above and near, and their opposites', async ({ page }) => {
   await pb('above the "Ads" Heading, click the "Buy" Button');
   await pb('ensure the "Bought main" Button is visible');
   await page.setContent(PAGE);
-  await pb('not below the "Main" Heading, ensure there is no "Buy" Button');
+  await pb('not below the "Main" Heading, ensure no "Buy" Button exists');
 });

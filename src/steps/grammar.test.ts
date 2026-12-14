@@ -5,17 +5,17 @@ import {
   agree,
   joinPhrases,
   PHRASES,
-  parseSentence,
+  parseLegacy,
   registerActorName,
   registerSentence,
   splitPhrases,
   underTheHood,
   writeAction,
-  writeSentence,
+  writeLegacySentence,
 } from './index.ts';
 
 const one = (s: string) => {
-  const p = parseSentence(s);
+  const p = parseLegacy(s);
   assert.equal(p.actions.length, 1, s);
   return p.actions[0];
 };
@@ -69,11 +69,11 @@ test('chains and it', () => {
     'enter "a" into it',
     'press "Enter"',
   ]);
-  const p = parseSentence('click the "Name" Textbox, then enter "a and then b" into it');
+  const p = parseLegacy('click the "Name" Textbox, then enter "a and then b" into it');
   assert.equal(p.actions.length, 2);
   assert.deepEqual(p.actions[1].target, { it: true });
   assert.equal(p.actions[1].value, 'a and then b');
-  assert.throws(() => parseSentence('enter "x" into it'), /nothing to refer to/);
+  assert.throws(() => parseLegacy('enter "x" into it'), /nothing to refer to/);
 });
 
 test('phrases join back into the sentence', () => {
@@ -82,24 +82,24 @@ test('phrases join back into the sentence', () => {
     'click the 2nd "Save" Button in the "Orders" Table',
     'select "Blue" from the "Color" Dropdown',
   ]) {
-    assert.equal(joinPhrases(parseSentence(s).phrases), s);
+    assert.equal(joinPhrases(parseLegacy(s).phrases), s);
   }
   assert.deepEqual(
-    parseSentence('enter "Ava" into the "Name" Textbox').phrases.map((p) => p.kind),
+    parseLegacy('enter "Ava" into the "Name" Textbox').phrases.map((p) => p.kind),
     ['action', 'value', 'joiner', 'target'],
   );
 });
 
 test('errors and custom sentences', () => {
-  assert.throws(() => parseSentence('dance with the "Save" Button'), /cannot read step/);
+  assert.throws(() => parseLegacy('dance with the "Save" Button'), /cannot read step/);
   // Unknown type names go to Custom * (lexicon row 9); a lowercase word is never taken for one.
-  assert.equal((parseSentence('click the "x" Gizmo').actions[0].target as { custom?: boolean }).custom, true);
+  assert.equal((parseLegacy('click the "x" Gizmo').actions[0].target as { custom?: boolean }).custom, true);
   assert.throws(
-    () => parseSentence('click the "x" gizmo thing'),
+    () => parseLegacy('click the "x" gizmo thing'),
     /cannot read|unknown element category|lowercase/,
   );
   registerSentence('login', /log in as "(.+)"/);
-  assert.deepEqual(parseSentence('log in as "ava"').actions[0], {
+  assert.deepEqual(parseLegacy('log in as "ava"').actions[0], {
     verb: 'custom',
     custom: 'login',
     args: ['ava'],
@@ -117,7 +117,7 @@ test('playblocks parse', async () => {
 
 test('every example in the phrase table parses to its verb', () => {
   for (const p of PHRASES) {
-    const plan = parseSentence(p.example);
+    const plan = parseLegacy(p.example);
     if (p.verb === 'if') {
       assert.ok(
         plan.actions.some((a) => a.verb === 'if'),
@@ -169,14 +169,14 @@ test('every example in the phrase table parses to its verb', () => {
     'type' + ' "x"',
     'softly' + ' click the "A" Button',
   ])
-    assert.throws(() => parseSentence(s), s);
+    assert.throws(() => parseLegacy(s), s);
 });
 
 test('round trip: writing a parsed example gives the example back', () => {
   for (const p of PHRASES) {
-    const plan = parseSentence(p.example);
-    assert.equal(writeSentence(plan.actions), p.example, p.example);
-    assert.deepEqual(parseSentence(writeSentence(plan.actions)).actions, plan.actions, p.example);
+    const plan = parseLegacy(p.example);
+    assert.equal(writeLegacySentence(plan.actions), p.example, p.example);
+    assert.deepEqual(parseLegacy(writeLegacySentence(plan.actions)).actions, plan.actions, p.example);
   }
 });
 
@@ -188,25 +188,25 @@ test('lossless: aliases, joiners and spelling are kept unless a phrase changes',
     'enter "x" in the "Name" Textbox then verify that the title is "Shop"',
     "enter 'then, and' into the 'Name' Textbox",
   ]) {
-    const p = parseSentence(s);
-    assert.equal(writeSentence(p.actions, p.raw, p.actions), s, s);
+    const p = parseLegacy(s);
+    assert.equal(writeLegacySentence(p.actions, p.raw, p.actions), s, s);
   }
-  const p = parseSentence('navigate to "/x", then click on the "Save" Button');
+  const p = parseLegacy('navigate to "/x", then click on the "Save" Button');
   const edited = structuredClone(p.actions);
   edited[1] = { ...edited[1], verb: 'dblclick' };
   assert.equal(
-    writeSentence(edited, p.raw, p.actions),
+    writeLegacySentence(edited, p.raw, p.actions),
     'navigate to "/x", then double click the "Save" Button',
   );
 });
 
 test('quoted values with "then" and commas survive the phrase rows', () => {
   const s = 'enter "a, then b" into the "Name" Textbox, then click the "Save" Button';
-  assert.equal(joinPhrases(parseSentence(s).phrases), s);
+  assert.equal(joinPhrases(parseLegacy(s).phrases), s);
 });
 
 test('new forms: checks, negation, comparisons, counts, text match modes', () => {
-  const a = (s: string) => parseSentence(s).actions[0];
+  const a = (s: string) => parseLegacy(s).actions[0];
   assert.deepEqual(a('ensure the "Error" Text is not visible'), {
     verb: 'assert',
     check: 'ensure',
@@ -236,14 +236,14 @@ test('new forms: checks, negation, comparisons, counts, text match modes', () =>
   });
   assert.equal(a('ensure the title does not contain "Error"').not, true);
   assert.equal(
-    writeSentence(parseSentence('ensure the Rows count in the "Orders" Table is at least 2').actions),
+    writeLegacySentence(parseLegacy('ensure the Rows count in the "Orders" Table is at least 2').actions),
     'ensure the Rows count in the "Orders" Table is at least 2',
   );
   assert.equal(a('ensure there is no "Error" Text').expect, 'none');
   assert.equal(a('ensure the "Total" Text ends with ".50"').op, 'ends');
   // A pattern in front of the type (locked 2026-12-12 01:45), read by the lexicon.
   assert.equal(
-    writeSentence(parseSentence('click the /Order \\d+/ Link').actions),
+    writeLegacySentence(parseLegacy('click the /Order \\d+/ Link').actions),
     'click the /Order \\d+/ Link',
   );
   assert.equal((a('click every "Remove" Button').target as { every: boolean }).every, true);
@@ -251,7 +251,7 @@ test('new forms: checks, negation, comparisons, counts, text match modes', () =>
 });
 
 test('new forms: history, tabs, dialogs, drag, typing, keys, waits, saves', () => {
-  const a = (s: string) => parseSentence(s).actions[0];
+  const a = (s: string) => parseLegacy(s).actions[0];
   assert.equal(a('go back').verb, 'back');
   assert.equal(a('reload the page').verb, 'reload');
   assert.deepEqual(a('switch to the new Tab'), { verb: 'switch', kind: 'tab', tab: 'new' });
@@ -276,14 +276,14 @@ test('new forms: history, tabs, dialogs, drag, typing, keys, waits, saves', () =
 });
 
 test('leading context and the bare comma', () => {
-  const p = parseSentence(
+  const p = parseLegacy(
     'in the "Orders" Table, click the 2nd "View" Link, then ensure the "Open" Text is visible',
   );
   assert.deepEqual(
     p.actions.map((x) => x.verb),
     ['context', 'click', 'assert'],
   );
-  assert.throws(() => parseSentence('in the "Orders" Table'), /no phrase follows/);
+  assert.throws(() => parseLegacy('in the "Orders" Table'), /no phrase follows/);
   assert.deepEqual(splitPhrases('select "a", "b" from the "X" Listbox, click the "Go" Button'), [
     'select "a", "b" from the "X" Listbox',
     'click the "Go" Button',
@@ -293,7 +293,7 @@ test('leading context and the bare comma', () => {
 test('actors: subjects, agreement, unknown names, clashes', () => {
   registerActorName('Alice');
   registerActorName('Support Agent', 'support');
-  const a = (s: string) => parseSentence(s).actions[0];
+  const a = (s: string) => parseLegacy(s).actions[0];
   // Dan, 2026-12-02: the keyword User names an actor; the name is the capitalized words after it.
   assert.deepEqual(a('User Alice clicks the "Save" Button'), {
     actor: 'Alice',
@@ -305,7 +305,7 @@ test('actors: subjects, agreement, unknown names, clashes', () => {
   assert.equal(a('I click the "Save" Button').actor, 'I');
   assert.equal(a('User clicks the "Save" Button').actor, 'User', 'a plain User is the default actor');
   assert.equal(a('User Alice click the "Save" Button').actor, 'Alice', 'non-agreeing form is read too');
-  const p = parseSentence(
+  const p = parseLegacy(
     'User Alice clicks the "Send" Button, then User Support Agent ensures the "New" Text is visible',
   );
   assert.deepEqual(
@@ -318,7 +318,7 @@ test('actors: subjects, agreement, unknown names, clashes', () => {
   // Users are data: an unknown name parses (it may be in data/users/), and fails when it runs.
   assert.equal(a('User Alicia clicks the "Save" Button').actor, 'Alicia');
   // Without the keyword, a capitalized first word is not an actor: the old form says how to write it.
-  assert.throws(() => parseSentence('Alice clicks the "Save" Button'), /write "User Alice clicks/);
+  assert.throws(() => parseLegacy('Alice clicks the "Save" Button'), /write "User Alice clicks/);
   assert.throws(() => registerActorName('Click'), /keyword/);
   assert.throws(() => registerActorName('User'), /keyword/);
   assert.equal(agree('double click'), 'double clicks');
@@ -329,41 +329,41 @@ test('actors: subjects, agreement, unknown names, clashes', () => {
 
 test('a project sentence that also matches a built-in step is an error unless it overrides', () => {
   registerSentence('mine', /click the "Special" Button/);
-  assert.throws(() => parseSentence('click the "Special" Button'), /matches both/);
+  assert.throws(() => parseLegacy('click the "Special" Button'), /matches both/);
   registerSentence('mine2', /hover over the "Special" Button/, { override: true });
-  assert.equal(parseSentence('hover over the "Special" Button').actions[0].verb, 'custom');
+  assert.equal(parseLegacy('hover over the "Special" Button').actions[0].verb, 'custom');
 });
 
 test('a project sentence that reads like "Word verbs ..." is not an unknown actor', () => {
   registerSentence('cart', /Cart totals "(.+)"/);
-  const a = parseSentence('Cart totals "12"').actions[0];
+  const a = parseLegacy('Cart totals "12"').actions[0];
   assert.equal(a.verb, 'custom');
   assert.deepEqual(a.args, ['12']);
-  assert.equal(parseSentence('User Alicia clicks the "Save" Button').actions[0].actor, 'Alicia');
+  assert.equal(parseLegacy('User Alicia clicks the "Save" Button').actions[0].actor, 'Alicia');
 });
 
 test('quoted values keep backslashes that do not escape a quote', () => {
-  const a = parseSentence('enter "C:\\\\temp\\\\a.txt and \\\\d+ and \\"q\\"" into the "Path" Textbox')
+  const a = parseLegacy('enter "C:\\\\temp\\\\a.txt and \\\\d+ and \\"q\\"" into the "Path" Textbox')
     .actions[0];
   assert.equal(a.value, 'C:\\temp\\a.txt and \\d+ and "q"');
-  const b = parseSentence('enter "a\\nb" into the "Path" Textbox').actions[0];
+  const b = parseLegacy('enter "a\\nb" into the "Path" Textbox').actions[0];
   assert.equal(b.value, 'a\\nb');
 });
 
 test('" _ " separates two phrases wherever they would run together, and is written back as typed', () => {
-  const p = parseSentence('click the "Save" Button _ ensure the "Saved" Text is visible');
+  const p = parseLegacy('click the "Save" Button _ ensure the "Saved" Text is visible');
   assert.deepEqual(
     p.actions.map((a) => a.verb),
     ['click', 'assert'],
   );
   assert.equal(
-    writeSentence(p.actions, p.raw, p.actions),
+    writeLegacySentence(p.actions, p.raw, p.actions),
     'click the "Save" Button _ ensure the "Saved" Text is visible',
   );
   // Inside quotes an underscore is text.
-  assert.equal(parseSentence('enter "a _ b" into the "Name" Textbox').actions[0].value, 'a _ b');
+  assert.equal(parseLegacy('enter "a _ b" into the "Name" Textbox').actions[0].value, 'a _ b');
   // A blank template value cannot become a separator: values resolve after the split.
-  assert.equal(parseSentence('enter "{{x}}" into the "Name" Textbox').actions.length, 1);
+  assert.equal(parseLegacy('enter "{{x}}" into the "Name" Textbox').actions.length, 1);
 });
 
 test("the schema has help for every action and every one of PlayBlocks' $ functions", async () => {
@@ -374,7 +374,7 @@ test("the schema has help for every action and every one of PlayBlocks' $ functi
 });
 
 test('get reads what to collect, where from, and the key; a bare save as saves "it"', () => {
-  const g = parseSentence(
+  const g = parseLegacy(
     'get "ref" matching "R-\\\\d+", the "caseId" pattern from "{{email}}" as "all" to the test',
   ).actions[0];
   assert.equal(g.verb, 'get');
@@ -382,18 +382,18 @@ test('get reads what to collect, where from, and the key; a bare save as saves "
   assert.deepEqual(g.get?.from, { value: '{{email}}' });
   assert.equal(g.saveAs, 'all');
   assert.equal(g.saveTo, 'test');
-  const el = parseSentence('get every Row as "rows"').actions[0];
+  const el = parseLegacy('get every Row as "rows"').actions[0];
   assert.equal(el.get?.items.length, 0);
   assert.ok(el.get?.from?.target);
-  assert.throws(() => parseSentence('get the thing from "{{x}}"'), /cannot read what to get/);
-  const s = parseSentence('click the "Save" Button, then save as "btn"').actions[1];
+  assert.throws(() => parseLegacy('get the thing from "{{x}}"'), /cannot read what to get/);
+  const s = parseLegacy('click the "Save" Button, then save as "btn"').actions[1];
   assert.equal(s.fromIt, true);
-  assert.equal(writeSentence([s]), 'save as "btn"');
-  assert.equal(parseSentence('save it as "x"').actions[0].fromIt, true);
+  assert.equal(writeLegacySentence([s]), 'save as "btn"');
+  assert.equal(parseLegacy('save it as "x"').actions[0].fromIt, true);
 });
 
 test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026-12-03)', () => {
-  const p = parseSentence(
+  const p = parseLegacy(
     'click the "Menu" Button, if the "Plan" Text is "Pro", click the "Upgrade" Link, else click the "Buy" Button',
   );
   assert.deepEqual(
@@ -401,47 +401,47 @@ test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026
     ['click', 'if', 'click', 'else', 'click'],
   );
   assert.equal(p.actions[1].cond?.verb, 'assert');
-  const v = parseSentence('if {{x}} has no value, save "1" as "x"');
+  const v = parseLegacy('if {{x}} has no value, save "1" as "x"');
   assert.equal(v.actions[0].truth, 'novalue');
   assert.equal(v.actions[0].value, '{{x}}');
-  assert.throws(() => parseSentence('else click the "A" Button'), /no "if" before it/);
+  assert.throws(() => parseLegacy('else click the "A" Button'), /no "if" before it/);
   assert.throws(
-    () => parseSentence('if {{a}}, click the "A" Button, if {{b}}, click the "B" Button'),
+    () => parseLegacy('if {{a}}, click the "A" Button, if {{b}}, click the "B" Button'),
     /one "if"/,
   );
-  assert.throws(() => parseSentence('click the "A" Button, if {{a}}'), /no phrase after it/);
+  assert.throws(() => parseLegacy('click the "A" Button, if {{a}}'), /no phrase after it/);
 });
 
 test('combined pills and waits that end on time (Dan, 2026-12-03)', () => {
-  const or = parseSentence('click the "Accept" Button or the "OK" Button').actions[0];
+  const or = parseLegacy('click the "Accept" Button or the "OK" Button').actions[0];
   assert.equal((or.target as { list?: { quantifier: string; joined: string } }).list?.quantifier, 'any');
-  const and = parseSentence('click the "A" Checkbox and the "B" Checkbox').actions[0];
+  const and = parseLegacy('click the "A" Checkbox and the "B" Checkbox').actions[0];
   assert.equal((and.target as { list?: { joined: string; items: unknown[] } }).list?.items.length, 2);
   assert.throws(
-    () => parseSentence('click the "A" Button or the "B" Button and the "C" Button'),
+    () => parseLegacy('click the "A" Button or the "B" Button and the "C" Button'),
     /mixes "or" and "and"/,
   );
-  const w = parseSentence('wait for the "Done" Text or the "Error" Text or 20 seconds').actions[0];
+  const w = parseLegacy('wait for the "Done" Text or the "Error" Text or 20 seconds').actions[0];
   assert.equal(w.orTime, true);
   assert.equal(w.timeout, 20_000);
   assert.equal((w.target as { list?: { items: unknown[] } }).list?.items.length, 2);
-  const l = parseSentence('wait for loading to finish or 5 seconds').actions[0];
+  const l = parseLegacy('wait for loading to finish or 5 seconds').actions[0];
   assert.deepEqual([l.loading, l.orTime, l.timeout], [true, true, 5000]);
   // "and" before a verb still starts a new phrase.
-  assert.equal(parseSentence('click the "A" Button and click the "B" Button').actions.length, 2);
+  assert.equal(parseLegacy('click the "A" Button and click the "B" Button').actions.length, 2);
 });
 
 test('run: a quoted {{reference}} after "with" is the map; plain text names a set of defaults', () => {
-  const a = parseSentence('run "Sign in" with "{{users.admin}}"').actions[0];
+  const a = parseLegacy('run "Sign in" with "{{users.admin}}"').actions[0];
   assert.equal(a.input, '{{users.admin}}');
   assert.equal(a.set, undefined);
-  const b = parseSentence('run "Sign in" with {{({"name": "Ada"})}} using the "admin" profile').actions[0];
+  const b = parseLegacy('run "Sign in" with {{({"name": "Ada"})}} using the "admin" profile').actions[0];
   assert.equal(b.set, 'admin');
   assert.equal(b.input, '{{({"name": "Ada"})}}');
 });
 
 test('a comma ends a phrase and the verb carries over; a missing comma is an error (Dan, 2026-12-03)', () => {
-  const p = parseSentence('ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled');
+  const p = parseLegacy('ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled');
   assert.deepEqual(
     p.actions.map((a) => [a.verb, a.check, a.expect]),
     [
@@ -450,19 +450,19 @@ test('a comma ends a phrase and the verb carries over; a missing comma is an err
     ],
   );
   assert.deepEqual(
-    parseSentence('User Alice clicks the "A" Button, the "B" Button').actions.map((a) => [a.verb, a.actor]),
+    parseLegacy('User Alice clicks the "A" Button, the "B" Button').actions.map((a) => [a.verb, a.actor]),
     [
       ['click', 'Alice'],
       ['click', 'Alice'],
     ],
   );
   assert.throws(
-    () => parseSentence('ensure the "Terms" Checkbox is checked and the "Pay" Button is enabled'),
+    () => parseLegacy('ensure the "Terms" Checkbox is checked and the "Pay" Button is enabled'),
     /a comma separates them/,
   );
   // Commas inside parentheses and quotes stay where they are.
-  assert.equal(parseSentence('ensure all of (the "A" Button, the "B" Button) are visible').actions.length, 1);
-  assert.equal(parseSentence('enter "a, the b" into the "Name" Textbox').actions.length, 1);
+  assert.equal(parseLegacy('ensure all of (the "A" Button, the "B" Button) are visible').actions.length, 1);
+  assert.equal(parseLegacy('enter "a, the b" into the "Name" Textbox').actions.length, 1);
 });
 
 test('tense and the time window on checks read and write back (2026-12-04)', () => {
@@ -476,34 +476,37 @@ test('tense and the time window on checks read and write back (2026-12-04)', () 
     'verify the "Cart" Region did not contain "pen"',
     'ensure the "Cart" Region contained "pen"',
   ])
-    assert.equal(writeSentence(parseSentence(s).actions), s);
+    assert.equal(writeLegacySentence(parseLegacy(s).actions), s);
   assert.throws(
-    () => parseSentence('ensure "{{a}}" is "b" in the last 5 seconds'),
+    () => parseLegacy('ensure "{{a}}" is "b" in the last 5 seconds'),
     /a time window goes with a past or new check/,
   );
 });
 
 test('colons and periods (2026-12-04): a colon after a context phrase, at the end too; a stray period is left out', () => {
-  const p = parseSentence('in the "Orders" Table: click the "View" Button');
+  const p = parseLegacy('in the "Orders" Table: click the "View" Button');
   assert.deepEqual(p.raw.joins, [': ']);
   assert.equal(p.actions[0].verb, 'context');
-  assert.equal(parseSentence('in the "Orders" Table:').colon, true);
-  assert.equal(writeSentence(parseSentence('click the "Save" Button.').actions), 'click the "Save" Button');
-  assert.throws(() => parseSentence('run "Checkout":'), /takes no colon/);
+  assert.equal(parseLegacy('in the "Orders" Table:').colon, true);
+  assert.equal(
+    writeLegacySentence(parseLegacy('click the "Save" Button.').actions),
+    'click the "Save" Button',
+  );
+  assert.throws(() => parseLegacy('run "Checkout":'), /takes no colon/);
   // Two at the end: said plainly (R12-10).
   assert.throws(
-    () => parseSentence('click the "Save" Button..'),
+    () => parseLegacy('click the "Save" Button..'),
     /can end in one period; remove the extra "\.\."/,
   );
   assert.throws(
-    () => parseSentence('in the "Orders" Table'),
+    () => parseLegacy('in the "Orders" Table'),
     (e: Error & { possibleCause?: string }) =>
       /the colon that makes it the context of nested steps is missing/.test(e.possibleCause ?? ''),
   );
 });
 
 test('"is fully resolved" reads and writes back, as a check and as a condition', () => {
-  const back = (s: string) => parseSentence(s).actions.map(writeAction).join(', ');
+  const back = (s: string) => parseLegacy(s).actions.map(writeAction).join(', ');
   assert.equal(back('ensure "Hi {{x}}" is fully resolved'), 'ensure "Hi {{x}}" is fully resolved');
   assert.equal(back('verify "{{m}}" is not fully resolved'), 'verify "{{m}}" is not fully resolved');
   assert.match(
@@ -513,7 +516,7 @@ test('"is fully resolved" reads and writes back, as a check and as a condition',
 });
 
 test('under the hood: attributes, page queries and named selectors are flagged (call 19)', () => {
-  const hood = (s: string) => underTheHood(parseSentence(s).actions[0]);
+  const hood = (s: string) => underTheHood(parseLegacy(s).actions[0]);
   assert.equal(hood('ensure the "Name" Textbox has the value attribute "Ada"'), 'the value attribute');
   assert.equal(
     hood('click the Button where the query is "css=[data-id=x]"'),
@@ -522,9 +525,9 @@ test('under the hood: attributes, page queries and named selectors are flagged (
   assert.equal(hood('click the @save'), 'the named selector @save');
   assert.equal(hood('click the "Save" Button'), undefined);
   assert.equal(hood('ensure the "Name" Textbox is "Ada"'), undefined);
-  const m = parseSentence('ensure the "Email" Textbox has an error "required"').actions[0];
+  const m = parseLegacy('ensure the "Email" Textbox has an error "required"').actions[0];
   assert.equal(m.expect, 'marker');
   assert.equal(m.marker, 'error');
   assert.equal(m.value, 'required');
-  assert.equal(parseSentence('ensure the "Email" Textbox has no warning').actions[0].not, true);
+  assert.equal(parseLegacy('ensure the "Email" Textbox has no warning').actions[0].not, true);
 });

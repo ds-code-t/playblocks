@@ -3,9 +3,9 @@
 // whole. save, get and a loop keep the `as` they always had.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSentence, writeSentence } from './grammar.ts';
+import { parseLegacy, writeLegacySentence } from './grammar.ts';
 
-const first = (s: string) => parseSentence(s).actions[0];
+const first = (s: string) => parseLegacy(s).actions[0];
 
 test('as at the end of a phrase is read on any step and written back', () => {
   for (const s of [
@@ -18,7 +18,7 @@ test('as at the end of a phrase is read on any step and written back', () => {
     const a = first(s);
     assert.equal(a.nameAs?.name, s.slice(s.lastIndexOf('"', s.length - 2) + 1, -1), s);
     assert.equal(a.nameAs?.whole, undefined, s);
-    assert.equal(writeSentence(parseSentence(s).actions), s);
+    assert.equal(writeLegacySentence(parseLegacy(s).actions), s);
   }
 });
 
@@ -26,20 +26,20 @@ test('parentheses name the whole thing, not the nearest one', () => {
   const a = first('click (the Link in the Row) as "l"');
   assert.deepEqual(a.nameAs, { name: 'l', whole: true });
   assert.equal(a.verb, 'click');
-  assert.equal(writeSentence([a]), 'click (the Link in the Row) as "l"');
+  assert.equal(writeLegacySentence([a]), 'click (the Link in the Row) as "l"');
 });
 
 test('a phrase that names what it found can head nested steps', () => {
-  assert.equal(parseSentence('wait for the Dialog as "d":').actions[0].nameAs?.name, 'd');
-  assert.equal(parseSentence('in the "Orders" Table as "t":').actions[0].nameAs?.name, 't');
+  assert.equal(parseLegacy('wait for the Dialog as "d":').actions[0].nameAs?.name, 'd');
+  assert.equal(parseLegacy('in the "Orders" Table as "t":').actions[0].nameAs?.name, 't');
   assert.throws(
-    () => parseSentence('wait for the Dialog:'),
+    () => parseLegacy('wait for the Dialog:'),
     /a colon goes after a phrase that finds something/,
   );
 });
 
 test('the name is there for the rest of the line', () => {
-  const p = parseSentence('click the "Add" Button as "b", hover over {{b}}');
+  const p = parseLegacy('click the "Add" Button as "b", hover over {{b}}');
   assert.equal(p.actions[0].nameAs?.name, 'b');
   assert.equal(p.actions[1].nameAs, undefined);
 });

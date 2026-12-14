@@ -120,7 +120,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   await page.check('#pic-options-exact');
   assert.equal(
     await page.textContent('#pic-options-preview'),
-    'ensure the "Color" Dropdown has exactly the options ("Red", and "Blue")',
+    'ensure the "Color" Dropdown options equal "Red" and "Blue"',
   );
   await page.click('#pic-options-ok');
   await page.waitForFunction(() =>

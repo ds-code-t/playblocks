@@ -3,7 +3,7 @@
   "steps": [
     {
       "key": "to",
-      "step": "select \"Joint ••••9032\" in the \"To account\" Dropdown"
+      "step": "select \"Joint ••••9032\" from the \"To account\" Dropdown"
     },
     {
       "key": "amount",

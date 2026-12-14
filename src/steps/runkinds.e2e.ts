@@ -10,9 +10,9 @@ const KINDS = `import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';
 
 test('run flow: a flow by name or by path, and nothing else', async () => {
-  await pb('run flow "Greet" with {{({"who": "Ada"})}}', { name: 'a' });
+  await pb('run flow "Greet" passing {{({"who": "Ada"})}}', { name: 'a' });
   expect(resolve('{{a}}')).toBe('Hello Ada!');
-  await pb('run flow "flows/greet.ts > Greet" with {{({"who": "Bo"})}}', { name: 'b' });
+  await pb('run flow "flows/greet.ts > Greet" passing {{({"who": "Bo"})}}', { name: 'b' });
   expect(resolve('{{b}}')).toBe('Hello Bo!');
   // A named step is not a flow: run "Saver" runs it, run flow "Saver" does not.
   await pb('save "1" as "x"', { name: 'Saver' });
@@ -25,16 +25,16 @@ test('run flow: a flow by name or by path, and nothing else', async () => {
 
 test('run test: the one test with that title, or a path; only a test', async () => {
   test.setTimeout(150_000);
-  await pb('run test "saves what it was given" with {{({"given": "by name"})}}', { name: 'n' });
+  await pb('run test "saves what it was given" passing {{({"given": "by name"})}}', { name: 'n' });
   expect(resolve('{{n}}')).toEqual({ echo: 'by name' });
-  await pb('run test "tests/target.spec.ts > saves what it was given" with {{({"given": "by path"})}}', {
+  await pb('run test "tests/target.spec.ts > saves what it was given" passing {{({"given": "by path"})}}', {
     name: 'p',
   });
   expect(resolve('{{p}}')).toEqual({ echo: 'by path' });
   await expect(pb('run test "Greet"')).rejects.toThrow(/no test called "Greet"/);
   await expect(pb('run test "flows/greet.ts > Greet"')).rejects.toThrow(/is a flow, not a test/);
   await expect(pb('run test "twice"')).rejects.toThrow(/2 tests are called "twice"/);
-  await expect(pb('run test "saves what it was given" using the "admin" profile')).rejects.toThrow(
+  await expect(pb('run test "saves what it was given" using the "admin" Profile')).rejects.toThrow(
     /a set of defaults belongs to a flow/,
   );
 });
@@ -42,7 +42,7 @@ test('run test: the one test with that title, or a path; only a test', async () 
 test('they are ordinary steps: the failure-mode slot, and use as a condition', async () => {
   // try: the failure is ignored.
   await pb('try run flow "Nowhere"');
-  await pb('if run flow "Greet" with {{({"who": "Cy"})}} then save "yes" as "ran"');
+  await pb('if run flow "Greet" passing {{({"who": "Cy"})}} then save "yes" as "ran"');
   expect(resolve('{{ran}}')).toBe('yes');
   await pb('if able to run flow "Nowhere" then save "yes" as "missing"');
   expect(resolve('{{missing}}')).toBeNull();

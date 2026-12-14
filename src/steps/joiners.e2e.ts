@@ -95,7 +95,7 @@ test('mouse paths: straight, horizontally first (a menu item by default), vertic
     await page.setContent(CASCADE);
     await runSentence(page, 'hover over the "Export" Menuitem', { timeout: 2000 });
     await assert.rejects(() =>
-      runSentence(page, 'hover over the "PDF" Menuitem vertically first', { timeout: 1000 }),
+      runSentence(page, 'vertically hover over the "PDF" Menuitem', { timeout: 1000 }),
     );
     assert.ok((await entered()).includes('Import'), `went down first: ${await entered()}`);
   } finally {

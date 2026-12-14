@@ -40,7 +40,7 @@ test('$HOOK tells a hook where it is; an active hook runs a sentence after each 
     hooks: {
       afterPhrase: { inherit: false },
       afterStep: {
-        mark: { step: 'save "{{$HOOK.sentence}}" as "lastStep" to the test' },
+        mark: { step: 'save "{{$HOOK.sentence}}" to the test as "lastStep"' },
         caption: { do: 'screenshot', caption: 'after step {{$HOOK.sentence}}', if: '{{$HOOK.passed}}' },
       },
     },

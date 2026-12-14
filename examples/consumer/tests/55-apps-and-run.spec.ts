@@ -9,10 +9,10 @@ test('an app folder: values by key, worked out per environment, and its own log 
   expect(resolve('{{who}}')).toBe('qa-user');
   expect(String(resolve('{{Portal.url}}'))).toMatch(/\/login\.html$/);
   await pb('log in to the "Portal" App');
-  await pb('ensure the URL contains "account"');
+  await pb('ensure the url contains "account"');
 });
 
 test('the run block runs a call kept as data, by its path', async () => {
-  await pb('run "data/calls/getPrice.yaml" with {{({"item": "pen"})}}', { name: 'price' });
+  await pb('run "data/calls/getPrice.yaml" passing {{({"item": "pen"})}}', { name: 'price' });
   expect(resolve('{{price}}')).toBeTruthy();
 });

@@ -7,7 +7,7 @@
     },
     {
       "key": "sort",
-      "step": "select \"Price: low to high\" in the \"Sort by\" Dropdown"
+      "step": "select \"Price: low to high\" from the \"Sort by\" Dropdown"
     },
     {
       "key": "add2",

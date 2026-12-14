@@ -26,11 +26,11 @@ test('open an app, act in it, read $APPS, and go back to the browser', async ({ 
   await pb('ensure the "More details" Button is visible');
   expect(page.url()).toContain('kitchen');
   // "in the ... App," acts in the app for the rest of the sentence only.
-  await pb('in the "Notepad" App, click the "File" Menu item, then ensure the "Exit" Menu item is visible');
+  await pb('in the "Notepad" App, click the "File" Menu Item, then ensure the "Exit" Menu Item is visible');
   await pb('ensure the "More details" Button is visible');
   // One phrase in the app, at the end.
-  await pb('click the "File" Menu item in the "Notepad" App');
-  await pb('ensure the "Exit" Menu item is visible in the "Notepad" App');
+  await pb('in the "Notepad" App, click the "File" Menu Item');
+  await pb('in the "Notepad" App, ensure the "Exit" Menu Item is visible');
   // The desktop (the taskbar) is an app too; here it is the same recording.
   await pb('switch to the desktop');
   await pb('ensure "{{$APP.desktop}}" is "true", then ensure "{{$APP.launched}}" is "false"');

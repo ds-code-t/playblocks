@@ -7,8 +7,8 @@ import { data, pb, repeat, settings, test, trackedValues } from 'playblocks';
 test('a page-load trigger fires where the page loaded; once means once', async () => {
   settings({
     triggers: {
-      'note loads': { on: 'page load', step: 'track "{{$uuid()}}" as a "load"' },
-      'first only': { on: 'page load', once: true, step: 'track "{{$uuid()}}" as a "first load"' },
+      'note loads': { on: 'page load', step: 'track "{{$uuid()}}" under "load"' },
+      'first only': { on: 'page load', once: true, step: 'track "{{$uuid()}}" under "first load"' },
     },
   });
   const before = trackedValues('load').length;
@@ -26,7 +26,7 @@ test('a page-load trigger fires where the page loaded; once means once', async (
 test('a watchdog ends just the step that took too long, runs its cleanup, and the test goes on', async () => {
   settings({
     triggers: {
-      'slow step': { on: 'step time', over: 400, onLimit: 'end step', cleanup: 'save "cleaned up" as "cleanup" to the test' },
+      'slow step': { on: 'step time', over: 400, onLimit: 'end step', cleanup: 'save "cleaned up" to the test as "cleanup"' },
     },
   });
   const t0 = Date.now();
@@ -48,6 +48,6 @@ test('the loop limit is a built-in trigger: overridden here, and switched off', 
 });
 
 test('track says the role outright; the tracked map is read across the run', async () => {
-  await pb('track "ORD-77" as an "order" that was created');
+  await pb('track "ORD-77" under "order" that was created');
   expect(trackedValues('order').at(-1)).toMatchObject({ kind: 'order', value: 'ORD-77', role: 'created' });
 });

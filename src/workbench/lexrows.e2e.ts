@@ -29,13 +29,13 @@ test('p', async ({ page }) => {
   await pb('for every Row containing "x" as "order":', async () => {
     await pb('click it');
   });
-  await pb('repeat until the "Done" Label is visible or 5 times:', async () => {
+  await pb('until the "Done" Label is visible, or the Step round is greater than 5:', async () => {
     await pb('click the "Next" Button');
   });
-  await pb('wait until the Spinner is hidden or 5 seconds');
+  await pb('until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second');
   await pb('click no Row #2');
   await pb('if the Row #3 containing "Done", click the "X" Button');
-  await pb('click all Rows');
+  await pb('click every Row');
 });
 `;
 
@@ -278,7 +278,7 @@ test('held forms of 2026-12-11 open as editable rows, with their claim words', a
 test('p', async ({ page }) => {
   await pb('ensure the "Name" Textbox has a value');
   await pb('ensure the Textbox label is "Name"');
-  await pb('click the Field where the identifier contains "Case"');
+  await pb('click the Field with an identifier containing "Case"');
   await pb('ensure the Status is "Open"');
 });
 `;

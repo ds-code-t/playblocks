@@ -50,14 +50,14 @@ test('groups, Sections, items and between', async () => {
     const run = (s: string) => runSentence(page, s, { timeout: 1500 });
     const out = () => page.locator('#out').textContent();
     // A group: the Open buttons that share their closest container, numbered in page order.
-    await run('click the 1st "Open" Button in the 2nd group');
+    await run('click the 1st "Open" Button in the 2nd Group');
     assert.equal(await out(), 'Open Order 3');
-    await run('click the last "Open" Button in the last group');
+    await run('click the last "Open" Button in the last Group');
     assert.equal(await out(), 'Open Return 2');
     // A parent group takes in a second group: Orders' two card lists; the grandparent, everything.
-    await run('click the last "Open" Button in the 1st parent group');
+    await run('click the last "Open" Button in the Parent of the 1st Group');
     assert.equal(await out(), 'Open Order 5');
-    await assert.rejects(() => run('click the 1st group'), /never found by itself/);
+    await assert.rejects(() => run('click the 1st Group'), /never found by itself/);
     // A Section by its label: the biggest container the label still starts.
     await run('click the 2nd "Open" Button in the "Returns" Section');
     assert.equal(await out(), 'Open Return 2');
@@ -70,16 +70,16 @@ test('groups, Sections, items and between', async () => {
       w.append(document.getElementById('orders')!, document.getElementById('returns')!);
       document.body.prepend(w);
     });
-    await run('ensure the parent "Orders" Section contains "Return 2"');
+    await run('ensure the Parent of the "Orders" Section contains "Return 2"');
     await run('ensure the "Orders" Section does not contain "Return 2"');
     // between: after one element and before another.
     await run('click the 1st Button between the "Totals" Heading and the "Notes" Heading');
     assert.equal(await out(), 'Sum');
     await run('ensure the last Button between the "Totals" Heading and the "Notes" Heading is "Average"');
     // The item of a match: its highest wrapper holding only that match.
-    await run('ensure the item of the 3rd "Open" Button has the class attribute "wrap"');
-    await run('ensure the item of the 3rd "Open" Button contains "Order 3"');
-    await run('ensure the item of the 3rd "Open" Button does not contain "Order 4"');
+    await run('ensure (the Item of the 3rd "Open" Button) "class" attribute is "wrap"');
+    await run('ensure the Item of the 3rd "Open" Button contains "Order 3"');
+    await run('ensure the Item of the 3rd "Open" Button does not contain "Order 4"');
     // The snapshot (desktop apps, agents, stored pages) reads the same words the same way.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());
     const texts = (q: string) => query(snap, q).map((m) => snap.node(m.ref).text.trim());

@@ -10,7 +10,7 @@ test('a secret field keeps no past values, and the log is not on the page (R12-1
   // Now included, the field still holds it; once cleared, nothing in the past does.
   await pb('ensure the "Password" Textbox was "hunter2-r12"');
   await pb('clear the "Password" Textbox');
-  await expect(pb('ensure the "Password" Textbox was "hunter2-r12" in the last 10 seconds')).rejects.toThrow();
+  await expect(pb('in the last 10 seconds, ensure the "Password" Textbox was "hunter2-r12"')).rejects.toThrow();
   // Nothing a page script can read: no global, no value anywhere on the window.
   const found = await page.evaluate(() => {
     const w = window as unknown as Record<string | symbol, unknown>;
@@ -85,16 +85,16 @@ test('a known secret typed into a plain field is not kept, and a page script can
   await page.addInitScript(THIEF);
   await pb('navigate to the "Kitchen" Page');
   expect(await page.evaluate(() => Array.isArray((window as unknown as { __stolen?: unknown }).__stolen))).toBe(true);
-  await pb('save "s3cr3t-r13-value" as "tok" as a secret');
+  await pb('save "s3cr3t-r13-value" kept secret as "tok"');
   await pb('enter "{{tok}}" into the "Notes" Textbox');
-  await pb('overwrite the "Notes" Textbox with "plain notes"');
+  await pb('set the "Notes" Textbox to "plain notes"');
   // The log works: a value only the past holds is found, in a field that never held a secret.
   await pb('enter "Ada" into the "Full name" Textbox, then clear the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox was "Ada" in the last 10 seconds');
+  await pb('in the last 10 seconds, ensure the "Full name" Textbox was "Ada"');
   // The Notes field held a secret, so it is a secret field from then on: even its plain value is not kept.
   await pb('clear the "Notes" Textbox');
-  await expect(pb('ensure the "Notes" Textbox was "plain notes" in the last 10 seconds')).rejects.toThrow();
-  await expect(pb('ensure the "Notes" Textbox was "{{tok}}" in the last 10 seconds')).rejects.toThrow();
+  await expect(pb('in the last 10 seconds, ensure the "Notes" Textbox was "plain notes"')).rejects.toThrow();
+  await expect(pb('in the last 10 seconds, ensure the "Notes" Textbox was "{{tok}}"')).rejects.toThrow();
   await page.waitForTimeout(200);
   const stolen = await page.evaluate(() => (window as unknown as { __stolen: string[] }).__stolen.join('|'));
   expect(stolen).not.toContain('s3cr3t-r13-value');

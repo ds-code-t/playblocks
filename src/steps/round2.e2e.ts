@@ -75,7 +75,7 @@ test('row 3: comparison modifiers on a page: ignoring case per comparison, the c
   const { defineDefinition, resetDefinitions } = await import('../lexicon/index.ts');
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });
   await assert.rejects(ok('ensure the Cell containing "order done"'));
-  await ok('ensure the Cell containing "order done" ignoring case');
+  await ok('ensure the Cell loosely contains "order done"');
   await withScope('step', 'lenient', async () => {
     setSettings(currentScope(), { comparison: 'ignoring case' });
     await ok('ensure the Cell containing "order done"');
@@ -118,6 +118,15 @@ test('G177: drag with locked-grammar queries on both sides; one quantified slot'
       });
     </script>`);
   t.after(() => browser.close());
+  // By hand: the mouse pressed on one and released on the other (before any drag, which leaves the
+  // browser's own mouse state behind it).
+  for (const s of [
+    { step: 'press the mouse on the 3rd Item' },
+    { step: 'release the mouse on the Region #2' },
+  ])
+    await runSentence(page, s.step, { timeout: 1000 });
+  assert.equal(await page.locator('#log').textContent(), 'Card C>P2;');
+  await page.evaluate(() => (document.getElementById('log')!.textContent = ''));
   const { parseSentence } = await import('./grammar.ts');
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
   await runSentence(page, 'drag the 2nd Item to the Region #2', { timeout: 1000 });

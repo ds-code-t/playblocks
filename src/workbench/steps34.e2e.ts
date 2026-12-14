@@ -38,7 +38,7 @@ test('p', async ({ page }) => {
       ]),
     },
   });
-  await pb('get "ref" matching "R-(\\\\\\\\d+)" from "{{email}}"');
+  await pb('save every /R-(\\\\d+)/ Match in "{{email}}" as "ref"');
 });
 `;
 

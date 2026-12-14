@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 import { data, pb, repeat, resolve, test, valueMap } from 'playblocks';
 
-const make = () => pb('save "{{$uuid()}}" as "id" to the test', { remember: { within: 'loop' } });
+const make = () => pb('save "{{$uuid()}}" to the test as "id"', { remember: { within: 'loop' } });
 
 test('within the loop: one ID for every pass, a new one when the loop runs again', async () => {
   const seen: string[] = [];
@@ -19,13 +19,13 @@ test('within the loop: one ID for every pass, a new one when the loop runs again
 });
 
 test('within the test: the same value all through the test; a maximum age renews it', async () => {
-  const once = () => pb('save "{{$uuid()}}" as "order" to the test', { remember: { within: 'test' } });
+  const once = () => pb('save "{{$uuid()}}" to the test as "order"', { remember: { within: 'test' } });
   await once();
   const first = data.get('order');
   await once();
   expect(data.get('order')).toBe(first);
   const young = () =>
-    pb('save "{{$uuid()}}" as "fresh" to the test', { remember: { within: 'test', maxAge: 1 }, name: 'fresh' });
+    pb('save "{{$uuid()}}" to the test as "fresh"', { remember: { within: 'test', maxAge: 1 }, name: 'fresh' });
   await young();
   const a = data.get('fresh');
   await new Promise((r) => setTimeout(r, 20));
@@ -38,9 +38,9 @@ test('within the loop, outside any loop, is an error that says so', async () => 
 });
 
 test('the value map: each saved value with its fixed id, when and where it was saved, and its attributes', async () => {
-  await pb('save "{{$uuid()}}" as "ticket" to the test', { remember: { within: 'test' }, name: 'make ticket' });
-  await pb('save "s3cr3t-value" as "pin" as a secret');
-  await pb('save "{{$uuid()}}" as "ticket" to the test', { remember: { within: 'test' }, name: 'make ticket' });
+  await pb('save "{{$uuid()}}" to the test as "ticket"', { remember: { within: 'test' }, name: 'make ticket' });
+  await pb('save "s3cr3t-value" kept secret as "pin"');
+  await pb('save "{{$uuid()}}" to the test as "ticket"', { remember: { within: 'test' }, name: 'make ticket' });
   const { test: mine } = valueMap();
   const ticket = mine.find((e) => e.key === 'ticket')!;
   const pin = mine.find((e) => e.key === 'pin')!;

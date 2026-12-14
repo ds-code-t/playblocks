@@ -8,30 +8,30 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { PbError } from '../registry/index.ts';
 import { testNamed } from './flows.ts';
-import { parseSentence, writeSentence } from './grammar.ts';
+import { parseLegacy, writeLegacySentence } from './grammar.ts';
 
 test('run test and run flow read as the run step, with the kind said', () => {
-  const t = parseSentence('run test "checkout as a guest"').actions[0];
+  const t = parseLegacy('run test "checkout as a guest"').actions[0];
   assert.equal(t.verb, 'run');
   assert.equal(t.runs, 'test');
   assert.equal(t.value, 'checkout as a guest');
-  const f = parseSentence('run flow "login"').actions[0];
+  const f = parseLegacy('run flow "login"').actions[0];
   assert.equal(f.verb, 'run');
   assert.equal(f.runs, 'flow');
   // without the word, the step is the one it always was
-  assert.equal(parseSentence('run "login"').actions[0].runs, undefined);
+  assert.equal(parseLegacy('run "login"').actions[0].runs, undefined);
   // everything the run step takes
-  const full = parseSentence('run flow "Greet" with {{m}} using the "admin" profile in the background')
+  const full = parseLegacy('run flow "Greet" with {{m}} using the "admin" profile in the background')
     .actions[0];
   assert.deepEqual(
     { runs: full.runs, set: full.set, input: full.input, background: full.background },
     { runs: 'flow', set: 'admin', input: '{{m}}', background: true },
   );
-  const end = parseSentence('when the test ends, run flow "Delete the order" with "{{order}}"').actions[0];
+  const end = parseLegacy('when the test ends, run flow "Delete the order" with "{{order}}"').actions[0];
   assert.equal(end.atEnd, true);
   assert.equal(end.runs, 'flow');
   // the name is quoted, as every name the run step takes
-  assert.throws(() => parseSentence('run flow login'));
+  assert.throws(() => parseLegacy('run flow login'));
 });
 
 test('they are written back with their word', () => {
@@ -43,16 +43,16 @@ test('they are written back with their word', () => {
     'run test "tests/pay.spec.ts > Pay by card" with "{{buyer}}"',
     'when the test ends, run flow "Delete the order" with "{{order}}"',
   ])
-    assert.equal(writeSentence(parseSentence(s).actions), s);
+    assert.equal(writeLegacySentence(parseLegacy(s).actions), s);
 });
 
 test('ordinary steps: the failure-mode slot, and use as a condition', () => {
-  assert.equal(parseSentence('verify run flow "login"').ifItFails, 'soft');
-  assert.equal(parseSentence('try run test "smoke"').ifItFails, 'ignore');
-  const cond = parseSentence('if run flow "login" then click the "OK" Button').actions[0];
+  assert.equal(parseLegacy('verify run flow "login"').ifItFails, 'soft');
+  assert.equal(parseLegacy('try run test "smoke"').ifItFails, 'ignore');
+  const cond = parseLegacy('if run flow "login" then click the "OK" Button').actions[0];
   assert.equal(cond.verb, 'if');
   assert.equal(cond.works?.runs, 'flow');
-  const able = parseSentence('if able to run test "smoke" then click the "OK" Button').actions[0];
+  const able = parseLegacy('if able to run test "smoke" then click the "OK" Button').actions[0];
   assert.equal(able.able, true);
   assert.equal(able.works?.runs, 'test');
 });

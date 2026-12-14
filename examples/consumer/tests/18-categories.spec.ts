@@ -32,6 +32,6 @@ test('wait for loading looks in every frame, with the default markers', async ({
   expect(Date.now() - t0).toBeGreaterThanOrEqual(700);
   for (const m of ['role="progressbar"', 'data-loading="true"', 'class="loading"']) {
     await page.setContent(busy(m, 300));
-    await pb('wait for loading to finish or 5 seconds, then save it as "done"');
+    await pb('wait for the Loading, then save it as "done"');
   }
 });

@@ -27,7 +27,7 @@ test("states: checks and filters for the new states, and an element type's own w
       <label>Card <input class="pb-err"></label>`);
     const ok = (s: string) => runSentence(page, s, { timeout: 2000 });
     await ok('ensure the "Email" Textbox is invalid');
-    await ok('ensure the "Email" Textbox is in error');
+    await ok('ensure the "Email" Textbox is invalid');
     await ok('ensure the "Nick" Textbox is valid');
     await ok('ensure the "Nick" Textbox is optional');
     await ok('ensure the "Nick" Textbox is not required');
@@ -41,7 +41,7 @@ test("states: checks and filters for the new states, and an element type's own w
     await ok('ensure the unselected Tab is "Two"');
     // An element type that shows "invalid" its own way (a class), inherited like the rest.
     registerCategory('Card field', { roles: ['textbox'], states: { invalid: '.pb-err' } });
-    await ok('ensure the "Card" Card field is invalid');
+    await ok('ensure the "Card" Card Field is invalid');
     // The snapshot agrees, on any surface's markup.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());
     assert.equal(query(snap, 'the invalid Textbox').length, 1);
@@ -106,7 +106,7 @@ test('human mode names only what a person sees (Dan, 2026-12-06 01:22)', async (
     assert.equal(query(snap, 'the "Settings" Button', { mode: 'full' }).length, 1);
     // An element type can allow hidden names (a profile says the gear icon is the Settings Button).
     registerCategory('Icon button', { roles: ['button'], hiddenNames: true });
-    await runSentence(page, 'click the "Settings" Icon button', t);
+    await runSentence(page, 'click the "Settings" Icon Button', t);
   } finally {
     await browser.close();
   }

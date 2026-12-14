@@ -24,6 +24,6 @@ test('a repeat passes a row switched off by', async () => {
     seen.push(resolve('{{name}}'));
   });
   expect(seen).toEqual(['Ada', 'Cy']);
-  await pb('repeat for any {{shoppers}}: save "{{name}}" as "last" to the test', { with: { shoppers } });
+  await pb('for any of {{shoppers}}: save "{{name}}" to the test as "last"', { with: { shoppers } });
   expect(resolve('{{last}}')).toBe('Cy');
 });

@@ -20,7 +20,7 @@ test('part pictures', async ({ page }) => {
   await page.setContent(${JSON.stringify(PAGE)});
   settings({ hooks: { afterPhrase: { screenshot: 'off' } } });
   await pb('take a screenshot of the "Total" Section as "The total"');
-  await pb('take a screenshot of the "Total" Section with 10 px around it as "Total, wider"');
+  await pb('take a screenshot of the "Total" Section reaching 10 pixels around it as "Total, wider"');
   await log('Save button', { screenshot: { of: 'the "Save" Button' } });
   // Nothing scrolled to take them.
   if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error('the page scrolled');

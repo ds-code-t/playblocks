@@ -40,12 +40,12 @@ test('text saved now is filled when it is read later', async () => {
 
 test('a check asks for it anywhere: is fully resolved', async () => {
   await pb('save "Order for {{buyer}}" as "subject"');
-  await expect(pb('ensure "{{subject}}" is fully resolved', { timeout: 500 })).rejects.toThrow(
+  await expect(pb('ensure "{{subject}}" is resolved', { timeout: 500 })).rejects.toThrow(
     /\{\{buyer\}\} is not filled/,
   );
-  await pb('ensure "{{subject}}" is not fully resolved');
-  await pb('if "{{subject}}" is fully resolved, save "yes" as "ready", else save "no" as "ready"');
+  await pb('ensure "{{subject}}" is not resolved');
+  await pb('if "{{subject}}" is resolved then save "yes" as "ready", else save "no" as "ready"');
   await pb('ensure "{{ready}}" is "no"');
   await pb('save "Ada" as "buyer"');
-  await pb('ensure "{{subject}}" is fully resolved');
+  await pb('ensure "{{subject}}" is resolved');
 });

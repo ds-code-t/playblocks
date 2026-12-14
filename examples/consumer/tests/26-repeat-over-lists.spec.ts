@@ -12,7 +12,7 @@ test('a sentence: the rest of it runs once per row, and the colon scopes it to t
   const seen: string[] = [];
   // The header row has no View button, so the first pass is skipped with an inline if.
   await pb(
-    'repeat for every Row in the "Orders" Table: if {{$loop > 1}}, click the "View" Button, then save "{{$loop}}" as "last"',
+    'for every Row in the "Orders" Table: if "{{$loop > 1}}" then click the "View" Button, then save "{{$loop}}" as "last"',
   );
   expect(resolve('{{last}}')).toBe(4);
   await pb('ensure the "viewing A-3" Text is visible');
@@ -37,11 +37,11 @@ test('a saved list: current item and loop count, without changing the context', 
   expect(n).toBe(2);
   expect(ids).toEqual(['O-1', 1, 'O-2', 2]);
   // Without the colon, the item's properties are not saved by name.
-  await pb('repeat for any orders, save "{{$current.total}}" as "t"');
+  await pb('for any of {{orders}}, save "{{$current.total}}" as "t"');
   expect(resolve('{{t}}')).toBe(7);
   expect(resolve('{{id}}')).toBeNull();
   // With the colon (context), they are.
-  await pb('repeat for any orders: save "{{id}}" as "lastId"');
+  await pb('for any of {{orders}}: save "{{id}}" as "lastId"');
   expect(resolve('{{lastId}}')).toBe('O-2');
 });
 
@@ -57,9 +57,9 @@ test('what a get reads: a property from a value', async () => {
 test('every needs at least one item; any allows none', async () => {
   data.set('none', []);
   expect(await repeat({ forAny: '{{none}}' }, () => {})).toBe(0);
-  await pb('repeat for any {{none}}, click the "Missing" Button');
+  await pb('for any of {{none}}, click the "Missing" Button');
   await expect(repeat({ forEvery: '{{none}}' }, () => {})).rejects.toThrow(/nothing to repeat for/);
-  await expect(pb('repeat for every {{none}}, click the "Missing" Button')).rejects.toThrow(
+  await expect(pb('for all of {{none}}, click the "Missing" Button')).rejects.toThrow(
     /nothing to repeat for/,
   );
 });

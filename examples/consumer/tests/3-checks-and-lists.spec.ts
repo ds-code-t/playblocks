@@ -10,18 +10,18 @@ test('compare modes from the quote style', async ({ page }) => {
   // '...' ignores case.
   await pb("ensure '{{hw}}' is 'hello world'");
   // `...` is exact: nothing cleaned up, so this check would fail.
-  await pb('verify `{{hw}}` is not `Hello World`');
+  await pb('verify "{{hw}}" does not literally equal "Hello World"');
   // ~...~ compares letters only.
   await pb("ensure ~Hello, World!~ is ~HelloWorld~");
   // Numbers compare as numbers first; equality can take a margin.
   await pb('ensure "12.50" equals "12.5"');
-  await pb('ensure "12.504" equals "12.5" within 0.01');
+  await pb('ensure "12.504" equals "12.5" within \'0.01\'');
   // The same styles work on a page element's text.
   await pb('ensure the "Hello World" Text is visible');
 });
 
 test('explicit lists: all of (...) and any of (...)', async () => {
   await pb('navigate to the "Home" Page');
-  await pb('ensure all of (the "Save" Button, the "Cancel" Button) are visible');
-  await pb('ensure any of (the "Delete" Button, the "Save" Button) is visible');
+  await pb('ensure all of (the "Save" Button and the "Cancel" Button) are visible');
+  await pb('ensure any of (the "Delete" Button and the "Save" Button) are visible');
 });

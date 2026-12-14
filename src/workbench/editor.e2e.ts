@@ -96,7 +96,7 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
     await new Promise((r) => setTimeout(r, 100));
   assert.match(
     readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
-    /await pb\('click the "Pay" Button, then wait 1 second'\);/,
+    /await pb\('click the "Pay" Button, then wait for 1 second'\);/,
   );
 
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));

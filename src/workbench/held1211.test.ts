@@ -14,8 +14,9 @@ const SENTENCES = [
   'if verified the Dialog is visible then click the "OK" Button',
   'run test "checkout as a guest"',
   'run flow "login"',
-  'click the Textbox where the label is "Name"',
-  'click the Field where the identifier contains "Case"',
+  // `with` takes parts; `where` is freed (held 2026-12-13 01:09).
+  'click the Textbox with a "Name" label',
+  'click the Field with an identifier containing "Case"',
   'ensure the "Name" Textbox has a value',
   'ensure the "Notes" Textbox has no value',
   'ensure the Cell duration is less than 2 hours',

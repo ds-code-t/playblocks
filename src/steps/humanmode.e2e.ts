@@ -52,7 +52,10 @@ test('two queries per definition: the unrestricted one joins outside human mode'
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.setContent('<div class="card">One</div><div data-testid="order-card">Two</div>');
-  await runSentence(page, 'ensure 1 Order Card exists', { timeout: 600, mode: 'human' });
-  await runSentence(page, 'ensure 2 Order Cards exist', { timeout: 600, mode: 'full' });
-  await runSentence(page, 'under the hood, ensure 2 Order Cards exist', { timeout: 600, mode: 'human' });
+  await runSentence(page, 'ensure exactly 1 Order Card exists', { timeout: 600, mode: 'human' });
+  await runSentence(page, 'ensure exactly 2 Order Cards exist', { timeout: 600, mode: 'full' });
+  await runSentence(page, 'under the hood, ensure exactly 2 Order Cards exist', {
+    timeout: 600,
+    mode: 'human',
+  });
 });

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { version } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
-import { pb, test } from 'playblocks';
+import { pb, registerCategory, test } from 'playblocks';
 
 const windows = process.platform === 'win32';
 const desktop = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
@@ -76,7 +76,7 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
   }
   if (desktop) {
     await pb('enter "Ada" into the "Full name" Textbox, then click the "I agree" Checkbox');
-    await pb('select "Green" in the "Colour" Combobox');
+    await pb('select "Green" from the "Colour" Combobox');
     await pb('click the "Save" Button, then ensure the "Status" Text is "Saved Ada (agreed) Green"');
     // A modal dialog is a window in the app's tree: accepted with Enter, dismissed with Escape.
     await pb('dismiss the next Dialog, then click the "Delete" Button');
@@ -84,14 +84,16 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('accept the next Dialog, then click the "Delete" Button');
     await pb('ensure the "Status" Text is "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
-    await pb('click the Button where the query is "paint~#d32f2f>40%", then ensure the "Status" Text is "Danger clicked"');
+    // A query belongs in a type's definition (2026-12-13 01:01): the Red Button is defined by it.
+    registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
+    await pb('click the Red Button, then ensure the "Status" Text is "Danger clicked"');
     // G153: ordinals count the drawn boxes in reading order, not the app's tree order.
     await pb('switch to the "Red buttons" Tab');
-    await pb('click the 2nd Button where the query is "paint~#d32f2f>40%"');
+    await pb('click the 2nd Red Button');
     await pb('ensure the "Red status" Text is "Top right"');
-    await pb('click the last Button where the query is "paint~#d32f2f>40%"');
+    await pb('click the last Red Button');
     await pb('ensure the "Red status" Text is "Top right Bottom right"');
-    await pb('click every Button where the query is "paint~#d32f2f>40%"');
+    await pb('click every Red Button');
     await pb('ensure the "Red status" Text is "Top right Bottom right Top left Top right Middle Bottom left Bottom right"');
     // Tabs in the app.
     await pb('switch to the "Lists" Tab');

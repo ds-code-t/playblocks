@@ -23,7 +23,7 @@ for (const mode of ['human', 'full'] as const) {
     test('navigation and page checks', async () => {
       await pb('ensure the title is "PB Test Site"');
       await pb('ensure the title contains "Test"');
-      await pb('ensure the URL contains "vocab.html"');
+      await pb('ensure the url contains "vocab.html"');
       await pb('ensure the "Shop" Heading is visible');
       await pb('verify the "Tooltip shown" Text is hidden');
     });
@@ -32,7 +32,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('enter "Ava" into the "Name" Textbox');
       await pb('enter " Lee" into the "Name" Textbox');
       await pb('ensure the "Name" Textbox is "Ava Lee"');
-      await pb('overwrite the "Name" Textbox with "Bo"');
+      await pb('set the "Name" Textbox to "Bo"');
       await pb('ensure the "Name" Textbox is "Bo"');
       await pb('clear the "Name" Textbox');
       await pb('ensure the "Name" Textbox is ""');
@@ -60,7 +60,7 @@ for (const mode of ['human', 'full'] as const) {
     test('ordinals, context, and states', async () => {
       await pb('click the 2nd "View" Button');
       await pb('ensure the "view B2" Text is visible');
-      await pb('click the "View" Button near "A1"');
+      await pb('click the "View" Button near the "A1" Element');
       await pb('ensure the "view A1" Text is visible');
       await pb('click the "View" Button after "B2"');
       await pb('ensure the "view B2" Text is visible');
@@ -85,9 +85,9 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('mouse: double click, right click, hover', async () => {
-      await pb('double click the "Twice" Button');
+      await pb('double-click the "Twice" Button');
       await pb('ensure the "twice done" Text is visible');
-      await pb('right click the "Context" Button');
+      await pb('right-click the "Context" Button');
       await pb('ensure the "context menu" Text is visible');
       await pb('hover over the "Hover me" Button');
       await pb('ensure the "Tooltip shown" Text is visible');
@@ -116,10 +116,10 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('attach and wait', async () => {
-      await pb('attach a new file "note.txt" with "hello" to the "Upload" Button');
+      await pb('attach a new "note.txt" File containing "hello" to the "Upload" Button');
       await pb('ensure the "file: note.txt" Text is visible');
       await pb('click the "Finish" Button');
-      await pb('wait until the "Done" Text is not displayed');
+      await pb('until the "Done" Text is not displayed then wait for 1 second');
       await pb('wait 0.1 seconds');
       await pb('wait for the "Shop" Heading');
     });

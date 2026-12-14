@@ -21,10 +21,10 @@ after(async () => {
 const SPEC = `import { test, pb } from 'playblocks';
 
 test('p', async ({ page }) => {
-  await pb('open a new Browser as "Tokyo" with "Device" "iPhone 13" and "Time zone" "Asia/Tokyo"');
-  await pb('set the browser\\'s "Time zone" to "Europe/Paris"');
-  await pb('set the browser\\'s "Screen size" to "375x812"');
-  await pb('save "qa" as "env" as a constant');
+  await pb('open a new Browser having "Device" set to "iPhone 13" and "Time zone" set to "Asia/Tokyo" as "Tokyo"');
+  await pb('set the Browser "Time zone" setting to "Europe/Paris"');
+  await pb('set the Browser "Screen size" setting to "375x812"');
+  await pb('save "qa" kept constant as "env"');
   await pb('ensure "{{env}}" is "qa"');
   await pb('ensure "{{users.ada.email}}" is "{{$SYSTEM.user}}"');
   await pb('ensure "{{$BROWSER.tab.title}}" is "x"');

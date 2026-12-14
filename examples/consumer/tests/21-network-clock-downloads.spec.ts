@@ -16,10 +16,10 @@ test.beforeEach(async ({ page }) => {
 
 test('answer the page with a value or a status; stop answering; block', async () => {
   // (A list saved with "save" goes in as one entry per item; $all reads them all back.)
-  await pb('save "{{[{"id": 1}, {"id": 2}]}}" as "orders"');
-  await pb('when the page calls "/api/orders", answer with "{{$all(orders)}}"');
+  await pb('save {{[{"id": 1}, {"id": 2}]}} as "orders"');
+  await pb('answer "/api/orders" with "{{$all(orders)}}"');
   await pb('click the "Load" Button, then ensure the "2 orders" Text is visible');
-  await pb('when the page calls "**/api/pay", answer with status 503');
+  await pb('answer "**/api/pay" with a "503" status');
   await pb('click the "Pay" Button, then ensure the "pay 503" Text is visible');
   await pb('stop answering "/api/orders"');
   await pb('block requests to "/api/orders"');
@@ -27,8 +27,8 @@ test('answer the page with a value or a status; stop answering; block', async ()
 });
 
 test('wait for a request the phrase before makes, and keep its response', async () => {
-  await pb('when the page calls "/api/orders", answer with "{{[{"id": 7}]}}"');
-  await pb('click the "Load" Button, then wait for the request to "/api/orders", then save it as "resp"');
+  await pb('answer "/api/orders" with {{[{"id": 7}]}}');
+  await pb('click the "Load" Button, then wait for the "/api/orders" Request, then save it as "resp"');
   expect(resolve('{{resp.status}}')).toBe(200);
   expect(resolve('{{resp.body[0].id}}')).toBe(7);
 });
@@ -39,14 +39,14 @@ test('go offline and online', async () => {
 });
 
 test("the page's clock: set, pause, move forward", async () => {
-  await pb('set the clock to "2026-01-01T09:00:00Z"');
+  await pb('set the Clock to "2026-01-01T09:00:00Z"');
   await pb('click the "Now" Button, then ensure the "2026-01-01T09:00" Text is visible');
   await pb('move the clock forward 2 hours');
   await pb('click the "Now" Button, then ensure the "2026-01-01T11:00" Text is visible');
 });
 
 test('wait for the download the click starts, and keep the file', async () => {
-  await pb('click the "Export" Link, then wait for the download, then save it as "file"');
+  await pb('click the "Export" Link, then wait for the Download, then save it as "file"');
   expect(resolve('{{file.name}}')).toBe('note.txt');
   expect(readFileSync(resolve('{{file.file}}') as string, 'utf8')).toBe('hello there');
 });
