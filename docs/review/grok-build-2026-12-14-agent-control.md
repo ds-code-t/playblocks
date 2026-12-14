@@ -277,7 +277,11 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 
 ### Commits
 
-Filled in after the push.
+- `e86770ab` compare runs by step key, and build HAR and OTLP from plain rows
+- `fa805ab8` baselines, a trend, and HAR and OTLP export
+- `9c201c43` keep each run's script version on the index
+- `b80f1b6d` negotiate MCP 2026-07-28 and acknowledge a listen
+- `e5c06eab` document baselines, the measurements, and calls A30 to A33
 
 ## Not finished
 
