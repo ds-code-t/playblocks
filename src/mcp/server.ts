@@ -62,6 +62,8 @@ export const CORE_TOOLS = new Set([
   'act',
   'reveal',
   'step',
+  // a page dialog blocks the page until it is answered (A38): one call away, never via `op`
+  'dialog',
   'wait',
   'screenshot',
   // what happened

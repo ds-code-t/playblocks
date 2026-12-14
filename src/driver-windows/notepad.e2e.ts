@@ -27,7 +27,8 @@ async function notepadTitle(): Promise<string> {
     [
       '-NoProfile',
       '-Command',
-      'Get-Process -Name Notepad -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }',
+      // No Notepad process makes PowerShell exit 1 (G-4): a clean machine is "no window", not an error.
+      'Get-Process -Name Notepad -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }; exit 0',
     ],
     { encoding: 'utf8' },
   );

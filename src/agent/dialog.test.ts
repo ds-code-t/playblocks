@@ -61,3 +61,64 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
     (e: { code: string }) => e.code === 'E_NOT_FOUND',
   );
 });
+
+test('a step whose click opens a dialog replies at once with the blocking line, and its run stops (G-1)', async () => {
+  const { Snapshot } = await import('../snapshot/index.ts');
+  const page = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<button data-pb-box="10,10,80,30">Delete</button><button data-pb-box="100,10,80,30">Undo</button>',
+  });
+  let release: () => void = () => {};
+  const acts: string[] = [];
+  const s: Record<string, unknown> & { watch: { rows: unknown[]; openDialog?: unknown } } = {
+    id: 's1',
+    kind: 'browser',
+    watch: { rows: [] },
+  };
+  s.driver = {
+    kind: 'browser',
+    snapshot: async () => page.file,
+    // The page's click handler runs confirm(): the click does not return until it is answered.
+    act: (ref: string) => {
+      acts.push(ref);
+      s.watch.openDialog = {
+        type: 'confirm',
+        message: 'Delete it?',
+        seq: 3,
+        answer: { accept: async () => release(), dismiss: async () => release() },
+      };
+      return new Promise<void>((r) => {
+        release = () => {
+          s.watch.openDialog = undefined;
+          r();
+        };
+      });
+    },
+  };
+  const m = {
+    get: () => s,
+    snap: async () => {
+      blockedBy(s as never);
+      s.last = page;
+      return page;
+    },
+    input: (_s: unknown, fn: () => Promise<unknown>) => fn(),
+    cwd: '.',
+  };
+  const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;
+  const t0 = Date.now();
+  const reply = (await stepOp.run(
+    { sentence: 'click the "Delete" Button, then click the "Undo" Button', timeout: 8000, counters: false },
+    ctx,
+  )) as [{ blocked?: string }, string];
+  assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
+  assert.equal(reply[0].blocked, 'dialog confirm "Delete it?" [blocking] watch:3');
+  assert.match(reply[1], /changed=true/);
+  // Answering the dialog lets the click return; the rest of the sentence does not run.
+  const done = (await dialogOp.run({ answer: 'dismiss' }, ctx)) as { answered: string };
+  assert.equal(done.answered, 'dismiss');
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(acts.length, 1, `acted on ${acts.join(', ')}`);
+});

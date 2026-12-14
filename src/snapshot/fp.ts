@@ -23,5 +23,7 @@ export function testIdOf(n: SNode): string {
 
 /** The fingerprint printed next to a ref (`fp:` plus 12 hex characters). */
 export function nodeFp(snap: Snapshot, n: SNode): string {
-  return fpValue(n.role, n.name, structureOf(snap, n), testIdOf(n));
+  // A text node has no accessible name: its words are its name here (G-8: `text "Name"` and
+  // `text "Color"` under the same tags hashed alike).
+  return fpValue(n.role, n.name || n.text.trim().slice(0, 200), structureOf(snap, n), testIdOf(n));
 }

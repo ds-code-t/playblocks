@@ -458,12 +458,16 @@ Written, not run (Windows and Chrome, for Grok): `src/agent/attention.e2e.ts` (c
 
 Measurements: the `ops` index is 2,173 bytes before and after (`b927e0f` against `daa9001`); the operations went from 329 to 334 (`attention.rules`, `dialog`, `state.clear`, `net.resend`, `audit.forms`). No live call was timed, because no browser ran here.
 
+## Windows test fixes (`claude-1214b`, 11:05 AM MST)
+
+Grok's Windows and Chrome run found G-1 to G-10. Fixed under A44: G-1 (a step that opens a dialog hung), G-2 (`attention`/`dialog` missing from the groups and the catalog), G-4 (`notepadTitle()` on a clean machine), G-5 (`attention.e2e.ts` split into four tests) and G-8 (text-node fingerprints). G-3 is most likely a stale `dist/`: rerun `records.e2e` after `npm run build`. G-6, G-7, G-9, G-10 and the proposals in that report wait for Dan.
+
 ## Not done
 
 1. **Desktop reruns** (G207): `45-windows-apps`, `notepad.e2e`, `graft.e2e` and `44-desktop-apps`, once each on Windows. The Notepad tests now skip with a reason when a Notepad window is already open; close it first to run them.
 2. **Real Windows runs of Phase 69** (G212): the two-run stale-baseline test and the consumer test run twice, once changed.
 3. **Dogfood round 3** (G212): the Windows desktop and the Workbench UI through the CLI and MCP, a test built from live sentences and saved with `spec.save`, a failure isolated on the live session, fresh metrics, repeated until a round finds nothing.
-4. **The first run of the new e2e cases** listed above.
+4. **Reruns on Windows after `npm run build`:** `attention.e2e` (four tests now; the bfcache one may fail as A37 foresaw), `records.e2e` (G-3), and `notepad.e2e` with the G207 desktop reruns.
 5. **`letters only` in the menus** (G213, needs Dan): it has no adverb in the grammar.
 
 Also not done, by decision (call numbers in the judgment file): the MCP SDK (A1), `chrome-devtools-mcp` (A18), a CLI daemon (A15), BiDi (A16), pausing breakpoints (A20), DuckDB and Parquet (A13), WebMCP, a `webauthn` family, JS coverage, an animations flag and Recorder import (A34), the Lighthouse `agentic-browsing` category (refused on the pinned 12.8.2). Not run: the full regression (A14) and its per-part timings.

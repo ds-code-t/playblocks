@@ -24,3 +24,18 @@ test('the same role and name in a different place, or with a test id, is a diffe
   const [one, two] = s.nodes.filter((n) => n.role === 'button');
   assert.notEqual(nodeFp(s, one!), nodeFp(s, two!));
 });
+
+test('text nodes with different words under the same tags have different fingerprints (G-8)', async () => {
+  const { Snapshot } = await import('./index.ts');
+  const { nodeFp } = await import('./fp.ts');
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<label data-pb-box="0,0,50,20">Name</label><label data-pb-box="0,30,50,20">Color</label><label data-pb-box="0,60,50,20">Gift wrap</label>',
+  });
+  const texts = snap.nodes.filter((n) => !n.name && n.text.trim());
+  const fps = new Set(texts.map((n) => nodeFp(snap, n)));
+  assert.ok(texts.length >= 2, JSON.stringify(snap.nodes.map((n) => [n.role, n.name, n.text])));
+  assert.equal(fps.size, texts.length);
+});

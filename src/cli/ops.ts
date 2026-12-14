@@ -51,6 +51,8 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'vitals',
       'watch',
       'view',
+      'dialog',
+      'attention',
       'overlay',
       'overlap',
       'open',

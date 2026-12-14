@@ -92,6 +92,8 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   logpoint: 'agent',
   mem: 'agent',
   view: 'agent',
+  attention: 'agent',
+  dialog: 'agent',
   state: 'agent',
   vitals: 'agent',
   audit: 'agent',

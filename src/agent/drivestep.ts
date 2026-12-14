@@ -31,33 +31,50 @@ async function runWithReceipt(
   s: Session,
   sentence: string,
   opts: { mode?: 'human' | 'full'; timeout?: number; receipt: boolean },
-): Promise<{ done: string[]; saved: Record<string, string>; receipt?: StepReceipt }> {
+): Promise<{ done: string[]; saved: Record<string, string>; receipt?: StepReceipt; stoppedAt?: string }> {
   const base = sessionHost(m, s);
-  if (!opts.receipt) return runOnHost(base, sentence, opts);
   const mode = opts.mode ?? 'human';
   let acted: { ref: string; box?: string } | undefined;
   let before = '';
+  // A page dialog stops the step (G-1): the click that opened it does not return until the dialog
+  // is answered, so the step replies with the blocking state, and anything the unfinished run
+  // tries afterwards fails instead of running on quietly once the dialog is answered.
+  const stop = { on: false };
   const raw = base.driver;
   const note = (ref: string) => {
+    if (!opts.receipt) return;
     const n = base.last?.byRef.get(ref);
     const box = boxText(n);
     acted = { ref, ...(box ? { box } : {}) };
     before = base.last ? outline(base.last, { mode }) : before;
   };
+  const stopped = () => {
+    if (stop.on)
+      throw new PbError('E_STATE', 'the step stopped at a page dialog', {
+        possibleCause: 'a page dialog opened during the step; it was reported as blocking',
+      });
+  };
   const driver = new Proxy(raw, {
     get(target, prop, receiver) {
       if (prop === 'act')
         return (ref: string, action: Action) => {
+          stopped();
           note(ref);
           return target.act(ref, action);
         };
       if (prop === 'drag' && typeof target.drag === 'function')
         return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {
+          stopped();
           note(ref);
           return target.drag!(ref, to);
         };
       const v = Reflect.get(target, prop, receiver);
-      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      return typeof v === 'function'
+        ? (...args: unknown[]) => {
+            stopped();
+            return (v as (...a: unknown[]) => unknown).apply(target, args);
+          }
+        : v;
     },
   }) as Driver;
   const host: DriverHost = {
@@ -68,7 +85,10 @@ async function runWithReceipt(
     get last() {
       return base.last;
     },
-    snap: () => base.snap(),
+    snap: () => {
+      stopped();
+      return base.snap();
+    },
     input: (fn) => base.input(fn),
     get armed() {
       return base.armed;
@@ -77,9 +97,35 @@ async function runWithReceipt(
       base.armed = v;
     },
   };
-  const result = await runOnHost(host, sentence, opts);
+  const run = runOnHost(host, sentence, opts);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const dialog = new Promise<'dialog'>((resolve) => {
+    if (!s.watch) return;
+    timer = setInterval(() => {
+      if (s.watch?.openDialog) resolve('dialog');
+    }, 25);
+  });
+  let result: { done: string[]; saved: Record<string, string> } | 'dialog';
+  try {
+    result = await Promise.race([run, dialog]);
+  } finally {
+    if (timer) clearInterval(timer);
+  }
+  if (result === 'dialog') {
+    stop.on = true;
+    // The unfinished run ends with E_STATE once the dialog is answered; nobody waits for it.
+    run.catch(() => undefined);
+    const stoppedAt = dialogLine(s) ?? 'a page dialog';
+    return {
+      done: [],
+      saved: {},
+      stoppedAt,
+      ...(opts.receipt ? { receipt: { ref: acted?.ref, box: acted?.box, changed: true } } : {}),
+    };
+  }
+  if (!opts.receipt) return result;
   let changed = false;
-  // A dialog the step opened blocks the page: that is the change, and the page is not read.
+  // A dialog the step opened at its very end blocks the page: that is the change, and the page is not read.
   if (acted) changed = dialogLine(s) ? true : outline(await host.snap(), { mode }) !== before;
   return { ...result, receipt: { ref: acted?.ref, box: acted?.box, changed } };
 }
