@@ -493,11 +493,71 @@ let selectorsSig: string | undefined;
  */
 const fileCategories = new Set<string>();
 
+/** The value type files in profile folders, nested ones too (profiles/Pega/Claims/…). */
+function profileValueTypeFiles(root: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, depth: number) => {
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const n of names) {
+      if (n.startsWith('.') || n === 'node_modules') continue;
+      const full = join(dir, n);
+      try {
+        if (statSync(full).isDirectory()) {
+          if (depth < 6) walk(full, depth + 1);
+        } else if (n === 'valuetypes.selectors.yaml') out.push(full);
+      } catch {}
+    }
+  };
+  walk(join(root, 'profiles'), 0);
+  return out.sort();
+}
+
+/**
+ * A file's value types (held 2026-12-12 02:51 to 02:56): valueTypes: { order-id: { pattern, flags,
+ * mustMatch, of, description, examples } }, or a name and its pattern alone. A file in a profile
+ * folder gives that profile's own (profiles/default: the project's).
+ */
+async function defineValueTypesFrom(root: string, file: string, valueTypes: unknown): Promise<void> {
+  if (valueTypes === undefined) return;
+  const { defineValueType } = await import('../lexicon/index.ts');
+  const rel = relative(root, file).split(sep);
+  const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
+  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>)) {
+    const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
+    if (typeof def?.pattern !== 'string')
+      throw new PbError('E_INPUT', `${file}: value type "${name}" needs a pattern (a regex)`);
+    defineValueType(
+      {
+        name,
+        pattern: def.pattern,
+        ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
+        ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
+        ...(typeof def.of === 'string' ? { of: def.of } : {}),
+        ...(typeof def.description === 'string' ? { description: def.description } : {}),
+        ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
+        from: file,
+      },
+      profile && profile !== 'default' ? { profile } : {},
+    );
+  }
+}
+
 export async function loadSelectorFiles(root: string): Promise<void> {
   const { catalog, entryValue } = await import('../data/index.ts');
   // The catalog rescans on its own schedule; reload only when the selector files changed.
   const files = [...catalog(root).values()].filter((e) => e.kind === 'selectors');
-  const sig = files.map((e) => `${e.file}:${statSync(e.file).mtimeMs}`).join('|');
+  // A profile's own value types (profiles/<name>/valuetypes.selectors.yaml): the catalog leaves
+  // profile folders to the profile loader, which reads element types, not value types (Grok GUI
+  // finding 3), so they are read here, each scoped to its profile.
+  const profileTypes = profileValueTypeFiles(root);
+  const sig = [...files.map((e) => e.file), ...profileTypes]
+    .map((f) => `${f}:${statSync(f).mtimeMs}`)
+    .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
   const { registerCategory, removeCategory, unregisterCategory } = await import('../describe/index.ts');
@@ -507,6 +567,13 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   // Overrides for bad trees (C12): `overrides:` in any selectors file, laid on every snapshot.
   const { setOverrides } = await import('../snapshot/index.ts');
   const overrides: import('../snapshot/index.ts').Override[] = [];
+  for (const file of profileTypes) {
+    const v = ((await import('yaml')).default.parse(readFileSync(file, 'utf8')) ?? {}) as Record<
+      string,
+      unknown
+    >;
+    await defineValueTypesFrom(root, file, v.valueTypes);
+  }
   for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
     if (v.overrides !== undefined) {
@@ -523,30 +590,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     }
     // A project's own value types (held 2026-12-12 02:51 to 02:56): valueTypes: { order-id: { pattern,
     // flags, mustMatch, of, description, examples } }, or a name and its pattern alone.
-    if (v.valueTypes !== undefined) {
-      const { defineValueType } = await import('../lexicon/index.ts');
-      // A file in a profile folder gives that profile's own value types (profiles/default: the project's).
-      const rel = relative(root, e.file).split(sep);
-      const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
-      for (const [name, d] of Object.entries(v.valueTypes as Record<string, unknown>)) {
-        const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
-        if (typeof def?.pattern !== 'string')
-          throw new PbError('E_INPUT', `${e.file}: value type "${name}" needs a pattern (a regex)`);
-        defineValueType(
-          {
-            name,
-            pattern: def.pattern,
-            ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
-            ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
-            ...(typeof def.of === 'string' ? { of: def.of } : {}),
-            ...(typeof def.description === 'string' ? { description: def.description } : {}),
-            ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
-            from: e.file,
-          },
-          profile && profile !== 'default' ? { profile } : {},
-        );
-      }
-    }
+    await defineValueTypesFrom(root, e.file, v.valueTypes);
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {
       if (k === 'categories' || k === 'thresholds' || k === 'overrides' || k === 'valueTypes') continue;

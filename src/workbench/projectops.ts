@@ -187,11 +187,24 @@ export const valueTypesTry = defineOp({
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
     text: { type: 'string', required: true, pos: 1, desc: 'the text to look in' },
+    profile: { type: 'string', desc: 'as in this profile (default: the profile setting in force)' },
   },
-  async run(i: { name: string; text: string }) {
-    const { isWholeValue, valueTypeDef, valuesIn } = await import('../lexicon/index.ts');
+  async run(i: { name: string; text: string; profile?: string }, ctx) {
+    // The project's and the profiles' value type files, read first (Grok GUI finding 3).
+    const { loadSelectorFiles, profileChain } = await import('../steps/index.ts');
+    await loadSelectorFiles(ctx.cwd).catch(() => {});
+    const { isWholeValue, useProfilesInForce, valueTypeDef, valuesIn } = await import('../lexicon/index.ts');
+    const segs = (i.profile ?? '').split('/').filter(Boolean);
+    const chain = i.profile
+      ? segs.map((_, k) => segs.slice(0, k + 1).join('/'))
+      : profileChain().filter((p) => p !== 'default');
+    useProfilesInForce(() => chain);
     const d = valueTypeDef(i.name);
-    if (!d) throw new PbError('E_NOT_FOUND', `no value type "${i.name}"`);
+    if (!d)
+      throw new PbError(
+        'E_NOT_FOUND',
+        `no value type "${i.name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`,
+      );
     const kept = valuesIn(i.text, i.name);
     const looked = [...i.text.matchAll(new RegExp(d.pattern, `${(d.flags ?? '').replace('g', '')}g`))].map(
       (m) => m[0].trim(),

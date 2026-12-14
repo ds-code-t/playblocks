@@ -22,7 +22,7 @@ import {
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
 import { categoryNames } from '../describe/index.ts';
-import { defineMeaning, resetDefinitionsFrom } from '../lexicon/index.ts';
+import { defineMeaning, resetDefinitionsFrom, valueTypeDef, valueTypeNames } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from './settings.ts';
 
@@ -171,6 +171,19 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
   const words = new Set(DEFINITIONS.words.map((w) => w.key));
   for (const k of patternNames(cwd))
     if (!words.has(k) && !own.has(k)) types.push({ key: k, kind: 'valuetype' });
+  // So are the project's own value types (valuetypes.selectors.yaml) and those of the profiles in
+  // force (profiles/<name>/valuetypes.selectors.yaml): a value type is a word (Grok GUI finding 3).
+  // Only those defined in a file (shipped value types are words already, some as forms of others).
+  const spelled = new Set(
+    DEFINITIONS.words.flatMap((w) => [
+      w.key,
+      ...Object.values(w.forms ?? {}),
+      ...(w.aliases ?? []).map((a) => a.text),
+    ]),
+  );
+  for (const k of valueTypeNames())
+    if (!spelled.has(k) && !own.has(k) && !types.some((t) => t.key === k) && valueTypeDef(k, chain)?.from)
+      types.push({ key: k, kind: 'valuetype' });
   loadMeanings(cwd);
   // Each profile of the chain in force, on top of the project's file (outermost first).
   const layers = given
