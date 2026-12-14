@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { Entry } from '../records/index.ts';
 import type { OpContext } from '../registry/index.ts';
+import { logFind } from './logtools.ts';
 import { divergeAt, mergeWindow, runsWindow } from './window.ts';
 
 function entry(partial: Partial<Entry> & Pick<Entry, 'id' | 't' | 'k' | 'msg'>): Entry {
@@ -149,6 +150,18 @@ test('runs.window returns the cascade, and --back moves it to the diverging step
     join(failDir, 'signals.jsonl'),
     `${JSON.stringify({ t: 55, sig: 'declined', m: 'card', at: 'e2' })}\n`,
   );
+  // The failure's composite snapshot: structure and picture.
+  mkdirSync(join(failDir, 'diagnosis'), { recursive: true });
+  writeFileSync(
+    join(failDir, 'diagnosis', 'snapshot.json'),
+    JSON.stringify({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      html: '<button data-pb-box="10,10,80,30">Pay now</button>',
+    }),
+  );
+  writeFileSync(join(failDir, 'diagnosis', 'snapshot.png'), Buffer.from('not really a png'));
   const ctx = { cwd, mode: 'full', surface: 'agent', verbose: false, services: {} } as OpContext;
   const nearFail = (await runsWindow.run(
     { run: 'Lfail/pay-0-r0', at: 'failure', before: 40, after: 10, tok: 800 },
@@ -156,6 +169,14 @@ test('runs.window returns the cascade, and --back moves it to the diverging step
   )) as string[];
   const failText = nearFail.join('\n');
   assert.match(failText, /card declined/);
+  // One row carries both the snapshot and its picture, with the outline's first line.
+  const comp = nearFail.find((l) => l.includes('snap:') && l.includes('img:'));
+  assert.ok(comp, failText);
+  assert.match(comp, /kind=snapshots snap:\S+\.failure img:[0-9a-f]{12} .*Pay now/);
+  const found = (await logFind.run({ run: 'Lfail/pay-0-r0', text: 'Pay now', tok: 800 }, ctx)) as string[];
+  const hit = found.filter((l) => l.includes('Pay now'));
+  assert.equal(hit.length, 1, found.join('\n'));
+  assert.match(hit[0], /snap:\S+\.failure img:[0-9a-f]{12} .*Pay now/);
   assert.equal(failText.includes('GET /pay'), false);
   const walked = (await runsWindow.run(
     { run: 'Lfail/pay-0-r0', at: 'failure', before: 40, after: 10, back: true, tok: 800 },

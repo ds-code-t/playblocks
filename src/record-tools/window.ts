@@ -1,9 +1,9 @@
-// One window on the timeline: logs, calls, signals, pictures and steps, ordered by time.
+// One window on the timeline: logs, calls, signals, pictures, snapshots and steps, ordered by time.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Entry, readLog, sha12, spans } from '../records/index.ts';
+import { type Entry, readLog, spans } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
-import { lastPass, ptrOf, reply, runOf } from './logtools.ts';
+import { failureComposite, lastPass, ptrOf, reply, runOf } from './logtools.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 import { resultsDir } from './store.ts';
 
@@ -124,7 +124,7 @@ export const runsWindow = defineOp({
     at: { type: 'string', required: true, desc: 'failure, a pointer (e12 or r1/e12), or milliseconds' },
     before: { type: 'number', default: 2000, desc: 'ms before the anchor' },
     after: { type: 'number', default: 500, desc: 'ms after the anchor' },
-    kinds: { type: 'strings', desc: 'logs, calls, signals, pictures, steps (default: all)' },
+    kinds: { type: 'strings', desc: 'logs, calls, signals, pictures, snapshots, steps (default: all)' },
     back: { type: 'boolean', desc: 'anchor on the step that diverged from the last pass' },
     sentence: { type: 'string', desc: 'only entries of the step this sentence reads as' },
     category: { type: 'string', desc: 'error, network, console, signal, call or pw' },
@@ -171,7 +171,7 @@ export const runsWindow = defineOp({
         if (step) at = step.t;
       }
     }
-    const kinds = i.kinds?.length ? i.kinds : ['logs', 'calls', 'signals', 'pictures', 'steps'];
+    const kinds = i.kinds?.length ? i.kinds : ['logs', 'calls', 'signals', 'pictures', 'snapshots', 'steps'];
     const rows = mergeWindow(entries, signalsOf(dir, r.id), {
       at,
       before: i.before,
@@ -179,19 +179,20 @@ export const runsWindow = defineOp({
       kinds,
       run: r.id,
     });
-    const snapJson = join(dir, 'diagnosis', 'snapshot.json');
-    if (existsSync(snapJson) && kinds.includes('pictures')) {
+    const comp =
+      kinds.includes('pictures') || kinds.includes('snapshots')
+        ? await failureComposite(dir, ptrOf(r))
+        : undefined;
+    if (comp) {
       const fail = readLog(dir).find((e) => e.k === 'error' || (e.k === 'step' && e.ok === false));
       const t = fail?.t ?? at;
       if (t >= at - i.before && t <= at + i.after) {
-        const png = join(dir, 'diagnosis', 'snapshot.png');
-        const hash = existsSync(png) ? sha12(readFileSync(png)) : undefined;
-        const key = `snap:${ptrOf(r)}.failure`;
+        // One row: the snapshot's structure and its picture, so a hit carries both pointers.
         rows.push({
           t,
-          kind: 'pictures',
-          ptr: hash ? `img:${hash}` : key,
-          text: hash ? key : 'failure snapshot',
+          kind: 'snapshots',
+          ptr: comp.snap,
+          text: `${comp.img ? `${comp.img} ` : ''}${comp.head.slice(0, 160)}`,
         });
         rows.sort((a, b) => a.t - b.t || a.ptr.localeCompare(b.ptr));
       }

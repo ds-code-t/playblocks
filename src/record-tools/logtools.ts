@@ -251,24 +251,10 @@ export const logFind = defineOp({
         lines.push(entryLine(e, ptrOf(r)));
       }
       if ((!i.kind || i.kind === 'snap') && !i.src && !i.level && i.step === undefined && !tokens) {
-        const snapFile = join(dirOf(results, r), 'diagnosis', 'snapshot.json');
-        if (existsSync(snapFile)) {
-          try {
-            const { loadSnapshot, outline } = await import('../snapshot/index.ts');
-            const text = outline(loadSnapshot(snapFile), { mode: 'full' });
-            const key = `${ptrOf(r)}.failure`;
-            const head = text.split('\n').find((l) => l && !l.startsWith('#')) ?? 'snapshot';
-            if (!m || m(text) || m(head)) lines.push(`${ptrOf(r)} snap:${key} ${head.slice(0, 160)}`);
-            const png = join(dirOf(results, r), 'diagnosis', 'snapshot.png');
-            if (existsSync(png)) {
-              const hash = sha12(readFileSync(png));
-              if (!m || m(`img:${hash}`) || m(text))
-                lines.push(`${ptrOf(r)} img:${hash} picture of snap:${key}`);
-            }
-          } catch {
-            // A snapshot that does not read is skipped. The log entries still stand.
-          }
-        }
+        // A composite snapshot is one entry: the structure and its picture, found together.
+        const comp = await failureComposite(dirOf(results, r), ptrOf(r));
+        if (comp && (!m || m(comp.text) || m(comp.head) || (comp.img && m(comp.img))))
+          lines.push(`${ptrOf(r)} ${comp.snap}${comp.img ? ` ${comp.img}` : ''} ${comp.head.slice(0, 160)}`);
       }
     }
     if (!lines.length)
@@ -1515,3 +1501,28 @@ export const logOps = [
   signalsTry,
   visualCompare,
 ];
+
+/**
+ * The failure's composite snapshot as one timeline entry (roadmap Phase 68 item 4): its pointer
+ * (`snap:<run>.failure`), its picture (`img:<hash>`, when the PNG was kept) and the outline's
+ * first line, so one hit couples the structure to the picture. Undefined when there is none or
+ * it does not read.
+ */
+export async function failureComposite(
+  dir: string,
+  ptr: string,
+): Promise<{ snap: string; img?: string; head: string; text: string } | undefined> {
+  const snapFile = join(dir, 'diagnosis', 'snapshot.json');
+  if (!existsSync(snapFile)) return undefined;
+  try {
+    const { loadSnapshot, outline } = await import('../snapshot/index.ts');
+    const text = outline(loadSnapshot(snapFile), { mode: 'full' });
+    const head = text.split('\n').find((l) => l && !l.startsWith('#')) ?? 'snapshot';
+    const png = join(dir, 'diagnosis', 'snapshot.png');
+    const img = existsSync(png) ? `img:${sha12(readFileSync(png))}` : undefined;
+    return { snap: `snap:${ptr}.failure`, ...(img ? { img } : {}), head, text };
+  } catch {
+    // A snapshot that does not read is skipped. The log entries still stand.
+    return undefined;
+  }
+}
