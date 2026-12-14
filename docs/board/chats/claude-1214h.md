@@ -1,0 +1,10 @@
+# Chat "claude-1214h"
+
+status: active
+purpose: Build the master block frame, single-definition editors and the query-loop check (Dan voice 2:16 PM)
+started: 2026-12-14T21:16:55Z
+last seen: 2026-12-14T21:16:55Z
+inbox mark: 2026-12-14T21:16:55Z
+
+## Log
+- 2026-12-14T21:16:55Z started: Build the master block frame, single-definition editors and the query-loop check (Dan voice 2:16 PM)
