@@ -39,7 +39,16 @@ export function readHost(cwd: string): HostInfo | undefined {
 export interface InvokeRequest {
   op: string;
   input: Record<string, unknown>;
-  opts: Omit<InvokeOptions, 'surface' | 'services' | 'cwd'> & { surface?: string };
+  opts: Omit<InvokeOptions, 'surface' | 'services' | 'cwd' | 'progress'> & {
+    surface?: string;
+    /** Ask the host to write progress lines, then the envelope, as newline-delimited JSON. */
+    streamProgress?: boolean;
+  };
+}
+
+export interface ForwardOptions {
+  signal?: AbortSignal;
+  onProgress?: (note: { progress: number; total?: number; message?: string }) => void;
 }
 
 export type HostProbe =
@@ -286,39 +295,132 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
   return { stopped: h.pid, graceful };
 }
 
+/** The host's operation list (name, host, params), or null when no host answers. */
+export function hostOps(
+  h: HostInfo,
+): Promise<{ name: string; host?: string; params?: Record<string, unknown> }[] | null> {
+  return new Promise((res) => {
+    const r = request(
+      {
+        host: '127.0.0.1',
+        port: h.port,
+        path: '/ops',
+        method: 'GET',
+        headers: { 'x-pb-token': h.token },
+      },
+      async (resp) => {
+        let text = '';
+        for await (const c of resp) text += c;
+        if (resp.statusCode !== 200) res(null);
+        else {
+          try {
+            res(JSON.parse(text));
+          } catch {
+            res(null);
+          }
+        }
+      },
+    );
+    r.setTimeout(1500, () => {
+      r.destroy();
+      res(null);
+    });
+    r.on('error', () => res(null));
+    r.end();
+  });
+}
+
 /** Forward an op to the host. Uses node:http so long waits (chat.wait, ask) never time out. */
-export function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
-  const body = JSON.stringify(req);
+export function forward(h: HostInfo, req: InvokeRequest, extra?: ForwardOptions): Promise<Envelope> {
+  if (extra?.signal?.aborted)
+    return Promise.reject(new PbError('E_STATE', 'the call was cancelled (the client went away)'));
+  const bodyReq = extra?.onProgress ? { ...req, opts: { ...req.opts, streamProgress: true } } : req;
+  const body = JSON.stringify(bodyReq);
   return new Promise((res, rej) => {
+    // One settlement. Cancelling destroys the socket, and both the error event and the body
+    // reader see it; a second rejection would escape as an unhandled error and drop the session.
+    let settled = false;
+    const succeed = (env: Envelope) => {
+      if (settled) return;
+      settled = true;
+      res(env);
+    };
+    const reject = (err: PbError) => {
+      if (settled) return;
+      settled = true;
+      rej(err);
+    };
+    const fail = (e: Error) => {
+      const code = (e as NodeJS.ErrnoException).code ?? '';
+      reject(
+        extra?.signal?.aborted || e.message === 'aborted'
+          ? new PbError('E_STATE', 'the call was cancelled (the client went away)')
+          : /socket hang up|ECONNRESET/.test(`${e.message} ${code}`)
+            ? new PbError('E_STATE', 'the session host stopped while this call was waiting', {
+                possibleCause:
+                  'the host may have been stopped or restarted by another command (any command starts it again)',
+              })
+            : new PbError('E_IO', `session host: ${e.message}`),
+      );
+    };
     const r = request(
       {
         host: '127.0.0.1',
         port: h.port,
         path: '/invoke',
         method: 'POST',
+        // A call of its own socket, so a long streamed call cannot hold up the next one.
+        agent: false,
         headers: {
           'content-type': 'application/json',
           'x-pb-token': h.token,
           'content-length': Buffer.byteLength(body),
         },
       },
-      async (resp) => {
-        let text = '';
-        for await (const c of resp) text += c;
-        if (resp.statusCode !== 200) rej(new PbError('E_IO', `session host replied ${resp.statusCode}`));
-        else res(JSON.parse(text) as Envelope);
+      (resp) => {
+        void (async () => {
+          try {
+            const ndjson = String(resp.headers['content-type'] ?? '').includes('ndjson');
+            if (!ndjson) {
+              let text = '';
+              for await (const c of resp) text += c;
+              if (resp.statusCode !== 200)
+                reject(new PbError('E_IO', `session host replied ${resp.statusCode}`));
+              else succeed(JSON.parse(text) as Envelope);
+              return;
+            }
+            let buf = '';
+            let env: Envelope | undefined;
+            const take = (line: string) => {
+              if (!line.trim()) return;
+              const msg = JSON.parse(line) as {
+                envelope?: Envelope;
+                progress?: { progress: number; total?: number; message?: string };
+              };
+              if (msg.envelope) env = msg.envelope;
+              else if (msg.progress) extra?.onProgress?.(msg.progress);
+            };
+            for await (const c of resp) {
+              buf += c;
+              let i = buf.indexOf('\n');
+              while (i >= 0) {
+                take(buf.slice(0, i));
+                buf = buf.slice(i + 1);
+                i = buf.indexOf('\n');
+              }
+            }
+            take(buf);
+            if (resp.statusCode !== 200 || !env)
+              reject(new PbError('E_IO', `session host replied ${resp.statusCode}`));
+            else succeed(env);
+          } catch (e) {
+            fail(e instanceof Error ? e : new Error(String(e)));
+          }
+        })();
       },
     );
-    r.on('error', (e) =>
-      rej(
-        /socket hang up|ECONNRESET/.test(e.message)
-          ? new PbError('E_STATE', 'the session host stopped while this call was waiting', {
-              possibleCause:
-                'the host may have been stopped or restarted by another command (any command starts it again)',
-            })
-          : new PbError('E_IO', `session host: ${e.message}`),
-      ),
-    );
+    if (extra?.signal) extra.signal.addEventListener('abort', () => r.destroy(), { once: true });
+    r.on('error', fail);
     r.end(body);
   });
 }

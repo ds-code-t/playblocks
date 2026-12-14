@@ -9,6 +9,7 @@ import {
   connectionRefused,
   createHost,
   ensureHost,
+  forward,
   type HostInfo,
   hostFile,
   hostSpawnOptions,
@@ -337,4 +338,103 @@ test("a generated page's refused op has the same envelope as every other refusal
   );
   assert.equal(env.err!.retry, false);
   assert.match(env.err!.msg, /may not call "eval"/);
+});
+
+test('GET /ops lists operations, and a progress call streams notes then the envelope', async (t) => {
+  const op = defineOp({
+    name: 'test.note',
+    summary: 'reports progress',
+    tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
+    host: 'session',
+    run(_i, ctx) {
+      ctx.progress?.({ progress: 1, message: 'work' });
+      return { done: true };
+    },
+  });
+  const { server, token } = createHost(new Registry().add(op), { cwd: tempDir(t, 'pb-host-ops-') });
+  const port = await listen(t, server);
+  const ops = await fetch(`http://127.0.0.1:${port}/ops`, { headers: { 'x-pb-token': token } });
+  assert.equal(ops.status, 200);
+  const list = (await ops.json()) as { name: string; host?: string }[];
+  assert.equal(list.find((o) => o.name === 'test.note')?.host, 'session');
+  const denied = await fetch(`http://127.0.0.1:${port}/ops`);
+  assert.equal(denied.status, 403);
+  const res = await fetch(`http://127.0.0.1:${port}/invoke`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-pb-token': token },
+    body: JSON.stringify({ op: 'test.note', input: {}, opts: { surface: 'cli', streamProgress: true } }),
+  });
+  assert.match(res.headers.get('content-type') ?? '', /ndjson/);
+  const lines = (await res.text())
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+  assert.equal(lines[0].progress.message, 'work');
+  assert.equal(lines[1].envelope.ok, true);
+  assert.equal(lines[1].envelope.items[0].done, true);
+});
+
+test('cancelling a forwarded call settles once, and the next call still runs', async (t) => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+  const slow = defineOp({
+    name: 'test.slow',
+    summary: 'waits until the caller goes away',
+    tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
+    host: 'session',
+    async run(_i, ctx) {
+      ctx.progress?.({ progress: 1, message: 'work' });
+      await new Promise<void>((res, rej) => {
+        const timer = setTimeout(res, 5000);
+        const stop = () => {
+          clearTimeout(timer);
+          rej(new Error('cancelled'));
+        };
+        if (ctx.signal?.aborted) stop();
+        else ctx.signal?.addEventListener('abort', stop, { once: true });
+      });
+      return { finished: true };
+    },
+  });
+  const ping = defineOp({
+    name: 'test.quick',
+    summary: 'returns at once',
+    tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
+    host: 'session',
+    run: () => ({ quick: true }),
+  });
+  const { server, token } = createHost(new Registry().add(slow).add(ping), {
+    cwd: tempDir(t, 'pb-host-cancel-'),
+  });
+  const port = await listen(t, server);
+  const host = { port, token, pid: process.pid, cwd: tempDir(t, 'pb-host-cancel-cwd-') };
+  const ac = new AbortController();
+  const notes: string[] = [];
+  const pending = forward(
+    host,
+    { op: 'test.slow', input: {}, opts: { surface: 'cli' } },
+    {
+      signal: ac.signal,
+      onProgress: (p) => notes.push(p.message ?? ''),
+    },
+  );
+  for (let i = 0; i < 50 && notes.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(notes[0], 'work');
+  ac.abort();
+  const outcome = await Promise.race([
+    pending.then(
+      (env) => env,
+      (e: unknown) => e,
+    ),
+    new Promise<string>((r) => setTimeout(() => r('hung'), 3000)),
+  ]);
+  assert.notEqual(outcome, 'hung');
+  const next = await forward(host, { op: 'test.quick', input: {}, opts: { surface: 'cli' } });
+  assert.equal(next.ok, true);
+  const item = next.items?.[0] as { quick?: boolean } | undefined;
+  assert.equal(item?.quick, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(unhandled, []);
 });

@@ -169,6 +169,16 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
         if (await m.handle(req, res, url)) return;
       }
       if (opts.extra && (await opts.extra(req, res))) return;
+      if (req.method === 'GET' && url.pathname === '/ops') {
+        // Names and parameters, so a CLI call can parse and forward without loading every module.
+        if (req.headers['x-pb-token'] !== token) {
+          res.writeHead(403).end();
+          return;
+        }
+        const ops = registry.list().map((o) => ({ name: o.name, host: o.host, params: o.params ?? {} }));
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(ops));
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/invoke') {
         if (req.headers['x-pb-token'] !== token && !pageToken) {
           res.writeHead(403).end();
@@ -191,9 +201,22 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
         res.on('close', () => {
           if (!res.writableFinished) gone.abort();
         });
+        const { streamProgress, ...rest } = r.opts;
+        // One JSON envelope, unless the caller asked for progress lines before it.
+        if (streamProgress) res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+        let sent = 0;
         const env = await invoke(registry, r.op, r.input, {
-          ...r.opts,
+          ...rest,
           signal: gone.signal,
+          ...(streamProgress
+            ? {
+                progress: (p) => {
+                  const progress = p.progress > sent ? p.progress : sent + 1;
+                  sent = progress;
+                  res.write(`${JSON.stringify({ progress: { ...p, progress } })}\n`);
+                },
+              }
+            : {}),
           surface: surfaceByName(r.opts.surface),
           cwd: opts.cwd,
           services: {
@@ -206,7 +229,8 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
             ...(page ? { page: true } : {}),
           },
         });
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
+        if (streamProgress) res.end(`${JSON.stringify({ envelope: env })}\n`);
+        else res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
         return;
       }
       if (req.url === '/health') {
@@ -223,7 +247,9 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
       }
       res.writeHead(404).end();
     } catch (e) {
-      res.writeHead(500).end(String((e as Error).message));
+      // A cancelled call has already closed the socket; a second status line would throw.
+      if (res.headersSent || res.writableEnded) res.destroy();
+      else res.writeHead(500).end(String((e as Error).message));
     }
   });
   server.on('listening', () => {

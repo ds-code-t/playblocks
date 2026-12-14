@@ -45,6 +45,7 @@ export class Hub {
   readonly events: HubEvent[] = [];
   readonly #waiters = new Set<() => void>();
   readonly #clients = new Set<{ res: ServerResponse; topics?: string[] }>();
+  readonly #listeners = new Set<(e: HubEvent) => void>();
   #seq = 0;
   /**
    * Pages an agent generated for the person (a form, a comparison, a report), served under
@@ -70,7 +71,14 @@ export class Hub {
     if (this.events.length > this.limit) this.events.splice(0, this.events.length - this.limit);
     for (const w of [...this.#waiters]) w();
     for (const c of this.#clients) if (!c.topics || c.topics.includes(topic)) send(c.res, e);
+    for (const fn of this.#listeners) fn(e);
     return e;
+  }
+
+  /** Opt in to events as they are published. The caller gets only what arrives after this. */
+  listen(fn: (e: HubEvent) => void): () => void {
+    this.#listeners.add(fn);
+    return () => this.#listeners.delete(fn);
   }
 
   since(after: number, o: Pick<WaitOptions, 'topics' | 'types'> = {}): HubEvent[] {
