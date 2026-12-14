@@ -473,7 +473,7 @@ Dan approved the recommended proposals from Grok's report at 11:11 AM MST. Built
 3. **Dogfood round 3** (G212): the Windows desktop and the Workbench UI through the CLI and MCP, a test built from live sentences and saved with `spec.save`, a failure isolated on the live session, fresh metrics, repeated until a round finds nothing.
 4. **Reruns on Windows after `npm run build`:** `attention.e2e` (four tests now; the bfcache one may fail as A37 foresaw), `records.e2e` (G-3), and `notepad.e2e` with the G207 desktop reruns.
 5. **`letters only` in the menus** (G213, needs Dan): it has no adverb in the grammar.
-6. **Dan's decisions on the report's proposals 3 and 4** (a smaller MCP default tool list; the fingerprint default).
+6. **Dan decided proposals 3 and 4 on the voice call (A46):** the smaller MCP list is built; fingerprints stay on by default.
 7. **A Windows run of the A45 changes**: the armed dialog sentence on a live page, `step --diff`, `batch` word lists, `--help`, lines mode, `ops` through a host, `watch` `dt`, `screenshot.diff` with no argument, `snap --fp none`.
 
 Also not done, by decision (call numbers in the judgment file): the MCP SDK (A1), `chrome-devtools-mcp` (A18), a CLI daemon (A15), BiDi (A16), pausing breakpoints (A20), DuckDB and Parquet (A13), WebMCP, a `webauthn` family, JS coverage, an animations flag and Recorder import (A34), the Lighthouse `agentic-browsing` category (refused on the pinned 12.8.2). Not run: the full regression (A14) and its per-part timings.
