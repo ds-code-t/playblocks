@@ -16,6 +16,7 @@ export {
   build,
   ENGINE_VERSION,
   type Engine,
+  endAt,
   lex,
   type Reading,
   type ReadingNode,

@@ -29,6 +29,7 @@ export const LEXEMES = [
   'ORDINAL',
   'PICK',
   'MEMBER',
+  'SELECTOR',
   'TYPE',
 ];
 
@@ -845,6 +846,7 @@ export function compile(defs: Definitions): Compiled {
     ORDINAL: '2nd',
     PICK: '#2',
     MEMBER: '.name',
+    SELECTOR: '@save',
     TYPE: 'Row',
     $end: 'the end of the line',
   };

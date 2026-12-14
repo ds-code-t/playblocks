@@ -130,6 +130,30 @@ export const KINDS: KindDef[] = [
     roles: [{ id: 'word', what: 'right before a verb or a comparing word', make: 'key' }],
   },
   {
+    id: 'saveoption',
+    layer: 'grammar',
+    job: 'says where a saved value goes and how it is kept',
+    roles: [{ id: 'word', what: 'after what `save` keeps, before its name', make: 'key' }],
+  },
+  {
+    id: 'runoption',
+    layer: 'grammar',
+    job: 'says how a flow or a test is run',
+    roles: [{ id: 'word', what: 'after what `run` runs', make: 'key' }],
+  },
+  {
+    id: 'endoption',
+    layer: 'grammar',
+    job: 'says how a step that ends the test or a flow ends it',
+    roles: [{ id: 'word', what: 'after the verb that ends it, or its reason', make: 'key' }],
+  },
+  {
+    id: 'trackoption',
+    layer: 'grammar',
+    job: 'says what happened to a tracked value',
+    roles: [{ id: 'word', what: 'at the end of a `track` step', make: 'key' }],
+  },
+  {
     id: 'unit',
     layer: 'grammar',
     job: 'the unit of an amount of time',
@@ -308,8 +332,9 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'step.check',
     makes: 'Step',
-    pattern: 'Mode Checks:checks | Actor Mode Checks:checks | Actor Mode.s:mode Checks:checks',
-    what: 'A step that checks: one check or several. With an actor, the mode word follows it.',
+    pattern:
+      'Mode Checks:checks Naming? | Actor Mode Checks:checks Naming? | Actor Mode.s:mode Checks:checks Naming?',
+    what: 'A step that checks: one check or several, and a name for what it found (held 2026-12-11 09:36). With an actor, the mode word follows it.',
     example: 'ensure the Row is checked',
   },
   {
@@ -380,14 +405,123 @@ export const TEMPLATES: TemplateDef[] = [
     what: 'A verb, what it acts on, and a fixed phrase of its own that says how.',
     example: 'run "Checkout" passing the current context',
   },
+  {
+    id: 'action.options',
+    makes: 'Action',
+    boundTo: 'verb',
+    choices: { A: ACT, O: ['SaveOpts', 'RunOpts', 'OpenOpts', 'EndOpts'] },
+    pattern: 'Adverb? <base>~Phrase {A/s} {O:options} | Adverb? <s>~Phrase {A/s} {O:options}',
+    what: "A verb, what it acts on, and options of the verb's own kind that say how (the options of one verb are not another's).",
+    example: 'save the "Order ID" Text to the test',
+  },
+  {
+    id: 'action.options.after',
+    makes: 'Action',
+    boundTo: 'verb',
+    choices: { A: ACT, B: ACT, O: ['TrackOpts', 'ShotOpts', 'EndOpts'] },
+    pattern:
+      'Adverb? <base>~Phrase {A/s} <link> {B/s} {O:options} | Adverb? <s>~Phrase {A/s} <link> {B/s} {O:options}',
+    what: "A verb with two slots, and options of the verb's own kind after the second.",
+    example: 'track "{{orderId}}" under "order" that was created',
+  },
+  {
+    id: 'saveopts',
+    makes: 'SaveOpts',
+    seq: true,
+    pattern: 'SaveOpt | SaveOpts SaveOpt',
+    what: 'Save options, in a row.',
+  },
+  { id: 'saveopt.word', makes: 'SaveOpt', pass: true, pattern: 'Saveoption', what: 'One save option.' },
+  {
+    id: 'saveopt.keep',
+    makes: 'SaveOpt',
+    pattern:
+      "[last] 'keeping' 'the' 'last' NUMBER:count | [first] 'keeping' 'the' 'first' NUMBER:count | [most] 'keeping' 'up' 'to' NUMBER:count",
+    what: 'How many values a saved name keeps: the last ones (the oldest roll off), the first ones (later ones are left out), or up to a number (more is an error).',
+    example: 'keeping the last 3',
+  },
+  {
+    id: 'settings',
+    makes: 'Settings',
+    list: { join: 'Item', comma: 'never' },
+    pattern: 'Setting',
+    what: 'Settings joined by `and`.',
+  },
+  {
+    id: 'setting',
+    makes: 'Setting',
+    pattern: "TEXT:name 'set' 'to' Text1:value",
+    what: 'One setting by name and the value it is set to.',
+    example: '"Time zone" set to "Asia/Tokyo"',
+  },
 
+  {
+    id: 'runlist',
+    makes: 'RunList',
+    seq: true,
+    pattern: 'RunOpt | RunList RunOpt',
+    what: 'Run options, in a row.',
+  },
+  { id: 'runopt.word', makes: 'RunOpt', pass: true, pattern: 'Runoption', what: 'One run option.' },
+  {
+    id: 'runopt.input',
+    makes: 'RunOpt',
+    pattern: "'passing' Text1:input",
+    what: 'A value a run is given as its input.',
+    example: 'passing "{{order}}"',
+  },
+  {
+    id: 'runopts',
+    makes: 'RunOpts',
+    pattern: "RunList:list | [using] RunList:list? 'using' Thing:profile",
+    what: 'How a run goes: its options, and last the profile whose defaults it takes (last, as a thing may be described further).',
+    example: 'in the background using the "admin" Profile',
+  },
+  {
+    id: 'openopts',
+    makes: 'OpenOpts',
+    pass: true,
+    pattern: "'having' Settings",
+    what: 'Settings a thing is opened with (`with` would read as a filter of what is opened).',
+    example: 'having "Device" set to "iPhone 13"',
+  },
+  {
+    id: 'endopts',
+    makes: 'EndOpts',
+    seq: true,
+    pattern: 'EndOpt | EndOpts EndOpt',
+    what: 'How a step that ends the test or a flow ends it, in a row.',
+  },
+  { id: 'endopt.word', makes: 'EndOpt', pass: true, pattern: 'Endoption', what: 'One end option.' },
+  {
+    id: 'endopt.returning',
+    makes: 'EndOpt',
+    pattern: "'returning' Text1:returns",
+    what: 'What a flow that ends gives back.',
+    example: 'returning {{total}}',
+  },
+  {
+    id: 'trackopts',
+    makes: 'TrackOpts',
+    pass: true,
+    pattern: 'Trackoption',
+    what: 'What happened to a tracked value.',
+    example: 'that was created',
+  },
+  {
+    id: 'shotopts',
+    makes: 'ShotOpts',
+    pattern: "'reaching' NUMBER:around 'pixels' 'around' 'it'",
+    what: 'A margin around what a picture is taken of.',
+    example: 'reaching 10 pixels around it',
+  },
   // ----- conditions and openers
   {
     id: 'cond.branch',
     makes: 'Cond',
     boundTo: 'condition',
-    pattern: '<word> Mode.cond? Checks:checks | <word> Mode.cond? Actor? Action:action',
-    what: 'A condition that is tried once; an `else` may answer it.',
+    pattern: '<word> Mode.cond? Checks:checks | <word> Mode.cond? Actor? Action:action Naming?',
+    what: 'A condition that is tried once; an `else` may answer it. An action as the condition may name what it found.',
     example: 'if the "Save" Button is visible',
   },
   {
@@ -406,6 +540,13 @@ export const TEMPLATES: TemplateDef[] = [
     pattern: 'Filter:first Naming? | Filter:first Links:links Naming?',
     what: 'A filter with nothing before it: it describes anything, and sets the scene for what follows.',
     example: 'in the Table and above the Footer, click the Link',
+  },
+  {
+    id: 'opener.hood',
+    makes: 'Opener',
+    pattern: "'under' 'the' 'hood'",
+    what: 'What follows is found and done under the hood: by what the page is made of, not only by what a person sees (CS 27).',
+    example: 'under the hood, click the "b2" Checkbox',
   },
   {
     id: 'opener.times',
@@ -740,6 +881,14 @@ export const TEMPLATES: TemplateDef[] = [
     what: 'A thing named by a noun: it can be described.',
   },
   {
+    id: 'thing.selector',
+    makes: '@NounT',
+    shapes: ['', 'Act'],
+    pattern: "'the' SELECTOR:selector",
+    what: "A thing found by a named selector from the project's selectors file (under the hood).",
+    example: 'the @ui.nameBox',
+  },
+  {
     id: 'value.noun',
     makes: 'ValueN',
     pass: true,
@@ -983,8 +1132,9 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'position.nth',
     makes: 'Position',
-    pattern: "ORDINAL:nth | [fromlast] ORDINAL:nth 'from' 'last' | [range] ORDINAL:from 'to' ORDINAL:to",
-    what: 'A place by number, from the start or from the end, or a range of places.',
+    pattern:
+      "ORDINAL:nth | [fromlast] ORDINAL:nth 'from' 'last' | [range] ORDINAL:from 'to' ORDINAL:to | [tolast] ORDINAL:from 'to' 'last' | [tofromlast] ORDINAL:from 'to' ORDINAL:to 'from' 'last'",
+    what: 'A place by number, from the start or from the end, or a range of places (`the 2nd to last Rows`: from the 2nd to the last).',
     example: 'the 2nd from last Row',
   },
   {
@@ -1019,7 +1169,7 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'part',
     makes: 'Part',
-    pattern: 'ValueType:type | TEXT:name ValueType:type | MEMBER:member',
+    pattern: 'ValueType:type | [many] ValueType.many:type | TEXT:name ValueType:type | MEMBER:member',
     what: 'One part: a value type, a named one, or a stored member.',
     example: 'the Link "href" attribute',
   },
@@ -1202,24 +1352,47 @@ export const WORDS: WordDef[] = [
   word('claimverb', 'exists', { uses: [{ template: 'alone' }], group: 'presence' }),
   ...many('adverb', 'loosely, precisely, literally, numerically', { group: 'comparing' }),
   word('adverb', 'immediately', { group: 'timing' }),
+  ...many('adverb', 'horizontally, vertically, straight', {
+    group: 'path',
+    note: 'The path the mouse takes: `horizontally hover over …` moves along first, then down.',
+  }),
+  ...many('saveoption', 'to the step, to the parent, to the test, to the run', { group: 'where' }),
+  ...many('endoption', 'anyway, without cleanup', {
+    note: '`pass the test anyway` passes after soft failures; `without cleanup` skips the cleanup steps (locked 2026-12-03).',
+  }),
+  ...many('saveoption', 'kept whole, kept constant, kept secret, kept per writer, kept single', {
+    group: 'how',
+  }),
+  ...many(
+    'saveoption',
+    'keeping numbers only, keeping text only, keeping non-blank only, keeping non-null only, requiring numbers, requiring text, requiring non-blank, requiring non-null',
+    { group: 'rules' },
+  ),
+  ...many(
+    'runoption',
+    'passing the current context, in the background, with its own settings, when the test ends',
+  ),
+  ...many('trackoption', 'that was created, that was reused, that was modified, that was closed'),
   ...many('unit', 'millisecond, second, minute, hour, day'),
 
   // ----- verbs
   ...['click', 'double-click', 'right-click', 'hover over', 'press the mouse on'].map((k) =>
     verb(k, [does('Thing')], 'input'),
   ),
-  ...[
+  ...['close', 'expand', 'collapse', 'minimize', 'maximize', 'switch to', 'accept', 'dismiss'].map((k) =>
+    verb(k, [does('Thing')], 'outcome'),
+  ),
+  verb(
     'open',
-    'close',
-    'expand',
-    'collapse',
-    'minimize',
-    'maximize',
-    'clear',
-    'switch to',
-    'accept',
-    'dismiss',
-  ].map((k) => verb(k, [does('Thing')], 'outcome')),
+    [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'OpenOpts' } }],
+    'outcome',
+    {
+      note: 'A Browser may be opened with settings: `open a new Browser having "Device" set to "iPhone 13" as "Phone"`.',
+    },
+  ),
+  verb('clear', [does('Any')], 'outcome', {
+    note: 'A field, or a part of the Browser: `clear the Browser "token" cookie`.',
+  }),
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
     note: 'With no target it goes into the Active Element.',
   }),
@@ -1227,41 +1400,58 @@ export const WORDS: WordDef[] = [
   verb('press', [maybePuts('Text', 'on', 'Thing')], 'input', {
     note: 'Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where.',
   }),
-  ...['middle-click', 'shift-click', 'control-click'].map((k) =>
+  ...['middle-click', 'shift-click', 'control-click', 'alt-click', 'meta-click'].map((k) =>
     word('verb', k, { variantOf: 'click', group: 'input', note: `A variant of \`click\`. ${OLDER}` }),
   ),
   verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input'),
-  verb('drag', [puts('Thing', 'to', 'Thing')], 'input'),
+  ...['scroll up', 'scroll down', 'scroll left', 'scroll right'].map((k) =>
+    verb(k, [maybePuts('-', 'by', 'Value')], 'input', {
+      note: '`scroll down by 600`: so many pixels; with no amount, one screen.',
+    }),
+  ),
+  verb('drag', [puts('Thing', 'to', 'Thing'), puts('Thing', 'by', 'Value')], 'input', {
+    note: "`drag the Slider by '40, 0'`: an offset is a value read by its shape.",
+  }),
   verb('release the mouse', [maybePuts('-', 'on', 'Thing')], 'input'),
-  verb('move the mouse', [puts('-', 'to', 'Thing')], 'input'),
-  verb('navigate to', [does('Value')], 'input'),
+  verb('move the mouse', [puts('-', 'to', 'Thing'), puts('-', 'by', 'Value')], 'input'),
+  verb('navigate to', [does('Any')], 'input', {
+    note: 'An address, or a named App or Page: `navigate to the "Kitchen" Page`.',
+  }),
   ...['go back', 'go forward', 'reload the page'].map((k) => verb(k, [does('-')], 'input')),
   verb('set', [puts('Any', 'to', 'Value')], 'outcome'),
   verb('select', [puts('Text', 'from', 'Thing')], 'outcome', {
     note: 'Takes written values only: `from` after a described thing would be a filter.',
   }),
-  verb('attach', [puts('Text', 'to', 'Thing')], 'outcome'),
-  verb('wait for', [does('Any')], 'outcome'),
-  verb('save', [does('Any')], 'data', {
-    note: 'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
+  verb('attach', [puts('Any', 'to', 'Thing')], 'outcome', {
+    note: 'A file by its name, or a new File made first: `attach a new "notes.txt" File containing "{{notes}}" to …`.',
   }),
+  verb('wait for', [does('Any')], 'outcome'),
+  verb(
+    'save',
+    [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'SaveOpts' } }],
+    'data',
+    {
+      note: 'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
+    },
+  ),
   verb('get', [does('Any')], 'data'),
   verb('insert', [puts('Value', 'into', 'Value')], 'data'),
-  verb('log', [does('Value')], 'flow'),
+  verb('log', [does('Value')], 'flow', {
+    note: 'Logs at the info level; `trace`, `debug` and `warn` log at theirs.',
+  }),
+  ...['trace', 'debug', 'warn'].map((k) =>
+    verb(k, [does('Value')], 'flow', { note: `Logs at the ${k} level (the older \`log … as ${k}\`).` }),
+  ),
+  verb('fail the step', [puts('-', 'with', 'Value')], 'flow', {
+    fixed: 'fails the step',
+    note: 'Logs at the error level, which fails the step (the older `log … as error`).',
+  }),
   verb('log in', [maybePuts('-', 'to', 'Thing')], 'flow', {
     note: 'With no place named it logs in where the project says.',
   }),
-  verb(
-    'run',
-    [
-      maybePuts('Text', 'using', 'Thing'),
-      { template: 'action.flag', accepts: { A: 'Text' }, words: { flag: 'passing the current context' } },
-    ],
-    'flow',
-    {
-      note: '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48).',
-    },
-  ),
+  verb('run', [does('Text'), { template: 'action.options', accepts: { A: 'Text', O: 'RunOpts' } }], 'flow', {
+    note: '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48); `passing "{{order}}"` gives it an input.',
+  }),
   ...['run test', 'run flow'].map((k) =>
     word('verb', k, {
       variantOf: 'run',
@@ -1271,18 +1461,181 @@ export const WORDS: WordDef[] = [
   ),
   ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow', { note: OLDER })),
   verb('block requests to', [does('Text')], 'flow', { note: OLDER }),
+  verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
+    note: '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the next Dialog`: the answer a prompt gets.',
+  }),
+  verb('stop answering', [does('Text')], 'flow'),
+  verb('advance', [puts('Thing', 'by', 'Value')], 'flow', { note: '`advance the Clock by 2 minutes`.' }),
+  verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', { note: '`add a Passkey to the Browser`.' }),
+  verb('use', [does('ActThing')], 'flow', { note: '`use the "{{keys}}" Passkeys`.' }),
+  verb(
+    'pass the test',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends the test here, passed: every later step is skipped. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'soft-fail the test',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends the test here, failed softly: the run goes on to the next test. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'leave this flow',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends this flow here, passed, and goes back to what ran it (outside a flow it ends the test). The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'fail this flow',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends this flow here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'soft-fail this flow',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends this flow here, failed softly. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'track',
+    [
+      puts('Any', 'under', 'Text'),
+      {
+        template: 'action.options.after',
+        accepts: { A: 'ActAny', B: 'Text', O: 'TrackOpts' },
+        words: { link: 'under' },
+      },
+    ],
+    'data',
+    {
+      note: '`track "{{orderId}}" under "order" that was created`.',
+    },
+  ),
   verb('forget', [does('Text')], 'data', { note: OLDER }),
   verb('pause', [maybePuts('Thing', 'at', 'Value')], 'flow', {
     note: `\`pause the Clock at '10:00'\`. ${OLDER}`,
   }),
   verb('resume', [does('Thing')], 'flow', { note: `\`resume the Clock\`. ${OLDER}` }),
-  verb('fail the test', [maybePuts('-', 'with', 'Text')], 'flow', {
-    fixed: 'ends the run',
-    note: OLDER,
-  }),
-  verb('call', [does('Text')], 'flow'),
+  verb(
+    'fail the test',
+    [
+      maybePuts('-', 'with', 'Text'),
+      { template: 'action.options', accepts: { A: '-', O: 'EndOpts' } },
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'Text', O: 'EndOpts' },
+        words: { link: 'with' },
+      },
+    ],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: "Ends the test here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+    },
+  ),
+  verb(
+    'leave',
+    [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'EndOpts' } }],
+    'flow',
+    {
+      fixed: 'ends the run',
+      note: 'Ends a named block the step is inside, passed: `leave the "Checkout" Step`; `fail the "Checkout" Step` ends it failed (a call of the grammar core, 2026-12-13).',
+    },
+  ),
+  ...['fail', 'soft-fail'].map((k) =>
+    verb(
+      k,
+      [
+        does('Thing'),
+        { template: 'action.options', accepts: { A: 'ActThing', O: 'EndOpts' } },
+        {
+          template: 'action.options.after',
+          accepts: { A: 'ActThing', B: 'Text', O: 'EndOpts' },
+          words: { link: 'because' },
+        },
+        puts('Thing', 'because', 'Text'),
+      ],
+      'flow',
+      {
+        fixed: 'ends the run',
+        note: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (the older \`end "Checkout" as ${k === 'fail' ? 'failed' : 'soft failed'}\`; \`with\` after a thing would read as a filter).`,
+      },
+    ),
+  ),
+  verb('call', [does('Any')], 'flow', { note: '`call the "Create order" Service`, or a stored function.' }),
   verb('return', [does('Any')], 'flow', { fixed: 'ends a called step with what it names' }),
-  verb('take a screenshot', [maybePuts('-', 'of', 'Thing')], 'flow'),
+  verb(
+    'take a screenshot',
+    [
+      maybePuts('-', 'of', 'Thing'),
+      {
+        template: 'action.options.after',
+        accepts: { A: '-', B: 'ActThing', O: 'ShotOpts' },
+        words: { link: 'of' },
+      },
+    ],
+    'flow',
+    {
+      note: 'With a margin: `take a screenshot of the "Total" Section reaching 10 pixels around it`.',
+    },
+  ),
 
   // ----- states
   ...many('state', 'visible, displayed, invisible, hidden, present', { group: 'presence' }),
@@ -1293,10 +1646,15 @@ export const WORDS: WordDef[] = [
   ),
   ...many(
     'state',
-    'required, optional, focused, editable, read-only, empty, blank, invalid, valid, inert, interactive, busy, current',
+    'required, optional, focused, editable, read-only, empty, filled, blank, invalid, valid, inert, interactive, busy, current',
     { group: 'field' },
   ),
-  ...many('state', 'true, false, truthy, falsy', { group: 'value' }),
+  ...many('state', 'true, false, truthy, falsy, resolved', { group: 'value' }),
+  ...many('state', 'running, finished, passed, failed', { group: 'step' }),
+  word('state', 'alike', {
+    group: 'picture',
+    note: 'A Clip or a Frozen Page is alike when the page looks as it did when it was kept: `ensure the "Checkout" Clip is alike`.',
+  }),
 
   // ----- value types
   ...many(
@@ -1331,6 +1689,27 @@ export const WORDS: WordDef[] = [
   word('valuetype', 'error', { forms: { many: 'errors' } }),
   word('valuetype', 'warning', { forms: { many: 'warnings' } }),
   word('valuetype', 'info'),
+  word('valuetype', 'status', {
+    forms: { many: 'statuses' },
+    note: 'An HTTP status: `with a "500" status`.',
+  }),
+  word('valuetype', 'likeness', {
+    note: 'How alike, in percent: `ensure the "Checkout" Clip likeness is at least 80`.',
+  }),
+  word('valuetype', 'setting', {
+    forms: { many: 'settings' },
+    note: 'A setting of the Browser: `set the Browser "Screen size" setting to "375x812"`.',
+  }),
+  word('valuetype', 'cookie', { forms: { many: 'cookies' } }),
+  word('valuetype', 'option', {
+    forms: { many: 'options' },
+    note: 'The options a Dropdown offers: `ensure the "Color" Dropdown options equal "Red" and "Blue"` (all of them, in any order), `… options contain "Red"`.',
+  }),
+  ...many('valuetype', 'local-storage, session-storage'),
+  word('valuetype', 'round', {
+    forms: { many: 'rounds' },
+    note: 'How many times a loop has gone round: `the Step round`.',
+  }),
   word('valuetype', 'title', { note: 'The older `the title`: a part of the page.' }),
   ...many('valuetype', 'resolve, unmask', { note: 'Open in the word inventory: not settled as words yet.' }),
 
@@ -1355,10 +1734,14 @@ export const WORDS: WordDef[] = [
     group: 'relative',
     note: 'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan.',
   }),
-  ...many('type', 'App, Browser, Page, Clock, Download, Request, Profile, Step', {
-    group: 'older steps',
-    note: 'Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types.',
-  }),
+  ...many(
+    'type',
+    'App, Browser, Page, Clock, Download, Request, Profile, Step, Service, File, Passkey, Clip, Frozen Page',
+    {
+      group: 'older steps',
+      note: 'Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types.',
+    },
+  ),
   ...many('type', 'Record, Header, Footer, Address, Price, Status', {
     group: 'examples',
     note: "A project's own type, here for the example sentences.",

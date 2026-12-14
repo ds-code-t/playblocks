@@ -29,6 +29,12 @@ export interface Engine {
   joinPast: Set<string>;
   /** `kind.role` -> what that form adds to the reading of its piece. */
   roleSets: Map<string, [string, string]>;
+  /**
+   * A run of capitalised words no definition names is read as a type of its own, marked `open`
+   * (the fallback definition `Custom *`, lexicon row 9, held 2026-12-11 09:55 to 10:00): a project
+   * reads its own types this way. The proof is the same: a type is one lexeme whatever its name.
+   */
+  openNames?: boolean;
   problems: Problem[];
   hash: string;
 }
@@ -146,7 +152,10 @@ export function lex(engine: Engine, text: string): LexResult {
     }
     const rest = text.slice(i);
     if (ch === '"') {
-      const end = text.indexOf('"', i + 1);
+      // A quote inside is written with a backslash: `"people[role=\\"admin\\"]"`.
+      let end = i + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      if (end >= text.length) end = -1;
       if (end < 0) return { ok: false, at: i, message: 'a double quote is never closed' };
       push('TEXT', i, end + 1);
       i = end + 1;
@@ -200,6 +209,12 @@ export function lex(engine: Engine, text: string): LexResult {
         push("'.'", i, i + 1);
         i++;
       }
+    } else if (ch === '@') {
+      // A named selector from the project's selectors file (under the hood): `the @ui.nameBox`.
+      const m = /^@[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*/.exec(rest);
+      if (!m) return { ok: false, at: i, message: 'an @ must be followed by a selector name' };
+      push('SELECTOR', i, i + m[0].length);
+      i += m[0].length;
     } else if (ch === '#') {
       const m = PICK.exec(rest);
       if (!m) return { ok: false, at: i, message: 'a # must be followed by a number' };
@@ -225,6 +240,23 @@ export function lex(engine: Engine, text: string): LexResult {
           at: i,
           message: 'a number with letters or a decimal point goes in single quotes',
         };
+    } else if (/^[a-z][a-z0-9-]*_[A-Z]/.test(rest)) {
+      // A named variant of a type (G138): `multiselect_Dropdown`. The variant goes in front of the
+      // type's key, which keeps the type's own role.
+      const v = (/^[a-z][a-z0-9-]*_/.exec(rest) as RegExpExecArray)[0];
+      const after = rest.slice(v.length);
+      const run = (/^[A-Z][\w-]*( [A-Z][\w-]*)*/.exec(after) as RegExpExecArray)[0];
+      const words = run.split(' ');
+      let found: string | undefined;
+      for (let n = words.length; n > 0 && !found; n--) {
+        const name = words.slice(0, n).join(' ');
+        if (capitals.has(name)) found = name;
+      }
+      const e = found ? (capitals.get(found) as { term: string; info?: Record<string, unknown> }) : undefined;
+      if (!found || !e || e.info?.kind !== 'type')
+        return { ok: false, at: i, message: `"${v}${words[0]}" names a variant of a type that is not known` };
+      push(e.term, i, i + v.length + found.length, { ...e.info, key: `${v}${String(e.info.key)}` });
+      i += v.length + found.length;
     } else if (/[A-Z]/.test(ch)) {
       // A run of capitalised words is one name: the longest known name that starts here.
       const run = (/^[A-Z][\w-]*( [A-Z][\w-]*)*/.exec(rest) as RegExpExecArray)[0];
@@ -233,6 +265,19 @@ export function lex(engine: Engine, text: string): LexResult {
       for (let n = words.length; n > 0 && !found; n--) {
         const name = words.slice(0, n).join(' ');
         if (capitals.has(name)) found = name;
+      }
+      if (!found && engine.openNames && !lexicon.has(words[0].toLowerCase())) {
+        // An unknown name: one type, the whole run, singular unless it ends in s.
+        const plural = /[^s]s$/.test(run) && capitals.has(run.slice(0, -1));
+        push('TYPE', i, i + run.length, {
+          key: plural ? run.slice(0, -1) : run,
+          kind: 'type',
+          role: plural ? 'many' : 'one',
+          plural,
+          open: true,
+        });
+        i += run.length;
+        continue;
       }
       if (!found) return { ok: false, at: i, message: `"${words[0]}" is not a known name` };
       const e = capitals.get(found) as { term: string; info?: Record<string, unknown> };
@@ -295,6 +340,14 @@ class ReadError extends Error {
 
 const startOf = (n: Node | Token): number =>
   'term' in n ? n.at : n.children.length ? startOf(n.children[0]) : 0;
+const endOf = (n: Node | Token): number =>
+  'term' in n ? n.at + n.text.length : n.children.length ? endOf(n.children[n.children.length - 1]) : 0;
+/** Where each node ends in the line, kept apart so that `show` and the tests see the same readings. */
+const ENDS = new WeakMap<object, number>();
+/** Where a reading node ends in its line (one past its last character). */
+export function endAt(node: ReadingNode): number | undefined {
+  return ENDS.get(node);
+}
 const baseId = (is: string): string => is.split('/')[0];
 
 function toReading(engine: Engine, n: Node | Token): Reading | null {
@@ -331,7 +384,9 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
         items.push(...(p.reading.items as Reading[]));
       else items.push(p.reading);
     }
-    return { is, at, join, items };
+    const node: ReadingNode = { is, at, join, items };
+    ENDS.set(node, endOf(n));
+    return node;
   }
   if (meta.shape === 'seq') {
     const items: Reading[] = [];
@@ -340,9 +395,13 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
         items.push(...(p.reading.items as Reading[]));
       else items.push(p.reading);
     }
-    return items.length === 1 ? items[0] : { is, at, items };
+    if (items.length === 1) return items[0];
+    const node: ReadingNode = { is, at, items };
+    ENDS.set(node, endOf(n));
+    return node;
   }
   const out: ReadingNode = { is, at, ...(meta.fixed ?? {}) };
+  ENDS.set(out, endOf(n));
   for (const p of parts) {
     if (typeof p.reading === 'object' && engine.templates.get(baseId(p.reading.is))?.inline) {
       const { is: _is, at: _at, ...own } = p.reading;

@@ -14,7 +14,7 @@ export const CATEGORY_KINDS: Record<string, string[]> = {
   'action-verb': ['verb'],
   'outcome-verb': ['verb'],
   'data-verb': ['verb'],
-  'flow-verb': ['verb'],
+  'flow-verb': ['verb', 'runoption'],
   state: ['state', 'claimverb'],
   'value-type': ['valuetype', 'unit'],
   'element-type': ['type'],
@@ -180,6 +180,114 @@ export const ADDED: Record<string, string> = {
   resume: 'Read by the older reader (`resume the Clock`); sorted into `action.do`.',
   'fail the test': 'Read by the older reader; fixed, since it ends the run.',
   title: 'The older `the title`: a part of the page, sorted as a value type.',
+  anyway:
+    'An end option: `pass the test anyway` passes after soft failures (the end step, locked 2026-12-03). the grammar core (2026-12-13), a call for review.',
+  'without cleanup':
+    'An end option: the cleanup steps are skipped (the end step, locked 2026-12-03). the grammar core (2026-12-13), a call for review.',
+  'soft-fail the test':
+    'A fixed verb: ends the test, failed softly (the older `end the test as soft failed`). the grammar core (2026-12-13), a call for review.',
+  'leave this flow':
+    'A fixed verb: ends this flow, passed (the older `end this flow`). the grammar core (2026-12-13), a call for review.',
+  'fail this flow': 'A fixed verb: ends this flow, failed. the grammar core (2026-12-13), a call for review.',
+  'soft-fail this flow':
+    'A fixed verb: ends this flow, failed softly. the grammar core (2026-12-13), a call for review.',
+  fail: 'A verb: ends a named block the step is inside, failed (the older `end "Checkout" as failed`); the reason goes after `because`. the grammar core (2026-12-13), a call for review.',
+  'soft-fail': 'A verb: ends a named block, failed softly. the grammar core (2026-12-13), a call for review.',
+  leave:
+    'A verb: ends a named block the step is inside, passed (the older `end "Checkout"`). the grammar core (2026-12-13), a call for review.',
+  trace:
+    'A verb: logs at the trace level (the older `log … as trace`). the grammar core (2026-12-13), a call for review.',
+  debug: 'A verb: logs at the debug level. the grammar core (2026-12-13), a call for review.',
+  warn: 'A verb: logs at the warn level. the grammar core (2026-12-13), a call for review.',
+  'fail the step':
+    'A fixed verb: logs at the error level, which fails the step (the older `log … as error`). the grammar core (2026-12-13), a call for review.',
+  filled:
+    'A state of the describe catalog (has a value), the opposite of `empty`. the grammar core (2026-12-13), a call for review.',
+  option:
+    'A value type: the options a Dropdown offers (the older `has exactly the options (…)`). the grammar core (2026-12-13), a call for review.',
+  // Added with the grammar core (2026-12-13), a call for review: a wording for every form the older reader read that the inventory had none for.
+  add: 'A verb with `to`: `add a Passkey to the Browser`. the grammar core (2026-12-13), a call for review.',
+  advance:
+    'A verb with `by`: `advance the Clock by 2 minutes`. the grammar core (2026-12-13), a call for review.',
+  answer:
+    'A verb: `answer "/api" with "{{orders}}"` (a page call), `answer "Ava" to the next Dialog` (a prompt). the grammar core (2026-12-13), a call for review.',
+  'stop answering': 'A verb: `stop answering "/api"`. the grammar core (2026-12-13), a call for review.',
+  use: 'A verb: `use the "{{keys}}" Passkeys`. the grammar core (2026-12-13), a call for review.',
+  track:
+    'A verb with `under` and what happened: `track "{{id}}" under "order" that was created`. the grammar core (2026-12-13), a call for review.',
+  'pass the test':
+    'A fixed verb that ends the test, passed: the pair of `fail the test`. the grammar core (2026-12-13), a call for review.',
+  'alt-click':
+    'Read by the older reader; a variant of `click`. the grammar core (2026-12-13), a call for review.',
+  'meta-click':
+    'Read by the older reader; a variant of `click`. the grammar core (2026-12-13), a call for review.',
+  'scroll up': 'A verb with `by`: `scroll up by 600`. the grammar core (2026-12-13), a call for review.',
+  'scroll down': 'A verb with `by`: `scroll down by 600`. the grammar core (2026-12-13), a call for review.',
+  'scroll left': 'A verb with `by`. the grammar core (2026-12-13), a call for review.',
+  'scroll right': 'A verb with `by`. the grammar core (2026-12-13), a call for review.',
+  horizontally:
+    "An adverb of a gesture's path, before the verb. the grammar core (2026-12-13), a call for review.",
+  vertically:
+    "An adverb of a gesture's path, before the verb. the grammar core (2026-12-13), a call for review.",
+  straight:
+    "An adverb of a gesture's path, before the verb. the grammar core (2026-12-13), a call for review.",
+  running: 'A state of a Step or a run. the grammar core (2026-12-13), a call for review.',
+  finished:
+    'A state of a Step or a run (`has finished` is out: the tenses are `is` and `was`). the grammar core (2026-12-13), a call for review.',
+  passed: 'A state of a Step or a run. the grammar core (2026-12-13), a call for review.',
+  failed: 'A state of a Step or a run. the grammar core (2026-12-13), a call for review.',
+  alike:
+    'A state of a Clip or a Frozen Page: like the page now. the grammar core (2026-12-13), a call for review.',
+  resolved:
+    'A state of a stored value that was waited for. the grammar core (2026-12-13), a call for review.',
+  status: 'A value type: `with a "500" status`. the grammar core (2026-12-13), a call for review.',
+  round:
+    'A value type: the round of a loop (`the Step round`). the grammar core (2026-12-13), a call for review.',
+  likeness:
+    'A value type: how like the page a Clip or a Frozen Page is, out of 100. the grammar core (2026-12-13), a call for review.',
+  setting:
+    'A value type, a part of the Browser: `the Browser "Screen size" setting`. the grammar core (2026-12-13), a call for review.',
+  cookie:
+    'A value type, a part of the Browser: `the Browser "token" cookie`. the grammar core (2026-12-13), a call for review.',
+  'local-storage': 'A value type, a part of the Browser. the grammar core (2026-12-13), a call for review.',
+  'session-storage': 'A value type, a part of the Browser. the grammar core (2026-12-13), a call for review.',
+  'to the step': 'A save option: where the value is kept. the grammar core (2026-12-13), a call for review.',
+  'to the parent':
+    'A save option: where the value is kept. the grammar core (2026-12-13), a call for review.',
+  'to the test': 'A save option: where the value is kept. the grammar core (2026-12-13), a call for review.',
+  'to the run': 'A save option: where the value is kept. the grammar core (2026-12-13), a call for review.',
+  'kept whole':
+    'A save option: how the value is kept (`as` only names, 02:38). the grammar core (2026-12-13), a call for review.',
+  'kept constant': 'A save option: how the value is kept. the grammar core (2026-12-13), a call for review.',
+  'kept secret': 'A save option: how the value is kept. the grammar core (2026-12-13), a call for review.',
+  'kept per writer':
+    'A save option: how the value is kept. the grammar core (2026-12-13), a call for review.',
+  'kept single':
+    'A save option: how the value is kept (the older `as one entry`). the grammar core (2026-12-13), a call for review.',
+  'keeping numbers only':
+    'A save option: what is kept of a list. the grammar core (2026-12-13), a call for review.',
+  'keeping text only':
+    'A save option: what is kept of a list. the grammar core (2026-12-13), a call for review.',
+  'keeping non-blank only':
+    'A save option: what is kept of a list. the grammar core (2026-12-13), a call for review.',
+  'keeping non-null only':
+    'A save option: what is kept of a list. the grammar core (2026-12-13), a call for review.',
+  'requiring numbers':
+    'A save option: what a value must be. the grammar core (2026-12-13), a call for review.',
+  'requiring text': 'A save option: what a value must be. the grammar core (2026-12-13), a call for review.',
+  'requiring non-blank':
+    'A save option: what a value must be. the grammar core (2026-12-13), a call for review.',
+  'requiring non-null':
+    'A save option: what a value must be. the grammar core (2026-12-13), a call for review.',
+  'in the background': 'A run option. the grammar core (2026-12-13), a call for review.',
+  'with its own settings':
+    'A run option (the older `without my settings`). the grammar core (2026-12-13), a call for review.',
+  'when the test ends':
+    'A run option (the older opener `when the test ends,`). the grammar core (2026-12-13), a call for review.',
+  'that was created': 'What happened to a tracked value. the grammar core (2026-12-13), a call for review.',
+  'that was reused': 'What happened to a tracked value. the grammar core (2026-12-13), a call for review.',
+  'that was modified': 'What happened to a tracked value. the grammar core (2026-12-13), a call for review.',
+  'that was closed': 'What happened to a tracked value. the grammar core (2026-12-13), a call for review.',
 };
 
 /** Dropped words of the inventory whose spelling is still a form in the backbone, and why. */
@@ -217,28 +325,33 @@ export const OLDER: Older[] = [
   },
   {
     text: 'check the clip',
+    now: ['ensure the "Checkout" Clip likeness is at least 80', 'ensure the "Checkout" Clip is alike'],
     out: ['check the clip "Checkout" at least 80% alike'],
-    call: 'Out: `check` is dropped as a verb, and `alike` with a percentage was never decided. It needs its own decision (a claim after `ensure`).',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): a Clip is a type, its likeness a value type and `alike` a state, checked after `ensure`. `check` stays dropped.',
   },
   {
     text: 'check the frozen page',
+    now: ['ensure the "Receipt" Frozen Page likeness is at least 70'],
     out: ['check the frozen page "Receipt" at least 70% alike'],
-    call: 'Out, as `check the clip`.',
+    call: 'In another way, as `check the clip` (2026-12-13, the grammar core; a call for review).',
   },
   {
     text: "set the browser's",
+    now: ['set the Browser "Screen size" setting to "375x812"'],
     out: ['set the browser’s "Screen size" to "375x812"'],
-    call: 'Out: the possessive is parked, and a setting of the Browser has no value type to name it by. It needs its own decision (a part of the type Browser).',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): a setting is a part of the type Browser (the value type `setting`). The possessive stays parked.',
   },
   {
     text: "save the browser's",
+    now: ['save the Browser cookies as "c"'],
     out: ['save the browser’s cookies as "c"'],
-    call: 'Out: the possessive is parked, and `cookies` has no entry.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `cookie`, `local-storage` and `session-storage` are value types, parts of the Browser.',
   },
   {
     text: "clear the browser's",
+    now: ['clear the Browser cookies'],
     out: ['clear the browser’s cookies'],
-    call: 'Out: the possessive is parked, and `cookies` has no entry.',
+    call: 'In another way, as `save the browser’s` (2026-12-13, the grammar core; a call for review).',
   },
   { text: 'normal', call: 'Not a written word: the code’s name for comparing with no adverb.' },
   {
@@ -277,8 +390,9 @@ export const OLDER: Older[] = [
   },
   {
     text: 'by',
-    out: ['scroll down by 600', 'move the mouse by 40, 0'],
-    call: 'Out: a pair of numbers with a comma between them, and direction words with no entry. It needs its own decision.',
+    now: ['scroll down by 600', "move the mouse by '40, 0'"],
+    out: ['move the mouse by 40, 0'],
+    call: 'In (2026-12-13, the grammar core; a call for review): `scroll up/down/left/right` are verbs with `by`, and a pair of numbers is one value in single quotes.',
   },
   {
     text: 'to / onto',
@@ -288,25 +402,39 @@ export const OLDER: Older[] = [
   },
   {
     text: 'when',
+    now: ['run "cleanup" when the test ends'],
     out: ['when the test ends, run "cleanup"'],
-    call: 'Out: an opener that is neither a relation nor a condition on a claim. An event needs its own template and decision.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `when the test ends` is a run option after what is run; as an opener it stays out.',
   },
   {
     text: 'network steps',
-    now: ['block requests to "/api"', 'go offline', 'go online', 'wait for the Request'],
-    out: ['stop answering "/api"', 'wait for the Request to "/api"'],
-    call: 'In where a template fits as written. `stop answering` and `the Request to` wait for the decision on `when … answer with`.',
+    now: [
+      'block requests to "/api"',
+      'go offline',
+      'go online',
+      'wait for the Request',
+      'stop answering "/api"',
+      'answer "/api" with "{{orders}}"',
+    ],
+    out: ['wait for the Request to "/api"'],
+    call: 'In where a template fits as written; `answer … with` and `stop answering` are verbs (2026-12-13, the grammar core; a call for review). `the Request to` stays out.',
   },
   {
     text: 'clock steps',
-    now: ['set the Clock to "10:00"', "pause the Clock at '10:00'", 'resume the Clock'],
+    now: [
+      'set the Clock to "10:00"',
+      "pause the Clock at '10:00'",
+      'resume the Clock',
+      'advance the Clock by 5 minutes',
+    ],
     out: ['let the clock run', 'move the clock forward 5 minutes'],
-    call: 'In with the type Clock. `let the clock run` is a second spelling of `resume the Clock` and goes; `forward` has no entry.',
+    call: 'In with the type Clock. `let the clock run` is a second spelling of `resume the Clock` and goes; moving it forward is `advance the Clock by …` (2026-12-13, the grammar core; a call for review).',
   },
   {
     text: 'passkey steps',
+    now: ['add a Passkey to the Browser', 'save the Passkeys as "keys"', 'use the "{{keys}}" Passkeys'],
     out: ['add a passkey device to the browser', 'save the passkeys as "keys"', 'use the passkeys'],
-    call: 'Out: `passkey` things have no type, and each step is a phrase of its own. They need a type and a decision.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): Passkey is a type, and `add … to` and `use` are verbs.',
   },
   {
     text: 'wait for the download',
@@ -317,7 +445,7 @@ export const OLDER: Older[] = [
     text: 'end the test here',
     now: ['fail the test', 'fail the test with "x"'],
     out: ['end the test here', 'end the test here because "done"'],
-    call: 'Half in. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question 6 of the report).',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `pass the test` and `fail the test` (with a reason after `with`) end it. `fail the test` is a fixed verb. `end` cannot be a verb: `end` and `ends` would begin both a claim (`ends with`) and a step after a joiner. It needs another word (question 6 of the report).',
   },
   {
     text: 'forget',
@@ -327,14 +455,18 @@ export const OLDER: Older[] = [
   },
   {
     text: 'track',
+    now: ['track it under "case"', 'track "{{id}}" under "order" that was created'],
     out: ['track it as a "case"', 'track "{{id}}" as an "order" that was created'],
-    call: 'Out: `as` only names (02:38), and here it would say a kind. It needs another word or its own decision.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `as` only names (02:38), so the kind goes after `under`.',
   },
   {
     text: 'attach a new file',
-    now: ['attach "notes.txt" to the "File" Field'],
+    now: [
+      'attach "notes.txt" to the "File" Field',
+      'attach a new "notes.txt" File containing "x" to the "File" Field',
+    ],
     out: ['attach a new file "notes.txt" with "x" to the "File" Field'],
-    call: 'Out: three slots, and `with` as a link word is also a filter. Writing the file and attaching it are two steps.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): the new File is a thing described by what it contains.',
   },
   {
     text: 'select a list',
@@ -350,8 +482,9 @@ export const OLDER: Older[] = [
   },
   {
     text: 'has finished',
+    now: ['ensure the "Upload" Step is finished'],
     out: ['ensure the "Upload" Step has finished'],
-    call: 'Out: a third tense. The tenses are `is` and `was` (21:21); a state `finished` has no entry.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `finished` is a state; the tenses stay `is` and `was` (21:21).',
   },
   {
     text: ' _ ',
@@ -366,8 +499,9 @@ export const OLDER: Older[] = [
   },
   {
     text: 'horizontally first',
+    now: ['horizontally hover over the Row'],
     out: ['hover over the Row horizontally first'],
-    call: 'Out: an adverb stands right before its verb (12:56), and these two have no entry.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `horizontally`, `vertically` and `straight` are adverbs, before the verb (12:56).',
   },
   {
     text: 'new / previous / next / other',
@@ -393,9 +527,9 @@ export const OLDER: Older[] = [
   },
   {
     text: 'has the … attribute',
-    now: ['ensure the Field has a "Ada" value'],
+    now: ['ensure the Field has a "Ada" value', 'ensure the Field "value" attribute is "Ada"'],
     out: ['ensure the Field has the value attribute "Ada"'],
-    call: 'Out: a third way to write an attribute. A named value type says it.',
+    call: 'Out: a third way to write an attribute. A named value type says it (a part in front, question 2).',
   },
   {
     text: 'the title / the URL',
@@ -411,15 +545,24 @@ export const OLDER: Older[] = [
   },
   {
     text: 'run … in the background',
-    now: ['run test "checkout as a guest"', 'run flow "login"'],
-    out: ['run "x" in the background', 'run "x" without my settings'],
-    call: '`run test` and `run flow` are in (held 15:20). The two phrases are out: `without` was dropped, and `in the background` has no decision.',
+    now: [
+      'run test "checkout as a guest"',
+      'run flow "login"',
+      'run "x" in the background',
+      'run "x" with its own settings',
+    ],
+    out: ['run "x" without my settings'],
+    call: '`run test` and `run flow` are in (held 15:20). `in the background` and `with its own settings` are run options (2026-12-13, the grammar core; a call for review); `without` stays dropped.',
   },
   {
     text: 'save … to the test',
-    now: ['save the Row label as "id"'],
+    now: [
+      'save the Row label as "id"',
+      'save the Row label to the test as "id"',
+      'save the Row label kept single as "id"',
+    ],
     out: ['save the Row label as "id" to the test', 'save the Row label as one entry'],
-    call: 'Out: `as` only names (02:38); where a value is kept needs its own decision.',
+    call: 'In another way (2026-12-13, the grammar core; a call for review): `as` only names (02:38), so where and how a value is kept are save options before it.',
   },
   {
     text: 'save as',
@@ -429,6 +572,7 @@ export const OLDER: Older[] = [
   },
   {
     text: 'older get forms',
+    now: ["get every '**.email' Data in the Row"],
     out: ['get the "email" property from the Row'],
     call: 'Replaced (01:18, 02:08, 02:16).',
   },
@@ -436,8 +580,8 @@ export const OLDER: Older[] = [
   { text: 'log in', now: ['log in', 'log in to the "Admin" App'], call: 'In: the place is optional.' },
   {
     text: 'under the hood,',
-    out: ['under the hood, click the Row'],
-    call: 'Out: it says how a step is done, which is a setting on the step, not part of the sentence.',
+    now: ['under the hood, click the Row', 'under the hood: click the Row'],
+    call: 'In (2026-12-13, the grammar core; a call for review): an opener, as the steps and the Workbench use it (CS 27). The backbone first left it out as a setting on the step.',
   },
   {
     text: 'group',

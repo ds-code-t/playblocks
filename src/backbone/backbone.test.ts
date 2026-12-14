@@ -769,7 +769,14 @@ test('the operations: grammar.prove, grammar.lookup, grammar.read and grammar.te
   const verbs = await run('grammar.templates', { kind: 'verb' });
   assert.deepEqual(
     verbs.templates.map((t: { id: string }) => t.id),
-    ['action.do', 'action.put', 'action.put.optional', 'action.flag'],
+    [
+      'action.do',
+      'action.put',
+      'action.put.optional',
+      'action.flag',
+      'action.options',
+      'action.options.after',
+    ],
   );
 });
 

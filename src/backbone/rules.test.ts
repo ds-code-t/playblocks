@@ -166,11 +166,11 @@ test("a reading names the fixed words a verb brings to its template: the link an
   assert.equal(reading('enter "Dan"'), 'step.act(action=action.put.optional(word=enter a="Dan"))');
   assert.equal(
     reading('run "Checkout" passing the current context'),
-    'step.act(action=action.flag(word=run a="Checkout" flag=passing the current context))',
+    'step.act(action=action.options(word=run a="Checkout" options=runopts(list=passing the current context)))',
   );
   assert.equal(
     reading('run "Checkout" using the "admin" Profile'),
-    'step.act(action=action.put.optional(word=run a="Checkout" b=noun.thing(det=the name="admin" type=Profile) link=using))',
+    'step.act(action=action.options(word=run a="Checkout" options=runopts/using(profile=noun.thing(det=the name="admin" type=Profile))))',
   );
   // The phrase is the verb's own: no other verb takes it, and it is written whole.
   refused('click "Checkout" passing the current context');
@@ -273,5 +273,12 @@ test("`save` is a verb like any other: the name is the step's own `as`, and may 
   assert.match(reading('save it as "total"'), /obj=noun\.ref\(word=it\)\) naming=/);
   // No template is bound to one verb only: every action template is shared.
   const templates = DEFINITIONS.templates.filter((t) => t.boundTo === 'verb').map((t) => t.id);
-  assert.deepEqual(templates, ['action.do', 'action.put', 'action.put.optional', 'action.flag']);
+  assert.deepEqual(templates, [
+    'action.do',
+    'action.put',
+    'action.put.optional',
+    'action.flag',
+    'action.options',
+    'action.options.after',
+  ]);
 });
