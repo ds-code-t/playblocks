@@ -11,6 +11,8 @@ function token(v: unknown): string {
 
 /** One item as key=value pairs (nested values as JSON); a plain value as itself. */
 function itemLine(it: unknown): string {
+  // A one-line text item (an outline line, a receipt) is printed as itself: no quotes, no escapes.
+  if (typeof it === 'string' && !it.includes('\n') && it.trim() === it && it !== '') return it;
   if (it === null || typeof it !== 'object' || Array.isArray(it)) return token(it);
   return Object.entries(it as Record<string, unknown>)
     .filter(([, v]) => v !== undefined)

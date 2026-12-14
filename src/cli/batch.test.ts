@@ -100,3 +100,29 @@ test('batch refuses a nested batch, and a human surface cannot widen', async () 
   assert.equal(items.length, 2);
   assert.deepEqual(seen, ['a']);
 });
+
+test('a batch entry may be a CLI word list, parsed as the CLI parses it', async () => {
+  const { reg, seen } = regOf();
+  const env = await invoke(
+    reg,
+    'batch',
+    {
+      entries: [
+        ['a', 'one'],
+        ['c', 'three'],
+      ],
+    },
+    ctx(reg),
+  );
+  assert.equal(env.ok, true, JSON.stringify(env.err));
+  assert.deepEqual(seen, ['a', 'c']);
+  assert.deepEqual(
+    (env.items as { op: string; ok: boolean }[]).map((r) => [r.op, r.ok]),
+    [
+      ['a.one', true],
+      ['c.three', true],
+    ],
+  );
+  const bad = await invoke(reg, 'batch', { entries: [['nope']] }, ctx(reg));
+  assert.equal(bad.err?.code, 'E_INPUT');
+});

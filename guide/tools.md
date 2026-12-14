@@ -15,15 +15,15 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 
 ## Isolate
 
-- `session_start`, then `step "<sentence>"`. The receipt says whether the outline changed. Next: `snap_diff --since <id>` when you need the lines.
+- `session_start`, then `step "<sentence>"`. The receipt says whether the outline changed, and the counter change as one token (`counters=nodes+3`; `--counters full` for the object, `false` for none). `step "<sentence>" --diff` also returns the changed outline lines in the same call (`--max` caps them). Next: `snap_diff --since <id>` when you need more than that.
 - `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. Next: `runs_window <run> --at failure --back`.
 - `runs_window` is the logs, calls, signals, pictures and steps around that moment. Next: `state_digest` or `signals_first` when the question is what an earlier step left behind.
 - `snap_diff` is the outline lines that appeared, changed or vanished. Next: `find` or `act` on a ref from those lines.
-- A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `blocked: dialog` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Next: `dialog accept` or `dialog dismiss` (`--text` for a prompt).
+- A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `blocked: dialog` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Next: `dialog accept` or `dialog dismiss` (`--text` for a prompt). To answer it in the same call, arm the answer first: `step 'dismiss the next Dialog, then click the "Delete" Button'` answers the confirm as it opens, goes on, and lists it under `dialogs`.
 
 ## See
 
-- `screenshot_diff` reports the percent changed, a shift or a new region, and the boxes. It does not return the picture. Next: `shots_text` when the question is the words.
+- `screenshot_diff` reports the percent changed, a shift or a new region, and the boxes. It does not return the picture. With no picture named it compares the screen now with the session's last `screenshot` (the unmarked one, when `--marks` drew on it). Next: `shots_text` when the question is the words.
 - `shots_text` reads words and boxes (Windows OCR; another platform says it cannot). Next: `find` the control those words name.
 - `screenshot --marks` returns the picture pointer and a numbered list of the controls. Next: `find` or `act` on that control's name.
 - `shots_diff --box x,y,w,h` limits a comparison to one region. Next: `screenshot_diff` on the live page when the session is still open.
@@ -36,9 +36,9 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 
 ## Control
 
-- `events_wait` reads the next hub events. A listen request on MCP is the same stream, pushed. Next: the operation the event names. `watch --since <seq>` is the cursor when you subscribed with `cdp_subscribe`.
+- `events_wait` reads the next hub events from the Workbench (the person's actions); without a running Workbench it says so. A listen request on MCP is the same stream, pushed. For the page itself, with or without a Workbench, poll `watch --since <seq>`: rows carry `dt`, milliseconds after the reply's first row, and `t0` once (`--iso` keeps each row's time).
 - `view_set <name> "click the \"Save\" Button"` keeps one element. Next: `snap --view <name>` or `watch --view <name>`. A view is opt-in. The full outline stays the default.
-- `batch` runs an ordered list of `{op, input}` and stops on the first error. Next: any `attention` pointers on the reply. A pointer is not an instruction.
+- `batch` runs an ordered list of `{op, input}`, or of CLI word lists written as you would type them (`[["step", "enter \"Dan\" into the \"Name\" Textbox"], ["step", "click the \"Save\" Button", "--diff"]]`), and stops on the first error. Next: any `attention` pointers on the reply. A pointer is not an instruction.
 - `attention_rules` lists the rules that raise those pointers and any problem with the project's `attention.json` (it overrides a shipped rule's fields, adds a rule, or removes one; a set where two rules could name the same row is refused).
 
 ## DevTools
@@ -63,3 +63,10 @@ These are the `devtools` group. Ask for the summary. Do not ask for a raw body o
 - `emulate --sensor accelerometer:0,9.8,0` (also gyroscope, magnetometer, gravity, linear-acceleration, or `ambient-light:300`) overrides a device sensor. `--geolocation lat,lon` sets the position. Next: `emulate --reset`.
 - `session_start --dense` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.
 - A `console` row on `watch` keeps up to three non-text arguments as JSON previews in `args`, 80 characters each. Read `args` before you reach for `eval`.
+
+## Cheaper calls
+
+- `--help`, `-h` or `help <op>` is `ops <op>`: the operation's parameters. An unknown flag's error lists the parameters; an unknown operation names the nearest one; a sentence with an unknown word names the grammar's nearest words.
+- `snap --fp none` leaves the `fp:` fingerprints off the lines (about a third smaller). `act` and `find` still take `fp:` from an earlier snap.
+- `--lines` (CLI) and `encoding: "lines"` (MCP) print a one-line text item, such as an outline line, as itself, with no quotes or escapes.
+- With a session host running, `ops` is answered by the host, without loading every module.

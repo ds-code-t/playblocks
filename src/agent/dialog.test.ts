@@ -122,3 +122,59 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(acts.length, 1, `acted on ${acts.join(', ')}`);
 });
+
+test('"dismiss the next Dialog, then click" answers the confirm as it opens and goes on (proposal 1)', async () => {
+  const { Snapshot } = await import('../snapshot/index.ts');
+  const page = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<button data-pb-box="10,10,80,30">Delete</button>',
+  });
+  const answers: string[] = [];
+  const s: Record<string, unknown> & { watch: { rows: unknown[]; openDialog?: unknown } } = {
+    id: 's1',
+    kind: 'browser',
+    watch: { rows: [] },
+  };
+  s.driver = {
+    kind: 'browser',
+    snapshot: async () => page.file,
+    act: () =>
+      new Promise<void>((r) => {
+        s.watch.openDialog = {
+          type: 'confirm',
+          message: 'Delete it?',
+          seq: 4,
+          answer: {
+            accept: async () => {
+              answers.push('accept');
+              r();
+            },
+            dismiss: async () => {
+              answers.push('dismiss');
+              r();
+            },
+          },
+        };
+      }),
+  };
+  const m = {
+    get: () => s,
+    snap: async () => {
+      blockedBy(s as never);
+      s.last = page;
+      return page;
+    },
+    input: (_s: unknown, fn: () => Promise<unknown>) => fn(),
+    cwd: '.',
+  };
+  const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;
+  const reply = (await stepOp.run(
+    { sentence: 'dismiss the next Dialog, then click the "Delete" Button', timeout: 3000, counters: 'false' },
+    ctx,
+  )) as [{ blocked?: string; dialogs?: string[] }, string];
+  assert.deepEqual(answers, ['dismiss']);
+  assert.equal(reply[0].blocked, undefined);
+  assert.deepEqual(reply[0].dialogs, ['dismissed confirm "Delete it?"']);
+});

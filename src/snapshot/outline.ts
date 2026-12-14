@@ -10,6 +10,8 @@ import type { Snapshot } from './snapshot.ts';
 
 export interface OutlineOptions {
   mode?: 'human' | 'full';
+  /** Each line ends with `fp:<12 hex>` (A29, default true). `false` leaves them off (opt-in, A45). */
+  fp?: boolean;
   /** Maximum lines (default 300). */
   max?: number;
   /** Include plain text lines (default true). */
@@ -144,7 +146,7 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
       if (n.cut) line += ` cut:${n.cut}`;
     }
     // The stable name (A9), after everything else so the role stays the second word.
-    line += ` fp:${nodeFp(snap, n)}`;
+    if (opts.fp !== false) line += ` fp:${nodeFp(snap, n)}`;
     lines.push(line);
     shown++;
   }

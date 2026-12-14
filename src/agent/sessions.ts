@@ -66,6 +66,10 @@ export interface Session {
   tracing?: boolean;
   /** Keep larger bodies, and read locals at an uncaught exception before resuming. */
   dense?: boolean;
+  /** The last plain screenshot this session took: screenshot.diff's default other side. */
+  lastScreen?: string;
+  /** An answer armed by "accept|dismiss the next Dialog" for the next page dialog (live step). */
+  armed?: { action: 'accept' | 'dismiss'; text?: string };
   /** Locals from the last uncaught pause. The pageerror row consumes them. */
   exceptionLocals?: string;
   /** Debugger.enable has been sent, and a pause always resumes. */

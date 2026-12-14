@@ -835,9 +835,21 @@ export async function runOnDriver(
         }
         throw new PbError('E_UNSUPPORTED', `closing a ${a.kind ?? 'window'} is not a step inside an app`);
       case 'dialog':
-        // A browser's own dialogs are answered by the test's page handler (pb()), not here.
-        if (h.kind !== 'desktop')
-          throw new PbError('E_UNSUPPORTED', '"accept the next Dialog" runs in tests (pb()) for a browser');
+        // A browser's own dialogs: a saved test's page handler answers them (pb()). On a live session
+        // the answer is armed on the host, and the agent's step answers the next page dialog the
+        // moment it opens (Grok report proposal 1). An open dialog is answered with `dialog`.
+        if (h.kind !== 'desktop') {
+          if (a.now)
+            throw new PbError(
+              'E_UNSUPPORTED',
+              `"${a.dialog} the Dialog" answers one that is open: use dialog ${a.dialog}`,
+              {
+                possibleCause: `"${a.dialog} the next Dialog" arms the answer for the dialog the next phrase opens`,
+              },
+            );
+          h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+          break;
+        }
         h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
         // A dialog already open is answered now (Casita retest 3: "dismiss the next Dialog" with
         // the Confirm box already up passed in 4 ms and left it open). "dismiss the Dialog" (no

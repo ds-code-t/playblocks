@@ -70,7 +70,10 @@ export function validate(params: Params, input: Record<string, unknown>): Record
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(input)) {
     if (!(key in params)) {
-      throw new PbError('E_INPUT', `unknown parameter "${key}"`, { candidates: Object.keys(params) });
+      throw new PbError('E_INPUT', `unknown parameter "${key}"`, {
+        possibleCause: `this operation's parameters are: ${Object.keys(params).join(', ') || '(none)'}`,
+        candidates: Object.keys(params),
+      });
     }
   }
   for (const [name, spec] of Object.entries(params)) {

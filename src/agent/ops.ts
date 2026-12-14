@@ -243,9 +243,23 @@ export const snap = defineOp({
       type: 'string',
       desc: 'change-only against this snapshot (s1-1 or snap:s1-1). Omit it for the full outline',
     },
+    fp: {
+      type: 'string',
+      enum: ['all', 'none'],
+      default: 'all',
+      desc: 'none leaves the fp: fingerprints off the lines (about a third smaller); act and find still take fp:',
+    },
   },
   async run(
-    i: { session?: string; max?: number; focus?: string; margin?: number; view?: string; since?: string },
+    i: {
+      session?: string;
+      max?: number;
+      focus?: string;
+      margin?: number;
+      view?: string;
+      since?: string;
+      fp?: 'all' | 'none';
+    },
     ctx,
   ) {
     const m = sessionsOf(ctx);
@@ -298,6 +312,8 @@ export const snap = defineOp({
       const diff = diffOutlines(earlier, lines.join('\n'), i.max ?? 50);
       lines = diff.lines.length ? diff.lines : ['no changes'];
     }
+    // --fp none: the fingerprints come off last, so a --since diff still compares like with like.
+    if (i.fp === 'none') lines = lines.map((l) => l.replace(/ fp:[0-9a-f]{12}$/, ''));
     return [head, ...lines];
   },
 });
@@ -674,6 +690,8 @@ export const screenshot = defineOp({
         possibleCause: 'the picture may be of the whole screen with marks, or of one element without marks',
       });
     let buf = await s.driver.screenshot({ fullPage: i.full && !i.of });
+    // The screen as it was, before any marks or cut: what screenshot.diff compares with by default.
+    const plain = !i.full && !i.of ? buf : undefined;
     let marks: { n: number; ref: string; box: number[] }[] | undefined;
     if (i.marks) {
       const sn = await m.snap(s);
@@ -737,6 +755,12 @@ export const screenshot = defineOp({
       : join(screens, `${s.id}-${Date.now()}.png`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, buf);
+    if (plain) {
+      // The unmarked screen is kept beside a marked picture, so a diff never sees the marks.
+      const base = plain === buf ? file : file.replace(/\.png$/i, '.plain.png');
+      if (base !== file) writeFileSync(base, plain);
+      s.lastScreen = base;
+    }
     return { file: relative(ctx.cwd, file), bytes: buf.length, ...(marks ? { marks } : {}) };
   },
 });
@@ -755,11 +779,17 @@ export const screenshotDiff = defineOp({
   },
   async run(i: { a?: string; b?: string; box?: string; session?: string }, ctx) {
     const live = (v?: string) => !v || v === 'now';
-    if (live(i.a) && live(i.b))
-      throw new PbError('E_INPUT', 'screenshot.diff needs one stored picture', {
-        possibleCause: 'one side may be a png path and the other now',
-      });
     const m = sessionsOf(ctx);
+    // With no stored picture named, the session's last screenshot is the other side (proposal 11).
+    if (live(i.a) && live(i.b)) {
+      const last = m.get(i.session).lastScreen;
+      if (!last)
+        throw new PbError('E_INPUT', 'screenshot.diff needs one stored picture', {
+          possibleCause:
+            'this session has taken no screenshot yet: take one with screenshot, or name a png path and now',
+        });
+      i = { ...i, a: last, b: 'now' };
+    }
     const s = live(i.a) || live(i.b) ? m.get(i.session) : undefined;
     const load = async (v?: string) => {
       if (live(v)) return decodePng(await s!.driver.screenshot());
@@ -1132,9 +1162,14 @@ export const watch = defineOp({
     human: { type: 'boolean', desc: "only the person's own input" },
     wait: { type: 'number', desc: 'wait up to this many ms for a matching row' },
     view: { type: 'string', desc: 'a standing view: only rows that name its element' },
+    iso: {
+      type: 'boolean',
+      desc: "keep each row's ISO time (default: dt, ms after the reply's first row, and t0 once)",
+    },
   },
   async run(
     i: {
+      iso?: boolean;
       session?: string;
       since?: number;
       kinds?: string[];
@@ -1163,7 +1198,12 @@ export const watch = defineOp({
     const rows = i.view
       ? r.rows.filter((row) => matchesView(viewSentence(sessionsOf(ctx).get(i.session), i.view!), row))
       : r.rows;
-    return { rows, next: r.next };
+    if (i.iso || !rows.length) return { rows, next: r.next };
+    // Compact times (Grok report proposal 10): one ISO time for the first row, then ms after it.
+    const t0 = Date.parse(String(rows[0].at));
+    if (Number.isNaN(t0)) return { rows, next: r.next };
+    const compact = rows.map(({ at, ...rest }) => ({ dt: Date.parse(String(at)) - t0, ...rest }));
+    return { t0: rows[0].at, rows: compact, next: r.next };
   },
 });
 

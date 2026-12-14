@@ -1,4 +1,5 @@
 import { existsSync, accessSync, constants } from 'node:fs';
+import { matchOp, parseArgs, toInput } from './args.ts';
 import { guideOps } from './agentguide.ts';
 import { coverageOp } from './coverage.ts';
 import { createRequire } from 'node:module';
@@ -297,7 +298,7 @@ export const batch = defineOp({
       type: 'json',
       required: true,
       pos: 0,
-      desc: 'ordered list of {op, input}',
+      desc: 'ordered list of {op, input}, or of CLI word lists such as ["step", "click the \\"Save\\" Button", "--diff"]',
     },
     onError: {
       type: 'string',
@@ -310,7 +311,7 @@ export const batch = defineOp({
   },
   async run(
     i: {
-      entries: { op?: string; input?: Record<string, unknown> }[];
+      entries: ({ op?: string; input?: Record<string, unknown> } | string[])[];
       onError: 'stop' | 'continue';
       max: number;
       budget?: number;
@@ -319,8 +320,20 @@ export const batch = defineOp({
   ) {
     const reg = ctx.services.registry as Registry | undefined;
     if (!reg) throw new PbError('E_STATE', 'batch has no registry');
-    const list = i.entries;
-    if (!Array.isArray(list)) throw new PbError('E_INPUT', 'entries must be a list of {op, input}');
+    if (!Array.isArray(i.entries))
+      throw new PbError('E_INPUT', 'entries must be a list of {op, input} or of CLI word lists');
+    // A CLI word list is read by the CLI's own parser, so an entry is written as it would be typed.
+    const list = i.entries.map((e): { op?: string; input?: Record<string, unknown> } => {
+      if (!Array.isArray(e)) return e;
+      const words = parseArgs(e.map(String)).words;
+      const m = matchOp(words, (n) => reg.has(n));
+      if (!m)
+        throw new PbError('E_INPUT', `no operation in ${JSON.stringify(e)}`, {
+          possibleCause: 'the first words may not name an operation (ops lists them)',
+        });
+      const params = reg.get(m.name).params ?? {};
+      return { op: m.name, input: toInput(params, m.rest, parseArgs(e.map(String), params).flags) };
+    });
     const cap = i.max ?? BATCH_MAX;
     if (list.length > cap)
       throw new PbError('E_INPUT', `batch accepts at most ${cap} entries`, {

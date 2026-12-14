@@ -8,7 +8,7 @@
 // the verb's key. A project replaces or adds a binder with `defineBinder`, without touching the
 // grammar, and a word the project adds to the grammar with no binder of its own runs as a project
 // step (`custom`), so its behaviour lives where the project keeps it.
-import { endAt, type Engine, type Reading, type ReadingNode, read } from '../backbone/index.ts';
+import { endAt, type Engine, lookup, type Reading, type ReadingNode, read } from '../backbone/index.ts';
 import { MODIFIER, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
 import { getCategory, categoryWord } from '../describe/index.ts';
@@ -2289,18 +2289,52 @@ function loopAction(cond: N, c: BindCtx): StepAction {
 
 // ---------- the line ----------
 
+/** Edit distance between two words. */
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const keep = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = keep;
+    }
+  }
+  return row[b.length];
+}
+
+/** The grammar's words closest to an unknown one: only those at the smallest distance, at most 3. */
+function nearestWords(word: string, pool: string[]): string[] {
+  const words = pool.filter((w) => /^[a-z][a-z -]*$/.test(w));
+  const scored = words.map((w) => ({ w, d: editDistance(word, w) }));
+  const best = Math.min(...scored.map((x) => x.d));
+  return scored
+    .filter((x) => x.d === best)
+    .map((x) => x.w)
+    .slice(0, 3);
+}
+
 /** Read a line with the grammar and bind it to the runner's plan. Every refusal comes from the grammar. */
 export function bindLine(line: string, engine: Engine): Plan {
   const r = read(engine, line);
-  if (!r.ok)
+  if (!r.ok) {
+    // An unknown word: the nearest words the grammar has, from its own lookup (no sentence matching).
+    const unknown = /^"([a-z][\w-]*)" is not a known word$/.exec(r.message)?.[1];
+    const near = unknown ? nearestWords(unknown, lookup(unknown).near) : [];
     throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`, {
       possibleCause: r.tryThis?.length
         ? `this may be because a small change is needed: ${r.tryThis[0]}`
         : r.expected?.length
           ? `this may be because something else stands there: ${r.expected.slice(0, 8).join(', ')}`
-          : undefined,
-      ...(r.tryThis?.length ? { candidates: r.tryThis } : {}),
+          : near.length
+            ? `this may be a misspelling of ${near.map((w) => `"${w}"`).join(' or ')} (grammar.lookup <word> says what a word does)`
+            : unknown
+              ? `the grammar has no word like "${unknown}" (npx playblocks phrases lists the forms)`
+              : undefined,
+      ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
     });
+  }
   const c: BindCtx = { line, engine };
   const sentences =
     isNode(r.reading) && idOf(r.reading) === 'sentences' ? (r.reading.items as Reading[]) : [r.reading];

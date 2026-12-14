@@ -63,6 +63,13 @@ function pickSurface(name: string | undefined): Surface {
 /** Run one CLI invocation. Returns the envelope; prints it unless the op printed its own output. */
 export async function main(argv: string[], io: Io = defaultIo, registry?: Registry): Promise<Envelope> {
   const t0 = Date.now();
+  // `--help`, `-h` and `help <op>` are `ops <op>`: the operation's parameters (Grok report G-9).
+  const asked = argv.filter((a) => a !== '--help' && a !== '-h');
+  if (asked.length !== argv.length || asked[0] === 'help')
+    argv = [
+      'ops',
+      ...(asked[0] === 'help' ? asked.slice(1) : asked).filter((a) => !a.startsWith('-')).slice(0, 3),
+    ];
   const pre = parseArgs(argv);
   const pretty = pre.flags.get('pretty') === true;
   // --lines: the envelope as key=value lines (Phase 51), smaller than JSON for an agent to read.
@@ -74,12 +81,14 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   try {
     const words = pre.words.length ? pre.words : ['ops'];
     let man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
+    let fromHost = false;
     // From source there is no manifest file. A running host serves the same list, so the call
     // parses and forwards without loading the operation modules (principle 23).
     if (!man && !registry && !io.env.PLAYBLOCKS_IN_HOST) {
       const { readHost, hostOps } = await import('../agent/client.ts');
       const recorded = readHost(io.cwd);
       const served = recorded ? await hostOps(recorded) : null;
+      fromHost = !!served;
       if (served)
         man = new Map(
           served.map((o) => [
@@ -91,7 +100,10 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
     // with an argument: field trial 2026-12-04); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
-    const fast = longest && man!.get(longest.name)?.host === 'session' ? longest : null;
+    // `ops` is answered by a running host too (Grok report proposal 9): it has every module loaded,
+    // so the index costs a forward, not a registry load.
+    const forwardable = (name: string) => man!.get(name)?.host === 'session' || (name === 'ops' && fromHost);
+    const fast = longest && forwardable(longest.name) ? longest : null;
     const reg = fast ? undefined : (registry ?? (await loadRegistry(pre.words)));
     const m = fast ?? matchOp(words, (n) => reg!.has(n));
     if (!m) reg!.get(words.join('.')); // throws E_UNKNOWN_OP with candidates
@@ -130,7 +142,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
           else process.stderr.write(`${line}\n`);
         }
       : undefined;
-    if (op.host === 'session' && !io.env.PLAYBLOCKS_IN_HOST) {
+    if ((op.host === 'session' || (fast && opName === 'ops')) && !io.env.PLAYBLOCKS_IN_HOST) {
       // Sessions live in the local session host; forward the call there.
       const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
       const { ensureHost, forward } = await import('../agent/client.ts');

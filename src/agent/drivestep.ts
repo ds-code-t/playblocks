@@ -3,7 +3,7 @@
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Action, Driver } from '../driver/index.ts';
 import { defineOp, PbError, raceSignal } from '../registry/index.ts';
-import { outline, type SNode } from '../snapshot/index.ts';
+import { diffOutlines, outline, type SNode } from '../snapshot/index.ts';
 import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
@@ -13,6 +13,8 @@ export interface StepReceipt {
   ref?: string;
   box?: string;
   changed: boolean;
+  /** A page dialog the step answered with the armed answer. */
+  dialog?: string;
 }
 
 function boxText(n: SNode | undefined): string | undefined {
@@ -30,8 +32,15 @@ async function runWithReceipt(
   m: SessionManager,
   s: Session,
   sentence: string,
-  opts: { mode?: 'human' | 'full'; timeout?: number; receipt: boolean },
-): Promise<{ done: string[]; saved: Record<string, string>; receipt?: StepReceipt; stoppedAt?: string }> {
+  opts: { mode?: 'human' | 'full'; timeout?: number; receipt: boolean; diff?: number },
+): Promise<{
+  done: string[];
+  saved: Record<string, string>;
+  receipt?: StepReceipt;
+  stoppedAt?: string;
+  diff?: string[];
+  dialogs?: string[];
+}> {
   const base = sessionHost(m, s);
   const mode = opts.mode ?? 'human';
   let acted: { ref: string; box?: string } | undefined;
@@ -42,7 +51,7 @@ async function runWithReceipt(
   const stop = { on: false };
   const raw = base.driver;
   const note = (ref: string) => {
-    if (!opts.receipt) return;
+    if (!opts.receipt && !opts.diff) return;
     const n = base.last?.byRef.get(ref);
     const box = boxText(n);
     acted = { ref, ...(box ? { box } : {}) };
@@ -99,10 +108,24 @@ async function runWithReceipt(
   };
   const run = runOnHost(host, sentence, opts);
   let timer: ReturnType<typeof setInterval> | undefined;
+  const answered: string[] = [];
+  let answering = false;
   const dialog = new Promise<'dialog'>((resolve) => {
     if (!s.watch) return;
     timer = setInterval(() => {
-      if (s.watch?.openDialog) resolve('dialog');
+      if (!s.watch?.openDialog || answering) return;
+      // An answer armed by "dismiss the next Dialog" is given at once, and the step goes on.
+      if (s.armed) {
+        answering = true;
+        void answerArmed(s)
+          .then((a) => a && answered.push(a))
+          .catch(() => undefined)
+          .finally(() => {
+            answering = false;
+          });
+        return;
+      }
+      resolve('dialog');
     }, 25);
   });
   let result: { done: string[]; saved: Record<string, string> } | 'dialog';
@@ -123,11 +146,32 @@ async function runWithReceipt(
       ...(opts.receipt ? { receipt: { ref: acted?.ref, box: acted?.box, changed: true } } : {}),
     };
   }
-  if (!opts.receipt) return result;
+  const ran: { done: string[]; saved: Record<string, string>; dialogs?: string[] } = {
+    ...result,
+    ...(answered.length ? { dialogs: answered } : {}),
+  };
+  if (!opts.receipt && !opts.diff) return ran;
   let changed = false;
+  let diff: string[] | undefined;
   // A dialog the step opened at its very end blocks the page: that is the change, and the page is not read.
-  if (acted) changed = dialogLine(s) ? true : outline(await host.snap(), { mode }) !== before;
-  return { ...result, receipt: { ref: acted?.ref, box: acted?.box, changed } };
+  if (acted && dialogLine(s)) changed = true;
+  else if (acted) {
+    const after = outline(await host.snap(), { mode });
+    changed = after !== before;
+    // --diff: the outline lines the step's last action changed, as snap.diff gives them (one call).
+    if (opts.diff) diff = changed ? diffOutlines(before, after, opts.diff).lines : ['no changes'];
+  } else if (opts.diff) diff = ['no element was acted on'];
+  if (!opts.receipt) return { ...ran, ...(diff ? { diff } : {}) };
+  return {
+    ...ran,
+    ...(diff ? { diff } : {}),
+    receipt: {
+      ref: acted?.ref,
+      box: acted?.box,
+      changed,
+      ...(answered.length ? { dialog: answered.join('; ') } : {}),
+    },
+  };
 }
 
 /** A Workbench session as a driver host: its snapshots are saved, its input goes through the gate. */
@@ -142,7 +186,25 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
     },
     snap: () => m.snap(s),
     input: (fn) => m.input(s, fn),
+    get armed() {
+      return s.armed;
+    },
+    set armed(v) {
+      s.armed = v;
+    },
   };
+}
+
+/** Answer the open page dialog with the armed answer, if one is armed. Returns what was done. */
+async function answerArmed(s: Session): Promise<string | undefined> {
+  const open = s.watch?.openDialog;
+  const arm = s.armed;
+  if (!open || !arm) return undefined;
+  s.armed = undefined;
+  s.watch!.openDialog = undefined;
+  if (arm.action === 'accept') await open.answer.accept(arm.text);
+  else await open.answer.dismiss();
+  return `${arm.action === 'accept' ? 'accepted' : 'dismissed'} ${open.type} ${JSON.stringify(open.message)}`;
 }
 
 /** Run one sentence on a session through its driver (the Library's runner). Returns saved values. */
@@ -171,52 +233,102 @@ export const stepOp = defineOp({
       desc: 'add one line: the ref acted on, its box, whether the outline changed, and any network rules',
     },
     counters: {
-      type: 'boolean',
-      default: true,
-      desc: 'add the change in nodes, listeners and heap across the step (browser sessions)',
+      type: 'string',
+      default: 'short',
+      desc: 'the change in nodes, listeners and heap across the step (browser sessions): short (default, one token on the receipt), full or true (the object), or false',
     },
+    diff: {
+      type: 'boolean',
+      desc: 'also return the outline lines the step changed (what snap.diff would give), in the same call',
+    },
+    max: { type: 'number', default: 20, desc: 'with --diff: at most this many lines' },
   },
   async run(
-    i: { sentence: string; timeout: number; session?: string; receipt?: boolean; counters?: boolean },
+    i: {
+      sentence: string;
+      timeout: number;
+      session?: string;
+      receipt?: boolean;
+      counters?: string | boolean;
+      diff?: boolean;
+      max?: number;
+    },
     ctx,
   ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
+    // A dialog already open, with an answer armed by an earlier step, is answered first.
+    const early = await answerArmed(s).catch(() => undefined);
     blockedBy(s);
+    const c = String(i.counters ?? 'short');
+    // `true` asks for the counters, so it is the full object; the default is the short token.
+    const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
     ctx.progress?.({ progress: 1, message: 'step' });
     const cap =
-      i.counters !== false && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
+      countMode !== 'off' && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
     try {
       const result = await raceSignal(
         runWithReceipt(m, s, i.sentence, {
           mode: ctx.mode ?? 'human',
           timeout: i.timeout,
           receipt: i.receipt !== false,
+          ...(i.diff ? { diff: i.max ?? 20 } : {}),
         }),
         ctx.signal,
       );
       // A dialog the step opened is the step's result state: the page waits, and is not read.
       const blocked = dialogLine(s);
       const counters = blocked ? undefined : await cap?.finish().catch(() => undefined);
+      const short = counters ? shortCounters(counters as Record<string, unknown>) : undefined;
+      const dialogs = [...(early ? [early] : []), ...(result.dialogs ?? [])];
       const body = {
         done: result.done,
         saved: result.saved,
-        ...(counters ? { counters } : {}),
+        // Short counters ride on the receipt line; with no receipt, or --counters full, they are here.
+        ...(counters && (countMode === 'full' || !result.receipt)
+          ? { counters: countMode === 'full' ? counters : short }
+          : {}),
         ...(blocked ? { blocked } : {}),
+        ...(dialogs.length ? { dialogs } : {}),
       };
-      if (!result.receipt) return body;
+      const diffLines = result.diff ?? [];
+      if (!result.receipt) return diffLines.length ? [body, ...diffLines] : body;
       const r = result.receipt;
       // Loaded here so this file and the route table do not import each other at startup.
       const routes = s.page && !blocked ? (await import('./phase70.ts')).ruleNote(s.page) : '';
-      const line = `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`;
-      return [body, routes ? `${line} routes=${routes}` : line];
+      const parts = [
+        `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`,
+        ...(routes ? [`routes=${routes}`] : []),
+        ...(countMode === 'short' && short ? [`counters=${short}`] : []),
+      ];
+      return [body, parts.join(' '), ...diffLines];
     } catch (e) {
       await cap?.finish().catch(() => {});
       throw e;
     }
   },
 });
+
+/** The counter change as one token: `nodes+12,listeners+1,heap+40k flag=nodes+listeners`. */
+export function shortCounters(c: Record<string, unknown>): string {
+  const keys: [string, string][] = [
+    ['nodes', 'nodes'],
+    ['listeners', 'listeners'],
+    ['documents', 'docs'],
+    ['heapBytes', 'heap'],
+    ['layouts', 'layouts'],
+  ];
+  const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
+  const parts = keys
+    .filter(([k]) => typeof c[k] === 'number' && c[k] !== 0)
+    .map(([k, w]) => {
+      const n = c[k] as number;
+      return k === 'heapBytes' ? `${w}${sign(Math.round(n / 1024))}k` : `${w}${sign(n)}`;
+    });
+  const out = parts.length ? parts.join(',') : 'none';
+  return c.flag ? `${out} flag=${String(c.flag)}` : out;
+}
 
 /** Answer the page's open dialog, as a person clicks OK or Cancel (and types into a prompt). */
 export const dialogOp = defineOp({

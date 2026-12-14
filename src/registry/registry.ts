@@ -121,12 +121,20 @@ export class Registry {
   get(name: string): OpDef {
     const op = this.#ops.get(name);
     if (!op) {
-      const near = [...this.#ops.keys()].filter(
-        (n) => n.startsWith(name) || n.includes(name.split('.').pop()!),
-      );
+      const names = [...this.#ops.keys()];
+      const near = names.filter((n) => n.startsWith(name) || n.includes(name.split('.').pop()!));
+      // A misspelling: the names one or two edits away (`snapp` is `snap`).
+      const typo = names
+        .map((n) => ({ n, d: distance(name, n) }))
+        .filter((x) => x.d <= 2)
+        .sort((a, b) => a.d - b.d || a.n.length - b.n.length)
+        .map((x) => x.n);
+      const candidates = [...new Set([...typo, ...near])].slice(0, 8);
       throw new PbError('E_UNKNOWN_OP', `unknown operation "${name}"`, {
-        possibleCause: 'the name may be misspelt (playblocks ops lists the operations)',
-        candidates: near.slice(0, 8),
+        possibleCause: typo.length
+          ? `the name may be misspelt: did you mean ${typo[0]}? (ops lists the operations)`
+          : 'the name may be misspelt (playblocks ops lists the operations)',
+        candidates,
       });
     }
     return op;
@@ -358,4 +366,20 @@ function applyBudget(env: Envelope, budget: number, cwd: string): void {
     const room = Math.max(0, budget - JSON.stringify(env).length - 8);
     kept.push(items[0].slice(0, room));
   }
+}
+
+/** Edit distance between two names, for the misspelling hint. */
+function distance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const keep = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = keep;
+    }
+  }
+  return row[b.length];
 }
