@@ -1279,8 +1279,78 @@ export const logCut = defineOp({
   },
 });
 
+export const runsCause = defineOp({
+  name: 'runs.cause',
+  summary:
+    'Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal',
+  tags,
+  params: {
+    run: { type: 'string', required: true, pos: 0, desc: 'a run pointer (r1a2b) or a record id' },
+    tok: { type: 'number', default: 200 },
+  },
+  async run(i: { run: string; tok: number }, ctx) {
+    const results = resultsDir(ctx.cwd);
+    const r = runOf(results, i.run);
+    const ptr = ptrOf(r);
+    const es = readLog(dirOf(results, r));
+    const logFail = es.find((e) => e.k === 'step' && e.ok === false);
+    const recFail = r.steps.find((s) => !s.ok);
+    const failing = logFail
+      ? `step ${logFail.st ?? '?'} ${logFail.msg}`
+      : recFail
+        ? `step ${r.steps.indexOf(recFail) + 1} ${recFail.title}${recFail.err ? `: ${recFail.err}` : ''}`
+        : (r.errors[0]?.msg ?? 'no failing step');
+    const stepsOf = (entries: Entry[]) =>
+      entries
+        .filter((e) => e.k === 'step')
+        .map((s) => ({
+          key: s.key ?? s.msg,
+          tpls: [...new Set(entries.filter((e) => e.p === s.id && e.tpl).map((e) => e.tpl!))],
+        }));
+    const ours = es.some((e) => e.k === 'step')
+      ? stepsOf(es)
+      : r.steps.map((s) => ({ key: s.id ?? s.title, tpls: [] as string[] }));
+    const other = lastPass(ctx.cwd, results, r);
+    let diverged = 'no earlier pass';
+    let divergeStep: number | undefined;
+    if (other) {
+      const theirs = other.entries
+        ? stepsOf(other.entries)
+        : (other.hist?.steps ?? []).map((s) => ({ key: s.key ?? '', tpls: s.tpls }));
+      const sp = spans(ours, theirs);
+      divergeStep = sp.differ[0];
+      diverged = divergeStep
+        ? `step ${divergeStep} ${ours[divergeStep - 1]?.key ?? ''}`
+        : 'no step diverges from the last pass';
+    }
+    const hit = hitsOf(results, r)[0];
+    const first = (r.summary as { first?: { sig: string; step?: unknown }[] } | undefined)?.first?.[0];
+    const signal = hit
+      ? `${hit.sig} at step ${Array.isArray(hit.st) ? hit.st.join(' to ') : (hit.st ?? '?')}: ${hit.m}`
+      : first
+        ? `${first.sig} at step ${Array.isArray(first.step) ? first.step.join(' to ') : (first.step ?? '?')}`
+        : 'no signal';
+    const next = divergeStep
+      ? `log.find --run ${ptr} --step ${divergeStep}`
+      : hit?.at
+        ? `log.get ${ptr}/${hit.at} --around 2`
+        : `runs.summary --run ${ptr}`;
+    return reply(
+      [
+        `${ptr} ${r.status} ${r.test.title}`,
+        `failing: ${failing}`,
+        `diverged: ${diverged}`,
+        `signal: ${signal}`,
+      ],
+      i.tok,
+      next,
+    );
+  },
+});
+
 export const logOps = [
   runsSummary,
+  runsCause,
   logCut,
   logFind,
   logGet,
