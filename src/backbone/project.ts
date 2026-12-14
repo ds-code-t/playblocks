@@ -37,9 +37,14 @@ export interface ProjectDefinitions {
   examples?: string[];
   /** Lines that must stay refused. */
   refused?: string[];
+  /**
+   * What words mean here (the lexicon reads these; the proof does not, as a meaning never changes
+   * how a line reads): "<kind>:<word>" to its definition as data, e.g. "acting:verify": { soft: false }.
+   */
+  meanings?: Record<string, Record<string, unknown>>;
 }
 
-const PARTS = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused'];
+const PARTS = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused', 'meanings'];
 
 export interface Merged {
   defs: Definitions;

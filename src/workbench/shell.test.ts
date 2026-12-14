@@ -119,7 +119,21 @@ test('defs.tree reads the Definitions tree with marks; defs.usage counts what an
       'own and overriding only, by default',
     );
     assert.ok((await run('defs.tree', 'profiles/Pega/types', '--inherited')).nodes.length > types.length);
-    assert.ok((await run('defs.tree', 'profiles/Pega/words')).nodes.every((n) => n.readOnly?.includes('Q6')));
+    await run('profile.grammar', 'Pega', '--action', 'remove', '--key', 'near');
+    await run(
+      'profile.grammar',
+      'Pega',
+      '--action',
+      'meaning',
+      '--key',
+      'acting:verify',
+      '--value',
+      '{"soft":false}',
+    );
+    assert.deepEqual(
+      (await run('defs.tree', 'profiles/Pega/words')).nodes.map((n) => `${n.name} ${n.mark}`),
+      ['near removed', 'acting:verify overrides'],
+    );
     assert.ok(
       (await run('defs.tree', 'grammar/action-verb')).nodes.some(
         (n) => n.name === 'click' && n.mark === 'locked',

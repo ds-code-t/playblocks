@@ -1821,3 +1821,15 @@ Decisions made while building, recorded here so they stay reviewable.
 - Actors are per-test browser contexts created on first use from `actors.yaml`/`defineActor`, with logins fresh in every test by default (every test starts clean, AGENTS.md principle 15); an actor with `reuse: run` shares one login across the tests of a run, checked before each reuse, saved under the results folder and deleted when the next run starts; a lock file serializes those logins across workers. The current actor sticks for the test; `actingAs` restores the previous one.
 - Dialogs are armed before the action they follow, because Playwright dismisses unhandled dialogs at once; each page keeps one dialog listener that records the message.
 - The `step` op runs the same sentences on any driver through snapshots; verbs a driver cannot do are refused by name.
+
+## One profile and inheritance system for every word (locked, Dan, 2026-12-14 1:40 to 1:47 PM MST)
+
+Dan: "The grammar and inheritance scope is central to everything. The GUI should just reflect that. Everything needs to be consistent." Every word of the grammar is a definition that a profile overrides through the same chain as element types (principle 22), stored the same way at every layer:
+
+- **One file per layer, one format.** The project's `grammar.json` at its root and `profiles/<Name>/grammar.json` in any profile folder hold the same parts: `words` (add, or give again), `remove` (take out here), and `meanings` (what a word means here). The chain in force is the project's file, then `profiles/default`, then each profile of the `profile` setting, outermost first; a nested profile reads on top of the one it is in.
+- **Which words exist** (a word added, taken out or given again) changes how lines read, so the whole chain goes through the grammar's proof (`src/backbone`): a chain that would let a line read two ways, or that takes out a fixed word or a word of the grammar's structure, does not load, and `profile.grammar` refuses such a change before anything is written. The shipped proof (hash `48aca361479a`) is unchanged; a profile's words are proved on top of it.
+- **What a word means** changes no reading, so it loads freely, scoped to its profile: `{ "like": "<word>" }` (any kind), `{ "soft": true|false }` (acting words), `{ "atLeast": n, "atMost": n }` (quantifiers), narrowed by `type`, `variant` and `holds`. An override of a core word (`every`, `any`, `no`, `ensure`, `verify`) stays noted (`coreOverrides`).
+- **The grammar's own structure** (its kinds, coupling rules and templates) stays the locked law; a profile adds words, never templates.
+- **Value types** move into profiles under the same chain (they are project-wide today); built next.
+- The Workbench's Definitions tree shows each profile's words and meanings like every other group (own, overrides, removed, inherited, locked), edited through `profile.grammar`.
+

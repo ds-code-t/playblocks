@@ -500,7 +500,7 @@ export async function runOnDriver(
       }
       if (!nodes.length)
         throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
-          possibleCause: `none appeared within ${timeout} ms (snap shows what is there)`,
+          possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
         });
       // A drag moves each element itself, and a movable type's elements may move (G159): a new
       // container key does not make them other elements.
@@ -844,7 +844,7 @@ export async function runOnDriver(
               'E_UNSUPPORTED',
               `"${a.dialog} the Dialog" answers one that is open: use dialog ${a.dialog}`,
               {
-                possibleCause: `"${a.dialog} the next Dialog" arms the answer for the dialog the next phrase opens`,
+                possibleCause: `"${a.dialog} the next Dialog" arms the answer for the dialog the next phrase opens, so it may need a phrase after it`,
               },
             );
           h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };

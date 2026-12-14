@@ -846,7 +846,7 @@ export const screenshotDiff = defineOp({
       if (!last)
         throw new PbError('E_INPUT', 'screenshot.diff needs one stored picture', {
           possibleCause:
-            'this session has taken no screenshot yet: take one with screenshot, or name a png path and now',
+            'this session may not have taken a screenshot yet: take one with screenshot, or name a png path and now',
         });
       i = { ...i, a: last, b: 'now' };
     }

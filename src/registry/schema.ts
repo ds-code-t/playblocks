@@ -71,7 +71,7 @@ export function validate(params: Params, input: Record<string, unknown>): Record
   for (const key of Object.keys(input)) {
     if (!(key in params)) {
       throw new PbError('E_INPUT', `unknown parameter "${key}"`, {
-        possibleCause: `this operation's parameters are: ${Object.keys(params).join(', ') || '(none)'}`,
+        possibleCause: `the name may be misspelt; this operation's parameters are: ${Object.keys(params).join(', ') || '(none)'}`,
         candidates: Object.keys(params),
       });
     }

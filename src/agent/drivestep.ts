@@ -60,7 +60,7 @@ async function runWithReceipt(
   const stopped = () => {
     if (stop.on)
       throw new PbError('E_STATE', 'the step stopped at a page dialog', {
-        possibleCause: 'a page dialog opened during the step; it was reported as blocking',
+        possibleCause: 'a page dialog may have opened during the step (it was reported as blocking)',
       });
   };
   const driver = new Proxy(raw, {

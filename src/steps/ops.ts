@@ -1,6 +1,6 @@
 import { networkDoctor } from '../config/index.ts';
 import { HOOK_CATALOG } from './hooks.ts';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
@@ -412,7 +412,7 @@ export const profileNewOp = defineOp({
     if (segs.some((s) => !/^[A-Za-z0-9][\w .-]*$/.test(s) || s.endsWith('.')))
       throw new PbError('E_INPUT', `not a profile name: ${i.name}`, {
         possibleCause:
-          'a profile name is letters, digits, spaces, dots, dashes and underscores; nested ones are joined by "/"',
+          'the name may hold a character a profile name may not: letters, digits, spaces, dots, dashes and underscores; nested ones are joined by "/"',
       });
     const dir = join(ctx.cwd, 'profiles', ...segs);
     if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.name} is already there`);
@@ -420,6 +420,97 @@ export const profileNewOp = defineOp({
       throw new PbError('E_NOT_FOUND', `no profile ${segs.slice(0, -1).join('/')} to put ${segs.at(-1)} in`);
     mkdirSync(dir, { recursive: true });
     return { name: i.name, folder: relative(ctx.cwd, dir).split(sep).join('/') };
+  },
+});
+
+/** The grammar file of one profile, as data (empty when it has none). */
+function readProfileGrammar(file: string): Record<string, unknown> {
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
+}
+
+export const profileGrammarOp = defineOp({
+  name: 'profile.grammar',
+  summary:
+    "A profile's own words and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it): show them, add or give again a word, take one out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (nested: Pega/Claims)' },
+    action: {
+      type: 'string',
+      default: 'show',
+      enum: ['show', 'word', 'remove', 'restore', 'meaning', 'drop'],
+      desc: 'show; word (add or give again); remove (take a word out here); restore (undo word or remove); meaning (set); drop (a meaning)',
+    },
+    key: { type: 'string', desc: 'the word key (word, remove, restore), or "<kind>:<word>" (meaning, drop)' },
+    kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
+    value: {
+      type: 'json',
+      desc: 'word: its definition (forms, aliases …); meaning: { like } | { soft } | { atLeast, atMost }',
+    },
+  },
+  async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {
+    const { profileGrammarFile, stepEngine } = await import('./core.ts');
+    const dir = join(ctx.cwd, 'profiles', ...i.name.split('/'));
+    if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${i.name} (profile.new makes one)`);
+    const file = profileGrammarFile(ctx.cwd, i.name);
+    const segs = i.name.split('/');
+    const chain = [...new Set(['default', ...segs.map((_, k) => segs.slice(0, k + 1).join('/'))])];
+    const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+    const g = readProfileGrammar(file) as {
+      words?: { key: string; kind: string }[];
+      remove?: string[];
+      meanings?: Record<string, unknown>;
+    };
+    const show = () => ({
+      profile: i.name,
+      file: relative(ctx.cwd, file).split(sep).join('/'),
+      chain,
+      words: g.words ?? [],
+      remove: g.remove ?? [],
+      meanings: g.meanings ?? {},
+    });
+    if (i.action === 'show') return show();
+    if (!i.key) throw new PbError('E_INPUT', `profile.grammar --action ${i.action} needs --key`);
+    const key = i.key;
+    if (i.action === 'word') {
+      if (!i.kind)
+        throw new PbError('E_INPUT', 'a word needs its --kind (grammar.lookup <kind> lists the kinds)');
+      const v = (i.value ?? {}) as Record<string, unknown>;
+      if (typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', "a word's --value is a map (forms, aliases …)");
+      g.words = [...(g.words ?? []).filter((w) => w.key !== key), { ...v, key, kind: i.kind }];
+    } else if (i.action === 'remove') g.remove = [...new Set([...(g.remove ?? []), key])];
+    else if (i.action === 'restore') {
+      g.words = (g.words ?? []).filter((w) => w.key !== key);
+      g.remove = (g.remove ?? []).filter((k) => k !== key);
+    } else if (i.action === 'meaning') {
+      if (!i.value || typeof i.value !== 'object' || Array.isArray(i.value))
+        throw new PbError(
+          'E_INPUT',
+          'a meaning\'s --value is a map: { "like": "<word>" }, { "soft": true } or { "atLeast": 1 }',
+        );
+      g.meanings = { ...(g.meanings ?? {}), [key]: i.value };
+    } else if (i.action === 'drop') {
+      const { [key]: _, ...rest } = g.meanings ?? {};
+      g.meanings = rest;
+    }
+    for (const k of ['words', 'remove'] as const) if (!(g[k] as unknown[] | undefined)?.length) delete g[k];
+    if (g.meanings && !Object.keys(g.meanings).length) delete g.meanings;
+    writeFileSync(file, `${JSON.stringify(g, null, 2)}\n`);
+    try {
+      // The whole chain is proved (and its meanings made) before the change stands.
+      stepEngine(ctx.cwd, chain);
+    } catch (e) {
+      if (before === undefined) rmSync(file, { force: true });
+      else writeFileSync(file, before);
+      try {
+        stepEngine(ctx.cwd, chain);
+      } catch {}
+      throw new PbError('E_INPUT', `not changed: ${(e as Error).message}`, {
+        possibleCause: (e as PbError).possibleCause,
+      });
+    }
+    return show();
   },
 });
 
@@ -909,6 +1000,7 @@ export const ops: OpDef[] = [
   profileEffectiveOp,
   profileEntryOp,
   profileNewOp,
+  profileGrammarOp,
   profileMapOp,
   upgradeCheckOp,
   reportCoverageOp,

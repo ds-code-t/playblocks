@@ -926,7 +926,8 @@ const netResend = defineOp({
     const method = String(row.method ?? 'GET').toUpperCase();
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && i.body === undefined)
       throw new PbError('E_INPUT', `${method} ${row.url} had a body, which is not kept`, {
-        possibleCause: 'give the body to send with --body (net.get shows the request, not its body)',
+        possibleCause:
+          'the body may be missing: give it with --body (net.get shows the request, not its body)',
       });
     const t0 = Date.now();
     const res = await s.context.request.fetch(String(row.url), {

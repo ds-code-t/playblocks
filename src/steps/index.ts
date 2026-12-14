@@ -217,7 +217,14 @@ export {
   type VerbBinder,
   type VerbInput,
 } from './bind.ts';
-export { GRAMMAR_FILE, grammarFileOf, stepEngine, useGrammar } from './core.ts';
+export {
+  GRAMMAR_FILE,
+  grammarFileOf,
+  profileChain,
+  profileGrammarFile,
+  stepEngine,
+  useGrammar,
+} from './core.ts';
 export {
   compareWords,
   pathWords,

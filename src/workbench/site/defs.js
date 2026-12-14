@@ -191,6 +191,8 @@
       return;
     }
     const p = partsOf(n.pointer);
+    if (p?.section === 'words') return inspectWord(n, p, box);
+    if (n.kind === 'group' && n.pointer.endsWith('/words')) return inspectWords(n, box);
     if (!p || n.kind !== 'entry' || p.section === 'valuetypes') return;
     const [eff] = await call('profile.effective', { name: p.profile, section: p.section });
     const e = eff.entries.find((x) => x.key === p.key);
@@ -238,6 +240,86 @@
       });
     box.append(chain, layers, pre, acts);
   }
+  // ---- Words and meanings (profile.grammar): every change is proved with the chain first ----
+  const grammar = (profile, action, extra = {}) =>
+    call('profile.grammar', { name: profile, action, ...extra }).then(() => {
+      status(
+        `${profile}: ${action}${extra.key ? ` ${extra.key}` : ''} (the grammar still reads every line one way)`,
+      );
+      return draw();
+    });
+  function actions(box, list) {
+    const acts = document.createElement('div');
+    acts.className = 'defs-actions';
+    for (const [label, fn] of list) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () => fn().catch((err) => status(err.message, true)));
+      acts.append(b);
+    }
+    box.append(acts);
+  }
+  function inspectWord(n, p, box) {
+    const meaning = p.key.includes(':');
+    const list = [];
+    if (n.mark === 'own' || n.mark === 'removed' || (n.mark === 'overrides' && !meaning))
+      list.push(['Put back as inherited', () => grammar(p.profile, 'restore', { key: p.key })]);
+    if (meaning && n.mark === 'overrides')
+      list.push(['Drop this meaning', () => grammar(p.profile, 'drop', { key: p.key })]);
+    if (!meaning && (n.mark === 'locked' || n.mark === 'inherited'))
+      list.push([
+        `Take out in ${p.profile}…`,
+        async () => {
+          const go = await ask(
+            'Take a word out',
+            `"${p.key}" will not be a word in ${p.profile} and the profiles inside it. Lines that use it there stop reading. The grammar is checked first.`,
+            [
+              ['cancel', 'Cancel'],
+              ['go', 'Take it out'],
+            ],
+          );
+          if (go === 'go') await grammar(p.profile, 'remove', { key: p.key });
+        },
+      ]);
+    if (meaning || n.mark === 'locked' || n.mark === 'inherited')
+      list.push(['Set its meaning here…', () => setMeaning(p.profile, meaning ? p.key : '')]);
+    actions(box, list);
+  }
+  async function setMeaning(profile, key) {
+    const k =
+      key ||
+      prompt(
+        'Which word? "<kind>:<word>", e.g. acting:verify, quantifier:any, coupling:containing, modifier:normal',
+      );
+    if (!k) return;
+    const v = prompt(
+      `What "${k}" means in ${profile}: {"like":"<word>"}, {"soft":true} (acting) or {"atLeast":1} (quantifier)`,
+    );
+    if (!v) return;
+    await grammar(profile, 'meaning', { key: k, value: JSON.parse(v) });
+  }
+  function inspectWords(n, box) {
+    const profile = n.pointer.split('/').slice(1, -1).join('/');
+    const p = document.createElement('p');
+    p.textContent = `Words ${profile} adds or takes out, and what words mean there. Each change is proved with the whole chain before it is saved (profiles/${profile}/grammar.json).`;
+    box.append(p);
+    actions(box, [
+      [
+        'Add a word…',
+        async () => {
+          const key = prompt('The new word:');
+          if (!key) return;
+          const kind = prompt('Its kind (relation, state, adverb, quantifier …; grammar.lookup lists them):');
+          if (!kind) return;
+          const v = prompt('Its definition as JSON (forms, uses …), or leave empty:', '{}');
+          await grammar(profile, 'word', { key, kind, value: JSON.parse(v || '{}') });
+        },
+      ],
+      ['Set a meaning…', () => setMeaning(profile, '')],
+    ]);
+  }
+
   async function open(li) {
     const n = nodes.get(JSON.parse(li.dataset.path).join('/'));
     if (!n) return;

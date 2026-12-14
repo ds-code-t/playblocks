@@ -50,7 +50,7 @@ const SECTIONS: [string, string][] = [
   ['types', 'Element types'],
   ['valuetypes', 'Value types'],
   ['verbs', 'Verbs'],
-  ['words', 'Grammar words'],
+  ['words', 'Words and meanings'],
   ['shortcuts', 'Shortcuts'],
   ['programs', 'Programs'],
   ['icons', 'Icons'],
@@ -58,7 +58,6 @@ const SECTIONS: [string, string][] = [
   ['causes', 'Possible causes'],
   ['secretFields', 'Secret fields'],
 ];
-const Q6 = 'view only: where edited grammar words are stored is not decided yet (Q6)';
 const LAW = 'the grammar is locked law, read only';
 
 interface Effective {
@@ -221,7 +220,6 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
           pointer: p(id),
           kind: 'group' as const,
           expandable: id !== 'settings',
-          ...(id === 'words' ? { readOnly: Q6 } : {}),
         })),
       );
     if (!k && rest.length) throw new PbError('E_NOT_FOUND', `no profile ${rest.join('/')}`);
@@ -248,16 +246,88 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
       }));
   }
   if (group === 'words') {
-    const wr = await read<{ known: string[] } | { known: string[] }[]>(ctx, 'words.list');
-    const w = Array.isArray(wr) ? wr[0] : wr;
-    return w.known.map((t) => ({
-      name: t,
-      pointer: p(t),
-      kind: 'word',
-      mark: 'locked',
-      expandable: false,
-      readOnly: Q6,
-    }));
+    // The profile's own words and meanings (profile.grammar), each layer of its chain read the same
+    // way; with inherited, every word of the grammar in force too, locked.
+    type G = {
+      chain: string[];
+      words: { key: string; kind: string }[];
+      remove: string[];
+      meanings: Record<string, unknown>;
+    };
+    const own = await read<G>(ctx, 'profile.grammar', { name: profile, action: 'show' });
+    const out: DefNode[] = [];
+    const removed = new Set(own.remove);
+    for (const w of own.words)
+      out.push({
+        name: w.key,
+        pointer: p(w.key),
+        kind: 'entry',
+        mark: removed.has(w.key) ? 'overrides' : 'own',
+        detail: `${w.kind} word`,
+        expandable: false,
+      });
+    for (const k of own.remove)
+      if (!own.words.some((w) => w.key === k))
+        out.push({
+          name: k,
+          pointer: p(k),
+          kind: 'entry',
+          mark: 'removed',
+          detail: 'taken out here',
+          expandable: false,
+        });
+    for (const [k, v] of Object.entries(own.meanings))
+      out.push({
+        name: k,
+        pointer: p(k),
+        kind: 'entry',
+        mark: 'overrides',
+        detail: `means ${preview(v)}`,
+        expandable: false,
+      });
+    for (const above of own.chain.filter((n) => n !== profile))
+      if (inherited) {
+        const up = await read<G>(ctx, 'profile.grammar', { name: above, action: 'show' }).catch(
+          () => undefined,
+        );
+        for (const w of up?.words ?? [])
+          if (!out.some((o) => o.name === w.key))
+            out.push({
+              name: w.key,
+              pointer: p(w.key),
+              kind: 'entry',
+              mark: 'inherited',
+              from: above,
+              detail: `${w.kind} word`,
+              expandable: false,
+            });
+        for (const [k, v] of Object.entries(up?.meanings ?? {}))
+          if (!out.some((o) => o.name === k))
+            out.push({
+              name: k,
+              pointer: p(k),
+              kind: 'entry',
+              mark: 'inherited',
+              from: above,
+              detail: `means ${preview(v)}`,
+              expandable: false,
+            });
+      }
+    if (inherited) {
+      const wr = await read<{ known: string[] } | { known: string[] }[]>(ctx, 'words.list');
+      const w = Array.isArray(wr) ? wr[0] : wr;
+      for (const t of w.known)
+        if (!out.some((o) => o.name === t))
+          out.push({
+            name: t,
+            pointer: p(t),
+            kind: 'word',
+            mark: 'locked',
+            from: 'PlayBlocks',
+            expandable: false,
+          });
+    }
+    return out;
   }
   if (!SECTIONS.some(([id]) => id === group))
     throw new PbError('E_NOT_FOUND', `no group ${group} in a profile`);

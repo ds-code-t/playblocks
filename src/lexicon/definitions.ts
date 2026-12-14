@@ -112,6 +112,15 @@ export function resetDefinition(kind: Kind, word: string): void {
   );
 }
 
+/** Remove the definitions one source gave (a definitions file read again drops what it no longer says). */
+export function resetDefinitionsFrom(from: string): void {
+  for (const [k, list] of table)
+    table.set(
+      k,
+      list.filter((e) => e.shipped || e.from !== from),
+    );
+}
+
 /** Remove every project definition (tests, a new run). */
 export function resetDefinitions(): void {
   for (const [k, list] of table)
@@ -207,3 +216,75 @@ ship('quantifier', 'any', { check: (p) => p > 0 });
 ship('quantifier', 'no', { check: (p) => p === 0, act: () => [] });
 ship('acting', 'ensure', { soft: false });
 ship('acting', 'verify', { soft: true });
+
+/** The kinds of meaning a definitions file may give (principle 22). */
+export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting'];
+
+/**
+ * A word's meaning given as data, as a profile's or the project's grammar.json writes it under
+ * `meanings` (Dan, 2026-12-14 1:47 PM: one profile and inheritance system for every word):
+ *
+ * - `{ like: "<word>" }`: mean what that word of the same kind means (any kind);
+ * - `{ soft: true | false }`: an acting word that notes and goes on, or stops the test;
+ * - `{ atLeast: n, atMost: n }`: a quantifier that passes when that many members pass.
+ *
+ * `type`, `variant` and `holds` narrow where it applies, as with defineDefinition. Nothing else is
+ * read, and a meaning that cannot be made is an error naming its key: a file never half-loads.
+ */
+export function defineMeaning(
+  key: string,
+  data: Record<string, unknown>,
+  opts: { profile?: string; from: string },
+): void {
+  const m = /^([a-z]+):(.+)$/.exec(key);
+  const fail = (why: string) => {
+    throw new PbError('E_INPUT', `${opts.from}: the meaning "${key}" ${why}`);
+  };
+  if (!m || !MEANING_KINDS.includes(m[1] as Kind))
+    fail(`is not "<kind>:<word>" with a kind of ${MEANING_KINDS.join(', ')}`);
+  const kind = m![1] as Kind;
+  const word = m![2];
+  const known = ['like', 'soft', 'atLeast', 'atMost', 'type', 'variant', 'holds'];
+  const extra = Object.keys(data).filter((k) => !known.includes(k));
+  if (extra.length) fail(`has ${extra.join(', ')}, which a meaning does not take (${known.join(', ')})`);
+  const scope = { type: data.type as string | undefined, variant: data.variant as string | undefined };
+  const holds = data.holds as Holds | undefined;
+  if (holds !== undefined && !['text', 'number', 'regex', 'element'].includes(holds))
+    fail('holds text, number, regex or element only');
+  const ways = ['like', 'soft', 'atLeast'].filter((k) => k in data || (k === 'atLeast' && 'atMost' in data));
+  if (ways.length !== 1) fail('gives exactly one of like, soft, or atLeast and atMost');
+  let def: Kinds[Kind];
+  if ('like' in data) {
+    if (typeof data.like !== 'string') fail('names the word it is like as text');
+    const src = definitionOf(kind, data.like as string, {
+      ...scope,
+      ...(opts.profile ? { profiles: [opts.profile] } : {}),
+      ...(holds ? { holds } : {}),
+    });
+    if (!src) fail(`is like "${data.like}", which is no ${kind} word`);
+    def = src!.def;
+  } else if ('soft' in data) {
+    if (kind !== 'acting' || typeof data.soft !== 'boolean')
+      fail('gives soft (true or false) to an acting word only');
+    def = { soft: data.soft as boolean };
+  } else {
+    if (kind !== 'quantifier') fail('gives atLeast and atMost to a quantifier only');
+    const lo = data.atLeast ?? 0;
+    const hi = data.atMost;
+    if (typeof lo !== 'number' || lo < 0 || (hi !== undefined && (typeof hi !== 'number' || hi < lo)))
+      fail('gives atLeast and atMost as counts, atLeast no more than atMost');
+    const was = definitionOf('quantifier', word, opts.profile ? { profiles: [opts.profile] } : {});
+    def = {
+      check: (passed: number, members: number) =>
+        passed >= (lo as number) && passed <= ((hi as number | undefined) ?? members),
+      ...(was?.def.act ? { act: was.def.act } : {}),
+    };
+  }
+  defineDefinition(kind, word, def!, {
+    ...(scope.type ? { type: scope.type } : {}),
+    ...(scope.variant ? { variant: scope.variant } : {}),
+    ...(opts.profile ? { profile: opts.profile } : {}),
+    ...(holds ? { holds } : {}),
+    from: opts.from,
+  });
+}

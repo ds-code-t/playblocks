@@ -373,6 +373,6 @@ export function blockedBy(s: Session): void {
   if (!line) return;
   throw new PbError('E_STATE', `the page is blocked: ${line}`, {
     possibleCause:
-      'the page waits for an answer to its dialog: dialog accept or dialog dismiss (OK or Cancel)',
+      'the page may be waiting for an answer to its dialog: dialog accept or dialog dismiss (OK or Cancel)',
   });
 }

@@ -1,9 +1,15 @@
 // The grammar a project's steps are read with (the grammar core, 2026-12-13): the shipped
 // definitions of the backbone, the element types the project has (the catalog, its profiles and its
 // own types, from src/describe), and the project's own kinds, templates and words in `grammar.json`
-// at the project's root. The whole set goes through the proof; a set that does not pass is not used,
-// and the error says why. Built once for each set, and again when the set changes.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+// at the project's root, then the same file in each profile of the chain in force (Dan, 2026-12-14
+// 1:47 PM: one profile and inheritance system for every word): profiles/default/grammar.json, then
+// profiles/Pega/grammar.json, then profiles/Pega/Claims/grammar.json, each on top of the one before.
+// A profile may add words, or take out and give again a word that is not fixed, exactly as the
+// project file may; the whole chain goes through the proof, so a profile can never make a line read
+// two ways. What words mean (`meanings`) loads into the lexicon, scoped to the profile that gives
+// it. A set that does not pass is not used, and the error says which file. Built once for each set,
+// and again when the set changes.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFINITIONS,
@@ -15,13 +21,15 @@ import {
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
 import { categoryNames } from '../describe/index.ts';
+import { defineMeaning, resetDefinitionsFrom } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
+import { currentSettings } from './settings.ts';
 
 /** The project's own definitions, read from `grammar.json` at the project's root. */
 export const GRAMMAR_FILE = 'grammar.json';
 
 let given: ProjectDefinitions | undefined;
-let fromFile: { file: string; mtime: number; defs: ProjectDefinitions } | undefined;
+const fromFiles = new Map<string, { mtime: number; defs: ProjectDefinitions }>();
 const built = new Map<string, Engine>();
 
 /** Use these project definitions (a test, or a tool) in place of the project's file. */
@@ -29,13 +37,100 @@ export function useGrammar(defs: ProjectDefinitions | undefined): void {
   given = defs;
 }
 
-function projectFile(cwd: string): ProjectDefinitions | undefined {
-  const file = join(cwd, GRAMMAR_FILE);
+/** A definitions file, read again only when it changed. */
+function readDefs(file: string): ProjectDefinitions | undefined {
   if (!existsSync(file)) return undefined;
   const mtime = statSync(file).mtimeMs;
-  if (fromFile?.file !== file || fromFile.mtime !== mtime)
-    fromFile = { file, mtime, defs: readProject(file) };
-  return fromFile.defs;
+  const had = fromFiles.get(file);
+  if (had?.mtime === mtime) return had.defs;
+  let defs: ProjectDefinitions;
+  try {
+    defs = readProject(file);
+  } catch (e) {
+    throw new PbError('E_CONFIG', (e as Error).message);
+  }
+  fromFiles.set(file, { mtime, defs });
+  return defs;
+}
+
+function projectFile(cwd: string): ProjectDefinitions | undefined {
+  return readDefs(join(cwd, GRAMMAR_FILE));
+}
+
+/** The profiles in force, outermost first: the project's default profile, then the setting's chain. */
+export function profileChain(): string[] {
+  let p: string[] = [];
+  try {
+    p = String(currentSettings().profile ?? '')
+      .split(/[\\/]/)
+      .filter(Boolean);
+  } catch {}
+  return [...new Set(['default', ...p.map((_, i) => p.slice(0, i + 1).join('/'))])];
+}
+
+/** The grammar file of one profile. */
+export function profileGrammarFile(cwd: string, profile: string): string {
+  return join(cwd, 'profiles', ...profile.split('/'), GRAMMAR_FILE);
+}
+
+/** Every profile folder of the project that has a grammar file, by its name (nested: Pega/Claims). */
+function profileGrammarFiles(cwd: string): { name: string; file: string }[] {
+  const out: { name: string; file: string }[] = [];
+  const walk = (dir: string, at: string[]) => {
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const n of names) {
+      const full = join(dir, n);
+      try {
+        if (!statSync(full).isDirectory() || n.startsWith('.')) continue;
+      } catch {
+        continue;
+      }
+      const name = [...at, n].join('/');
+      if (existsSync(join(full, GRAMMAR_FILE))) out.push({ name, file: join(full, GRAMMAR_FILE) });
+      if (at.length < 6) walk(full, [...at, n]);
+    }
+  };
+  walk(join(cwd, 'profiles'), []);
+  return out;
+}
+
+const meaningsFrom = new Map<string, string>();
+/**
+ * Load what words mean from the project's grammar file (for every profile) and each profile's (for
+ * that profile): the lexicon picks the innermost one in force where a word is used. A file read
+ * again replaces what it gave before.
+ */
+function loadMeanings(cwd: string): void {
+  const files = [
+    { name: '', file: join(cwd, GRAMMAR_FILE) },
+    // The project's default profile is in force everywhere, so its meanings are the project's own.
+    ...profileGrammarFiles(cwd).map((f) => (f.name === 'default' ? { ...f, name: '' } : f)),
+  ];
+  for (const { name, file } of files) {
+    const defs = given && !name ? given : readDefs(file);
+    const from = file
+      .slice(cwd.length + 1)
+      .split('\\')
+      .join('/');
+    const stamp = JSON.stringify(defs?.meanings ?? {});
+    if (meaningsFrom.get(from) === stamp) continue;
+    resetDefinitionsFrom(from);
+    meaningsFrom.delete(from);
+    try {
+      for (const [key, data] of Object.entries(defs?.meanings ?? {}))
+        defineMeaning(key, data, { ...(name ? { profile: name } : {}), from });
+    } catch (e) {
+      // A file never half-loads: what it gave is taken out again.
+      resetDefinitionsFrom(from);
+      throw e;
+    }
+    meaningsFrom.set(from, stamp);
+  }
 }
 
 /** The names of the project's pattern library (data/patterns), each a value type of a Match. */
@@ -56,7 +151,7 @@ function patternNames(cwd: string): string[] {
 const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
 
 /** The engine every step of this project is read with. */
-export function stepEngine(cwd: string = process.cwd()): Engine {
+export function stepEngine(cwd: string = process.cwd(), chain: string[] = profileChain()): Engine {
   const project = given ?? projectFile(cwd) ?? {};
   const shipped = new Set(
     DEFINITIONS.words
@@ -73,22 +168,41 @@ export function stepEngine(cwd: string = process.cwd()): Engine {
   const words = new Set(DEFINITIONS.words.map((w) => w.key));
   for (const k of patternNames(cwd))
     if (!words.has(k) && !own.has(k)) types.push({ key: k, kind: 'valuetype' });
-  const key = JSON.stringify([types.map((t) => t.key), project]);
+  loadMeanings(cwd);
+  // Each profile of the chain in force, on top of the project's file (outermost first).
+  const layers = given
+    ? []
+    : chain
+        .map((name) => ({ name, defs: readDefs(profileGrammarFile(cwd, name)) }))
+        .filter((l): l is { name: string; defs: ProjectDefinitions } => !!l.defs);
+  const key = JSON.stringify([types.map((t) => t.key), project, layers]);
   let e = built.get(key);
   if (!e) {
-    const merged = withProject(DEFINITIONS, { ...project, words: [...(project.words ?? []), ...types] });
+    let merged = withProject(DEFINITIONS, { ...project, words: [...(project.words ?? []), ...types] });
     if (merged.problems.length)
       throw new PbError('E_CONFIG', `the project's grammar does not load: ${merged.problems[0].message}`, {
         possibleCause: `this may be because ${GRAMMAR_FILE} changes a word it may not (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
         candidates: merged.problems.slice(1, 6).map((p) => p.message),
       });
+    for (const l of layers) {
+      merged = withProject(merged.defs, l.defs);
+      if (merged.problems.length)
+        throw new PbError(
+          'E_CONFIG',
+          `the profile ${l.name}'s grammar does not load: ${merged.problems[0].message}`,
+          {
+            possibleCause: `this may be because profiles/${l.name}/${GRAMMAR_FILE} changes a word it may not, or one a profile above it already gives`,
+            candidates: merged.problems.slice(1, 6).map((p) => p.message),
+          },
+        );
+    }
     const base = engineFor(merged.defs);
     if (base.problems.length)
       throw new PbError(
         'E_CONFIG',
         `the project's grammar does not pass the proof: ${base.problems[0].message}`,
         {
-          possibleCause: `this may be because a word or template in ${GRAMMAR_FILE} or a type of the project clashes with another (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
+          possibleCause: `this may be because a word or template in ${GRAMMAR_FILE}${layers.length ? ` or in the grammar of the profiles ${layers.map((l) => l.name).join(', ')}` : ''} or a type of the project clashes with another (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
           candidates: base.problems.slice(1, 6).map((p) => p.message),
         },
       );
