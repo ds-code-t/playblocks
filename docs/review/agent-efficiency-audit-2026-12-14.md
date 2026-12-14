@@ -184,3 +184,41 @@ The same consumer run, and one more Chrome page this session opened and then sto
 ## Not measured this pass
 
 Firefox, WebKit, Linux, and macOS. An MCP client was not opened separately; the CLI forwards session calls to the same host. A test was not built dynamically in the Workbench. `ops --all` was not loaded again (14304 tokens, first pass). The consumer suite except `45-windows-apps` had already passed (243, 0 failed, 6 skipped, 1.00 min) before Dan paused the regression. `45-windows-apps` and `notepad.e2e.ts` were not rerun.
+
+## Agent control build, phase 65
+
+Measured on this machine on 2026-12-14, the same way as the tables above: a new CLI process per call, wall time, reply bytes, tokens about bytes divided by 4. The live page was a local button (`Go`, which becomes `Clicked`) in Chrome. Record calls used the consumer results already on disk. Nothing below is a full regression.
+
+### Before
+
+| Call | Wall ms | Bytes | Tokens (about) |
+| --- | --- | --- | --- |
+| `ops` | 728 | 1997 | 499 |
+| `step` click, then `snap` | 825 + 668 = 1493 | 73 + 199 = 272 | 68 |
+| two snaps an agent would compare | 827 + 668 = 1495 | 195 + 199 = 394 | 99 |
+| `snap --lines` against the JSON snap | 667 | 161 vs 199 | 40 vs 50 |
+| `runs summary --run`, `runs diff`, `signals first` | 963 + 1107 + 805 = 2875 | 189 + 74 + 83 = 346 | 87 |
+
+That is 2 calls to see whether a step changed the page, and 3 calls to ask why a run failed.
+
+### After
+
+| Call | Wall ms (host) | Bytes | Tokens (about) | Result |
+| --- | --- | --- | --- | --- |
+| `ops` | 717 | 2026 | 507 | the index grew by 29 bytes (the `batch` row) |
+| `step` click, receipt on | 872 (222) | 117 | 29 | `receipt ref=n4 box=8,8,34,21 changed=true` |
+| `step --receipt false` | 685 (14) | 73 | 18 | the old 73-byte success reply |
+| `snap.diff --since s1-1` | 747 (13) | 138 | 35 | `1 changed`: `n4 button "Clicked"` was `n4 button "Go"` |
+| `snap --lines` against JSON | | 161 vs 199 | 40 vs 50 | the same `asLines` MCP `encoding: "lines"` uses |
+| `runs.cause` | 1118 (401) | 288 | 72 | one reply. This sample run was skipped, so the three lines were empty |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| Did the step change the page? | 2 calls, 1493 ms, 272 bytes | 1 call (`step` with the receipt), 872 ms, 117 bytes | yes: 1 call fewer, about 620 ms, 155 bytes |
+| Which lines changed? | 2 snaps, 1495 ms, 394 bytes, compared by the agent | 1 call (`snap.diff`), 747 ms, 138 bytes | yes: 1 call fewer, about 750 ms, 256 bytes |
+| Why did this run fail? | 3 calls, 2875 ms, 346 bytes | 1 call (`runs.cause`), 1118 ms, 288 bytes | yes: 2 calls fewer, about 1750 ms, 58 bytes |
+| Key=value instead of JSON | 199 bytes JSON | 161 bytes lines | yes, about 19% on this small snap. Not enough to change the default (A7) |
+
+`ops` did not get smaller. The receipt's extra line is 44 bytes (117 against 73). It replaces a follow-up snap of 199 bytes on this page, so the default stays on (A3). A saving that is only the receipt's `changed` flag, without the line diff, is the 117-byte reply. The line diff is `snap.diff`.

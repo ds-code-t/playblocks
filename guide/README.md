@@ -11,14 +11,15 @@ PlayBlocks makes Playwright tests whose steps are plain sentences: `await pb('cl
 ## How to reach the tools
 
 - MCP: `npx playblocks mcp` (the project's `.mcp.json`, written by `npx playblocks init`). Common tools are listed; `ops` gives a short index of groups (`ops <group>` lists one, `ops <operation>` shows its parameters, `ops --all` lists everything) and `op` runs any by name.
-- CLI: `npx playblocks <op words>` (`npx playblocks records list`). Every reply is one JSON envelope `{ok, items, err}`; on an error read `err.cause` first: one neutral possible cause, worded so the remedy is plain from it (a failing step's message carries it as its second line, `Possible cause: ...`). `--fields`, `--limit`, `--budget` and `--lines` keep replies small.
+- CLI: `npx playblocks <op words>` (`npx playblocks records list`). Every reply is one JSON envelope `{ok, items, err}`; on an error read `err.cause` first: one neutral possible cause, worded so the remedy is plain from it (a failing step's message carries it as its second line, `Possible cause: ...`). `--fields`, `--limit`, `--budget` and `--lines` keep replies small. MCP `tools/call` may pass `encoding: "lines"` for that same key=value form. JSON stays the default.
 
 ## Isolate a failure before you run a test file
 
 Keep one session open. Run one sentence, read the envelope, change that sentence, run it again. Do not start a test to try one step.
 
 - Browser: `session start <url>`. A window that is already open: `session start --window "<title>"` (stopping the session does not close it). `session start --app <program>` only when that window is yours to close.
-- `snap` is the outline: a ref, a name, and a line each. The head says `targets` (controls you can act on now) and, on a desktop window, `window` (`normal`, `minimized`, or `maximized`). A minimized window still lists controls that are parked; restore it before you click. `--max 40` caps the lines. `find "<what you would click>"`. `step "<one sentence>" --timeout 8000`.
+- `snap` is the outline: a ref, a name, and a line each. The head says `targets` (controls you can act on now) and, on a desktop window, `window` (`normal`, `minimized`, or `maximized`). A minimized window still lists controls that are parked; restore it before you click. `--max 40` caps the lines. `find "<what you would click>"`. `step "<one sentence>" --timeout 8000`. A successful `step` adds one receipt line (the ref, its box, and whether the outline changed). `--receipt false` turns it off. `snap_diff --since <id>` lists only the lines that appeared, changed or vanished since that snapshot.
+- Why a finished run failed: `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. Several operations in one call: `batch` with an ordered list of `{op, input}` (it stops on the first error).
 - Full access is yours (principle 6). `--mode full` sees everything; `eval`, `cdp`, `network` and `logs` are included. Human mode is the default subset, not a fence. `--as person` is the human-mode surface only.
 - A window that asks to save is still open. Do not click Don't save on a window you did not create.
 
