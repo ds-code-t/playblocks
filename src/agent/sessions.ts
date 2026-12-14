@@ -295,6 +295,7 @@ export class SessionManager {
 
   /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
   async snap(s: Session): Promise<Snapshot> {
+    blockedBy(s);
     const file = await s.driver.snapshot();
     // The Workbench's in-page tools look refs up in the page: a DOMSnapshot capture hands them over.
     const pub = (s.driver as { publishRefs?: () => Promise<number> }).publishRefs;
@@ -339,4 +340,23 @@ export class SessionManager {
       startedAt: s.startedAt,
     }));
   }
+}
+
+/** The one line that names an open page dialog: `dialog alert "Leave?" [blocking]`. */
+export function dialogLine(s: Session): string | undefined {
+  const d = s.watch?.openDialog;
+  return d ? `dialog ${d.type} ${JSON.stringify(d.message)} [blocking] watch:${d.seq}` : undefined;
+}
+
+/**
+ * A page dialog is a blocking state: the page answers nothing until it is answered, so a call
+ * that needs the page fails at once and names it, instead of hanging until its timeout.
+ */
+export function blockedBy(s: Session): void {
+  const line = dialogLine(s);
+  if (!line) return;
+  throw new PbError('E_STATE', `the page is blocked: ${line}`, {
+    possibleCause:
+      'the page waits for an answer to its dialog: dialog accept or dialog dismiss (OK or Cancel)',
+  });
 }

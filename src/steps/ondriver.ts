@@ -238,7 +238,10 @@ export async function locateOn(
     const all = inReadingOrder(h, snap, await pictureMatches(h, snap, target, mode));
     if (ordinal !== undefined) return { snap, node: pickOrdinal(all, ordinal, target) };
     if (all.length === 1) return { snap, node: all[0] };
-    if (!all.length) throw new PbError('E_NOT_FOUND', `nothing matches ${target}`);
+    if (!all.length)
+      throw new PbError('E_NOT_FOUND', `nothing matches ${target}`, {
+        possibleCause: 'no part of the screen scored close enough to the picture (it may not be shown yet)',
+      });
     throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
       possibleCause: 'the description may match several elements (AND, an ordinal or >> narrows it)',
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
@@ -495,7 +498,10 @@ export async function runOnDriver(
         first = await h.snap();
         nodes = await matchAll(first, q);
       }
-      if (!nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
+      if (!nodes.length)
+        throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
+          possibleCause: `none appeared within ${timeout} ms (snap shows what is there)`,
+        });
       // A drag moves each element itself, and a movable type's elements may move (G159): a new
       // container key does not make them other elements.
       const movable =

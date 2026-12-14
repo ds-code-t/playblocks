@@ -335,8 +335,18 @@ function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
   return { body: out.length > 4096 ? `${out.slice(0, 4096)}…` : out };
 }
 
+/** A page dialog (alert, confirm, prompt, beforeunload) that is open and not yet answered. */
+export interface OpenDialog {
+  type: string;
+  message: string;
+  seq: number;
+  answer: { accept(text?: string): Promise<void>; dismiss(): Promise<void> };
+}
+
 export class Watch {
   readonly rows: WatchRow[] = [];
+  /** The page's open dialog, while it waits for an answer. */
+  openDialog?: OpenDialog;
   #seq = 0;
   #ring: number;
   #file?: string;
@@ -653,7 +663,12 @@ export class Watch {
       ws.on('framereceived', frame('received'));
       ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
     });
-    page.on('dialog', (d) => this.push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) }));
+    page.on('dialog', (d) => {
+      // With a listener, Playwright leaves the dialog open: the page waits for an answer, and the
+      // session reports it as a blocking state until `dialog accept|dismiss` answers it.
+      const row = this.push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) });
+      this.openDialog = { type: d.type(), message: cap(d.message()), seq: row?.seq ?? 0, answer: d };
+    });
     page.on('download', (d) =>
       this.push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),
     );

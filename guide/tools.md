@@ -19,6 +19,7 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 - `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. Next: `runs_window <run> --at failure --back`.
 - `runs_window` is the logs, calls, signals, pictures and steps around that moment. Next: `state_digest` or `signals_first` when the question is what an earlier step left behind.
 - `snap_diff` is the outline lines that appeared, changed or vanished. Next: `find` or `act` on a ref from those lines.
+- A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `blocked: dialog` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Next: `dialog accept` or `dialog dismiss` (`--text` for a prompt).
 
 ## See
 

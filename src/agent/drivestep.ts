@@ -2,12 +2,12 @@
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Action, Driver } from '../driver/index.ts';
-import { defineOp, raceSignal } from '../registry/index.ts';
+import { defineOp, PbError, raceSignal } from '../registry/index.ts';
 import { outline, type SNode } from '../snapshot/index.ts';
 import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
-import type { Session, SessionManager } from './sessions.ts';
+import { blockedBy, dialogLine, type Session, type SessionManager } from './sessions.ts';
 
 export interface StepReceipt {
   ref?: string;
@@ -79,7 +79,8 @@ async function runWithReceipt(
   };
   const result = await runOnHost(host, sentence, opts);
   let changed = false;
-  if (acted) changed = outline(await host.snap(), { mode }) !== before;
+  // A dialog the step opened blocks the page: that is the change, and the page is not read.
+  if (acted) changed = dialogLine(s) ? true : outline(await host.snap(), { mode }) !== before;
   return { ...result, receipt: { ref: acted?.ref, box: acted?.box, changed } };
 }
 
@@ -136,6 +137,7 @@ export const stepOp = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
+    blockedBy(s);
     ctx.progress?.({ progress: 1, message: 'step' });
     const cap =
       i.counters !== false && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
@@ -148,17 +150,56 @@ export const stepOp = defineOp({
         }),
         ctx.signal,
       );
-      const counters = await cap?.finish().catch(() => undefined);
-      const body = { done: result.done, saved: result.saved, ...(counters ? { counters } : {}) };
+      // A dialog the step opened is the step's result state: the page waits, and is not read.
+      const blocked = dialogLine(s);
+      const counters = blocked ? undefined : await cap?.finish().catch(() => undefined);
+      const body = {
+        done: result.done,
+        saved: result.saved,
+        ...(counters ? { counters } : {}),
+        ...(blocked ? { blocked } : {}),
+      };
       if (!result.receipt) return body;
       const r = result.receipt;
       // Loaded here so this file and the route table do not import each other at startup.
-      const routes = s.page ? (await import('./phase70.ts')).ruleNote(s.page) : '';
+      const routes = s.page && !blocked ? (await import('./phase70.ts')).ruleNote(s.page) : '';
       const line = `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`;
       return [body, routes ? `${line} routes=${routes}` : line];
     } catch (e) {
       await cap?.finish().catch(() => {});
       throw e;
     }
+  },
+});
+
+/** Answer the page's open dialog, as a person clicks OK or Cancel (and types into a prompt). */
+export const dialogOp = defineOp({
+  name: 'dialog',
+  summary:
+    "Answer the page's open dialog (alert, confirm, prompt): accept or dismiss, with text for a prompt. snap names an open one as [blocking]",
+  tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  host: 'session',
+  params: {
+    answer: { type: 'string', required: true, pos: 0, desc: 'accept or dismiss' },
+    text: { type: 'string', desc: 'what to type into a prompt before accepting' },
+    session: { type: 'string', desc: 'session id (default: current)' },
+  },
+  async run(i: { answer: string; text?: string; session?: string }, ctx) {
+    if (i.answer !== 'accept' && i.answer !== 'dismiss')
+      throw new PbError('E_INPUT', `answer must be accept or dismiss, not "${i.answer}"`);
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    m.gate?.(s, 'agent');
+    const line = dialogLine(s);
+    const open = s.watch?.openDialog;
+    if (!open || !line)
+      throw new PbError('E_NOT_FOUND', 'no dialog is open', {
+        possibleCause:
+          'it may have been answered already, or the page has not opened it yet (watch --kinds dialog)',
+      });
+    s.watch!.openDialog = undefined;
+    if (i.answer === 'accept') await open.answer.accept(i.text);
+    else await open.answer.dismiss();
+    return { answered: i.answer, was: line };
   },
 });

@@ -14,7 +14,7 @@ import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { selfSignedCert } from '../remote/index.ts';
 
-test('cert, bfcache and crash flags, and a project reason from attention.json', {
+test('cert, bfcache and crash flags, a project reason from attention.json, and a blocking dialog', {
   timeout: 150_000,
 }, async (t) => {
   const tlsCert = selfSignedCert(['127.0.0.1']);
@@ -25,7 +25,9 @@ test('cert, bfcache and crash flags, and a project reason from attention.json', 
   const server = createServer((q, r) => {
     // No-store keeps the first page out of any back-forward cache.
     r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' });
-    r.end(`<!doctype html><title>${q.url}</title><a href="/b">next</a>`);
+    r.end(
+      `<!doctype html><title>${q.url}</title><a href="/b">next</a><button onclick="confirm('Sure?')">Ask</button>`,
+    );
   });
   await new Promise<void>((res) => server.listen(0, '127.0.0.1', res));
   t.after(() => server.close());
@@ -76,6 +78,17 @@ test('cert, bfcache and crash flags, and a project reason from attention.json', 
   await new Promise((r) => setTimeout(r, 500));
   assert.ok((await cli('eval', '() => { history.back(); }', '--mode', 'full')).ok);
   await until(/back-forward cache/);
+
+  // A dialog a step opens is the step's result state and blocks the page until it is answered.
+  const asked = await cli('step', 'click the "Ask" Button');
+  assert.ok(asked.ok, JSON.stringify(asked.err));
+  assert.match(JSON.stringify(asked.items), /dialog confirm \\"Sure\?\\" \[blocking\]/);
+  const blockedSnap = await cli('snap');
+  assert.equal((blockedSnap.items?.[0] as { blocked?: string }).blocked, 'dialog');
+  const refused = await cli('step', 'click the "Ask" Button');
+  assert.equal(refused.err?.code, 'E_STATE');
+  assert.ok((await cli('dialog', 'accept')).ok);
+  assert.ok((await cli('snap')).ok);
 
   const crashed = await cli('cdp', 'Page.crash', '--mode', 'full');
   seen.push(...(crashed.attention ?? []));

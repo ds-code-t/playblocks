@@ -512,7 +512,7 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
           ? caseOnly(q, close)
             ? `the step's words may differ only in letter case: the page says "${close[0]}" (double quotes keep case; single quotes, '${caseOnly(q, close)}', ignore it)`
             : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
-          : undefined,
+          : absentWhy(snap, q, opts),
       ...(close.length ? { candidates: close } : {}),
     });
   }
@@ -521,6 +521,43 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
       'this may be because nothing in the description tells them apart (an ordinal, the 2nd ..., or a context, in the "..." Table, would)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
   });
+}
+
+/**
+ * The cause when nothing matches, nothing is hidden and no name is close (A35): what the page has
+ * of that type, or that it has none, and an open dialog that may stand in front of it.
+ */
+function absentWhy(snap: Snapshot, q: string, opts: QueryOptions): string {
+  const dialog = snap.nodes.find(
+    (n) => (n.role === 'dialog' || n.role === 'alertdialog') && n.level === 'visible',
+  );
+  const front = dialog
+    ? `; a dialog${dialog.name ? ` "${dialog.name}"` : ''} is open and may be in front of it`
+    : '';
+  const typeOnly = q
+    .replace(/["'`~][^"'`~]*["'`~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let same: string[] = [];
+  if (typeOnly && typeOnly !== q.trim()) {
+    try {
+      same = [
+        ...new Set(
+          query(snap, typeOnly, opts)
+            .map((m) => m.name.trim())
+            .filter(Boolean),
+        ),
+      ];
+    } catch {
+      same = [];
+    }
+  }
+  if (same.length)
+    return `no element of that type has that name: the page has ${same.length} (${same
+      .slice(0, 5)
+      .map((n) => `"${n}"`)
+      .join(', ')}${same.length > 5 ? ', ...' : ''})${front}`;
+  return `the element may not be there yet, or may be on another page or window: nothing of that type is on it now${front}`;
 }
 
 /** Why the first hidden matches are hidden ("display none", "transparent"), for the message. */

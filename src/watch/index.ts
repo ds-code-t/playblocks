@@ -6,6 +6,7 @@ export {
   diagnose,
   frameBytes,
   type NetBody,
+  type OpenDialog,
   redactText,
   setWatchMasker,
   Watch,

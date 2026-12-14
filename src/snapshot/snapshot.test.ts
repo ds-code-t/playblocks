@@ -469,3 +469,28 @@ test('G131: the focus mode: a mini composite of an element or region, linked to 
   assert.ok(out.outline.some((l) => l.includes('Pay')));
   assert.ok(out.focus.nodes < out.focus.of);
 });
+
+test('a missing control always has a possible cause: what the page has of that type, or none (A35)', () => {
+  const page = (html: string) =>
+    new Snapshot({ v: 1, kind: 'browser', viewport: { width: 800, height: 600 }, html });
+  const two = page(
+    '<button data-pb-box="10,10,40,20">Save</button><button data-pb-box="60,10,40,20">Cancel</button>',
+  );
+  assert.throws(
+    () => queryOne(two, 'the "Missing" Button'),
+    (e: { code: string; possibleCause: string }) =>
+      e.code === 'E_NOT_FOUND' && /the page has 2 \("Save", "Cancel"\)/.test(e.possibleCause),
+  );
+  const none = page('<p data-pb-box="10,10,40,20">Hi</p>');
+  assert.throws(
+    () => queryOne(none, 'the "Missing" Button'),
+    (e: { possibleCause: string }) => /nothing of that type is on it now/.test(e.possibleCause),
+  );
+  const behind = page(
+    '<div role="dialog" aria-label="Sign in" data-pb-box="100,100,300,200"><button data-pb-box="110,110,40,20">OK</button></div>',
+  );
+  assert.throws(
+    () => queryOne(behind, 'the "Missing" Link'),
+    (e: { possibleCause: string }) => /a dialog "Sign in" is open/.test(e.possibleCause),
+  );
+});

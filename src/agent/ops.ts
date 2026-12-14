@@ -33,7 +33,7 @@ import {
   Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import type { Session, SessionManager } from './sessions.ts';
+import { dialogLine, type Session, type SessionManager } from './sessions.ts';
 
 const HUMAN_READ: OpTags = {
   input: ['human', 'control'],
@@ -250,6 +250,9 @@ export const snap = defineOp({
   ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
+    // A page dialog blocks the page: the snapshot is that state, and the page is not read (it would hang).
+    const blocking = dialogLine(s);
+    if (blocking) return [{ url: s.page?.url(), blocked: 'dialog', targets: 1 }, blocking];
     const full = await m.snap(s);
     let sn = full;
     let focusFile: string | undefined;
