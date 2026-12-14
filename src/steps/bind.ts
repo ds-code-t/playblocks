@@ -792,9 +792,49 @@ function runnerTarget(o: Operand): StepAction['target'] | undefined {
   return describeThing(o);
 }
 
+/**
+ * A list of described things as the runner's list target (all / any / none of). A how-many word
+ * the runner does not run (2 of, at least 2 of) stays with the evaluator. Value lists are not these.
+ */
+function descriptionList(o: Operand): StepAction['target'] | undefined {
+  if (o.kind !== 'list') return undefined;
+  const how = o.how?.word;
+  const quantifier =
+    how === 'no' || how === 'none'
+      ? 'none'
+      : how === 'any' || how === 'some'
+        ? 'any'
+        : how === 'all' || how === 'every'
+          ? 'all'
+          : how
+            ? undefined
+            : o.by === 'or'
+              ? 'any'
+              : 'all';
+  if (!quantifier) return undefined;
+  const items: Description[] = [];
+  for (const it of o.items) {
+    const d = it.kind === 'thing' ? describeThing(it) : undefined;
+    if (!d) return undefined;
+    items.push(d);
+  }
+  if (!items.length) return undefined;
+  return {
+    ...items[0],
+    list: {
+      quantifier,
+      items,
+      // A bare join (`A or B`) writes back with its word; `none of (…)` writes the how-many word.
+      ...(how ? {} : { joined: o.by }),
+    },
+  } as StepAction['target'];
+}
+
 /** An element slot: the runner's description where one says it all, the evaluator's query otherwise. */
 function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noAction'> {
   if (o.kind === 'it') return { target: { it: true } };
+  const listed = descriptionList(o);
+  if (listed) return { target: listed };
   // A stored thing acted on (`click {{b}}`): what the reference holds, as the older reader read it.
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype)
     return { target: { exact: true, states: [], context: [], text: `{{${o.text}}}` } };
@@ -1022,6 +1062,65 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       value: valueText(b.claim.object),
       ...(b.claim.not ? { not: true } : {}),
     };
+  // `ensure "{{subject}}" is resolved`: the runner's own check (the writer's word is `resolved`).
+  if (
+    subject.kind === 'value' &&
+    !subject.modifier &&
+    b.within === undefined &&
+    b.claim.kind === 'state' &&
+    b.claim.state === 'resolved'
+  )
+    return {
+      ...base,
+      expect: 'resolved',
+      subject: valueText(subject),
+      ...(b.claim.not ? { not: true } : {}),
+    };
+  // `ensure the Dialog is "Saved!"`: the native dialog's message, not an element on the page.
+  // A named Dialog (`the "Settings" Dialog is visible`) stays an element check.
+  if (
+    subject.kind === 'thing' &&
+    subject.type === 'Dialog' &&
+    !subject.name &&
+    !subject.states.length &&
+    !subject.filters.length &&
+    !subject.quant &&
+    !subject.count &&
+    b.within === undefined &&
+    b.claim.kind === 'couple' &&
+    (b.claim.is || b.claim.word === 'contain') &&
+    b.claim.object.kind === 'value' &&
+    !b.claim.object.modifier &&
+    b.claim.object.quote !== 'kind' &&
+    b.claim.object.quote !== 'regex'
+  )
+    return {
+      ...base,
+      expect: 'dialog',
+      op: b.claim.word === 'contain' ? 'contains' : 'is',
+      value: valueText(b.claim.object),
+      ...(b.claim.not ? { not: true } : {}),
+    };
+  // A list of described things (`A or B is visible`, `none of (A and B) are visible`): the runner's
+  // own list, so the message stays "none of the N items passed" / "it holds for …".
+  const listed = b.within === undefined ? descriptionList(subject) : undefined;
+  if (listed) {
+    const cl = b.claim;
+    const no = cl.not ? { not: true } : {};
+    if (cl.kind === 'state') return { ...base, target: listed, expect: cl.state, ...no };
+    if (cl.kind === 'exists') return { ...base, target: listed, expect: 'exists', ...no };
+    if (
+      cl.kind === 'couple' &&
+      cl.object.kind === 'value' &&
+      !cl.object.modifier &&
+      cl.object.quote !== 'kind' &&
+      cl.object.quote !== 'regex'
+    ) {
+      if (cl.word === 'contain')
+        return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
+      if (cl.is) return { ...base, target: listed, expect: 'shows', value: valueText(cl.object), ...no };
+    }
+  }
   // A plain check on one described thing: the runner's own check, which every driver runs.
   const d = runnerTarget(subject);
   if (d && b.within === undefined) {
@@ -1473,15 +1572,7 @@ defineBinder('get', (v) => {
       return { verb: 'get', get: { items: [{ match: o.extra.text, pattern: o.extra.text }], from } };
     return { verb: 'get', get: { items: [{ match: o.extra.text }], from } };
   }
-  if (o.kind === 'thing' && o.type === 'Data') {
-    const root = o.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-    const query = o.name ? o.name.text : '$';
-    const from =
-      root && root.kind === 'couple' && root.object.kind === 'value'
-        ? { value: valueText(root.object) }
-        : undefined;
-    return { verb: 'get', get: { items: [{ query }], ...(from ? { from } : {}) } };
-  }
+  if (o.kind === 'thing' && o.type === 'Data') return dataGet(o, undefined);
   const d = describeThing(o);
   if (d) return { verb: 'get', get: { items: [], from: { target: d } } };
   return { verb: 'get', lex: { text: '', query: o } };
@@ -1723,6 +1814,32 @@ function orElse(xs: StepAction[]): StepAction {
   return xs.reduceRight((rest, x) => ({ ...x, orElse: rest }));
 }
 
+/** `as "name"`: a save key for get, save and a stored browser value; a found thing's name otherwise. */
+function keepName(s: StepAction, name: string, whole?: boolean): void {
+  if (s.verb === 'save' || s.verb === 'passkey' || s.verb === 'get') s.saveAs = name;
+  else if (s.verb === 'browser' && s.browserOp === 'save') s.saveAs = name;
+  // A Browser opened `as "Tokyo"` is known by that name (the older reader's reading).
+  else if (s.verb === 'open' && s.kind === 'browser') s.value = name;
+  // A screenshot `as "Total"` is kept under that name (the older reader's reading).
+  else if (s.verb === 'screenshot') s.value = name;
+  else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
+}
+
+/** `save every '**.email' Data in "{{inbox}}" as "mails"`: the runner's get, the same as `get`. */
+function dataGet(q: Thing, saveAs: string | undefined): StepAction {
+  const root = q.filters.find((f) => f.kind === 'couple' && f.word === 'in');
+  const query = q.name?.kind === 'value' ? q.name.text : '$';
+  const from =
+    root && root.kind === 'couple' && root.object.kind === 'value'
+      ? { value: valueText(root.object) }
+      : undefined;
+  return {
+    verb: 'get',
+    ...(saveAs !== undefined ? { saveAs } : {}),
+    get: { items: [{ query }], ...(from ? { from } : {}) },
+  };
+}
+
 function bindStep(n: N, c: BindCtx): Built {
   const id = idOf(n);
   if (id === 'step.act') {
@@ -1735,20 +1852,18 @@ function bindStep(n: N, c: BindCtx): Built {
       const act = n.action as N;
       const obj = isNode(act) ? ((act.obj ?? act.a) as Reading) : undefined;
       const whole = isNode(obj) && idOf(obj) === 'noun.group';
-      if (name) {
-        if (s.verb === 'save' || s.verb === 'passkey') s.saveAs = name;
-        // A Browser opened `as "Tokyo"` is known by that name (the older reader's reading).
-        else if (s.verb === 'open' && s.kind === 'browser') s.value = name;
-        // A screenshot `as "Total"` is kept under that name (the older reader's reading).
-        else if (s.verb === 'screenshot') s.value = name;
-        else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
-      }
+      if (name) keepName(s, name, whole);
       if (isNode(n.repeat)) s.repeatTimes = String(n.repeat.count);
     }
     // `save every /R-(\d+)/ Match in "{{email}}" as "ref"`: the runner's own get, which keeps a
     // pattern's group and saves the list under the name (the older `get "ref" matching …`).
     for (const [k, s] of acts.entries()) {
       const q = s.verb === 'save' && s.saveAs !== undefined && !s.saveHow ? s.lex?.query : undefined;
+      if (q?.kind === 'thing' && q.type === 'Data') {
+        const got = dataGet(q, s.saveAs);
+        if (got) acts[k] = got;
+        continue;
+      }
       if (q?.kind !== 'of' || q.vtype !== 'matches' || !q.extra || q.first) continue;
       const from =
         q.inside.kind === 'value'
@@ -1813,7 +1928,7 @@ function condAction(n: N, c: BindCtx): StepAction {
             verb: 'assert' as const,
             chain: {
               by: (checks.join === 'or' ? 'or' : 'and') as 'and' | 'or',
-              items: asserts.map((x) => ({ cond: x })),
+              items: asserts.map(chainItem),
             },
           };
     return { verb: 'if', cond, ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}) };
@@ -1821,17 +1936,20 @@ function condAction(n: N, c: BindCtx): StepAction {
   const acts = bindAction(n.action as N, c);
   const actor = actorOf(n.actor as Reading);
   if (actor) acts[0].actor = actor;
-  if (isNode(n.naming)) {
-    const name = textOf(n.naming.name as string);
-    if (acts[0].verb === 'save') acts[0].saveAs = name;
-    else acts[0].nameAs = { name };
-  }
+  if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string));
   return { verb: 'if', works: acts[0], ...(mode === 'able to' || mode === 'try' ? { able: true } : {}) };
+}
+
+/** One claim of a chain: a value's truth is the runner's own fields; anything else stays a check. */
+function chainItem(a: StepAction): Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'works'> {
+  return truthOf(a) ?? { cond: a };
 }
 
 /** A check of a value's truth as the runner's own condition fields. */
 function truthOf(a: StepAction): Pick<StepAction, 'value' | 'truth' | 'negate'> | undefined {
   if (a.expect === 'compare' && a.truth) return { value: a.subject, truth: a.truth };
+  if (a.expect === 'resolved')
+    return { value: a.subject, truth: 'resolved', ...(a.not ? { negate: true } : {}) };
   const ch = a.lex?.check;
   if (!ch || ch.subject.kind !== 'value') return undefined;
   const v = valueText(ch.subject);
@@ -2078,12 +2196,14 @@ function contextAction(f: N, c: BindCtx): StepAction {
   if (isNode(f.obj) && typeOf(f.obj as Reading) === 'App')
     return { verb: 'context', app: { name: nameOf(f.obj as Reading) } };
   const d = describeThing(obj);
+  const listed = descriptionList(obj);
   const rel = word === 'below' ? 'under' : word === 'above' || word === 'near' ? word : undefined;
   if (word === 'in' || rel) {
-    if (d)
+    const target = listed ?? d;
+    if (target)
       return {
         verb: 'context',
-        target: d,
+        target,
         ...(rel ? { relation: rel } : {}),
         ...(f.not ? { not: true } : {}),
       };
@@ -2121,12 +2241,13 @@ function loopAction(cond: N, c: BindCtx): StepAction {
     } else kept.push(x);
   }
   const asserts = kept.map((x) => assertOf(x, undefined, c));
+  const lifted = asserts.length === 1 ? truthOf(asserts[0]) : undefined;
   const cond2: StepAction =
     asserts.length === 1
       ? asserts[0]
       : {
           verb: 'assert',
-          chain: { by: checks.join === 'or' ? 'or' : 'and', items: asserts.map((x) => ({ cond: x })) },
+          chain: { by: checks.join === 'or' ? 'or' : 'and', items: asserts.map(chainItem) },
         };
   return {
     verb: 'repeat',
@@ -2135,7 +2256,7 @@ function loopAction(cond: N, c: BindCtx): StepAction {
       claim: '',
       ...(limits.ms !== undefined || limits.times !== undefined ? { limits } : {}),
     },
-    untilAction: { verb: 'if', cond: cond2 },
+    untilAction: lifted ? { verb: 'if', ...lifted } : { verb: 'if', cond: cond2 },
   };
 }
 

@@ -91,10 +91,27 @@ Nothing here is held or locked: every call below is for your review, one at a ti
 - **C50. The older reader's rules the grammar did not have are kept in the binder:** a margin is never dropped (`equals "12.5" within '0.01'`), a value compared with a list (`"b" is "a" or "b" or "c"`) is the runner's list comparison, `in the "Bob" Browser` is the browser the step runs in (a browser of that name, or the one that user opened, which also answers the older `Bob's Browser`), and a colon after a flow run or a plain action is refused with the older messages.
 - **C51. Messages for refused lines are the grammar's own** (`"and" cannot stand here`, with the fix offered), not the older reader's; the consumer tests that checked the older wording now check the grammar's.
 
+### Provisional calls (grokbuild-1213, 2026-12-14)
+
+Dan authorized these (board, 2026-12-14 04:48Z). Each follows a guiding principle. None changes a lock. He can overturn any of them.
+
+- **C52. A limit joined with `or` ends quietly.** `until the "Never shown" Text is visible, or the Step duration is greater than 1 second then wait for 1 second` waits that out and does not throw. The safety limit, with no `or`, still throws (`repeat` with `max`). Principle 24, and the lock in `docs/design.md` ("Limits with `or` end a wait or a repeat quietly with true or false; with none, the default timeout fails"). The test had been checking the earlier rule that running out always throws.
+- **C53. `resolved` is the grammar's word for that state.** The binder maps `is resolved` on a value to the runner's resolved check. The test keeps `ensure "{{subject}}" is resolved` and still expects `{{buyer}} is not filled`. The runner's failure text stays "is not filled", and "is fully resolved" when a filled value was required to be unresolved. The locked sentence in `docs/design.md` that says `fully resolved` is left as written. Principle 22: `resolved` is the one state definition. Principle 24: the grammar's word is the check.
+- **C54. Two tenses, `is` and `was`.** `has appeared` and `has become` stay gone (held 21:21). The toast test no longer asks a toast that has already gone to be visible now, and the button that has been visible the whole time is `is visible` and `was visible`, not a failure. The past lookback stays (`was visible in the last 10 seconds`). Principle 24: the hold is the logic. Those two lines were the dropped tense written as the present.
+- **C55. `if not (A or B)` is the other branch.** The 2026-12-03 test was `if not (the "Nope" Button is visible, or the "Gone" Text is visible)`. The move dropped `not`. The grammar refuses `not` in front of a check group (`not` stands after `is` or `does`, or in front of a filter). The same meaning, which the grammar already reads, is `if A, or B then …, else …`. The test uses that and still expects `neither` to be `none`. A false `or` of two checks is a false condition, not a failed ensure. Principle 24: at runtime only a real-world failure is an error. Principle 22: no new `not` is hard-coded around a group the grammar does not define.
+- **C56. A lexicon check used as a condition is that check.** `"A-1" is not blank` holds, so the save runs. `"  " is not blank` does not, so the save is skipped. A broken check (an unknown state) is still an error. Principle 24 and C3: the reading is the logic. The runner had been sending the check to an element finder, which has nothing to find.
+- **C57. Keep the five switched wordings** (C16, C17, C22, C27, and the attribute as a part in front). Principle 24: they are the one grammar now. Going back would be a second logic space. Provisional answer to question 1.
+- **C58. Keep `because` for a named block's reason.** Principle 24: `with` after a thing is a filter, so the reason needs its own word. Provisional answer to question 2.
+- **C59. Keep `reaching N pixels around it`.** Principle 24: a bare number after the verb would be a count of times. Provisional answer to question 3.
+- **C60. Keep `having … set to …` for a new Browser.** Principle 24: `with` after a thing is a filter, and `setting` is a value type. Provisional answer to question 4.
+- **C61. Keep `for all of {{orders}}:`.** Principle 24: that is the loop over stored data the grammar reads. Provisional answer to question 5.
+
 ## Questions for you, one at a time
 
-1. **The five locked wordings switched** (C16, C17, C22, C27, and `has the … attribute` to a part in front): keep them, or say which to go back to?
-2. **`because` for a named block's reason** (C16): keep it, or another word?
-3. **`reaching 10 pixels around it`** (C15): keep it, or another phrase?
-4. **`having … set to …`** for a new Browser (C14): keep it?
-5. **`for all of {{orders}}:`** (C21): keep it, or another wording for a loop over stored data?
+Answered provisionally above (C57 to C61). Overturn any of them.
+
+1. **The five locked wordings switched** (C16, C17, C22, C27, and `has the … attribute` to a part in front): keep them, or say which to go back to? Provisional: keep them (C57).
+2. **`because` for a named block's reason** (C16): keep it, or another word? Provisional: keep `because` (C58).
+3. **`reaching 10 pixels around it`** (C15): keep it, or another phrase? Provisional: keep it (C59).
+4. **`having … set to …` for a new Browser** (C14): keep it? Provisional: keep it (C60).
+5. **`for all of {{orders}}:`** (C21): keep it, or another wording for a loop over stored data? Provisional: keep it (C61).

@@ -608,13 +608,14 @@ function condText(a: StepAction): string {
   }
   if (a.chain) return a.chain.items.map((x) => condText({ verb: 'if', ...x })).join(`, ${a.chain.by} `);
   const v = V(a.value);
+  if (a.truth === 'resolved') return `${v} is${a.negate ? ' not' : ''} resolved`;
   const truth = a.negate ? (a.truth === 'false' ? 'true' : 'false') : (a.truth ?? 'true');
   return {
     true: v,
     false: `${v} is false`,
     value: `${v} has a value`,
     novalue: `${v} has no value`,
-    resolved: `${v} is${a.negate ? ' not' : ''} resolved`,
+    resolved: `${v} is resolved`,
   }[truth];
 }
 
@@ -781,7 +782,7 @@ function writeGet(a: StepAction): string {
   const g = a.get;
   if (!g) return modern(writeAction(a));
   const from = g.from?.value !== undefined ? V(g.from.value) : g.from?.target ? T(g.from.target) : 'it';
-  if (!g.items.length) return `get ${from}`;
+  if (!g.items.length) return `get ${from}${a.saveAs ? ` as ${quote(a.saveAs)}` : ''}`;
   if (g.items.length > 1)
     throw new NoWording(writeAction(a), 'one get reads one kind of thing; write a step for each');
   const x = g.items[0];
@@ -836,6 +837,7 @@ function writeAssert(a: StepAction): string {
   if (a.expect === 'none' && a.target) return `${mode} no ${T(a.target).replace(/^the /, '')} exists`;
   if (a.expect === 'dialog')
     return `${mode} the Dialog ${a.op === 'contains' ? 'contains' : 'is'} ${V(a.value)}`;
+  if (a.expect === 'resolved') return `${mode} ${V(a.subject)} is${not} resolved`;
   return modern(writeAction(a)).replace(/^ensure there is no (.*)$/, 'ensure no $1 exists');
 }
 

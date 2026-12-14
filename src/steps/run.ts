@@ -1883,6 +1883,17 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     return ctx.prev;
   }
+  // A project type whose query is a picture (`paint~`, `image=`) is found on a snapshot.
+  // The page query compiler reads that operand as an element type, which it is not.
+  if (t.category && !t.where && !t.selector) {
+    const pictured = getCategory(t.category);
+    if (pictured?.query && hasPicture(pictured.query)) {
+      const loc = await locatePicture(ctx.page, pictured.query, mode === 'full' ? 'full' : 'human');
+      const narrowed = t.text !== undefined ? loc.filter({ hasText: t.text }) : loc;
+      if (t.ordinal === undefined || t.every) return narrowed;
+      return t.ordinal === -1 ? narrowed.last() : narrowed.nth(t.ordinal - 1);
+    }
+  }
   // Picture operands (image=, paint~) run on a snapshot and walk back to an ordinary locator.
   const pic = t.selector ? `@${t.selector}` : t.where;
   if (pic && hasPicture(pic)) {
@@ -4099,6 +4110,19 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
     }
     return a.chain.by === 'and';
   }
+  // `if A, or B`: the chain is the condition's truth. It does not have to pass the way an ensure does.
+  if (a.cond?.chain) return conditionHolds({ verb: 'if', chain: a.cond.chain }, ctx);
+  // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
+  // check (an unknown state) is still an error.
+  if (a.cond?.lex?.check) {
+    try {
+      await runAction({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: currentSettings().conditionLook });
+      return true;
+    } catch (e) {
+      if (e instanceof PbError && e.code === 'E_ASSERT') return false;
+      throw e;
+    }
+  }
   if (a.works && !a.able) {
     // `if <step>` (held 2026-12-12 03:18 to 03:20): the step runs for real (its failure fails the
     // test, as anywhere), and the condition is its result: the value it returned, read as true or
@@ -4143,7 +4167,10 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   await preResolve(a.cond, ctx);
   try {
     // A quick look, not a wait: the "condition look" setting (250 ms by default).
-    await runCheck({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: currentSettings().conditionLook });
+    // `it` after `then` is the condition's thing, so what the check found stays on this context.
+    const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
+    await runCheck({ ...a.cond, check: 'ensure' }, look);
+    if (look.prev) ctx.prev = look.prev;
     return true;
   } catch (e) {
     // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
@@ -5308,13 +5335,9 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
       found = r === undefined ? [] : Array.isArray(r) ? r : [r];
     }
     all.push(...found);
-    if (a.saveAs === undefined) {
-      if (name === undefined)
-        throw new PbError('E_INPUT', 'a query result needs a name: get the query "..." as "name"', {
-          possibleCause: `this may be because the query gives no name to save its result as (${writeAction(a)} as "results")`,
-        });
-      named.push([name, found]);
-    }
+    // A named item is saved under its name. A query with no name is the phrase's result, so
+    // `get …, then save it as "name"` can keep it (the following save holds the key).
+    if (a.saveAs === undefined && name !== undefined) named.push([name, found]);
   }
   if (!save) return all;
   if (a.saveAs !== undefined) saveIt(ctx, a, all);
@@ -6283,7 +6306,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           if (a.orTime) return false;
           throw e;
         }
-        return a.orTime ? true : undefined;
+        // The wait's result is `it` for the phrase after it (`wait for the Loading, then save it`).
+        return true;
       }
       if (!('it' in a.target!) && looksAnywhere(a.target as Description) && !listOf(a.target)) {
         try {

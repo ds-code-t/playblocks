@@ -63,8 +63,8 @@ test('a wait with "or N seconds" ends on either and never fails', async () => {
   expect(resolve('{{seen}}')).toBe(false);
   await pb('wait for the "Kitchen sink" Heading or 5 seconds, then save it as "seen"');
   expect(resolve('{{seen}}')).toBe(true);
-  // Without "or ...", running out is an error.
-  await expect(pb('until the "Never shown" Text is visible, or the Step duration is greater than 1 second then wait for 1 second')).rejects.toThrow();
+  // A limit with `or` ends the repeat quietly (locked, batch 28). The safety limit, with no `or`, still throws.
+  await pb('until the "Never shown" Text is visible, or the Step duration is greater than 1 second then wait for 1 second');
 });
 
 test('or: the first element that is ready; and: each in order', async () => {
