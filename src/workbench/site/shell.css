@@ -804,3 +804,31 @@ main {
   flex: 1;
   min-height: 200px;
 }
+
+/* Nothing wider than the window at small widths (Grok GUI finding 8: 5 px at 1000 px). A grid
+   item keeps its content's width unless told otherwise; the bars wrap or shrink instead. */
+#layout > main,
+#layout > #explorer,
+#layout > #rightcol {
+  min-width: 0;
+}
+#layout > main {
+  overflow: hidden;
+}
+header#topbar {
+  min-width: 0;
+  max-width: 100vw;
+  overflow: hidden;
+}
+header#topbar > * {
+  min-width: 0;
+  flex-shrink: 1;
+}
+#search-box {
+  flex: 1 1 8rem;
+}
+#inspector-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
