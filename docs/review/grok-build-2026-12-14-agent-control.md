@@ -324,6 +324,7 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 ### Commits
 
 - `d2365732` mock routes, logpoints, a heap summary, and a pure eval
+- `c3168b45` document the measurements and call A34
 
 ## Not finished
 
