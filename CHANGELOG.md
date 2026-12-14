@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The flipbook's Raw view stays clear.** A picture that finishes loading does not paint boxes after Raw is turned on.
 - **The trace-log test keeps its button hidden for 2 seconds,** so a run beside other browser tests still records that the click waited because it was not visible.
 - **A desktop step keeps looking until its timeout.** A slow snapshot no longer ends the wait while time is left.
 - **A compared value keeps its adverb and its margin** (C62): `loosely equals "12.50" within '0.01'` binds as the runner's comparison with `ignore-case` and the margin, and is written back the same way. `literally` is `exact`. A pointer path counts the points of every sample batch (C63).

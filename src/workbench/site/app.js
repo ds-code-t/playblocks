@@ -2504,6 +2504,8 @@
     };
     let i = 0;
     const show = async () => {
+      // A picture already loading must not paint boxes after this frame, or after Raw is turned on.
+      $('#flip-pic').onload = null;
       for (const x of $('#flip-stage').querySelectorAll('.flip-layer')) x.remove();
       const f = frames[i];
       $('#flip-head').max = String(frames.length - 1);
@@ -2536,6 +2538,7 @@
           $('#flip-stage').append(d);
         };
         $('#flip-pic').onload = () => {
+          if ($('#flip-raw').checked) return;
           for (const b of f.boxes ?? []) {
             const d = document.createElement('div');
             d.className = 'flip-layer flip-box';
