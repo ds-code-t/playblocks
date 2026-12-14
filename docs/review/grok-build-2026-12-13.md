@@ -2,7 +2,33 @@
 
 Windows + Chrome only. Firefox, WebKit, Linux and macOS were not tested.
 
-Phase A targeted tests are green, except the Windows desktop tests. LockApp (process 33396, window class `Windows.UI.Core.CoreWindow`) holds the foreground, so those tests cannot run. Phase B is in progress on Windows + Chrome.
+STATUS: IN PROGRESS. Phase A is on main. The Notepad close check is fixed in the runner and the driver (C64, C66, C67) and covered by unit tests. It has not been confirmed on the live Notepad: that window has unsaved tabs, and this session will not close it. On 2026-12-14 at 07:59Z, typecheck passed in 0.13 min, the grammar proof passed in 0.01 min (hash `48aca361479a`, no conflict), and unit tests passed in 0.42 min (872 passed, 0 failed). The browser and consumer runs that close Notepad are not started.
+
+## This continuation (2026-12-14)
+
+Dan's board notes (00:25 to 00:42 MST) say the live step session already exists (`step` on the session host). Use it to isolate failures. Tell agents that in `AGENTS.md` and `guide/`. Then an efficiency audit. Then the regression.
+
+A debug run in the previous part of this chat typed into the focused Notepad editor and closed the window. The tabs came back, including one titled `pb` from that debug. Notepad is open with 12 modified tabs and one unmodified Untitled. The tab titles are not copied here. This session attached with `--window` after that and did not close the window. Older extracted tab-state text, from files that do not hold today's notes, is in `C:\Users\dansh\AppData\Local\Temp\notepad-recovery\` on this machine only.
+
+Live `step` on that window: maximize and minimize succeeded. Close waited out 8 seconds and the window stayed open (C64's check). The Close click used a box from before Minimize (C66). Calculator was launched and closed by this session to look at a window that was not Notepad. `close the 1st "Calculator" Window` dropped the ordinal (C67).
+
+Judgment calls C64 to C67 are in `docs/review/grammar-core-2026-12-13.md`. No grammar rule changed, so `docs/research/grammar-changes-log.md` has no new line. The audit is `docs/review/agent-efficiency-audit-2026-12-14.md`.
+
+Phase A targeted tests are green. LockApp no longer blocks the desktop. The desktop tests that close Notepad are not run while those tabs are open. `45-windows-apps` still calls `close the App` after it closes its own tab, and that closes the whole window.
+
+## Phase B partial, this continuation (2026-12-14 07:59Z)
+
+Windows, on the working tree that holds C64, C66 and C67, before those commits were pushed. Wall-clock minutes are for this machine with a warm tree.
+
+| Suite | Command | Wall clock | Result |
+| --- | --- | --- | --- |
+| Typecheck | `npm run typecheck` | 0.13 min | Passed (exit 0). |
+| Grammar proof | `npm run backbone` | 0.01 min | Passed. 136 templates, 395 words, 2260 states, no conflict. 256 examples read, 37 refused. Hash `48aca361479a` kept. |
+| Unit tests | `npm run test:unit` | 0.42 min | Passed (exit 0). The dot reporter recorded 872 passes and 0 failures. The earlier counted run, before these tests, was 860. |
+| Browser tests | `node scripts/e2e-windows-chrome.mjs` | | Not started. Phase 2 runs `consumer.e2e.ts` and `notepad.e2e.ts`, which close Notepad. |
+| Consumer suite | `npx playblocks test --workers 8` in `examples/consumer` | | Not started. `45-windows-apps` closes the Notepad window. |
+
+Firefox, WebKit, Linux and macOS were not run.
 
 ## Open failures
 
@@ -75,7 +101,7 @@ C52 to C63 in `docs/review/grammar-core-2026-12-13.md`. C57 to C61 answer the fi
 | Typecheck | `npm run typecheck` | Passed. |
 | Grammar proof | `npm run backbone` | Passed. 136 templates, 395 words, 2260 states, no conflict. 256 examples read, 37 refused. Hash `48aca361479a` kept. |
 | Unit tests | `npm run test:unit` | Passed (exit 0), including the temp-folder check. A counted rerun (`node --test` on `src/**/*.test.ts` and `scripts/**/*.test.ts`, JUnit) was 860 tests, 0 failures, 0 skipped. The first suite run failed one test, `ondriver.test.ts` "a window still drawing", because a slow snapshot ended an 800 ms wait before 600 ms. Commit `a935d307` keeps looking until the timeout. The counted rerun passed. |
-| Browser tests | `node --test --test-concurrency=8 --test-force-exit --test-timeout=300000 --test-skip-pattern firefox "src/**/*.e2e.ts"` | Running. |
+| Browser tests | `node --test --test-concurrency=8 --test-force-exit --test-timeout=300000 --test-skip-pattern firefox "src/**/*.e2e.ts"` | Finished. 207 passed, 2 failed, 4 skipped. The Notepad tests stepped on each other, and `53-quantities` failed under that load (it passed alone, 5 of 5). Wall-clock minutes were not recorded for this attempt. |
 | Consumer suite | `npx playblocks test` in `examples/consumer`, Chrome | Not started. |
 
 `npm run check` also runs lint. Lint on the whole tree still reports older errors in `scripts/` and `src/describe/states.ts`. Those were not introduced by this session, and this regression does not treat lint as a suite. Firefox tests are skipped by name. WebKit is not run.
@@ -83,5 +109,5 @@ C52 to C63 in `docs/review/grammar-core-2026-12-13.md`. C57 to C61 answer the fi
 ## Not tested
 
 - Firefox, WebKit, Linux, macOS.
-- Windows desktop apps (`45-windows-apps`, `notepad.e2e.ts`), because LockApp held the foreground.
-- The full regression (Phase B): typecheck, backbone, every unit test, the browser tests, and the whole consumer suite as one cycle.
+- `45-windows-apps` and `notepad.e2e.ts` on this machine while Notepad has unsaved tabs. Closing that window would discard them. LockApp no longer holds the foreground.
+- A full green regression cycle, until those two can run and the browser and consumer suites have been rerun on the close-check commits.
