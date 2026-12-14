@@ -1,5 +1,6 @@
 // MCP server over stdio (JSON-RPC 2.0, one message per line). A thin surface:
 // tools are registry operations filtered by the MCP surface; replies are envelopes.
+import { request } from 'node:http';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import {
@@ -9,10 +10,12 @@ import {
   noteTrialCall,
   type OpDef,
   type Params,
+  type ProgressNote,
   type Registry,
   SURFACES,
   type Surface,
   tagString,
+  toErrorInfo,
 } from '../registry/index.ts';
 
 export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -160,8 +163,26 @@ export interface McpOptions {
   /** core (default): the most used tools plus `op`; all: every operation as its own tool. */
   tools?: 'core' | 'all';
   /** Run session ops in another process (the local hub) instead of here. */
-  forward?: (op: string, input: Record<string, unknown>, opts: Record<string, unknown>) => Promise<Envelope>;
+  forward?: (
+    op: string,
+    input: Record<string, unknown>,
+    opts: Record<string, unknown>,
+    extra?: { signal?: AbortSignal; onProgress?: (note: ProgressNote) => void },
+  ) => Promise<Envelope>;
 }
+
+interface ListenFilter {
+  topics?: string[];
+  types?: string[];
+  run?: string;
+  session?: string;
+}
+
+const stringsOf = (v: unknown): string[] | undefined => {
+  if (v === undefined || v === null) return undefined;
+  const xs = (Array.isArray(v) ? v : [v]).map(String).filter(Boolean);
+  return xs.length ? xs : undefined;
+};
 
 /** What an agent reads first: how to work, in the fewest words that get it right. */
 export const MCP_INSTRUCTIONS = [
@@ -175,6 +196,7 @@ export const MCP_INSTRUCTIONS = [
   'New here? agents_guide gives the first page (what PlayBlocks is, the Workbench boundary, the first tool for each task); agents_guide <chapter> gives a chapter.',
   'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first.',
   'Compact replies: tools/call may pass encoding "lines" (the same key=value form as the CLI --lines). JSON is the default. tools/list documents that argument once.',
+  'A long call can include _meta.progressToken and then receive notifications/progress. notifications/cancelled with that request id stops the call and leaves the session open. subscriptions/listen opts this connection in to hub events (topic, type, run, session); a connection that did not opt in is sent nothing. If a notification is missed, events_wait --after the cursor reads it.',
 ].join('\n');
 
 /** Serve MCP on stdin/stdout until stdin closes. */
@@ -189,6 +211,67 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const mode = (o.tools ?? process.env.PLAYBLOCKS_MCP_TOOLS) === 'all' ? 'all' : 'core';
   const rl = createInterface({ input: o.input ?? process.stdin });
   const pending: Promise<void>[] = [];
+  const inflight = new Map<number | string, { ac: AbortController; done: boolean; last: number }>();
+  let filter: ListenFilter | null = null;
+  let cursor = 0;
+  let stopHub: (() => void) | undefined;
+  let sse: { destroy(): void } | undefined;
+  const matchEvent = (e: { topic?: unknown; type?: unknown; run?: unknown; session?: unknown }) => {
+    if (!filter) return false;
+    if (filter.topics?.length && !filter.topics.includes(String(e.topic))) return false;
+    if (filter.types?.length && !filter.types.includes(String(e.type))) return false;
+    if (filter.run !== undefined && e.run !== filter.run) return false;
+    if (filter.session !== undefined && e.session !== filter.session) return false;
+    return true;
+  };
+  const deliver = (e: Record<string, unknown>) => {
+    if (typeof e.seq === 'number') cursor = Math.max(cursor, e.seq);
+    if (!matchEvent(e)) return;
+    send({ jsonrpc: '2.0', method: 'notifications/playblocks/event', params: e });
+  };
+  const attach = (): number => {
+    if (stopHub || sse) return cursor;
+    const hub = o.services?.hub as
+      | { cursor: number; listen(fn: (e: Record<string, unknown>) => void): () => void }
+      | undefined;
+    if (hub) {
+      cursor = hub.cursor;
+      stopHub = hub.listen(deliver);
+      return cursor;
+    }
+    const info = o.services?.hostInfo as { port: number; token: string } | undefined;
+    if (!info) return cursor;
+    const req = request(
+      { host: '127.0.0.1', port: info.port, path: '/events', headers: { 'x-pb-token': info.token } },
+      (resp) => {
+        let buf = '';
+        resp.on('data', (c) => {
+          buf += c;
+          let i = buf.indexOf('\n\n');
+          while (i >= 0) {
+            const frame = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            const data = frame
+              .split('\n')
+              .filter((l) => l.startsWith('data:'))
+              .map((l) => l.slice(5).trim())
+              .join('\n');
+            if (data)
+              try {
+                deliver(JSON.parse(data) as Record<string, unknown>);
+              } catch {
+                /* a frame that is not JSON is not an event */
+              }
+            i = buf.indexOf('\n\n');
+          }
+        });
+      },
+    );
+    req.on('error', () => {});
+    req.end();
+    sse = req;
+    return cursor;
+  };
   for await (const line of rl) {
     if (!line.trim()) continue;
     let msg: { id?: number | string; method?: string; params?: Record<string, any> };
@@ -224,6 +307,10 @@ export async function serveMcp(o: McpOptions): Promise<void> {
         });
         break;
       case 'tools/call': {
+        if (msg.id === undefined) {
+          fail(-32600, 'tools/call needs an id');
+          break;
+        }
         let name = String(msg.params?.name ?? '');
         let args = { ...(msg.params?.arguments ?? {}) } as Record<string, unknown>;
         const encoding = msg.params?.encoding ?? args.encoding;
@@ -246,41 +333,79 @@ export async function serveMcp(o: McpOptions): Promise<void> {
             delete args[k];
           }
         }
+        const rawToken = msg.params?._meta?.progressToken;
+        const token = typeof rawToken === 'string' || typeof rawToken === 'number' ? rawToken : undefined;
+        const ac = new AbortController();
+        const flight = { ac, done: false, last: 0 };
+        const id = msg.id;
+        inflight.set(id, flight);
+        const onProgress =
+          token === undefined
+            ? undefined
+            : (p: ProgressNote) => {
+                if (flight.done) return;
+                const progress = p.progress > flight.last ? p.progress : flight.last + 1;
+                flight.last = progress;
+                send({
+                  jsonrpc: '2.0',
+                  method: 'notifications/progress',
+                  params: {
+                    progressToken: token,
+                    progress,
+                    ...(p.total !== undefined ? { total: p.total } : {}),
+                    ...(p.message ? { message: p.message } : {}),
+                  },
+                });
+              };
         const t0 = Date.now();
         const run = (async () => {
-          const env = op
-            ? o.forward && o.registry.get(op).host === 'session'
-              ? await o.forward(op, args, {
-                  ...readOpts,
-                  surface: surface.name,
-                  ...(o.person ? { actor: 'person' } : {}),
-                })
-              : await invoke(o.registry, op, args, {
-                  ...readOpts,
-                  ...(o.person ? { actor: 'person' as const } : {}),
-                  surface,
-                  cwd: o.cwd ?? process.cwd(),
-                  services: { ...o.services, registry: o.registry, surface },
-                })
-            : anyTool.has(name)
-              ? {
-                  ok: false,
-                  op: anyTool.get(name)!,
-                  ms: 0,
-                  err: {
-                    code: 'E_TIER',
-                    msg: `${anyTool.get(name)} is not one of the ${surface.mode}-mode tools`,
-                    cause: 'a person cannot do this; the agent can, through the MCP server without --human',
-                    retry: false,
-                  },
-                }
-              : {
-                  ok: false,
-                  op: name,
-                  ms: 0,
-                  err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
-                };
-          const text = encoding === 'lines' ? asLines(env as Envelope) : JSON.stringify(env);
+          let env: Envelope;
+          try {
+            env = op
+              ? o.forward && o.registry.get(op).host === 'session'
+                ? await o.forward(
+                    op,
+                    args,
+                    {
+                      ...readOpts,
+                      surface: surface.name,
+                      ...(o.person ? { actor: 'person' } : {}),
+                    },
+                    { signal: ac.signal, onProgress },
+                  )
+                : await invoke(o.registry, op, args, {
+                    ...readOpts,
+                    ...(o.person ? { actor: 'person' as const } : {}),
+                    surface,
+                    cwd: o.cwd ?? process.cwd(),
+                    services: { ...o.services, registry: o.registry, surface },
+                    signal: ac.signal,
+                    progress: onProgress,
+                  })
+              : anyTool.has(name)
+                ? {
+                    ok: false,
+                    op: anyTool.get(name)!,
+                    ms: 0,
+                    err: {
+                      code: 'E_TIER',
+                      msg: `${anyTool.get(name)} is not one of the ${surface.mode}-mode tools`,
+                      cause: 'a person cannot do this; the agent can, through the MCP server without --human',
+                      retry: false,
+                    },
+                  }
+                : {
+                    ok: false,
+                    op: name,
+                    ms: 0,
+                    err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
+                  };
+          } catch (e) {
+            env = { ok: false, op: op ?? name, ms: 0, err: toErrorInfo(e) };
+          }
+          // A cancelled request gets no response (the notification already stopped it).
+          if (flight.done || ac.signal.aborted) return;
+          const text = encoding === 'lines' ? asLines(env) : JSON.stringify(env);
           reply({ content: [{ type: 'text', text }], isError: !env.ok });
           // An agent field trial in this project logs every call (Phase 63).
           noteTrialCall(o.cwd ?? process.cwd(), {
@@ -294,13 +419,41 @@ export async function serveMcp(o: McpOptions): Promise<void> {
             ...(env.err ? { err: { code: env.err.code, msg: env.err.msg } } : {}),
             call: `${name} ${JSON.stringify(args)}`,
           });
-        })();
+        })().finally(() => {
+          flight.done = true;
+          inflight.delete(id);
+        });
         pending.push(run);
         break;
       }
+      case 'notifications/cancelled': {
+        const requestId = msg.params?.requestId as number | string | undefined;
+        const flight = requestId === undefined ? undefined : inflight.get(requestId);
+        if (flight) {
+          flight.done = true;
+          flight.ac.abort();
+        }
+        break;
+      }
+      case 'subscriptions/listen': {
+        filter = {
+          topics: stringsOf(msg.params?.topics ?? msg.params?.topic),
+          types: stringsOf(msg.params?.types ?? msg.params?.type),
+          ...(msg.params?.run !== undefined ? { run: String(msg.params.run) } : {}),
+          ...(msg.params?.session !== undefined ? { session: String(msg.params.session) } : {}),
+        };
+        reply({ cursor: attach() });
+        break;
+      }
+      case 'subscriptions/unlisten':
+        filter = null;
+        reply({ listening: false });
+        break;
       default:
         if (msg.id !== undefined) fail(-32601, `method not found: ${msg.method}`);
     }
   }
+  stopHub?.();
+  sse?.destroy();
   await Promise.all(pending);
 }

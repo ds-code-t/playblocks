@@ -24,9 +24,9 @@ export const mcpServe = defineOp({
         human: i.human,
         person: i.person,
         cwd: ctx.cwd,
-        services: { loadRegistry: load },
-        forward: (op, input, opts) =>
-          agent.forward(existing, { op, input, opts: opts as InvokeRequest['opts'] }),
+        services: { loadRegistry: load, hostInfo: existing },
+        forward: (op, input, opts, extra) =>
+          agent.forward(existing, { op, input, opts: opts as InvokeRequest['opts'] }, extra),
       });
       return { stopped: true, joined: existing.port };
     }
