@@ -9,7 +9,7 @@ test('return values, key: and step:', async () => {
   await pb('save "{{key:answer}}" as "a2"');
   expect(resolve('{{a2}}')).toBe(42);
   // step: runs one sentence inline and uses its return value.
-  await pb('save "{{step:return [[inline]]}}" as "a3"');
+  await pb('save "{{step:return \\"inline\\"}}" as "a3"');
   expect(resolve('{{a3}}')).toBe('inline');
 });
 
