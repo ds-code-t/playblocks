@@ -2,7 +2,7 @@
 
 Windows + Chrome only. Firefox, WebKit, Linux and macOS were not tested.
 
-Phase A is in this commit. Phase B has not started.
+Phase A is in progress. The binder fixes are commit `a3e88d49`. Phase B has not started.
 
 ## Open failures
 
@@ -26,7 +26,7 @@ Targeted consumer run, Windows, Chrome (the default channel), workers 8, after t
 | 14 | Context list and `not in` | Fixed. `36-lists-and-conditions` passed. |
 | 15 | `sharedId` | Fixed by item 1. `29-more-phrases` passed. |
 
-`flipbook.e2e.ts` (fails only beside other files) is not fixed yet. The official e2e command uses concurrency 1, so that failure does not show there. It is still open for a side-by-side run.
+`flipbook.e2e.ts` was run on Windows beside other files, which is the case the handover says fails. Beside `evidence.e2e.ts` and `timeline.e2e.ts` (concurrency 3) it passed; `timeline.e2e.ts` failed on its own (a pointer path split across batches). Beside seven other Workbench files at concurrency 8 (11 tests, 2026-12-13 21:18 -08:00) it passed, 11 of 11. The full `src/**/*.e2e.ts` side-by-side run is next. Linux was not tested, which is where the handover saw the failure.
 
 ## Judgment calls
 
