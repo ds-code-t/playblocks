@@ -3,7 +3,7 @@
 status: active
 purpose: composite snapshot standing rule and block info direction
 started: 2026-12-14T22:50:13Z
-last seen: 2026-12-14T22:50:16Z
+last seen: 2026-12-14T22:51:33Z
 inbox mark: 2026-12-14T22:50:13Z
 
 ## Log
@@ -33,3 +33,4 @@ inbox mark: 2026-12-14T22:50:13Z
 - 2026-12-14T22:40:59Z ended: GUI plan updated with magnifier direction
 - 2026-12-14T22:50:13Z started: composite snapshot standing rule and block info direction
 - 2026-12-14T22:50:16Z claimed workbench-gui-plan
+- 2026-12-14T22:51:33Z released workbench-gui-plan: Composite snapshot direction added
