@@ -123,7 +123,18 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
     group: 'records',
     summary:
       'What runs left behind: records, logs, failures and their diagnosis, triage, the project library',
-    ops: ['records', 'runs', 'triage', 'diagnose', 'logs', 'library', 'entities', 'bookmark', 'xref'],
+    ops: [
+      'records',
+      'runs',
+      'triage',
+      'diagnose',
+      'logs',
+      'library',
+      'entities',
+      'bookmark',
+      'xref',
+      'export',
+    ],
   },
   {
     group: 'look',

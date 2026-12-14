@@ -6,6 +6,8 @@ CLI/MCP/GUI operations over run records (workbench side; tests never import it).
 
 `runs.cause <run>` is one small reply for a failed run: the first failing step, the earlier step where it diverged from the last pass (the same comparison as `runs.diff`), and the first signal. Nothing else, plus the next call.
 
+`runs.diff <run> --baseline last-pass|golden|rolling:N` names another definition and the first matched step that differs. `runs.baseline <run> set|clear` writes the golden tag on the record. `runs.trend <test> --last N` is the short table. `export.har` and `export.otel` write files beside the run; a launch's OTLP files are a list. `records.export` is still the zip.
+
 `runs.window <run> --at failure` returns the timeline around that moment (logs, calls, signals, pictures, steps), ordered by time. `--back` moves the anchor to the diverging step. `log.find --category error --sentence "<step>"` keeps one category and one step. The sentence is read by the grammar and matched by the hash in the step key.
 
 Record ids can be shortened to any unique fragment. Records are read through `posixRecord`/`posixLaunch` (see the `records` README), so relative paths come back with `/` on every OS, also for older records written on Windows; the dashboard index is built from the same readers. `export` zips the record files byte for byte (records are immutable); they are normalized whenever they are read.

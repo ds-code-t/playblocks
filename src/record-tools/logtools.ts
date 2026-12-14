@@ -34,6 +34,17 @@ import {
   VISUAL_DEFAULTS,
 } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
+import {
+  baselineKind,
+  definitionLines,
+  exportHar,
+  exportOtel,
+  loggedSteps,
+  pickBaseline,
+  runsBaseline,
+  runsTrend,
+  stepsFrom,
+} from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 import { findRecord, listLaunches, listRecords, resultsDir } from './store.ts';
@@ -636,11 +647,11 @@ export function lastPass(
   cwd: string,
   results: string,
   r: RunRecord,
-): { ptr: string; entries?: Entry[]; hist?: HistoryRun } | undefined {
+): { ptr: string; entries?: Entry[]; hist?: HistoryRun; rec?: RunRecord } | undefined {
   const rec = listRecords(results).find(
     (x) => x.test.id === r.test.id && x.status === 'passed' && x.startedAt < r.startedAt,
   );
-  if (rec) return { ptr: ptrOf(rec), entries: readLog(dirOf(results, rec)) };
+  if (rec) return { ptr: ptrOf(rec), entries: readLog(dirOf(results, rec)), rec };
   try {
     const h = openHistory(cwd);
     const b = h.baseline(r.test.id, r.startedAt, 1)[0];
@@ -654,23 +665,34 @@ export function lastPass(
 export const runsDiff = defineOp({
   name: 'runs.diff',
   summary:
-    'Two runs of a test side by side (default: this one and its last pass): agreeing steps, where it diverges, the changes the three rules found',
+    'Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge',
   tags,
   params: {
     a: { type: 'string', required: true, pos: 0 },
     b: { type: 'string' },
+    baseline: { type: 'string', desc: 'last-pass, golden, or rolling:N' },
     tok: { type: 'number', default: 700 },
   },
-  async run(i: { a: string; b?: string; tok: number }, ctx) {
+  async run(i: { a: string; b?: string; baseline?: string; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
     const ra = runOf(results, i.a);
     const ea = readLog(dirOf(results, ra));
-    const other = i.b
-      ? { ptr: i.b, entries: readLog(dirOf(results, runOf(results, i.b))) }
-      : lastPass(ctx.cwd, results, ra);
+    const picked = i.baseline ? pickBaseline(results, ra, baselineKind(i.baseline)) : undefined;
+    const named = i.b ? runOf(results, i.b) : undefined;
+    const other = named
+      ? { ptr: i.b as string, entries: readLog(dirOf(results, named)), rec: named }
+      : picked
+        ? { ptr: ptrOf(picked), entries: readLog(dirOf(results, picked)), rec: picked }
+        : i.baseline
+          ? undefined
+          : lastPass(ctx.cwd, results, ra);
     if (!other)
       return reply(
-        [`no earlier pass of "${ra.test.title}" to compare with`],
+        [
+          i.baseline
+            ? `no baseline ${i.baseline} for ${ptrOf(ra)}`
+            : `no earlier pass of "${ra.test.title}" to compare with`,
+        ],
         i.tok,
         `runs.summary --run ${ptrOf(ra)}`,
       );
@@ -686,7 +708,18 @@ export const runsDiff = defineOp({
       ? stepsOf(other.entries)
       : (other.hist?.steps ?? []).map((s) => ({ key: s.key, tpls: s.tpls }));
     const sp = spans(sa, sb);
-    const lines = [`${ptrOf(ra)} vs ${other.ptr}`];
+    const left = stepsFrom(ra, ea);
+    const right = other.rec
+      ? stepsFrom(other.rec, other.entries)
+      : other.entries?.some((e) => e.k === 'step')
+        ? loggedSteps(other.entries)
+        : other.hist?.steps?.length
+          ? other.hist.steps.map((s) => ({ key: s.key, title: s.title, ok: true, ms: s.ms }))
+          : undefined;
+    const lines = [
+      `${ra.id} vs ${other.rec?.id ?? other.ptr}`,
+      ...(right ? definitionLines(left, right) : []),
+    ];
     for (const [x, y] of sp.agree) lines.push(`  steps ${x}${y !== x ? ` to ${y}` : ''} agree`);
     for (const d of sp.differ) lines.push(`  step ${d} diverges: ${sa[d - 1]?.key ?? ''}`);
     if (sp.onlyHere.length) lines.push(`  only here: steps ${sp.onlyHere.join(', ')}`);
@@ -1463,6 +1496,10 @@ export const logOps = [
   findAcross,
   findSimilar,
   runsDiff,
+  runsBaseline,
+  runsTrend,
+  exportHar,
+  exportOtel,
   failuresGroups,
   shotsTimeline,
   shotsAt,
