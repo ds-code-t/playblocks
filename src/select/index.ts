@@ -17,6 +17,7 @@ export {
   selectOne,
   setImageThreshold,
 } from './eval.ts';
+export { drawMarks, type MarkBox } from './marks.ts';
 export {
   crop,
   decodePng,

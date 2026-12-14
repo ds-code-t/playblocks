@@ -6,8 +6,8 @@
 //
 // Searching is a scan of the plain files (no full-text index in the first build): quote styles as
 // in steps ("exact case", 'any case', /regex/), plain words in any case.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   DEFAULT_SIGNALS,
@@ -18,6 +18,7 @@ import {
   compareGrids,
   gridOf,
   regionDiff,
+  sha12,
   type Hit,
   type HistoryRun,
   medianMad,
@@ -237,6 +238,26 @@ export const logFind = defineOp({
         if (i.to !== undefined && e.t > i.to) continue;
         if (m && !m(e.msg)) continue;
         lines.push(entryLine(e, ptrOf(r)));
+      }
+      if ((!i.kind || i.kind === 'snap') && !i.src && !i.level && i.step === undefined && !tokens) {
+        const snapFile = join(dirOf(results, r), 'diagnosis', 'snapshot.json');
+        if (existsSync(snapFile)) {
+          try {
+            const { loadSnapshot, outline } = await import('../snapshot/index.ts');
+            const text = outline(loadSnapshot(snapFile), { mode: 'full' });
+            const key = `${ptrOf(r)}.failure`;
+            const head = text.split('\n').find((l) => l && !l.startsWith('#')) ?? 'snapshot';
+            if (!m || m(text) || m(head)) lines.push(`${ptrOf(r)} snap:${key} ${head.slice(0, 160)}`);
+            const png = join(dirOf(results, r), 'diagnosis', 'snapshot.png');
+            if (existsSync(png)) {
+              const hash = sha12(readFileSync(png));
+              if (!m || m(`img:${hash}`) || m(text))
+                lines.push(`${ptrOf(r)} img:${hash} picture of snap:${key}`);
+            }
+          } catch {
+            // A snapshot that does not read is skipped. The log entries still stand.
+          }
+        }
       }
     }
     if (!lines.length)
@@ -887,6 +908,66 @@ export const shotsDiff = defineOp({
   },
 });
 
+export const shotsText = defineOp({
+  name: 'shots.text',
+  summary:
+    'Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given',
+  tags,
+  params: {
+    ref: { type: 'string', pos: 0, desc: 'img:<id> or a png path; omit for the live session picture' },
+    box: { type: 'string', desc: 'x,y,w,h inside the picture' },
+    session: { type: 'string', desc: 'session id when reading the live picture' },
+    tok: { type: 'number', default: 800 },
+  },
+  async run(i: { ref?: string; box?: string; session?: string; tok: number }, ctx) {
+    if (process.platform !== 'win32')
+      throw new PbError('E_UNSUPPORTED', 'shots.text needs the Windows OCR engine', {
+        possibleCause: 'this computer may not be running Windows',
+      });
+    const box = i.box ? (i.box.split(',').map(Number) as [number, number, number, number]) : undefined;
+    if (box && (box.length !== 4 || box.some((n) => Number.isNaN(n))))
+      throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
+        possibleCause: 'the box may be four numbers separated by commas',
+      });
+    let file: string;
+    if (!i.ref) {
+      const sessions = ctx.services.sessions as
+        | {
+            get: (id?: string) => {
+              driver: { screenshot: (o?: { fullPage?: boolean }) => Promise<Uint8Array> };
+            };
+          }
+        | undefined;
+      if (!sessions)
+        throw new PbError('E_STATE', 'shots.text needs a picture or a live session', {
+          possibleCause: 'the call may pass a png path, or run where a session is open',
+        });
+      const buf = await sessions.get(i.session).driver.screenshot();
+      const dir = join(ctx.cwd, '.playblocks', 'screens');
+      mkdirSync(dir, { recursive: true });
+      file = join(dir, `ocr-${Date.now()}.png`);
+      writeFileSync(file, buf);
+    } else if (existsSync(resolve(ctx.cwd, i.ref))) file = resolve(ctx.cwd, i.ref);
+    else file = picOf(resultsDir(ctx.cwd), i.ref, ctx.cwd).file;
+    const { PowerShellUiaBackend } = await import('../driver-windows/index.ts');
+    const backend = new PowerShellUiaBackend();
+    try {
+      const words = await backend.ocrFile(file, box);
+      const lines = words.length ? words.map((w) => `${w.text} @${w.rect.join(',')}`) : ['no words'];
+      return reply(lines, i.tok);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/not available/i.test(msg))
+        throw new PbError('E_UNSUPPORTED', msg, {
+          possibleCause: 'the Windows OCR language may not be installed',
+        });
+      throw e;
+    } finally {
+      backend.end();
+    }
+  },
+});
+
 export const shotsGet = defineOp({
   name: 'shots.get',
   summary: 'A picture: its metadata (default), or the file to open, only when its meaning matters',
@@ -1387,6 +1468,7 @@ export const logOps = [
   shotsAt,
   shotsFind,
   shotsDiff,
+  shotsText,
   shotsGet,
   indexRebuild,
   signalsFirst,

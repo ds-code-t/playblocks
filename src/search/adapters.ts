@@ -26,7 +26,7 @@ import { gunzipSync } from 'node:zlib';
 import { type Entry, readLog, type RunRecord } from '../records/index.ts';
 import { listLaunches, listRecords, resultsDir } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
-import { decodePicture } from '../records/index.ts';
+import { decodePicture, sha12 } from '../records/index.ts';
 import { loadSnapshot, type Snapshot, type SNode } from '../snapshot/index.ts';
 import {
   type Img,
@@ -347,6 +347,13 @@ export function everything(
     for (const f of snapshotFiles(cwd, results, scope.run)) {
       try {
         items.push(...treeItems(snapshotTree(f.key, snapshotOf(f.file)), undefined, 'snapshot'));
+        const png = f.file.replace(/\.json$/i, '.png');
+        if (existsSync(png))
+          items.push({
+            ptr: `img:${sha12(readFileSync(png))}`,
+            text: `picture of snap:${f.key}`,
+            kind: 'picture',
+          });
       } catch {}
     }
   return items;

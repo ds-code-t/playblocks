@@ -192,12 +192,26 @@ function grey(p: Img): Float64Array {
  * Tier 3 over an image: a template found by normalised correlation, only inside the given regions
  * (never a whole screen unless asked: with no regions, the whole image). Box in the image's pixels.
  */
-export function findInImage(
+function overlap(a: Box, b: Box): number {
+  const x = Math.max(a[0], b[0]);
+  const y = Math.max(a[1], b[1]);
+  const r = Math.min(a[0] + a[2], b[0] + b[2]);
+  const bo = Math.min(a[1] + a[3], b[1] + b[3]);
+  const inter = Math.max(0, r - x) * Math.max(0, bo - y);
+  const union = a[2] * a[3] + b[2] * b[3] - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+/**
+ * Every place the template matches, best score first. Overlapping hits keep the stronger one.
+ * Boxes and scores only.
+ */
+export function matchesInImage(
   img: Img,
   template: Img,
   regions?: Box[],
   likeness = 0.8,
-): { box: Box; score: number } | undefined {
+): { box: Box; score: number }[] {
   const t = grey(template);
   let tm = 0;
   for (const v of t) tm += v;
@@ -207,8 +221,8 @@ export function findInImage(
     t[i] -= tm;
     tv += t[i] * t[i];
   }
-  if (!tv) return undefined;
-  let best: { box: Box; score: number } | undefined;
+  if (!tv) return [];
+  const found: { box: Box; score: number }[] = [];
   for (const r of regions ?? [[0, 0, img.width, img.height] as Box]) {
     const part = cropImg(img, r);
     if (part.width < template.width || part.height < template.height) continue;
@@ -229,14 +243,30 @@ export function findInImage(
             pv += d * d;
           }
         const sc = pv ? num / Math.sqrt(pv * tv) : 0;
-        if (!best || sc > best.score)
-          best = {
+        if (sc >= likeness)
+          found.push({
             box: [x + Math.max(0, r[0]), y + Math.max(0, r[1]), template.width, template.height],
             score: sc,
-          };
+          });
       }
   }
-  return best && best.score >= likeness ? best : undefined;
+  found.sort((a, b) => b.score - a.score);
+  const kept: { box: Box; score: number }[] = [];
+  for (const hit of found) if (!kept.some((k) => overlap(k.box, hit.box) > 0.5)) kept.push(hit);
+  return kept;
+}
+
+/**
+ * Tier 3 over an image: a template found by normalised correlation, only inside the given regions
+ * (never a whole screen unless asked: with no regions, the whole image). Box in the image's pixels.
+ */
+export function findInImage(
+  img: Img,
+  template: Img,
+  regions?: Box[],
+  likeness = 0.8,
+): { box: Box; score: number } | undefined {
+  return matchesInImage(img, template, regions, likeness)[0];
 }
 
 /** Hits as reply lines: a count, then one line per hit with its pointer and context. */

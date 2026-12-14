@@ -5,6 +5,7 @@ export {
   context,
   cropImg,
   findInImage,
+  matchesInImage,
   flat,
   type Hit,
   hitLines,

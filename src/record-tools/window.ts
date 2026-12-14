@@ -1,9 +1,9 @@
 // One window on the timeline: logs, calls, signals, pictures and steps, ordered by time.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Entry, readLog, spans } from '../records/index.ts';
+import { type Entry, readLog, sha12, spans } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
-import { lastPass, reply, runOf } from './logtools.ts';
+import { lastPass, ptrOf, reply, runOf } from './logtools.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 import { resultsDir } from './store.ts';
 
@@ -49,7 +49,8 @@ export function mergeWindow(
     const kind = KIND_OF[e.k];
     if (!kind || !want.has(kind)) continue;
     if (e.t < from || e.t > to) continue;
-    rows.push({ t: e.t, kind, ptr: `${opts.run}/e${e.id}`, text: e.msg });
+    const ptr = e.k === 'shot' && e.ref?.[0]?.startsWith('img:') ? e.ref[0] : `${opts.run}/e${e.id}`;
+    rows.push({ t: e.t, kind, ptr, text: e.msg });
   }
   if (want.has('signals')) {
     for (const s of signals) {
@@ -178,6 +179,23 @@ export const runsWindow = defineOp({
       kinds,
       run: r.id,
     });
+    const snapJson = join(dir, 'diagnosis', 'snapshot.json');
+    if (existsSync(snapJson) && kinds.includes('pictures')) {
+      const fail = readLog(dir).find((e) => e.k === 'error' || (e.k === 'step' && e.ok === false));
+      const t = fail?.t ?? at;
+      if (t >= at - i.before && t <= at + i.after) {
+        const png = join(dir, 'diagnosis', 'snapshot.png');
+        const hash = existsSync(png) ? sha12(readFileSync(png)) : undefined;
+        const key = `snap:${ptrOf(r)}.failure`;
+        rows.push({
+          t,
+          kind: 'pictures',
+          ptr: hash ? `img:${hash}` : key,
+          text: hash ? key : 'failure snapshot',
+        });
+        rows.sort((a, b) => a.t - b.t || a.ptr.localeCompare(b.ptr));
+      }
+    }
     const lines = rows.length
       ? rows.map((row) => `t=${row.t} kind=${row.kind} ${row.ptr} ${row.text}`)
       : ['nothing in that window'];

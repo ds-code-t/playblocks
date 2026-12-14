@@ -3,11 +3,12 @@
 // page's style fingerprint, across the history. Agents ask in one call and get plain words back; the
 // hashes themselves are never printed. Coarse on purpose: it finds similar screens and the same app
 // or theme, and never replaces the step-by-step change score.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { reply, resultsDir } from '../record-tools/index.ts';
-import { hamming, paletteCloseness } from '../records/index.ts';
+import { listLaunches, reply, resultsDir } from '../record-tools/index.ts';
+import { cropPic, decodePicture, hamming, paletteCloseness, shotFile } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
+import { matchesInImage } from '../search-core/index.ts';
 import { updateIndex } from './indexer.ts';
 
 /** How far apart two perceptual hashes may be (of 64 bits) and still look alike. */
@@ -46,6 +47,19 @@ function where(p: PicRow): string {
   return `${ptr(p)} step ${p.st ?? '?'} (${p.title}, ${p.started_at.slice(0, 10)}, ${p.status})`;
 }
 
+function pictureFile(cwd: string, ref: string): string {
+  if (existsSync(resolve(cwd, ref))) return resolve(cwd, ref);
+  const id = ref.replace(/^img:/, '').split('@')[0] ?? ref;
+  const results = resultsDir(cwd);
+  for (const l of listLaunches(results)) {
+    const f = shotFile(join(results, l.id), id);
+    if (f) return f;
+  }
+  throw new PbError('E_NOT_FOUND', `no picture ${ref}`, {
+    possibleCause: 'the picture may be an img: id from a kept run, or a png path',
+  });
+}
+
 export const similarOp = defineOp({
   name: 'shots.similar',
   summary:
@@ -59,9 +73,45 @@ export const similarOp = defineOp({
       desc: "another dashboard's index.db (a shared one, downloaded); default the local one",
     },
     max: { type: 'number', default: 8 },
+    against: { type: 'string', desc: 'another picture: boxes and scores only, inside --box' },
+    box: { type: 'string', desc: 'x,y,w,h inside both pictures' },
+    min: { type: 'number', desc: 'lowest score to keep (0 to 1)' },
     tok: { type: 'number', default: 600 },
   },
-  async run(i: { ref: string; step?: number; index?: string; max: number; tok: number }, ctx) {
+  async run(
+    i: {
+      ref: string;
+      step?: number;
+      index?: string;
+      max: number;
+      against?: string;
+      box?: string;
+      min?: number;
+      tok: number;
+    },
+    ctx,
+  ) {
+    if (i.against) {
+      const box = i.box ? (i.box.split(',').map(Number) as [number, number, number, number]) : undefined;
+      if (box && (box.length !== 4 || box.some((n) => Number.isNaN(n))))
+        throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
+          possibleCause: 'the box may be four numbers separated by commas',
+        });
+      const a = decodePicture(readFileSync(pictureFile(ctx.cwd, i.ref)));
+      const b = decodePicture(readFileSync(pictureFile(ctx.cwd, i.against)));
+      const img = box ? cropPic(a, box[0], box[1], box[2], box[3]) : a;
+      const tmpl = box ? cropPic(b, box[0], box[1], box[2], box[3]) : b;
+      const hits = matchesInImage(img, tmpl, undefined, i.min ?? 0.5);
+      const ox = box?.[0] ?? 0;
+      const oy = box?.[1] ?? 0;
+      const lines = hits.length
+        ? hits.map(
+            (h) =>
+              `score ${Math.round(h.score * 1000) / 1000} at ${[h.box[0] + ox, h.box[1] + oy, h.box[2], h.box[3]].join(',')}`,
+          )
+        : [`no match at or above ${i.min ?? 0.5}`];
+      return reply(lines, i.tok);
+    }
     const file = i.index ? resolve(ctx.cwd, i.index) : join(ctx.cwd, '.playblocks', 'dashboard', 'index.db');
     if (!i.index) await updateIndex(resultsDir(ctx.cwd), file);
     if (!existsSync(file)) throw new PbError('E_NOT_FOUND', `no dashboard index at ${file}`);
@@ -87,7 +137,10 @@ export const similarOp = defineOp({
       const runs = new Set(alike.map((p) => p.run)).size;
       const lines = [
         `${where(target)}: a screen like it in ${alike.length} other picture${alike.length === 1 ? '' : 's'} of ${runs} run${runs === 1 ? '' : 's'}`,
-        ...alike.slice(0, i.max).map((p) => `  looks alike: ${where(p)}${p.img ? ` img:${p.img}` : ''}`),
+        ...alike.slice(0, i.max).map((p) => {
+          const close = Math.round((1 - hamming(p.ph, target.ph) / 64) * 1000) / 1000;
+          return `  looks alike: ${where(p)} closeness ${close}${p.img ? ` img:${p.img}` : ''}`;
+        }),
         colours.length
           ? `only the colours match (the same app or theme, another screen) in ${colours.length}: ${colours
               .slice(0, 4)

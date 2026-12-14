@@ -874,6 +874,26 @@ while ($true) {
         $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp)
         $res.result = OcrWords $ms.ToArray() ([int]$a.x) ([int]$a.y)
       }
+      'ocrfile' {
+        # The same engine, over a picture file rather than the screen. A box crops before the read.
+        if (-not (Test-Path -LiteralPath ([string]$a.file))) { throw "no picture file $($a.file)" }
+        $bytes = [System.IO.File]::ReadAllBytes([string]$a.file)
+        $ox = 0; $oy = 0
+        if ($null -ne $a.w) {
+          $src = [System.Drawing.Bitmap]::FromStream((New-Object System.IO.MemoryStream (, $bytes)))
+          $bmp = New-Object System.Drawing.Bitmap ([int]$a.w), ([int]$a.h)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $dest = New-Object System.Drawing.Rectangle 0, 0, ([int]$a.w), ([int]$a.h)
+          $srcRect = New-Object System.Drawing.Rectangle ([int]$a.x), ([int]$a.y), ([int]$a.w), ([int]$a.h)
+          $g.DrawImage($src, $dest, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
+          $ms = New-Object System.IO.MemoryStream
+          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp)
+          $bytes = $ms.ToArray()
+          $ox = [int]$a.x; $oy = [int]$a.y
+          $g.Dispose(); $bmp.Dispose(); $src.Dispose()
+        }
+        $res.result = OcrWords $bytes $ox $oy
+      }
       'screenshot' {
         Front
         $bmp = New-Object System.Drawing.Bitmap ([int]$a.w), ([int]$a.h)
@@ -1062,6 +1082,7 @@ export type HelperSpawn = (
 /** Per-command time limits in ms (C2): long enough for a slow app, short enough not to hang a session. */
 export function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number {
   if (cmd === 'attach' || cmd === 'tree') return 120_000;
+  if (cmd === 'ocr' || cmd === 'ocrfile') return 60_000;
   if (cmd === 'text' || cmd === 'paste') return 30_000 + 200 * String(args.text ?? '').length;
   return 30_000;
 }
@@ -1238,6 +1259,13 @@ export class PowerShellUiaBackend implements UiaBackend {
   async ocr(r: [number, number, number, number]): Promise<OcrWord[]> {
     return this.request<OcrWord[]>('ocr', { x: r[0], y: r[1], w: r[2], h: r[3] });
   }
+  /** Words in a picture file. A box is x,y,w,h inside the picture. No window is attached. */
+  async ocrFile(file: string, box?: [number, number, number, number]): Promise<OcrWord[]> {
+    return this.request<OcrWord[]>('ocrfile', {
+      file,
+      ...(box ? { x: box[0], y: box[1], w: box[2], h: box[3] } : {}),
+    });
+  }
   async screenshot(r: [number, number, number, number]) {
     return Buffer.from(
       await this.request<string>('screenshot', { x: r[0], y: r[1], w: r[2], h: r[3] }),
@@ -1268,6 +1296,13 @@ export class PowerShellUiaBackend implements UiaBackend {
     }
   }
   /** Close the window only when the session launched it (C3); always end the helper, killing a stuck one. */
+  /** Stop a helper that never attached to a window (a one-shot picture read). */
+  end(): void {
+    const proc = this.#proc;
+    this.#proc = undefined;
+    proc?.kill();
+  }
+
   async close(root: string, opts: { launched?: boolean } = {}) {
     const proc = this.#proc;
     if (opts.launched && proc && !this.#dead) {

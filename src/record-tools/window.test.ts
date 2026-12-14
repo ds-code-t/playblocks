@@ -46,6 +46,23 @@ test('a window keeps the span, in time order, and only the kinds asked for', () 
   );
 });
 
+test('a picture row points at img: when the entry recorded one', () => {
+  const rows = mergeWindow(
+    [entry({ id: 4, t: 10, k: 'shot', msg: 'saved', ref: ['img:abcdef123456'] })],
+    [],
+    { at: 10, before: 5, after: 5, kinds: ['pictures'], run: 'r1' },
+  );
+  assert.equal(rows[0]?.ptr, 'img:abcdef123456');
+  const plain = mergeWindow([entry({ id: 4, t: 10, k: 'shot', msg: 'img:abc' })], [], {
+    at: 10,
+    before: 5,
+    after: 5,
+    kinds: ['pictures'],
+    run: 'r1',
+  });
+  assert.equal(plain[0]?.ptr, 'r1/e4');
+});
+
 test('the walk back names the first step whose key differs', () => {
   const n = divergeAt(
     [

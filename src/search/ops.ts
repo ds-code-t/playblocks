@@ -16,7 +16,7 @@ import { listLaunches, listRecords, reply, resultsDir, runOf } from '../record-t
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { learnStructure, query, type Snapshot } from '../snapshot/index.ts';
 import { everything, itemsIn, pictureImage, ptrOf, scopeOf, snapshotFiles, snapshotOf } from './adapters.ts';
-import { type Box, cropImg, findInImage, hitLines, matcherOf, searchText } from '../search-core/index.ts';
+import { type Box, cropImg, hitLines, matcherOf, matchesInImage, searchText } from '../search-core/index.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -145,9 +145,11 @@ export const exactOp = defineOp({
   params: {
     ptr: { type: 'string', required: true, pos: 0 },
     q: { type: 'string', required: true },
+    box: { type: 'string', desc: 'x,y,w,h: only this region of a picture' },
+    min: { type: 'number', desc: 'lowest score to keep (0 to 1)' },
     tok: { type: 'number', default: 800 },
   },
-  async run(i: { ptr: string; q: string; tok: number }, ctx) {
+  async run(i: { ptr: string; q: string; box?: string; min?: number; tok: number }, ctx) {
     const s = scopeOf(ctx.cwd, i.ptr, runOf);
     const results = resultsDir(ctx.cwd);
     if (s.kind === 'snapshot' || s.kind === 'node') {
@@ -178,13 +180,20 @@ export const exactOp = defineOp({
             possibleCause:
               'the template name may be misspelt (template:red-cross, template:warning-triangle, template:broken-image, or a PNG file)',
           });
-        const hit = findInImage(p, t, [box]);
+        let region = box;
+        if (i.box) {
+          const parts = i.box.split(',').map(Number);
+          if (parts.length !== 4 || parts.some((n) => Number.isNaN(n)))
+            throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
+              possibleCause: 'the box may be four numbers separated by commas',
+            });
+          region = parts as Box;
+        }
+        const hits = matchesInImage(p, t, [region], i.min ?? 0.8);
         return reply(
-          [
-            hit
-              ? `found at img:${s.img}@${hit.box.join(',')} (${Math.round(hit.score * 100)}%)`
-              : `not found in img:${s.img}@${box.join(',')}`,
-          ],
+          hits.length
+            ? hits.map((h) => `found at img:${s.img}@${h.box.join(',')} (${Math.round(h.score * 100)}%)`)
+            : [`not found in img:${s.img}@${region.join(',')}`],
           i.tok,
         );
       }

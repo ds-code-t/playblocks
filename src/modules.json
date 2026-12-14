@@ -59,7 +59,7 @@
   },
   "record-tools": {
     "side": "workbench",
-    "deps": ["registry", "records", "config", "search-core", "backbone"]
+    "deps": ["registry", "records", "config", "search-core", "backbone", "driver-windows", "snapshot"]
   },
   "calls": {
     "side": "library",
@@ -94,7 +94,9 @@
       "record-tools",
       "steps",
       "select",
-      "watch"
+      "watch",
+      "records",
+      "search-core"
     ]
   },
   "mcp": {
@@ -115,7 +117,7 @@
   },
   "dashboard": {
     "side": "workbench",
-    "deps": ["registry", "records", "record-tools", "describe", "calls"]
+    "deps": ["registry", "records", "record-tools", "describe", "calls", "search-core"]
   },
   "workbench": {
     "side": "workbench",
