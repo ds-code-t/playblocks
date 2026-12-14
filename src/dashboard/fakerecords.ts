@@ -24,6 +24,8 @@ export function writeLaunch(
     /** The app's own version, as read when the test opened it. */
     appVersion?: [string, string];
     log?: string;
+    /** More record events, as the runner writes them. */
+    events?: Record<string, unknown>[];
   }[],
   commit = 'abc1234def',
   versions: Record<string, string> = { node: '22' },
@@ -100,6 +102,7 @@ export function writeLaunch(
         ],
         logs: [{ at: t + 20, msg: r.log ?? 'hello', step: 'open' }],
         events: [
+          ...(r.events ?? []),
           {
             type: 'call',
             name: 'getUser',

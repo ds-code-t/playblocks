@@ -24,6 +24,7 @@ import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, diagnosisMay } from './settings.ts';
+import { fullAxTree } from './axtree.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -78,6 +79,18 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   } catch (e) {
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
   }
+  // The full accessibility tree (A28), read by DevTools from outside, so quiet diagnosis keeps it too.
+  try {
+    const ax = await fullAxTree(page);
+    if (ax) {
+      const f = join(dir, 'ax.json');
+      writeFileSync(f, maskText(JSON.stringify(ax)));
+      kept.files.push('diagnosis/ax.json');
+      out.push(
+        `- The full accessibility tree (${ax.nodes.length} nodes, roles and names, from DevTools${ax.cut ? `; ${ax.cut} more cut` : ''}): \`diagnosis/ax.json\``,
+      );
+    }
+  } catch {}
   // Quiet diagnosis (intrusiveness): only what DevTools reads from outside; the composite's capture
   // runs in the page, so it is left out.
   // The settings of the test that failed (this runs after its body, outside its scope).

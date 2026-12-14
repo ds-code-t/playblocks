@@ -212,3 +212,54 @@ test('an index of an older schema is rebuilt whole, with the new tables (SCHEMA_
   assert.match(script, /^[0-9a-f]{12}$/);
   assert.equal(script, (db2.prepare('SELECT script FROM runs LIMIT 1').get() as { script: string }).script);
 });
+
+test('counter, score and state columns are derived from the record and survive a rebuild (schema 7)', async (t) => {
+  const dir = tempDir(t, 'pb-cols-');
+  const results = join(dir, 'results');
+  writeLaunch(results, 'L1', Date.now(), [
+    {
+      title: 'a',
+      status: 'passed',
+      events: [
+        { type: 'state', at: 'start', clean: true },
+        {
+          type: 'phrase',
+          phrase: 'click the "Add" Button',
+          status: 'passed',
+          ms: 5,
+          counters: { nodes: 4, listeners: 1, heapBytes: 2048, flag: 'nodes+listeners' },
+        },
+        { type: 'phrase', phrase: 'ensure the "Cart" Text is visible', status: 'passed', ms: 3 },
+        { type: 'audit', status: 'done', part: 'checkout', scores: { performance: 91, accessibility: 100 } },
+        { type: 'state', at: 'end', added: ['local:http://127.0.0.1 cart'], removed: [], changed: [] },
+      ],
+    },
+  ]);
+  const file = join(dir, 'index.db');
+  await buildIndex(results, file);
+  const { DatabaseSync } = await import('node:sqlite');
+  const read = (f: string) => {
+    const db = new DatabaseSync(f, { readOnly: true });
+    t.after(() => db.close());
+    const rows = (sql: string) =>
+      db
+        .prepare(sql)
+        .all()
+        .map((r) => ({ ...r }));
+    return {
+      counters: rows('SELECT idx, nodes, listeners, heap, flag FROM counters'),
+      scores: rows('SELECT part, category, score FROM scores ORDER BY category'),
+      states: rows('SELECT at, item FROM states'),
+    };
+  };
+  const first = read(file);
+  assert.deepEqual(first.counters, [{ idx: 0, nodes: 4, listeners: 1, heap: 2048, flag: 'nodes+listeners' }]);
+  assert.deepEqual(first.scores, [
+    { part: 'checkout', category: 'accessibility', score: 100 },
+    { part: 'checkout', category: 'performance', score: 91 },
+  ]);
+  assert.deepEqual(first.states, [{ at: 'end', item: '+local:http://127.0.0.1 cart' }]);
+  const again = join(dir, 'again.db');
+  await buildIndex(results, again);
+  assert.deepEqual(read(again), first);
+});

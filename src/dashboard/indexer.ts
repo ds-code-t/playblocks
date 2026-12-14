@@ -15,7 +15,7 @@ import { type Description, formatDescription } from '../describe/index.ts';
 import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '6';
+export const SCHEMA_VERSION = '7';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -40,6 +40,9 @@ CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
 CREATE TABLE pictures (run TEXT, st INTEGER, at INTEGER, img TEXT, ph TEXT, pal TEXT);
 CREATE INDEX pictures_ph ON pictures (ph);
 CREATE TABLE styles (run TEXT, fp TEXT, parts TEXT);
+CREATE TABLE counters (run TEXT, idx INTEGER, phrase TEXT, nodes INTEGER, listeners INTEGER, heap INTEGER, flag TEXT);
+CREATE TABLE scores (run TEXT, part TEXT, category TEXT, score INTEGER);
+CREATE TABLE states (run TEXT, at TEXT, item TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
@@ -53,6 +56,9 @@ CREATE INDEX targets_name ON targets(name);
 `;
 
 const CHILD_TABLES = [
+  'counters',
+  'scores',
+  'states',
   'pictures',
   'styles',
   'steps',
@@ -161,6 +167,9 @@ function insertLaunch(
   const SI = db.prepare('INSERT INTO sigs VALUES (?,?,?)');
   const PI = db.prepare('INSERT INTO pictures VALUES (?,?,?,?,?,?)');
   const ST = db.prepare('INSERT INTO styles VALUES (?,?,?)');
+  const CO = db.prepare('INSERT INTO counters VALUES (?,?,?,?,?,?,?)');
+  const SC = db.prepare('INSERT INTO scores VALUES (?,?,?,?)');
+  const SS = db.prepare('INSERT INTO states VALUES (?,?,?)');
   for (const r of runs) {
     // Signal hits and the failure signature (2026-12-06), from the files beside the record.
     const rd = join(resultsDir, r.id);
@@ -300,6 +309,41 @@ function insertLaunch(
       A.run(r.id, i, a.name, nul(a.file), a.type);
     });
     for (const t of r.tags ?? []) T.run(r.id, t);
+    // Columns derived from the record's own events (A6): each phrase's counter change (A23), each
+    // audit's category scores (A31), and the state digest at the test's start and end (principle 15).
+    let phraseIdx = 0;
+    for (const ev of r.events) {
+      if (ev.type === 'phrase') {
+        const c = ev.counters as
+          | { nodes?: number; listeners?: number; heapBytes?: number; flag?: string }
+          | undefined;
+        if (c)
+          CO.run(
+            r.id,
+            phraseIdx,
+            String(ev.phrase ?? ''),
+            nul(c.nodes),
+            nul(c.listeners),
+            nul(c.heapBytes),
+            nul(c.flag),
+          );
+        phraseIdx++;
+      } else if (ev.type === 'audit' && ev.status === 'done') {
+        for (const [cat, score] of Object.entries((ev.scores as Record<string, number | null>) ?? {}))
+          SC.run(r.id, String(ev.part ?? ''), cat, score);
+      } else if (ev.type === 'state') {
+        const at = String(ev.at);
+        const items =
+          at === 'start'
+            ? ((ev.items as string[]) ?? [])
+            : [
+                ...((ev.added as string[]) ?? []).map((x) => `+${x}`),
+                ...((ev.removed as string[]) ?? []).map((x) => `-${x}`),
+                ...((ev.changed as string[]) ?? []).map((x) => `~${x}`),
+              ];
+        for (const item of items) SS.run(r.id, at, item);
+      }
+    }
     // The elements pb() steps acted on, so xref can find every step that touched one.
     for (const ev of r.events) {
       if (ev.type !== 'plan') continue;

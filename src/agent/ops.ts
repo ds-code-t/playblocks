@@ -10,7 +10,7 @@ import { regionDiff } from '../records/index.ts';
 import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { describeProtocol, listProtocol } from './protocol.ts';
-import { stateDiff, stateDigest } from './state.ts';
+import { stateClear, stateDiff, stateDigest } from './state.ts';
 import { matchesView, viewDrop, viewList, viewSentence, viewSet } from './views.ts';
 import { attentionRules } from './attention.ts';
 import { descriptionOf } from '../record-tools/index.ts';
@@ -1232,4 +1232,5 @@ export const ops: OpDef[] = [
   viewDrop,
   stateDigest,
   stateDiff,
+  stateClear,
 ];

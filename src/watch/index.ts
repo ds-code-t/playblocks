@@ -16,3 +16,14 @@ export {
   type WatchQuery,
   type WatchRow,
 } from './watch.ts';
+export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
+export {
+  diffDigest,
+  digestNames,
+  digestStorageState,
+  EMPTY_DIGEST,
+  hashText,
+  type NamedHash,
+  type StateDigest,
+  type StorageStateLike,
+} from './state.ts';

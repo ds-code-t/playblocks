@@ -273,6 +273,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           msg: clip(String(ev.phrase ?? '')),
           ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
           ...(ev.status === 'failed' ? { ok: false as const } : {}),
+          ...(ev.counters ? { d: { counters: ev.counters } } : {}),
         };
         break;
       case 'save':
@@ -375,6 +376,33 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             changes: ch.slice(0, 60).map((c) => ({ ...c, t: Math.max(0, c.t - t0) })),
             ...(ch.length > 60 ? { more: ch.length - 60 } : {}),
           },
+        };
+        break;
+      }
+      case 'state': {
+        // The state digest at the test's start and end (principle 15): names only, no values.
+        const items =
+          (ev.at === 'start'
+            ? (ev.items as string[])
+            : [
+                ...((ev.added as string[]) ?? []).map((x) => `+${x}`),
+                ...((ev.removed as string[]) ?? []).map((x) => `-${x}`),
+                ...((ev.changed as string[]) ?? []).map((x) => `~${x}`),
+              ]) ?? [];
+        e = {
+          ...base,
+          k: 'state',
+          msg: clip(
+            ev.at === 'start'
+              ? ev.clean
+                ? 'state at start: clean'
+                : `state at start: not clean (${items.length}): ${items.slice(0, 5).join(', ')}`
+              : items.length
+                ? `state at end (${items.length}): ${items.slice(0, 5).join(', ')}`
+                : 'state at end: unchanged',
+          ),
+          ...(ev.at === 'start' && !ev.clean ? { lvl: 'warn' } : {}),
+          d: { at: ev.at, items },
         };
         break;
       }

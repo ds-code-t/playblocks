@@ -230,7 +230,11 @@ export const test = dataTest.extend<StepFixtures>({
     await recordChanges(page);
     await watchPage(info, page);
     registerTestSession(info, page, browser);
+    // What the context already holds before the test (principle 15), by name and hash.
+    await stateAtStart(page.context()).catch(() => undefined);
     await use(page);
+    // What the test added, removed or changed in cookies and storage.
+    await stateAtEnd(page.context()).catch(() => undefined);
     // The last changes on the page since its last picture (batch 3, G90).
     await recordDeltas(page).catch(() => undefined);
     // What the reporter needs to scan this test (signals, the visual settings, how deep the log is).
@@ -266,6 +270,7 @@ import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/ind
 import { recordCanvasText } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
+import { stateAtEnd, stateAtStart } from './teststate.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';
 

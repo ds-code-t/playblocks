@@ -176,6 +176,7 @@ import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
+import { startPhraseCounters } from './phrasecounters.ts';
 import { healthBefore, healthLine } from './health.ts';
 import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
@@ -3807,6 +3808,12 @@ function treePlaceOf(ctx: RunCtx): void {
 
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
+  // The change in Chrome's counters across the phrase, at the deep and trace log depths (A23).
+  const counting = await startPhraseCounters(ctx.page ?? currentPage()).catch(() => undefined);
+  const countersNow = async () => {
+    const c = await counting?.finish().catch(() => undefined);
+    return c ? { counters: c } : {};
+  };
   treePlaceOf(ctx);
   noteCoreOverrides();
   openedNow = [];
@@ -3889,7 +3896,13 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       r = false;
       status = 'soft-failed';
     } else {
-      recordEvent({ type: 'phrase', phrase: phraseText(a), status: 'failed', ms: Date.now() - t0 });
+      recordEvent({
+        type: 'phrase',
+        phrase: phraseText(a),
+        status: 'failed',
+        ms: Date.now() - t0,
+        ...(await countersNow()),
+      });
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
       flagNetworkCause(e as Error, ctx);
@@ -3983,6 +3996,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     status,
     ms: Date.now() - t0,
     ...(value === undefined ? {} : { value }),
+    ...(await countersNow()),
   });
   return r;
 }

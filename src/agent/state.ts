@@ -1,8 +1,16 @@
 // Names and hashes of what a page stored. Values stay in the page; the reply has neither.
-import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
+import {
+  diffDigest,
+  EMPTY_DIGEST as EMPTY,
+  hashText,
+  type NamedHash,
+  type StateDigest,
+} from '../watch/index.ts';
 import type { SessionManager } from './sessions.ts';
+
+export { diffDigest, hashText, type NamedHash, type StateDigest };
 
 function sessionsOf(ctx: OpContext): SessionManager {
   const m = ctx.services.sessions as SessionManager | undefined;
@@ -11,58 +19,6 @@ function sessionsOf(ctx: OpContext): SessionManager {
 }
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
-
-export interface NamedHash {
-  name: string;
-  hash: string;
-  bytes: number;
-}
-
-export interface StateDigest {
-  cookies: NamedHash[];
-  local: NamedHash[];
-  session: NamedHash[];
-  idb: NamedHash[];
-  caches: NamedHash[];
-  workers: NamedHash[];
-  quota?: { usage?: number; quota?: number };
-}
-
-const EMPTY: StateDigest = {
-  cookies: [],
-  local: [],
-  session: [],
-  idb: [],
-  caches: [],
-  workers: [],
-};
-
-export function hashText(text: string): string {
-  return createHash('sha256').update(text).digest('hex').slice(0, 12);
-}
-
-/** What was added, removed or changed, by `kind:name`. No values. */
-export function diffDigest(
-  before: StateDigest,
-  after: StateDigest,
-): { added: string[]; removed: string[]; changed: string[] } {
-  const id = (kind: string, row: NamedHash) => `${kind}:${row.name}`;
-  const added: string[] = [];
-  const removed: string[] = [];
-  const changed: string[] = [];
-  const kinds = ['cookies', 'local', 'session', 'idb', 'caches', 'workers'] as const;
-  for (const kind of kinds) {
-    const was = new Map(before[kind].map((row) => [row.name, row.hash]));
-    const now = new Map(after[kind].map((row) => [row.name, row.hash]));
-    for (const row of after[kind]) {
-      const prev = was.get(row.name);
-      if (prev === undefined) added.push(id(kind, row));
-      else if (prev !== row.hash) changed.push(id(kind, row));
-    }
-    for (const row of before[kind]) if (!now.has(row.name)) removed.push(id(kind, row));
-  }
-  return { added, removed, changed };
-}
 
 interface PageDigest {
   local: NamedHash[];
@@ -186,5 +142,38 @@ export const stateDiff = defineOp({
   async run(i: { session?: string; baseline?: StateDigest }, ctx) {
     const now = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
     return diffDigest(i.baseline ?? EMPTY, now);
+  },
+});
+
+/**
+ * Clear what the session's page stored (principle 15, on a live session): cookies, then every
+ * storage type of the page's origin through DevTools (local and session storage, IndexedDB, caches,
+ * service workers). The reply names what was there before, by name only.
+ */
+export const stateClear = defineOp({
+  name: 'state.clear',
+  summary:
+    "Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed",
+  tags: { ...tags, effect: 'write' },
+  host: 'session',
+  params: { session: { type: 'string', desc: 'which session (default: current)' } },
+  async run(i: { session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'state.clear works on browser sessions');
+    const before = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
+    const origin = new URL(s.page.url()).origin;
+    await s.context.clearCookies();
+    if (origin && origin !== 'null') {
+      const client = await s.context.newCDPSession(s.page);
+      try {
+        await client.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+      } finally {
+        await client.detach().catch(() => undefined);
+      }
+    }
+    const after = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
+    const d = diffDigest(before, after);
+    return { origin, removed: d.removed, left: [...d.added, ...d.changed] };
   },
 });

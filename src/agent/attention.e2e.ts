@@ -41,7 +41,7 @@ test('cert, bfcache and crash flags, a project reason from attention.json, and a
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   const rules = await cli('attention.rules');
   assert.ok(rules.ok, JSON.stringify(rules.err));
-  assert.deepEqual((rules.items?.[0] as { problems: string[] }).problems, []);
+  assert.deepEqual((rules.items?.[0] as { problems?: string[] } | undefined)?.problems, []);
 
   const started = await cli('session', 'start', `http://127.0.0.1:${port}/a`);
   assert.ok(started.ok, JSON.stringify(started.err));
@@ -84,7 +84,7 @@ test('cert, bfcache and crash flags, a project reason from attention.json, and a
   assert.ok(asked.ok, JSON.stringify(asked.err));
   assert.match(JSON.stringify(asked.items), /dialog confirm \\"Sure\?\\" \[blocking\]/);
   const blockedSnap = await cli('snap');
-  assert.equal((blockedSnap.items?.[0] as { blocked?: string }).blocked, 'dialog');
+  assert.equal((blockedSnap.items?.[0] as { blocked?: string } | undefined)?.blocked, 'dialog');
   const refused = await cli('step', 'click the "Ask" Button');
   assert.equal(refused.err?.code, 'E_STATE');
   assert.ok((await cli('dialog', 'accept')).ok);

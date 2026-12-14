@@ -81,6 +81,13 @@ test('a page error becomes a breadcrumb, a view keeps one control, and storage h
   const diff = await cli('state', 'diff');
   assert.ok(diff.ok, JSON.stringify(diff.err));
   assert.match(JSON.stringify(diff.items), /local:token/);
+  // state.clear removes it, names what it removed, and returns no value.
+  const cleared = await cli('state', 'clear');
+  assert.ok(cleared.ok, JSON.stringify(cleared.err));
+  assert.match(JSON.stringify(cleared.items), /local:token/);
+  assert.equal(JSON.stringify(cleared.items).includes(secret), false);
+  const after = await cli('state', 'digest');
+  assert.equal(JSON.stringify(after.items).includes('token'), false);
 
   const seen = await cli('watch', '--kinds', 'error', '--wait', '2000');
   const rows = (seen.items?.[0] as { rows?: { stack?: string[] }[] } | undefined)?.rows ?? [];
