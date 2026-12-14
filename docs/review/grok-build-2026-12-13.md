@@ -18,7 +18,7 @@ Phase A targeted tests are green. LockApp no longer blocks the desktop. The desk
 
 ## Phase B partial, this continuation (2026-12-14 07:59Z)
 
-Windows, on the working tree that holds C64, C66 and C67, before those commits were pushed. Wall-clock minutes are for this machine with a warm tree.
+Windows, on the tree that holds C64, C66 and C67. Wall-clock minutes are for this machine with a warm tree. The close check is `d0368716`. The Notepad test and the Chrome runner are `5d96894e`. The agent instructions are `c24d414d`.
 
 | Suite | Command | Wall clock | Result |
 | --- | --- | --- | --- |
