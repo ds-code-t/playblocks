@@ -128,11 +128,11 @@ test('uses a secret', async () => {
   const crec = JSON.parse(readFileSync(join(results, checkout.id, 'record.json'), 'utf8'));
   assert.equal(crec.entities[0].use, 'write');
   // The state digest at the start and end of a test that used the page (principle 15): names only.
-  const states = (crec.events as { type: string; at?: string; clean?: boolean }[]).filter(
+  const states = (crec.events as { type: string; phase?: string; clean?: boolean }[]).filter(
     (e) => e.type === 'state',
   );
   assert.deepEqual(
-    states.map((e) => e.at),
+    states.map((e) => e.phase),
     ['start', 'end'],
   );
   assert.equal(states[0].clean, true);

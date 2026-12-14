@@ -21,7 +21,7 @@ export async function stateAtStart(context: BrowserContext): Promise<void> {
   const names = digestNames(d);
   recordEvent({
     type: 'state',
-    at: 'start',
+    phase: 'start',
     clean: names.length === 0,
     ...(names.length ? { items: names } : {}),
   });
@@ -33,5 +33,5 @@ export async function stateAtEnd(context: BrowserContext): Promise<void> {
   const end = await digestOf(context);
   if (!start || !end) return;
   const d = diffDigest(start, end);
-  recordEvent({ type: 'state', at: 'end', ...d });
+  recordEvent({ type: 'state', phase: 'end', ...d });
 }

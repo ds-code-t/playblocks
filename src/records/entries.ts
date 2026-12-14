@@ -382,7 +382,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       case 'state': {
         // The state digest at the test's start and end (principle 15): names only, no values.
         const items =
-          (ev.at === 'start'
+          (ev.phase === 'start'
             ? (ev.items as string[])
             : [
                 ...((ev.added as string[]) ?? []).map((x) => `+${x}`),
@@ -393,7 +393,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           ...base,
           k: 'state',
           msg: clip(
-            ev.at === 'start'
+            ev.phase === 'start'
               ? ev.clean
                 ? 'state at start: clean'
                 : `state at start: not clean (${items.length}): ${items.slice(0, 5).join(', ')}`
@@ -401,8 +401,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
                 ? `state at end (${items.length}): ${items.slice(0, 5).join(', ')}`
                 : 'state at end: unchanged',
           ),
-          ...(ev.at === 'start' && !ev.clean ? { lvl: 'warn' } : {}),
-          d: { at: ev.at, items },
+          ...(ev.phase === 'start' && !ev.clean ? { lvl: 'warn' } : {}),
+          d: { phase: ev.phase, items },
         };
         break;
       }

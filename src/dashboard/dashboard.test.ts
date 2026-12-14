@@ -221,7 +221,7 @@ test('counter, score and state columns are derived from the record and survive a
       title: 'a',
       status: 'passed',
       events: [
-        { type: 'state', at: 'start', clean: true },
+        { type: 'state', phase: 'start', clean: true },
         {
           type: 'phrase',
           phrase: 'click the "Add" Button',
@@ -231,7 +231,7 @@ test('counter, score and state columns are derived from the record and survive a
         },
         { type: 'phrase', phrase: 'ensure the "Cart" Text is visible', status: 'passed', ms: 3 },
         { type: 'audit', status: 'done', part: 'checkout', scores: { performance: 91, accessibility: 100 } },
-        { type: 'state', at: 'end', added: ['local:http://127.0.0.1 cart'], removed: [], changed: [] },
+        { type: 'state', phase: 'end', added: ['local:http://127.0.0.1 cart'], removed: [], changed: [] },
       ],
     },
   ]);
@@ -249,7 +249,7 @@ test('counter, score and state columns are derived from the record and survive a
     return {
       counters: rows('SELECT idx, nodes, listeners, heap, flag FROM counters'),
       scores: rows('SELECT part, category, score FROM scores ORDER BY category'),
-      states: rows('SELECT at, item FROM states'),
+      states: rows('SELECT phase, item FROM states'),
     };
   };
   const first = read(file);
@@ -258,7 +258,7 @@ test('counter, score and state columns are derived from the record and survive a
     { part: 'checkout', category: 'accessibility', score: 100 },
     { part: 'checkout', category: 'performance', score: 91 },
   ]);
-  assert.deepEqual(first.states, [{ at: 'end', item: '+local:http://127.0.0.1 cart' }]);
+  assert.deepEqual(first.states, [{ phase: 'end', item: '+local:http://127.0.0.1 cart' }]);
   const again = join(dir, 'again.db');
   await buildIndex(results, again);
   assert.deepEqual(read(again), first);

@@ -925,7 +925,25 @@ export const cdp = defineOp({
       throw new PbError('E_INPUT', 'params must be a JSON object', {
         possibleCause: `the shell may have dropped the inner quotes (PowerShell 5.1 needs them escaped: --params '{"text":"hi"}')`,
       });
-    return sendCdp(s, i.method, i.params);
+    // A command that ends the page (Page.crash, Page.close) gets no answer from Chrome: the call
+    // returns when the page crashes or closes instead of waiting forever (B-2).
+    const page = s.page;
+    let off = () => {};
+    const ended = new Promise<{ method: string; page: 'crashed' | 'closed' }>((res) => {
+      const crashed = () => res({ method: i.method, page: 'crashed' });
+      const closed = () => res({ method: i.method, page: 'closed' });
+      page.once('crash', crashed);
+      page.once('close', closed);
+      off = () => {
+        page.off('crash', crashed);
+        page.off('close', closed);
+      };
+    });
+    try {
+      return await Promise.race([sendCdp(s, i.method, i.params), ended]);
+    } finally {
+      off();
+    }
   },
 });
 

@@ -15,7 +15,7 @@ import { type Description, formatDescription } from '../describe/index.ts';
 import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '7';
+export const SCHEMA_VERSION = '8';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -42,7 +42,7 @@ CREATE INDEX pictures_ph ON pictures (ph);
 CREATE TABLE styles (run TEXT, fp TEXT, parts TEXT);
 CREATE TABLE counters (run TEXT, idx INTEGER, phrase TEXT, nodes INTEGER, listeners INTEGER, heap INTEGER, flag TEXT);
 CREATE TABLE scores (run TEXT, part TEXT, category TEXT, score INTEGER);
-CREATE TABLE states (run TEXT, at TEXT, item TEXT);
+CREATE TABLE states (run TEXT, phase TEXT, item TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
@@ -332,7 +332,7 @@ function insertLaunch(
         for (const [cat, score] of Object.entries((ev.scores as Record<string, number | null>) ?? {}))
           SC.run(r.id, String(ev.part ?? ''), cat, score);
       } else if (ev.type === 'state') {
-        const at = String(ev.at);
+        const at = String(ev.phase);
         const items =
           at === 'start'
             ? ((ev.items as string[]) ?? [])

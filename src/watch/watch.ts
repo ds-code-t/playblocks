@@ -347,6 +347,24 @@ export class Watch {
   readonly rows: WatchRow[] = [];
   /** The page's open dialog, while it waits for an answer. */
   openDialog?: OpenDialog;
+  /** Agent input running now, and when the last one ended: its rows are not the person's (I-1). */
+  #agentInputs = 0;
+  #agentInputEnded = 0;
+
+  /** The agent starts an input (a click, typing): input rows from now on are its own. */
+  agentInputStart(): void {
+    this.#agentInputs++;
+  }
+
+  /** The agent's input ended. Rows that arrive within 300 ms after it are still its own. */
+  agentInputEnd(): void {
+    this.#agentInputs = Math.max(0, this.#agentInputs - 1);
+    this.#agentInputEnded = Date.now();
+  }
+
+  #byAgent(now: number): boolean {
+    return this.#agentInputs > 0 || now - this.#agentInputEnded < 300;
+  }
   #seq = 0;
   #ring: number;
   #file?: string;
@@ -663,6 +681,12 @@ export class Watch {
       ws.on('framereceived', frame('received'));
       ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
     });
+    // A crash (B-2): Playwright's own event, since Inspector events need a domain the watch does not enable.
+    page.on('crash', () =>
+      this.#once('crash', () =>
+        this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
+      ),
+    );
     page.on('dialog', (d) => {
       // With a listener, Playwright leaves the dialog open: the page waits for an answer, and the
       // session reports it as a blocking state until `dialog accept|dismiss` answers it.
@@ -691,11 +715,15 @@ export class Watch {
             // the time is taken here, and a pointer path's points come as "ms before it was sent".
             const now = Date.now();
             if (Array.isArray(r.pts)) r.pts = r.pts.map(([ago, x, y]) => [now - ago, x, y]);
+            // The agent's own input is marked as the agent's, and its pointer path is not kept (I-1):
+            // only the person's input is `person: true`, with its path.
+            const agent = r.kind === 'input' && this.#byAgent(now);
+            if (agent && r.sub === 'path') return;
             if (r.kind === 'input' || r.kind === 'dom')
               this.push({
                 ...r,
                 ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
-                ...(r.kind === 'input' ? { person: true } : {}),
+                ...(r.kind === 'input' ? (agent ? { by: 'agent' } : { person: true }) : {}),
               });
           } catch {}
         })
@@ -799,9 +827,11 @@ export class Watch {
           ...(ev.response.renderBlocking ? { renderBlocking: ev.response.renderBlocking } : {}),
         });
       });
-      cdp.on('Inspector.targetCrashed', () => {
-        this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' });
-      });
+      cdp.on('Inspector.targetCrashed', () =>
+        this.#once('crash', () =>
+          this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
+        ),
+      );
       cdp.on('Page.backForwardCacheNotUsed', (e) => {
         const ev = e as { notRestoredExplanations?: { reason?: string }[] };
         const reason = ev.notRestoredExplanations?.[0]?.reason ?? 'not restored';

@@ -142,9 +142,15 @@ export class SessionManager {
    * (snap, find) and waits are not queued.
    */
   input<T>(s: Session, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const run = (): Promise<T> => {
+    const run = async (): Promise<T> => {
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
-      return this.wrapInput ? this.wrapInput(s, fn) : fn();
+      // Input rows the page reports while this runs are the agent's, not the person's (I-1).
+      s.watch?.agentInputStart();
+      try {
+        return await (this.wrapInput ? this.wrapInput(s, fn) : fn());
+      } finally {
+        s.watch?.agentInputEnd();
+      }
     };
     const prev = this.#chains.get(s.id) ?? Promise.resolve();
     const p = prev.then(run, run);
