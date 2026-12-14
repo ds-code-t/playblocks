@@ -128,6 +128,27 @@ public static class PbInput {
     INPUT i = new INPUT(); i.type = 0; i.u.mi.dwFlags = flags; i.u.mi.mouseData = (uint)data;
     var list = new System.Collections.Generic.List<INPUT>(); list.Add(i); Send(list, 1, 0);
   }
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
+  // One injection of the whole gesture. A single button-down waits until a WinForms DoDragDrop
+  // returns, which is never, because the release has not been sent yet. Inserting the press, the
+  // moves and the release together lets the drag see the release.
+  public static void DragGesture(int x1, int y1, int x2, int y2, bool down, bool up) {
+    int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
+    if (vw <= 0 || vh <= 0) { vx = 0; vy = 0; vw = GetSystemMetrics(0); vh = GetSystemMetrics(1); }
+    var list = new System.Collections.Generic.List<INPUT>();
+    for (int s = 0; s <= 13; s++) {
+      INPUT i = new INPUT(); i.type = 0;
+      int x = s == 0 ? x1 : x1 + (x2 - x1) * s / 13;
+      int y = s == 0 ? y1 : y1 + (y2 - y1) * s / 13;
+      i.u.mi.dx = (x - vx) * 65535 / vw;
+      i.u.mi.dy = (y - vy) * 65535 / vh;
+      uint f = 0x8001;
+      if (s == 0 && down) f |= 2; else if (s == 13 && up) f |= 4;
+      i.u.mi.dwFlags = f;
+      list.Add(i);
+    }
+    Send(list, list.Count, 0);
+  }
   [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
   [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
   [DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
@@ -793,20 +814,16 @@ while ($true) {
       }
       'move' { Front; Hit $a.x $a.y; [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null }
       'drag' {
-        # Press, move in small steps (apps start a drag only after the mouse moves a little), let go.
+        # Press, move and release as one injection. A lone button-down waits inside a WinForms
+        # DoDragDrop, which does not return until the release, so the release was never sent.
+        # A corner (G151) keeps the button down across both straight legs.
         Front; Hit $a.x1 $a.y1
-        [PbInput]::SetCursorPos([int]$a.x1, [int]$a.y1) | Out-Null
-        Mouse 2 0; Start-Sleep -Milliseconds 60
-        # A path with a corner (G151): to the corner first, then on to the end.
-        $legs = @(@($a.x1, $a.y1, $a.x2, $a.y2))
-        if ($null -ne $a.cx) { $legs = @(@($a.x1, $a.y1, $a.cx, $a.cy), @($a.cx, $a.cy, $a.x2, $a.y2)) }
-        foreach ($l in $legs) {
-          for ($i = 1; $i -le 12; $i++) {
-            [PbInput]::SetCursorPos([int]($l[0] + ($l[2] - $l[0]) * $i / 12), [int]($l[1] + ($l[3] - $l[1]) * $i / 12)) | Out-Null
-            Start-Sleep -Milliseconds 25
-          }
+        if ($null -ne $a.cx) {
+          [PbInput]::DragGesture([int]$a.x1, [int]$a.y1, [int]$a.cx, [int]$a.cy, $true, $false)
+          [PbInput]::DragGesture([int]$a.cx, [int]$a.cy, [int]$a.x2, [int]$a.y2, $false, $true)
+        } else {
+          [PbInput]::DragGesture([int]$a.x1, [int]$a.y1, [int]$a.x2, [int]$a.y2, $true, $true)
         }
-        Start-Sleep -Milliseconds 60; Mouse 4 0
       }
       'wheel' {
         Front; Hit $a.x $a.y

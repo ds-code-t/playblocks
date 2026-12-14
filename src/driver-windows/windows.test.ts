@@ -589,6 +589,11 @@ test('the helper script: JSON depth covers the tree depth, and input is refused 
     'a minimized window is restored before the same-process check',
   );
   assert.match(SCRIPT, /function Hit\(\$x, \$y\) \{\s*Need/);
+  assert.match(
+    SCRIPT,
+    /public static void DragGesture\(/,
+    'a drag injects the press, the move and the release together',
+  );
   for (const cmd of ['click', 'move', 'wheel', 'keys', 'text', 'tap', 'paste']) {
     const body = new RegExp(`'${cmd}' \\{([^\\n]*)`).exec(SCRIPT)?.[1] ?? '';
     const next = SCRIPT.slice(SCRIPT.indexOf(`'${cmd}' {`), SCRIPT.indexOf(`'${cmd}' {`) + 200);
@@ -764,7 +769,6 @@ test('the helper script: one front method (j2), a safe main window, a Store app 
 test('a Windows Forms grid: Custom rows and cells read as rows and cells named by their value (Casita retest 2)', () => {
   const cell = (col: string, row: number, value: string, x: number): UiaNode => ({
     type: 'Custom',
-    localType: 'cell',
     name: `${col} Row ${row}`,
     value,
     runtimeId: `c${col}${row}`,
@@ -783,7 +787,6 @@ test('a Windows Forms grid: Custom rows and cells read as rows and cells named b
         rect: [0, 20, 400, 100],
         children: [0, 1].map((r) => ({
           type: 'Custom',
-          localType: 'row',
           name: `Row ${r}`,
           runtimeId: `r${r}`,
           rect: [0, 40 + r * 20, 400, 20] as [number, number, number, number],

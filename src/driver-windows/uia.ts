@@ -141,11 +141,18 @@ const MSAA_TYPES: Record<number, string> = {
 
 /** The type to read a node as: its own, or for a bare Pane, what MSAA or its window class says. */
 export function effectiveType(
-  n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole'>,
+  n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole' | 'name'>,
 ): string {
   // A Custom element names its kind in its own type word: a grid's "row" and "cell" (Casita
-  // retest 2: the Orders cells were Custom "Item Row 0").
-  if (n.type === 'Custom') return LOCAL_TYPES[(n.localType ?? '').toLowerCase()] ?? n.type;
+  // retest 2: the Orders cells were Custom "Item Row 0"). This machine's DataGridView leaves
+  // the localized type blank and puts the kind in the name: "Row 0" is a row, "Item Row 0" a cell.
+  if (n.type === 'Custom') {
+    const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
+    if (local) return local;
+    if (n.name && /^Row \d+$/.test(n.name)) return 'Row';
+    if (n.name && /^.+ Row \d+$/.test(n.name)) return 'Cell';
+    return n.type;
+  }
   if (n.type !== 'Pane') return n.type;
   // UI Automation's own word, when it has a better one than "pane" (English systems).
   const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
