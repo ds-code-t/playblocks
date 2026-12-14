@@ -90,6 +90,7 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `d00ef34b` long operations report progress and stop when cancelled
 - `b1629c4c` CLI forwards from the host schema; `--progress`
 - `355a0106` MCP concurrent calls, progress, cancel, listen
+- `0d2dbc14` guide, module notes, changelog, audit, A15 and this report
 
 ## Not finished
 
