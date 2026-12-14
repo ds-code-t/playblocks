@@ -1,6 +1,8 @@
 # Workbench GUI reorganization: plan
 
-Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI, and his decisions and notes from the agent-driven tour, about 3:10 to 3:20 PM MST (m30, m35), and his direction on the pill editor as a magnifier (voice, about 3:40 PM MST); running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI, and his decisions and notes from the agent-driven tour, about 3:10 to 3:20 PM MST (m30, m35), and his direction on the pill editor as a magnifier (voice, about 3:40 PM MST), and his direction on a composite snapshot for every PlayBlocks surface, block info, queries and query parts (voice, about 3:48 PM MST); running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+
+**Next step (Dan's intent, voice, about 3:48 PM MST).** After this plan update, Claude implements it; next session the PlayBlocks bot controls the Workbench directly and efficiently through the composite snapshot (standing rule D, section 8.9).
 
 Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
 
@@ -56,12 +58,20 @@ Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regr
 24. **Compact by default, larger on request:** the pill shows its compact text, such as "people", until it is clicked; clicking enlarges it in place (item 25).
 25. **The pill editor is a magnifier, not a popup and not a separate mini workspace.** Clicking a value pill enlarges the pill itself, in place on the canvas, until it shows its full contents (the kind dropdown and the value field) inside the enlarged pill, instead of only the compact text. There are no OK or Cancel buttons. Editing happens in place like other block edits, and Ctrl+Z undoes it. The magnifier is a styling and UX concept: it enlarges the block's own space to show detail, and it doesn't open a dialog or ask you to commit anything. Simple values may thicken the step in place; complex values (expressions, queries) get the enlarged pill view. Dan's distinction test: "a dialog demands a commit action; a magnifier just shows more." Where the line between simple and complex values falls is still open (Q31, 5.2).
 
+**Dan's direction (voice, about 3:48 PM MST), adding to all prior agreed items:**
+
+26. **New standing rule: a composite snapshot for every PlayBlocks surface.** Every PlayBlocks surface (the Workbench GUI, the dashboard, the ledger and any other workspace control) must expose a composite snapshot, the same mechanism used for the browser target, with unique data attributes or IDs on every element. The snapshot shows nesting, types, values, selection state, cursor position and focus. The goal: the controlling agent (Grok, Claude or Codex) reads the workspace logically by querying the snapshot instead of taking expensive screenshots through Grok Bot tools. No new query tools: the existing composite snapshot tooling is reused. The snapshot must be compact: only the tagged structure and values, no visual rendering, so it doesn't drain context or tokens. Cursor position and the focused element must be in it if they aren't already (standing rule D below, 8.9).
+27. **Replace the eye/info icon on blocks, which doesn't work:** hover shows a short name and type tooltip; a click shows detailed info in a side panel (the Inspector). The icon is retired under the cleanup rule (4.5.4).
+28. **Blocks and phrases/components inside a query can be selected one at a time but can't be dragged away from their parent query** (4.5.4).
+29. **Explore removing parts of long queries in place**, tied to the existing hold "+ adds, × takes away" (`docs/design.md` line 872, Dan, voice, 2026-12-11 01:54: a × on hover takes off a part) (4.5.4).
+
 
 **Core requirements added by Dan (t214u), binding on everything below:**
 
 A. **No conflict with the guiding principles.** Every proposal was checked against AGENTS.md principles 1 to 24 and the locks it touches (section 11); each tension is flagged there and asked in section 12, never settled by the plan.
 B. **The GUI is a thin overlay.** Everything the Workbench can do must also be doable through CLI and MCP calls (principle 9). Every new GUI capability names the op that backs it, or is marked as a gap that needs a new op first; there is no GUI-only logic (section 8.2).
 C. **The agent keeps direct control of the Workbench GUI**: it can drive it, chat in it, lock the person out (shared control) and collaborate with them. Every capability of the Human Collaboration Regression (HCR) is kept and mapped to the new layout, and the HCR and e2e tests are never weakened (section 9).
+D. **Standing rule (Dan, voice, about 3:48 PM MST): every PlayBlocks surface exposes a composite snapshot** of the same kind as the browser target's, compact and queryable with the existing snapshot tooling, so the controlling agent reads the workspace instead of taking screenshots (8.9).
 
 **Repo principles this plan leans on.** 9 (CLI first: every new view has an operation), 10 (agent efficiency: small replies, lazy trees), 13 and 14 (plain files are the truth; blocks are a view that writes the same text), 17 (the Workbench is never required: nothing the GUI keeps may be needed to run a test; layout and preferences stay in the browser, never in the project), 18 (one block all the way down, one inheritance), 20 (built-ins are references; editing makes a copy), 22 (everything is definable, a default is only a default), 23 (nothing resolves until needed: trees load lazily and previews parse without resolving) and 24 (the grammar is the logic: menus read the one grammar model).
 
@@ -332,7 +342,13 @@ Dan named three highlight kinds, which must all be visually distinct from each o
 
 **Execution trail (c).** While a test runs, the canvas shows where execution is: the current block at full strength, then two earlier blocks fading. It follows the run, so it also shows a run paused at a breakpoint. It is view state and is never saved in a spec. Agents can read which block is executing now and the two before it (8.2), so an agent touring the Workbench can say what is running. When a block is both selected and executing, both styles stay recognisable. The styles are entries in the style dictionary (`wb.styles`). How long the trail stays after a run ends is not decided (Q29).
 
-### 4.6 Inspector (right, with tabs)
+#### 4.5.4 Block info, query parts and removing parts (Dan's direction, voice, about 3:48 PM MST)
+
+1. **Block info instead of the eye/info icon.** Today each action row of a sentence step has an info icon (`blocks.js` about line 1284, `INFO_SVG`), which shows the action's help from the schema in the status line (`pbShowHelp`, `app.js` about line 913); Dan reports that it doesn't work. Hovering a block shows a short name and type tooltip; clicking the block shows detailed info in the Inspector's Block info tab (4.6). The icon is retired in the same phase as its replacement (cleanup rule, t224u), and its tests are updated together with the feature, never weakened.
+2. **Parts inside a query.** Blocks and phrases or components inside a query can be selected one at a time, but they can't be dragged away from their parent query. Selection follows 4.5.1.
+3. **Removing parts of long queries in place (explore).** The hold "+ adds, × takes away" (`docs/design.md` line 872, Dan, voice, 2026-12-11 01:54, "let's try that"; built in the sandbox) already gives a part added to a block in place a small × on hover that takes off just that part, and a wrapper its own × that removes it while keeping what is inside. **Left to explore:** whether that × covers every part of a long query (filters, comparisons, relations, positions, groups) in the Workbench as it is today; how it works together with item 2 (parts are selectable but not draggable); and how an agent removes a part through an op. Nothing here changes the held design.
+
+## 4.6 Inspector (right, with tabs)
 
 Replaces the long scroll (P2). Tabs (Dan accepted the split, t207u):
 
@@ -540,6 +556,8 @@ Each leaf has a **Try** box in the Inspector so a definition is tested where it 
 | Scratch work area (t220u) | none (`sandbox.*` is a different thing, see 4.8) | ✚ `scratch.open`, `scratch.state`, `scratch.clear` (proposed names) |
 | File-header label (t220u, P13) | superseded by Dan's decision m30: the file header is not on the canvas | no op; the code stays reachable through the Code view (`wb.view code`) or Files |
 | Execution trail (m35) | reads of the run: `pause.state`, run events | ✚ the current executing block and the two before it, readable by an agent (`wb.state` or the run events; name to check against `ops`) |
+| Composite snapshot of every PlayBlocks surface (standing rule, Dan, voice, about 3:48 PM MST) | `snap` and `snap.diff` on a browser session; `snapshot.outline`, `snapshot.query`, `select`, `snapshot.node`, `snapshot.at`, `snapshot.focus`; the search core | ⊕ for the browser target; ✚ the Workbench window, the dashboard, the ledger and other surfaces expose the same snapshot, reached through the existing tooling (8.9) |
+| Block info: hover tooltip and Inspector (Dan, voice, about 3:48 PM MST) | `wb.styles` (the style dictionary the Block info shows); `wb.select`, `wb.state` | ⊕; ✚ the detailed block info readable by an agent if `wb.styles` and `wb.state` do not give it |
 | Canvas without imports, boilerplate and file headers (m30) | `wb.view code`, `project.file` for the code; spec save keeps the hidden lines | ⊕ reads; check that `wb.state` and `wb.blocks` do not list a header block once the row is retired |
 
 **Agent-control gaps found while an agent drove the GUI (Dan's agent-driven tour, about 3:10 to 3:20 PM MST).** Each is a capability a person has in the window that an agent cannot reach by an op today, or an op that does not do what its name suggests. Under principle 9 and the thin-overlay rule each needs an op (or a fix to an existing one) before an agent can rely on it. The ops named are proposals; check `ops` first.
@@ -597,6 +615,29 @@ A command palette fits and costs nothing extra: it is the search box in command 
 - **Persistence.** Layout, panel sizes and collapse, Explorer mode, expansion, search scopes, open tabs, theme and density are remembered per project in browser storage under a versioned key; they are **never written into the project** (principle 17: a test run never depends on them). `wb.layout` reads and sets the same state. A "Reset layout" command clears it. A bad or old stored value falls back to the defaults.
 - **Themes.** Light, dark and system (`prefers-color-scheme`); the dark theme exists today (`window.pbTheme`), light is new; Blockly gets a matching theme pair; switching is instant and remembered.
 - **Small widths.** At under 1100 px the Inspector and Chat collapse to overlays opened from the rail; under 800 px the Explorer becomes a drawer and the canvas takes the width; targets stay at least 32 px; nothing requires hover.
+
+### 8.9 A composite snapshot for every PlayBlocks surface (standing rule, Dan, voice, about 3:48 PM MST)
+
+**The rule.** Every PlayBlocks surface (the Workbench GUI, the dashboard, the ledger and any other workspace control) exposes a composite snapshot, the same mechanism used for the browser target, with unique data attributes or IDs on every element. The snapshot shows nesting, types, values, selection state, cursor position and focus.
+
+**The existing mechanism.** The composite snapshot is built by `src/snapshot/` from the page readings (`src/driver/capture.ts` in the page, or DevTools' DOMSnapshot through `src/driver-browser/domsnap.ts`). For a browser session, `snap` (`src/agent/ops.ts`) returns a compact outline. Saved snapshots are queried with the existing reads: `snapshot.outline` (compact outline), `snapshot.query` (CSS, XPath, `role=`, `text=`, ref or an element description), `select`, `snapshot.node`, `snapshot.at`, `snapshot.focus` (a mini composite of one element or region) and `snap.diff`. The search core (`src/search/`: `find`, `narrow`, `exact`) searches composite snapshots as the universal form. Nothing in the Workbench window, the dashboard or the ledger is snapshotted this way today; an agent reads the Workbench through `wb.state` and the other `wb.*` reads.
+
+**Requirements.**
+
+1. **Every surface:** the Workbench GUI (including its canvas, panels, menus, popups that remain, pills and their magnifiers, and the open editor), the dashboard, the ledger and any other workspace control.
+2. **Unique data attributes or IDs on every element**, so a query can name any element.
+3. **Content:** nesting, types, values, selection state, cursor position and focus. Cursor position and the focused element are included if they aren't already.
+4. **No new query tools:** the existing composite snapshot tooling is reused to query the surfaces' snapshots.
+5. **Compact:** only the tagged structure and values, no visual rendering, so it doesn't drain context or tokens.
+6. **Goal:** the controlling agent (Grok, Claude or Codex) reads the workspace logically by querying the snapshot instead of taking expensive screenshots through Grok Bot tools.
+
+**Relation to `wb.state` and the agent gaps.** `wb.state` reports the open file, view, selection and layout, but today it can't see popups, pills or the open editor. The composite snapshot of the Workbench window gives the agent those. The agent-control gaps G1 to G9 (8.2) are about acting and reading view state (open menus, dialogs, the master block, "Follow the agent", adding blocks, `defs.tree`, `wb.blocks`); the snapshot lets the agent see the result of each, but it does not replace the ops those gaps need (principle 9).
+
+**Success criterion.** An agent can do the tour of the Workbench, or an edit, using only snapshot reads (no screenshots).
+
+**Size and performance budget.** Baseline from `docs/review/gui-test-2026-12-14.md` (TPHS, Chrome): `wb.state` median 6 ms, 501 to 502 B with nothing open and 3.5 to 3.6 KB with tabs and rows. The snapshot of a surface should stay in the same compact range where it can; the budget itself is not set here (Q32). It supports change-only reads where `snap --since` already does.
+
+**Ops.** Whether a surface's snapshot is reached by `snap` with a surface target, by a `wb.*` read, or by saving it for the `snapshot.*` reads is a build choice that reuses the existing tooling (no new query tools). The build checks `ops` first and names any gap.
 
 ## 9. Human collaboration (HCR): what must keep working, and where it lives
 
@@ -782,6 +823,19 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 - Tests: unit (tutorial data is valid, every block kind in the block catalogue `wb.blocks` has a mini tutorial, the scratch area writes nothing under the project); e2e (start the tutorial with no agent, walk to the first click step, open a block's mini tutorial, use the scratch area and check `git status` shows no change in the project, the tutorial names each canvas tab and Explorer mode).
 - HCR: new 71, 72 and 73.
 
+**W2 additions (Dan's direction, voice, about 3:48 PM MST).** W2 owns the canvas, so these go there:
+- **Block info:** hover shows a short name and type tooltip; a click shows detailed info in the Inspector's Block info tab; retire the eye/info icon on blocks in W2 (cleanup rule, t224u), with its tests updated together, never weakened. Targeted test: hover a block and check the tooltip shows its short name and type; click it and check the Inspector shows its detailed info; check that no info icon remains on the blocks.
+- **Query parts:** blocks and phrases or components inside a query can be selected one at a time but cannot be dragged away from their parent query. Targeted test: select each part of a query in turn (each is selected alone), then try to drag a part out of its query and check it stays in its parent query and the file is unchanged.
+- **Removing parts of long queries in place (explore):** check the × on hover from the hold "+ adds, × takes away" (`docs/design.md` line 872) against the parts of long queries, and record what is left to explore (4.5.4). Targeted test: hover a part of a long query, click its ×, and check that only that part is removed and Ctrl+Z restores it.
+
+**W15. A composite snapshot for every PlayBlocks surface (standing rule, Dan, voice, about 3:48 PM MST)**
+- Features: 8.9: unique data attributes or IDs on every element of the Workbench GUI, the dashboard, the ledger and any other workspace control; a compact composite snapshot of each showing nesting, types, values, selection state, cursor position and focus; queried with the existing snapshot tooling, with no new query tools.
+- Ops: reuse `snap`, `snap.diff` and the `snapshot.*` reads; the way to aim them at a surface is a build choice (8.9); any gap is named.
+- Relation: closes the read side of what `wb.state` can't see today (popups, pills, the open editor) and lets an agent see the result of the G1 to G9 actions.
+- Docs: `guide/workbench.md`, `src/workbench/README.md`, the agents' guide.
+- Tests: unit (every element of each surface has a unique data attribute or id; the snapshot holds no visual rendering); targeted test on Windows and Chrome: open a test, a popup that remains, a pill magnifier and the Inspector, and check that the snapshot shows each, with the selection, the cursor position and the focused element; measure its time and size against the `wb.state` baseline (median 6 ms, 0.5 to 3.6 KB). **Success test:** an agent does the tour, or an edit, using only snapshot reads, with no screenshots.
+- HCR: 49 to 52 (agent-driven views) still pass; the full HCR only when Dan asks.
+
 ## 11. Check against the guiding principles and locks (Dan, t214u)
 
 Every proposal was read against AGENTS.md principles 1 to 24 and the locked batches it touches. **Tension** means a point that needs Dan, not a decision made here.
@@ -854,6 +908,18 @@ Every proposal was read against AGENTS.md principles 1 to 24 and the locked batc
 | The pill editor is a magnifier: enlarged in place, no dialog, no commit, Ctrl+Z | **Fits t223u and t224u:** no popup and no mini editor; editing stays in the main workspace, in place, like other block edits. It also fits principle 14 (Blockly in the main editor). |
 | Retire the popup `#pill-dialog` in W2 | Cleanup rule (t224u): retired in the same phase as its replacement, tests updated together, never weakened. |
 
+**Dan's direction (voice, about 3:48 PM MST), checked against the principles and locks.**
+
+| Item | Result |
+| --- | --- |
+| Composite snapshot for every surface | Principle 7: composite snapshots are shared but optional for tests; the rule makes them available for the surfaces, and does not make a test depend on them. Principle 9 and thin overlay (t214u): the snapshot is a read of the window through the existing tooling, so an agent can read what it drives. Principle 10: compact, no visual rendering. Principle 13: the snapshot is a view, not a source of truth. |
+| Principles 22 to 24 | Principle 22 (everything is definable): the snapshot reports what the surface shows, and definitions stay a separate layer that matches against it (`design.md`, "The composite records only what sources report"). Principle 23 (lazy): a snapshot is taken when asked. Principle 24 (the grammar is the logic): types and values in the snapshot come from the grammar model and block registry, not a second list. No conflict found. |
+| Lock-out and human mode | Principle 5 and the lock "in human mode, what is not shown is not there": a snapshot of the Workbench for a human-mode agent should follow the same rule for what a person can see. Flagged for the build to check; not resolved here. |
+| Size and performance | Budget flagged: baseline `wb.state` median 6 ms, 0.5 to 3.6 KB (`docs/review/gui-test-2026-12-14.md`); budget not set (Q32). |
+| Block info replaces the info icon | Cleanup rule (t224u): the icon is retired in the same phase. Consistent with the Inspector's Block info (4.6). |
+| Query parts selectable but not draggable | Consistent with 4.5.1 selection. No conflict found. |
+| Removing query parts in place | Tied to the held "+ adds, × takes away" (`design.md` line 872); explore only, no change to the hold. |
+
 ## 12. Open questions for Dan
 
 Each is a question; nothing is decided here. The plan's recommendation is in brackets.
@@ -890,6 +956,8 @@ Each is a question; nothing is decided here. The plan's recommendation is in bra
 29. **Execution trail (m35).** How long does the trail stay after a run ends or stops?
 30. **Names (P17).** Which names should the canvas tabs and Explorer modes use? (Not proposed here.)
 31. **The pill editor. Resolved by Dan's magnifier direction (voice, about 3:40 PM MST):** the pill editor is a magnifier, enlarged in place on the canvas, not a popup and not a mini workspace, so it needs neither a block canvas in a dialog nor a commit. **Still open:** where the line between simple values (which may thicken the step in place) and complex values (expressions, queries, which get the enlarged pill view) falls. Related to Q9.
+32. **Composite snapshot budget (standing rule, voice, about 3:48 PM MST).** What size and time budget should a surface's composite snapshot meet? (Baseline: `wb.state` median 6 ms, 0.5 to 3.6 KB.)
+33. **Removing parts of long queries in place (voice, about 3:48 PM MST).** After the exploration, does the × on hover from "+ adds, × takes away" cover every part of a long query, or is more needed?
 
 ## 13. Decision log
 
@@ -914,6 +982,7 @@ Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does wi
 | tour notes (about 3:10 to 3:20 PM) | Dan does not know what the canvas tab names and Explorer mode names refer to (P17); agent-control gaps G1 to G9 found while the agent drove the GUI; pace: one step at a time, wait for the person after each | 1 (20, 21), 2.1 (P17), 4.8, 8.2, 9.3, 9.8, 10 (W14), 12 (Q30) |
 | voice (about 3:33 PM) | Dan's earlier direction on the pill editor (labels, duplicated "value", compact, explore a miniature Blockly workspace). Superseded by his magnifier direction of about 3:40 PM | replaced in place |
 | voice (about 3:40 PM) | Dan's direction: the pill editor is a magnifier, not a popup and not a separate mini workspace; clicking a value pill enlarges it in place to show its contents; no OK or Cancel; edits in place, Ctrl+Z undoes; simple values may thicken the step in place, complex values get the enlarged pill view; distinction test: "a dialog demands a commit action; a magnifier just shows more." | 1 (22 to 25), 5.1, 5.2, 10 (W2), 11, 12 (Q31) |
+| voice (about 3:48 PM) | Dan's direction, adding to all prior agreed items: new standing rule that every PlayBlocks surface (Workbench GUI, dashboard, ledger, any other workspace control) exposes a composite snapshot like the browser target's, with unique data attributes or IDs, showing nesting, types, values, selection, cursor position and focus, compact, reusing the existing snapshot tooling, so the agent reads the workspace instead of screenshots; replace the eye/info icon on blocks (hover: short name and type; click: detailed info in the Inspector) and retire it; query parts selectable one at a time but not draggable away from their parent query; explore removing parts of long queries in place ("+ adds, × takes away"); next, Claude implements the plan and the bot controls the Workbench through the composite snapshot | 1 (26 to 29, D), status, 4.5.4, 8.2, 8.9, 10 (W2, W15), 11, 12 (Q32, Q33) |
 | (proposals, accepted or not objected to by Dan) | Folded import header; Tests naming; block menu categories (adjusted to the real blocks); four menus plus Run button; four panels; three Explorer modes; scope checkboxes with `tag:` and `key:`; built-ins locked with the copy-first dialog | 4, 5 |
 | (proposals made in this plan, not yet seen by Dan) | A fourth Explorer mode (Definitions); command palette and shortcut map; control chip in the top bar; light theme; the tab and follow-the-agent behaviour; the new ops and HCR cases | marked "proposal" where they appear; questions 4, 8, 14, 15 |
 
