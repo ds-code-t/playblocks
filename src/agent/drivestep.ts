@@ -1,10 +1,86 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
+import type { Action, Driver } from '../driver/index.ts';
 import { defineOp } from '../registry/index.ts';
+import { outline, type SNode } from '../snapshot/index.ts';
 import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
 import { sessionsOf } from './ops.ts';
 import type { Session, SessionManager } from './sessions.ts';
+
+export interface StepReceipt {
+  ref?: string;
+  box?: string;
+  changed: boolean;
+}
+
+function boxText(n: SNode | undefined): string | undefined {
+  const b = n?.box;
+  if (!b) return undefined;
+  return [b.x, b.y, b.w, b.h].map((x) => Math.round(x)).join(',');
+}
+
+/**
+ * Run one sentence and, when a receipt is asked for, note the last element the step acted on
+ * and whether the outline changed after that action. The extra snapshot runs only when the
+ * step acted on an element.
+ */
+async function runWithReceipt(
+  m: SessionManager,
+  s: Session,
+  sentence: string,
+  opts: { mode?: 'human' | 'full'; timeout?: number; receipt: boolean },
+): Promise<{ done: string[]; saved: Record<string, string>; receipt?: StepReceipt }> {
+  const base = sessionHost(m, s);
+  if (!opts.receipt) return runOnHost(base, sentence, opts);
+  const mode = opts.mode ?? 'human';
+  let acted: { ref: string; box?: string } | undefined;
+  let before = '';
+  const raw = base.driver;
+  const note = (ref: string) => {
+    const n = base.last?.byRef.get(ref);
+    const box = boxText(n);
+    acted = { ref, ...(box ? { box } : {}) };
+    before = base.last ? outline(base.last, { mode }) : before;
+  };
+  const driver = new Proxy(raw, {
+    get(target, prop, receiver) {
+      if (prop === 'act')
+        return (ref: string, action: Action) => {
+          note(ref);
+          return target.act(ref, action);
+        };
+      if (prop === 'drag' && typeof target.drag === 'function')
+        return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {
+          note(ref);
+          return target.drag!(ref, to);
+        };
+      const v = Reflect.get(target, prop, receiver);
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  }) as Driver;
+  const host: DriverHost = {
+    driver,
+    kind: base.kind,
+    cwd: base.cwd,
+    page: base.page,
+    get last() {
+      return base.last;
+    },
+    snap: () => base.snap(),
+    input: (fn) => base.input(fn),
+    get armed() {
+      return base.armed;
+    },
+    set armed(v) {
+      base.armed = v;
+    },
+  };
+  const result = await runOnHost(host, sentence, opts);
+  let changed = false;
+  if (acted) changed = outline(await host.snap(), { mode }) !== before;
+  return { ...result, receipt: { ref: acted?.ref, box: acted?.box, changed } };
+}
 
 /** A Workbench session as a driver host: its snapshots are saved, its input goes through the gate. */
 export function sessionHost(m: SessionManager, s: Session): DriverHost {
@@ -41,11 +117,24 @@ export const stepOp = defineOp({
     sentence: { type: 'string', required: true, pos: 0 },
     timeout: { type: 'number', default: 5000, desc: 'ms for waits and checks' },
     session: { type: 'string', desc: 'session id (default: current)' },
+    receipt: {
+      type: 'boolean',
+      default: true,
+      desc: 'add one line: the ref acted on, its box, and whether the outline changed (--receipt false turns it off)',
+    },
   },
-  async run(i: { sentence: string; timeout: number; session?: string }, ctx) {
+  async run(i: { sentence: string; timeout: number; session?: string; receipt?: boolean }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
-    return runOnDriver(m, s, i.sentence, { mode: ctx.mode ?? 'human', timeout: i.timeout });
+    const result = await runWithReceipt(m, s, i.sentence, {
+      mode: ctx.mode ?? 'human',
+      timeout: i.timeout,
+      receipt: i.receipt !== false,
+    });
+    const body = { done: result.done, saved: result.saved };
+    if (!result.receipt) return body;
+    const r = result.receipt;
+    return [body, `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`];
   },
 });
