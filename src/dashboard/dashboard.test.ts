@@ -197,4 +197,18 @@ test('an index of an older schema is rebuilt whole, with the new tables (SCHEMA_
     (db.prepare('SELECT playwright_v FROM launches').get() as { playwright_v: string }).playwright_v,
     '1.56.1',
   );
+  const names = (which: { prepare(sql: string): { all(): unknown[] } }) =>
+    which
+      .prepare('PRAGMA table_info(runs)')
+      .all()
+      .map((c) => (c as { name: string }).name);
+  const fresh = join(dir, 'fresh.db');
+  await buildIndex(results, fresh);
+  const db2 = new DatabaseSync(fresh, { readOnly: true });
+  t.after(() => db2.close());
+  assert.deepEqual(names(db), names(db2));
+  assert.ok(names(db).includes('script'));
+  const script = (db.prepare('SELECT script FROM runs LIMIT 1').get() as { script: string }).script;
+  assert.match(script, /^[0-9a-f]{12}$/);
+  assert.equal(script, (db2.prepare('SELECT script FROM runs LIMIT 1').get() as { script: string }).script);
 });

@@ -1546,7 +1546,7 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 
 ## Index and dashboard
 
-- A query index is built from records and can always be rebuilt.
+- A query index is built from records and can always be rebuilt. A run row keeps `script`, 12 hex characters derived from the ordered step keys and hashes on the record (schema 6). Rebuilding the index restores it. A golden baseline is a tag on the record, not a column the index owns.
 - The dashboard is one static web app. The same build runs locally and on GitHub Pages, and it can be published from CI.
 - The dashboard loads the index in the browser and queries it with SQLite compiled for the browser. It filters by tag, entity, error, run, launch, time range, and commit.
 - Views: a live, rewindable timeline and a list, sharing the same filters; Services (Phase 59); Entities (each business entity with how often its runs failed, and everything linked to it: tests, runs, steps, other entities in the same runs, calls, errors); Trials (agents' field trials).

@@ -12,9 +12,10 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Description, formatDescription } from '../describe/index.ts';
+import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '5';
+export const SCHEMA_VERSION = '6';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -23,7 +24,7 @@ CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, stat
 CREATE TABLE appversions (run TEXT, app TEXT, version TEXT, at INTEGER, step TEXT);
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
-  commit_sha TEXT, machine TEXT);
+  commit_sha TEXT, machine TEXT, script TEXT);
 CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
   sid TEXT, file TEXT, line INTEGER, hash TEXT, def TEXT);
 CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT, use TEXT);
@@ -142,7 +143,7 @@ function insertLaunch(
     nul((l as { initiator?: { user?: string } }).initiator?.user),
     (l as { interrupted?: boolean }).interrupted ? 1 : 0,
   );
-  const R = ins('runs', 19);
+  const R = ins('runs', 20);
   const S = ins('steps', 14);
   const E = ins('entities', 7);
   const X = ins('errors', 5);
@@ -230,6 +231,13 @@ function insertLaunch(
       nul(r.trace),
       nul(l.git?.commit),
       nul((r as { machine?: { name?: string } }).machine?.name),
+      scriptVersion(
+        r.steps.map((s) => ({
+          key: s.id ?? `${s.file ?? ''}:${s.line ?? 0}:${s.hash ?? ''}`,
+          ...(s.hash ? { hash: s.hash } : {}),
+          ...(s.def ? { def: s.def } : {}),
+        })),
+      ),
     );
     r.steps.forEach((s, i) => {
       S.run(
