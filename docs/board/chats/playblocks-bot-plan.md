@@ -4,7 +4,7 @@ status: active
 purpose: Updating the Workbench GUI plan with Dan's tour direction (m30, m35) and agent-control gaps; documents only
 started: 2026-12-14T22:22:24Z
 last seen: 2026-12-14T22:22:26Z
-inbox mark: 2026-12-14T22:22:24Z
+inbox mark: 2026-12-14T22:22:49Z
 
 ## Log
 - 2026-12-14T21:54:41Z started: Updating the Workbench GUI plan (docs/proposals/workbench-gui-plan-2026-12-14.md) with Dan's t219u direction; documents only
