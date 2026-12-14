@@ -3,7 +3,7 @@
 status: active
 purpose: Windows+Chrome retest of f6e4dc9b (A44-A46); results doc only
 started: 2026-12-14T19:19:08Z
-last seen: 2026-12-14T19:19:08Z
+last seen: 2026-12-14T19:19:11Z
 inbox mark: 2026-12-14T19:19:08Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-14T19:19:08Z
 - 2026-12-14T17:56:50Z released agent-control-test-1214: results doc docs/review/agent-control-test-2026-12-14.md pushed
 - 2026-12-14T17:56:53Z ended: agent-control test done; results in docs/review/agent-control-test-2026-12-14.md
 - 2026-12-14T19:19:08Z started: Windows+Chrome retest of f6e4dc9b (A44-A46); results doc only
+- 2026-12-14T19:19:11Z claimed agent-control-retest-1214
