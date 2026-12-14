@@ -156,3 +156,11 @@ test('defs.tree reads the Definitions tree with marks; defs.usage counts what an
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the top bar and its menus are drawn above Blockly's toolbox (Grok GUI finding 9)", () => {
+  const css = readFileSync(join(import.meta.dirname, 'site', 'shell.css'), 'utf8');
+  const top = /header#topbar\s*\{[^}]*z-index:\s*(\d+)/.exec(css);
+  assert.ok(top, 'the top bar sets its own stacking level');
+  // Blockly's toolbox is z-index 70 and its flyout 20: a menu that opens over the canvas must win.
+  assert.ok(Number(top[1]) > 70, `top bar z-index ${top[1]} must be above 70`);
+});

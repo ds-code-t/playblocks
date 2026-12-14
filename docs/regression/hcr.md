@@ -440,7 +440,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: the project's file is unchanged until promote; the run's launch in the dashboard names the sandbox; promote refuses when the project's file changed meanwhile (until `--force`); `.playblocks/sandboxes/try-fix` is gone after drop.
 
 **PB-HCR-59 The agent arranges the window (A + P)** — new (GUI plan W1)
-- Steps: A runs `wb.layout --patch '{"chat":{"collapsed":true},"explorer":{"size":320}}'`, then `wb.command view.picture`; P reloads the page.
+- Steps: A runs `wb.layout --chat '{"collapsed":true}' --explorer '{"size":320}'`, then `wb.command view.picture`; P reloads the page.
 - Pass: Chat collapses and the Explorer widens at once, with an outline cue and "Agent: layout" in the status line; after the reload the same layout is back; `wb.state` reports it; Settings ▸ Reset layout brings the defaults.
 
 **PB-HCR-60 The control chip (A + P)** — new (W1)
