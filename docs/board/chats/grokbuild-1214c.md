@@ -3,7 +3,7 @@
 status: active
 purpose: Agent-control roadmap: Phases 65 to 69 and the final step
 started: 2026-12-14T10:16:35Z
-last seen: 2026-12-14T14:39:51Z
+last seen: 2026-12-14T14:50:47Z
 inbox mark: 2026-12-14T12:40:34Z
 
 ## Log
@@ -37,3 +37,4 @@ inbox mark: 2026-12-14T12:40:34Z
 - 2026-12-14T14:38:00Z claimed dogfood-record
 - 2026-12-14T14:38:37Z claimed dogfood-record
 - 2026-12-14T14:39:51Z released dogfood-record
+- 2026-12-14T14:50:47Z claimed workbench-menus
