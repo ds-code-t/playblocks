@@ -7,9 +7,12 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
+// The button stays hidden for 2 seconds. A short delay is already over before Playwright's
+// actionability check starts, when this file runs beside other browser tests, so the trace never
+// records that the click waited. The assertion still requires that "not visible" line.
 const SPEC = `import { test } from 'playblocks';
 test('plain calls', async ({ page }) => {
-  await page.setContent('<button style="display:none" id="b">Go</button><script>setTimeout(() => (document.getElementById("b").style.display = "block"), 400)</script>');
+  await page.setContent('<button style="display:none" id="b">Go</button><script>setTimeout(() => (document.getElementById("b").style.display = "block"), 2000)</script>');
   await page.click('#b');
 });
 `;

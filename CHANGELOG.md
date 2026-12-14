@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The trace-log test keeps its button hidden for 2 seconds,** so a run beside other browser tests still records that the click waited because it was not visible.
 - **A desktop step keeps looking until its timeout.** A slow snapshot no longer ends the wait while time is left.
 - **A compared value keeps its adverb and its margin** (C62): `loosely equals "12.50" within '0.01'` binds as the runner's comparison with `ignore-case` and the margin, and is written back the same way. `literally` is `exact`. A pointer path counts the points of every sample batch (C63).
 - **Open grammar-core failures** (calls C52 to C61 in `docs/review/grammar-core-2026-12-13.md`): a Dialog's message, `as` on get, save and a cookie, a Data path, a picture type, lists of things, `is resolved`, `it` after `then`, a Loading wait, an `or` limit and a context list bind to the plan the runner already runs. A lexicon check used as a condition is that check. `has appeared` and `has become` stay gone. A limit with `or` ends quietly.
