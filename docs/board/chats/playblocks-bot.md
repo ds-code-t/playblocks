@@ -1,9 +1,9 @@
 # Chat "playblocks-bot"
 
-status: active
+status: ended
 purpose: Windows+Chrome A47 check of 8725c3be; results doc only
 started: 2026-12-14T19:37:22Z
-last seen: 2026-12-14T19:37:43Z
+last seen: 2026-12-14T19:37:46Z
 inbox mark: 2026-12-14T19:37:22Z
 
 ## Log
@@ -31,3 +31,4 @@ inbox mark: 2026-12-14T19:37:22Z
 - 2026-12-14T19:37:22Z started: Windows+Chrome A47 check of 8725c3be; results doc only
 - 2026-12-14T19:37:25Z claimed agent-control-a47-check
 - 2026-12-14T19:37:43Z released agent-control-a47-check: A47 check report pushed
+- 2026-12-14T19:37:46Z ended: A47 check done
