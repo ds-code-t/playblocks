@@ -87,7 +87,7 @@ test('the desktop scan: direct steps, flows called by name or variable, and what
       "export const open = flow('Open calc', async () => { await pb('open the \"Calculator\" App'); });",
       "const plain = flow('Plain', async () => { await pb('click the \"Ok\" Button'); });",
       "test('by variable', async () => { await open(); });",
-      "test('plain', async () => { await plain(); await pb('on the desktop, click the \"Start\" Button'); });",
+      "test('plain', async () => { await plain(); await pb('in the Root Context, click the \"Start\" Button'); });",
       "test.describe('group', () => {});",
       "test('nothing', async () => { await pb('click the \"Ok\" Button'); });",
     ].join('\n'),

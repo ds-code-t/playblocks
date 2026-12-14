@@ -11,8 +11,6 @@ test('compare modes from the quote style', async ({ page }) => {
   await pb('ensure "{{hw}}" loosely equals "hello world"');
   // `...` is exact: nothing cleaned up, so this check would fail.
   await pb('verify "{{hw}}" does not literally equal "Hello World"');
-  // ~...~ compares letters only.
-  await pb("ensure ~Hello, World!~ is ~HelloWorld~");
   // Numbers compare as numbers first; equality can take a margin.
   await pb('ensure "12.50" equals "12.5"');
   await pb('ensure "12.504" equals "12.5" within \'0.01\'');

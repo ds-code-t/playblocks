@@ -19,22 +19,24 @@ export default master({
 });
 `;
 
-const SPEC = `import { flow, pb, test } from 'playblocks';
+// The ledger's step wordings (record … in the ledger, the ledger has …) have no grammar template
+// yet (tech debt, docs/plan.md); the tests use the public calls.
+const SPEC = `import { flow, ledger, recordInLedger, test } from 'playblocks';
 const pay = flow('Pay', { ledger: 'payments' }, async () => { throw new Error('card declined'); });
 test('writes and reads the ledger', async ({ page }) => {
   await page.setContent('<p>hi</p>');
-  await pb('record "service down: 503" in the ledger as "account service"');
-  await pb('ensure the ledger has "account service" in the last "1h"');
+  recordInLedger('account service', 'service down: 503');
+  if (!ledger({ key: 'account service', since: '1h' }).length) throw new Error('not in the ledger');
 });
 test('a failing flow records once', async () => {
   await pay({});
 });
 `;
 
-const SPEC2 = `import { pb, test } from 'playblocks';
+const SPEC2 = `import { ledger, test } from 'playblocks';
 test('a later run reads what the first wrote', async () => {
-  await pb('ensure the ledger has "payments" in the last "1h"');
-  await pb('ensure the ledger has no "nothing like this" in the last "1h"');
+  if (!ledger({ key: 'payments', since: '1h' }).length) throw new Error('payments not in the ledger');
+  if (ledger({ key: 'nothing like this', since: '1h' }).length) throw new Error('unexpected entry');
 });
 `;
 

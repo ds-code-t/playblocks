@@ -25,7 +25,7 @@ a real Mac. The first run on a Mac is an attended check (tech debt in `docs/plan
 - Input is real: Core Graphics mouse events, System Events key strokes.
 - **Keys**: `Control` is the real Control key and `Meta` (or `Command`) the Command key, as on every
   system. For keys that differ by system, use a shortcut (`press "Select all"`, `Copy`, `Paste` …: Command
-  on a Mac, Control elsewhere) or a key block: `press "Meta+A" for Mac, "Control+A" for others`. The
+  on a Mac, Control elsewhere) or a key block: `press 'Mac: Meta+A, other: Control+A'`. The
   driver's own clear and select steps use Select all.
 - Built-in names: Notepad and TextEdit are TextEdit, Calculator, Terminal, Finder. Any other app by
   its name (`open the "Safari" App`) or a path (`/Applications/X.app`).

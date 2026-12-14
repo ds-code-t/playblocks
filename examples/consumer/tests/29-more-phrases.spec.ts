@@ -138,7 +138,7 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   expect(resolve('{{answer}}')).toBe(42);
   await pb('save "{{key:answer}}" as "a2"');
   expect(resolve('{{a2}}')).toBe(42);
-  await pb('save "{{step:return [[inline]]}}" as "a3"');
+  await pb('save "{{step:return \\"inline\\"}}" as "a3"');
   expect(resolve('{{a3}}')).toBe('inline');
   // A project function from blocks/.
   data.set('hi', 'hi');
