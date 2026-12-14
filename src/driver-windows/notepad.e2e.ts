@@ -40,15 +40,19 @@ async function notepadTitle(): Promise<string> {
 }
 
 /**
- * Attach to the Notepad that is already open. Launch one only when none is open.
- * A launched window is closed at the end; an attached one is not (C3, C65).
+ * Launch this test's own Notepad window. A Notepad window already open belongs to someone (it may
+ * hold unsaved tabs), and Windows 11 Notepad would put the new tab into it, so the test is
+ * skipped with that reason instead of touching, focusing or closing it (G207).
  */
-async function startNotepad(cli: (...argv: string[]) => Promise<Envelope>): Promise<{ launched: boolean }> {
-  const title = await notepadTitle();
-  if (title) {
-    const start = await cli('session', 'start', '--window', title);
-    assert.ok(start.ok, JSON.stringify(start.err));
-    return { launched: false };
+async function startNotepad(
+  cli: (...argv: string[]) => Promise<Envelope>,
+  t: { skip(message?: string): void },
+): Promise<{ launched: boolean } | undefined> {
+  if (await notepadTitle()) {
+    t.skip(
+      'a Notepad window is already open: this test needs its own window and never touches another (G207)',
+    );
+    return undefined;
   }
   const start = await cli('session', 'start', '--app', 'notepad.exe');
   assert.ok(start.ok, JSON.stringify(start.err));
@@ -122,7 +126,9 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     let launched = false;
     let ownTab = false;
     try {
-      launched = (await startNotepad(cli)).launched;
+      const own = await startNotepad(cli, t);
+      if (!own) return;
+      launched = own.launched;
       // Windows 11 Notepad is one window for every tab. Type into a tab this test opened,
       // never the tab that already had the focus (Dan, 2026-12-05; C65).
       if (strict) {
@@ -214,7 +220,9 @@ test('lock keys are real key presses: Caps Lock toggles and is put back', { skip
     const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
     let launched = false;
     try {
-      launched = (await startNotepad(cli)).launched;
+      const own = await startNotepad(cli, t);
+      if (!own) return;
+      launched = own.launched;
       const before = caps();
       const pressed = await cli('act', 'press', 'page', '--key', 'CapsLock');
       assert.ok(pressed.ok, JSON.stringify(pressed.err));
@@ -241,7 +249,9 @@ test('outcome verbs on a real window: maximize, minimize and close Notepad by it
     const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
     let launched = false;
     try {
-      launched = (await startNotepad(cli)).launched;
+      const own = await startNotepad(cli, t);
+      if (!own) return;
+      launched = own.launched;
       if (strict) {
         // Notepad is one window for the whole machine. A modified tab is someone's text.
         // Closing the window, or answering Don't save, would discard every such tab (C64).

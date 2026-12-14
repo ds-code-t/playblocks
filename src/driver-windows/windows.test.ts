@@ -435,6 +435,15 @@ test('stopping a session closes a window it launched, and leaves a window it att
   await (await new WindowsDriver(attached, { window: 'Untitled' }).attach()).close();
   assert.equal(attached.calls.at(-1)?.fn, 'detach');
   assert.ok(!attached.calls.some((c) => c.fn === 'close'));
+  // An app start that ended in a window already open (Windows 11 Notepad adds a tab to it) is not
+  // launched: stopping lets it go and never closes someone's tabs (G206).
+  const merged = new RecordedUiaBackend(states('notepad.uia.json'));
+  merged.preexisting = true;
+  const driver = await new WindowsDriver(merged, { app: 'notepad.exe' }).attach();
+  assert.equal(driver.preexisting, true);
+  await driver.close();
+  assert.equal(merged.calls.at(-1)?.fn, 'detach');
+  assert.ok(!merged.calls.some((c) => c.fn === 'close'));
 });
 
 test('requests to the helper are plain ASCII: other characters go as \\u escapes', async () => {

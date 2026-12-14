@@ -803,7 +803,10 @@ while ($true) {
         $script:Elevated = [PbInput]::Elevated([uint32]$procId)
         [void][PbInput]::Front($RootH)
         $rid = Rid $el; $cache[$rid] = $el; $script:RootId = $rid
-        $res.result = @{ pid = $procId; root = $rid; found = $found; ms = $openMs }
+        # A window that was open before the start (Windows 11 Notepad opens a tab in it) is not
+        # this session's: it must never be closed with the session (G206).
+        $pre = [bool]($a.app -and $before -and $before.ContainsKey($rid))
+        $res.result = @{ pid = $procId; root = $rid; found = $found; ms = $openMs; preexisting = $pre }
       }
       'tree' {
         # Keep only the root and the latest dump's elements (C9: the cache grew without bound).

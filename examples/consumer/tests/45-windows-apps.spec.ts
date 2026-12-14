@@ -37,7 +37,24 @@ test.beforeAll(() => {
   if (r.status !== 0) throw new Error(`the test app did not compile: ${r.stderr || r.stdout}`);
 });
 
+/** Whether a Notepad window is open already: it belongs to someone and may hold unsaved tabs. */
+function notepadOpen(): boolean {
+  const r = spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      'Get-Process -Name Notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Measure-Object | ForEach-Object { $_.Count }',
+    ],
+    { encoding: 'utf8' },
+  );
+  return Number(r.stdout.trim()) > 0;
+}
+
 test('Notepad: open it, find its menu, read $APP, close it', async () => {
+  // This test needs a Notepad window of its own. Windows 11 Notepad puts a new start into a window
+  // that is already open, which the test must never touch, focus or close (G207): skip, and say why.
+  test.skip(notepadOpen(), 'a Notepad window is already open: this test opens and closes its own (G207)');
   await pb('open the "Notepad" App');
   await pb('ensure "{{$APP.program}}" is "notepad.exe", then ensure "{{$APP.launched}}" is "true"');
   await pb('ensure "{{$APP.title}}" contains "Notepad"');

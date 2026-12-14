@@ -128,9 +128,11 @@ export class RecordedUiaBackend implements UiaBackend {
     return Promise.resolve();
   }
 
+  /** Answer an app start as if it ended in a window that was already open (G206). */
+  preexisting = false;
   async attach(t: WindowTarget) {
     this.calls.push({ fn: 'attach', args: [t] });
-    return { pid: 4242, root: this.states[0].runtimeId };
+    return { pid: 4242, root: this.states[0].runtimeId, ...(this.preexisting ? { preexisting: true } : {}) };
   }
   async tree(): Promise<UiaNode> {
     return structuredClone(this.states[this.#i]);

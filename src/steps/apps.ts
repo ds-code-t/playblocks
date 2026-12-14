@@ -337,7 +337,9 @@ async function adopt(
     name: o.name,
     program: t.app,
     desktop: t.desktop,
-    launched: o.launched,
+    // Launched only when the window is the session's own: a start that ended in a window already
+    // open (Windows 11 Notepad adds a tab) attaches to it, and it stays open at the end (G206).
+    launched: o.launched && !(driver as { preexisting?: boolean }).preexisting,
     openedBy: o.by,
     openedIn: o.step,
     pid: driver.pid,

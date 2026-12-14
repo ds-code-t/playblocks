@@ -79,6 +79,8 @@ export class WindowsDriver implements Driver {
 
   /** How the window was found when the app was opened, and how long it took (R13-3). */
   opened?: { found?: string; ms?: number };
+  /** The window was already open before the app was started: the session did not launch it (G206). */
+  preexisting = false;
 
   /**
    * The embedded web graft (C11): the DevTools port an Electron or WebView2 app PlayBlocks
@@ -221,9 +223,11 @@ export class WindowsDriver implements Driver {
       root: string;
       found?: string;
       ms?: number;
+      preexisting?: boolean;
     };
     this.root = r.root;
     this.pid = r.pid;
+    this.preexisting = r.preexisting === true;
     this.#attachedAt = Date.now();
     if (r.found || r.ms !== undefined) this.opened = { found: r.found, ms: r.ms };
     return this;
@@ -808,7 +812,8 @@ export class WindowsDriver implements Driver {
     // The DevTools connection to grafted pages goes first (it would keep the process alive).
     await this.#cdp?.browser.close().catch(() => {});
     this.#cdp = undefined;
-    return this.backend.close(this.root, { launched: !!this.target.app });
+    // Only a window this session started is closed: one that was already open is let go (G206).
+    return this.backend.close(this.root, { launched: !!this.target.app && !this.preexisting });
   }
 }
 
