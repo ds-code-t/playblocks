@@ -66,6 +66,12 @@ export interface Session {
   tracing?: boolean;
   /** Keep larger bodies, and read locals at an uncaught exception before resuming. */
   dense?: boolean;
+  /**
+   * Lean replies (Dan, voice, 2026-12-14 11:32 AM MST): snap leaves fingerprints off and keeps 40
+   * lines, step leaves counters off, watch keeps the newest 20 rows. The agent picks it; any flag
+   * it gives wins.
+   */
+  lean?: boolean;
   /** The last plain screenshot this session took: screenshot.diff's default other side. */
   lastScreen?: string;
   /** An answer armed by "accept|dismiss the next Dialog" for the next page dialog (live step). */

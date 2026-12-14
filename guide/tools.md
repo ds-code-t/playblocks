@@ -68,5 +68,7 @@ These are the `devtools` group. Ask for the summary. Do not ask for a raw body o
 
 - `--help`, `-h` or `help <op>` is `ops <op>`: the operation's parameters. An unknown flag's error lists the parameters; an unknown operation names the nearest one; a sentence with an unknown word names the grammar's nearest words.
 - `snap --fp none` leaves the `fp:` fingerprints off the lines (about a third smaller). `act` and `find` still take `fp:` from an earlier snap.
+- `snap --under <ref or fp:...>` is only that element and what it holds; `snap --roles button,link` is only those kinds of element. Both read the same snapshot; nothing else is captured.
+- `session_start --lean` (or `session.lean`) makes replies smaller by default: `snap` with no fingerprints and at most 40 lines, `step` with no counters, `watch` the newest 20 rows. A flag in the call wins. Lean is for a simple task; turn it off (`session.lean false`) when you are lost or debugging.
 - `--lines` (CLI) and `encoding: "lines"` (MCP) print a one-line text item, such as an outline line, as itself, with no quotes or escapes.
 - With a session host running, `ops` is answered by the host, without loading every module.

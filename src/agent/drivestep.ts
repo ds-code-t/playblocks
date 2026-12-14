@@ -234,7 +234,6 @@ export const stepOp = defineOp({
     },
     counters: {
       type: 'string',
-      default: 'short',
       desc: 'the change in nodes, listeners and heap across the step (browser sessions): short (default, one token on the receipt), full or true (the object), or false',
     },
     diff: {
@@ -261,7 +260,8 @@ export const stepOp = defineOp({
     // A dialog already open, with an answer armed by an earlier step, is answered first.
     const early = await answerArmed(s).catch(() => undefined);
     blockedBy(s);
-    const c = String(i.counters ?? 'short');
+    // A lean session leaves counters off unless the call asks for them.
+    const c = String(i.counters ?? (s.lean ? 'false' : 'short'));
     // `true` asks for the counters, so it is the full object; the default is the short token.
     const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
     ctx.progress?.({ progress: 1, message: 'step' });

@@ -159,9 +159,14 @@ export const sessionStart = defineOp({
       type: 'boolean',
       desc: 'keep response bodies up to 4 MB, and on an uncaught error read local values then resume',
     },
+    lean: {
+      type: 'boolean',
+      desc: 'smaller replies by default: snap without fingerprints and at most 40 lines, step without counters, watch the newest 20 rows (session.lean changes it later)',
+    },
   },
   async run(
     i: {
+      lean?: boolean;
       url?: string;
       headed?: boolean;
       channel?: string;
@@ -177,10 +182,34 @@ export const sessionStart = defineOp({
   ) {
     if (i.app || i.window) {
       const s = await sessionsOf(ctx).startDesktop({ app: i.app, window: i.window });
-      return { session: s.id, kind: 'desktop' };
+      if (i.lean) s.lean = true;
+      return { session: s.id, kind: 'desktop', ...(s.lean ? { lean: true } : {}) };
     }
     const s = await sessionsOf(ctx).startBrowser(i);
-    return { session: s.id, url: s.page?.url(), ...(s.debugPort ? { debugPort: s.debugPort } : {}) };
+    if (i.lean) s.lean = true;
+    return {
+      session: s.id,
+      url: s.page?.url(),
+      ...(s.debugPort ? { debugPort: s.debugPort } : {}),
+      ...(s.lean ? { lean: true } : {}),
+    };
+  },
+});
+
+export const sessionLean = defineOp({
+  name: 'session.lean',
+  summary:
+    'Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: {
+    on: { type: 'boolean', pos: 0, default: true, desc: 'true for lean, false for full' },
+    ...sessionParam,
+  },
+  run(i: { on?: boolean; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    s.lean = i.on !== false;
+    return { session: s.id, lean: s.lean };
   },
 });
 
@@ -243,11 +272,15 @@ export const snap = defineOp({
       type: 'string',
       desc: 'change-only against this snapshot (s1-1 or snap:s1-1). Omit it for the full outline',
     },
+    under: {
+      type: 'string',
+      desc: 'only the part of the page under this ref or fp:<fingerprint> (that element and what it holds)',
+    },
+    roles: { type: 'strings', desc: 'only lines of these roles, e.g. button,link,textbox' },
     fp: {
       type: 'string',
       enum: ['all', 'none'],
-      default: 'all',
-      desc: 'none leaves the fp: fingerprints off the lines (about a third smaller); act and find still take fp:',
+      desc: 'all (default; none on a lean session) or none, which leaves the fp: fingerprints off the lines (about a third smaller); act and find still take fp:',
     },
   },
   async run(
@@ -259,6 +292,8 @@ export const snap = defineOp({
       view?: string;
       since?: string;
       fp?: 'all' | 'none';
+      under?: string;
+      roles?: string[];
     },
     ctx,
   ) {
@@ -295,7 +330,10 @@ export const snap = defineOp({
       reachable: c.reachable,
       ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),
     };
-    let lines = outline(sn, { mode: ctx.mode, max: i.max })
+    // Lean sessions: fewer lines and no fingerprints, unless the call says otherwise.
+    const max = i.max ?? (s.lean ? 40 : undefined);
+    const fpMode = i.fp ?? (s.lean ? 'none' : 'all');
+    let lines = outline(sn, { mode: ctx.mode, max: i.under || i.roles?.length ? undefined : max })
       .split('\n')
       .filter((l) => l.length > 0);
     if (i.view) {
@@ -312,8 +350,30 @@ export const snap = defineOp({
       const diff = diffOutlines(earlier, lines.join('\n'), i.max ?? 50);
       lines = diff.lines.length ? diff.lines : ['no changes'];
     }
+    // A view by query (Dan, voice, 11:32 AM MST): the part under one element, or only some roles.
+    if (i.under) {
+      const root = i.under.startsWith('fp:')
+        ? sn.nodes.find((n) => `fp:${nodeFp(sn, n)}` === i.under)
+        : sn.byRef.get(i.under);
+      if (!root)
+        throw new PbError('E_NOT_FOUND', `no element ${i.under} in this snapshot`, {
+          possibleCause:
+            'the ref may be from an earlier snapshot; an fp: fingerprint stays the same across snapshots',
+        });
+      const inside = new Set([
+        root.ref,
+        ...sn.nodes.filter((n) => sn.ancestors(n).includes(root)).map((n) => n.ref),
+      ]);
+      lines = lines.filter((l) => inside.has(l.split(' ')[0]));
+    }
+    if (i.roles?.length) {
+      const want = new Set(i.roles.map((r) => r.toLowerCase()));
+      const keep = new Set(sn.nodes.filter((n) => want.has(n.role.toLowerCase())).map((n) => n.ref));
+      lines = lines.filter((l) => keep.has(l.split(' ')[0]));
+    }
+    if ((i.under || i.roles?.length) && max !== undefined && lines.length > max) lines = lines.slice(0, max);
     // --fp none: the fingerprints come off last, so a --since diff still compares like with like.
-    if (i.fp === 'none') lines = lines.map((l) => l.replace(/ fp:[0-9a-f]{12}$/, ''));
+    if (fpMode === 'none') lines = lines.map((l) => l.replace(/ fp:[0-9a-f]{12}$/, ''));
     return [head, ...lines];
   },
 });
@@ -1184,12 +1244,14 @@ export const watch = defineOp({
     ctx,
   ) {
     const w = watchOf(ctx, i.session);
+    // A lean session reads the newest 20 rows unless the call gives a limit.
+    const lean = sessionsOf(ctx).get(i.session).lean;
     const q = {
       since: i.since,
       kinds: i.kinds,
       match: i.match,
       level: i.level,
-      limit: i.limit,
+      limit: i.limit ?? (lean ? 20 : undefined),
       fields: i.fields,
       human: i.human,
     };
@@ -1240,6 +1302,7 @@ export const ops: OpDef[] = [
   screenCapture,
   sessionStart,
   sessionStop,
+  sessionLean,
   sessionList,
   open,
   snap,
