@@ -1,8 +1,8 @@
 # Workbench GUI reorganization: plan
 
-Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot (chat `playblocks-bot`) from the brainstorm with Dan (his messages t207u to t214u, kept as running notes in `review/gui-plan-notes.md` outside the repo). Nothing is built and nothing is locked. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI; running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
 
-Read with: `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
+Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
 
 ## 1. Goal and principles
 
@@ -15,6 +15,23 @@ Read with: `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENT
 3. **No floating sections of blocks for definitions** (t212u): definitions live in a collapsible tree of profiles and their inheritance; the editor opens only for the one definition clicked.
 4. Built-ins are locked and styled so; an edit offers a copy to the profile being edited, or the original behind a firm warning (t210u, t211u).
 5. Every panel resizable, collapsible and remembered (t207u).
+
+**Dan's direction from his live tour of the new GUI (t219u, 2:53 PM MST), all marked "Dan's direction (t219u)":**
+
+6. **Block selection persists** when focus moves to another panel or out of the app (4.5.1).
+7. **Multi-select:** click selects; Shift+click selects a range; Ctrl+click toggles individual blocks (4.5.1).
+8. **Selection is shared and visible** to people and AI agents, so it can point at the blocks being talked about; agents can read and set or highlight the selection directly (4.5.1, 9.2).
+9. **Clear run controls:** a highlighted or selected block shows play, pause and stop buttons on mouse hover, for running from that block or running the selection, and for pausing and stopping the run (4.5.2).
+10. **The overlay and HTML-injected component tools** used for collaborating on regular DOM pages (`overlay.ts` and friends) are available inside the Workbench GUI itself (9.5).
+11. **The chat panel** can be resized, moved anywhere in the Workbench, and can appear or anchor near the control or component it refers to (4.7).
+
+**Dan's direction on learning the blocks (t220u, 2:57 PM MST).** Dan finds many blocks confusing in general: it isn't clear how to build even a simple click step sentence, and the grey file-header block (the folded import lines) isn't self-explanatory. All marked "Dan's direction (t220u)":
+
+12. **A built-in Workbench tutorial** walks a person through the Workbench and building simple tests, starting with a single click step (4.8).
+13. **Every block has its own mini tutorial** that walks the person through it (4.8).
+14. **Tutorials are predefined and run without an AI agent driving them.** AI agents can trigger a predefined tutorial, but don't author it live (4.8, 8.2).
+15. **A scratch work area** for trying out and learning blocks, separate from project tests and not saved into the project (4.8).
+16. **The file-header block needs a clear label or explanation** (P13 in 2.1).
 
 **Core requirements added by Dan (t214u), binding on everything below:**
 
@@ -52,6 +69,8 @@ What exists today (read from the repo on 2026-12-14, `main` at `dcbcb46d`):
 | P10 | Settings and the master block are HTML forms and a modal, not the framing block the locked design asks for (see 2.2). | `app.js` 3690 to 3740 |
 | P11 | No search across tests, flows, data, definitions and steps. | none exists; `search.*` ops search snapshots and logs only |
 | P12 | No light theme, no small-width behaviour, almost no ARIA, no command palette, no layout memory. | section 2 |
+| P13 | **Usability finding (Dan's direction, t220u).** The grey file-header block that folds the import lines is not self-explanatory: its label ("▸ file header (2 imports, hidden)") and tooltip do not say what it is for or that the editor owns those lines, so a person new to the Workbench cannot tell whether it matters. It needs a clear label or explanation (4.5, "Hidden plumbing"). | `blocks.js` lines 2332 to 2339; Dan's tour |
+| P14 | **Usability finding (Dan's direction, t220u).** Many blocks are confusing in general; it is not clear how to build even a simple click step sentence. Addressed by the tutorials and the scratch area (4.8). | Dan's tour |
 
 ### 2.2 Gaps from locked design, recorded for Dan's t213u
 
@@ -229,7 +248,7 @@ Pointers: every node has a stable pointer, proposal: `defs:Pega/Claims/types/Dro
 ### 4.5 Canvas and the block menu
 
 - **Tabs** for open items (a test or flow, a data file, a profile or a definition node, the master frame), each with a dirty dot, a close button and a middle-click close; reopening restores. The view switch (Steps, Picture, Code, Log) is a segmented control in the canvas's own toolbar, with the log's run selectors beside it, shown only for a test. **Split…** keeps its meaning (a second spec beside the first, drag steps across).
-- **Hidden plumbing.** Import lines and other plumbing the editor owns collapse into one folded "file header" row ("2 imports, hidden"), closed by default; opening it shows them as read-only code (they are still saved byte for byte: it is a view change only). Fixes P5. (Dan agreed the imports are not for the canvas, t207u.)
+- **Hidden plumbing.** Import lines and other plumbing the editor owns collapse into one folded "file header" row ("2 imports, hidden"), closed by default; opening it shows them as read-only code (they are still saved byte for byte: it is a view change only). Fixes P5. (Dan agreed the imports are not for the canvas, t207u.) **P13 (t220u):** the folded row needs a clear label or explanation; the wording is not decided here (Q22).
 - **The block menu** replaces the flat strip. It is a categorized flyout with a search box at the top, opened by a toolbar button and docked beside the canvas; recent blocks on top; every block has a plain-language name and a one-line tooltip, and the cryptic ones are renamed in the menu only (a code-visible label stays in the block's tooltip): "text value" (`pb_pill`, the empty quote), "pick by position" (`pb_pos`, `#1`), "reach into a value" (`pb_reach`, `( ).name`). Proposal: adjust the categories to the real blocks:
 
 | Category | Blocks (type) | Note |
@@ -243,6 +262,35 @@ Pointers: every node has a stable pointer, proposal: `defs:Pega/Claims/types/Dro
 
 - **Pickers inside a block are not redesigned.** The slot menus follow the locked **menu tree** of batch 33 (References, element tag groups, Other elements, Value types, Counts, States, Relations, Order, Quantifiers, Group; empty groups hidden; order follows the slot) and the typed add-step box (`+`, `/`, Enter) stays the fastest way to add a step. This plan changes only the toolbox of whole blocks.
 - **Context toolbar** on the selected block: Settings… (opens that block's settings groups in its frame, section 6), Table…, Pause here, Run in the background, Info. The existing right-click entries stay.
+
+#### 4.5.1 Block selection (Dan's direction, t219u)
+
+**What exists today.** Blockly selects one block at a time, and Blockly 13 ties that selection to focus (`app.js`: "The selected step (Blockly 13 tracks selection through focus)"), so the selection is lost when focus leaves the canvas. Separately, **picked blocks** exist (Dan, voice, 2026-12-04 17:10, locked): Shift+click picks or unpicks several blocks, they get a dashed blue outline (`pb-picked`), and agents read them from `wb.state` (`picked`, each block's text and styles; `selected` is the selected step). `wb.select <text or #n>` selects one block, scrolls to it and flashes it.
+
+**Requirements.**
+
+1. **The selection persists** (t219u): it stays drawn and readable after focus moves to another panel, to the chat, or out of the application window, until the person or an agent changes or clears it. The selection is the Workbench's own state, held apart from Blockly's focus-based selection, and is redrawn from that state after focus changes and after a tab switch or a re-render. It is view state and is never saved in a spec.
+2. **Multi-select** (t219u):
+   - **Click** selects that one block and replaces the selection.
+   - **Shift+click** selects the range from the anchor block (the last block clicked without Shift) to the clicked block.
+   - **Ctrl+click** toggles that block in or out of the selection.
+   - Keyboard (proposal, following the tree pattern of 4.3): Shift with the arrow keys extends the selection; Esc clears it; Ctrl+A is left to the browser and Blockly as today.
+   - What "range" means is not settled: block order in the file (top to bottom, the order a person reads steps) is the proposal; Q18 asks Dan. Nested blocks and a selection that spans containers are part of the same question.
+3. **One shared selection, seen by both** (t219u): the selection is one set of blocks that people and agents both see and both can change. The drawing differs from Blockly's own focus ring by a clear, labelled style, so "selected" is never confused with "focused" or with "picked" (see the conflict in section 11). Selected blocks are listed in the status line ("3 blocks selected") and in the Inspector's Block info.
+4. **Agents read and set it directly** (t219u): `wb.state` reports the whole selection (not only one selected block); the agent sets it, adds to it, clears it, and highlights (flashes) blocks in it. See the op table in 8.2 for what exists and the gaps. A change to the selection by the agent or the person is a person-visible cue like the other agent cues (A53: an outline and a status-line note), and is reported as an event so the other side learns of it (`events.wait`, section 9).
+5. **Pointing while collaborating** (t219u): a person or an agent can select the blocks they are referring to in chat; the chat message can name them ("the 3 selected blocks"). A selection made by an agent looks different from one made by the person only by a small "by agent" or "by you" label, never by colour alone.
+
+#### 4.5.2 Run controls on a block (Dan's direction, t219u)
+
+**What exists today.** ▶ Run test runs the open file (`test` with `workbench: true`, rows and breakpoints). "Pause here" on a step sets a breakpoint (Dan, 2026-12-03, locked; never saved in the test file); at a breakpoint the pause bar (`#pause-bar`: Continue, Step, Stop) appears, backed by `pause.state` and `pause.resume` (continue, step, stop). There is no way to pause a run that is not at a breakpoint, and no way to run from one block or to run only the selection.
+
+**Requirements.**
+
+1. **Hover buttons** (t219u): hovering a highlighted or selected block shows three buttons on it: **play**, **pause** and **stop**. The buttons are also reachable by keyboard (they are focusable and named for screen readers, 8.6), so hover is not the only way to them.
+2. **Play** runs from that block, or runs the selection (t219u: "run from that block or run the selection"). Which of the two a single Play does, and how the other is reached, is not settled: Q19.
+3. **Pause** pauses the run; **stop** stops it (t219u). Resume after a pause continues. What pause means for a run that is between steps is a build question tied to the ops below.
+4. **Mapping to ops.** Play uses `test` (the run op; a "from block" or "selection" scope is a gap, ✚, until an option exists). Pause and stop at a breakpoint use `pause.resume` (continue, step, stop). Pausing a running test that is not at a breakpoint, and stopping a running test from outside, are gaps (✚): no such op exists today. The hover buttons call only these ops, through commands in the command registry (8.2), so the agent can do the same.
+5. The existing pause bar and "Pause here" stay; the hover buttons are the same commands shown on the block.
 
 ### 4.6 Inspector (right, with tabs)
 
@@ -259,6 +307,27 @@ Tabs keep their state; the active tab is remembered; a tab with something that n
 ### 4.7 Chat
 
 A panel of its own (not squeezed under the references), docked bottom-right by default, dockable to the right column, the bottom strip, or popped out (the existing pop-out of Phases 36 and 37 stays: Picture-in-Picture, the chat window, `chat.dock`). Unread count on its rail icon; questions from the agent (`ask`) show above the input and are never lost when collapsed; Enter sends, Shift+Enter adds a line; the input keeps its text across panel moves.
+
+**Dan's direction (t219u): the chat can be resized, moved anywhere in the Workbench, and can appear or anchor near the control or component it refers to.**
+
+- **Resize and move:** the Chat panel is dragged by its title bar and resized from its edges, anywhere inside the Workbench window, and can be docked back to its default place (bottom-right) with one command. This extends the existing dragged, resized and popped-out chat of the in-page overlay (Phases 36 and 37) to the Workbench window's own Chat panel. Its place, size and docked state are remembered in browser storage like the rest of the layout (8.8), never in the project.
+- **Anchor near what it refers to:** the chat can appear next to the block, control or panel a message is about. An anchor is a block, an Explorer or Definitions node, or a control named by its command id. The chat follows the anchor when the canvas scrolls or zooms, and never covers the thing it points at (it takes the side with room). The person can unpin it and drag it away.
+- **Ops:** `wb.layout` (built) holds the chat's size and collapsed state; moving and anchoring need more of the same layout state, and a way for the agent to place or anchor the chat (gap, ✚, 8.2). The in-page chat window (`chat.open`, `chat.dock`) is unchanged.
+- The chat keeps its ids (`#chat-text`, `#chat-send`), its unread count and the question chip, so HCR 07 to 14 and 62 keep passing wherever it sits.
+
+### 4.8 Tutorials and the scratch work area (Dan's direction, t220u)
+
+**Requirements.**
+
+1. **Built-in Workbench tutorial** (t220u): a tutorial that walks a person through the Workbench and through building simple tests, starting with a single click step. It is started from the Workbench (a Help entry; where it sits is not decided here).
+2. **A mini tutorial for every block** (t220u): each block kind in the block menu and each block on the canvas offers its own mini tutorial that walks the person through that block.
+3. **Predefined, no agent needed** (t220u): tutorials are written in advance and shipped with PlayBlocks. They run on their own, with no AI agent driving them. An AI agent can **trigger** a predefined tutorial, but does not author it live. The person's progress is kept for them (browser storage, as the layout is, 8.8), never in the project.
+4. **Scratch work area** (t220u): a place to try out and learn blocks, separate from the project's tests, and **not saved into the project**. It is where the tutorials can have the person build a step without touching a project test. Its lifetime (kept across reloads or cleared) is not decided here (Q23).
+5. **How a tutorial shows itself** can reuse the collaboration tools (highlights, labels, walkthrough steps, 9.5) once those work in the Workbench window; the plan does not decide the drawing.
+
+**Ops.** None exists for tutorials today. Gaps (✚): `tutorial.list` (the predefined tutorials and their steps' titles), `tutorial.start <id>` (start one, for the person or triggered by an agent), `tutorial.state` (which tutorial and step is current), `tutorial.next`, `tutorial.back`, `tutorial.stop`; and for the scratch area `scratch.open`, `scratch.state`, `scratch.clear` (names proposed; check `ops` first). Each tutorial is data shipped with the package, so an agent can list and start it but has no op to write one.
+
+**Relation to existing parts.** The sandbox ops (`sandbox.*`, Phase 51) make throw-away branches of the project's files kept in `.playblocks/sandboxes/` inside the project folder, and `promote` writes them back; they are not the scratch area as Dan describes it, which is separate from project tests and not saved into the project. `guide.walkthrough` guides a person through a page one step at a time, driven by whoever calls it; a tutorial differs in being predefined and self-running.
 
 ## 5. The editing model: built-ins, copies and originals
 
@@ -367,6 +436,14 @@ Each leaf has a **Try** box in the Inspector so a definition is tested where it 
 | Chat, questions, pointing, record, palette | `chat.*`, `ask`, `events.wait`, `point`, `record.*`, `palette.*` | ⊕ unchanged |
 | Control chip, Take and Release | `control.take\|release\|status` | ⊕ unchanged |
 | Session and page tools in the Inspector | `session.*`, `snap`, `audit`, `overlay.inject` | ⊕ unchanged |
+| Block selection: persists, multi-select (Dan's direction, t219u) | read: `wb.state` (`selected`, `picked`); set one block: `wb.select <text or #n>` (selects, scrolls, flashes) | ⊕ one block; ✚ the whole selection: `wb.state` needs a list of the selected blocks with who selected them; ✚ setting a set or a range (for example `wb.select` with several blocks and `--add`, `--toggle`, `--clear`, `--range`; names proposed, check `ops` first) |
+| Agent highlight of blocks (t219u) | `wb.select` flashes the one block it selects | ⊕ flash on select; ✚ highlighting without changing the selection, and highlighting several blocks (a `wb.highlight` gap, proposed name) |
+| Run controls on a block: play, pause, stop (t219u) | `test` (Run test), `pause.state`, `pause.resume` (continue, step, stop) | ⊕ run the file, and continue, step or stop at a breakpoint; ✚ run from a block or run the selection (a scope on `test`); ✚ pause a running test that is not at a breakpoint; ✚ stop a running test from outside |
+| Overlay and HTML-injected component tools in the Workbench window (t219u) | page side: `overlay.inject`, `guide.place`, `guide.clear`, `guide.list`, `guide.catalog`, `guide.walkthrough`, `point`, `demo`, `ask`, `chat.*` | ⊕ on the page under test; ✚ the same tools aimed at the Workbench window: placements and question cards on blocks and controls, and a target for the Workbench window (9.5) |
+| Chat panel moved, resized, anchored (t219u) | `wb.layout` (chat size, collapsed); `chat.open`, `chat.dock` (the chat window) | ⊕ size and collapsed; ✚ the chat's position, floating or docked, and its anchor |
+| Built-in tutorial and per-block mini tutorials (Dan's direction, t220u) | none | ✚ `tutorial.list`, `tutorial.start`, `tutorial.state`, `tutorial.next`, `tutorial.back`, `tutorial.stop` (proposed names); an agent may start a predefined tutorial, never write one |
+| Scratch work area (t220u) | none (`sandbox.*` is a different thing, see 4.8) | ✚ `scratch.open`, `scratch.state`, `scratch.clear` (proposed names) |
+| File-header label (t220u, P13) | none needed: a label and tooltip are view text | no op; the label text is read by `wb.state` only if it reports the header |
 
 *Note on the block menu and principle 24.* The categories in 4.5 are a **proposal for Dan's reading**; the build derives the menu from the one grammar model and the block registry (word categories, verb groups), never from a second hand-written list in `app.js`, so the grammar stays the logic. The category names are labels over groups the model already has.
 
@@ -435,12 +512,17 @@ The **Human Collaboration Regression** (`docs/regression/hcr.md`; its chats, que
 | **Watching what the person does** (57) | none in the GUI | unchanged (CLI/MCP) | `watch --human` |
 | **Human mode** (01, 06, 30) | n/a | every new `wb.*` op keeps the `human` input tag; the human MCP server lists them | surface filter |
 | **Windows desktop guide from the floating chat** (W04, W05, W06) | chat window | unchanged | `chat.*`, `guide.mode` |
+| **Shared block selection** (Dan's direction, t219u) | `wb.select` selects and flashes one block; `wb.state` reports `selected` and `picked` | selection drawn on the canvas and listed in the status line and Block info; the agent reads and sets it; agent and person changes are cued | `wb.select`, `wb.state` (⊕ one block; ✚ set and read the whole selection, ✚ `wb.highlight`) |
+| **Run controls on a block** (t219u) | Run test, pause bar, "Pause here" | play, pause and stop on hover of a highlighted or selected block | `test`, `pause.state`, `pause.resume` (⊕; ✚ scopes and pause or stop outside a breakpoint) |
+| **Placements, question cards and pointing in the Workbench window** (t219u) | only on the page under test (`overlay.ts`) | the same tools in the Workbench window, on blocks and controls (9.5) | `guide.*`, `ask`, `point`, `demo` (⊕ page; ✚ Workbench target) |
+| **Chat moved and anchored** (t219u) | Chat panel docked bottom-right; popped out with `chat.open` | dragged, resized, moved anywhere, anchored near what it refers to (4.7) | `wb.layout` (⊕; ✚ position and anchor) |
+| **Tutorials and scratch area** (Dan's direction, t220u) | none | Help entry for the built-in tutorial; a mini tutorial on every block; the scratch area as its own tab or place, marked as not saved | ✚ `tutorial.*`, `scratch.*` |
 
 ### 9.3 Agent control of the new GUI
 
 - **Drive.** Every new view (4.2 to 4.7, 6) has a `wb.*` op (8.2). The agent can open a test, a data property or a definition by pointer, switch Explorer mode, search, collapse or size a panel, switch theme, and read all of it back.
 - **Chat.** The Chat panel is first-class and always reachable (rail icon, Alt+4, `wb.layout`). The agent can write to it, ask questions, and read the person's answers whether it is collapsed or not.
-- **Lock out.** Shared control keeps its meaning exactly: the agent takes control (`control.take`), the page shield holds the person's input on the page under test, and the control chip shows it. *New and flagged (Q8):* today control covers the page session and the input to it, not the Workbench window's own editing. If Dan wants "lock out humans" to also freeze editing in the Workbench window (canvas, trees), that is a **new capability** (a scope on `control.take` plus a visible read-only state), not something this plan assumes.
+- **Lock out.** Shared control keeps its meaning exactly: the agent takes control (`control.take`), the page shield holds the person's input on the page under test, and the control chip shows it. *Flagged (Q8; A48 left it as today, page only):* today control covers the page session and the input to it, not the Workbench window's own editing. If Dan wants "lock out humans" to also freeze editing in the Workbench window (canvas, trees), that is a **new capability** (a scope on `control.take` plus a visible read-only state), not something this plan assumes. Dan's t219u asks for the page's overlay tools inside the Workbench window (9.5); the page's shield and banner are among the overlay's parts, so that direction bears on Q8, and the plan does not decide it.
 - **Collaborate.** The agent never silently overrides the person's work in the window. If the person has unsaved edits in the tab an agent op would replace, the agent's `wb.open` opens a **new tab** instead and says so in its reply; dialogs the person opened are not closed by an agent op; the agent's navigation flashes and announces itself (cues above); the person can say "follow the agent" (the tab and tree follow agent navigation) or not (the agent's opens are shown as tab badges only). A person's explicit act always wins over an agent's view op.
 - **No GUI-only decisions an agent cannot make.** The first-edit dialog (section 5) and the "edit the original" warning are *views of op arguments*: an agent chooses `copy` (the default) or `--original` with the returned usage count directly; nothing waits on a click only a human can make.
 
@@ -450,6 +532,39 @@ The **Human Collaboration Regression** (`docs/regression/hcr.md`; its chats, que
 2. **HCR text.** Steps that name the old layout are updated to the new location in the same commit as the phase, with the **same pass criteria**: 54 (Settings: now the master frame and a block's settings groups; also note the step names `playblocks.settings.yaml`, which `plan.md` already replaced with `pb_settings/master.ts`), 56 (Categories and Data: Definitions ▸ Element types, and Data mode's tree editor instead of "data as blocks"; the criterion "the data file changes only in that cell, comments and spacing unchanged" stays), 55 (blocks are found in the block menu by search), 49 to 52 (unchanged ops). Each change is listed in the phase's report.
 3. **Run.** Per AGENTS.md and `hcr.md`: the full HCR runs only when Dan asks. Each phase runs, targeted and on Windows and Chrome only, the e2e files its change touches plus the single HCR tests it may affect and records why (W2: 49, 50, 55; W3 and W4: 56; W5: 54; W6, W7: 56; W9: 07, 11, 28, 29, 41 to 44, 52). No full regression (it is on hold, Dan 2026-12-14).
 4. **New HCR cases (proposals), added when built:** PB-HCR-59 the agent arranges the window (`wb.layout`: collapse, resize, reload, layout restored); PB-HCR-60 the control chip follows `control.take|release` within a second and survives a collapsed Inspector; PB-HCR-61 the agent opens a definition node while the person has unsaved edits (new tab, nothing lost); PB-HCR-62 a question waits while Chat is collapsed (chip shown, answer returns to the agent); PB-HCR-63 the agent's search and its scopes are visible and readable (`wb.search`, `wb.state`); PB-HCR-64 first-edit dialog and its op equivalent give the same result (copy default; original needs the explicit argument).
+
+### 9.5 The page's collaboration tools inside the Workbench window (Dan's direction, t219u)
+
+**Requirement.** The same overlay and HTML-injected component tools used for collaborating on regular DOM pages are available inside the Workbench GUI itself: highlights, labels, arrows, spotlights, badges, comments, checklists and the pretend cursor (`guide.place`, `guide.clear`, `guide.list`, `guide.catalog`), walkthroughs (`guide.walkthrough`), question cards (`ask`), pointing (`point`), demonstrations (`demo`), and the chat.
+
+**What exists today.** These tools draw in the overlay that `overlay.ts` puts into the session's page (and, on a desktop app, the chat window). They aim at page elements by a step's description (`target`). The Workbench window itself is driven by the `wb.*` ops and shows agent cues (A53), but it has no placements, question cards drawn next to a control, or pointing.
+
+**What the plan asks for (thin overlay).**
+
+1. The tools keep their ops, their names and their behaviour; the only addition is a **target that names something in the Workbench window**: a block (by the same text or `#n` as `wb.select`, or a selection), an Explorer or Definitions node (by pointer), or a control (by its command id). A call with no target kind stays as today, aimed at the page.
+2. The drawing in the Workbench window uses the same placement kinds and the same catalogue (`guide.catalog`), so an agent learns one set of tools. Where a placement in the Workbench cannot be drawn (a collapsed panel, a closed tab), the reply says so, as page placements report a lost or hidden target.
+3. Placements in the Workbench window never change the test, the spec or the selection's meaning, and are cleared by `guide.clear`. They are not saved anywhere in the project (principle 17).
+4. Nothing about the page overlay changes: HCR 04, 07 to 23 and 41 to 48 stay as they are, and the Workbench window's placements stay out of page snapshots because they are not on the page.
+
+**Relation to the lock-out question (Q8).** The page's overlay also carries the shared-control shield and the "Take control" banner. If the overlay tools come into the Workbench window, a shield for the Workbench window becomes possible, which is the capability Q8 asks about. Whether it is wanted, and who may take control of the Workbench window, is Dan's call; A48 left lock-out as the page only. The plan flags this and does not decide it.
+
+**Agent control.** With these tools the agent can point at, label and walk a person through the Workbench window itself, ask a question next to a control, and see the person's answer through `events.wait`, the same way it does on a page. The person can point at a block for the agent (`point` with a Workbench target).
+
+### 9.6 New HCR cases for Dan's direction (proposals, numbered after the highest existing: 64)
+
+- **PB-HCR-65 Block selection persists (P, A).** P selects a block, clicks into the Explorer, then the chat, then outside the browser window, and returns. Pass: the block stays drawn as selected each time; `wb.state` still reports it.
+- **PB-HCR-66 Multi-select, shared and set by the agent (P, A).** P clicks one block, Shift+clicks another, Ctrl+clicks a third. A reads `wb.state`. A sets a selection and highlights blocks. P changes the selection. Pass: the range and the toggles are as in 4.5.1; A's read matches what P sees; P sees A's selection and highlight, with the "by agent" label; A learns of P's change through `events.wait` or `wb.state`. (Depends on Q16.)
+- **PB-HCR-67 Run controls on a block (P, A).** P hovers a selected block: play, pause and stop appear. P plays from that block, pauses, resumes, stops. A does the same through the ops. Pass: the run starts at that block or runs the selection as Q19 decides; pause and stop behave as the pause bar does; the agent's calls give the same result.
+- **PB-HCR-68 Overlay tools in the Workbench window (A, P).** A places a highlight and a label on a block, a question card next to a control, and asks P to point at a block. Pass: P sees each on the Workbench window; the answer and the pointed block reach A; the page under test is unchanged; page-side placements still work.
+- **PB-HCR-69 The chat moved and anchored (P, A).** P drags and resizes the chat, anchors it near a block, scrolls the canvas, reloads. A moves or anchors it through the op. Pass: the chat keeps its place and size after reload, follows the anchor, stays reachable, and chat, questions and ids work as in 07, 11 and 62.
+- **PB-HCR-70 Lock-out and the Workbench window (A, P).** Only if Dan decides Q8 and Q20: the agent's control covers the Workbench window. Pass: to be written from his decision.
+- **PB-HCR-71 The built-in tutorial without an agent (P).** P starts the built-in tutorial and follows it to a single click step. Pass: each step is shown and checked without any agent call; the project's tests are unchanged (`git status` clean).
+- **PB-HCR-72 An agent triggers a predefined tutorial (A, P).** A runs `tutorial.list`, then `tutorial.start` for the built-in tutorial and for one block's mini tutorial; P follows them. A tries to change a tutorial's content. Pass: the tutorials run as predefined; `tutorial.state` shows the step P is on; there is no op that lets A write a tutorial.
+- **PB-HCR-73 The scratch work area (P, A).** P opens the scratch area, builds and runs a click step, reloads; A reads `scratch.state`. Pass: the area is separate from project tests, nothing is saved into the project, and A's read matches what P sees.
+
+### 9.7 Finding: the old settings file name
+
+On current `main`, `src/steps/master.ts` saves the master block as `pb_settings/master.ts`, and `docs/plan.md` (line 708) says `playblocks.settings.yaml` goes away. Two places still name the old file:Two places still name the old file: HCR 54's pass criterion in `docs/regression/hcr.md` ("`playblocks.settings.yaml` holds the pause") and step 3 of the test brief `docs/review/grok-gui-test-2026-12-14.md` ("`playblocks.settings.yaml` must change the same way the dialog changes it"). This plan does not change those files; the finding is for their owners.
 
 ## 10. Phased implementation
 
@@ -503,6 +618,44 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 - Features: Inspector tabs and the Definitions tab, the dedicated Chat panel with the question chip, agent-activity cues and follow-the-agent, remaining accessibility and performance budgets, retire every old dialog and the Project map (Q5) after the parity gate, final selector cleanup.
 - Tests: the accessibility checks (roles, focus order, contrast tokens), budgets, e2e for cues; the HCR cases 07, 11, 28, 29, 41 to 44, 52, 59 to 64.
 
+**New phases for Dan's direction (t219u).** They come after the phases above; each starts with its ops, CLI, tests and `ops` entry, so the GUI part is never built before the op that backs it.
+
+**W10. Block selection: persistent, multi-select, shared with agents**
+- Features: the selection as the Workbench's own state (4.5.1); persists across focus changes, tab switches and re-renders; click, Shift+click range, Ctrl+click toggle; keyboard extension; drawn with a labelled style distinct from focus and from picked blocks; count in the status line; Inspector Block info; "by agent" or "by you" label; events when the selection changes.
+- Ops: extend `wb.state` (the selected blocks, who selected them); extend `wb.select` to a set or range, with add, toggle, clear and range (✚); `wb.highlight` (✚, proposed name) to flash blocks without changing the selection.
+- Docs: `guide/workbench.md`, `src/workbench/README.md`, the style dictionary entry for the new selection style.
+- Tests: unit for the selection model (range, toggle, persistence after focus loss, tab switch); e2e (click a block, click into the Explorer and into the chat, blur the window: selection still drawn; Shift and Ctrl clicks; agent reads `wb.state`; agent sets and highlights).
+- HCR: 49 (agent selects a block, still passes with one block), new 65 and 66.
+- Conflict to settle first: Shift+click is picked blocks today (section 11, Q16).
+
+**W11. Run controls on a block**
+- Features: play, pause and stop buttons on hover of a highlighted or selected block, and by keyboard; play runs from that block or runs the selection (Q19); pause and stop the run; the pause bar stays.
+- Ops: `test` with a scope for a block or a selection (✚); `pause.resume` (continue, step, stop) at a breakpoint (⊕); pause and stop a running test outside a breakpoint (✚).
+- Docs: `guide/workbench.md`, the agents' guide entry for running.
+- Tests: unit for the command registry entries; e2e (hover shows the buttons; play from a block runs from there; pause and resume; stop) on a scratch project.
+- HCR: 55 (block menu and blocks, unchanged), new 67.
+
+**W12. The page's collaboration tools in the Workbench window**
+- Features: 9.5: placements, question cards, pointing, walkthroughs and demonstrations aimed at blocks, nodes and controls of the Workbench window; same catalogue and kinds; lost or hidden targets reported; cleared by `guide.clear`.
+- Ops: a Workbench target on `guide.place`, `ask`, `point`, `demo`, `guide.walkthrough` (✚, additive), and a read of what is placed in the window (`guide.list` with the window, ✚).
+- Docs: `guide/workbench.md`, `guide/tools.md`.
+- Tests: e2e (place a highlight on a block and on a control; a card next to a control; the person answers; the reply reports a hidden target when the panel is collapsed); page-side overlay tests unchanged.
+- HCR: 15, 16, 18, 22 (page side, unchanged), new 68 and 70.
+
+**W13. The chat panel: moved, resized, anchored**
+- Features: 4.7: drag by the title bar, resize, move anywhere in the Workbench, dock back, anchor near the block, node or control a message refers to, follow on scroll and zoom, unpin.
+- Ops: `wb.layout` extended with the chat's position, floating or docked, and anchor (✚, additive); `chat.open` and `chat.dock` unchanged.
+- Docs: `guide/workbench.md`.
+- Tests: e2e (drag, resize, reload restores, anchor follows a scrolled block, ids kept); small-width behaviour (8.8).
+- HCR: 07, 11, 62 (chat reachable wherever it is), new 69.
+
+**W14. Tutorials and the scratch work area (Dan's direction, t220u)**
+- Features: the built-in Workbench tutorial that starts with a single click step; a mini tutorial for every block; predefined tutorial data shipped with the package, running with no agent; an agent can start one; the scratch work area, separate from project tests and never saved into the project; the file-header label or explanation (P13).
+- Ops: `tutorial.list`, `tutorial.start`, `tutorial.state`, `tutorial.next`, `tutorial.back`, `tutorial.stop`; `scratch.open`, `scratch.state`, `scratch.clear` (✚, proposed names). Tutorials that point at things in the Workbench window depend on W12.
+- Docs: `guide/workbench.md`, `src/workbench/README.md`, a guide page for the tutorials.
+- Tests: unit (tutorial data is valid, every block kind in the block catalogue `wb.blocks` has a mini tutorial, the scratch area writes nothing under the project); e2e (start the tutorial with no agent, walk to the first click step, open a block's mini tutorial, use the scratch area and check `git status` shows no change in the project, the file-header label).
+- HCR: new 71, 72 and 73.
+
 ## 11. Check against the guiding principles and locks (Dan, t214u)
 
 Every proposal was read against AGENTS.md principles 1 to 24 and the locked batches it touches. **Tension** means a point that needs Dan, not a decision made here.
@@ -537,6 +690,25 @@ Every proposal was read against AGENTS.md principles 1 to 24 and the locked batc
 - The guiding rule "nothing locked is left unbuilt silently": the gap rows of 2.2 and the ✚ ops of 8.2 become `gaps.md` rows.
 - HCR rule (9): no test weakened, skipped or deleted.
 
+**Dan's direction t219u, checked against the principles and locks.**
+
+| Item (t219u) | Result |
+| --- | --- |
+| Persistent selection, multi-select | **Conflict with a lock.** Picked blocks (Dan, voice, 2026-12-04 17:10, locked) use **Shift+click** to pick or unpick several blocks, and agents see them in `wb.state` (`picked`). Dan's new direction gives Shift+click to **range** selection and Ctrl+click to toggling. The two cannot both own Shift+click. Also, two multi-block sets ("picked" and "selected") would confuse people and agents. Q16 asks Dan: merge the two into one shared selection, or keep both with different keys. Until he decides, the build does not change the picked-blocks behaviour. |
+| Shared selection visible to agents | Principle 9: the selection must be readable and settable by ops (8.2, gaps named). Principle 10: `wb.state` stays small; the selection list is short. Consistent if the gaps are filled. |
+| Run controls on a block | Consistent with the locked breakpoints ("Pause here", 2026-12-03) and the pause bar; the buttons are the same commands. Principle 19: a run's tier is unchanged. No conflict found. Gaps in 8.2. |
+| Overlay tools in the Workbench window | Principle 9: needs ops with a Workbench target (gaps named). Principle 17: placements are never saved. Principles 5, 6 and 19: the collaboration ops are tagged `human`, so a human-mode agent keeps them. **Bears on Q8** (lock-out scope), see 9.5; not decided here. HCR page-side tests must keep passing (9.1). |
+| Chat moved, resized, anchored | Principle 17: place and anchor are browser state, never in the project. HCR 07 to 14 and 62 must keep passing wherever the chat sits. No conflict found. |
+
+**Dan's direction t220u, checked against the principles and locks.**
+
+| Item (t220u) | Result |
+| --- | --- |
+| Built-in tutorial; mini tutorial for every block | Principle 9: needs ops (gaps named). Principle 22: tutorial content is shipped; whether a project may add or change tutorials is not asked by Dan and is not decided here. No conflict found. |
+| Predefined, runs without an agent; agents only trigger | Consistent with principle 9 (the trigger is an op). No conflict found. |
+| Scratch work area, not saved into the project | Principle 17: nothing the Workbench keeps may be needed to run a test; consistent if nothing is written into the project. Principle 13: plain files are the truth; the scratch area must not become a second source. Where its contents live (browser storage or a throw-away place outside the project files) is not decided (Q23). **Note:** the existing sandboxes live in `.playblocks/sandboxes/` inside the project folder; the scratch area is not that. |
+| File-header label (P13) | Principle 14: the header is a view of unchanged text; a clearer label changes no saved text. No conflict found. |
+
 ## 12. Open questions for Dan
 
 Each is a question; nothing is decided here. The plan's recommendation is in brackets.
@@ -557,6 +729,16 @@ Each is a question; nothing is decided here. The plan's recommendation is in bra
 14. **Op guard:** adding an explicit `--original` argument (and a returned usage count) to writes that would change a definition the named profile does not own: agreed?
 15. **HCR upkeep:** may the build update the location wording of HCR 54, 55 and 56 (same pass criteria) in the same commits, and add the new cases 59 to 64?
 
+16. **Shift+click (t219u versus the picked-blocks lock of 2026-12-04).** Picked blocks use Shift+click to pick or unpick several blocks. Your new direction gives Shift+click to range selection and Ctrl+click to toggling. Should picked blocks and the selection become one shared selection, and which keys do what? [Not decided here; the build leaves picked blocks alone until you answer.]
+17. **Selection scope.** Does the persistent selection also apply to blocks in the definition editors and the master block, or only to the test and flow canvas?
+18. **Range.** Is a Shift+click range the blocks in file order between the anchor and the clicked block, and does it include nested blocks inside them?
+19. **Play.** On a block with a selection, does Play run from that block, run the selection, or offer both (a menu on the button)?
+20. **Overlay tools in the Workbench window and lock-out (Q8).** Should the overlay's shield and "Take control" banner come into the Workbench window with the other tools, so the agent's control can cover the window?
+21. **Chat anchor.**21. **Chat anchor.** Who decides the anchor: the person, the agent (through an op), or both, and does the chat follow the anchor or only appear there once?
+22. **File-header label (P13).** What should the folded file-header block say, and should it explain that the editor owns the import lines and saves them unchanged?
+23. **Scratch area lifetime and place.** Is the scratch area kept across reloads, cleared when the Workbench stops, or cleared by the person? Where does it live, given it is not saved into the project?
+24. **Tutorials.** Who writes and maintains the predefined tutorials and the per-block mini tutorials, and may a project add its own?
+
 ## 13. Decision log
 
 Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does with them.
@@ -570,6 +752,8 @@ Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does wi
 | t212u | View and edit all aspects, every profile entity and all word types and variants; no floating blocks; a collapsible tree of the scoped inheritance; the editor appears only at the specific definition | 4.4, 7 |
 | t213u | Blockly for every low-level configuration, setting and definition; only the data tree is non-Blockly; the master block is the outermost block framing the editor with launch, test, flow, block and step nested; reconcile the tree with it | 1, 4.4, 6, 7 |
 | t214u | No conflict with the principles (section 11); the GUI stays thin, with an op for every capability or a named gap (8.2); the agent keeps direct control and the HCR scenarios keep passing (section 9) | 8.2, 9, 11 |
+| t219u (2:53 PM) | Dan's direction from his live tour: persistent block selection; multi-select (click, Shift+click range, Ctrl+click toggle); selection shared and visible to people and agents, agents set or highlight it; play, pause and stop on hover of a highlighted or selected block; the page's overlay and HTML-injected tools inside the Workbench GUI; chat resized, moved anywhere, anchored near what it refers to | 1, 4.5.1, 4.5.2, 4.7, 8.2, 9.2, 9.3, 9.5, 9.6, 10 (W10 to W13), 11, 12 |
+| t220u (2:57 PM) | Dan's direction: many blocks are confusing; a built-in Workbench tutorial starting with a single click step; a mini tutorial for every block; tutorials predefined and run without an agent, agents may trigger but not author; a scratch work area not saved into the project; the file-header block needs a clear label | 1, 2.1 (P13, P14), 4.5, 4.8, 8.2, 9.2, 9.6, 10 (W14), 11, 12 |
 | (proposals, accepted or not objected to by Dan) | Folded import header; Tests naming; block menu categories (adjusted to the real blocks); four menus plus Run button; four panels; three Explorer modes; scope checkboxes with `tag:` and `key:`; built-ins locked with the copy-first dialog | 4, 5 |
 | (proposals made in this plan, not yet seen by Dan) | A fourth Explorer mode (Definitions); command palette and shortcut map; control chip in the top bar; light theme; the tab and follow-the-agent behaviour; the new ops and HCR cases | marked "proposal" where they appear; questions 4, 8, 14, 15 |
 
