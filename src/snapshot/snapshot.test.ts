@@ -5,11 +5,13 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import {
+  agentFacts,
   contrastRatio,
   identityOf,
   loadSnapshot,
   outline,
   query,
+  windowLine,
   queryOne,
   replay,
   Snapshot,
@@ -23,6 +25,36 @@ const shop = new Snapshot(shopFile);
 const notepad = loadSnapshot(join(fx, 'notepad.json'));
 const byName = (s: Snapshot, role: string, name: string) =>
   s.nodes.filter((n) => n.role === role && n.name === name);
+
+function desk(html: string): Snapshot {
+  return new Snapshot({ v: 1, kind: 'desktop', viewport: { width: 800, height: 600 }, html });
+}
+
+test('agent facts name a parked window and count the controls that can be acted on', () => {
+  const open = desk(
+    '<pb-window aria-label="PlayBlocks Test App" data-pb-box="0,0,800,600"><button data-pb-box="10,10,80,30">Go</button><p data-pb-box="10,50,40,16">Hi</p></pb-window>',
+  );
+  assert.equal(agentFacts(open).window, 'normal');
+  assert.equal(agentFacts(open).targets, 1);
+  assert.equal(windowLine(open), undefined);
+  const parked = desk(
+    '<pb-window aria-label="PlayBlocks Test App" data-minimized data-pb-display="none"><button data-pb-box="10,10,80,30">Go</button></pb-window>',
+  );
+  assert.equal(agentFacts(parked).window, 'minimized');
+  assert.equal(agentFacts(parked).targets, 0);
+  assert.match(windowLine(parked) ?? '', /^n\d+ window "PlayBlocks Test App" \[minimized\]$/);
+  const wide = desk('<pb-window aria-label="Chat" data-maximized data-pb-box="0,0,800,600"></pb-window>');
+  assert.equal(agentFacts(wide).window, 'maximized');
+  assert.match(windowLine(wide) ?? '', /\[maximized\]$/);
+  const page = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<button data-pb-box="10,10,40,20">Go</button><a href="#m" data-pb-box="60,10,40,20">More</a>',
+  });
+  assert.equal(agentFacts(page).window, undefined);
+  assert.equal(agentFacts(page).targets, 2);
+});
 
 test('levels: visible, reachable, hidden', () => {
   const lvl = (q: string) => queryOne(shop, q, { mode: 'full' }).level;

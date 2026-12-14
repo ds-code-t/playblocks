@@ -72,7 +72,7 @@ export {
   sources,
   type Surface,
 } from './sources.ts';
-export { type OutlineOptions, outline, revealText } from './outline.ts';
+export { agentFacts, type OutlineOptions, outline, revealText, windowLine } from './outline.ts';
 export {
   type Match,
   matchDescription,

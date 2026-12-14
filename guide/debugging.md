@@ -4,7 +4,7 @@ Isolate before you read a whole log. The failure shows in one place. Ask whether
 
 - Where does it show? `step "<sentence>"` on the open session, or `runs_summary --run <r…>` for a finished test. Read `err.cause` first.
 - Did it start earlier? `runs_summary` (the launch) and `signals_first <run>`. A step that passed is not the cause.
-- What was on screen? `snap --max 40`, then `find "<the control>"`. A ref from that snap is what `act` clicks.
+- What was on screen? `snap --max 40`, then `find "<the control>"`. A ref from that snap is what `act` clicks. If the head says `window=minimized`, the window is parked: maximize it, then snap again.
 - What changed? `shots_diff` and `runs_diff` against the last pass. A small reply that names the first diverging step is enough.
 - Narrow. `search_find "<words>"`, then `search_narrow` on the pointer it gives. Do not open the raw log.
 

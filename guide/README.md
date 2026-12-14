@@ -18,7 +18,7 @@ PlayBlocks makes Playwright tests whose steps are plain sentences: `await pb('cl
 Keep one session open. Run one sentence, read the envelope, change that sentence, run it again. Do not start a test to try one step.
 
 - Browser: `session start <url>`. A window that is already open: `session start --window "<title>"` (stopping the session does not close it). `session start --app <program>` only when that window is yours to close.
-- `snap` is the outline: a ref, a name, and a line each. `--max 40` caps the lines. `find "<what you would click>"`. `step "<one sentence>" --timeout 8000`.
+- `snap` is the outline: a ref, a name, and a line each. The head says `targets` (controls you can act on now) and, on a desktop window, `window` (`normal`, `minimized`, or `maximized`). A minimized window still lists controls that are parked; restore it before you click. `--max 40` caps the lines. `find "<what you would click>"`. `step "<one sentence>" --timeout 8000`.
 - Full access is yours (principle 6). `--mode full` sees everything; `eval`, `cdp`, `network` and `logs` are included. Human mode is the default subset, not a fence. `--as person` is the human-mode surface only.
 - A window that asks to save is still open. Do not click Don't save on a window you did not create.
 

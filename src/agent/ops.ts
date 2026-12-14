@@ -9,10 +9,12 @@ import { crop, decodePng, encodePng } from '../select/index.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
+  agentFacts,
   focusOf,
   identityOf,
   outline,
   parseBox,
+  windowLine,
   query,
   replay,
   revealText,
@@ -175,7 +177,8 @@ export const open = defineOp({
 
 export const snap = defineOp({
   name: 'snap',
-  summary: 'Snapshot the session: compact outline (human mode: visible and reachable only)',
+  summary:
+    'Snapshot the session: compact outline (human mode: visible and reachable only). The head gives targets (controls to act on) and, for a desktop window, window=normal|minimized|maximized',
   tags: HUMAN_READ,
   host: 'session',
   params: {
@@ -206,16 +209,25 @@ export const snap = defineOp({
       sn = new Snapshot(f);
     }
     const c = sn.levelCounts();
+    const facts = agentFacts(sn);
     const head = {
       url: sn.file.meta?.url,
       title: sn.file.meta?.title,
+      ...(facts.window ? { window: facts.window } : {}),
+      targets: facts.targets,
       file: relative(ctx.cwd, focusFile ?? s.lastFile!),
       ...(focusFile ? { focus: sn.file.focus } : {}),
       visible: c.visible,
       reachable: c.reachable,
       ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),
     };
-    return [head, ...outline(sn, { mode: ctx.mode, max: i.max }).split('\n')];
+    const lines = outline(sn, { mode: ctx.mode, max: i.max })
+      .split('\n')
+      .filter((l) => l.length > 0);
+    // A parked or maximized window is not in the ordinary outline (C69). One line names it.
+    const mark = windowLine(sn);
+    if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
+    return [head, ...lines];
   },
 });
 

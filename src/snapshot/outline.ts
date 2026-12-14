@@ -44,6 +44,47 @@ const KEEP_ROLES = new Set([
   'columnheader',
 ]);
 
+/** The attached window, the outermost one when several are nested. */
+function rootWindow(snap: Snapshot): SNode | undefined {
+  const wins = snap.nodes.filter((n) => n.role === 'window');
+  return wins.find((n) => !snap.ancestors(n).some((a) => a.role === 'window')) ?? wins[0];
+}
+
+/**
+ * What an agent needs before it reads the outline (C69): how many controls it can act on now,
+ * and whether the desktop window is on screen. A browser page has no window node.
+ */
+export function agentFacts(snap: Snapshot): { window?: 'minimized' | 'maximized' | 'normal'; targets: number } {
+  const root = rootWindow(snap);
+  const window = !root
+    ? undefined
+    : root.states.includes('minimized')
+      ? 'minimized'
+      : root.states.includes('maximized')
+        ? 'maximized'
+        : 'normal';
+  const targets = snap.nodes.filter((n) => n.level === 'visible' && INTERACTIVE.has(n.role)).length;
+  return { ...(window ? { window } : {}), targets };
+}
+
+/**
+ * One outline line for a window that is not in its normal state. The window role is not part of
+ * the ordinary outline, and a minimized window is often hidden, so without this line the agent
+ * cannot see that the controls it is reading are parked.
+ */
+export function windowLine(snap: Snapshot): string | undefined {
+  const root = rootWindow(snap);
+  if (!root) return undefined;
+  const state = root.states.includes('minimized')
+    ? 'minimized'
+    : root.states.includes('maximized')
+      ? 'maximized'
+      : undefined;
+  if (!state) return undefined;
+  const name = root.name ? ` ${JSON.stringify(root.name.slice(0, 80))}` : '';
+  return `${root.ref} window${name} [${state}]`;
+}
+
 function ownText(n: SNode): string {
   return [...n.el.childNodes]
     .filter((c) => c.nodeType === 3)
