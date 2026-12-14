@@ -132,7 +132,7 @@ Recorded under "Agent control build, phase 66", "DevTools items in the same phas
 
 - `a5f04f53` pin Lighthouse at 12.8.2 and record the omitted BSD licence
 - `cbecfda8` snapshot audits, one CDP session, frame rows, and step counters
-- the documentation commit is the one that adds this paragraph
+- `b0aee622` document the DevTools capture, the measurements, and calls A22 to A24
 
 ## Not finished
 
