@@ -229,7 +229,7 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `b8092190` fingerprints on outline lines, and one colour line when the background changes
 - `9d60c6a7` picture matching, OCR, and `img:` pointers on the log
 - `f18c30a1` `net.get`, `net.search`, `perf.trace`, `perf.insights`, `emulate`, `styles`, `listeners`, `ax.query`
-- documentation (guide, module notes, changelog, audit, A27 to A29 and this section) is the following commit
+- `b0ddc870` guide, module notes, changelog, audit, A27 to A29 and this section
 
 ## Not finished
 
