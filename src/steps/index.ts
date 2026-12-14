@@ -222,6 +222,7 @@ export {
   grammarFileOf,
   profileChain,
   profileGrammarFile,
+  stepDefinitions,
   stepEngine,
   useGrammar,
 } from './core.ts';

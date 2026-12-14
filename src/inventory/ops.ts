@@ -2,6 +2,7 @@ import { defineOp, type OpDef } from '../registry/index.ts';
 import { checkInventory, FLAG_ORDER } from './check.ts';
 import { codeWords } from './code.ts';
 import { CATEGORIES, DROPPED, ENTRIES, OPEN, UNCOVERED } from './words.ts';
+import { grammarCardOps } from './grammarcard.ts';
 
 const READ = {
   input: ['human', 'control'],
@@ -56,4 +57,4 @@ export const grammarCheck = defineOp({
   },
 });
 
-export const ops: OpDef[] = [grammarInventory, grammarCheck];
+export const ops: OpDef[] = [grammarInventory, grammarCheck, ...grammarCardOps];

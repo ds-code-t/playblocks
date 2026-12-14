@@ -158,7 +158,20 @@ async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
   const lines = groups
     .filter((g) => g.group)
     .map((g) => `- ${g.group} (${g.count ?? '?'}): ${g.summary ?? ''}`);
-  return lines.length ? `${MCP_INSTRUCTIONS}\nGroups:\n${lines.join('\n')}` : MCP_INSTRUCTIONS;
+  // The grammar's version code (Dan, 2026-12-14 4:43 PM): read grammar_card once, keep it, and read it
+  // again only when this code changes.
+  let grammar = '';
+  if (reg.has('grammar.card')) {
+    const card = await invoke(reg, 'grammar.card', { since: '-' }, { surface: s, cwd: process.cwd() }).catch(
+      () => undefined,
+    );
+    const v = (card?.items as { version?: string }[] | undefined)?.[0]?.version;
+    if (v)
+      grammar = `\nGrammar: version ${v}. grammar_card gives the whole step language; keep it and read it again only when this version changes. grammar_suggest turns rough words into the exact ones.`;
+  }
+  return lines.length
+    ? `${MCP_INSTRUCTIONS}${grammar}\nGroups:\n${lines.join('\n')}`
+    : `${MCP_INSTRUCTIONS}${grammar}`;
 }
 
 /** Serve MCP on stdin/stdout until stdin closes. */

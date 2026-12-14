@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFINITIONS,
+  type Definitions,
   type Engine,
   engineFor,
   type ProjectDefinitions,
@@ -31,6 +32,8 @@ export const GRAMMAR_FILE = 'grammar.json';
 let given: ProjectDefinitions | undefined;
 const fromFiles = new Map<string, { mtime: number; defs: ProjectDefinitions }>();
 const built = new Map<string, Engine>();
+/** The merged definitions each engine was built from (grammar.card reads them). */
+const definitionsOf = new WeakMap<Engine, Definitions>();
 
 /** Use these project definitions (a test, or a tool) in place of the project's file. */
 export function useGrammar(defs: ProjectDefinitions | undefined): void {
@@ -209,6 +212,7 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
     // A name no definition has is a type of its own (the fallback `Custom *`).
     e = { ...base, openNames: true };
     built.set(key, e);
+    definitionsOf.set(e, merged.defs);
   }
   return e;
 }
@@ -223,4 +227,9 @@ export function grammarFileOf(cwd: string = process.cwd()): string | undefined {
 export function grammarText(cwd: string = process.cwd()): string | undefined {
   const f = grammarFileOf(cwd);
   return f ? readFileSync(f, 'utf8') : undefined;
+}
+
+/** The grammar in force for a chain of profiles: the shipped definitions, the project's and each profile's words, merged and proved. */
+export function stepDefinitions(cwd: string = process.cwd(), chain: string[] = profileChain()): Definitions {
+  return definitionsOf.get(stepEngine(cwd, chain)) ?? DEFINITIONS;
 }

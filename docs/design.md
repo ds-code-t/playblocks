@@ -1840,9 +1840,9 @@ Dan: "The grammar and inheritance scope is central to everything. The GUI should
 - **A definition may use another definition's find rule** (`ref: dropdown/searchable` in a variant): only the find rule, never the rest of the definition; the contract between a variant and its type is unchanged (accepted wherever the type is, maps to it).
 - **Checked like the grammar.** Saving a type follows every reference of every type in force; a reference that leads back to itself, or names a type or variant that is not there, is refused and nothing stays written (`checkCategories`, in `categories.set`).
 
-## Held in the review of the GUI plan (Dan, voice, 2026-12-14, about 4:00 to 4:36 PM MST; held, not locked)
+## Locked in the review of the GUI plan (Dan, voice, 2026-12-14: held about 4:00 to 4:43 PM MST, locked 4:44 PM: "trigger the implementation of the build now … to do it completely")
 
-Recorded by chat `review-1214`. Each is held until Dan locks it; the plan `docs/proposals/workbench-gui-plan-2026-12-14.md` (section 14) maps them onto its questions.
+Recorded by chat `review-1214`; locked by Dan's go-ahead to build them. the plan `docs/proposals/workbench-gui-plan-2026-12-14.md` (section 14) maps them onto its questions.
 
 - **Confirmations are not popups (Q27).** The first-edit choice, the "edit the original" warning, the unsaved-change guard and "Rename everywhere" show inside the definition or the Inspector, never as a modal. Dan: "whatever way you think is ideal."
 - **Play and the playhead (Q19).**
