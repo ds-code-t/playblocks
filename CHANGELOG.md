@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Closing a minimized window restores it first.** Windows 11 Notepad stays the foreground window after Minimize and sits at -32000, so the same-process check was leaving it there and the Close button had no on-screen point.
 - **The flipbook's Raw view stays clear.** A picture that finishes loading does not paint boxes after Raw is turned on.
 - **The trace-log test keeps its button hidden for 2 seconds,** so a run beside other browser tests still records that the click waited because it was not visible.
 - **A desktop step keeps looking until its timeout.** A slow snapshot no longer ends the wait while time is left.

@@ -593,6 +593,10 @@ function Need {
 # (a click there would land in that program).
 function Front {
   Need
+  # Windows 11 Notepad stays the foreground window after Minimize and parks itself at -32000.
+  # The same-process check below would then return and leave it there, so a Close click has no
+  # on-screen point. Restore first, as resize does, and give the window a moment to lay out.
+  if ([PbInput]::IsIconic($RootH)) { [PbInput]::ShowWindow($RootH, 9) | Out-Null; Start-Sleep -Milliseconds 250 }
   # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
   if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
   # One method, no ladder (item 8, "j2"): own input, the call, a check; a few tries 50 ms apart.

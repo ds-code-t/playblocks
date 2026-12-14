@@ -583,6 +583,11 @@ test('the helper script: JSON depth covers the tree depth, and input is refused 
   const json = Number(/ConvertTo-Json -Depth (\d+)/.exec(SCRIPT)![1]);
   assert.ok(2 * tree + 2 <= json, `tree depth ${tree} needs JSON depth ${2 * tree + 2}, has ${json}`);
   assert.match(SCRIPT, /function Front \{\s*Need/);
+  assert.match(
+    SCRIPT,
+    /IsIconic\(\$RootH\)\) \{ \[PbInput\]::ShowWindow\(\$RootH, 9\)[\s\S]{0,400}PidOf\(\[PbInput\]::GetForegroundWindow\(\)\) -eq \$RootPid/,
+    'a minimized window is restored before the same-process check',
+  );
   assert.match(SCRIPT, /function Hit\(\$x, \$y\) \{\s*Need/);
   for (const cmd of ['click', 'move', 'wheel', 'keys', 'text', 'tap', 'paste']) {
     const body = new RegExp(`'${cmd}' \\{([^\\n]*)`).exec(SCRIPT)?.[1] ?? '';
