@@ -289,10 +289,109 @@ export const valueTypesRemove = defineOp({
   },
 });
 
+/** One hit of the project search: what it is, where, and the line or key path it matched. */
+export interface SearchHit {
+  kind: 'file' | 'test' | 'flow' | 'data';
+  /** The project file. */
+  file: string;
+  /** What matched: the file name, a test's or flow's title, or a data key path. */
+  label: string;
+  line?: number;
+  /** For data: a short preview of the value. */
+  preview?: string;
+}
+
+const TITLE = /^\s*(?:test|it|flow|test\.describe|describe)(?:\.(?:only|skip|fixme))?\(\s*(['"`])(.+?)\1/;
+
+function walkFiles(nodes: FileNode[], out: FileNode[] = []): FileNode[] {
+  for (const n of nodes) n.kind === 'folder' ? walkFiles(n.children ?? [], out) : out.push(n);
+  return out;
+}
+
+function dataHits(v: unknown, path: string[], file: string, has: (s: string) => boolean, out: SearchHit[]) {
+  if (out.length > 400 || path.length > 6 || v === null || typeof v !== 'object') return;
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    const p = [...path, k];
+    const leaf = x === null || typeof x !== 'object';
+    if (has(k) || (leaf && has(String(x))))
+      out.push({ kind: 'data', file, label: p.join('.'), preview: JSON.stringify(x).slice(0, 60) });
+    dataHits(x, p, file, has, out);
+  }
+}
+
+/** The one search across the project (GUI plan W3): file names, test and flow titles, data keys and values. */
+export function searchProject(root: string, query: string, kinds?: string[], limit = 50): SearchHit[] {
+  const q = query.toLowerCase().trim();
+  if (!q) return [];
+  const has = (s: string) => s.toLowerCase().includes(q);
+  const want = (k: string) => !kinds?.length || kinds.includes(k);
+  const out: SearchHit[] = [];
+  for (const f of walkFiles(projectTree(root))) {
+    if (want('file') && has(f.path)) out.push({ kind: 'file', file: f.path, label: f.name });
+    if ((f.size ?? 0) > 2_000_000) continue;
+    if ((f.kind === 'test' || f.kind === 'flow') && want(f.kind === 'test' ? 'test' : 'flow')) {
+      let text: string;
+      try {
+        text = readFileSync(join(root, f.path), 'utf8');
+      } catch {
+        continue;
+      }
+      text.split('\n').forEach((line, k) => {
+        const m = TITLE.exec(line);
+        if (m && has(m[2]))
+          out.push({ kind: f.kind === 'test' ? 'test' : 'flow', file: f.path, label: m[2], line: k + 1 });
+      });
+    } else if (f.kind === 'data' && want('data') && /\.(ya?ml|json)$/i.test(f.name)) {
+      try {
+        const text = readFileSync(join(root, f.path), 'utf8');
+        dataHits(/\.json$/i.test(f.name) ? JSON.parse(text) : YAML.parse(text), [], f.path, has, out);
+      } catch {}
+    }
+  }
+  // Exact and starting matches first, then by kind, file and line: the same order every time.
+  const rank = (h: SearchHit) =>
+    h.label.toLowerCase() === q ? 0 : h.label.toLowerCase().startsWith(q) ? 1 : 2;
+  const order = ['test', 'flow', 'data', 'file'];
+  return out
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        order.indexOf(a.kind) - order.indexOf(b.kind) ||
+        a.file.localeCompare(b.file) ||
+        (a.line ?? 0) - (b.line ?? 0),
+    )
+    .slice(0, limit);
+}
+
+export const projectSearch = defineOp({
+  name: 'project.search',
+  summary:
+    'Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is',
+  tags: READ,
+  params: {
+    query: { type: 'string', required: true, pos: 0, desc: 'the text to find, any case' },
+    kind: { type: 'string', desc: 'only these kinds, comma separated: test, flow, data, file' },
+    limit: { type: 'number', desc: 'at most this many hits (default 50)' },
+  },
+  run(i: { query: string; kind?: string; limit?: number }, ctx) {
+    const kinds = i.kind
+      ?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const bad = kinds?.filter((k) => !['test', 'flow', 'data', 'file'].includes(k));
+    if (bad?.length)
+      throw new PbError('E_INPUT', `no search kind ${bad.join(', ')}`, {
+        candidates: ['test', 'flow', 'data', 'file'],
+      });
+    return searchProject(ctx.cwd, i.query, kinds, i.limit ?? 50);
+  },
+});
+
 export const projectOps: OpDef[] = [
   projectFiles,
   projectFile,
   projectFileSave,
+  projectSearch,
   valueTypesList,
   valueTypesTry,
   valueTypesGenerate,

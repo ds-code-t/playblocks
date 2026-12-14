@@ -212,7 +212,20 @@ export const keysWrite = defineOp({
     const [head, ...rest] = parsePath(i.path).map(String);
     if ([head, ...rest].some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype' || !k))
       throw new PbError('E_INPUT', `not a writable key path: ${i.path}`);
-    const e = catalogEntry(head, 'data', ctx.cwd);
+    // A key names a data file by its own key, or (the data tree, W4) by its folders and name.
+    let e: { file: string } | undefined = catalogEntry(head, 'data', ctx.cwd);
+    if (!e) {
+      const segs = [head, ...rest];
+      for (let k = segs.length; k >= 1 && !e; k--)
+        for (const ext of ['.yaml', '.yml', '.json']) {
+          const f = join(dataRoot(ctx.cwd), ...segs.slice(0, k)) + ext;
+          if (existsSync(f)) {
+            e = { file: f };
+            rest.splice(0, rest.length, ...segs.slice(k));
+            break;
+          }
+        }
+    }
     if (!e) throw new PbError('E_NOT_FOUND', `no data key "${head}"`);
     const text = readFileSync(e.file, 'utf8');
     let out: string;

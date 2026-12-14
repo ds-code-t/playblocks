@@ -3003,29 +3003,16 @@ window.pbBlocks = (() => {
     contents: ['q_op', 'q_and', 'q_or', 'q_not', 'q_within'].map((type) => ({ kind: 'block', type })),
   };
 
+  // The toolbox is the categorized block menu docked beside the canvas (W2): one category per
+  // group of the one block catalog (blockcatalog.js), its blocks in catalog order.
+  const catalog = window.pbBlockCatalog ?? { groups: [], blocks: [] };
   const TOOLBOX = {
-    kind: 'flyoutToolbox',
-    contents: [
-      'pb_phrase',
-      'pb_pill',
-      'pb_pos',
-      'pb_reach',
-      'pb_step',
-      'pb_group',
-      'pb_test',
-      'pb_describe',
-      'pb_flow',
-      'pb_call',
-      'pb_run',
-      'pb_repeat',
-      'pb_screen',
-      'pb_loop',
-      'pb_if',
-      'pb_log',
-      'pb_table',
-      'pb_data',
-      'pb_code',
-    ].map((type) => ({ kind: 'block', type })),
+    kind: 'categoryToolbox',
+    contents: catalog.groups.map((g) => ({
+      kind: 'category',
+      name: g.name,
+      contents: catalog.blocks.filter((b) => b.group === g.id).map((b) => ({ kind: 'block', type: b.type })),
+    })),
   };
 
   return {

@@ -87,7 +87,13 @@ window.pbApi = (() => {
       call('chat.person', { text: t });
     };
     $('#chat-send').addEventListener('click', send);
-    $('#chat-text').addEventListener('keydown', (e) => e.key === 'Enter' && send());
+    // Enter sends; Shift+Enter adds a line (the input is a text area in the Workbench, W1).
+    $('#chat-text').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    });
     return {
       onEvent(e) {
         if (e.type === 'state') {

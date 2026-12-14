@@ -41,9 +41,30 @@
     fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
   });
   window.pbTheme = THEME;
+  // The light theme pair (W1): the same roles on a light board; the shell's theme switch picks one.
+  const LIGHT = Blockly.Theme.defineTheme('pb-paper', {
+    base: Blockly.Themes.Classic,
+    componentStyles: {
+      workspaceBackgroundColour: '#f4f5f7',
+      toolboxBackgroundColour: '#ffffff',
+      toolboxForegroundColour: '#1b1f27',
+      flyoutBackgroundColour: '#ffffff',
+      flyoutForegroundColour: '#1b1f27',
+      flyoutOpacity: 0.97,
+      scrollbarColour: '#aab2c0',
+      scrollbarOpacity: 0.7,
+      insertionMarkerColour: '#b86e00',
+      insertionMarkerOpacity: 0.5,
+      cursorColour: '#b86e00',
+      selectedGlowColour: '#b86e00',
+    },
+    fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
+  });
+  window.pbThemes = { dark: THEME, light: LIGHT };
+  const themeNow = () => (document.documentElement.dataset.theme === 'light' ? LIGHT : THEME);
   const ws = Blockly.inject('blockly', {
     toolbox: window.pbBlocks.TOOLBOX,
-    theme: THEME,
+    theme: themeNow(),
     trashcan: true,
     grid: { spacing: 22, length: 2, colour: '#2b3240', snap: true },
     zoom: { controls: true, wheel: true, startScale: 0.9 },
@@ -51,6 +72,13 @@
   });
   window.pbWorkspace = ws;
   window.pbBlocks.enableNesting?.(ws);
+  window.addEventListener('pb-theme', () => {
+    try {
+      ws.setTheme(themeNow());
+    } catch {}
+  });
+  // Blockly sizes itself to its box: a splitter or a collapsed panel changes the box.
+  window.addEventListener('resize', () => Blockly.svgResize?.(ws));
 
   // ---- editing code and data blocks, and viewing any block's code ----
   function editText(block) {
@@ -3129,6 +3157,8 @@
   window.pbOpenSpec = (file) => open(file);
   async function open(file, quiet = false) {
     const [model] = await call('spec.open', { file });
+    // Another file replaces the canvas: the open tab keeps its unsaved edits (W2), nothing is lost.
+    const kept = state.file && state.file !== file ? window.pbTabs?.holdActive() : false;
     state.file = file;
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
@@ -3144,7 +3174,10 @@
     if (!quiet) status(`Opened ${file}`);
     refreshValueStyles();
     document.body.dataset.opened = file;
+    await window.pbTabs?.opened(file);
+    if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
     window.pbReportGui?.();
+    return { file, ...(kept ? { kept: 'the tab you left has unsaved edits, kept in its tab' } : {}) };
   }
   const currentModel = () => window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
   async function save() {
@@ -4707,8 +4740,14 @@
           .filter(Boolean)
           .map((b) => ({ block: blockText(b), styles: stylesOf(b) })),
         dashboard: dashQuery,
+        // The window's own layout (W1): panels, sizes, Explorer mode, Inspector tab, theme.
+        layout: window.pbShell?.state() ?? null,
+        tabs: window.pbTabs?.state() ?? null,
+        explorer: window.pbExplorer?.state() ?? null,
+        search: window.pbSearch?.state() ?? null,
       },
     }).catch(() => {});
+  window.pbShell?.onChange(() => reportGui());
   window.pbReportGui = reportGui;
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.CLICK && e.blockId && shiftDown) {
@@ -4847,8 +4886,8 @@
     try {
       let result = {};
       if (e.action === 'open') {
-        await open(e.file);
-        result = { file: state.file };
+        // An agent never discards the person's edits: the tab they leave keeps them (W2, 9.3).
+        result = await open(e.file);
       } else if (e.action === 'view') {
         if (!state.file && e.mode !== 'blocks') throw new Error('no spec is open: wb.open <file> first');
         await setView(e.mode, e.run);
@@ -4861,7 +4900,21 @@
         editQuery(e.q);
         result = { query: e.q };
         setTimeout(() => $('#query-check')?.click(), 300);
+      } else if (e.action === 'layout') {
+        // wb.layout: read or arrange the window (W1). Reset first, then the patch.
+        if (e.reset) window.pbShell.reset();
+        result = e.patch ? window.pbShell.set(e.patch) : window.pbShell.state();
+      } else if (e.action === 'command') {
+        // wb.command: list the command registry, or run one command.
+        result = e.command ? window.pbShell.run(e.command) : { commands: window.pbShell.commands() };
+      } else if (e.action === 'explorer') {
+        result = await window.pbExplorer.drive(e);
+      } else if (e.action === 'search') {
+        result = await window.pbSearch.drive(e);
+      } else if (e.action === 'tab') {
+        result = await window.pbTabs.drive(e);
       } else throw new Error(`unknown action ${e.action}`);
+      window.pbAgentCue?.(e);
       status(
         `Agent: ${e.action}${e.file ? ` ${e.file}` : e.mode ? ` ${e.mode}` : e.block ? ` "${e.block}"` : ''}`,
       );
@@ -4879,6 +4932,8 @@
     chat.onEvent(e);
     if (e.type === 'state') {
       $('#control').textContent = e.control ? `${e.control} drives` : 'nobody drives';
+      // The control chip (W1): who drives, also as a word for screen readers and a shape (●).
+      $('#control-chip').dataset.driver = e.control || 'nobody';
       recording = !!e.recording;
       $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
       if (e.palette) {
@@ -4898,6 +4953,27 @@
     if (e.type === 'pointed' && e.ref) status(`Person pointed at ${e.role} "${e.name}" (${e.ref})`);
   });
   chat.renderQuestions();
+  // A question never hides with the Chat (W1, HCR 11 to 14): a chip in the top bar while Chat is
+  // collapsed, and an unread count on the Chat's rail icon.
+  {
+    let unread = 0;
+    const chatHidden = () => window.pbShell?.state().chat.collapsed;
+    const syncChips = () => {
+      const waiting = $('#questions').querySelectorAll('.question, [data-question], button').length > 0;
+      const n = $('#questions').children.length;
+      $('#question-chip').hidden = !(waiting && chatHidden());
+      $('#question-chip').textContent = `${n || 1} question${n > 1 ? 's' : ''} waiting`;
+      if (!chatHidden()) unread = 0;
+      $('#chat-unread').hidden = !unread;
+      $('#chat-unread').textContent = String(unread);
+    };
+    new MutationObserver(syncChips).observe($('#questions'), { childList: true, subtree: true });
+    new MutationObserver((list) => {
+      if (chatHidden()) unread += list.reduce((n, m) => n + m.addedNodes.length, 0);
+      syncChips();
+    }).observe($('#chat'), { childList: true });
+    window.pbShell?.onChange(syncChips);
+  }
 
   // The element types as a family (batch 15): the variants dropdown beside a chosen type.
   const loadFamily = () =>

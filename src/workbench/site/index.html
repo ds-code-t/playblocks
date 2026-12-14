@@ -5,6 +5,7 @@
 <title>PlayBlocks Workbench</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="shell.css">
 <!--config-->
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
@@ -12,40 +13,112 @@
 <script>window.pbLexReady = import('/lib/lexicon/index.js').then((m) => (window.pbLex = m), (e) => console.warn('the grammar core did not load:', e));</script>
 </head>
 <body>
-<header>
-  <h1>PlayBlocks Workbench</h1>
-  <span id="file-name" class="muted">no file open</span>
-  <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
-  <div class="actions">
-    <button id="save" type="button" disabled>Save</button>
-    <button id="code" type="button" disabled>Code</button>
-    <button id="query" type="button">Query</button>
-    <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
-    <button id="project" type="button" title="The whole project on one zoomable map: profiles, files and folders, value types; pick one to see and edit it">Project</button>
-    <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
-    <button id="master" type="button" title="The master block: Playwright's config on top, PlayBlocks' settings, every test and flow inside">Master block</button>
-    <button id="profiles" type="button" title="The project's Playwright projects (profiles), and your own preferences for Workbench runs">Profiles</button>
-    <button id="machines" type="button" title="Machines: the remote machines tests run on, their state, failure stats and settings; pause, bench, put back">Machines</button>
-    <button id="settings" type="button" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Settings</button>
-    <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
-    <select id="log-run" hidden title="The run the log view shows"></select>
-    <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
-    <button id="runs" type="button" title="One run, view only: each step passed or failed, and the page it saw beside the saved one">Runs</button>
-    <button id="split" type="button" disabled title="Open a second spec or flow side by side; drag steps across">Split…</button>
-    <input id="run-rows" type="text" size="9" placeholder="all rows" aria-label="Rows to run" title="Rows to run of table-driven tests, counted from 1: 1 2 5 7-11 (empty: all)">
-    <button id="run" type="button" disabled>Run test</button>
-    <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener">Dashboard</a>
+<header id="topbar">
+  <h1>PlayBlocks</h1>
+  <!-- One menu bar (W1): every item is a command of the one registry (commands.js); items that were
+       toolbar buttons keep their ids, so the code and tests that use them still do. -->
+  <div id="menubar" role="menubar" aria-label="Main menu">
+    <div class="menu" data-menu="file"><button type="button" class="menu-btn" id="menu-file" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
+      <div class="menu-list" role="menu" aria-labelledby="menu-file" hidden>
+        <button type="button" role="menuitem" data-command="file.save">Save <kbd>Ctrl+S</kbd></button>
+        <button id="build" type="button" role="menuitem" title="Make a new step or function, saved into blocks/">New step or function…</button>
+        <button type="button" role="menuitem" data-command="file.split">Split… (open beside)</button>
+      </div></div>
+    <div class="menu" data-menu="view"><button type="button" class="menu-btn" id="menu-view" role="menuitem" aria-haspopup="menu" aria-expanded="false">View</button>
+      <div class="menu-list" role="menu" aria-labelledby="menu-view" hidden>
+        <button id="map" type="button" role="menuitem" title="The project as a map of tests and flows">Map of tests and flows</button>
+        <button id="query" type="button" role="menuitem">Query builder</button>
+        <button id="runs" type="button" role="menuitem" title="One run, view only: each step passed or failed, and the page it saw beside the saved one">Runs</button>
+        <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener" role="menuitem">Dashboard ↗</a>
+        <button id="project" type="button" role="menuitem" title="The whole project on one zoomable map: profiles, files and folders, value types">Project map</button>
+        <hr>
+        <button type="button" role="menuitem" data-command="view.explorer">Explorer <kbd>Alt+Shift+1</kbd></button>
+        <button type="button" role="menuitem" data-command="view.inspector">Inspector <kbd>Alt+Shift+3</kbd></button>
+        <button type="button" role="menuitem" data-command="view.chat">Chat <kbd>Alt+Shift+4</kbd></button>
+        <hr>
+        <button type="button" role="menuitem" data-command="view.theme.light">Theme: light</button>
+        <button type="button" role="menuitem" data-command="view.theme.dark">Theme: dark</button>
+        <button type="button" role="menuitem" data-command="view.theme.system">Theme: system</button>
+        <button type="button" role="menuitem" data-command="view.density">Density: comfortable / compact</button>
+        <button type="button" role="menuitem" data-command="view.reset">Reset layout</button>
+      </div></div>
+    <div class="menu" data-menu="run"><button type="button" class="menu-btn" id="menu-run" role="menuitem" aria-haspopup="menu" aria-expanded="false">Run</button>
+      <div class="menu-list" role="menu" aria-labelledby="menu-run" hidden>
+        <button type="button" role="menuitem" data-command="run.test">Run test <kbd>Ctrl+Enter</kbd></button>
+        <label class="menu-field">Rows to run <input id="run-rows" type="text" size="9" placeholder="all rows" aria-label="Rows to run" title="Rows to run of table-driven tests, counted from 1: 1 2 5 7-11 (empty: all)"></label>
+        <button id="profiles" type="button" role="menuitem" title="The project's Playwright projects, and your own preferences for Workbench runs">Run configurations and launch settings…</button>
+        <button id="machines" type="button" role="menuitem" title="Machines: the remote machines tests run on, their state, failure stats and settings">Machines</button>
+      </div></div>
+    <div class="menu" data-menu="settings"><button type="button" class="menu-btn" id="menu-settings" role="menuitem" aria-haspopup="menu" aria-expanded="false">Settings</button>
+      <div class="menu-list" role="menu" aria-labelledby="menu-settings" hidden>
+        <button id="settings" type="button" role="menuitem" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Settings…</button>
+        <button id="master" type="button" role="menuitem" title="The master block: Playwright's config on top, PlayBlocks' settings, every test and flow inside">Master block</button>
+        <button type="button" role="menuitem" data-command="settings.definitions">Definitions…</button>
+        <button type="button" role="menuitem" data-command="settings.shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
+      </div></div>
   </div>
+  <search id="search-box">
+    <input id="search" type="search" placeholder="Search tests, flows, data, definitions… (Ctrl+K; > for commands)" role="combobox" aria-label="Search" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+    <div id="search-results" role="listbox" aria-label="Search results" hidden></div>
+  </search>
+  <fieldset id="control-chip" class="chip" aria-label="Who drives">
+    <span id="control" aria-live="polite">nobody drives</span>
+    <button id="take" type="button">Take control</button><button id="release" type="button">Release</button>
+  </fieldset>
+  <button id="question-chip" type="button" class="chip warn" hidden title="The agent is waiting for an answer">1 question waiting</button>
+  <span class="run-split"><button id="run" type="button" disabled>▶ Run test</button><button id="run-more" type="button" class="menu-btn" aria-haspopup="menu" aria-label="More run choices" data-opens="menu-run">▾</button></span>
+  <fieldset class="panel-toggles" aria-label="Panels">
+    <button type="button" data-command="view.explorer" aria-label="Show or hide the Explorer" title="Explorer (Alt+Shift+1)">◧</button>
+    <button type="button" data-command="view.inspector" aria-label="Show or hide the Inspector" title="Inspector (Alt+Shift+3)">◨</button>
+    <button type="button" data-command="view.chat" aria-label="Show or hide the Chat" title="Chat (Alt+Shift+4)">💬</button>
+  </fieldset>
 </header>
 <div id="pic-menu" role="menu" hidden><button type="button" role="menuitem" id="pic-required">Mark as required</button><button type="button" role="menuitem" id="pic-checkpage">Check this page here</button></div>
 <dialog id="run-target" class="picker"></dialog>
 <div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
 <div id="layout">
-  <nav id="files" aria-label="Tests"><h2>Tests</h2><ul id="file-list"></ul>
-    <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
-    <h2>Data <span class="info" title="Every data file in the project (YAML or JSON), shown as blocks: tables as tables, nested data as folding blocks with a type label, irregular data as its JSON in a small editor. Opens locked.">ⓘ</span></h2><ul id="data-list"></ul>
-    <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Click one to edit its query as blocks and where it looks; an edited built-in becomes the project's own copy (categories.selectors.yaml) and can be reset to PlayBlocks' defaults.">ⓘ</span></h2><ul id="category-list"></ul></nav>
-  <main>
+  <nav id="rail" aria-label="Explorer modes and panels">
+    <button type="button" data-command="explorer.tests" title="Tests and flows (Alt+1)" aria-label="Tests and flows">▤</button>
+    <button type="button" data-command="explorer.data" title="Data" aria-label="Data">▦</button>
+    <button type="button" data-command="explorer.files" title="Files" aria-label="Files">▥</button>
+    <button type="button" data-command="explorer.definitions" title="Definitions" aria-label="Definitions">◈</button>
+    <span class="rail-gap"></span>
+    <button type="button" data-command="view.inspector" title="Inspector" aria-label="Inspector">◨</button>
+    <button type="button" data-command="view.chat" title="Chat" aria-label="Chat">💬<span id="chat-unread" class="badge" hidden></span></button>
+  </nav>
+  <section id="explorer" class="panel" aria-label="Explorer">
+    <div class="panel-head"><div id="explorer-modes" role="tablist" aria-label="Explorer mode">
+      <button type="button" role="tab" data-mode="tests" aria-selected="true">Tests</button><button type="button" role="tab" data-mode="data" aria-selected="false">Data</button><button type="button" role="tab" data-mode="files" aria-selected="false">Files</button><button type="button" role="tab" data-mode="definitions" aria-selected="false">Definitions</button></div>
+      <button type="button" class="collapse" data-command="view.explorer" aria-label="Collapse the Explorer">«</button></div>
+    <input id="explorer-filter" type="search" placeholder="Filter…" aria-label="Filter the Explorer">
+    <nav id="files" aria-label="Tests" data-mode="tests"><h2>Tests</h2><ul id="file-list"></ul>
+      <h2>Flows <span class="info" title="Reusable flows; each shows the tests and flows that run it.">ⓘ</span></h2><ul id="flow-list"></ul>
+      <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
+      <h2>Data <span class="info" title="Every data file in the project (YAML or JSON). The Data mode shows them as one tree by key.">ⓘ</span></h2><ul id="data-list"></ul>
+      <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Also under Definitions ▸ Element types.">ⓘ</span></h2><ul id="category-list"></ul></nav>
+    <div id="explorer-data" class="explorer-mode" data-mode="data" role="tree" aria-label="Data" hidden></div>
+    <div id="explorer-files" class="explorer-mode" data-mode="files" role="tree" aria-label="Files" hidden></div>
+    <div id="explorer-defs" class="explorer-mode" data-mode="definitions" role="tree" aria-label="Definitions" hidden></div>
+  </section>
+  <hr class="splitter" data-panel="explorer" aria-orientation="vertical" aria-label="Resize the Explorer" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
+  <main aria-label="Canvas">
+    <div id="tabs" role="tablist" aria-label="Open items"></div>
+    <div id="canvas-bar" role="toolbar" aria-label="Canvas">
+      <span id="file-name" class="muted">no file open</span>
+      <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
+      <button id="code" type="button" disabled>Code</button>
+      <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
+      <select id="log-run" hidden title="The run the log view shows"></select>
+      <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
+      <span class="bar-gap"></span>
+      <button id="block-menu" type="button" aria-haspopup="true" aria-expanded="false" title="Blocks to add: by category, with search">▤ Blocks</button>
+      <button id="split" type="button" disabled title="Open a second spec or flow side by side; drag steps across">Split…</button>
+      <button id="save" type="button" disabled>Save</button>
+    </div>
+    <div id="block-menu-panel" role="dialog" aria-label="Blocks" hidden>
+      <input id="block-search" type="search" placeholder="Search blocks…" aria-label="Search blocks" autocomplete="off">
+      <div id="block-menu-list"></div>
+    </div>
     <div id="replay" hidden>
       <button type="button" id="replay-first" title="First">⏮</button>
       <button type="button" id="replay-back" title="Step back">◀</button>
@@ -83,33 +156,43 @@
       <textarea id="code-text" spellcheck="false" aria-label="Spec code"></textarea>
       <div class="row"><button id="code-apply" type="button">Apply to blocks</button><span class="muted">The .spec.ts file is the source of truth.</span></div>
     </div>
-    <p id="status" role="status"></p>
   </main>
-  <aside id="side">
-    <section><h2>Sessions</h2>
-      <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
-      <ul id="sessions"></ul>
-      <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
-      <pre id="outline"></pre>
-    </section>
-    <section><h2>Control</h2>
-      <p id="control">nobody drives</p>
-      <div class="row"><button id="take" type="button">Take control</button><button id="release" type="button">Release</button></div>
-    </section>
-    <section><h2>Record</h2>
-      <div class="row"><button id="rec" type="button">Start recording</button><button id="insert" type="button">Insert steps</button></div>
-      <ol id="recorded"></ol>
-    </section>
-    <section><h2>Palette <span class="info" title="Elements picked on the page (Pick elements in the page's chat panel, or palette.add). Click one to use it in the selected step's first row; it is also copied.">ⓘ</span></h2><ul id="palette"></ul></section>
-    <section><h2>References</h2><div id="pills"></div>
-      <details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details></section>
-    <section><h2>Chat</h2>
+  <hr class="splitter" data-panel="right" aria-orientation="vertical" aria-label="Resize the Inspector and Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
+  <div id="rightcol">
+    <aside id="side" class="panel" aria-label="Inspector">
+      <div class="panel-head"><div id="inspector-tabs" role="tablist" aria-label="Inspector">
+        <button type="button" role="tab" id="itab-page" data-tab="page" aria-controls="ipanel-page" aria-selected="true">Page</button><button type="button" role="tab" id="itab-control" data-tab="control" aria-controls="ipanel-control" aria-selected="false">Control &amp; Record</button><button type="button" role="tab" id="itab-refs" data-tab="refs" aria-controls="ipanel-refs" aria-selected="false">Palette &amp; References</button><button type="button" role="tab" id="itab-defs" data-tab="defs" aria-controls="ipanel-defs" aria-selected="false">Definitions</button><button type="button" role="tab" id="itab-info" data-tab="info" aria-controls="ipanel-info" aria-selected="false">Block info</button></div>
+        <button type="button" class="collapse" data-command="view.inspector" aria-label="Collapse the Inspector">»</button></div>
+      <section id="ipanel-page" role="tabpanel" aria-labelledby="itab-page" data-tab="page"><h2>Sessions</h2>
+        <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
+        <ul id="sessions"></ul>
+        <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
+        <pre id="outline"></pre>
+      </section>
+      <section id="ipanel-control" role="tabpanel" aria-labelledby="itab-control" data-tab="control" hidden><h2>Control</h2>
+        <p class="muted">Who drives is shown in the top bar, with Take control and Release. While the agent drives, the page under test holds your input.</p>
+        <h2>Record</h2>
+        <div class="row"><button id="rec" type="button">Start recording</button><button id="insert" type="button">Insert steps</button></div>
+        <ol id="recorded"></ol>
+      </section>
+      <section id="ipanel-refs" role="tabpanel" aria-labelledby="itab-refs" data-tab="refs" hidden><h2>Palette <span class="info" title="Elements picked on the page (Pick elements in the page's chat panel, or palette.add). Click one to use it in the selected step's first row; it is also copied.">ⓘ</span></h2><ul id="palette"></ul>
+        <h2>References</h2><div id="pills"></div>
+        <details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details>
+      </section>
+      <section id="ipanel-defs" role="tabpanel" aria-labelledby="itab-defs" data-tab="defs" hidden><div id="defs-inspector"><p class="muted">Select a definition in the Explorer's Definitions mode: where it is defined, clashes, and a Try box.</p></div></section>
+      <section id="ipanel-info" role="tabpanel" aria-labelledby="itab-info" data-tab="info" hidden><div id="block-info"><p class="muted">Select a block to see what its styles mean.</p></div></section>
+    </aside>
+    <hr class="splitter h" data-panel="chat" aria-orientation="horizontal" aria-label="Resize the Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
+    <section id="chat-panel" class="panel" aria-label="Chat">
+      <div class="panel-head"><h2>Chat</h2><button type="button" class="collapse" data-command="view.chat" aria-label="Collapse the Chat">⌄</button></div>
       <div id="chat"></div>
       <div id="questions"></div>
-      <div class="row"><input id="chat-text" placeholder="Message the agent"><button id="chat-send" type="button">Send</button></div>
+      <div class="row"><textarea id="chat-text" rows="2" placeholder="Message the agent (Enter sends, Shift+Enter adds a line)"></textarea><button id="chat-send" type="button">Send</button></div>
     </section>
-  </aside>
+  </div>
 </div>
+<footer id="statusbar"><p id="status" role="status" aria-live="polite"></p><span id="status-dirty" class="muted"></span><span id="status-agent" class="muted" aria-live="polite"></span><span id="status-theme" class="muted"></span></footer>
+<dialog id="shortcuts-dialog"><form method="dialog"><h3>Keyboard shortcuts</h3><table id="shortcuts-table"></table><menu><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="editor"><form method="dialog"><h3 id="editor-title">Edit</h3><textarea id="editor-text" spellcheck="false"></textarea>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" id="editor-ok" value="ok">OK</button></menu></form></dialog>
 <dialog id="phrase-dialog"><form method="dialog"><h3>Phrases</h3><div id="phrases"></div>
@@ -188,13 +271,20 @@
 <script src="vendor/cytoscape.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>
+<script src="commands.js"></script>
+<script src="shell.js"></script>
 <script src="styles.js"></script>
 <script src="refs.js"></script>
 <script src="pills.js"></script>
 <script src="lexrows.js"></script>
 <script src="wordcheck.js"></script>
+<script src="blockcatalog.js"></script>
 <script src="blocks.js"></script>
 <script src="app.js"></script>
+<script src="tabs.js"></script>
+<script src="blockmenu.js"></script>
+<script src="explorer.js"></script>
+<script src="search.js"></script>
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
 </body>

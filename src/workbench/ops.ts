@@ -1625,9 +1625,127 @@ export const wbQuery = defineOp({
   run: (i: { q: string }, ctx) => collabOf(ctx).gui({ action: 'query', q: i.q }),
 });
 
+// ---- the window's own arrangement (GUI plan W1 to W3): view-only, no side effect beyond the window ----
+
+export const wbLayout = defineOp({
+  name: 'wb.layout',
+  summary:
+    'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    explorer: { type: 'json', desc: '{"size": 280, "collapsed": false}' },
+    inspector: { type: 'json', desc: '{"size": 340, "collapsed": true}' },
+    chat: { type: 'json', desc: '{"size": 240, "collapsed": false}' },
+    mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'], desc: 'the Explorer mode' },
+    tab: { type: 'string', enum: ['page', 'control', 'refs', 'defs', 'info'], desc: 'the Inspector tab' },
+    theme: { type: 'string', enum: ['light', 'dark', 'system'] },
+    density: { type: 'string', enum: ['comfortable', 'compact'] },
+    reset: { type: 'boolean', desc: 'restore the default layout first' },
+  },
+  run(
+    i: {
+      explorer?: Record<string, unknown>;
+      inspector?: Record<string, unknown>;
+      chat?: Record<string, unknown>;
+      mode?: string;
+      tab?: string;
+      theme?: string;
+      density?: string;
+      reset?: boolean;
+    },
+    ctx,
+  ) {
+    const patch: Record<string, unknown> = {};
+    for (const k of ['explorer', 'inspector', 'chat'] as const) if (i[k]) patch[k] = i[k];
+    if (i.mode) patch.explorerMode = i.mode;
+    if (i.tab) patch.inspectorTab = i.tab;
+    if (i.theme) patch.theme = i.theme;
+    if (i.density) patch.density = i.density;
+    return collabOf(ctx).gui({
+      action: 'layout',
+      ...(Object.keys(patch).length ? { patch } : {}),
+      ...(i.reset ? { reset: true } : {}),
+    });
+  },
+});
+
+export const wbCommand = defineOp({
+  name: 'wb.command',
+  summary:
+    'The Workbench command registry (every menu item, shortcut and palette entry, each with the op behind it); with a name, run that command in the window',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    command: { type: 'string', pos: 0, desc: 'a command id such as view.chat or settings.settings' },
+  },
+  run: (i: { command?: string }, ctx) =>
+    collabOf(ctx).gui({ action: 'command', ...(i.command ? { command: i.command } : {}) }),
+});
+
+export const wbExplorer = defineOp({
+  name: 'wb.explorer',
+  summary:
+    'Drive the Explorer: pick its mode (tests, data, files, definitions), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…)',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'] },
+    filter: { type: 'string', desc: 'text to narrow the tree' },
+    expand: { type: 'string', desc: 'a pointer to open: data:users/admin, file:tests, defs:words/verbs' },
+    collapse: { type: 'string', desc: 'a pointer to close' },
+    reveal: { type: 'string', desc: 'a pointer to show and select' },
+    refresh: { type: 'boolean', desc: 'read the mode again from the project' },
+  },
+  run: (i: Record<string, string | boolean | undefined>, ctx) =>
+    collabOf(ctx).gui({
+      action: 'explorer',
+      ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== '')),
+    }),
+});
+
+export const wbSearch = defineOp({
+  name: 'wb.search',
+  summary:
+    'Drive the search box: the query and the scopes it covers (tests, flows, data, definitions, files); returns the hits it shows',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    q: { type: 'string', pos: 0, desc: 'the text to find, any case' },
+    scopes: { type: 'strings', desc: 'only these: tests,flows,data,definitions,files' },
+    open: { type: 'number', desc: 'open the nth result (1-based)' },
+  },
+  run: (i: { q?: string; scopes?: string[]; open?: number }, ctx) =>
+    collabOf(ctx).gui({
+      action: 'search',
+      ...(i.q !== undefined ? { q: i.q } : {}),
+      ...(i.scopes ? { scopes: i.scopes } : {}),
+      ...(i.open ? { open: i.open } : {}),
+    }),
+});
+
+export const wbTab = defineOp({
+  name: 'wb.tab',
+  summary:
+    'The canvas tabs: list them (file, dirty), switch to one, or close one; a tab with unsaved edits is never closed by an agent',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    select: { type: 'string', desc: 'a tab by its file or pointer' },
+    close: { type: 'string', desc: 'a tab to close (refused when it has unsaved edits)' },
+  },
+  run: (i: { select?: string; close?: string }, ctx) =>
+    collabOf(ctx).gui({
+      action: 'tab',
+      ...(i.select ? { select: i.select } : {}),
+      ...(i.close ? { close: i.close } : {}),
+    }),
+});
+
 export const wbState = defineOp({
   name: 'wb.state',
-  summary: 'What the Workbench window shows now: the file, the view, the selected block, the dashboard',
+  summary:
+    'What the Workbench window shows now: the file, the view, the selected block, the dashboard, the layout, the open tabs, the Explorer and the search box',
   tags: COLLAB_READ,
   host: 'session',
   params: {},
@@ -1645,6 +1763,34 @@ export function styleDictionary(): {
   runInNewContext(text, box);
   return box.globalThis.pbStyleDictionary!;
 }
+
+/** The block catalog (src/workbench/site/blockcatalog.js), read by the server as the page reads it. */
+export function blockCatalog(): {
+  groups: { id: string; name: string }[];
+  blocks: { type: string; name: string; group: string; help: string }[];
+} {
+  const text = readFileSync(join(import.meta.dirname, 'site', 'blockcatalog.js'), 'utf8');
+  const box: { globalThis: { pbBlockCatalog?: ReturnType<typeof blockCatalog> } } = { globalThis: {} };
+  runInNewContext(text, box);
+  return box.globalThis.pbBlockCatalog!;
+}
+
+export const wbBlocks = defineOp({
+  name: 'wb.blocks',
+  summary:
+    'The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them',
+  tags: COLLAB_READ,
+  params: { q: { type: 'string', pos: 0, desc: 'words to narrow the list' } },
+  run(i: { q?: string }) {
+    const c = blockCatalog();
+    const q = (i.q ?? '').toLowerCase().trim();
+    const hit = (b: { type: string; name: string; help: string }) =>
+      !q || `${b.name} ${b.type} ${b.help}`.toLowerCase().includes(q);
+    return c.groups
+      .map((g) => ({ group: g.name, blocks: c.blocks.filter((b) => b.group === g.id && hit(b)) }))
+      .filter((g) => g.blocks.length);
+  },
+});
 
 export const wbStyles = defineOp({
   name: 'wb.styles',
@@ -2480,6 +2626,12 @@ export const ops: OpDef[] = [
   wbSelect,
   wbDashboard,
   wbQuery,
+  wbLayout,
+  wbCommand,
+  wbBlocks,
+  wbExplorer,
+  wbSearch,
+  wbTab,
   wbState,
   wbReport,
   wbDone,
