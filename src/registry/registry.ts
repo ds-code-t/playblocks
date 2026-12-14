@@ -20,6 +20,14 @@ export interface OpTags {
   effect: Effect;
 }
 
+/** A progress note from a long operation. The surface decides where it goes. */
+export interface ProgressNote {
+  /** A number that increases with each note for one call. */
+  progress: number;
+  total?: number;
+  message?: string;
+}
+
 export interface OpContext {
   mode: Mode;
   surface: string;
@@ -29,6 +37,11 @@ export interface OpContext {
   services: Record<string, unknown>;
   /** Aborted when the caller has gone (its connection closed); long ops stop at the next chance. */
   signal?: AbortSignal;
+  /**
+   * Long operations report through this. The CLI prints it, MCP sends notifications/progress.
+   * An operation does not know which surface is listening (principle 9).
+   */
+  progress?: (note: ProgressNote) => void;
   /**
    * Who the call acts for (desktop-coverage-trials decision 8): the agent (default), or the person,
    * when an agent plays the person in a trial with the human-mode tools. The Workbench treats the
@@ -169,6 +182,8 @@ export interface InvokeOptions extends ReadOptions {
   services?: Record<string, unknown>;
   /** Passed to the op as ctx.signal (the hub aborts it when the client's connection closes). */
   signal?: AbortSignal;
+  /** Passed to the op as ctx.progress. */
+  progress?: (note: ProgressNote) => void;
   /** Who the call acts for: the agent (default) or the person (human-mode surfaces only). */
   actor?: 'agent' | 'person';
 }
@@ -223,6 +238,30 @@ function toItems(result: unknown): unknown[] {
 
 const actorStore = new AsyncLocalStorage<'agent' | 'person'>();
 
+/**
+ * The promise's result, unless `signal` aborts first. A result or error that arrives after the
+ * abort is ignored, so a cancelled call does not surface as an unhandled rejection.
+ */
+export async function raceSignal<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  const settled = p.then(
+    (v) => ({ ok: true as const, v }),
+    (e: unknown) => ({ ok: false as const, e }),
+  );
+  if (!signal) {
+    const r = await settled;
+    if (!r.ok) throw r.e;
+    return r.v;
+  }
+  const aborted = new Promise<{ aborted: true }>((res) => {
+    if (signal.aborted) res({ aborted: true });
+    else signal.addEventListener('abort', () => res({ aborted: true }), { once: true });
+  });
+  const r = await Promise.race([settled, aborted]);
+  if ('aborted' in r) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
+  if (!r.ok) throw r.e;
+  return r.v;
+}
+
 /** Who the op being run acts for (the agent unless a person-side call said otherwise). */
 export function invokeActor(): 'agent' | 'person' {
   return actorStore.getStore() ?? 'agent';
@@ -264,6 +303,7 @@ export async function invoke(
       cwd: opts.cwd ?? process.cwd(),
       services: opts.services ?? {},
       signal: opts.signal,
+      progress: opts.progress,
     };
     const args = validate(op.params ?? {}, input);
     let items = toItems(await actorStore.run(ctx.actor!, () => op.run(args, ctx)));
