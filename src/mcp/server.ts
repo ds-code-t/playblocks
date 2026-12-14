@@ -19,7 +19,7 @@ import {
   toErrorInfo,
 } from '../registry/index.ts';
 
-export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+export const PROTOCOL_VERSIONS = ['2026-07-28', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 export const toolName = (op: string) => op.replace(/\./g, '_');
 
@@ -197,7 +197,7 @@ export const MCP_INSTRUCTIONS = [
   'New here? agents_guide gives the first page (what PlayBlocks is, the Workbench boundary, the first tool for each task); agents_guide <chapter> gives a chapter.',
   'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first.',
   'Compact replies: tools/call may pass encoding "lines" (the same key=value form as the CLI --lines). JSON is the default. tools/list documents that argument once.',
-  'A long call can include _meta.progressToken and then receive notifications/progress. notifications/cancelled with that request id stops the call and leaves the session open. subscriptions/listen opts this connection in to hub events (topic, type, run, session); a connection that did not opt in is sent nothing. If a notification is missed, events_wait --after the cursor reads it.',
+  'A long call can include _meta.progressToken and then receive notifications/progress. notifications/cancelled with that request id stops the call and leaves the session open. subscriptions/listen opts this connection in to hub events (topic, type, run, session); a connection that did not opt in is sent nothing. On protocol 2026-07-28, a listen that sends a notifications object is acknowledged first and completes when the stream ends; older clients still get a cursor. If a notification is missed, events_wait --after the cursor reads it.',
 ].join('\n');
 
 /** Serve MCP on stdin/stdout until stdin closes. */
@@ -214,6 +214,8 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const pending: Promise<void>[] = [];
   const inflight = new Map<number | string, { ac: AbortController; done: boolean; last: number }>();
   let filter: ListenFilter | null = null;
+  let protocol = '';
+  let specListen: number | string | undefined;
   let cursor = 0;
   let stopHub: (() => void) | undefined;
   let sse: { destroy(): void } | undefined;
@@ -228,7 +230,14 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const deliver = (e: Record<string, unknown>) => {
     if (typeof e.seq === 'number') cursor = Math.max(cursor, e.seq);
     if (!matchEvent(e)) return;
-    send({ jsonrpc: '2.0', method: 'notifications/playblocks/event', params: e });
+    send({
+      jsonrpc: '2.0',
+      method: 'notifications/playblocks/event',
+      params:
+        specListen === undefined
+          ? e
+          : { ...e, _meta: { 'io.modelcontextprotocol/subscriptionId': specListen } },
+    });
   };
   const attach = (): number => {
     if (stopHub || sse) return cursor;
@@ -288,8 +297,9 @@ export async function serveMcp(o: McpOptions): Promise<void> {
     switch (msg.method) {
       case 'initialize': {
         const asked = msg.params?.protocolVersion;
+        protocol = PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0];
         reply({
-          protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+          protocolVersion: protocol,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'playblocks', version: '0.0.0' },
           instructions: MCP_INSTRUCTIONS,
@@ -446,6 +456,24 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           ...(msg.params?.run !== undefined ? { run: String(msg.params.run) } : {}),
           ...(msg.params?.session !== undefined ? { session: String(msg.params.session) } : {}),
         };
+        const notes = msg.params?.notifications;
+        // 2026-07-28: acknowledge the filter first, and answer the request when the stream ends.
+        if (protocol === '2026-07-28' && notes && typeof notes === 'object' && msg.id !== undefined) {
+          const askedNotes = notes as Record<string, unknown>;
+          const honoured: Record<string, unknown> = {};
+          if (askedNotes.toolsListChanged === true) honoured.toolsListChanged = true;
+          specListen = msg.id;
+          send({
+            jsonrpc: '2.0',
+            method: 'notifications/subscriptions/acknowledged',
+            params: {
+              _meta: { 'io.modelcontextprotocol/subscriptionId': msg.id },
+              notifications: honoured,
+            },
+          });
+          if (filter.topics?.length || filter.types?.length) attach();
+          break;
+        }
         reply({ cursor: attach() });
         break;
       }
@@ -457,6 +485,15 @@ export async function serveMcp(o: McpOptions): Promise<void> {
         if (msg.id !== undefined) fail(-32601, `method not found: ${msg.method}`);
     }
   }
+  if (specListen !== undefined)
+    send({
+      jsonrpc: '2.0',
+      id: specListen,
+      result: {
+        resultType: 'complete',
+        _meta: { 'io.modelcontextprotocol/subscriptionId': specListen },
+      },
+    });
   stopHub?.();
   sse?.destroy();
   await Promise.all(pending);

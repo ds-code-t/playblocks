@@ -132,7 +132,48 @@ test('subscriptions/listen sends only opted-in events', async () => {
   await done;
 });
 
-test('the three protocol versions still negotiate, and an unknown one falls back', async () => {
+test('a 2026-07-28 listen acknowledges the filter and completes when the stream ends', async () => {
+  const hub = new Hub();
+  const reg = new Registry();
+  const { input, output, lines } = pair();
+  const done = serveMcp({ registry: reg, input, output, services: { hub } });
+  input.write(
+    `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-07-28' } })}\n`,
+  );
+  input.write(
+    `${JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'subscriptions/listen',
+      params: {
+        notifications: { toolsListChanged: true, resourcesListChanged: true },
+        topics: ['person'],
+        types: ['click'],
+      },
+    })}\n`,
+  );
+  for (let i = 0; i < 50 && !lines.some((l) => l.includes('subscriptions/acknowledged')); i++)
+    await new Promise((r) => setTimeout(r, 10));
+  const ack = lines
+    .map((l) => JSON.parse(l))
+    .find((m) => m.method === 'notifications/subscriptions/acknowledged');
+  assert.equal(ack.params.notifications.toolsListChanged, true);
+  assert.equal(ack.params.notifications.resourcesListChanged, undefined);
+  assert.equal(ack.params._meta['io.modelcontextprotocol/subscriptionId'], 2);
+  assert.equal(msg(lines, 2), undefined);
+  hub.publish('person', 'click', { run: 'r1' });
+  hub.publish('records', 'click', {});
+  await new Promise((r) => setTimeout(r, 20));
+  const events = lines.map((l) => JSON.parse(l)).filter((m) => m.method === 'notifications/playblocks/event');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].params._meta['io.modelcontextprotocol/subscriptionId'], 2);
+  input.end();
+  await done;
+  assert.equal(msg(lines, 2).result.resultType, 'complete');
+  assert.equal(msg(lines, 2).result._meta['io.modelcontextprotocol/subscriptionId'], 2);
+});
+
+test('the negotiated protocol versions still negotiate, and an unknown one falls back', async () => {
   const reg = new Registry();
   const { input, output, lines } = pair();
   const done = serveMcp({ registry: reg, input, output });
