@@ -3,7 +3,7 @@
 status: active
 purpose: Finish the paused agent-control build (Phases 65-70 remainder): verify main vs plan, build the remaining items, close the report
 started: 2026-12-14T16:50:38Z
-last seen: 2026-12-14T17:04:55Z
+last seen: 2026-12-14T17:11:49Z
 inbox mark: 2026-12-14T16:50:38Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-14T16:50:38Z
 - 2026-12-14T17:02:36Z check green, A37 attention defs, A35 cause and blocking dialog pushed; next: snapshot entries on the timeline
 - 2026-12-14T17:04:41Z released ac-a35-dialog-composite: A35, blocking dialog, composite entries pushed
 - 2026-12-14T17:04:55Z claimed ac-saved-records
+- 2026-12-14T17:11:49Z released ac-saved-records: A38-A40 pushed
