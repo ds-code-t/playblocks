@@ -48,7 +48,7 @@ test('a saved list: current item and loop count, without changing the context', 
 test('what a get reads: a property from a value', async () => {
   data.set('response', { orders: [{ id: 'X' }, { id: 'Y' }] });
   const got: unknown[] = [];
-  await repeat({ forEvery: 'the "id" property from "{{response}}"' }, () => {
+  await repeat({ forEvery: "every '**.id' Data in \"{{response}}\"" }, () => {
     got.push(resolve('{{$current}}'));
   });
   expect(got).toEqual(['X', 'Y']);
