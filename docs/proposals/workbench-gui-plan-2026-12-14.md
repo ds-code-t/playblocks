@@ -1,0 +1,581 @@
+# Workbench GUI reorganization: plan
+
+Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot (chat `playblocks-bot`) from the brainstorm with Dan (his messages t207u to t214u, kept as running notes in `review/gui-plan-notes.md` outside the repo). Nothing is built and nothing is locked. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+
+Read with: `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
+
+## 1. Goal and principles
+
+**Goal.** One calm, learnable Workbench in which a person or an agent can see and change every aspect of PlayBlocks: tests, flows, data, and every definition in every profile (all word kinds and their variants), with nothing hidden in a floating dialog and nothing editable only through files.
+
+**Dan's rules for this redesign** (decision log, section 13):
+
+1. **Blockly for every low-level configuration, setting and definition** (t213u): profile entities, element types, value types, verbs, variants, settings, categories and the rest. **The only non-Blockly editor is the tree-view editor for data files.** The Explorer and the tree views only navigate; clicking a leaf opens it as Blockly (or, for a data file, as the data tree editor).
+2. **The master block frames the editor** (t213u; locked in `docs/plan.md` 708 to 714 and `docs/design.md` 418): the outermost Blockly block, with the launch block, test, flow, block and step levels nested inside it so the cascade looks the same at every level.
+3. **No floating sections of blocks for definitions** (t212u): definitions live in a collapsible tree of profiles and their inheritance; the editor opens only for the one definition clicked.
+4. Built-ins are locked and styled so; an edit offers a copy to the profile being edited, or the original behind a firm warning (t210u, t211u).
+5. Every panel resizable, collapsible and remembered (t207u).
+
+**Core requirements added by Dan (t214u), binding on everything below:**
+
+A. **No conflict with the guiding principles.** Every proposal was checked against AGENTS.md principles 1 to 24 and the locks it touches (section 11); each tension is flagged there and asked in section 12, never settled by the plan.
+B. **The GUI is a thin overlay.** Everything the Workbench can do must also be doable through CLI and MCP calls (principle 9). Every new GUI capability names the op that backs it, or is marked as a gap that needs a new op first; there is no GUI-only logic (section 8.2).
+C. **The agent keeps direct control of the Workbench GUI**: it can drive it, chat in it, lock the person out (shared control) and collaborate with them. Every capability of the Human Collaboration Regression (HCR) is kept and mapped to the new layout, and the HCR and e2e tests are never weakened (section 9).
+
+**Repo principles this plan leans on.** 9 (CLI first: every new view has an operation), 10 (agent efficiency: small replies, lazy trees), 13 and 14 (plain files are the truth; blocks are a view that writes the same text), 17 (the Workbench is never required: nothing the GUI keeps may be needed to run a test; layout and preferences stay in the browser, never in the project), 18 (one block all the way down, one inheritance), 20 (built-ins are references; editing makes a copy), 22 (everything is definable, a default is only a default), 23 (nothing resolves until needed: trees load lazily and previews parse without resolving) and 24 (the grammar is the logic: menus read the one grammar model).
+
+**GUI design rules (proposal).** One pattern per job (a tree to navigate, a canvas to edit, an inspector to inspect); progressive disclosure (a closed fold costs one line); every colour also has a shape or word (never colour alone); every command has a name, a menu place, a shortcut where it earns one, and an operation an agent can call.
+
+## 2. Current state and problems
+
+What exists today (read from the repo on 2026-12-14, `main` at `dcbcb46d`):
+
+- `src/workbench/site/index.html` has a top bar of about 16 flat controls (Steps/Picture, Save, Code, Query, New step…, Project, Map, Master block, Profiles, Machines, Settings, Log: off with two run selectors, Runs, Split…, a rows box, Run test, Dashboard), a left list headed "Specs" with Suites, Data and Categories stacked below it, the Blockly canvas, and a right panel that stacks the page tools, Control, Record, Palette, References and Chat in one scroll. `#layout` is a fixed three-column grid (`14rem 1fr 22rem`); only the chat panel is draggable or resizable.
+- The block menu is `TOOLBOX` in `src/workbench/site/blocks.js`: one flat flyout of 19 block types (`pb_phrase, pb_pill, pb_pos, pb_reach, pb_step, pb_group, pb_test, pb_describe, pb_flow, pb_call, pb_run, pb_repeat, pb_screen, pb_loop, pb_if, pb_log, pb_table, pb_data, pb_code`) with no headings or search. The cryptic ones are `pb_pill` (an empty quote), `pb_pos` (`#1`) and `pb_reach` (`( ).name`).
+- A spec opens with its import lines as red code blocks (`spec.ts` labels them "imports"), although the editor already adds missing package imports itself when it saves (`spec.ts` around line 1471).
+- Definitions are edited in many separate HTML dialogs and panels: the settings dialog (`#settings-dialog`, rows built by `rowsOf` in `app.js`), the master dialog (`#master-dialog`), Profiles (`#profiles-dialog`: the config's Playwright projects and the launch block), the profile effective view (`#profile-view-dialog`), the type dialog (`#type-dialog`), the query dialog, the Categories list, the Data dialog, and the Project view (`projectview.js`, held by Dan on 2026-12-12 03:24 as "an editor for everything, first version"; four lanes on a zoomable map with a side panel for value types).
+- Accessibility and layout: `index.html` has a few `aria-label`s; `app.js` sets no ARIA roles. There is a dark Blockly theme (`window.pbTheme`) and no light theme, no `prefers-color-scheme` rule, no width media query (only two `prefers-reduced-motion` rules). Only the hint switches use `localStorage`.
+
+### 2.1 Problems found (from Dan's screenshots and the code)
+
+| # | Problem | Evidence |
+| --- | --- | --- |
+| P1 | The top bar is a flat mix of unrelated things (file actions, views, run controls, settings, links). | about 16 controls in `index.html` lines 17 to 37 |
+| P2 | The right panel mixes page tools, control, record, palette, references and chat in one long scroll. | `#side` |
+| P3 | The block menu is an uncategorized strip with cryptic blocks. | `TOOLBOX` above |
+| P4 | The spec list shows full paths that wrap mid-word. | `#file-list` shows `examples/consumer/tests/1-references.spec.ts` |
+| P5 | Import lines show as blocks on the canvas. | `spec.ts` "imports" |
+| P6 | "Specs" mixes tests, flows, suites, data and categories under one noun; tests and flows are not told apart. | `#files` |
+| P7 | **Bug.** References lists the same entry several times with growing backslash escaping (`{{page: elements[role=\"checkbox\"]…}}`, then `\\\"`, then `\\\\\\\"`). Cause (read from the code): `pills(model)` in `app.js` (line 4478) runs a regex over `JSON.stringify(model)`, so every quote inside a string that is itself serialized JSON gets one more level of escaping, and each level is a new "name". Fix: walk the model's strings and data names (no stringify) and de-duplicate on the unescaped text. Not fixed here (no code is changed by this plan). |
+| P8 | No panel except chat can be resized or collapsed. | `#layout` |
+| P9 | Definitions are scattered over seven dialogs and a map; the inheritance is only visible in one modal. | section 2 list |
+| P10 | Settings and the master block are HTML forms and a modal, not the framing block the locked design asks for (see 2.2). | `app.js` 3690 to 3740 |
+| P11 | No search across tests, flows, data, definitions and steps. | none exists; `search.*` ops search snapshots and logs only |
+| P12 | No light theme, no small-width behaviour, almost no ARIA, no command palette, no layout memory. | section 2 |
+
+### 2.2 Gaps from locked design, recorded for Dan's t213u
+
+These are not new ideas; they are locked items that the current Workbench does not yet do. A build adds each as a row in `docs/review/gaps.md` (AGENTS.md: "No locked item is left unbuilt silently"; `src/cli/gaps.test.ts` checks every row has a status).
+
+| Gap | Locked source | Today |
+| --- | --- | --- |
+| **The master block frames the editor.** "The outermost block, framing the whole editor, with every test nested inside it, so the cascade looks the same at every level. Normally a slim frame round the editor; opening the global settings opens it into a full block header." | `docs/plan.md` 714 (Dan, voice, 14:39, "for the Workbench design pass"; the master block itself is locked at 708 to 709); `docs/design.md` 417 to 418 | `pb_master` exists (`blocks.js` 1906: Playwright config in a fixed top slot, settings in the header, a body slot "every test and flow") but is shown only in a modal dialog with its own empty workspace (`openMaster`, `app.js` 3693). A spec opens on a plain workspace with no frame. |
+| **The launch block sits between the master block and every test**, never saved to a file; the Workbench edits the person's choices in it directly. | `docs/plan.md` 709 (locked, 16:23 to 16:33) | A form inside the Profiles dialog (`launch.show`, `launch.set`). |
+| **Settings are blocks, with named groups**, inherited values faint with their source, a marker on a group changed on that block, the same groups on every block "out of sight until its settings panel is opened". | `design.md` 418 ("Settings are grouped"); principles 14 and 18; `plan.md` 710 ("No exceptions") | Rows of HTML fields in a dialog (`rowsOf`, `showSettings_` only for the master header). |
+| **A profile's effective view is shown as its actual blocks**, inherited ones greyed with their source, copy / delete / conditional / re-point per entry. | `design.md` batch 11 (locked, 2026-12-07) | A modal (`openProfileView`) with a list and buttons. |
+
+## 3. Target layout
+
+Four main panels plus the top bar and a status line. **Explorer** (left), **Canvas** (centre), **Inspector** (right), **Chat** (its own panel, docked bottom-right by default). Every panel has a drag handle, collapses to a 36 px icon rail, restores by click or shortcut, and remembers its size and state (section 8.8).
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◧ PlayBlocks  [File ▾][View ▾][Run ▾][Settings ▾]  🔍 Search…  ● Agent drives  [ ▶ Run ] ◨ │ top bar
+├──┬─────────────────────┬───────────────────────────────────────────────┬───────────────┤
+│▤ │ EXPLORER            │ Tabs: 7-page-as-data ● │ Pega/Claims defs │ + │ INSPECTOR     │
+│▦ │ [Tests][Data][Files]│ ┌ MASTER BLOCK  (slim frame)  ⚙ headline ▾ ──┐│ [Page][Control│
+│▥ │ [Definitions]       │ │ ┌ launch  (this run)                       ││  & Record]    │
+│◈ │ 🔍 filter…          │ │ │ ┌ test  read values off the page         ││ [Palette &    │
+│  │ ▾ Tests             │ │ │ │ ▸ file header (2 imports, hidden)      ││  References]  │
+│  │   ▾ 7-page-as-data  │ │ │ │ step  click the "Save" Button          ││               │
+│  │      read values…   │ │ │ │ step  ensure …                         ││ Snapshot      │
+│  │ ▾ Flows             │ │ │ └─────────────────────────────────────────┘│ Audit         │
+│  │   Checkout          │ │ └───────────────────────────────────────────┘│ Editor on page│
+│  │     used by 3 tests │ └─────────────────────────────────────────────┘ ├───────────────┤
+│  │ ▸ Suites            │ [Steps|Picture|Code|Log: off ▾]   [block menu ▤] │ CHAT          │
+├──┴─────────────────────┴───────────────────────────────────────────────┴───────────────┤
+│ status line: last action · dirty files (1) · session · theme                             │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+The slim vertical rail at the far left holds the four Explorer modes as icons (Tests and flows, Data, Files, Definitions); the mode names also show as tabs above the tree when the Explorer is wide. The block menu opens from a button on the canvas's own toolbar and as a docked flyout (section 4.5). Wireframe symbols are illustrative only.
+
+## 4. Areas in detail
+
+### 4.1 Top bar
+
+Dan accepted the grouping into four menus plus a standalone Run button (t207u, proposal). Each menu item is a **command** with an id (section 8.2); the menus, the command palette and `wb.command` all list the same registry.
+
+| Menu | Items (proposal) |
+| --- | --- |
+| **File** | Save, Save all; New ▸ Test, Flow, Step or function (today's "New step…", `blocks.write`), Profile, Element type, Value type, Verb, Word… (the same "New" entries as the Definitions tree's "+"); Split… (`#split-dialog`); Open project folder (see Q10); Close tab |
+| **View** | Steps, Picture, Code, Log (`Log: off` and its two run selectors move into the canvas toolbar, shown only when a test is open), Map (`flows.map`), Query builder (`#query-dialog`), Runs, Dashboard, Project map (the old zoomable map; see Q5), panels (Explorer, Inspector, Chat), Theme ▸ Light, Dark, System, Reset layout |
+| **Run** | Run test, Run all in suite, Rows to run… (replaces the loose rows box), Runs, **Run configurations** (today's "Profiles" button: the config's Playwright projects; renamed because "profile" now means a PlayBlocks profile, see 4.4), Launch settings (the launch block, section 6), Machines |
+| **Settings** | Settings (opens the master block's headline settings in the frame), Master block (focuses the frame), Definitions… (focuses the Definitions tree), Keyboard shortcuts, Preferences (theme, density, motion) |
+
+Standalone: the global search box (centre, 4.2), **▶ Run test** (a split button; its arrow opens "Rows to run…", "Run with…" and the run target picker `#run-target`), panel toggles at the right edge, and a **control chip** ("Agent drives", "You drive", "Nobody") with Take and Release, always visible so the lock state never hides with a collapsed panel (section 9.2), next to a **question chip** that shows when the agent is waiting for an answer and Chat is collapsed.
+
+**What the Definitions tree makes redundant (stated as asked):** the **Project** button (its profile and value-type lanes become the Definitions tree; its files lane becomes Explorer Files mode), the **Master block** and **Settings** dialogs as separate modals (the master frame of section 6 replaces them), the **Categories** list (it is Definitions ▸ Element types), the old profile effective-view dialog, and the Value types side panel. **Not redundant:** `Profiles` in the Run menu (Playwright projects and the launch block are run choices, not definitions), Machines, Map, Dashboard.
+
+### 4.2 Search (the overhead box)
+
+A single box in the top bar (shortcut `Ctrl+K`; `/` keeps opening the add-step picker inside a selected step). Dan's requirements (t209u, t210u): search anything, by name, substring, key and tag; toggles that always show which content the search covers; filter by key, name or tag of flows and data files.
+
+- **Scope checkboxes, always visible under the box:** Tests, Flows, Data, Definitions, Files, Steps. Each is a toggle button with a text label and a count of hits, so state never depends on colour. `All` and `None` shortcuts. The set is remembered. (Proposal: Definitions covers names and keys of profiles, element types, value types, verbs, words and variants; Steps covers the sentences inside tests and flows, so "every test that clicks Save" works.)
+- **Matching:** the same quoting rules as the repo's search core (`src/search-core/README.md`): plain words match as a folded substring (case and accents ignored), "double quotes" keep case, 'single quotes' ignore it, `/regex/` runs on the raw text. Syntax filters: `tag:smoke`, `key:users.alice`, `name:Save`, `kind:flow`, `in:Definitions` (proposal), combinable; the checkboxes and the syntax stay in step (typing `kind:flow` ticks only Flows).
+- **Results:** a grouped list (kind icon + word, name, short path, matched snippet), keyboard first (↑ ↓, Enter opens, Ctrl+Enter opens in a new tab, Esc closes), at most 200 shown with the real count, streamed as they arrive. Opening a result sets the Explorer to the right mode and expands to the item.
+- **Tags:** use only the tags the project already has (test tags from Playwright's `tag` option or `@tag` titles, suite selection by tag in `data/suites/` via `suite.list`, and the tags on definitions from batch 32). Phase W3 starts by reading `spec.ts` and `suite.*` to list exactly which exist; it adds no new tag syntax.
+- **Built as a thin adapter (principle 21).** One new read op, `project.search` (proposed name; check `ops` first), maps each scope to the generic search-core inputs: text lines for steps and files, a tree for data and definitions. Files are scanned on demand with an in-memory cache keyed by modification time; there is no index file (matching `src/search`'s "no full-text index").
+
+### 4.3 Explorer (one panel, four modes)
+
+Dan: tests are the root items, separate from flows (t209u); the data tree matters most and is a separate mode from the project tree (t210u); one panel with modes (t210u). Dan named three modes; the **fourth, Definitions**, is a proposal (see Q4) that holds the profile inheritance tree of 4.4. Each mode keeps its own expansion, scroll and filter. Every tree is a virtualized tree (section 8.7) with roving focus (`role="tree"`, ← → expand and collapse, Home and End, type-ahead).
+
+**Mode 1, Tests and flows** (default)
+
+- **Tests** is the top section and the root of work: a tree of folder › file › test (a spec file holds one or more tests). Names are short: the file name without `.spec.ts` (and its numeric prefix kept as the sort key), the folder path as a breadcrumb or tooltip, never a wrapped full path. Fixes P4 and renames "Specs" to Tests (proposal accepted by Dan's t207u question; "specs" is Playwright's word for the files).
+- **Flows** is a separate section, reusable parts only. Each flow row has a "used by N" badge; expanding it lists the tests and flows that run it (derived from `flows.map`'s graph; a new small op or an option on it, see 8.2). Flows that tests run as top-level tests (`flows.tests` marks) show a Test badge.
+- **Suites** (`suite.list`, `suite.run`; today under "Specs") sit under Tests as collections picked by name, tag or folder, each with a Run button. Calls (`calls/`) show under Flows with a Call badge.
+- Row actions on hover and in the context menu: Open, Open beside (Split), Run, Rename, Duplicate, Reveal in Files, Copy key. "Categories" leaves this panel (it is Definitions ▸ Element types).
+
+**Mode 2, Data** (Dan's priority; the one non-Blockly editor, t213u)
+
+- A single nested tree of everything under the data root (`data.files`, `data.tree`, `keys.*`). **Folders and files show without suffixes, exactly as the key path reads** (`data/users/admin.yaml` appears as `users › admin › name…` and is referenced `{{users.admin.name}}`); a file that declares `$key` shows under that key. The file name is just another property name in the path (principle 13: what an entry means comes from the step that uses it, so no "user" or "destination" labels are invented).
+- **Colour coding with a second cue:** folders (amber, folder icon), files (blue, file icon), properties inside files (neutral, a small type glyph: text, number, true/false, null, map, list). The legend sits in the panel menu. Hover shows the real file path (a display detail only; references stay by key).
+- **Editing happens here, in place, as a tree editor** (this is the exception to "Blockly for everything"): click a value to edit; add, remove, rename and reorder keys; a list of records with simple fields as a table; irregular or deep data as its JSON in a small editor; "Show as text" as today. Keep the existing safeguards: opens locked, unlocking warns first, a copy cannot keep a `$key`, "Rename everywhere…" lists every place first (`keys.rename`), saving patches only what was edited (`src/data/patchtext.ts`) so comments and layout stay byte for byte, secrets stay masked. This is today's Data dialog (Phase 48) moved into the panel and the Canvas.
+- Context menu: Copy reference (`{{users.admin.name}}`), Used by (`keys.where`), Rename everywhere, Drag onto the canvas to make a reference pill.
+- Applying Dan's rule narrowly: the tree edits data **files** only. Everything about how data is read or referenced (key rules, the pill editor, data patterns) stays in Blockly or in the pill's own field editor (Q9).
+
+**Mode 3, Files**
+
+The whole project directory (`project.files`: folders first, then files by name; the existing skip list for `node_modules`, `.git`, `dist` and so on). Each file has a kind icon (test, flow, call, data, types, profile, code, other). Opening a test or flow goes to the Canvas as Blockly; a data file goes to the data tree editor; a project's own `blocks/` code opens through `code.definition` read-only unless the existing code editor applies; anything else opens read-only as text. This replaces the Project view's files lane.
+
+**Mode 4, Definitions** is the inheritance tree of 4.4.
+
+### 4.4 Definitions: the profile inheritance tree
+
+This is Dan's newest requirement (t212u, refined by t213u). The tree **navigates**; every node it opens is **Blockly** nested in the master frame (section 6). There are no floating blocks: the Canvas holds one nested structure, and the tree decides which part of it is open.
+
+#### What the repo's profiles and lexicon are (the structure the tree must show)
+
+- A **profile** is a folder `profiles/<Name>/` that holds anything looked up by name (`design.md` batch 11, `src/steps/profiles.ts`). Its **settings block** is an ordinary block, `profiles/<Name>/profile.ts` (principle 18): `includes` (by reference: a project folder, `builtin:pega`, a pinned built-in version), `ordered`, `winners`, plus any inherited setting (for example `attributes: { trust, distrust }` and `learned` evidence from `profile.learn`). Profiles **nest** (`Pega/Claims`), each narrowing the one above.
+- **Built-in profiles** ship with PlayBlocks (the word is "built-in profiles", not "packs", G146): the tree `profile.tree` shows: global, then browser (a profile per browser, the platform profiles such as Pega or Salesforce under it) and desktop (Windows, Mac, Linux).
+- **Order of precedence** (batch 10, G156): how specific first (variant over type over the default element), then source: PlayBlocks' default profile, the project's default profile (`profiles/default/`), a loaded profile (built-in ones too), nested profiles, the project's edits. The profile in force is the inherited setting `profile`.
+- **What a profile holds today** (`ProfileSections` and `EffectiveEntry` in `profiles.ts`; `profile.effective` returns every entry with `section`, `key`, `value`, `from`, `own`, the profile's own `entry` (deleted, re-pointed, conditional), and every layer that defines it): **types** (element types, from the `*.selectors.yaml` files in the folder: roles, css, `query`, `unrestricted`, `variants`, `where`, `aliases`, `plural`, `states`, `waitFor`, `hiddenNames` and more, `src/describe/categories.ts`), **verbs**, **shortcuts**, **programs**, **icons**, **services**, **causes** (possible causes) and **secretFields**. Per-entry changes go through `profile.entry` (`copy`, `delete`, `conditional`, `repoint`, `reset`).
+- **The lexicon** (`docs/review/word-inventory.md`, generated from `src/inventory/words.ts`: 23 categories, 187 words): *vocabulary* (element-type, value-type, state, action-verb, outcome-verb, data-verb, flow-verb) and *grammar words* in fixed slots (comparison, relation, how-many, position, adverb, failure-mode, condition, actor, joiner) and structure words (reference, context, negation, naming, mark, delimiter, member). Principle 22 makes every one a definition with a shipped default that a type, variant or profile may override. **Today** only element types, verbs and the other profile sections are stored as profile data; value types are project-wide (`valuetypes.selectors.yaml`, `valuetypes.*` ops); the other words and the comparison modifiers, couplings, quantifiers and acting words are defined in code (`defineWord`, `defineDefinition` with a `DefScope` of type, variant and profile in `src/lexicon/`) and read through `words.list` and `grammar.lookup`.
+- **Variants** (batches 15, 33, 34): a variant is a named sub-definition nested under its type, accepted wherever the parent is and mapping to it (the "contract"); there is no "builds on" (dropped in batch 33), no variant syntax, and no scopes inside definitions. A value type's formats (hex, RGB, US-date, on-off) are variants too. Element and value **members** (`text`, `content`, `value`) and `original` are part of a value type's definition.
+
+#### The tree
+
+Rows are lazy (a node's children are fetched when it opens) and virtualized.
+
+```
+Definitions
+├─ ⚙ Master block (project settings)                       opens the master frame (section 6)
+├─ 📖 Grammar (locked law, read only)                       categories, coupling rules (batch 32)
+├─ 🔒 PlayBlocks built-in profiles
+│   ├─ global
+│   │   ├─ browser ▸ chromium / firefox / webkit ▸ Pega, Salesforce …
+│   │   └─ desktop ▸ Windows / Mac / Linux
+└─ 📁 Project profiles
+    ├─ default                       (profiles/default/)
+    ├─ Pega                          includes: builtin:pega@0.4.0, ordered
+    │   └─ Claims                    ◀ selected: the chain reads default › Pega › Claims
+    │       ├─ Settings block        includes, ordered, winners, attributes, other settings
+    │       ├─ Element types   (12 own · 3 overriding · +141 inherited)
+    │       │   ├─ Button            ⇄ overrides PlayBlocks
+    │       │   ├─ Dropdown          ↑ inherited from Pega
+    │       │   │   └─ searchable    variant (own)
+    │       │   └─ Order-Row         ✎ own
+    │       ├─ Value types ▸ number ▸ colour ▸ …  (hex, RGB … are variants)
+    │       ├─ Verbs ▸ action · check · data · flow
+    │       ├─ States · Comparison words and adverbs · Relations · Quantifiers
+    │       ├─ Positions · Other grammar words · Tags
+    │       └─ Shortcuts · Programs · Icons · Services · Possible causes · Secret fields
+    └─ + New profile…
+```
+
+**Groups under a profile** (proposal for the grouping; the contents are the real entities above):
+
+| Group | Holds | Stored today as | Editable now |
+| --- | --- | --- | --- |
+| Settings block | includes, ordered, winners, attributes, any inherited setting | `profiles/<Name>/profile.ts` block (`readBlockFile`, `profile.settle`, `profile.include`, `settings.*`) | yes |
+| Element types ▸ variants | every element type, its variants nested under it | `*.selectors.yaml` in the profile folder (`categories.*`, `types.family`, `types.confirm`) | yes |
+| Value types ▸ variants | types, their formats, recognise, convert, entry, default, examples, generator, consistency | `valuetypes.selectors.yaml` (`valuetypes.*`); project-wide, not per profile | yes at project level; per profile after Q6 |
+| Verbs (action, check, data, flow) | each verb done the profile's way, and verbs inside types and variants | `verbs:` in the settings block (`profile.entry`) | yes (profile level) |
+| States, Comparison words and adverbs, Relations, Quantifiers, Positions, Other grammar words (failure-mode, condition, actor, joiner, reference, context, negation, naming, mark, delimiter, member) | every shipped word and project word, per category | shipped words in `src/inventory/words.ts`; project words and definitions in code (`defineWord`, `defineDefinition`) | **view now; edit after Q6** |
+| Tags | the tag library a profile offers (batch 32) | element types' tags; library per profile not found as a section | view now; Q6 |
+| Shortcuts, Programs, Icons, Services, Possible causes, Secret fields | the keyed sections | `ProfileSections` | yes |
+| Template functions | the project's own steps and functions | `blocks/` (`defineStep`, `defineFunction`; `blocks.list`, `blocks.write`, `code.definition`) | yes (existing builder) |
+
+**Honest limit.** Today the GUI can only *write* what has plain-file storage. For every other group the tree still shows the shipped definitions (read through `words.list`, `grammar.lookup`, `grammar.inventory`) as locked, read-only Blockly, so Dan's "view all aspects" holds from the first phase, and each group becomes editable when its storage decision (Q6) is made. The GUI never invents a storage format.
+
+#### Row anatomy and provenance marks
+
+Each entry row: icon, name, **provenance badge with a text label and a shape** (never colour alone), a source chip, and counts on groups. Marks (all also in the Inspector's "Defined in" list and in `wb.state`):
+
+| Mark | Meaning | Source in `EffectiveEntry` |
+| --- | --- | --- |
+| 🔒 locked | shipped with PlayBlocks (a built-in profile or default); muted style, lock icon | `from` is PlayBlocks or a built-in profile |
+| ↑ inherited | defined by a profile above this one; greyed, source chip "from Pega ▸" jumps to the defining node | `own: false` |
+| ✎ own | defined here and nowhere above | `own: true`, one layer |
+| ⇄ overrides | defined here and above; the chip names the layer overridden | `own: true`, several `layers` |
+| ⏸ conditional | its value holds only while a `when` template is true | `entry.when` |
+| ✕ removed here | deleted so it is not there at all | `entry.delete` |
+| ⤴ re-pointed | inherits from a chosen layer, skipping others | `entry.from` |
+| ⚠ clash | two includes define it and no winner is settled (`clashes`) | `showProfile` |
+
+A group row shows "12 own · 3 overriding · +141 inherited". By default the tree lists **own and overriding** entries only (so a profile reads as its own contribution); a per-profile toggle "Show inherited" adds the inherited ones, greyed, so the tree can show the full effective set when wanted. A filter box narrows by name or mark ("overrides", "conflicts").
+
+#### What selecting a node does
+
+1. **Select a profile** (or its Settings block): the Canvas shows the chain as nested frames, each a Blockly block, outermost first inside the master block: master ⊃ PlayBlocks default ⊃ project default ⊃ Pega ⊃ **Claims** (the selected one, open). Outer frames are collapsed to a one-line header ("Pega · includes builtin:pega@0.4.0 · 12 definitions") and open on click, so the cascade is visible without being loud. The selected frame shows its settings block (`includes`, `ordered`, `winners`, attributes, other settings, each setting's inherited value faint with its source and a marker when set here) and its groups as collapsed blocks with the counts above. The Inspector's Definitions tab shows the clash list, the include order and "what changed since the pinned version" (the upgrade check's wording).
+2. **Select a group:** the frame opens that group's block, listing its entries as one-line collapsed blocks (own first, then overriding, then inherited if shown).
+3. **Select a leaf** (an element type, a variant, a value type, a verb, a word, a shortcut…): the definition **expands in place** inside its profile frame as the definition map block (section 7), scrolled into view and focused. It is the *only* thing opened to full size. A "Focus" toggle hides its siblings for big profiles.
+4. **Inherited leaf:** opens greyed and locked inside the selected profile's frame, with a reference block showing the original's real blocks ("exactly as they will run", batch 11), a source chip, and the first-edit dialog of section 5 on any attempt to change it.
+
+Pointers: every node has a stable pointer, proposal: `defs:Pega/Claims/types/Dropdown/variants/searchable`. The tree, search results, `wb.open` and `wb.state` all use it, so an agent can address exactly what a person sees.
+
+### 4.5 Canvas and the block menu
+
+- **Tabs** for open items (a test or flow, a data file, a profile or a definition node, the master frame), each with a dirty dot, a close button and a middle-click close; reopening restores. The view switch (Steps, Picture, Code, Log) is a segmented control in the canvas's own toolbar, with the log's run selectors beside it, shown only for a test. **Split…** keeps its meaning (a second spec beside the first, drag steps across).
+- **Hidden plumbing.** Import lines and other plumbing the editor owns collapse into one folded "file header" row ("2 imports, hidden"), closed by default; opening it shows them as read-only code (they are still saved byte for byte: it is a view change only). Fixes P5. (Dan agreed the imports are not for the canvas, t207u.)
+- **The block menu** replaces the flat strip. It is a categorized flyout with a search box at the top, opened by a toolbar button and docked beside the canvas; recent blocks on top; every block has a plain-language name and a one-line tooltip, and the cryptic ones are renamed in the menu only (a code-visible label stays in the block's tooltip): "text value" (`pb_pill`, the empty quote), "pick by position" (`pb_pos`, `#1`), "reach into a value" (`pb_reach`, `( ).name`). Proposal: adjust the categories to the real blocks:
+
+| Category | Blocks (type) | Note |
+| --- | --- | --- |
+| Steps | a sentence step (`pb_phrase`), a typed step (`pb_step`) | the verb menu inside the sentence holds the action, check, data and flow verbs; Dan's "Actions" and "Checks" are verb groups there, not separate blocks |
+| Structure | test (`pb_test`), group of tests (`pb_describe`), step group (`pb_group`), on-the-screen (`pb_screen`), log container (`pb_log`) | |
+| Flows and calls | flow definition (`pb_flow`), call (`pb_call`), run a flow or test (`pb_run`) | "Services" (Dan's proposal) are the calls from `calls/`; confirm the `pb_call` label in W2 |
+| Control | if (`pb_if`), loop (`pb_loop`), repeat (`pb_repeat`) | |
+| Values and data | text value (`pb_pill`), pick by position (`pb_pos`), reach into (`pb_reach`), table (`pb_table`), data (`pb_data`) | |
+| Code | raw code (`pb_code`) | read-only when unrepresentable (principle 14) |
+
+- **Pickers inside a block are not redesigned.** The slot menus follow the locked **menu tree** of batch 33 (References, element tag groups, Other elements, Value types, Counts, States, Relations, Order, Quantifiers, Group; empty groups hidden; order follows the slot) and the typed add-step box (`+`, `/`, Enter) stays the fastest way to add a step. This plan changes only the toolbox of whole blocks.
+- **Context toolbar** on the selected block: Settings… (opens that block's settings groups in its frame, section 6), Table…, Pause here, Run in the background, Info. The existing right-click entries stay.
+
+### 4.6 Inspector (right, with tabs)
+
+Replaces the long scroll (P2). Tabs (Dan accepted the split, t207u):
+
+- **Page:** session list and the open/start box, Snapshot, Audit page, Editor on page, the outline.
+- **Control and Record:** who drives, Take and Release, Start recording, Insert steps, the recorded list.
+- **Palette and References:** picked elements and the references in the open file (with the P7 fix; deduplicated, grouped by source, "Used in" count).
+- **Definitions** (proposal; shown when a definitions node is selected): "Defined in" layers, clashes, the Try box (`valuetypes.try`, `valuetypes.generate`, `find.explain` on the live session), the possible-causes lines, history and version stamp.
+- **Block info** (the existing style dictionary, `wb.styles`) for the selected block.
+
+Tabs keep their state; the active tab is remembered; a tab with something that needs attention shows a dot (a pending question, a clash).
+
+### 4.7 Chat
+
+A panel of its own (not squeezed under the references), docked bottom-right by default, dockable to the right column, the bottom strip, or popped out (the existing pop-out of Phases 36 and 37 stays: Picture-in-Picture, the chat window, `chat.dock`). Unread count on its rail icon; questions from the agent (`ask`) show above the input and are never lost when collapsed; Enter sends, Shift+Enter adds a line; the input keeps its text across panel moves.
+
+## 5. The editing model: built-ins, copies and originals
+
+Dan's rules (t210u, t211u): built-ins are read-only by default, styled so; the first edit stops and offers a choice, with a firm warning on the original, which may affect many flows that inherit from it; **a copy goes only to the profile currently being edited.** Batch 11 and principle 20 already say the same about copies (`profile.entry --action copy` stamps where it came from).
+
+**Who is "the profile being edited"?** The profile whose frame holds the leaf in the Canvas (the selected profile node, or the nearest profile ancestor of the opened node). It is always named in the leaf's header chip ("Editing in: Pega/Claims") and in the dialog.
+
+**Where a definition comes from (three classes):**
+
+| Class | Look | First edit |
+| --- | --- | --- |
+| Shipped with PlayBlocks (built-in profile, default profile, shipped word) | muted, lock icon, "built in" chip, version stamp | dialog with **Copy to Pega/Claims and edit** (default button) and, per Q1, "Edit the original" **disabled** with the reason |
+| Inherited from a project profile above | greyed, "from Pega" chip | dialog with **Copy to the current profile and edit** (default), **Edit the original…** (opens the defining node; firm warning), Cancel |
+| Own, or an override | normal style, ✎ or ⇄ | edits directly; ⇄ rows have "Reset" (`profile.entry --action reset`) |
+
+**The first-edit dialog** (modal, focus on the default button, Esc cancels; text is a proposal):
+
+> "<Dropdown> comes from <Pega>. Editing it here makes your own copy in <Pega/Claims>; <Pega> and everything else stays as it is. [Copy to Pega/Claims and edit] [Edit the original…] [Cancel]"
+
+**"Edit the original…"** shows a second, firm warning, naming the count: "This changes <Dropdown> for **N profiles** that include <Pega>, and may change **M flows and K tests** that run under them. [Show the list] [Edit the original anyway] [Cancel]" (red button, never the default, never the first focus). The count is computed by a new read op (`defs.usage`, section 8.2): profiles whose chain includes the node without overriding it, and the flows and tests that run under those profiles (best effort: counted as "at least" where a step's profile is decided at run time). Core words (`every`, `any`, `no`, `ensure`, `verify`, reported by `coreOverrides` in `src/lexicon/definitions.ts`) add one more line: "this changes every test that uses it" (principle 22).
+
+**After a copy:** the leaf now shows ✎ or ⇄ in the current profile, the copy keeps a short history as metadata in the saved file (copied from which definition, which version, when; principle 20) shown in the Inspector, and the original is untouched and always usable. A reference to a built-in is stamped with the PlayBlocks version and can be pinned (principle 20); the tree shows the pin on the profile's include row.
+
+**Other operations** (each a context-menu command and an op): New (profile, element type, value type, verb, word, variant; "Create a variant" starts as a greyed copy of the whole original, batch 15), Duplicate, Rename (lists every place first, like `keys.rename`; proposal), Delete (a project entry is removed; an inherited one becomes "removed here", `profile.entry --action delete`), Conditional (`when`), Re-point (`repoint`), Reset.
+
+**Saving.** A leaf's edit writes the plain file through the op that already owns it (`profile.entry`, `categories.set`, `valuetypes.save`, `settings.set`, `launch.set`, `pwconfig.set`, `blocks.write`). A grammar problem cannot be built in the blocks (principle 24); text typed or imported outside the blocks is checked on save and shown as an error on the leaf. Every save is one undo step in that tab; a saved edit also appears in the changelog-of-the-session list in the status line (proposal).
+
+## 6. The master block frames the editor (Dan, t213u; locked design)
+
+**Rule.** The master block is the outermost Blockly block. The launch block, the test or flow, any block and any step nest inside it, so the settings cascade reads the same at every level. Profiles, which are looked up by the inherited `profile` setting, appear in the same structure (4.4).
+
+**Today (gap, section 2.2).** `pb_master` is a real block, but only in a modal; the spec workspace has no frame; settings are HTML rows.
+
+**Target.**
+
+- The Canvas workspace always has the frame chain as its root: **Master block ⊃ Launch block ⊃ test (or flow) ⊃ blocks ⊃ steps**. For a profile node the chain is master ⊃ profile frames (4.4); for a test the launch and test levels follow the master; both can be on the same tab bar.
+- **Slim by default** ("a slim frame round the editor"): the master frame is one header line (name, count of settings changed from the defaults, the profile in force); the launch frame is a second thin line ("this run: headed, base address …"). "Settings ▸ Master block" or a click opens the master header to full size: the Playwright config in its fixed top slot (`pwconfig.show`, `pwconfig.set`; values worked out in code are shown read-only), the headline settings, the **named groups** (Intrusiveness and diagnosis, Network and certificates, Visibility cut-offs, Reveal …) as collapsed sub-blocks with a marker when anything inside differs from what is inherited, and the hooks, triggers and conditions slot.
+- **Same shape at every level.** A test, flow, log, repeat or step block has the same settings groups, collapsed and out of sight until its "Settings…" command opens them (design.md 418). An inherited row is a faint read-only **reference** field with its source ("from master", "from launch", "from the test"); "Set here" turns it into the block's own row (an override); "Pin" marks it so nothing above wins. The levels are exactly the cascade the code already computes (`app.js` comment: defaults, master, launch block with the environment's `PLAYBLOCKS_*` values then the person's Workbench choices, then each enclosing block).
+- **The synthetic frames are never part of the saved file.** The opened spec saves only its own blocks, byte for byte when unchanged (principle 14, `spec.ts`). Each frame writes to its own home: master header to `pb_settings/master.ts` and the Playwright slot to `playwright.config.ts` (existing ops), the launch frame to `launch.set` (never a file, lock of `docs/plan.md` 709), the profile frames to their profile blocks. Frame edits apply when committed (field blur or Enter) and say where they were written ("saved to pb_settings/master.ts") in the status line, as the master dialog's edits do today.
+- **Replaces** (retired once the frame reaches parity): `#master-dialog`, `#settings-dialog` and its `rowsOf` rows, the launch part of `#profiles-dialog`, and `#profile-view-dialog`.
+- **A called flow sits under the master block, not under its caller** (plan.md 708); its tab shows master ⊃ launch ⊃ flow. "Show what it runs" stays a read-only side view.
+
+**Risks to settle in W5 before building** (listed so the build does not discover them late): the frame blocks must be non-deletable, non-draggable roots that the serializer skips; undo must not rewrite files behind the person's back (frame edits are idempotent sets, each one undo step that writes the previous value); Split view needs one frame chain per pane; large profiles must stay collapsed so the workspace renders in a few hundred milliseconds.
+
+## 7. Leaf editors: every entity opens as Blockly
+
+One rule for every leaf: **a definition map block** (batch 10, 09:46): the keys are the slots, the values are a plain value, a query or a small flow where logic is needed; known slots are listed and labelled, typos are caught; inherited slots show greyed as live references with per-slot Copy, Conditional, Delete, Re-point; a variant is a nested map inside its type. The only non-Blockly editor is the data tree (4.3).
+
+| Kind | Leaf opens as (slots) | Replaces | Write op today |
+| --- | --- | --- | --- |
+| Profile settings block | includes, ordered, winners, attributes, other settings | Profiles dialog, effective-view dialog | `profile.include`, `profile.settle`, `settings.set` |
+| Element type | find query (human) and unrestricted query, roles, css, where to look, aliases, plural (+ confirm), states (map), waitFor, hiddenNames, mouse path, verbs and word meanings inside it; **variants** nested | `#type-dialog`, Categories list and query dialog | `categories.set`, `categories.reset`, `types.confirm` |
+| Variant of an element type | its own find rule and the slots it overrides; maps to its parent | same | same (inside the type) |
+| Value type | name, recognise, convert, members (text, content, value; original is fixed), word meanings, entry, default, examples, generator and consistency; **variants (formats)** each with the mapping to the parent | Project view value-type panel | `valuetypes.save`, `valuetypes.remove` |
+| Verb (action, check, data, flow) | the sentence or `run <key>` it stands for, per type or variant | HTML list | `profile.entry` (`verbs`) |
+| State, comparison word / adverb / modifier, relation, quantifier, position, other grammar words | slots as the shipped definition has them (read only until Q6) | none today | view: `words.list`, `grammar.lookup`; edit: Q6 |
+| Tags | name, "shown in menus" switch, hidden built-ins locked | none today | Q6 |
+| Shortcuts, programs, icons | name → per-system keys / paths / icon names | list in the effective view | `profile.entry` |
+| Services (health checks) | the service entry as in `data/services.yaml` | `services.*` | `services.*`, `profile.entry` |
+| Possible causes, secret fields | when / cause / replaces; field definitions | list | `profile.entry` |
+| Template function, own step | the `defineStep` / `defineFunction` builder blocks | `#builder` | `blocks.write`, `code.save` |
+| Master / launch / test / flow / block / step settings | the settings groups of section 6 | settings dialog | `settings.set`, `launch.set`, `pwconfig.set`, spec save |
+| Attention rules (project) | the rules of `attention.json` as blocks | none | `attention.rules` (read; write op to be checked in W7) |
+| Machines (remote machine settings) | settings as blocks; the state and stats view stays a dashboard | `machines.html` | Q9 |
+| Grammar law | categories, subcategories, coupling rules: **view only** | none | none by design (batch 32; Q3) |
+
+Each leaf has a **Try** box in the Inspector so a definition is tested where it is edited: a value type on sample text (`valuetypes.try`, `valuetypes.generate`), an element type or query on the live session (`find.explain`), a word with `grammar.lookup`.
+
+## 8. General polish, thin overlay and agent control
+
+### 8.1 Consistency and visual hierarchy
+
+- **Tokens, not one-offs.** One set of CSS custom properties (colour roles, a 4 px spacing grid, a type scale, radii, elevation, one accent colour) shared by the page chrome and the Blockly theme pair. New files, not edits to the 1,825-line `style.css`, so each area is replaceable (principle 1).
+- **Three levels of emphasis:** structure (frames, tabs, headers), content (blocks, trees, forms), assist (hints, badges, tooltips). Destructive actions are the only red buttons; the default button of every dialog is the safe one.
+- **One verb vocabulary** across menus, context menus and the palette (Open, Open beside, Rename, Duplicate, Copy key, Reveal, Reset), each with the same icon.
+- **Progressive disclosure:** closed folds cost one line (file header, outer frames, settings groups, inherited entries); detail opens on demand and re-closes when the selection moves away unless pinned.
+- **Density setting** (comfortable, compact) for the trees and menus.
+
+### 8.2 The Workbench is a thin overlay: the op behind every capability
+
+**Core requirement (Dan, t214u; principle 9).** Everything the Workbench can do must also be doable through CLI and MCP calls. The GUI is a view and a set of forms over registry operations; it contains **no logic the operations do not have**. Concretely:
+
+1. **One command registry.** Every menu item, shortcut, context-menu entry and palette entry is a *command* (id, title, menu place, shortcut, enabled-when, and the **op name and arguments it calls**). The Workbench holds no command whose handler is page-local logic. A unit test (`src/workbench/commands.test.ts`, proposed) fails when a command has no `op` or names an op the registry does not have (principle 9's check, made mechanical).
+2. **View state is state too.** Panel sizes, which tab is active, the Explorer mode, expanded nodes, the search box and its scopes, the theme: all settable and readable through ops (`wb.*`), so an agent can arrange the window it shares with a person. View-only ops carry no side effects beyond the window.
+3. **Replies stay small** (principle 10): trees and results are paged by pointer, `wb.state` stays under about 1 KB, and the `ops` index grows by at most the new group lines (its size today is about 2.2 KB; the MCP default tool list from A46 does not change: the new ops live in the groups).
+4. **Tags** follow "Operation tagging": new `wb.*` steering ops are tagged like the existing ones (`COLLAB`: input human and control, view human and full, on cli, mcp, gui, host session) so a human-mode agent keeps them (HCR 01, 06, 30); new data ops are `read` or `write` with human input where they only touch the project's plain files.
+
+**The op behind each new GUI capability** (⊕ exists today; ✚ gap: a new op or option is needed before the GUI part is built; the GUI phase for it starts with the op, its CLI, its tests and its `ops` entry):
+
+| GUI capability | Backing ops | Status |
+| --- | --- | --- |
+| Panel layout: size, collapse, tab, reset, theme, density | `wb.layout` (get and set, view-only), extended `wb.state` | ✚ new (names proposed; check `ops` at build time) |
+| Command palette and every menu command | `wb.command` (list, run) over the registry | ✚ new |
+| Explorer: mode, filter, expand, collapse, reveal | `wb.explorer` (view state); data: `project.files`, `flows.map`, `suite.list`, `data.files`, `data.tree` | ⊕ data, ✚ view op; ✚ lazy children (`project.files --at <dir>`, depth-limited; today it returns the whole tree) |
+| "Used by" for flows and definitions | `flows.map` for flows; a usage query for definitions | ⊕ flows, ✚ `defs.usage` |
+| Search with scopes, `tag:`, `key:` | `project.search` (over `src/search-core` adapters); `wb.search` drives the box and its scopes | ✚ new, both |
+| Data tree editor | `data.files`, `data.tree`, `data.set`, `data.names`, `keys.list\|show\|where\|explain\|write\|rename`, `project.file`, `project.save` | ⊕ (check that every edit the tree offers, add, remove, rename, reorder, table cell, is reachable by `data.set` / `keys.write` / `project.save`; any that is not is a ✚ in W4) |
+| Definitions tree and nodes | `profile.list`, `profile.tree`, `profile.show`, `profile.effective`, `profile.entry`, `profile.include`, `profile.settle`, `profile.learn`, `profile.map`, `words.list`, `grammar.lookup`, `grammar.inventory`, `categories.list\|show`, `valuetypes.list` | ⊕ reads; ✚ `defs.tree` (one lazy aggregator that returns pointers, marks and counts so a client does not stitch seven ops together) |
+| Leaf editors (writes) | `profile.entry`, `categories.set\|remove\|reset`, `types.confirm`, `valuetypes.save\|remove`, `settings.set`, `services.*`, `blocks.write`, `code.save` | ⊕ for element types, value types, verbs, shortcuts, programs, icons, services, causes, secret fields, own steps; ✚ for states, comparison words, relations, quantifiers, positions, tags and the other grammar words (storage decision Q6) |
+| Built-in copy / edit the original | `profile.entry --action copy` stamps the origin | ⊕ copy; ✚ the guard: a write that would change a definition the named profile does not own is refused unless it says so (`--original`) and the refusal returns the usage count; ✚ `defs.usage` (Q13, Q14) |
+| Master block frame and settings groups | `settings.show\|set`, `pwconfig.show\|set`, `launch.show\|set`; `wb.open` with a master pointer | ⊕ ops; ✚ `wb.open` accepts pointers (additive) |
+| Open anything (test, flow, data, definition) | `wb.open <file>` today; pointers `defs:…`, `data:…` | ⊕ files, ✚ pointers |
+| Tabs, dirty state, unsaved guard | `wb.state` (adds open tabs and dirty files); saves go through `spec.save`, `project.save`, the leaf ops | ✚ extend `wb.state` |
+| Block menu (whole blocks) | blocks are added by `spec.emit`, `spec.parse`, `spec.save` and typed steps (`step`); the menu's contents come from one read op so agents can discover block kinds | ✚ `wb.blocks` (read: categories and block kinds, generated from the grammar model, see 8.2 note) |
+| Views (steps, picture, code, log, map, dashboard, query) | `wb.view`, `wb.dashboard`, `wb.query` | ⊕ (additive: `wb.view` keeps `blocks\|code\|log\|log-templates` and may gain `picture`, `map`) |
+| Chat, questions, pointing, record, palette | `chat.*`, `ask`, `events.wait`, `point`, `record.*`, `palette.*` | ⊕ unchanged |
+| Control chip, Take and Release | `control.take\|release\|status` | ⊕ unchanged |
+| Session and page tools in the Inspector | `session.*`, `snap`, `audit`, `overlay.inject` | ⊕ unchanged |
+
+*Note on the block menu and principle 24.* The categories in 4.5 are a **proposal for Dan's reading**; the build derives the menu from the one grammar model and the block registry (word categories, verb groups), never from a second hand-written list in `app.js`, so the grammar stays the logic. The category names are labels over groups the model already has.
+
+**Documents.** Each phase rewrites `guide/workbench.md` and `src/workbench/README.md` in place (docs describe only what is built), adds the new ops to `src/cli/catalog.ts`, and records history in `CHANGELOG.md`.
+
+### 8.3 Keyboard, shortcuts and the command palette
+
+A command palette fits and costs nothing extra: it is the search box in command mode (type `>` first, as in many editors), reading the command registry. Proposed defaults (all in one table so they can be overridden, principle 22; chosen to avoid Chrome's reserved keys and Blockly's own): `Ctrl+K` search / palette; `Ctrl+S` save, `Ctrl+Shift+S` save all; `Ctrl+Z` and `Ctrl+Shift+Z` (and `Ctrl+Y`) undo and redo in the focused editor; `Alt+1` to `Alt+4` focus Explorer, Canvas, Inspector, Chat; `Alt+Shift+1` to `4` collapse or restore that panel; `F6` / `Shift+F6` cycle panels; `Ctrl+Enter` run the test; `Esc` closes a menu or dialog then returns focus to the canvas; `?` lists shortcuts. Existing keys stay: `/`, `+` and Enter for the add-step picker, `Tab` for word completion. Every tree supports arrows, Home, End, type-ahead, Enter (open), Space (select), and the context-menu key.
+
+### 8.4 Undo, redo, dirty state and guards
+
+- Each tab has its own undo stack (Blockly's for blocks; the tree editor's for data). A save is one undo step. Undo never rewrites files behind the person's back: it changes the tab and marks it dirty.
+- **Dirty dot** on the tab, the Explorer row and the window title; "Save all" lists what it will write.
+- **Unsaved-change guard** on closing a tab, switching projects, reloading the page (`beforeunload`) and on agent navigation (9.4): the person is asked Save, Discard, Cancel. An agent op never discards edits: it opens a new tab instead (9.4).
+- **Conflict guard:** if a file changed on disk since it was opened (an agent or Git changed it), the tab shows a banner with Reload, Keep mine, Compare.
+
+### 8.5 Empty states, help and errors
+
+- Every panel and tree has a designed empty state: one sentence and one action ("No flows yet. New flow…", "Nothing picked yet. Pick elements on the page").
+- Tooltips with the command name, shortcut and a one-line reason when a command is disabled. The existing ⓘ help and the style dictionary (`wb.styles`) stay.
+- **Errors where they happen:** a red badge and message on the node or block, plus a list in the status line; the existing "Possible cause:" lines are shown as a cause, never an order. No `alert()`. Failures from an op show its message and its candidates ("did you mean").
+- Long work shows progress with a cancel (the ops already report progress).
+
+### 8.6 Accessibility
+
+- Contrast at least 4.5:1 for text and 3:1 for controls and focus rings in both themes; a visible 2 px focus ring everywhere; nothing conveyed by colour alone (marks have a shape and a text label, 4.4).
+- Roles and names: `role="tree"` / `treeitem` with `aria-expanded`, `aria-level`, `aria-selected`; menus as `menubar` / `menu`; panels as `region` with labels; splitters as `separator` with `aria-valuenow` and keyboard resize; tabs with `tablist`; live regions for status, search results count and agent activity.
+- Blockly: use its built-in keyboard and screen-reader support at the vendored version; any plugin is vendored like Blockly and must pass `npm run check:licenses`. Where the version cannot do something, the tree and the Inspector offer the same action by keyboard (the leaf's slots are also listed as a plain form-free outline in the Inspector).
+- Respect `prefers-reduced-motion` (already honoured), `prefers-contrast` and zoom to 200% without loss of function.
+
+### 8.7 Performance with large projects
+
+- **Virtualized trees** (render only visible rows plus a buffer; fixed 24 px rows) for Explorer, Definitions and Data; **lazy children** by pointer; no tree ever fetches or renders a whole project.
+- **Blockly:** definitions and groups are collapsed blocks until opened; only the open leaf is a full workspace render; large data goes to the tree editor, never Blockly.
+- **Search:** debounce 120 ms, results streamed, capped at 200 shown with the true count, scans cached by modification time.
+- **Budgets to test** (Windows and Chrome, generated fixture with 5,000 files, 2,000 properties in one file, a profile with 300 element types): open a tree node under 50 ms, first search results under 150 ms, panel drag keeps 60 frames per second, first paint of a 300-entry profile under 400 ms.
+
+### 8.8 Persistence, themes and small widths
+
+- **Persistence.** Layout, panel sizes and collapse, Explorer mode, expansion, search scopes, open tabs, theme and density are remembered per project in browser storage under a versioned key; they are **never written into the project** (principle 17: a test run never depends on them). `wb.layout` reads and sets the same state. A "Reset layout" command clears it. A bad or old stored value falls back to the defaults.
+- **Themes.** Light, dark and system (`prefers-color-scheme`); the dark theme exists today (`window.pbTheme`), light is new; Blockly gets a matching theme pair; switching is instant and remembered.
+- **Small widths.** At under 1100 px the Inspector and Chat collapse to overlays opened from the rail; under 800 px the Explorer becomes a drawer and the canvas takes the width; targets stay at least 32 px; nothing requires hover.
+
+## 9. Human collaboration (HCR): what must keep working, and where it lives
+
+The **Human Collaboration Regression** (`docs/regression/hcr.md`; its chats, questions, placements, pointing, recording, shared control and Workbench-driving tests; the attended Windows part in `docs/regression/attended.md`; automated cover in `src/workbench/*.e2e.ts` such as `channel`, `workbench`, `overlay`, `panel36`, `tools37`, `gui38`) proves that a person and an agent can work in the same Workbench and page. **Dan's rule (t214u): the AI agent keeps direct control of the Workbench GUI: it can drive it, chat in it, lock the person out (shared control), and collaborate with them.** The redesign must keep every HCR scenario passing, and **no HCR or e2e test is weakened, skipped or deleted** (AGENTS.md, standing rules).
+
+### 9.1 Two surfaces, one stays as it is
+
+- The **in-page overlay** (`src/workbench/overlay.ts`: the panel on the page under test, banner and "Take control" `#pb-take`, shield, placements, pointing, walkthroughs, magnifier, pretend cursor) is **not touched** by this plan. HCR 04, 07 to 23, 26 to 29, 31 to 34, 41 to 48 are page-side and stay as they are. Nothing in this plan changes what the overlay injects, what snapshots leave out, or how input is marked as the agent's or the person's.
+- The **Workbench window** is what is reorganized: its Chat, its control status and buttons, the agent-driven views (`wb.*`), the settings, the categories and data lists, the palette and references.
+
+### 9.2 Where each HCR capability lives in the new layout
+
+| HCR capability (tests) | Today in the Workbench window | In the new layout | Backing ops (unchanged unless marked) |
+| --- | --- | --- | --- |
+| **Agent chat** (07, 08, 09, 52) | right panel, bottom: `#chat`, `#questions`, `#chat-text`, `#chat-send`; chat window `chat.html` | **Chat panel** (4.7), same element ids kept; unread count on its rail icon and a dot when a question waits; the window pop-out and `chat.dock` unchanged | `chat.send\|wait\|read\|open\|dock\|share\|person\|answer\|seen`, `events.wait` |
+| **Questions from the agent** (11 to 14) | question cards in `#questions` | cards stay in the Chat panel; a collapsed Chat shows a pinned "1 question waiting" chip in the top bar and the status line so no question is missed | `ask`, `chat.questions` |
+| **Lock indicator and lock-out** (28, 29, 30, W07) | right panel Control section: `#control` ("agent drives" / "person drives" / "nobody drives"), `#take`, `#release` | **Control chip in the top bar, always visible** ("Agent drives", "You drive", "Nobody"), with Take and Release in its menu; the same `#control`, `#take`, `#release` ids kept; the Inspector's Control tab keeps the detail and the person's "Take control" | `control.take\|release\|status` (the page shield and banner `#pb-take` are overlay-side, untouched) |
+| **Agent-driven focus and selection** (49, 50, 51, 52) | `wb.open`, `wb.view`, `wb.select` (flash), `wb.dashboard`, `wb.query`, `wb.state` | same ops; the canvas toolbar's view switch is what `wb.view` drives; a selected block flashes as today; `wb.dashboard` still opens the dashboard **beside the blocks** (a side panel of the Canvas) with ↗ to its own tab; `wb.query` opens the query builder from View; **additive** extensions: pointers for definitions and data, panel and Explorer state in `wb.state` | `wb.*` |
+| **Collaboration cues** (agent activity, who has the floor) | one status line ("Agent: view code") | status line keeps it; plus a transient "Agent is driving" cue on the panel it acts in, the target row or block flashed (`wb.select` style, motion-reduced aware), a polite live-region announcement, and the control chip; the Explorer reveals and flashes the node an agent opens | `wb.done` reports completion as today |
+| **Pointing and palette** (22, 46, 48) | right panel Palette section | **Inspector ▸ Palette and References**; clicking an entry still fills the selected step's first row | `point`, `palette.list\|add\|clear` |
+| **Record and insert** (24, 25, 27) | right panel Record | **Inspector ▸ Control and Record** (`#rec`, `#insert` kept) | `record.start\|stop\|list` |
+| **Try a step, session, snapshot, editor on page** | right panel top | **Inspector ▸ Page** | `session.*`, `step`, `snap`, `overlay.inject` |
+| **Settings and categories edited by the person** (54, 56) | Settings dialog; Categories and Data lists | master frame and block settings groups; Definitions ▸ Element types; Data mode (6, 4.3, 4.4) | `settings.set`, `launch.set`, `categories.*`, `data.set` |
+| **Watching what the person does** (57) | none in the GUI | unchanged (CLI/MCP) | `watch --human` |
+| **Human mode** (01, 06, 30) | n/a | every new `wb.*` op keeps the `human` input tag; the human MCP server lists them | surface filter |
+| **Windows desktop guide from the floating chat** (W04, W05, W06) | chat window | unchanged | `chat.*`, `guide.mode` |
+
+### 9.3 Agent control of the new GUI
+
+- **Drive.** Every new view (4.2 to 4.7, 6) has a `wb.*` op (8.2). The agent can open a test, a data property or a definition by pointer, switch Explorer mode, search, collapse or size a panel, switch theme, and read all of it back.
+- **Chat.** The Chat panel is first-class and always reachable (rail icon, Alt+4, `wb.layout`). The agent can write to it, ask questions, and read the person's answers whether it is collapsed or not.
+- **Lock out.** Shared control keeps its meaning exactly: the agent takes control (`control.take`), the page shield holds the person's input on the page under test, and the control chip shows it. *New and flagged (Q8):* today control covers the page session and the input to it, not the Workbench window's own editing. If Dan wants "lock out humans" to also freeze editing in the Workbench window (canvas, trees), that is a **new capability** (a scope on `control.take` plus a visible read-only state), not something this plan assumes.
+- **Collaborate.** The agent never silently overrides the person's work in the window. If the person has unsaved edits in the tab an agent op would replace, the agent's `wb.open` opens a **new tab** instead and says so in its reply; dialogs the person opened are not closed by an agent op; the agent's navigation flashes and announces itself (cues above); the person can say "follow the agent" (the tab and tree follow agent navigation) or not (the agent's opens are shown as tab badges only). A person's explicit act always wins over an agent's view op.
+- **No GUI-only decisions an agent cannot make.** The first-edit dialog (section 5) and the "edit the original" warning are *views of op arguments*: an agent chooses `copy` (the default) or `--original` with the returned usage count directly; nothing waits on a click only a human can make.
+
+### 9.4 Keeping the HCR and e2e tests passing through the redesign
+
+1. **Selector migration table (first thing each phase does).** Many e2e tests reach controls by id. Today these ids appear in tests: `#settings` (`settings44.e2e.ts`), `#master` (`ui2026.e2e.ts`), `#profiles` (`profiles.e2e.ts`), `#project` (`projectview.e2e.ts`), `#cat` (`categories46.e2e.ts`, `profileview.e2e.ts`), `#save` (many), `#run`, `#log`, `#mode-…` (`picture.e2e.ts`), `#side` (`markers.e2e.ts`), `#chat-text` and `#chat-send` (`browserui.e2e.ts`). The plan **keeps the id on any element that survives** (`#save`, `#run`, `#log`, `#mode-steps`, `#take`, `#release`, `#control`, `#chat-text`, `#chat-send`, `#rec`, `#insert`…). Where a control is replaced (the settings, master and profiles dialogs; the Categories and Data lists; the Project view), the phase adds the new UI and a **new test with the same assertions** (same files changed, same values read) *before* the old UI is removed. The old dialog and its test stay in place until the new test passes (the **parity gate**); only then are the old test's locators updated or the test moved, never its assertions.
+2. **HCR text.** Steps that name the old layout are updated to the new location in the same commit as the phase, with the **same pass criteria**: 54 (Settings: now the master frame and a block's settings groups; also note the step names `playblocks.settings.yaml`, which `plan.md` already replaced with `pb_settings/master.ts`), 56 (Categories and Data: Definitions ▸ Element types, and Data mode's tree editor instead of "data as blocks"; the criterion "the data file changes only in that cell, comments and spacing unchanged" stays), 55 (blocks are found in the block menu by search), 49 to 52 (unchanged ops). Each change is listed in the phase's report.
+3. **Run.** Per AGENTS.md and `hcr.md`: the full HCR runs only when Dan asks. Each phase runs, targeted and on Windows and Chrome only, the e2e files its change touches plus the single HCR tests it may affect and records why (W2: 49, 50, 55; W3 and W4: 56; W5: 54; W6, W7: 56; W9: 07, 11, 28, 29, 41 to 44, 52). No full regression (it is on hold, Dan 2026-12-14).
+4. **New HCR cases (proposals), added when built:** PB-HCR-59 the agent arranges the window (`wb.layout`: collapse, resize, reload, layout restored); PB-HCR-60 the control chip follows `control.take|release` within a second and survives a collapsed Inspector; PB-HCR-61 the agent opens a definition node while the person has unsaved edits (new tab, nothing lost); PB-HCR-62 a question waits while Chat is collapsed (chip shown, answer returns to the agent); PB-HCR-63 the agent's search and its scopes are visible and readable (`wb.search`, `wb.state`); PB-HCR-64 first-edit dialog and its op equivalent give the same result (copy default; original needs the explicit argument).
+
+## 10. Phased implementation
+
+Every phase: Windows and Chrome only, targeted tests only (no full regression), documents rewritten in place, a `CHANGELOG.md` line, the board rules (claim, small commits, fetch and rebase, never force-push), a gap row for anything not built, and the HCR selector migration and parity gate of 9.4. Code goes in new files under `src/workbench/site/` and `src/workbench/` (the `app.js` of 4,946 lines is split as areas are touched: layout, commands, explorer, search, definitions, frames, theme), keeping each module replaceable (principle 1).
+
+**W0. Fixes and bookkeeping**
+- Features: fix P7 (References de-duplicated from the model's strings); rename "Specs" to "Tests" in the list heading and short names; fold imports and plumbing into a header row; plain-language names and tooltips for `pb_pill`, `pb_pos`, `pb_reach`; add the gap rows of 2.2 to `docs/review/gaps.md`.
+- Ops: none new. Docs: `guide/workbench.md` wording. Tests: unit test for the references walk (`app.js` logic moved to a testable module), `spec.test.ts` keeps byte-for-byte save of an untouched file with the header folded, e2e for "no duplicate references" on `7-page-as-data`.
+- HCR: 49, 56 smoke.
+
+**W1. Shell: panels, top bar, commands, themes, accessibility baseline**
+- Features: the four panels with splitters (resize, collapse, remember, reset), top bar menus, control chip, status line, command registry and palette, light and dark themes, tokens, keyboard map, small-width behaviour, ARIA roles for the shell.
+- Ops: `wb.layout`, `wb.command`, extended `wb.state` (layout part); parity test for the command registry. Docs: `guide/workbench.md`, `src/workbench/README.md`. Tests: unit (layout state, commands), e2e `shell.e2e.ts` (drag, collapse, reload restores, keyboard, theme), selector-migration check.
+- HCR: 07, 11, 28, 29, 49, 50, 52; new 59, 60.
+
+**W2. Canvas and block menu**
+- Features: tabs with dirty dots and guards, the canvas toolbar (view switch, log selectors), the categorized block menu with search and recents (derived from the grammar model and block registry), file header fold polish, context toolbar.
+- Ops: `wb.blocks` (read). Tests: e2e (menu, search, add block, view switch, `wb.view` still drives it).
+- HCR: 49, 50, 51, 55.
+
+**W3. Explorer (Tests and flows, Files) and search**
+- Features: Explorer with modes 1 and 3, virtualized lazy trees, used-by, suites, `project.search` with scope checkboxes and `tag:` / `key:` syntax, results list, quick open.
+- Ops: `wb.explorer`, `wb.search`, `project.search`, `project.files --at`, a flows used-by read. Tests: unit (search adapters, quoting, syntax), e2e (open from results, scopes), performance budget test on the generated fixture.
+- HCR: 49, 56; new 63.
+
+**W4. Data mode and the data tree editor**
+- Features: the Data tree (names without suffixes, colour plus icon, hover path), the tree editor in place of the Data dialog, table view, locked-by-default, rename everywhere, copy reference, used-by.
+- Ops: verify every edit is reachable by existing data ops; add any missing (✚ listed in 8.2). Tests: `data48.e2e.ts`'s assertions carried to the tree (cell edit keeps comments and spacing byte for byte; a copy cannot keep `$key`), unit for tree-to-patch.
+- HCR: 56 (updated text).
+
+**W5. The master block frames the editor**
+- Features: the frame chain (master, launch, test or flow, blocks, steps), slim and open states, settings groups as blocks with change markers and inherited reference rows (Set here, Pin), the Playwright slot, hooks and conditions, per-block settings in place; retire the settings and master dialogs and the launch part of Profiles at parity.
+- Ops: `wb.open` with a master pointer (additive). Docs: `design.md` is updated only if Dan locks anything new; the gap rows are closed. Tests: e2e carrying `settings44` and `ui2026` assertions; unit that synthetic frames are never serialized and that an untouched spec saves byte for byte.
+- HCR: 54 (updated text), 49.
+
+**W6. Definitions tree and profile nodes**
+- Features: the Definitions mode, `defs.tree`, provenance marks, filters, profile node opening as the nested frame chain (4.4), inherited entries as greyed reference blocks, first-edit dialog and its op guard, `defs.usage`, copy to the current profile, reset, delete, conditional, re-point; view-only grammar and word groups; retire the profile effective-view dialog.
+- Tests: e2e carrying `profileview.e2e.ts` and `profiles.e2e.ts` assertions; unit for the guard (copy default; original needs the argument; counts).
+- HCR: 56, 61, 64.
+
+**W7. Leaf editors in Blockly, for what has storage**
+- Features: definition-map blocks for element types (with variants), value types (with formats), verbs, shortcuts, programs, icons, services, causes, secret fields, own steps, attention rules; the Try box; retire the type dialog, the Categories list and query dialog's definition role, and the Project view's value-type panel.
+- Tests: carry `categories46`, `projectview`, `builder` assertions; unit for round trips (open, change nothing, save: file unchanged).
+- HCR: 56.
+
+**W8. The remaining word kinds (blocked on Q6)**
+- Features: states, comparison words and adverbs, relations, quantifiers, positions, other grammar words and tags become editable at the leaf, in whatever plain-file storage Dan and the build lock; until then they stay view-only.
+- Tests: round trips per kind; the grammar proof (`npm run backbone`) unchanged.
+
+**W9. Inspector, Chat panel, polish and retirement**
+- Features: Inspector tabs and the Definitions tab, the dedicated Chat panel with the question chip, agent-activity cues and follow-the-agent, remaining accessibility and performance budgets, retire every old dialog and the Project map (Q5) after the parity gate, final selector cleanup.
+- Tests: the accessibility checks (roles, focus order, contrast tokens), budgets, e2e for cues; the HCR cases 07, 11, 28, 29, 41 to 44, 52, 59 to 64.
+
+## 11. Check against the guiding principles and locks (Dan, t214u)
+
+Every proposal was read against AGENTS.md principles 1 to 24 and the locked batches it touches. **Tension** means a point that needs Dan, not a decision made here.
+
+| # | Principle | Result |
+| --- | --- | --- |
+| 1 | Modular, decoupled | Consistent: new areas are separate modules over ops (8.2, 10); no GUI module reaches into Library internals. |
+| 2 | Turnkey | Consistent: no new setup. Any new dependency (virtual list, Blockly keyboard plugin) must be vendored and MIT, Apache-2.0, BSD or ISC. |
+| 3, 4, 17 | Finished tests never need the Workbench; the Workbench only produces finished tests; it is never required | Consistent: layout and prefs stay in the browser (8.8); frame edits write ordinary files; the folded file header is a view of unchanged text. |
+| 5, 6, 19 | Human mode, full access, tiers | Consistent: new `wb.*` ops keep the `human` input tag so human-mode agents keep collaboration (HCR 01, 06, 30); no op widens a tier. |
+| 7, 8 | Composite optional; pickleball concept only | Not touched. |
+| 9 | CLI first; GUI thin | The plan's core requirement (8.2). **Gaps** (✚ rows) are named, none is built GUI-first. |
+| 10 | Agent efficiency | Lazy, paged trees; small replies; the `ops` index and MCP default list barely change (8.2). |
+| 11, 12 | One linked record; plain runs independent | Not touched. |
+| 13 | Plain files are the truth; reference by key | Consistent: the data tree shows key paths and hover shows the file path as display only; no type labels invented; saving patches text. |
+| 14 | Blocks for everything practical (data included) | **Tension (Q2):** Dan's t213u makes data files the one non-Blockly editor (a tree). Principle 14 lists data among the things viewable and editable as blocks. The plan follows Dan's newer instruction and keeps `docs/design.md`'s "text editor stays the main view" spirit; AGENTS.md's wording needs his change. Text the blocks cannot represent stays a read-only code block. |
+| 15, 16 | Clean tests; decoupled entities | Not touched. |
+| 18 | One block all the way down; one inheritance | Realized by section 6 (the plan closes the gap). Profiles nest in the same frame structure. Question Q11 asks where profile frames sit relative to the master frame. |
+| 20 | Built-ins are references; editing makes a copy | **Tension (Q1):** Dan's t210u offers "Edit the original". For project-level originals this is not a built-in edit. For definitions shipped in the package it contradicts "editing never changes the original" and cannot write to the installed package. The plan **disables** it for shipped built-ins and enables it, behind the firm warning, only for definitions a project profile owns. Copy goes only to the current profile (t211u); history and version stamps kept as principle 20 asks. |
+| 21 | Cores take generic inputs | Consistent: search is a thin adapter over `src/search-core`. |
+| 22 | Everything definable; a default is only a default | **Tension (Q3):** the grammar law (batch 32: categories, subcategories, coupling rules) is fixed and not overridable, so "edit all aspects" cannot include it; the GUI shows it read-only. Core words (`every`, `any`, `no`, `ensure`, `verify`) get the extra warning. Keyboard shortcuts and menus are defined in one overridable table. |
+| 23 | Nothing resolves until needed | Consistent: trees load lazily; previews parse without resolving; "Try" is an explicit action. |
+| 24 | The grammar is the logic | Consistent only if the block menu and the verb groups are derived from the grammar model (8.2 note), not hand-listed. Definitions editing uses the same connection checks as step blocks. |
+
+**Locks and holds that the plan touches.**
+
+- `docs/plan.md` 708 to 714 and `design.md` 418 (master block, launch block, no exceptions, grouped settings): implemented by section 6; the plan records today's non-conformance as gaps (2.2).
+- Batch 11 (effective view with copy, delete, conditional, re-point): kept and moved into the tree (4.4, 5).
+- Batch 32 and 33 (menu tree, tags, "builds on" dropped, variants as the contract, grammar law fixed): followed. Nothing in the plan shows "builds on". **Tension (Q7):** batch 32 says the toolbox "never hides anything" (it greys what cannot attach); a search box that narrows the menu hides things by the person's request. The plan proposes: search only filters when text is typed, and categories never drop blocks that are valid at the selection.
+- The Project view (**held**, Dan 2026-12-12 03:24, "an editor for everything, first version"): its lanes are superseded by the Definitions tree and Explorer; the plan keeps the map as View ▸ Project map until parity (Q5).
+- `plan.md` "no `.selectors.yaml` file type" (locked, 14:50, named selectors): the code still stores element types in `*.selectors.yaml`. The GUI reads and writes through ops and does not depend on the file name, so a storage change needs no GUI change.
+- The guiding rule "nothing locked is left unbuilt silently": the gap rows of 2.2 and the ✚ ops of 8.2 become `gaps.md` rows.
+- HCR rule (9): no test weakened, skipped or deleted.
+
+## 12. Open questions for Dan
+
+Each is a question; nothing is decided here. The plan's recommendation is in brackets.
+
+1. **Edit the original (principle 20).** For a definition shipped in the PlayBlocks package, should "Edit the original" exist at all? [No: disabled, copy only; enabled for definitions a project profile owns.]
+2. **Principle 14 and the data tree editor.** Confirm data files are the one non-Blockly editor (t213u) and that AGENTS.md principle 14 and `design.md`'s data-blocks text (Phase 48) should be reworded when this is built. [Yes.]
+3. **Grammar law view-only.** "View and edit all aspects" cannot include the locked grammar law (batch 32). Show it read-only? [Yes.]
+4. **Definitions as a fourth Explorer mode**, plus Settings ▸ Definitions… and File ▸ New entries, or a separate top-level Definitions menu (a fifth menu) and/or its own panel? [Fourth mode plus the menu entries.]
+5. **The Project map** (held 2026-12-12): keep as View ▸ Project map until the Definitions tree has parity, then retire? [Yes.]
+6. **Storage for the other word kinds** (states, comparison words and adverbs, relations, quantifiers, positions, grammar words, tags, value types per profile): what plain files hold them in a profile, so the GUI can edit them? Today they are code (`defineWord`, `defineDefinition`) or project-wide (value types). Until locked they stay view-only (W8).
+7. **Toolbox "never hides anything" (batch 32) versus search in the block menu.** OK to filter only when the person types? [Yes.]
+8. **Lock-out scope.** Should the agent's control also freeze the Workbench window's own editing (canvas and trees), or only the page under test as today (9.3)? [Needs your call; it is a new capability.]
+9. **Non-Blockly field editors inside blocks** (the value pill editor, the table editor, pickers) and the **Machines** page: allowed as parts of a block, or must they be Blockly too? [Pill and table editors stay as block field editors; machine settings become blocks, its state dashboard stays a view.]
+10. **File ▸ Project / Open project folder:** does the Workbench switch projects (`projects.list` exists), or stay bound to its folder?
+11. **Where profile frames nest** in the master frame (proposal: master ⊃ profile chain), and whether master-frame edits keep writing immediately as the master dialog does today.
+12. **Tags:** confirm which tags exist for tests and flows (the search needs them); W3 checks `spec.ts` and the suites first and adds no new tag syntax.
+13. **Usage count:** is "at least N" (best effort, where a profile is chosen at run time) acceptable in the edit-original warning?
+14. **Op guard:** adding an explicit `--original` argument (and a returned usage count) to writes that would change a definition the named profile does not own: agreed?
+15. **HCR upkeep:** may the build update the location wording of HCR 54, 55 and 56 (same pass criteria) in the same commits, and add the new cases 59 to 64?
+
+## 13. Decision log
+
+Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does with them.
+
+| When | Decision | Where in the plan |
+| --- | --- | --- |
+| t207u | Hide the import blocks; rename "Specs"; keep tests separate from flows; categorized block menu; regroup the top bar; every main panel resizable and collapsible | 4.5, 4.3, 4.5, 4.1, section 3 |
+| t209u | Tests are the root items, distinct from flows; overhead search by name, substring, key, tag; project tree panel with no suffixes and colour coding; a separate place to edit profiles, element types, value types, verbs and everything editable | 4.3, 4.2, 4.4 |
+| t210u | Search covers anything with toggles showing the scope; one panel with modes; the data tree is especially important; built-ins read-only and styled; first edit stops with copy or original and a firm warning | 4.2, 4.3, 5 |
+| t211u | A copy goes only to the profile currently being edited | 5 |
+| t212u | View and edit all aspects, every profile entity and all word types and variants; no floating blocks; a collapsible tree of the scoped inheritance; the editor appears only at the specific definition | 4.4, 7 |
+| t213u | Blockly for every low-level configuration, setting and definition; only the data tree is non-Blockly; the master block is the outermost block framing the editor with launch, test, flow, block and step nested; reconcile the tree with it | 1, 4.4, 6, 7 |
+| t214u | No conflict with the principles (section 11); the GUI stays thin, with an op for every capability or a named gap (8.2); the agent keeps direct control and the HCR scenarios keep passing (section 9) | 8.2, 9, 11 |
+| (proposals, accepted or not objected to by Dan) | Folded import header; Tests naming; block menu categories (adjusted to the real blocks); four menus plus Run button; four panels; three Explorer modes; scope checkboxes with `tag:` and `key:`; built-ins locked with the copy-first dialog | 4, 5 |
+| (proposals made in this plan, not yet seen by Dan) | A fourth Explorer mode (Definitions); command palette and shortcut map; control chip in the top bar; light theme; the tab and follow-the-agent behaviour; the new ops and HCR cases | marked "proposal" where they appear; questions 4, 8, 14, 15 |
+
+## Appendix A. Real files and ops this plan refers to
+
+- GUI: `src/workbench/site/index.html`, `app.js`, `blocks.js`, `projectview.js`, `pills.js`, `lexrows.js`, `style.css`, `chat.html`; `src/workbench/ops.ts` (the `wb.*` ops, `COLLAB` tags), `projectops.ts`, `collab.ts` (control), `overlay.ts` (in-page panel and shield), `spec.ts` (spec as blocks).
+- Definitions: `src/steps/profiles.ts` (`ProfileSections`, `effectiveProfile`, `changeEntry`), `src/steps/ops.ts` (`profile.*`, `categories.*`, `words.list`), `src/describe/categories.ts` and `catalog.ts`, `src/lexicon/definitions.ts` and `words.ts`, `src/inventory/words.ts`, `docs/review/word-inventory.md`.
+- Data and search: `src/data/` (`patchtext.ts`, `tree.ts`), `src/template/ops.ts` (`data.tree`, `data.files`), `src/search-core/`, `src/search/`.
+- Docs: `AGENTS.md`, `docs/design.md` (batches 10, 11, 15, 32, 33, 34; "Workbench"), `docs/plan.md` (lines 708 to 714), `docs/regression/hcr.md`, `docs/regression/attended.md`, `src/workbench/README.md`, `guide/workbench.md`.
