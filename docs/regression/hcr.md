@@ -421,7 +421,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 
 **PB-HCR-54 The settings panel (P)** — new (Phase 44)
 - Steps: P opens a spec in the Workbench, clicks Settings (Settings menu, or the "▸ Master block" frame line above the canvas), sets "Pause between phrases" to 300 and OK; then right-clicks a step inside a container, Settings…, and sets Screenshots to never.
-- Pass: `playblocks.settings.yaml` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `settings: { screenshots: 'never' }`; running the test is visibly slower between phrases.
+- Pass: `pb_settings/master.ts` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `settings: { screenshots: 'never' }`; running the test is visibly slower between phrases.
 
 **PB-HCR-55 The repeat and screen blocks (P)** — new (Phases 43 and 53)
 - Steps: P opens the block menu (Blocks… beside the canvas, or the toolbox's Control group), drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.

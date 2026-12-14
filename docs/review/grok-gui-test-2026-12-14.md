@@ -32,7 +32,7 @@ Not built, so there is nothing to test yet:
    - Run `profile.grammar Pega --action meaning --key acting:verify --value '{"soft":false}'`: under Pega, a failing `verify` stops the test.
    - Run `valuetypes.save order-id 'PEGA-\d{6}' --profile Pega`: under Pega a check on `order-id` uses that pattern.
    - In the Definitions tree, open an own element type as blocks, add a variant with "uses the find rule of" another type's variant, and save. Then make it point back at itself: the save must be refused and the file left as it was.
-   - Click the master block above the canvas, change one setting, and collapse it again. `playblocks.settings.yaml` must change the same way the dialog changes it.
+   - Click the master block above the canvas, change one setting, and collapse it again. `pb_settings/master.ts` must change the same way the dialog changes it.
 4. **The window by hand** (a few minutes): resize and collapse each panel and reload; the light theme; the keyboard (arrows in the trees, Esc in menus, the `?` shortcuts list); a 1000 px wide window.
 
 ## Metrics to gather (as before)

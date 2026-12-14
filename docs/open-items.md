@@ -178,6 +178,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Locked, to build (not open, listed so nothing is lost)
 
+**Held in the GUI plan review (Dan, voice, 2026-12-14 about 4:00 to 4:36 PM; `docs/design.md` last section; plan section 14):** a new phase before the GUI work: `spec.tree` and `spec.scope` (block structure and scope for agents, everyday use); then the plan's phases with Q17, Q19 (play and the playhead), Q27 (no modal confirmations), Q31 (one rule for opening parts; fused definitions `:>` and `<:`), Q32 (light snapshot with a change counter). **Open:** Q1, and Q34 (retire `given` for `:>` / `<:`; `where` stays for comparing a part).
+
 **Next direct-control test round (Dan, 2026-12-14 2:10 PM MST, voice: "make sure we don't lose track of it").** After Grok's GUI run (`docs/review/grok-gui-test-2026-12-14.md`), the next direct-control round on the Windows laptop runs the Phase 69 Windows runs (gap G212: the two-run stale-baseline test, the consumer test twice, once changed) and checks the `watch` change below. It is kept out of the GUI run on purpose, so a failure is easy to trace. Do not close G212 until those runs pass.
 
 Built 2026-12-14 (Dan, 2:10 PM, voice: "I'll go with your recommendation"): `watch` leaves out the agent's own input rows (`by: agent`) by default; `watch --agent` keeps them.

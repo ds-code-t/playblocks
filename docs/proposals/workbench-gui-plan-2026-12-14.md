@@ -992,3 +992,31 @@ Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does wi
 - Definitions: `src/steps/profiles.ts` (`ProfileSections`, `effectiveProfile`, `changeEntry`), `src/steps/ops.ts` (`profile.*`, `categories.*`, `words.list`), `src/describe/categories.ts` and `catalog.ts`, `src/lexicon/definitions.ts` and `words.ts`, `src/inventory/words.ts`, `docs/review/word-inventory.md`.
 - Data and search: `src/data/` (`patchtext.ts`, `tree.ts`), `src/template/ops.ts` (`data.tree`, `data.files`), `src/search-core/`, `src/search/`.
 - Docs: `AGENTS.md`, `docs/design.md` (batches 10, 11, 15, 32, 33, 34; "Workbench"), `docs/plan.md` (lines 708 to 714), `docs/regression/hcr.md`, `docs/regression/attended.md`, `src/workbench/README.md`, `guide/workbench.md`.
+
+## 14. Dan's answers in the review of this plan (voice, 2026-12-14, about 4:00 to 4:36 PM MST)
+
+Recorded by chat `review-1214`. The held text is in `docs/design.md`, last section ("Held in the review of the GUI plan"); this section maps it onto the questions and corrects what the plan says is open but is already built.
+
+**Answered (held):**
+
+| Question | Answer |
+| --- | --- |
+| Q17 | The shared selection works in every Blockly editor, the definition editors and the master block included; play shows only where there is something to run. |
+| Q19 | Play on the top selected block runs only the selection, top to bottom, stopping after the last (a selected parent counts its children; Ctrl+click skips one; one selected step plays alone). A playhead on the left is a vertical timeline by step: pause, resume, drag, "Put the playhead here". Skipped steps leave the page as it is. Inside a loop a start runs as if in that iteration. |
+| Q27 | Confirmations are not modals: the choice and the warning show inside the definition or the Inspector. |
+| Q31 | Replaced by one rule for opening any part (one click magnifies in place, a second opens its own canvas tab, clicking elsewhere collapses it) and by **fused definitions**: a line ending in `:>` passes its context to the next sibling step, one starting with `<:` attaches to the step before; for now only definitions; each adds one key to that step's step map, lazily; shown as a thick top or bottom of the step, not a block of its own. |
+| Q32 | Light by default: a hidden change counter first, a snapshot only when it moved, deeper on request; the snapshot is for debugging PlayBlocks surfaces and knowing what the person sees, never a replacement for the ops (principle 9). Budgets measured in Grok's next run first. |
+
+**New phase, before the GUI work that needs it (held):** `spec.tree` (a test's or flow's block structure before it runs, one level at a time, with block ids shared with the run log) and `spec.scope` (everything in force at one block, each value with its layer; also as it stood in a run). CLI and MCP first, for everyday debugging; the Workbench shows the same.
+
+**Asked and pending:** Q1 (no "Edit the original" for shipped built-ins; recommended no).
+
+**Already built, so no longer open (corrections to this plan):**
+
+- **Q6** is built: every word kind and value types live in profiles (`profiles/<Name>/grammar.json` with words, remove and meanings, proved for each chain; `valuetypes.* --profile`; judgment calls A54 and A56). The "view only until Q6" rows in 4.4 and 7, the "Honest limit" paragraph and phase W8 are out of date.
+- **Q8 and Q10** were left as today by judgment call A48 (control covers the page only; one folder per Workbench).
+- **Q15** is done: HCR 54 to 56 reworded and cases 59 to 64 added.
+- **9.7:** `playblocks.settings.yaml` in HCR 54 and in `docs/review/grok-gui-test-2026-12-14.md` is wrong; the file is `pb_settings/master.ts`. Fixed with this section.
+
+**Found while recording (a question for Dan, Q34).** Dan asked that `where` be marked as freed, since the fused definitions replace the `where` block. The repo says: the `where` block was renamed the `given` block on 2026-12-12 01:45 (locked), and `given` lines already stand before the step they serve, stacking as strips above it (`docs/design.md`, the hold of 2026-12-13 that changed the 01:45 lock). The word `where` itself is locked for comparing a part (`the Cell where the text is "Ann"`). So the fused-definition syntax would replace the **`given`** word, not `where`. **Q34:** should `given` be retired in favour of `:>` and `<:` (and marked free), with `where` kept for comparing a part? Nothing is removed from the docs until Dan answers.
+
