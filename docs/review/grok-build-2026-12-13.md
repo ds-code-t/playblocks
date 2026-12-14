@@ -2,7 +2,7 @@
 
 Windows + Chrome only. Firefox, WebKit, Linux and macOS were not tested.
 
-STATUS: IN PROGRESS. Phase A is on main. The Notepad close check is fixed in the runner and the driver (C64, C66, C67) and covered by unit tests. It has not been confirmed on the live Notepad: that window has unsaved tabs, and this session will not close it. On 2026-12-14 at 07:59Z, typecheck passed in 0.13 min, the grammar proof passed in 0.01 min (hash `48aca361479a`, no conflict), and unit tests passed in 0.42 min (872 passed, 0 failed). The browser and consumer runs that close Notepad are not started.
+STATUS: IN PROGRESS. Phase A is on main. The Notepad close check is fixed in the runner and the driver (C64, C66, C67) and covered by unit tests. Dan cleared the desktop at 2026-12-14 08:22Z: Notepad tests may open and close Notepad, and they are being rerun. On 2026-12-14 at 07:59Z, typecheck passed in 0.13 min, the grammar proof passed in 0.01 min (hash `48aca361479a`, no conflict), and unit tests passed in 0.42 min (872 passed, 0 failed). The safe Chrome browser phase later passed: 2.74 min, 205 passed, 0 failed, 4 skipped.
 
 ## This continuation (2026-12-14)
 
@@ -40,9 +40,9 @@ After that fix, on the same machine: typecheck 0.11 min (exit 0), grammar proof 
 
 The consumer suite, from `examples/consumer`, `--workers 8`, every file except `45-windows-apps.spec.ts`: 1.00 min, 243 passed, 0 failed, 6 skipped. The skips are three ordered-suite steps, one row that is switched off, and the Linux gedit test.
 
-`45-windows-apps` Calculator then failed (0.38 min, the Test App test did not run because that file is serial). The session adopted a Notepad save dialog as Calculator's window (`nothing matches the "Seven" Button`; the outline was that dialog). Test cleanup closes a launched app, so it closed that window. The Notepad process is no longer running. This session did not click Don't save and will not open Notepad again: opening it can restore unsaved tabs, and a later close would discard them. The Notepad package folder has a file written at 2026-12-14T08:22:03Z. Its contents were not read.
+`45-windows-apps` Calculator then failed (0.38 min, the Test App test did not run because that file is serial). The session adopted a Notepad save dialog as Calculator's window (`nothing matches the "Seven" Button`; the outline was that dialog). That run was between about 1:15 and 1:23 AM MST, while Dan was at the machine saving and closing Notepad tabs (board messages 2026-12-14 08:21Z to 08:23Z). Dan said failures in that window are not defects. They are rerun now that the desktop is clear. Notepad may be opened and closed by those tests.
 
-C68: a new window is the launched app only when it is that program or ApplicationFrameHost, and close refuses any other process. `src/driver-windows/windows.test.ts` passed after that change (exit 0). Calculator and the Test App are rerun on the built package. `notepad.e2e.ts` and the Notepad test in `45-windows-apps` are not run.
+C68 stays: a new window is the launched app only when it is that program or ApplicationFrameHost, and close refuses any other process. A save dialog from another program is not adopted and is not closed. `src/driver-windows/windows.test.ts` passed after that change (exit 0).
 
 ## Open failures
 
@@ -123,5 +123,4 @@ C52 to C63 in `docs/review/grammar-core-2026-12-13.md`. C57 to C61 answer the fi
 ## Not tested
 
 - Firefox, WebKit, Linux, macOS.
-- `45-windows-apps` and `notepad.e2e.ts` on this machine while Notepad has unsaved tabs. Closing that window would discard them. LockApp no longer holds the foreground.
-- A full green regression cycle, until those two can run and the browser and consumer suites have been rerun on the close-check commits.
+- A full green cycle is still open until `45-windows-apps` and `notepad.e2e.ts` have been rerun on a clear desktop. Dan cleared it at 2026-12-14 08:22Z. LockApp no longer holds the foreground.
