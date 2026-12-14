@@ -164,3 +164,12 @@ test("the top bar and its menus are drawn above Blockly's toolbox (Grok GUI find
   // Blockly's toolbox is z-index 70 and its flyout 20: a menu that opens over the canvas must win.
   assert.ok(Number(top[1]) > 70, `top bar z-index ${top[1]} must be above 70`);
 });
+
+test('no empty sandboxed frame is made at load; picture.js makes each frame when first used (Grok GUI finding 4)', () => {
+  const html = readFileSync(join(import.meta.dirname, 'site', 'index.html'), 'utf8');
+  assert.deepEqual(html.match(/<iframe[^>]*sandbox/g) ?? [], []);
+  for (const id of ['pic-frame', 'run-saved', 'run-live'])
+    assert.match(html, new RegExp(`data-frame-slot="${id}"`), `${id} keeps its place`);
+  const js = readFileSync(join(import.meta.dirname, 'site', 'picture.js'), 'utf8');
+  assert.match(js, /FRAMES = new Set\(\['#pic-frame', '#run-saved', '#run-live'\]\)/);
+});

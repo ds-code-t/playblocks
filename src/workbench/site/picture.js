@@ -12,7 +12,20 @@
 (() => {
   const { call } = window.pbApi;
   const { html, render: draw } = window.pbLit;
-  const $ = (s) => document.querySelector(s);
+  // The saved-page frames are made when first used, not with the page (Grok GUI finding 4): an empty
+  // sandboxed frame at load logged "Blocked script execution in 'about:blank'" once per frame.
+  const FRAMES = new Set(['#pic-frame', '#run-saved', '#run-live']);
+  const makeFrame = (s) => {
+    const slot = document.querySelector(`[data-frame-slot="${s.slice(1)}"]`);
+    if (!slot) return null;
+    const f = document.createElement('iframe');
+    f.id = s.slice(1);
+    f.title = slot.dataset.title;
+    f.setAttribute('sandbox', 'allow-same-origin');
+    slot.replaceWith(f);
+    return f;
+  };
+  const $ = (s) => document.querySelector(s) ?? (FRAMES.has(s) ? makeFrame(s) : null);
   const app = () => window.pbApp;
   const status = (t, bad) => app()?.status(t, bad);
   const ws = () => window.pbWorkspace;
