@@ -353,3 +353,23 @@ Measured on this machine on 2026-12-14, the same way. The before column is the P
 | A diff against a known-good run | no such call | 179 bytes on the fixture, 1342 bytes on the consumer Calculator records | the reply is the result. A saving against reading the two records is not shown, because that reading was not timed |
 | A test over time | no such call | 352 bytes on the fixture, 1235 bytes on the consumer test | the table is small. It does not become a default attached to other calls (A7, A8): nothing here says an ordinary reply should carry it |
 | Index rebuild | not measured before the column | 733 ms for 399 records | a saving is not shown. The new column is one 12-hex value per run |
+
+## Agent control build, phase 70
+
+Measured on this machine on 2026-12-14, the same way. The before column is the Phase 69 after column. A new process for `ops`, for Node's own start, and for `mem.diff`. Reply bytes are the printed JSON. Nothing below is a full regression. A separate spawned CLI session for the live heap and route calls did not return within two minutes and was stopped. The in-process Chrome e2e that makes those calls is the timing that was captured.
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 39, 31, 34 | | | median 34. Before: 41, 33, 30, median 33 |
+| `ops` (fresh process) | 730 | 2173 | 543 | before: 793 ms, 2156 bytes. 15 groups plus the how-to line, the same set as before (the earlier "16 groups" counted that line). The devtools group is 27 operations. It was 16. The index lists 329 operations |
+| `mem.diff` (fresh process, two class lists) | 666 | 108 | 27 | the operation's own `ms` is 0. One growth row |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2156 bytes, 793 ms | 2173 bytes, 730 ms | no saving. 17 more bytes, from the longer devtools summary and the higher count. The wall time is one run and is faster; it is not claimed as a saving |
+| A class-list diff | no such call | 108 bytes | the reply is the result. It does not become a default attached to other calls (A7, A8) |
+| A live heap summary and a route rule | not separated | the e2e that takes a snapshot, reads counters, mocks a route, sets a logpoint and reads with `eval --pure` finished in 3595 ms | a saving is not shown. The snapshot file stays on disk. The reply-byte count of that live snapshot was not captured |

@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A33 are in the judgment file. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A34 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -283,12 +283,54 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `b80f1b6d` negotiate MCP 2026-07-28 and acknowledge a listen
 - `e5c06eab` document baselines, the measurements, and calls A30 to A33
 
+## Phase 70: routes, logpoints, memory and a pure eval
+
+Built.
+
+- `net.mock`, `net.block` and `net.throttle` install a Playwright route on the session page. `net.rules` lists them. `net.clear` removes one id, or all of them, and leaves any other `page.route` in place. A throttle waits and then calls `route.fallback()`, so the next handler still runs. The step receipt adds `routes=` while any of these rules are active.
+- `logpoint.set <url> <line> <expr>` sets a breakpoint whose condition is `(console.info(<expr>), false)`. The line counts from 1. `logpoint.list` and `logpoint.drop` manage them. A debugger pause, including one from an uncaught exception, is resumed. Dense mode reads local values first, with a 300 ms cap, and puts them on the page-error row.
+- `mem.snapshot` writes `.playblocks/heaps/<session>-<time>.heapsnapshot` and returns the eight largest classes, the detached count and the eight largest retainers. A snapshot over 48 MB is left on disk and not parsed. `mem.counters` reads `JSHeapUsedSize`, `Nodes`, `Documents` and `JSEventListeners`. `--gc` collects garbage first. `mem.diff` compares two class lists, or two snapshot files, and does not need a session.
+- `eval --pure` sends the expression to `Runtime.evaluate` with `throwOnSideEffect` and `returnByValue`. A write is `E_STATE`. The ordinary `eval` is unchanged.
+
+### Not in this phase, and why
+
+Item 17's WebMCP, webauthn family, JS coverage, animations flag and Recorder import are not built (A34, 2026-12-14 6:57 AM MST). The agent `step` driver already refuses network sentences (`src/steps/ondriver.ts`, not edited). A saved test's network step still uses `page.route`, and the e2e shows that route still answering after `net.clear`. No new grammar template. The proof hash stays `48aca361479a`. Debugger pause-on-exception does not leave the page paused (A20).
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test src/agent/phase70.test.ts` | pass (7) |
+| `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/agent/phase70.e2e.ts` | pass (3). Chrome, headless. The first run failed on `block requests to` because the agent step driver refuses network sentences; the collision check was moved to `page.route` on the same page and the rerun passed |
+| `node --test src/cli/agentguide.test.ts` | pass |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept |
+| `npm run check` | not run this phase |
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, phase 70".
+
+| Question | Before | After |
+| --- | --- | --- |
+| `ops` index | 2156 bytes, 793 ms | 2173 bytes, 730 ms (no saving) |
+| `mem.diff` | no such call | 108 bytes, operation `ms` 0 |
+| Live snapshot and routes | not separated | the e2e finished in 3595 ms. Reply bytes of the live snapshot were not captured. A saving is not shown |
+
+### Judgment calls
+
+- A34 (2026-12-14 6:57 AM MST): `eval --pure` is built. WebMCP, webauthn, coverage, animations and Recorder import are not.
+
+### Commits
+
+- `d2365732` mock routes, logpoints, a heap summary, and a pure eval
+
 ## Not finished
 
-The final step of the roadmap. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
+The final step of the roadmap, then the dogfood loop.
 
 A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21).
 
-DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built.
+DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built. Phase 70 items 10, 11, 13, 14 and `eval --pure` are built. The rest of item 17 is A34.
 
 A board message (2026-12-14T12:40:34Z) asks that attention rules become definitions a project can override or extend, with tests, before STATUS FINISHED. That is still to do. It does not change a lock. STATUS stays IN PROGRESS until the rest and the board additions are done.
