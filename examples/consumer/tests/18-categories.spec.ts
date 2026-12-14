@@ -27,7 +27,7 @@ test('wait for loading looks in every frame, with the default markers', async ({
     <iframe title="Inner" srcdoc="${busy('aria-busy=&quot;true&quot;', 900).replaceAll('"', '&quot;')}"></iframe>
   `);
   const t0 = Date.now();
-  await pb('wait for loading to finish');
+  await pb('wait for the Loading');
   // The frame's busy marker lasts longer than the main page's spinner: the wait covered it.
   expect(Date.now() - t0).toBeGreaterThanOrEqual(700);
   for (const m of ['role="progressbar"', 'data-loading="true"', 'class="loading"']) {

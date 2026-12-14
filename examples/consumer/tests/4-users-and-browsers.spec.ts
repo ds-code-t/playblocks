@@ -12,8 +12,8 @@ test('users, their browsers, and logging in to an app', async () => {
   await pb('User "Bob" opens a new Browser, then User "Bob" logs in to the "Shop" App');
   await pb('ensure the "Hello bob" Heading is visible');
   // Switch by owner, by name, or by order; or check in another browser without switching.
-  await pb("switch to Alice's Browser, then ensure the \"Hello alice\" Heading is visible");
-  await pb("ensure the \"Hello bob\" Heading is visible in Bob's Browser");
+  await pb('switch to the "Alice" Browser, then ensure the "Hello alice" Heading is visible');
+  await pb('in the "Bob" Browser, ensure the "Hello bob" Heading is visible');
   await pb('switch to the 1st Browser, then ensure the "Signed out" Heading is visible');
   await pb('switch to the "Alice main" Browser, then ensure the title is "Account"');
   // The current user holds for its level; the level above gets its own back afterwards.

@@ -32,7 +32,7 @@ test('open an app, act in it, read $APPS, and go back to the browser', async ({ 
   await pb('in the "Notepad" App, click the "File" Menu Item');
   await pb('in the "Notepad" App, ensure the "Exit" Menu Item is visible');
   // The desktop (the taskbar) is an app too; here it is the same recording.
-  await pb('switch to the desktop');
+  await pb('switch to the Root Context');
   await pb('ensure "{{$APP.desktop}}" is "true", then ensure "{{$APP.launched}}" is "false"');
   await pb('switch to the "Notepad" App, then close the App');
   await pb('ensure "{{$count($APPS)}}" is "1"');

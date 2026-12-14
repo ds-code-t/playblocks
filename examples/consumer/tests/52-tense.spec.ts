@@ -10,7 +10,7 @@ test.beforeEach(async () => {
 
 test('a toast that showed for a moment: was visible, has appeared; now it is not visible', async () => {
   await pb('click the "Flash" Button');
-  await pb('wait 1 second');
+  await pb('wait for 1 second');
   await pb('ensure the "Saved for a moment" Text is not visible');
   await pb('ensure the "Saved for a moment" Text was visible in the last 10 seconds');
   await pb('ensure the "Saved for a moment" Text is visible');
@@ -22,7 +22,7 @@ test('has become: a status that changed; one that stayed the same has not', asyn
   await pb('click the "Flash" Button, then ensure the "Done" Text is visible');
   await pb('ensure the "Done" Text was visible');
   // Shown since the page loaded, so it has not appeared lately.
-  await pb('wait 2 seconds');
+  await pb('wait for 2 seconds');
   await expect(pb('ensure the "Hover me" Button is visible')).rejects.toThrow();
 });
 

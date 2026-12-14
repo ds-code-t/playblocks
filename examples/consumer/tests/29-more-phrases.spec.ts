@@ -22,7 +22,7 @@ test('history, tabs and dialogs', async ({ page }) => {
   await pb('dismiss the next Dialog');
   await pb('click the "Confirm me" Button');
   await pb('ensure the "no" Text is visible');
-  await pb('accept the next Dialog with "Ava"');
+  await pb('answer "Ava" to the next Dialog');
   await pb('click the "Prompt me" Button');
   await pb('ensure the "hi Ava" Text is visible');
   await pb('navigate to "' + site + '/phrases-second.html", then go back');
@@ -34,7 +34,7 @@ test('history, tabs and dialogs', async ({ page }) => {
 test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   void page;
   await pb('navigate to the "Phrases" Page');
-  await pb('wait for loading to finish');
+  await pb('wait for the Loading');
   await pb('in the "Payment" Frame, enter "4242" into the "Card" Textbox, then click the "Pay" Button');
   await pb('in the "Payment" Frame, ensure the "paid" Text is visible');
   await pb('ensure the Items count in the "Cart" List is 3');
@@ -75,7 +75,7 @@ test('users and browsers: separate entities, login names its app, user scope by 
   await pb('ensure the "Hello alice" Heading is visible');
   await pb('User "Bob" opens a new Browser, then User "Bob" logs in to the "Shop" App');
   await pb('ensure the "Hello bob" Heading is visible');
-  await pb("switch to Alice's Browser");
+  await pb('switch to the "Alice" Browser');
   await pb('ensure the "Hello alice" Heading is visible');
   await pb('in the "Bob" Browser, ensure the "Hello bob" Heading is visible');
   await pb('switch to the 1st Browser, then ensure the "Signed out" Heading is visible');
@@ -107,7 +107,7 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   data.set('near', 12.504);
   data.set('ab', 'a  b');
   await pb('ensure "{{hw}}" is "Hello World"');
-  await pb("ensure '{{hw}}' is 'hello world'");
+  await pb('ensure "{{hw}}" loosely equals "hello world"');
   await pb('ensure "{{price}}" equals "12.5"');
   await pb('ensure "{{near}}" equals "12.5" within \'0.01\'');
   await expect(pb('ensure "{{ab}}" literally equals "a b"')).rejects.toThrow();

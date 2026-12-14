@@ -9,7 +9,7 @@ test('a dropdown has the options', async ({ page }) => {
   );
   await pb('ensure the "Color" Dropdown options contain "Blue" and "Red"');
   await pb('ensure the "Color" Dropdown options equal "Red" and "Blue" and "Light Green"');
-  await pb("ensure the \"Color\" Dropdown has the options ('red', and 'light green')");
+  await pb('ensure the "Color" Dropdown options loosely contain "red" and "light green"');
   await pb('ensure the "Color" Dropdown options do not contain "Purple"');
   await expect(
     pb('ensure the "Color" Dropdown options equal "Blue" and "Red" and "Light Green"', {
@@ -23,5 +23,5 @@ test('a dropdown has the options', async ({ page }) => {
 
 test('there is no audit step: audits are a setting on blocks (Phase 58)', async ({ page }) => {
   await page.setContent('<p>x</p>');
-  await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/no "audit the page" step/);
+  await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/cannot read "audit the page/);
 });

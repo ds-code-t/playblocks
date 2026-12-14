@@ -58,6 +58,6 @@ test('a broken condition is an error, not false', async () => {
   // An unknown capitalised type name goes to Custom * since 2026-12-09 (lexicon row 9); a lowercase
   // one is still unknown, and the condition is an error.
   await expect(pb('if the "Cookie" banner thing is visible, click it')).rejects.toThrow(
-    /unknown element category "banner thing"/,
+    /"banner" is not a known word/,
   );
 });

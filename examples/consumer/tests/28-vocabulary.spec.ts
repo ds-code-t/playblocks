@@ -62,7 +62,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('ensure the "view B2" Text is visible');
       await pb('click the "View" Button near the "A1" Element');
       await pb('ensure the "view A1" Text is visible');
-      await pb('click the "View" Button after "B2"');
+      await pb('click the "View" Button after the "B2" Element');
       await pb('ensure the "view B2" Text is visible');
       await pb('click the last "View" Button in the "Orders" Table');
       await pb('click the "Save" Button in the "Profile" Form');
@@ -120,7 +120,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('ensure the "file: note.txt" Text is visible');
       await pb('click the "Finish" Button');
       await pb('until the "Done" Text is not displayed then wait for 1 second');
-      await pb('wait 0.1 seconds');
+      await pb('wait for 100 milliseconds');
       await pb('wait for the "Shop" Heading');
     });
 

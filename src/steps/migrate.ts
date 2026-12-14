@@ -18,8 +18,11 @@ export type Migrated =
 export function migrateLine(line: string): Migrated {
   const engine = stepEngine();
   try {
-    bindLine(line, engine);
-    return { line, status: 'reads' };
+    const plan = bindLine(line, engine);
+    // A line both readers read, but each its own way (`'…'` was ignore-case, now a slot), is in the
+    // older wording: it is moved when the grammar's wording keeps the older meaning exactly.
+    const moved = olderMeaning(line, plan.actions);
+    return moved ?? { line, status: 'reads' };
   } catch {}
   let now: string;
   try {
@@ -40,6 +43,38 @@ export function migrateLine(line: string): Migrated {
     return { line, status: 'left', why: `written as "${now}", which does not read: ${(e as Error).message}` };
   }
   return { line, status: 'moved', now, same };
+}
+
+const QUOTE_MODE = /"(compare|mode)":"(ignore-case|exact|letters)"/;
+const safeLegacy = (line: string): unknown => {
+  try {
+    return parseLegacy(line).actions;
+  } catch {
+    return undefined;
+  }
+};
+
+function olderMeaning(line: string, actions: unknown): Migrated | undefined {
+  try {
+    const old = parseLegacy(line);
+    // Only the older quote styles: elsewhere a line the grammar reads keeps the grammar's reading.
+    if (norm(old.actions) === norm(actions) || !QUOTE_MODE.test(JSON.stringify(old.actions)))
+      return undefined;
+    let now = writeLine(old.actions);
+    if (old.colon && !now.endsWith(':')) now += ':';
+    if (old.ifItFails) return undefined;
+    if (now === line) return undefined;
+    const same = norm(bindLine(now, stepEngine()).actions) === norm(old.actions);
+    // An older quote style (`'x'` any case, `` `x` `` exact) is moved to its adverb, which the
+    // lexicon runs: the same comparison by another road, so the plans differ.
+    return { line, status: 'moved', now, same };
+  } catch (e) {
+    // Letters only (`~x~`) has no wording: listed. Anything else the grammar reads stays its reading
+    // (a single-quoted path or shape is a typed value, not a name ignoring case).
+    if (/"(compare|mode)":"letters"/.test(JSON.stringify(safeLegacy(line))))
+      return { line, status: 'left', why: (e as Error).message };
+    return undefined;
+  }
 }
 
 /** A plan as JSON with its keys sorted and the typed text left out, to compare two readings. */

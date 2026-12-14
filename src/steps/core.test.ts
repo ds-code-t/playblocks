@@ -201,3 +201,43 @@ test('phrases.schema serves the grammar words by kind, for the menus', async () 
   assert.ok(g.verb.includes('click') && g.verb.includes('pass the test'));
   assert.ok(g.state.includes('checked') && g.modifier === undefined);
 });
+
+test('the grammar keeps the older meanings: margins, value lists, option modes, browsers, colons', () => {
+  const e = stepEngine();
+  const one = (l: string) => bindLine(l, e).actions;
+  assert.equal(one(`ensure "{{n}}" equals "12.5" within '0.01'`)[0].margin, 0.01);
+  assert.deepEqual(one('ensure "b" is "a" or "b" or "c"')[0].valueList, {
+    by: 'or',
+    values: ['a', 'b', 'c'],
+  });
+  const opts = one('ensure the "Color" Dropdown options loosely contain "red" and "light green"')[0];
+  assert.equal(opts.expect, 'options');
+  assert.equal(opts.compare, 'ignore-case');
+  assert.equal(
+    writeLine([opts]),
+    'ensure the "Color" Dropdown options loosely contain "red" and "light green"',
+  );
+  const inB = one('ensure the "Hello" Heading is visible in the "Bob" Browser')[0];
+  assert.deepEqual(inB.inBrowser, { name: 'Bob' });
+  assert.throws(() => one('run "Greet":'), /takes no colon/);
+  assert.throws(() => one('click the "View" Button:'), /a colon goes after a phrase that finds something/);
+  assert.equal(
+    writeLine(one('ensure 5 is greater than (4 and 3 and 1)')),
+    'ensure "5" is greater than (4 and 3 and 1)',
+  );
+});
+
+test('migrate moves the older quote styles to their adverbs, and keeps typed values', () => {
+  assert.deepEqual(migrateLine(`ensure '{{hw}}' is 'hello world'`), {
+    line: `ensure '{{hw}}' is 'hello world'`,
+    status: 'moved',
+    now: 'ensure "{{hw}}" loosely equals "hello world"',
+    same: false,
+  });
+  assert.equal(
+    (migrateLine(`click the 'save draft' Button`) as { now: string }).now,
+    'click the Button with a label that loosely equals "save draft"',
+  );
+  assert.equal(migrateLine(`save every '**.email' Data in "{{inbox}}" as "mails"`).status, 'reads');
+  assert.equal(migrateLine('ensure ~Hello, World!~ is ~HelloWorld~').status, 'left');
+});

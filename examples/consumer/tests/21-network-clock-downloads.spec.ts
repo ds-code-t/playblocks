@@ -41,7 +41,7 @@ test('go offline and online', async () => {
 test("the page's clock: set, pause, move forward", async () => {
   await pb('set the Clock to "2026-01-01T09:00:00Z"');
   await pb('click the "Now" Button, then ensure the "2026-01-01T09:00" Text is visible');
-  await pb('move the clock forward 2 hours');
+  await pb('advance the Clock by 2 hours');
   await pb('click the "Now" Button, then ensure the "2026-01-01T11:00" Text is visible');
 });
 

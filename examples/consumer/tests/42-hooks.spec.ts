@@ -47,7 +47,7 @@ test('$HOOK tells a hook where it is; an active hook runs a sentence after each 
   });
   await pb('click the "More details" Button');
   expect(names(testInfo, 'screenshot: ')).toEqual(['screenshot: after step click the "More details" Button']);
-  await pb(`ensure "{{lastStep}}" is 'click the "More details" Button'`);
+  await pb(`ensure "{{lastStep}}" loosely equals "click the \\"More details\\" Button"`);
 });
 
 test('a Workbench-only item is skipped quietly on a plain run, and a passive failure never fails the test', async ({}, testInfo) => {

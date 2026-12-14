@@ -30,14 +30,14 @@ test('a watchdog ends just the step that took too long, runs its cleanup, and th
     },
   });
   const t0 = Date.now();
-  await pb('wait 1 second, then wait 3 seconds');
+  await pb('wait for 1 second, then wait for 3 seconds');
   expect(Date.now() - t0).toBeLessThan(2500);
   expect(data.get('cleanup')).toBe('cleaned up');
 });
 
 test('a watchdog that fails the test says it took too long', async () => {
   settings({ triggers: { 'too slow': { on: 'step time', over: 300, onLimit: 'fail' } } });
-  await expect(pb('wait 1 second, then wait 1 second')).rejects.toThrow(/took too long: the "too slow" trigger/);
+  await expect(pb('wait for 1 second, then wait for 1 second')).rejects.toThrow(/took too long: the "too slow" trigger/);
 });
 
 test('the loop limit is a built-in trigger: overridden here, and switched off', async () => {

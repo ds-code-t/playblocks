@@ -8,7 +8,14 @@
 import { type Description, quote } from '../describe/index.ts';
 import { writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { parseLegacy, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
+import {
+  type CheckOp,
+  parseLegacy,
+  type Plan,
+  type StepAction,
+  writeAction,
+  writeTarget,
+} from './grammar.ts';
 
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
@@ -237,13 +244,58 @@ const counted = (line: string): string =>
         '$1exactly $2 ',
       )
       .replace(
-        /^((?:ensure|verify)(?: not)? |(?:if|else if|until) (?:verified |able to )?)(\d+) (?=\S)/,
+        // A number compared as a value (`ensure 5 is greater than 4`) is not a count.
+        /^((?:ensure|verify)(?: not)? |(?:if|else if|until) (?:verified |able to )?)(\d+) (?!(?:is|are|equals|does|contains|starts|ends|matches|loosely|literally|precisely|numerically)\b)(?=\S)/,
         '$1exactly $2 ',
       )
       .replace(/\b(has|have|with|without) (\d+) (?=\S|$)/g, '$1 exactly $2 '),
   );
 
+/** The held adverbs for the older quote styles (C22): `'x'` is loosely, `` `x` `` literally. */
+const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', exact: 'literally' };
+const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
+  is: ['equals', 'equal'],
+  equals: ['equals', 'equal'],
+  contains: ['contains', 'contain'],
+  starts: ['starts with', 'start with'],
+  ends: ['ends with', 'end with'],
+};
+
 function writeStep0(given: StepAction): string {
+  // A value compared in an older quote style: the adverb before the comparison word.
+  if (given.verb === 'assert' && given.expect === 'compare' && given.compare && given.subject !== undefined) {
+    const adv = ADVERB[given.compare];
+    const w = given.op ? OP_WORD[given.op] : undefined;
+    if (!adv || !w)
+      throw new NoWording(
+        writeAction(given),
+        given.compare === 'letters'
+          ? 'comparing letters only (`~x~`) has no wording in the grammar'
+          : 'this comparison has no adverb form',
+      );
+    const v = (x: unknown) => `"${String(x).replace(/"/g, '\\"')}"`;
+    const head = given.check === 'verify' ? 'verify' : 'ensure';
+    return given.not
+      ? `${head} ${v(given.subject)} does not ${adv} ${w[1]} ${v(given.value)}`
+      : `${head} ${v(given.subject)} ${adv} ${w[0]} ${v(given.value)}`;
+  }
+  // An element named in an older quote style: its label compared with the adverb.
+  const tm = given.target && !('it' in given.target) ? (given.target as Description) : undefined;
+  if (tm?.mode && tm.mode !== 'normal' && tm.text !== undefined && !/^\{\{/.test(tm.text)) {
+    const adv = ADVERB[tm.mode];
+    if (!adv)
+      throw new NoWording(writeAction(given), 'matching letters only (`~x~`) has no wording in the grammar');
+    const { mode: _m, text, exact: _e, ...rest } = tm;
+    const marker = '\u0000LABEL\u0000';
+    const out = writeStep0({ ...given, target: { ...rest, exact: true, text: marker } as Description });
+    const re = new RegExp(`"${marker}" (\\w+)`);
+    if (!re.test(out))
+      throw new NoWording(writeAction(given), 'this name compared ignoring case has no place to go');
+    return out.replace(
+      re,
+      (_all, type: string) => `${type} with a label that ${adv} equals "${text.replace(/"/g, '\\"')}"`,
+    );
+  }
   // An element named in an app: the app after the element, where the reader reads it back.
   if (given.inApp?.name && given.target && !('it' in given.target)) {
     const { inApp, ...rest } = given;
@@ -515,7 +567,7 @@ function writeStep0(given: StepAction): string {
     case 'assert':
       // The options a Dropdown offers (the older `has exactly the options (…)`).
       if (a.expect === 'options' && a.target && a.values)
-        return `${a.check ?? 'ensure'} ${T(a.target)} options ${a.not ? `do not ${a.exactOptions ? 'equal' : 'contain'}` : a.exactOptions ? 'equal' : 'contain'} ${a.values.map((x) => V(x)).join(' and ')}`;
+        return `${a.check ?? 'ensure'} ${T(a.target)} options ${a.not ? 'do not ' : ''}${a.compare && ADVERB[a.compare] ? `${ADVERB[a.compare]} ` : ''}${a.exactOptions ? 'equal' : 'contain'} ${a.values.map((x) => V(x)).join(' and ')}`;
       return writeAssert(a);
     case 'clip':
     case 'frozen': {

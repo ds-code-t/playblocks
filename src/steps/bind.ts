@@ -522,12 +522,20 @@ function stateClaim(r: Reading, c: BindCtx): Claim {
 
 const pastOf = (tense: Reading | undefined): boolean => isNode(tense) && tagOf(tense) === 'past';
 
+/** `equals "12.5" within '0.01'`: the margin the compared value carries (never dropped). */
+const marginOf = (x: Reading): { margin?: number } =>
+  isNode(x) && idOf(x) === 'lit.within' ? { margin: Number(textOf(x.by as string)) } : {};
+
 function claimOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
   const id = idOf(r);
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
-    r.adverb && o.kind === 'value' ? { ...o, modifier: MODIFIER[str(r.adverb) ?? ''] ?? undefined } : o;
+    r.adverb && o.kind === 'value'
+      ? { ...o, modifier: MODIFIER[str(r.adverb) ?? ''] ?? undefined }
+      : r.adverb && o.kind === 'list'
+        ? { ...o, items: o.items.map(mod) }
+        : o;
   const where = (b: Bound): Bound => {
     if (r.where === undefined) return b;
     const w = r.where as N;
@@ -649,7 +657,11 @@ function claimOf(r: Reading, c: BindCtx): Bound {
             past,
           };
       }
-      return { claim: not({ kind: 'couple', word, object: mod(operand(obj, c)) }, neg), past };
+      return {
+        claim: not({ kind: 'couple', word, object: mod(operand(obj, c)) }, neg),
+        past,
+        ...marginOf(obj),
+      };
     }
     case 'alone.claim':
     case 'alone.claim.where':
@@ -661,6 +673,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
           r.not,
         ),
         past,
+        ...marginOf(r.obj as Reading),
       };
     case 'claim.group':
       return claimOf(r.group as Reading, c);
@@ -842,9 +855,16 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   const subjR = r.subject as Reading;
   const b = claimOf(r.claims as Reading, c);
   // A comparison modifier is read by the lexicon's comparison, not the runner's own fields.
+  // The options of a Dropdown are the runner's, with a compare mode (below).
+  const optionsOf =
+    isNode(subjR) &&
+    idOf(subjR) === 'noun.part' &&
+    many(subjR.parts).length === 1 &&
+    str((many(subjR.parts)[0] as N).type) === 'option';
   if (
-    JSON.stringify(b.claim).includes('"modifier"') ||
-    JSON.stringify(operand(subjR, c)).includes('"modifier"')
+    !optionsOf &&
+    (JSON.stringify(b.claim).includes('"modifier"') ||
+      JSON.stringify(operand(subjR, c)).includes('"modifier"'))
   )
     return { ...base, lex: { text: '', check: { subject: operand(subjR, c), claim: b.claim } } };
   // A picture kept before: `the "Checkout" Clip is alike`, `… likeness is at least 80`.
@@ -878,6 +898,12 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
           target: d,
           values: items.map((x) => valueText(x)),
           ...(b.claim.word === 'equal' ? { exactOptions: true } : {}),
+          // `options loosely contain "red"`: the older `('red')`, any case.
+          ...(items.some((x) => x.kind === 'value' && x.modifier === 'ignoring case')
+            ? { compare: 'ignore-case' as const }
+            : items.some((x) => x.kind === 'value' && x.modifier === 'as written')
+              ? { compare: 'exact' as const }
+              : {}),
         };
     }
   }
@@ -950,6 +976,33 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   )
     subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
   if (b.past) return pastOf2(base, subject, b, r, c);
+  // A value compared with a list of values (`"b" is "a" or "b" or "c"`): the runner's own list
+  // comparison, as the older reader planned it (each, or any, by the joining word).
+  {
+    const cl = b.claim;
+    const obj = cl.kind === 'couple' || cl.kind === 'same' ? cl.object : undefined;
+    const word = cl.kind === 'couple' ? cl.word : 'equal';
+    if (
+      subject.kind === 'value' &&
+      !subject.modifier &&
+      b.within === undefined &&
+      obj?.kind === 'list' &&
+      (obj.by === 'and' || obj.by === 'or') &&
+      obj.items.every((x) => x.kind === 'value' && !x.modifier) &&
+      OPS[word] !== undefined
+    ) {
+      const values = obj.items.map((x) => valueText(x));
+      return {
+        ...base,
+        expect: 'compare',
+        subject: valueText(subject),
+        op: cl.kind === 'same' ? 'is' : opOf(cl as Extract<Claim, { kind: 'couple' }>),
+        value: values[0],
+        valueList: { by: obj.by, values },
+        ...(cl.not ? { not: true } : {}),
+      };
+    }
+  }
   // Two values compared (`{{r}} contains "Bo"`): the runner's own comparison.
   if (
     subject.kind === 'value' &&
@@ -2122,6 +2175,23 @@ export function bindLine(line: string, engine: Engine): Plan {
     if (out.tail) into = out.tail;
     if (i === sentences.length - 1 && out.colon) colon = true;
   });
+  browserOpeners(actions);
+  // A colon opens a block for the step before it: only a phrase that finds something, a context,
+  // a loop or a wrapper can hold one (the older reader's rule, kept).
+  const last = allActions(actions).at(-1);
+  if (colon && last?.endsColon && !last.nameAs) {
+    if (last.verb === 'run')
+      throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
+        possibleCause:
+          'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
+      });
+    if (!['context', 'repeat', 'group', 'if', 'elseif', 'else'].includes(last.verb))
+      throw new PbError('E_INPUT', `"${line.trim()}" a colon goes after a phrase that finds something`, {
+        possibleCause:
+          'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
+      });
+  }
+  for (const a of allActions(actions)) inBrowserOf(a);
   saidOf(actions);
   // The text as typed, for writing an unchanged line back; the mode word in front is the plan's own.
   const check = allActions(actions)[0]?.verb === 'assert';
@@ -2207,6 +2277,36 @@ function saidOf(x: unknown): void {
 }
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
+/**
+ * `… in the "Bob" Browser`: a Browser is not a place in the page but the browser the step runs in,
+ * the runner's own `inBrowser` (a browser of that name, or the one that user opened).
+ */
+function browserOpeners(actions: StepAction[]): void {
+  for (const a of actions) {
+    if (a.verb !== 'group' || !a.group) continue;
+    const head = a.group[0];
+    const t = head?.target as Description | undefined;
+    if (head?.verb === 'context' && t && !('it' in t) && t.category === 'Browser' && t.text !== undefined) {
+      a.group.shift();
+      for (const x of allActions(a.group)) x.inBrowser ??= { name: t.text };
+    }
+    browserOpeners(a.group);
+  }
+}
+
+function inBrowserOf(a: StepAction): void {
+  for (const k of ['target', 'cond'] as const) {
+    const x = k === 'cond' ? a.cond : a;
+    const t = x?.target as Description | undefined;
+    if (t && 'it' in t) continue;
+    const at = t?.context?.findIndex((r) => r.rel === 'in' && r.target?.category === 'Browser');
+    if (!t || at === undefined || at < 0) continue;
+    const b = t.context![at].target!;
+    t.context!.splice(at, 1);
+    if (b.text !== undefined) x!.inBrowser = { name: b.text };
+  }
+}
+
 export function allActions(actions: StepAction[]): StepAction[] {
   return actions.flatMap((a) =>
     a.verb === 'group' ? allActions(a.group ?? []) : a.orElse ? [a, ...allActions([a.orElse])] : [a],

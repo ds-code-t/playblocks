@@ -6,14 +6,14 @@ import { call, data, pb, resolve, test } from 'playblocks';
 test('REST: a call stored as data, with its input from the step', async ({}, testInfo) => {
   // Each test sends its own ref, so tests in other workers never see each other's orders.
   const ref = `t${testInfo.workerIndex}-${Date.now()}`;
-  await pb(`call the "createOrder" Service with "{{({ 'item': 'Pens', 'qty': 4, 'ref': '${ref}' })}}"`, {
+  await pb(`call the "createOrder" Service passing "{{({ 'item': 'Pens', 'qty': 4, 'ref': '${ref}' })}}"`, {
     name: 'order',
   });
   expect(resolve('{{order.$RETURN.status}}')).toBe(201);
   expect(resolve('{{order.$RETURN.body.id}}')).toBe(`O-${ref}`);
   expect(resolve('{{order.$RETURN.body.total}}')).toBe(10);
   // A failing status the call expects to be 201 fails the step.
-  await expect(pb('call the "createOrder" Service with "{{({ \'qty\': 1 })}}"')).rejects.toThrow(/400/);
+  await expect(pb('call the "createOrder" Service passing "{{({ \'qty\': 1 })}}"')).rejects.toThrow(/400/);
 });
 
 test('REST from code, and a GET', async () => {

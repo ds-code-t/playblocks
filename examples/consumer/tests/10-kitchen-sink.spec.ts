@@ -89,7 +89,7 @@ test('tabs on the page and browser tabs', async () => {
 
 test('loading, drag and drop, hover', async () => {
   await pb('click the "Load report" Button');
-  await pb('wait for loading to finish');
+  await pb('wait for the Loading');
   await pb('ensure the "report ready" Text is visible');
   await pb('drag the "Card A" Text to the "Done" Region');
   await pb('ensure the "Done" Region is "dropped"');

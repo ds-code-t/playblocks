@@ -10,13 +10,13 @@ test('the quotes decide how text matches, for values and elements', async ({ pag
   );
   // Elements: double quotes keep case, single quotes any case, backticks exact, tildes letters only.
   await pb('click the "Save Draft" Button');
-  await pb("click the 'save draft' Button");
+  await pb('click the Button with a label that loosely equals "save draft"');
   await pb('click the Button with a label that literally equals "Save Draft"');
   await pb('click the Button with a label that loosely equals "save draft"');
   await expect(pb('click the "save draft" Button', { settings: { waitTime: 300 } })).rejects.toThrow();
   // Values: the same quotes.
   await pb('ensure "Hello   World" is "Hello World"');
-  await pb("ensure \"HELLO world\" is 'hello WORLD'");
+  await pb('ensure "HELLO world" loosely equals "hello WORLD"');
   await expect(pb('ensure "Hello  World" literally equals "Hello World"')).rejects.toThrow();
   // Wrapping on the page doesn't matter when the expected text has no line break.
   await pb('ensure the "12 Main Street Phoenix" Text is "12 Main Street Phoenix"');

@@ -369,6 +369,9 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
           break;
         }
       }
+    // The grammar names a user's browser the same way (`the "Alice" Browser`, once `Alice's
+    // Browser`): with no browser of that name or title, the one that user opened last.
+    if (!s) s = [...all].reverse().find((b) => b.openedBy === keyOf(pick.name!));
   }
   if (!s) {
     const names = await Promise.all(

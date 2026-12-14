@@ -12,9 +12,9 @@ test('lists of elements and of values', async ({ page }) => {
   await page.setContent(PAGE);
   await pb('ensure the "Main" Heading and the "Ads" Heading and the "OK" Button are visible');
   await pb('click (the "Save" Button or the "OK" Button)');
-  await pb('ensure 5 is greater than (4, 3, and 1)');
-  await pb('ensure 5 is greater than (6, 5, or 4)');
-  await expect(pb('ensure 5 is greater than (6, and 4)')).rejects.toThrow();
+  await pb('ensure 5 is greater than (4 and 3 and 1)');
+  await pb('ensure 5 is greater than (6 or 5 or 4)');
+  await expect(pb('ensure 5 is greater than (6 and 4)')).rejects.toThrow();
   await pb('ensure "b" is "a" or "b" or "c"');
 });
 

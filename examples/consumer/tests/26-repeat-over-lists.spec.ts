@@ -64,9 +64,7 @@ test('every needs at least one item; any allows none', async () => {
   );
 });
 
-test('one repeat per sentence, and it needs a phrase after it', async () => {
-  await expect(pb('repeat for any {{none}}')).rejects.toThrow(/no phrase after it/);
-  await expect(pb('repeat for any {{a}}, repeat for any {{b}}, click the "X" Button')).rejects.toThrow(
-    /one "repeat" per sentence/,
-  );
+test('a loop needs a phrase after it', async () => {
+  // The grammar says where the line stops; two loops on one line now nest (grammar core, C49).
+  await expect(pb('for any of {{none}}')).rejects.toThrow(/stops too early/);
 });

@@ -15,6 +15,7 @@ test('the verb carries over after a comma', async ({ page }) => {
 
 test('a missing comma is an error with the fix', async () => {
   await expect(pb('ensure the "Terms" Checkbox is checked and the "Pay" Button is enabled')).rejects.toThrow(
-    /a comma separates them/,
+    // The grammar names the word, and offers the line with the comma as the fix.
+    /"and" cannot stand here/,
   );
 });

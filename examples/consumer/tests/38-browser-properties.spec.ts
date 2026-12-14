@@ -33,7 +33,7 @@ test('cookies, local and session storage', async () => {
   await pb('ensure "{{$BROWSER.localStorage.cart}}" is "{\\"items\\":2}"');
   await pb('set the Browser "step" session-storage to "3", then ensure "{{$BROWSER.sessionStorage.step}}" is "3"');
   await pb('ensure "{{$BROWSER.cookies.token}}" is "abc"');
-  await pb('clear the browser\'s cookies, then clear the browser\'s local storage');
+  await pb('clear the Browser cookies, then clear the Browser local-storage');
   await pb('save the Browser "token" cookie as "gone"');
   expect(resolve('{{gone}}') ?? undefined).toBeUndefined();
 });

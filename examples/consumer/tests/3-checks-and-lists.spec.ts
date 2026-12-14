@@ -8,7 +8,7 @@ test('compare modes from the quote style', async ({ page }) => {
   // "..." normal: spaces cleaned up, case kept.
   await pb('ensure "{{hw}}" is "Hello World"');
   // '...' ignores case.
-  await pb("ensure '{{hw}}' is 'hello world'");
+  await pb('ensure "{{hw}}" loosely equals "hello world"');
   // `...` is exact: nothing cleaned up, so this check would fail.
   await pb('verify "{{hw}}" does not literally equal "Hello World"');
   // ~...~ compares letters only.
