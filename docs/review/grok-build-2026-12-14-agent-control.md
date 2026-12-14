@@ -398,7 +398,7 @@ A35. The empty possibleCause stays blocked.
 
 ### Commits
 
-The record commit is named in the following commit, the same way the phase records are.
+- `5d7eaa9d` the dogfood record and A35
 
 ## Not finished
 
