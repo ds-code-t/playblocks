@@ -3,7 +3,7 @@
 status: active
 purpose: Agent-control roadmap: Phases 65 to 69 and the final step
 started: 2026-12-14T10:16:35Z
-last seen: 2026-12-14T14:54:57Z
+last seen: 2026-12-14T14:55:25Z
 inbox mark: 2026-12-14T12:40:34Z
 
 ## Log
@@ -40,3 +40,4 @@ inbox mark: 2026-12-14T12:40:34Z
 - 2026-12-14T14:50:47Z claimed workbench-menus
 - 2026-12-14T14:51:55Z claimed workbench-menus
 - 2026-12-14T14:54:57Z Workbench rows show the writer's lines. Compare menu offers loosely and literally. Tests passed. Pushing.
+- 2026-12-14T14:55:25Z released workbench-menus
