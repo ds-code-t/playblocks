@@ -3,6 +3,7 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
+import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { INTERACTIVE } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -82,7 +83,7 @@ export function windowLine(snap: Snapshot): string | undefined {
       : undefined;
   if (!state) return undefined;
   const name = root.name ? ` ${JSON.stringify(root.name.slice(0, 80))}` : '';
-  return `${root.ref} window${name} [${state}]`;
+  return `${root.ref} window${name} [${state}] fp:${nodeFp(snap, root)}`;
 }
 
 function ownText(n: SNode): string {
@@ -139,6 +140,8 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
       if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
       if (n.cut) line += ` cut:${n.cut}`;
     }
+    // The stable name (A9), after everything else so the role stays the second word.
+    line += ` fp:${nodeFp(snap, n)}`;
     lines.push(line);
     shown++;
   }

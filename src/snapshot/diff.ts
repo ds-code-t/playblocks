@@ -116,6 +116,27 @@ export function diffOutlines(from: string, to: string, max = 50): OutlineDiff {
   };
 }
 
+/**
+ * Rebuild the later outline from the earlier text and a diff. The set of ref lines matches.
+ * New refs are appended. A truncated diff cannot rebuild what it dropped.
+ */
+export function applyOutline(from: string, diff: OutlineDiff): string {
+  const map = new Map<string, string>();
+  for (const row of rows(from)) if (row.ref) map.set(row.ref, row.raw);
+  for (const c of diff.removed) if (c.ref) map.delete(c.ref);
+  for (const c of diff.moved) if (c.fromRef) map.delete(c.fromRef);
+  for (const c of [...diff.changed, ...diff.added, ...diff.moved]) if (c.ref) map.set(c.ref, c.line);
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const row of rows(from)) {
+    if (!row.ref || !map.has(row.ref)) continue;
+    lines.push(map.get(row.ref)!);
+    seen.add(row.ref);
+  }
+  for (const [ref, line] of map) if (!seen.has(ref)) lines.push(line);
+  return lines.join('\n');
+}
+
 function changeLine(c: OutlineChange): string {
   if (c.kind === 'added') return `+ ${c.line}`;
   if (c.kind === 'removed') return `- ${c.line}`;

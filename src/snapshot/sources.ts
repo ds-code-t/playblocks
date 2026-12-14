@@ -163,6 +163,16 @@ for (const s of [
     what: "Chromium's computed accessibility tree, per candidate",
   },
   {
+    name: 'ax-cdp',
+    facts: ['role', 'name', 'states', 'value'],
+    tier: 'out',
+    only: ['chromium'],
+    surfaces: ['browser'],
+    cost: 'heavy',
+    derivedFrom: ['dom'],
+    what: "Chromium's full accessibility tree (Accessibility.getFullAXTree), fetched only when asked",
+  },
+  {
     name: 'domsnapshot',
     facts: ['structure', 'text', 'value', 'box', 'style', 'paint-order', 'listeners'],
     tier: 'out',

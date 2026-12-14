@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffOutlines } from './diff.ts';
+import { applyOutline, diffOutlines } from './diff.ts';
 
 const before = ['# Orders', 'n12 button "Save"', 'n14 textbox "Email" ="ava@x.test"', 'n20 link "Next"'].join(
   '\n',
@@ -63,4 +63,12 @@ test('max caps the lines and counts the rest', () => {
   const d = diffOutlines(from, to, 2);
   assert.equal(d.lines.length, 2);
   assert.equal(d.truncated, 2);
+});
+
+test('applying an uncapped diff rebuilds the later outline', () => {
+  const from = ['n1 button "Save"', 'n2 textbox "Name"', 'n3 link "Home"'].join('\n');
+  const to = ['n1 button "Saved"', 'n4 link "Home"', 'n5 button "Cancel"'].join('\n');
+  const diff = diffOutlines(from, to, -1);
+  const back = applyOutline(from, diff).split('\n').sort();
+  assert.deepEqual(back, to.split('\n').sort());
 });

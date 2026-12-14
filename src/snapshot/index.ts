@@ -73,7 +73,14 @@ export {
   type Surface,
 } from './sources.ts';
 export { agentFacts, type OutlineOptions, outline, revealText, windowLine } from './outline.ts';
-export { diffOutlines, type OutlineChange, type OutlineDiff, parseOutlineLine } from './diff.ts';
+export { fpValue, nodeFp, structureOf, testIdOf } from './fp.ts';
+export {
+  applyOutline,
+  diffOutlines,
+  type OutlineChange,
+  type OutlineDiff,
+  parseOutlineLine,
+} from './diff.ts';
 export {
   type Match,
   matchDescription,

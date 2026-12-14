@@ -42,10 +42,10 @@ test('agent facts name a parked window and count the controls that can be acted 
   );
   assert.equal(agentFacts(parked).window, 'minimized');
   assert.equal(agentFacts(parked).targets, 0);
-  assert.match(windowLine(parked) ?? '', /^n\d+ window "PlayBlocks Test App" \[minimized\]$/);
+  assert.match(windowLine(parked) ?? '', /^n\d+ window "PlayBlocks Test App" \[minimized\] fp:[0-9a-f]{12}$/);
   const wide = desk('<pb-window aria-label="Chat" data-maximized data-pb-box="0,0,800,600"></pb-window>');
   assert.equal(agentFacts(wide).window, 'maximized');
-  assert.match(windowLine(wide) ?? '', /\[maximized\]$/);
+  assert.match(windowLine(wide) ?? '', /\[maximized\] fp:[0-9a-f]{12}$/);
   const page = new Snapshot({
     v: 1,
     kind: 'browser',
