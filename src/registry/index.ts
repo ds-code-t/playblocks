@@ -34,5 +34,6 @@ export {
   type View,
 } from './registry.ts';
 export { lazyModule } from './lazy.ts';
+export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, type ParamType, validate } from './schema.ts';
 export { activeTrial, noteTrialCall, type TrialCall } from './trial.ts';
