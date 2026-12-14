@@ -3,7 +3,7 @@
 Windows UI Automation driver behind the shared driver interface. `new WindowsDriver(backend, { app } | { window } | { pid })`.
 
 - The UI Automation tree is converted into canonical markup (`uiaToMarkup`): control types become tags/roles, AutomationId becomes `automationid`, states become attributes, rectangles become `data-pb-box` relative to the window, scroll patterns become scroll data, and each node carries its native path in `data-pb-path`. Children of collapsed items are hidden behind an `aria-expanded="false"` controller, so reveal expands them.
-- Backends: `PowerShellUiaBackend` (Windows) and `RecordedUiaBackend` (fixtures, any OS). Set `PLAYBLOCKS_UIA_FIXTURE=<file>` to use a recording. `PowerShellUiaBackend` takes an injectable `spawn`, so its lifecycle is tested on any OS with a fake helper.
+- Backends: `PowerShellUiaBackend` (Windows) and `RecordedUiaBackend` (fixtures, any OS). Set `PLAYBLOCKS_UIA_FIXTURE=<file>` to use a recording. `PowerShellUiaBackend` takes an injectable `spawn`, so its lifecycle is tested on any OS with a fake helper. `ocrFile` reads words and boxes from a PNG with the Windows OCR engine (the same engine as a screen rectangle). `shots.text` is that read. `end()` stops a helper that was started for the file and never attached to a window. A machine that is not Windows gets `E_UNSUPPORTED`.
 - Verified on a real Windows 11 PC (docs/regression/hcr.md, section 3b, rounds 1 to 5). Attended checks still open: listed in hcr.md.
 
 ## Input (human tier)

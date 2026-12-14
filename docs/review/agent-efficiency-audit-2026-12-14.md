@@ -300,3 +300,30 @@ The before column for `ops` is the Phase 66 DevTools measurement (621 ms, 2154 b
 | Bytes of a view's snap | 230 | 187 | yes, 43 bytes (about 11 tokens) on this two-button page. Not enough to make a view the default. A view stays opt-in |
 | Isolate a seeded failure | 3 calls, 436 bytes | 1 call (`runs.window`), 236 bytes | yes, 2 fewer calls and about 200 bytes on this fixture, in a process that was already loaded. The same comparison as three fresh CLI processes: not shown |
 | Attention on ordinary replies | no flags | a few pointers when something happened | a token saving is not shown. The reply is larger by those pointers when a rule matches |
+
+## Agent control build, phase 68
+
+Measured on this machine on 2026-12-14, the same way. The before column is the Phase 67 after column. A new process for `ops` and for Node's own start; reply bytes are the printed JSON. The live page was two buttons (Go and Stop) on a local page in Chrome. `snap` and the picture calls ran in the process that had already started the session, so those milliseconds are the operation (`ms` on the envelope), not a fresh CLI start. Nothing below is a full regression.
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 34, 32, 33 | | | median 33. Before: 37, 31, 35, median 35 |
+| `ops` (fresh process) | 708 | 2155 | 539 | before: 630 ms, 2154 bytes. 16 groups, 628 operations. The devtools group is 16 operations |
+| `snap` | 195 | 241 | 60 | two buttons, the whole outline, each line ending in `fp:` |
+| `snap --view mine` | 18 | 203 | 51 | the Go button only. The 18 ms is a second snap, so the time is not claimed |
+| `screenshot` | 24 | 80 | 20 | the reply names the file. The PNG itself is 7252 bytes |
+| `screenshot.diff` | 96 | 80 | 20 | `changed 0, kind same` against that PNG. No picture |
+| `shots.text` | 1248 | 95 | 24 | words `Go` and `stop` with boxes. The 1248 ms is the OCR |
+| `net.get 1` | 0 | 385 | 96 | headers, timing, `bytes: 187`, pointer `body:<hash>`. The HTML is not in the reply |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2154 bytes, 630 ms | 2155 bytes, 708 ms | no saving. One extra byte: the devtools count gained a digit (16 operations in that group). The wall time is one run and is slower; it is not claimed as a cost of the new operations |
+| Bytes of a full snap | 230 | 241 | the fingerprint is shown: 11 more bytes on this two-button page. Not a saving. The default stays the full outline |
+| Bytes of a view's snap | 187 | 203 | the fingerprint is on that line too (16 more bytes). A view is still smaller than the full snap (241 to 203) and stays opt-in (A8) |
+| A visual question | the PNG, 7252 bytes | `screenshot.diff` 80 bytes, or `shots.text` 95 bytes | yes. The diff answers "what changed" without the picture (about 1800 tokens not sent). OCR answers "what words" in 95 bytes and costs 1248 ms on the computer |
+| A response body | the text would be in the reply | `net.get` is 385 bytes and the body is a pointer; the stored HTML is 187 bytes | a token saving is not shown on this page. The headers are larger than the body. The body text is not in the reply (A27) |

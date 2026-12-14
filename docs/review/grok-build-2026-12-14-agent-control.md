@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A26 are in the judgment file. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A29 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -179,11 +179,62 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `77ae7ce0` request timings and source-mapped frames
 - `22b5bb03` attention flags, standing views, and the storage digest
 - `b4366112` guide, module notes, changelog, audit, A25, A26 and this report
+- `b1427e5c` records that documentation commit in this report
+
+## Phase 68: pictures, identity and the live page
+
+Built. `shots.diff --box` was already committed as `9fe3f236`. The rest is in the commits named below.
+
+- `shots.diff --box` and `screenshot.diff` report a percent, a shift or a new region, and boxes. No picture is returned.
+- `search.exact --box --min` and `shots.similar --against` score a region by normalized cross-correlation and return boxes and scores.
+- `shots.text` reads words and boxes with the Windows OCR engine. Another platform gets `E_UNSUPPORTED`.
+- An outline line and the parked-window line end with `fp:<12 hex>`. `act` and `find` accept it. Two matches refuse `act`. `snap --since` stays opt-in (A8): the measurement does not show a token win for making it the default.
+- `screenshot --marks` numbers the controls and returns the list.
+- A snapshot's picture is `img:<hash>` on `log.find` and `runs.window`.
+- `net.get` returns redacted headers and `body:<hash>` (256 KB, or 4 MB after `session start --dense`). `net.search` searches the stored text. `perf.trace` / `perf.insights`, `emulate`, `styles`, `listeners` and `ax.query` read the live page. `ax.query --full` writes the tree and returns a count.
+- `ax-cdp` is derived from the DOM (A28). A theme change is one colour line on `snap.diff` (A29).
+- No new grammar template. The proof hash stays `48aca361479a`.
+- Writing the full accessibility tree into a saved failure record still waits on `src/steps/run.ts` (grokbuild-1213's claim). On-demand `ax.query` does not.
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test` on `src/snapshot/fp.test.ts`, `src/snapshot/snapshot.test.ts`, `src/snapshot/diff.test.ts`, `src/select/marks.test.ts`, `src/search-core/core.test.ts`, `src/agent/trace.test.ts`, `src/agent/devtools.test.ts`, `src/record-tools/window.test.ts`, `src/records/shots.test.ts`, `src/cli/agentguide.test.ts` | pass (50) |
+| `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/agent/phase68.e2e.ts` (Chrome, both tests in one run) | pass (7.8 s): bodies and a redacted secret, fingerprints, marks, `screenshot.diff`, OCR of "Hello"; colour line and reset, viewport 390, slow-4g, styles, listeners, a trace that names `block.js`, `ax.query` and `--full` |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept |
+| `npm run check` | not run as a whole. Biome was run on the files this phase edited, except `src/snapshot/outline.ts` (a pre-existing lint failure, not introduced here). The lint and boundary failures named under Phase 65 were not edited |
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, phase 68". Before is the Phase 67 after column.
+
+| Question | Before | After |
+| --- | --- | --- |
+| `ops` index | 2154 bytes, 630 ms | 2155 bytes, 708 ms (one extra byte; the slower wall time is one run) |
+| Full snap | 230 bytes | 241 bytes (the fingerprint; not a saving; `snap --since` stays opt-in) |
+| A visual question | a PNG of 7252 bytes | `screenshot.diff` 80 bytes, or `shots.text` 95 bytes |
+| `net.get` | the body would be in the reply | 385 bytes with a pointer; the HTML is 187 bytes, so a token saving is not shown |
+
+### Judgment calls
+
+- A27 (2026-12-14 6:06 AM MST): response bodies are stored on the computer. The reply is a pointer and a size.
+- A28 (same time): `ax-cdp` is derived from the DOM. The full tree is only `ax.query --full`.
+- A29 (same time): outline lines end with the fingerprint, and a theme change is one colour line.
+
+### Commits
+
+- `9fe3f236` a picture diff can be limited to a box and names a shift or a new region
+- `b8092190` fingerprints on outline lines, and one colour line when the background changes
+- `9d60c6a7` picture matching, OCR, and `img:` pointers on the log
+- `f18c30a1` `net.get`, `net.search`, `perf.trace`, `perf.insights`, `emulate`, `styles`, `listeners`, `ax.query`
+- documentation (guide, module notes, changelog, audit, A27 to A29 and this section) is the following commit
 
 ## Not finished
 
-Phases 68, 69 and the final step. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
+Phases 69 and the final step. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
 
-A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21), not by serving the file over loopback.
+A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21).
 
-DevTools items still ahead, in the phases the review names: Phase 68 items 3 (pointers and search: `net.get`, `net.search`), 6, 7, 9, 16; Phase 69 items 5 (trend), 15, 6 (insight trends). Phase 67 items 3 (rows and flags), 4, 8 and 10 (frames) are built. STATUS stays IN PROGRESS until the rest and the board additions are done.
+DevTools items still ahead: Phase 69 items 5 (trend), 15 (`export.har`), 6 (insight trends in the index). Phase 68 items 3, 6, 7, 9 and 16 are built. STATUS stays IN PROGRESS until the rest and the board additions are done.
