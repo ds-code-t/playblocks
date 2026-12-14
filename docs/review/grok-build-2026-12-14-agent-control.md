@@ -426,7 +426,7 @@ A36. Rows and menus use the writer's words. The phrase list stays the phrase tab
 
 ### Commits
 
-- (this commit) the writer lines on a group row, the compare adverbs, and `set … to`
+- `f3fcbc31` the writer lines on a group row, the compare adverbs, and `set … to`
 
 ## Not finished
 
