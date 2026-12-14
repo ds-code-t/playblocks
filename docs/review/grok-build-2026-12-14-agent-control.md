@@ -47,7 +47,7 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `3e83e4bc` `runs.cause`
 - `279b4ac2` `batch`
 - `2c3c0f6b` MCP encoding `lines`
-- the docs commit is the one that adds this list
+- `e5807835` guide, module notes, changelog, audit and this report
 
 ## Not finished
 
