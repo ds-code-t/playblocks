@@ -2,7 +2,7 @@
 
 Windows + Chrome only. Firefox, WebKit, Linux and macOS were not tested.
 
-Phase A targeted tests are green, except the Windows desktop tests. LockApp (process 33396, window class `Windows.UI.Core.CoreWindow`) holds the foreground, so those tests cannot run. Phase B, one full Windows + Chrome regression, has not been run yet.
+Phase A targeted tests are green, except the Windows desktop tests. LockApp (process 33396, window class `Windows.UI.Core.CoreWindow`) holds the foreground, so those tests cannot run. Phase B is in progress on Windows + Chrome.
 
 ## Open failures
 
@@ -65,6 +65,20 @@ C52 to C63 in `docs/review/grammar-core-2026-12-13.md`. C57 to C61 answer the fi
 - `node --test src/steps/core.test.ts src/steps/nameas.test.ts`. 16 passed.
 - `node --test --test-timeout=180000 --test-force-exit src/workbench/pills.e2e.ts`. 3 passed.
 - `npm run backbone` before `fccdca8e`: proved, no conflict, hash `48aca361479a` kept. Templates were not changed in `fccdca8e`.
+
+## Phase B (Windows, Chrome) — in progress
+
+2026-12-14 about 05:40Z. Commit under test: `a935d307` (desktop wait) on top of `fccdca8e` (adverb and margin).
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Typecheck | `npm run typecheck` | Passed. |
+| Grammar proof | `npm run backbone` | Passed. 136 templates, 395 words, 2260 states, no conflict. 256 examples read, 37 refused. Hash `48aca361479a` kept. |
+| Unit tests | `npm run test:unit` | Passed (exit 0), including the temp-folder check. A counted rerun (`node --test` on `src/**/*.test.ts` and `scripts/**/*.test.ts`, JUnit) was 860 tests, 0 failures, 0 skipped. The first suite run failed one test, `ondriver.test.ts` "a window still drawing", because a slow snapshot ended an 800 ms wait before 600 ms. Commit `a935d307` keeps looking until the timeout. The counted rerun passed. |
+| Browser tests | `node --test --test-concurrency=8 --test-force-exit --test-timeout=300000 --test-skip-pattern firefox "src/**/*.e2e.ts"` | Running. |
+| Consumer suite | `npx playblocks test` in `examples/consumer`, Chrome | Not started. |
+
+`npm run check` also runs lint. Lint on the whole tree still reports older errors in `scripts/` and `src/describe/states.ts`. Those were not introduced by this session, and this regression does not treat lint as a suite. Firefox tests are skipped by name. WebKit is not run.
 
 ## Not tested
 
