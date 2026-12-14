@@ -572,6 +572,13 @@ export async function runOnDriver(
     const q = desc(a);
     const said = writeAction(a);
     const n = await target(q);
+    // The session's own window (nothing above it is a window). Closing it is done when that
+    // window is gone, not when its title changes: Notepad renames itself and asks to save.
+    const seenSnap = h.last;
+    const closingTop =
+      !!seenSnap &&
+      seenSnap.byRef.get(n.ref) === n &&
+      !seenSnap.ancestors(n).some((a) => a.role === 'window');
     const opens = a.verb === 'open' || a.verb === 'expand';
     const shuts = a.verb === 'close' || a.verb === 'collapse';
     const fresh = async () => (await matchAll(await h.snap(), q, 'full'))[0];
@@ -623,19 +630,52 @@ export async function runOnDriver(
         possibleCause: `this may be because it ${a.verb}s another way (give its type a ${a.verb} verb in its definition, or click the button meant)`,
       });
     await click(btns[0]!.ref, snapNow.node(btns[0]!.ref).box);
-    await until(`${said}: it did not become ${state === 'gone' ? 'closed' : state}`, async () => {
-      const m = await fresh();
-      // A minimized window may leave the tree, or stay with its state; closed is gone or not shown.
-      if (state === 'gone') return m?.level !== 'visible';
-      if (state === 'minimized') return !m || m.states.includes('minimized');
-      return (
-        !!m?.states.includes('maximized') ||
-        (!!m &&
-          query(await h.snap(), `${q} >> the "Restore" Button`, {
-            mode: 'full',
-          }).length > 0)
-      );
-    });
+    await until(
+      `${said}: it did not become ${state === 'gone' ? 'closed' : state}`,
+      async () => {
+        if (state === 'gone') {
+          // One snapshot: the old name going away is not enough when this is the session
+          // window. A save prompt renames it and leaves it open.
+          let snap: Snapshot;
+          try {
+            snap = await h.snap();
+          } catch {
+            return true;
+          }
+          const m = (await matchAll(snap, q, 'full'))[0];
+          if (m?.level === 'visible') return false;
+          if (!closingTop) return true;
+          const windows = snap.nodes.filter((w) => w.role === 'window' && w.level === 'visible');
+          // A second window is a prompt (Notepad's save dialog). It will not close on its own.
+          if (windows.length > 1)
+            throw new PbError(
+              'E_ASSERT',
+              `${said}: it did not become closed, but the window is still open`,
+              {
+                possibleCause:
+                  'a prompt in the window may need an answer first (for example a save dialog)',
+              },
+            );
+          return windows.length === 0;
+        }
+        const m = await fresh();
+        // A minimized window may leave the tree, or stay with its state.
+        if (state === 'minimized') return !m || m.states.includes('minimized');
+        return (
+          !!m?.states.includes('maximized') ||
+          (!!m &&
+            query(await h.snap(), `${q} >> the "Restore" Button`, {
+              mode: 'full',
+            }).length > 0)
+        );
+      },
+      () =>
+        state === 'gone' &&
+        closingTop &&
+        h.last?.nodes.some((w) => w.role === 'window' && w.level === 'visible')
+          ? 'the window is still open'
+          : undefined,
+    );
     recordEvent({
       type: 'log',
       level: 'info',
@@ -777,6 +817,9 @@ export async function runOnDriver(
               context: [],
               text: T(a.value),
               category: 'Window',
+              // "close the 1st \"Calculator\" Window" parses the ordinal as index.
+              // Dropping it matches every window of that name (C67).
+              ...(a.index !== undefined ? { ordinal: a.index } : {}),
             } as Description,
           });
           break;

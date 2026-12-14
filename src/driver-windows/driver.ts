@@ -388,8 +388,18 @@ export class WindowsDriver implements Driver {
   async #point(ref: string): Promise<[number, number]> {
     const usable = (r?: [number, number, number, number]) =>
       !!r && r.every(Number.isFinite) && r[2] > 0 && r[3] > 0 && r[0] > -10_000 && r[1] > -10_000;
+    // A minimized window is parked off screen, but UI Automation can still report the button
+    // where it was before that (an on-screen box). Clicking that box lands in the window after
+    // it is restored, and misses the button (Notepad's Close after Minimize).
+    const parked = () => {
+      const w = this.#tree;
+      if (!w) return false;
+      if (w.winState === 'Minimized') return true;
+      const wr = w.rect;
+      return !!wr && (wr[0] < -10_000 || wr[1] < -10_000);
+    };
     const r = this.#last?.rects.get(ref);
-    if (usable(r)) return [Math.round(r![0] + r![2] / 2), Math.round(r![1] + r![3] / 2)];
+    if (!parked() && usable(r)) return [Math.round(r![0] + r![2] / 2), Math.round(r![1] + r![3] / 2)];
     const rid = this.#rid(ref);
     await this.backend.front?.();
     const walk = (n: UiaNode): UiaNode | undefined =>

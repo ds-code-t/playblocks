@@ -115,6 +115,50 @@ test("the window's own picture is used, and the screen copy when it cannot draw 
   assert.equal(fallback.subarray(1, 4).toString(), 'PNG');
 });
 
+test('a minimized window is clicked where the control is after it is restored, not where it was parked', async () => {
+  const close = (rect: [number, number, number, number]): UiaNode =>
+    ({ type: 'Button', name: 'Close', runtimeId: '5', rect }) as UiaNode;
+  const parked: UiaNode = {
+    type: 'Window',
+    name: 'Untitled - Notepad',
+    runtimeId: '1',
+    winState: 'Minimized',
+    rect: [-32000, -32000, 160, 28],
+    // The button still reports the on-screen box from before Minimize.
+    children: [close([1760, 8, 46, 30])],
+  };
+  const restored: UiaNode = {
+    type: 'Window',
+    name: 'Untitled - Notepad',
+    runtimeId: '1',
+    winState: 'Normal',
+    rect: [100, 80, 800, 600],
+    children: [close([850, 100, 46, 30])],
+  };
+  let shown = false;
+  class Parked extends RecordedUiaBackend {
+    override async tree(): Promise<UiaNode> {
+      return structuredClone(shown ? restored : parked);
+    }
+    async front(): Promise<void> {
+      shown = true;
+    }
+    override async click(x: number, y: number): Promise<void> {
+      this.calls.push({ fn: 'click', args: [x, y] });
+    }
+  }
+  const b = new Parked([parked]);
+  const d = new WindowsDriver(b, { window: 'Untitled - Notepad' });
+  d.root = '1';
+  const file = await d.snapshot();
+  const ref = /<button\b[^>]*data-pb-id="(n\d+)"[^>]*aria-label="Close"/.exec(file.html)?.[1];
+  assert.ok(ref, file.html.slice(0, 500));
+  await d.act(ref, { name: 'click' });
+  const click = b.calls.find((c) => c.fn === 'click');
+  // Restored Close is at 850,100 size 46x30. The parked box would have been 1783,23.
+  assert.deepEqual(click?.args.slice(0, 2), [873, 115]);
+});
+
 test('boxes past the screen edge are marked off screen in the viewer', async () => {
   const b = new Replacing([notepad]);
   // The window sits at 100,50 (800 x 600); the screen ends at y 500, so its lower part is off screen.

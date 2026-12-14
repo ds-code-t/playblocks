@@ -333,3 +333,90 @@ test('outcome verbs in an app: expand and collapse a tree item, minimize, maximi
   app.open = true;
   await assert.rejects(run('expand the "Close" Button'), /neither expanded nor collapsed/);
 });
+
+test('close the 1st window of a name clicks that window, not every window of the name', async () => {
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  const gone = new Set<string>();
+  const win = (name: string, id: string, closeId: string) => ({
+    type: 'Window',
+    name,
+    runtimeId: id,
+    rect: [0, 0, 400, 300],
+    children: [
+      {
+        type: 'Button',
+        name: 'Close',
+        runtimeId: closeId,
+        rect: [360, 0, 40, 30],
+      },
+    ],
+  });
+  const tree = () => ({
+    type: 'Window',
+    name: 'Desktop session',
+    runtimeId: '1',
+    rect: [0, 0, 800, 600],
+    children: [win('Calculator', '2', '3'), win('Calculator', '4', '5')].filter(
+      (w) => !gone.has(w.runtimeId),
+    ),
+  });
+  const clicks: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => {
+      const c = uiaToMarkup(tree() as never);
+      return { v: 1, kind: 'desktop', viewport: c.viewport, html: c.html };
+    },
+    reveal: async () => {},
+    act: async (ref: string) => {
+      clicks.push(ref);
+      // Drop both so the name is gone and the step can finish. The assertion is which button was clicked.
+      gone.add('2');
+      gone.add('4');
+    },
+  } as unknown as Driver;
+  await runOnDriver(driverHost(driver, process.cwd()), 'close the 1st "Calculator" Window', {
+    mode: 'full',
+    timeout: 1500,
+  });
+  assert.deepEqual(clicks, ['n2']);
+});
+
+test('closing the session window is not done when it only renames', async () => {
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  const app = { name: 'Untitled - Notepad' };
+  const tree = () => ({
+    type: 'Window',
+    name: app.name,
+    runtimeId: '1',
+    rect: [0, 0, 800, 600],
+    children: [
+      {
+        type: 'TitleBar',
+        runtimeId: '2',
+        rect: [0, 0, 800, 30],
+        children: [
+          { type: 'Button', name: 'Close', runtimeId: '5', rect: [750, 0, 40, 30] },
+        ],
+      },
+    ],
+  });
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => {
+      const c = uiaToMarkup(tree() as never);
+      return { v: 1, kind: 'desktop', viewport: c.viewport, html: c.html };
+    },
+    reveal: async () => {},
+    act: async () => {
+      app.name = '*notes - Notepad';
+    },
+  } as unknown as Driver;
+  await assert.rejects(
+    runOnDriver(driverHost(driver, process.cwd()), 'close the "Untitled - Notepad" Window', {
+      mode: 'full',
+      timeout: 600,
+    }),
+    /did not become closed/,
+  );
+});

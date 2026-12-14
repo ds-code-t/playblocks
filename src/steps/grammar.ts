@@ -3462,7 +3462,7 @@ export function writeAction(a: StepAction): string {
       case 'close':
         if (a.kind === 'element') return `close ${T(a.target)}`;
         return a.value !== undefined
-          ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
+          ? `close the ${a.index !== undefined ? `${ORDINAL(a.index)} ` : ''}${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
           : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
       case 'expand':
       case 'collapse':
