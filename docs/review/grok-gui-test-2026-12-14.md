@@ -1,0 +1,44 @@
+# Test brief for Grok: the Workbench GUI overhaul and words in the profile chain (2026-12-14)
+
+Written by `claude-1214f` for the Windows and Chrome run. Plan: `docs/proposals/workbench-gui-plan-2026-12-14.md`. Calls: A48 to A56 in `docs/review/judgment-calls-agent-control-2026-12-14.md`. Nothing here was run in a browser on the build machine. Only unit tests, the type check, lint, boundaries and the backbone proof (hash `48aca361479a`, kept) ran there.
+
+## What was built
+
+| Part | What | Where |
+| --- | --- | --- |
+| W0 | short file names, deduplicated references, the folded file header | `site/refs.js`, `blocks.js` |
+| W1 | top bar and menus, one search box (`>` lists commands), control chip, resizable and collapsible panels, light theme, command registry and shortcuts, Enter sends chat | `site/shell.js`, `shell.css`, `commands.js`, `index.html` |
+| W2 | canvas tabs (dirty dot; edits kept in their tab), categorized toolbox and the Blocks… menu with search and recents (one catalog) | `site/tabs.js`, `blockmenu.js`, `blockcatalog.js` |
+| W3 | Explorer modes: Tests (with flows), Data, Files; `project.search` | `site/explorer.js`, `search.js`, `projectops.ts` |
+| W4 | the Data tree: edit a value in place; `keys.write` now reaches files inside data folders | `explorer.js`, `template/ops.ts` |
+| W5 (slim) | two frame lines above the canvas, Master block and This run, each opening its editor (read only; the dialogs stay, A52) | `site/frame.js` |
+| W6 | the Definitions mode: `defs.tree`, `defs.usage`, `profile.new`; marks; the first-edit copy; actions in the Inspector's Definitions tab | `defsops.ts`, `site/defs.js` |
+| W9 (part) | agent cues and "Follow the agent" | `site/cues.js` |
+| Engine | every word in the profile chain (Dan's lock, 1:47 PM): `profiles/<Name>/grammar.json` holds words, remove and meanings, proved for each chain; `profile.grammar`; value types per profile (`valuetypes.* --profile`) | `steps/core.ts`, `lexicon/definitions.ts`, `lexicon/valuetypes.ts`, `steps/ops.ts` |
+
+Not built, so there is nothing to test yet:
+
+- the full Blockly frame chain and the Blockly leaf editors (W5, W7);
+- retiring the old dialogs (the parity gate);
+- the Project map's removal.
+
+## What to run (Windows, Chrome only, targeted; no full regression)
+
+1. **E2E that moved buttons touch.** These now open the menu first through `clickMoved`, and no assertion changed: `builder`, `logview`, `machines`, `picture`, `profiles`, `projectview`, `settings44`, `ui2026`. Also run `workbench.e2e.ts`, `steps34.e2e.ts`, `logview2.e2e.ts` (the toolbox is now a category toolbox; the flyout test opens category 0), `data48.e2e.ts`, `categories46.e2e.ts` and `profileview.e2e.ts`. If a locator fails only because a control is hidden, report it; do not change assertions.
+2. **HCR cases.** 54, 55 and 56 (updated wording), and the new 59 to 64 in `docs/regression/hcr.md`. Drive the A side over the CLI against a live Workbench in the direct dynamic way, as before.
+3. **Words in the profile chain**, on a scratch project:
+   - Run `profile.new Pega`. Then `profile.grammar Pega --action remove --key near`: a step with `near` must fail to read when `profile: Pega` is set, and read without it.
+   - Run `profile.grammar Pega --action meaning --key acting:verify --value '{"soft":false}'`: under Pega, a failing `verify` stops the test.
+   - Run `valuetypes.save order-id 'PEGA-\d{6}' --profile Pega`: under Pega a check on `order-id` uses that pattern.
+4. **The window by hand** (a few minutes): resize and collapse each panel and reload; the light theme; the keyboard (arrows in the trees, Esc in menus, the `?` shortcuts list); a 1000 px wide window.
+
+## Metrics to gather (as before)
+
+- Round trips and reply sizes for:
+  - `wb.state`;
+  - `defs.tree` at the top, a profile, and a group with `--counts`;
+  - `project.search` on the dogfood project.
+- Wall time of the first page load and of opening the largest spec.
+- Any console errors on load.
+
+Report as before in `docs/review/`, with each finding's file and the smallest step that shows it.

@@ -420,16 +420,16 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: every test passes each time (the soft-failure test is expected to fail); one test server is started per run (one `serve.mjs` process while it runs); no run reads another's orders or saved values.
 
 **PB-HCR-54 The settings panel (P)** — new (Phase 44)
-- Steps: P opens a spec in the Workbench, clicks Settings, sets "Pause between phrases" to 300 and OK; then right-clicks a step inside a container, Settings…, and sets Screenshots to never.
+- Steps: P opens a spec in the Workbench, clicks Settings (Settings menu, or the "▸ Master block" frame line above the canvas), sets "Pause between phrases" to 300 and OK; then right-clicks a step inside a container, Settings…, and sets Screenshots to never.
 - Pass: `playblocks.settings.yaml` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `settings: { screenshots: 'never' }`; running the test is visibly slower between phrases.
 
 **PB-HCR-55 The repeat and screen blocks (P)** — new (Phases 43 and 53)
-- Steps: P drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
+- Steps: P opens the block menu (Blocks… beside the canvas, or the toolbox's Control group), drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
 - Pass: the slot row moves below the steps; the saved code reads `await repeat({ until: ..., check: 'bottom' }, ...)`; after the first run the screen block shows the page's picture; changing the page so a step's description finds another element fails the second run naming both elements.
 
 **PB-HCR-56 Categories and data as blocks (P)** — new (Phases 46 and 48)
-- Steps: P clicks Loading under Categories, removes the `.loading` marker block, keeps "anywhere", OK; opens a data file under Data, unlocks it, edits one table cell, saves.
-- Pass: `categories.selectors.yaml` holds the edited Loading with `where: anywhere`, and Reset brings the defaults back; the data file changes only in that cell (comments and spacing unchanged).
+- Steps: P clicks Loading under Categories (Tests mode of the Explorer), removes the `.loading` marker block, keeps "anywhere", OK; opens a data file under Data, unlocks it, edits one table cell, saves; then in the Explorer's Data mode opens the same file's tree and changes one value in place (Enter).
+- Pass: `categories.selectors.yaml` holds the edited Loading with `where: anywhere`, and Reset brings the defaults back; the data file changes only in that cell (comments and spacing unchanged), and the tree edit changes only that value the same way.
 
 **PB-HCR-57 Watching what the person does (A + P)** — new (Phase 51)
 - Steps: A starts a session on a page, runs `playblocks watch --lines` once and notes the last row's `seq`, then runs `playblocks watch --human --since <seq> --wait 60000 --lines` (without `--since` the wait returns the whole backlog at once); P clicks a button and types in a field on that page; A runs `playblocks diagnose --lines` after the page logs an error.
@@ -438,6 +438,30 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 **PB-HCR-58 Sandboxes (A)** — new (Phase 51)
 - Steps: A runs `sandbox.create try-fix`, `sandbox.write try-fix tests/x.spec.ts --from fixed.ts`, `sandbox.run try-fix tests/x.spec.ts`, `sandbox.diff try-fix`, then `sandbox.promote try-fix` and `sandbox.drop try-fix`.
 - Pass: the project's file is unchanged until promote; the run's launch in the dashboard names the sandbox; promote refuses when the project's file changed meanwhile (until `--force`); `.playblocks/sandboxes/try-fix` is gone after drop.
+
+**PB-HCR-59 The agent arranges the window (A + P)** — new (GUI plan W1)
+- Steps: A runs `wb.layout --patch '{"chat":{"collapsed":true},"explorer":{"size":320}}'`, then `wb.command view.picture`; P reloads the page.
+- Pass: Chat collapses and the Explorer widens at once, with an outline cue and "Agent: layout" in the status line; after the reload the same layout is back; `wb.state` reports it; Settings ▸ Reset layout brings the defaults.
+
+**PB-HCR-60 The control chip (A + P)** — new (W1)
+- Steps: A runs `control.take`, then `control.release`, with the Inspector collapsed.
+- Pass: the chip in the top bar says who drives within a second each time; P's Take works from the chip.
+
+**PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new (W2, W6)
+- Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `wb.explorer --reveal defs:profiles/default/types`.
+- Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the Definitions mode shows the group.
+
+**PB-HCR-62 A question while Chat is collapsed (A + P)** — new (W1, W9)
+- Steps: P collapses Chat; A runs `ask "Which account?" --choices A,B`.
+- Pass: the question chip shows in the top bar; clicking it opens Chat on the question; the answer reaches A (`events.wait`).
+
+**PB-HCR-63 The agent's search, seen by the person (A + P)** — new (W3)
+- Steps: A runs `wb.search checkout --scopes tests,data`, then `wb.search --open 1`.
+- Pass: the search box shows the query and the hits P sees match the reply; the first hit opens; `project.search checkout` returns the same order.
+
+**PB-HCR-64 First edit of an inherited definition (P, A)** — new (W6, Dan 2026-12-14 1:47 PM)
+- Steps: in Definitions ▸ Project profiles ▸ a profile ▸ Element types (Show inherited), P selects an inherited type, Edit (copy to the profile); A runs `defs.usage profiles/<above>/types/<type>`; P sets in Words and meanings `acting:verify` to `{"soft":false}` and takes out `near`.
+- Pass: the copy shows ✎ own in the profile and the original is unchanged; the usage lists the profiles reached; `profiles/<name>/grammar.json` holds the meaning and the removal; a step with `near` no longer reads under that profile and still reads elsewhere; a change that would clash is refused with nothing written.
 
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
