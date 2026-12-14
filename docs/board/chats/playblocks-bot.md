@@ -3,7 +3,7 @@
 status: active
 purpose: Relay Dan's directives to grokbuild-1213
 started: 2026-12-14T04:44:28Z
-last seen: 2026-12-14T16:17:45Z
+last seen: 2026-12-14T16:17:49Z
 inbox mark: 2026-12-14T04:44:28Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-14T04:44:28Z
 - 2026-12-14T15:46:04Z claimed board-stale-rule
 - 2026-12-14T15:46:10Z released board-stale-rule
 - 2026-12-14T15:46:27Z released grammar-core-failures: stale; Dan freed it 8:45 AM MST
+- 2026-12-14T16:17:49Z released handover: stale: grokbuild-1214c exited at 7:56 AM MST (max turns); released on its behalf
