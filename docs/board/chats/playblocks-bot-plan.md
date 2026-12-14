@@ -1,10 +1,10 @@
 # Chat "playblocks-bot-plan"
 
-status: ended
-purpose: Updating the Workbench GUI plan with Dan's Q25 answer and cleanup direction (t224u); documents only
-started: 2026-12-14T22:07:43Z
-last seen: 2026-12-14T22:08:28Z
-inbox mark: 2026-12-14T22:07:43Z
+status: active
+purpose: Updating the Workbench GUI plan with Dan's tour direction (m30, m35) and agent-control gaps; documents only
+started: 2026-12-14T22:22:24Z
+last seen: 2026-12-14T22:22:24Z
+inbox mark: 2026-12-14T22:22:24Z
 
 ## Log
 - 2026-12-14T21:54:41Z started: Updating the Workbench GUI plan (docs/proposals/workbench-gui-plan-2026-12-14.md) with Dan's t219u direction; documents only
@@ -19,3 +19,4 @@ inbox mark: 2026-12-14T22:07:43Z
 - 2026-12-14T22:07:46Z claimed workbench-gui-plan
 - 2026-12-14T22:08:25Z released workbench-gui-plan: Plan updated with t224u
 - 2026-12-14T22:08:28Z ended: GUI plan updated with t224u
+- 2026-12-14T22:22:24Z started: Updating the Workbench GUI plan with Dan's tour direction (m30, m35) and agent-control gaps; documents only
