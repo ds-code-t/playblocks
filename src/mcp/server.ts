@@ -3,6 +3,7 @@
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import {
+  asLines,
   type Envelope,
   invoke,
   noteTrialCall,
@@ -52,6 +53,7 @@ export const CORE_TOOLS = new Set([
   'session.stop',
   'open',
   'snap',
+  'snap.diff',
   'find',
   'act',
   'reveal',
@@ -72,6 +74,7 @@ export const CORE_TOOLS = new Set([
   'search.narrow',
   'search.exact',
   'runs.summary',
+  'runs.cause',
   'log.find',
   'log.get',
   'log.patterns',
@@ -109,6 +112,7 @@ export const CORE_TOOLS = new Set([
   'wb.state',
   // the catalog
   'ops',
+  'batch',
 ]);
 
 /** The generic tool: run any operation by name. */
@@ -170,6 +174,7 @@ export const MCP_INSTRUCTIONS = [
   'The person: chat_send/chat_wait/chat_read talk in the Workbench chat; ask asks a question with choices; point and guide_walkthrough show them where on the page; wb_open and wb_state open and read the Workbench.',
   'New here? agents_guide gives the first page (what PlayBlocks is, the Workbench boundary, the first tool for each task); agents_guide <chapter> gives a chapter.',
   'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first.',
+  'Compact replies: tools/call may pass encoding "lines" (the same key=value form as the CLI --lines). JSON is the default. tools/list documents that argument once.',
 ].join('\n');
 
 /** Serve MCP on stdin/stdout until stdin closes. */
@@ -211,11 +216,22 @@ export async function serveMcp(o: McpOptions): Promise<void> {
         reply({});
         break;
       case 'tools/list':
-        reply({ tools: toolList(o.registry, surface, mode) });
+        reply({
+          tools: toolList(o.registry, surface, mode),
+          // Once, not on each tool (A7): encoding "lines" on tools/call returns key=value lines.
+          encoding:
+            'Optional on tools/call: encoding "lines" returns the envelope as key=value lines (the CLI --lines form). JSON is the default.',
+        });
         break;
       case 'tools/call': {
         let name = String(msg.params?.name ?? '');
         let args = { ...(msg.params?.arguments ?? {}) } as Record<string, unknown>;
+        const encoding = msg.params?.encoding ?? args.encoding;
+        if (encoding !== undefined && encoding !== 'json' && encoding !== 'lines') {
+          fail(-32602, 'encoding must be "json" or "lines"');
+          break;
+        }
+        delete args.encoding;
         // The generic tool runs an operation by its name (dots or underscores).
         if (name === 'op') {
           const n = String(args.name ?? '');
@@ -264,7 +280,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
                   ms: 0,
                   err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
                 };
-          const text = JSON.stringify(env);
+          const text = encoding === 'lines' ? asLines(env as Envelope) : JSON.stringify(env);
           reply({ content: [{ type: 'text', text }], isError: !env.ok });
           // An agent field trial in this project logs every call (Phase 63).
           noteTrialCall(o.cwd ?? process.cwd(), {
