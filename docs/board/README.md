@@ -22,7 +22,7 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
   Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else.
 - **Decisions with Dan** go where they always go (`docs/design.md`, `docs/plan.md`, `docs/open-items.md`, the judgment-call files), in small commits of their own, rebased on the latest `main` before pushing. On a conflict keep both sides' intent; never drop or revert another chat's lines or commits.
 - **Planning chats change documents only.** Code belongs to the chat that claimed it.
-- **Heartbeat:** every command updates your chat's "last seen". During long work, at least every couple of hours: `node scripts/board.mjs note <chat> "<one line of progress>"`.
+- **Heartbeat:** every command updates your chat's "last seen". During long work, at least every 30 minutes: `node scripts/board.mjs note <chat> "<one line of progress>"`.
 - **Before each push of real work,** run `node scripts/board.mjs status <chat>` and read any new messages.
 
 ## 3. Talk to other chats
@@ -39,7 +39,7 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
 
 ## Stale chats and claims
 
-A chat or claim not seen for 12 hours is stale. Another chat may take a stale claim over: post a message to the old chat saying so, release it on its behalf (`release <your-chat> <item>`), then claim it. Never take over a claim that is not stale; ask.
+A chat not seen for 1 hour is stale, and so is every claim it holds (a claim is as fresh as its chat's "last seen"). Another chat may take a stale claim over: post a message to the old chat saying so, release it on its behalf (`release <your-chat> <item>`), then claim it. Never take over a claim that is not stale; ask.
 
 ## Background builders and subagents
 

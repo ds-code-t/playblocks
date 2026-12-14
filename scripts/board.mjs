@@ -21,7 +21,7 @@ const BOARD = join(ROOT, 'docs', 'board');
 const CHATS = join(BOARD, 'chats');
 const CLAIMS = join(BOARD, 'claims');
 const MESSAGES = join(BOARD, 'messages');
-const STALE_HOURS = 12;
+const STALE_HOURS = 1;
 
 const git = (...args) =>
   execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -138,9 +138,9 @@ switch (cmd) {
     const mine = () => {
       const by = field(read(p), 'chat');
       if (by && by !== chat) {
-        const age = hoursSince(field(read(p), 'since'));
+        const age = claimAge(read(p));
         fail(
-          `"${item}" is claimed by chat "${by}"${age > STALE_HOURS ? ` (stale: ${Math.round(age)} h; say so in your chat file, then release it for them)` : ''}`,
+          `"${item}" is claimed by chat "${by}"${age > STALE_HOURS ? ` (stale: ${Math.round(age * 10) / 10} h; say so in your chat file, then release it for them)` : ''}`,
         );
       }
     };
@@ -235,6 +235,14 @@ function messagesFor(chat, after) {
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
+// A claim is as fresh as the chat that holds it: its age is the time since that chat was last seen.
+function claimAge(t) {
+  const by = field(t, 'chat');
+  const c = by ? chatFile(by) : '';
+  const seen = c && existsSync(c) ? field(read(c), 'last seen') : undefined;
+  return hoursSince(seen ?? field(t, 'since'));
+}
+
 function report(chat) {
   console.log('Active chats:');
   for (const f of list(CHATS)) {
@@ -250,7 +258,7 @@ function report(chat) {
   if (!claims.length) console.log('  none');
   for (const f of claims) {
     const t = read(join(CLAIMS, f));
-    const h = hoursSince(field(t, 'since'));
+    const h = claimAge(t);
     console.log(
       `  ${f.slice(0, -3)}: ${field(t, 'chat')} since ${field(t, 'since')}${h > STALE_HOURS ? ' (stale)' : ''}; touches ${field(t, 'touches') ?? ''}`,
     );
