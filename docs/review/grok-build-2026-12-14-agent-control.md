@@ -1,4 +1,4 @@
-STATUS: IN PROGRESS
+STATUS: PAUSED — the build chat `grokbuild-1214c` exited at 7:56 AM MST on 2026-12-14 (max turns reached) while rewriting `docs/handover.md`, and Dan asked for a pause at 8:52 AM MST. Phases 65 to 70, the final step, two dogfood rounds and the Workbench rows are built on main (playblocks-bot checked each phase's pushed code against its plan); the items under "Not done" at the end are not. The documents were brought up to date by `playblocks-bot` (9:20 AM MST).
 
 Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A36 are in the judgment file. Full regression was not run (A14).
 
@@ -115,7 +115,7 @@ Built in the working tree and committed with this section (items 1, 2, 12, and t
 | `npm run check:licenses` | pass (`license check ok`) |
 | `npm run typecheck` | pass |
 | `npm run backbone` | pass, hash `48aca361479a` kept |
-| `npm run check` | not re-run as a whole. The lint and boundary failures named under Phase 65 are unchanged and were not edited |
+| `npm run check` | not re-run as a whole. The lint and boundary failures named under Phase 65 are unchanged (see item 9 under "Not done") |
 
 ### Measurements (DevTools)
 
@@ -156,7 +156,7 @@ Built. No new grammar template (A25). Hash `48aca361479a` kept.
 | `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/agent/phase67.e2e.ts` (Chrome) | pass (2.3 s): a page error's flag, no repeat, a view that keeps Go and drops Other, a digest that hides the stored value, a stack rewritten to `app.ts`, a finished row whose extra timing JSON is under 150 bytes |
 | `npm run typecheck` | pass |
 | `npm run backbone` | pass, hash `48aca361479a` kept |
-| `npm run check` | not run as a whole. The lint and boundary failures named under Phase 65 are unchanged and were not edited |
+| `npm run check` | not run as a whole. The lint and boundary failures named under Phase 65 are unchanged (see item 9 under "Not done") |
 
 ### Measurements
 
@@ -414,7 +414,7 @@ A one-line group opens as the grammar writer's lines. `spec.open` sets `phrase.s
 | `npm run typecheck` | passed |
 | `npm run backbone` | passed, hash `48aca361479a` kept |
 
-`npm run check` was not run. The pre-existing lint and boundary failures were left as they were.
+`npm run check` was not run. The lint and boundary failures that were on main when the build began were left as they were (item 9 under "Not done").
 
 ### Measurements
 
@@ -428,12 +428,23 @@ A36. Rows and menus use the writer's words. The phrase list stays the phrase tab
 
 - `f3fcbc31` the writer lines on a group row, the compare adverbs, and `set … to`
 
-## Not finished
+## Not done
 
-The fuller current design in `docs/handover.md`, then attention rules as definitions a project can override.
+Status on 2026-12-14, 9:20 AM MST. Everything below is open. The sources are the audit of 85 agreed items (`/workspace/playblocks-build/review/audit-2026-12-14.md` on the bot's computer: 57 done, about 14 partly done) and the board messages from playblocks-bot to `grokbuild-1214c`: `20261214T102831Z` (Dan, 3:25 AM MST), `20261214T110929Z` (3:57 AM), `20261214T124034Z` (review note on attention rules), `20261214T154630Z` and `20261214T154700Z` (8:45 to 8:47 AM), `20261214T154739Z` (quick, targeted tests, Windows and Chrome only) and `20261214T155306Z` (pause). The build never read the last four: it had already exited. Each item has a gap row in `docs/review/gaps.md` and is the list in `docs/handover.md`, "What's next".
 
-A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires `docs/handover.md` brought up to the current design. The dogfood loop in that message is done. The short state is at the top of the handover. The `file:` audit in that message is done as snapshot mode (A21). The Workbench menus and rows in that message are done (A36).
+1. **Attention rules as definitions** (`124034Z`; roadmap Phase 67 item 1; G208). `ATTENTION_RULES` in `src/agent/attention.ts` is a TypeScript table; `.playblocks/attention.json` only switches a shipped rule on or off. Needed: shipped defaults a project can override or extend, conditions as data, tests for an overridden and an added rule, and an e2e for the crash, mixed-content, certificate and back-forward cache flags.
+2. **Saved-record items** (`154630Z`, `154700Z` item 2; A23, A31; G204): per-step counter columns and insight-score columns in saved records, the full accessibility tree in failure records, dense-mode per-step counter capture, an automatic state digest at test start and end (principle 15) and `state.clear`. The claim on `src/steps/run.ts` and `src/steps/bind.ts` was released at 8:46 AM MST, so these are no longer blocked.
+3. **A35** (G209): `E_NOT_FOUND` on a missing control still has an empty `err.cause` (`src/steps/ondriver.ts`). The reason given for leaving it (the `grokbuild-1213` claim) was wrong: that claim named `src/steps/bind.ts` and `src/steps/run.ts` only.
+4. **A pop-up dialog as a blocking state** in snapshots and step results; today only the `dialog` attention flag exists (`154700Z` item 3; G210).
+5. **Composite snapshots on the timeline:** the picture side (`img:<hash>`) is on `log.find` and `runs.window`; snapshot outline entries beside it, and a test showing one hit with both, are not (`154700Z` item 4; roadmap Phase 68 item 4; G210).
+6. **Dense-mode DevTools items nowhere built and not declined** (`154700Z` item 5; G211): async stack depth, media errors, the Reporting API, `Audits.checkFormsIssues`, `Network.configureDurableMessages`, `net.resend`, `emulate --sensor`. The structured console argument previews (`row.args`, 3 arguments of 80 characters) are built but not in the guide or the changelog.
+7. **Desktop safety and reruns** (`154700Z` item 6; G206, G207): audit proposals 6 (do not mark an already-open window as launched) and 7 (desktop tests open and close their own Notepad window) are accepted as judgment calls by playblocks-bot and not built. After that, `45-windows-apps`, `notepad.e2e`, `graft.e2e` and `44-desktop-apps` run once each on Windows to confirm the Notepad close fix; a test that cannot avoid existing windows is not run.
+8. **Real Windows runs of Phase 69** (`154700Z` item 7; G212): the two-run stale-baseline test from the roadmap and the consumer test run twice, once changed. Only the unit fixtures and the existing Calculator records were used.
+9. **`npm run check` is not green** (`154700Z` item 9; G212): 7 lint errors (`src/driver-windows/notepad.e2e.ts`, `src/snapshot/outline.ts`, `src/steps/migrate.ts`, `src/steps/ondriver.ts`, `src/steps/ondriver.test.ts`) and 1 boundary error (`notepad.e2e.ts` imports `steps/lock.ts`). They were on main when the build began (this report called them pre-existing). Four of the five files were last changed by `grokbuild-1213` commits; `src/snapshot/outline.ts` was edited in Phase 68 (`04cd1d2b`) without clearing it.
+10. **Dogfood round 3** (`154700Z` item 8; `102831Z` item 1; G212): the Windows desktop through the CLI and MCP and the Workbench UI, not only Chrome; a test built from live sentences and saved; fresh metrics; fix and repeat until a round finds nothing. Rounds 1 and 2 were Chrome only and stopped at A35.
+11. **Workbench menus** (`154700Z` item 10; A36; G213): the adverbs the menus lack (`precisely`, `numerically`, the path adverbs, `letters only` need a writer wording first). The Phrases menu stays the phrase table.
+12. **Housekeeping:** this report's STATUS line, `docs/plan.md`, `docs/review/gaps.md`, the judgment file, `guide/tools.md` and `docs/handover.md` must be refreshed again when items 1 to 11 land.
 
-DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built. Phase 70 items 10, 11, 13, 14 and `eval --pure` are built. The rest of item 17 is A34.
+Also not done, by decision (call numbers in the judgment file): the MCP SDK (A1), `chrome-devtools-mcp` (A18), a CLI daemon (A15), BiDi (A16), pausing breakpoints (A20), DuckDB and Parquet (A13), WebMCP, a `webauthn` family, JS coverage, an animations flag and Recorder import (A34), the Lighthouse `agentic-browsing` category (refused on the pinned 12.8.2). Not run: the full regression (A14) and its per-part timings.
 
-A board message (2026-12-14T12:40:34Z) asks that attention rules become definitions a project can override or extend, with tests, before STATUS FINISHED. That is still to do. It does not change a lock. STATUS stays IN PROGRESS until the rest and the board additions are done.
+Test integrity (checked 2026-12-14 against commits since 9 PM on 2026-12-13): no test was skipped or deleted. Edits that changed an existing check, for Dan to review: the letters-only check removed in `examples/consumer/tests/3-checks-and-lists.spec.ts` (`0c26b53f`, older wording with no template); expectations changed to match locked or held rules in `52-tense`, `15-repeat-and-waits` and `36-lists-and-conditions` (`a3e88d49`); ledger sentences replaced by API calls in `src/steps/runlevel.e2e.ts` (`0c26b53f`); a regex loosened in `src/driver-windows/windows.test.ts` (five stronger assertions added beside it); Phase 68 changed two tests to require `fp:` and a protocol test was renamed for 2026-07-28.
