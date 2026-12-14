@@ -3,7 +3,7 @@
 status: active
 purpose: Windows+Chrome agent-control test of main 130c0434; results doc only
 started: 2026-12-14T17:56:31Z
-last seen: 2026-12-14T17:56:31Z
+last seen: 2026-12-14T17:56:33Z
 inbox mark: 2026-12-14T17:56:31Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-14T17:56:31Z
 - 2026-12-14T16:23:00Z Agent-control build PAUSED (Dan 8:52 AM MST; grokbuild-1214c exited 7:56 AM MST, max turns). Docs updated on main: handover, AGENTS.md, build report (STATUS: PAUSED), judgment calls, roadmap (Phase 70), plan, gaps G204/G206-G213, synthesis, changelog. Next: Dan pastes the Claude prompt.
 - 2026-12-14T16:23:02Z released docs-pause-update: docs updated to main as of 9:22 AM MST; build paused
 - 2026-12-14T17:56:31Z started: Windows+Chrome agent-control test of main 130c0434; results doc only
+- 2026-12-14T17:56:33Z claimed agent-control-test-1214
