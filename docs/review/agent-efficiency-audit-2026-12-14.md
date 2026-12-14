@@ -258,3 +258,19 @@ A five-call slice of that list (`session list`, `snap`, `find`, `snap`, `session
 | Warm session CLI call | 652 ms | 132 ms median | yes: about 520 ms, under the 250 ms bar, so no daemon (A15) |
 | Ten live calls | 1513 ms as ten processes | 192 ms on one connection | yes: the process start is the cost the connection removes |
 | `ops` index | 2026 bytes | 2026 bytes | no saving. `ops` still loads the registry, because it is not a session operation |
+
+### DevTools items in the same phase (measured after)
+
+Same method, after audit snapshot mode, the persistent CDP session, iframe and worker rows, and per-step counters. `ops` is one CLI process through `src/cli/index.ts`. The counter times are the `ms` field on ten `step` replies (the reads, not the click).
+
+| Call | Wall ms | Bytes | Notes |
+| --- | --- | --- | --- |
+| `ops` (after) | 621 | 2154 | 16 groups. Was 755 ms and 2026 bytes before these operations |
+| ten `step` counters | min 2, median 2, max 8 | the counter object on the step reply | grew on 10 of 10. The 8 ms is the first enable |
+| `audit` of a `file:` page | 6641 for the whole test | the summary (scores, flagged nodes) | includes session start, the snapshot, a refused navigation, and a refused `agentic-browsing` category. Not a clean audit-only byte count |
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index after the new operations | 2026 bytes, 755 ms | 2154 bytes, 621 ms | no saving. The index grew by 128 bytes (the new operations and the devtools group). The faster wall time is one run, not a saving to claim |
+| Per-step counters always on | no counters | median 2 ms, max 8 ms | the steady cost is under 5 ms, so the default stays on (A23). A token saving is not shown: the reply is larger by the counter object |
+| `file:` audit | `E_INPUT` before snapshot mode | snapshot returns scores; navigation is `E_INPUT` and names snapshot mode | the page is audited. Bytes saved against serving it over loopback: not shown |

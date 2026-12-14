@@ -85,15 +85,59 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 
 ### Commits
 
-- `d9fa1d5f` progress callback and `raceSignal`
-- `92d8e23a` host progress stream, `GET /ops`, cancel settles once
-- `d00ef34b` long operations report progress and stop when cancelled
-- `b1629c4c` CLI forwards from the host schema; `--progress`
-- `355a0106` MCP concurrent calls, progress, cancel, listen
-- `0d2dbc14` guide, module notes, changelog, audit, A15 and this report
+- `ef8d806b` progress callback and `raceSignal`
+- `9e50daa9` host progress stream, `GET /ops`, cancel settles once
+- `c98a933a` long operations report progress and stop when cancelled
+- `98e686f3` CLI forwards from the host schema; `--progress`
+- `299868d7` MCP concurrent calls, progress, cancel, listen
+- `36c7c297` guide, module notes, changelog, audit, A15 and this report
+- `3d597108` records the documentation commit (the hashes above are the ones on main after the board rebase)
+
+### DevTools items in Phase 66
+
+Built in the working tree and committed with this section (items 1, 2, 12, and the capture half of 5 from `docs/research/devtools-review-2026-12-14.md`).
+
+- **Item 1.** `audit` of a `file:` or `about:blank` page uses Lighthouse snapshot mode (A21). Lighthouse is pinned at 12.8.2 (A17). `--mode navigation` on those pages is `E_INPUT` and the cause names snapshot mode. `--live` needs `session start --debug-port` (A19). `agentic-browsing` is `E_INPUT` because 12.8.2 does not ship it. Flagged nodes keep a selector, capped at 5. Cancelling leaves the session open. The CLI `--mode` flag stays human or full unless the operation declares its own `mode` (audit, device).
+- **Item 2.** `cdp` keeps one session for the page. `cdp.subscribe` writes kind `cdp` on `watch`. `cdp.describe` and `cdp.methods` read the installed protocol and return candidates for a misspelled method. `cdp.sessions` stays at 1 across two evaluates. The cursor is `watch --since` (A22). `events.wait` stays the person topic.
+- **Item 12.** A cross-site iframe cookie issue and a cross-site iframe long task are on `watch`. A worker CORS issue is on `watch`. Chrome refuses violation reports on a worker, so that case is not claimed. WebSocket and EventSource text is cut to `frameBytes` (default 200) and `bytes` is the full length.
+- **Item 5, capture.** A `step` reply includes the counter change. Ten Add clicks: min 2 ms, median 2 ms, max 8 ms, grew on all ten. The default stays on (A23). `--counters false` turns it off. Writing the same numbers into a saved-test record needs `src/steps/run.ts`, which grokbuild-1213 still claims. That write is not in this phase.
+
+### Tests (DevTools)
+
+| Test | Result |
+| --- | --- |
+| `node --test` on `src/agent/protocol.test.ts`, `src/agent/counters.test.ts`, `src/steps/audit.test.ts`, `src/agent/receipt.test.ts`, `src/cli/agentguide.test.ts`, `src/cli/cli.test.ts`, `scripts/checks.test.ts` | pass (31) |
+| `node --test src/agent/cdp.e2e.ts` (Chrome) | pass (~2.9 s) |
+| `node --test src/agent/counters.e2e.ts` (Chrome) | pass (~2.9 s); diagnostic `counter ms min=2 median=2 max=8 grew=10` |
+| `node --test src/watch/frames.e2e.ts` (Chrome) | pass (2 tests, ~1.4 s) |
+| `node --test src/watch/iframe.e2e.ts` (Chrome) | pass (3 tests, ~2.8 s) |
+| `node --test --test-name-pattern file: src/agent/audit.e2e.ts` (Chrome) | pass (6641 ms). The http categories test and the cancel test passed earlier in this phase |
+| `npm run check:licenses` | pass (`license check ok`) |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept |
+| `npm run check` | not re-run as a whole. The lint and boundary failures named under Phase 65 are unchanged and were not edited |
+
+### Measurements (DevTools)
+
+Recorded under "Agent control build, phase 66", "DevTools items in the same phase". `ops` grew from 2026 bytes to 2154 bytes (621 ms this run). No saving. Counter median 2 ms keeps the default on.
+
+### Judgment calls (DevTools)
+
+- A17 updated: `npm run check:licenses` passes on the 12.8.2 pin.
+- A22 (2026-12-14 4:55 AM MST): `watch --since` is the CDP cursor; iframe long tasks use Playwright's frame session; workers do not support violation reports.
+- A23 (same time): counters stay on. Median 2 ms, max 8 ms.
+- A24 (same time): `parse-cache-control@1.0.1` is BSD-3-Clause; `LOCKFILE_OMITS` names it because the lockfile is blank.
+
+### Commits (DevTools)
+
+- `a5f04f53` pin Lighthouse at 12.8.2 and record the omitted BSD licence
+- `cbecfda8` snapshot audits, one CDP session, frame rows, and step counters
+- the documentation commit is the one that adds this paragraph
 
 ## Not finished
 
-Phases 67, 68, 69 and the final step.
+Phases 67, 68, 69 and the final step. Then Phase 70 (devtools items 10, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
 
-After those, a board message from playblocks-bot (2026-12-14T10:28:31Z, Dan 3:25 AM MST) adds four mandatory items: a dogfood loop through CLI and MCP until a round finds nothing worth changing; `audit` on `file:` pages (serve over loopback, or a clear error, with a test); Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. STATUS stays IN PROGRESS until those are done.
+A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21), not by serving the file over loopback.
+
+DevTools items still ahead, in the phases the review names: Phase 67 items 3 (rows and flags), 4, 8, 10 (frames); Phase 68 items 3 (pointers and search), 6, 7, 9, 16; Phase 69 items 5 (trend), 15, 6 (insight trends). STATUS stays IN PROGRESS until those and the board additions are done.
