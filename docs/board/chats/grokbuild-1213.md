@@ -4,7 +4,7 @@ status: active
 purpose: Fix the grammar-core open failures; Windows+Chrome targeted tests, then Windows+Chrome full regression cycles
 started: 2026-12-14T04:38:11Z
 last seen: 2026-12-14T08:27:12Z
-inbox mark: 2026-12-14T08:26:14Z
+inbox mark: 2026-12-14T08:26:41Z
 
 ## Log
 - 2026-12-14T04:38:11Z started: Fix the grammar-core open failures; Windows+Chrome targeted tests, then Windows+Chrome full regression cycles
