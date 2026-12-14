@@ -48,6 +48,16 @@ export {
 } from './library.ts';
 export { RESULTS_DIR } from './model.ts';
 export {
+  align,
+  diverge,
+  durationApart,
+  scriptVersion,
+  stepPlace,
+  type DiffStep,
+  type Divergence,
+} from './diverge.ts';
+export { harOf, otelOf, redactHeaders, type HarRow, type OtelLog, type OtelStep } from './export.ts';
+export {
   KEEP_RUNS_DAYS,
   KEEP_RUNS_SIZE,
   type PruneOptions,
