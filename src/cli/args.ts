@@ -22,8 +22,10 @@ export const GLOBAL_FLAGS = [
   'as',
   // The envelope as key=value lines (main.ts), for every op.
   'lines',
+  // Print progress notes to stderr while a long operation runs.
+  'progress',
 ];
-const GLOBAL_BOOL = new Set(['verbose', 'pretty', 'lines']);
+const GLOBAL_BOOL = new Set(['verbose', 'pretty', 'lines', 'progress']);
 
 /** Split argv into leading words and flags. `params` tells which flags are boolean. */
 export function parseArgs(argv: string[], params: Params = {}): RawArgs {

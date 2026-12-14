@@ -44,6 +44,8 @@ function readManifest(): Map<string, ManifestOp> | null {
 
 export interface Io {
   out(line: string): void;
+  /** Progress notes (--progress). Defaults to stderr. */
+  err?(line: string): void;
   cwd: string;
   env: Record<string, string | undefined>;
 }
@@ -71,7 +73,21 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   let opName: string | undefined;
   try {
     const words = pre.words.length ? pre.words : ['ops'];
-    const man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
+    let man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
+    // From source there is no manifest file. A running host serves the same list, so the call
+    // parses and forwards without loading the operation modules (principle 23).
+    if (!man && !registry && !io.env.PLAYBLOCKS_IN_HOST) {
+      const { readHost, hostOps } = await import('../agent/client.ts');
+      const recorded = readHost(io.cwd);
+      const served = recorded ? await hostOps(recorded) : null;
+      if (served)
+        man = new Map(
+          served.map((o) => [
+            o.name,
+            { name: o.name, host: o.host, params: o.params as ManifestOp['params'] },
+          ]),
+        );
+    }
     // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
     // with an argument: field trial 2026-12-04); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
@@ -103,18 +119,31 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
       next: str('next'),
       budget: num('budget'),
     };
+    const wantProgress = flags.get('progress') === true || flags.get('progress') === 'true';
+    const onProgress = wantProgress
+      ? (p: { progress: number; total?: number; message?: string }) => {
+          const line = `progress ${p.progress}${p.total !== undefined ? `/${p.total}` : ''}${p.message ? ` ${p.message}` : ''}`;
+          if (io.err) io.err(line);
+          else process.stderr.write(`${line}\n`);
+        }
+      : undefined;
     if (op.host === 'session' && !io.env.PLAYBLOCKS_IN_HOST) {
       // Sessions live in the local session host; forward the call there.
       const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
       const { ensureHost, forward } = await import('../agent/client.ts');
       const host = await ensureHost(io.cwd, bin);
-      env = await forward(host, { op: m!.name, input, opts: { ...readOpts, surface: s.name } });
+      env = await forward(
+        host,
+        { op: m!.name, input, opts: { ...readOpts, surface: s.name } },
+        { onProgress },
+      );
     } else {
       env = await invoke(reg!, m!.name, input, {
         ...readOpts,
         surface: s,
         cwd: io.cwd,
         services: { registry: reg!, surface: s, io, loadRegistry: () => loadRegistry() },
+        progress: onProgress,
       });
     }
   } catch (e) {
