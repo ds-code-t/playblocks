@@ -363,7 +363,7 @@ None in this step. G199 to G205 record the earlier calls A1, A4, A13, A18, A31 a
 
 ### Commits
 
-Filled in after the push.
+- `14cefa58` the layered tool map, strategies, and leak tracing
 
 ## Not finished
 
