@@ -80,7 +80,7 @@
     "@paulirish/trace_engine": "^0.0.70",
     "iconv-lite": "^0.7.3",
     "jsonata": "1.8.7",
-    "lighthouse": "^13.7.0",
+    "lighthouse": "12.8.2",
     "linkedom": "^0.18.15",
     "puppeteer-core": "^26.0.0",
     "sql.js": "^1.13.0",

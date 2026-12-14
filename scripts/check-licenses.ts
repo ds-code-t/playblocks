@@ -25,6 +25,15 @@ export const EXCEPTIONS: Record<string, string> = {
   'axe-core': 'MPL-2.0',
 };
 
+/**
+ * Packages whose LICENSE file is an allowed licence, but whose package.json still uses the
+ * pre-SPDX `licenses` array, so package-lock.json records nothing. Checked against the file
+ * in node_modules (parse-cache-control is BSD-3-Clause; lighthouse 12.8.2 pulls it in).
+ */
+export const LOCKFILE_OMITS: Record<string, string> = {
+  'parse-cache-control': 'BSD-3-Clause',
+};
+
 /** True when an SPDX expression is satisfied by the allowed set. */
 export function licenseAllowed(expr: string | undefined): boolean {
   if (!expr) return false;
@@ -51,11 +60,10 @@ export function checkLicenses(root: string): string[] {
   for (const [path, entry] of Object.entries(lock.packages)) {
     if (path === '' || entry.dev || entry.devOptional) continue;
     const name = path.replace(/^.*node_modules\//, '');
-    if (EXCEPTIONS[name] && EXCEPTIONS[name] === entry.license) continue;
-    if (!licenseAllowed(entry.license)) {
-      problems.push(
-        `${path.replace(/^.*node_modules\//, '')}@${entry.version}: ${entry.license ?? 'no license'}`,
-      );
+    const license = entry.license ?? LOCKFILE_OMITS[name];
+    if (EXCEPTIONS[name] && EXCEPTIONS[name] === license) continue;
+    if (!licenseAllowed(license)) {
+      problems.push(`${name}@${entry.version}: ${license ?? 'no license'}`);
     }
   }
   return problems;
