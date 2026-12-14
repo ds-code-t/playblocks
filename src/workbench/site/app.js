@@ -174,39 +174,55 @@
     let tree = { parts: [] };
     const layersNow = () => st.layers ?? [...P.LAYERS];
     const wrap0 = () => (st.wraps ??= []).at(-1) ?? null;
+    // Overlapping refreshes: a slow lookup must not redraw over a later edit. That redraw
+    // replaced the layer checkbox while it was being clicked (pills, concurrency 8).
+    let syncGen = 0;
     const sync = async (reload) => {
+      const gen = ++syncGen;
+      const fresh = () => gen === syncGen;
       // Reaching into a named step: its fields from the schema and past runs (no AI).
       const head = st.kind === 'ref' ? /^`?([^`.[]+)`?/.exec(String(st.base ?? '').trim())?.[1]?.trim() : '';
       if (head && head !== fieldHints?.name) {
         try {
-          [fieldHints] = await call('fields.suggest', {
+          const suggested = await call('fields.suggest', {
             name: head,
             ...(state.file ? { file: state.file } : {}),
           });
+          if (!fresh()) return;
+          fieldHints = suggested[0];
         } catch {
+          if (!fresh()) return;
           fieldHints = undefined;
         }
       } else if (!head) fieldHints = undefined;
       if (st.kind === 'reserved' && !reservedList.length)
         try {
-          reservedList = await call('reserved.list');
+          const list = await call('reserved.list');
+          if (!fresh()) return;
+          reservedList = list;
         } catch {}
       const text = P.write(st);
+      if (!fresh()) return;
       if (reload === 'tree' || reload === true) {
         try {
-          [tree] =
+          const loaded =
             st.kind === 'file' && filePath
               ? await call('data.tree', { file: filePath, path: treePath.join('/') })
               : await call('data.tree', { path: treePath.join('/') });
+          if (!fresh()) return;
+          tree = loaded[0];
         } catch (e) {
+          if (!fresh()) return;
           tree = { parts: [], error: e.message };
         }
       }
       if (reload === 'files' || (reload === true && st.kind === 'file' && !filePath)) {
         try {
           const [r] = await call('data.files', { query: $('#pill-file-q').value });
+          if (!fresh()) return;
           fileHits = r.files;
         } catch {
+          if (!fresh()) return;
           fileHits = [];
         }
       }
@@ -214,9 +230,13 @@
       if (text.includes('{{')) {
         try {
           const [r] = await call('template.check', { text });
+          if (!fresh()) return;
           problem = r.problems[0] || '';
-        } catch {}
+        } catch {
+          if (!fresh()) return;
+        }
       }
+      if (!fresh()) return;
       const changes = P.changes(st);
       draw(
         html`

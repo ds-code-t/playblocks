@@ -30,6 +30,12 @@ Windows, on the tree that holds C64, C66 and C67. Wall-clock minutes are for thi
 
 Firefox, WebKit, Linux and macOS were not run.
 
+## Phase B browser, safe phase (2026-12-14)
+
+Windows, Chrome, concurrency 8. Command: every `src/**/*.e2e.ts` except `src/config/consumer.e2e.ts` and `src/driver-windows/notepad.e2e.ts`, `--test-skip-pattern firefox`. Those two files close Notepad, so they were not started.
+
+First run: 2.71 min, 204 passed, 1 failed, 4 skipped. The failure was `src/workbench/pills.e2e.ts:93`: unchecking the override layer did not change the checkbox. Alone, that file passed (3 of 3). A slow pill lookup was redrawing the dialog over the click. A refresh that a newer edit has already replaced now stops instead of drawing. The file passed again after that change (3 of 3). The safe phase is being run again on that fix.
+
 ## Open failures
 
 Targeted consumer run, Windows, Chrome (the default channel), workers 8, after commit `a3e88d49`. 57 passed. 1 failed, and it is not one of the 15: `45-windows-apps.spec.ts:40` (Notepad). The same failure happens alone with workers 1. The session is Active. The desktop tests in that file are serial, so the Red Button ordinals later in the file did not run. The same picture type in the browser (`29-more-phrases.spec.ts`) passed.
