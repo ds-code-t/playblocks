@@ -1,6 +1,8 @@
 # Agent-control roadmap (2026-12-14)
 
-Phases 65 to 69 and a final step. Written by the PlayBlocks bot on 2026-12-14 for an unattended build, from Dan's word "Make your own judgment calls and implement everything fully with no excuses" and his priority of 1:26 AM MST: direct, dynamic agent control through the Workbench, MCP and CLI is the top and only build priority.
+Phases 65 to 70 and a final step. Written by the PlayBlocks bot on 2026-12-14 for an unattended build, from Dan's word "Make your own judgment calls and implement everything fully with no excuses" and his priority of 1:26 AM MST: direct, dynamic agent control through the Workbench, MCP and CLI is the top and only build priority.
+
+**Status (2026-12-14, 9:20 AM MST): paused.** Built on main: Phases 65 to 70, the final step, two dogfood rounds and the Workbench rows (calls A1 to A36; commits and measurements in `docs/review/grok-build-2026-12-14-agent-control.md`). Not done: attention rules as overridable definitions, the saved-record counter, score and accessibility-tree items, A35, dialogs as a blocking state, snapshot entries on the timeline, the remaining dense DevTools items, the desktop safety changes and reruns, the real Windows runs of Phase 69, dogfood round 3, `npm run check` green and the missing menu adverbs. The list, with sources, is in `docs/handover.md` ("What's next") and `docs/review/gaps.md` (G204, G206 to G213).
 
 Read with:
 
@@ -112,6 +114,22 @@ Tests: unit tests for the sequence diff (insert, delete, reorder, identical, all
 
 Measure: `runs.diff` and `runs.trend` time and bytes on the consumer project's records; index rebuild time before and after the new columns.
 
+## Phase 70: DevTools routes, logpoints, memory and a pure eval
+
+Added on 2026-12-14 from Dan's 3:57 AM MST ask and `docs/research/devtools-review-2026-12-14.md` (the items marked "Phase 70" there); the build wrote it up after it was built. Calls A16 to A24 and A34 govern it. Tiers as that review says: A always-on capture only if measured cheap, B opt-in dense diagnostics (`session start --dense`), C an on-demand operation.
+
+Functionality (built):
+
+1. **Exception values (item 10).** In dense mode a page error row carries local values read at the throw, with a 300 ms cap; the page is resumed and never left paused (A20).
+2. **Routes (item 11).** `net.mock`, `net.block`, `net.throttle`, `net.rules` and `net.clear` over Playwright's route on the session page; rules live in the session host; `net.clear` leaves other routes in place; the step receipt names the active rules.
+3. **Logpoints (item 13).** `logpoint.set|list|drop`: a breakpoint whose condition logs and returns false.
+4. **Heap (item 14).** `mem.snapshot` (a summary: the eight largest classes, the detached count, the eight largest retainers; a snapshot over 48 MB is left on disk), `mem.counters`, `mem.diff`.
+5. **Pure eval (part of item 17).** `eval --pure` uses Chrome's side-effect check and refuses a write.
+
+Not built from item 17 (A34): WebMCP, a `webauthn` family, JS coverage, an animations flag, Recorder JSON import.
+
+Tests: `src/agent/phase70.test.ts` and `src/agent/phase70.e2e.ts` (Chrome). Measurements: `docs/review/agent-efficiency-audit-2026-12-14.md`, "Agent control build, phase 70".
+
 ## Final step: discovery, audit and report
 
 1. **Layered tool map.** A guide chapter (`guide/tools.md`, listed in `guide/README.md`'s chapters and in `src/cli/agentguide.ts`) that shows the tools in layers: the `ops` index, then look (search), isolate (the live session, `snap.diff`, `runs.cause`, `runs.window`), see (pictures, OCR, marks), compare (baselines and trends), and control (the stream, views, `batch`). One line per tool and the call that comes next.
@@ -119,12 +137,12 @@ Measure: `runs.diff` and `runs.trend` time and bytes on the consumer project's r
 3. **Leak-tracing protocol.** `guide/debugging.md`: a short protocol for tracing a failure to where it started, a state, a value or a screen that leaked from an earlier step or test: find the first divergence from the baseline, open its window, check what the earlier steps left behind (entities, saved values, signals), rerun the single sentence on the live session, and confirm by changing it. Each rung names the call.
 4. **Agent instructions.** `AGENTS.md`'s current-state text and `guide/README.md`'s first page describe what is built, in plain words and in place, so any agent finds the tools from the first page (the first page must stay small: record its bytes before and after).
 5. **Efficiency audit.** Refresh `docs/review/agent-efficiency-audit-2026-12-14.md` with the before and after numbers of every phase and a short summary table at the top of the new section.
-6. **Housekeeping.** `CHANGELOG.md` (one line per phase), `docs/plan.md` (mark phases 65 to 69 as built, or say what is not), `docs/review/gaps.md` for anything written down and not built (`src/cli/gaps.test.ts` requires a status on every row), `docs/handover.md` (the state in a few lines), the synthesis' status line.
+6. **Housekeeping.** `CHANGELOG.md` (one line per phase), `docs/plan.md` (mark phases 65 to 70 as built, or say what is not), `docs/review/gaps.md` for anything written down and not built (`src/cli/gaps.test.ts` requires a status on every row), `docs/handover.md` (the state in a few lines), the synthesis' status line.
 7. **Build report.** `docs/review/grok-build-2026-12-14-agent-control.md`: the first line is `STATUS: FINISHED` or `STATUS: BLOCKED — <reason>`; then, for each phase, its commits, its tests and results, its measurements, the judgment calls it made (continuing A15), and what is not finished.
 
 ## Order and dependencies
 
-Phases run in order. Phase 65's diff core is reused by Phases 66 (progress over `batch`), 67 and 68 (delta snapshots). Phase 66's connection carries Phase 67's breadcrumbs and views. Phase 68's pointers feed Phase 67's windows, so Phase 67 first builds windows over the kinds that exist and Phase 68 adds the picture kinds. Phase 69 comes last because the trend and diff changes need the earlier operations in place.
+Phases run in order (Phase 70 comes after Phase 69 and before the final step). Phase 65's diff core is reused by Phases 66 (progress over `batch`), 67 and 68 (delta snapshots). Phase 66's connection carries Phase 67's breadcrumbs and views. Phase 68's pointers feed Phase 67's windows, so Phase 67 first builds windows over the kinds that exist and Phase 68 adds the picture kinds. Phase 69 comes last because the trend and diff changes need the earlier operations in place.
 
 ## Not built, on purpose (calls A1 and A13)
 
