@@ -10,3 +10,21 @@ Nothing here happens by itself: pick by what you are looking for.
 - **Business entities** (the accounts, orders and cases the tests work with): a test names each one with `entity('account', 'ACC-1', attrs, 'read' | 'write')`. `entities` lists them with how often the runs that used them failed (a bad record fails every test that touches it); `entities account=ACC-1` shows everything linked to one: its tests and runs, the steps that read or wrote it, the entities that appeared with it, the service calls and errors around it. The dashboard's Entities page shows the same, with links between them.
 - **Sizing a run**: `machine`; more workers than the machine can carry make failures that aren't real (timeouts).
 - **What the tests cover**: `coverage` lists every sentence form, tool and setting with the test files that use it (`--missing` for the ones nothing uses; `--write` saves `docs/regression/coverage.md`). It reads the test sources, so it needs no run.
+
+## Which layer to start in
+
+The map is the `tools` chapter. Start at the cheapest layer that can answer, and do not open a heavier one until that reply is not enough. A fresh CLI process is most of the time. Many calls on one MCP connection are the cheap path (ten live calls were about 192 ms on the connection and about 1513 ms as ten processes).
+
+| Question | Start here | What it costs |
+| --- | --- | --- |
+| What operations exist | `ops` | one index of about 2 KB. Next is one group, still one short reply |
+| Where did these words appear | `search_find` | one search. Next is `search_narrow` on one pointer, not the raw log |
+| Did this step change the page | `step` (the receipt) | one call. The receipt is smaller than a second snap. `snap_diff` only for the lines |
+| Why did a finished run fail | `runs_cause` | one call, instead of the summary, the diff and the first signal as three |
+| What was on screen around the failure | `runs_window` | one window. `--back` is the divergence, still one call |
+| What changed in a picture | `screenshot_diff` or `shots_text` | a result, not the picture. OCR costs about a second on the computer |
+| Did the test change, or the app | `runs_diff --baseline last-pass` | one small table. `runs_trend` when you need the history. Neither is attached to other calls |
+| Several questions, one session | `batch` | one call, and it stops on the first error. A standing slice is `view_set`, then `snap --view` |
+| A DevTools fact (body, heap, route, accessibility) | the `devtools` group | a summary. `net_get` does not return the body. `mem_snapshot` does not return the heap text |
+
+A view is smaller than a full outline and stays opt-in. Key=value replies (`encoding: "lines"`, or `snap --lines`) are a little smaller than JSON and stay opt-in. The `ops` index did not get smaller as operations were added.

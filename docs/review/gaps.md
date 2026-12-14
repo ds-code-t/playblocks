@@ -285,3 +285,15 @@ The night build (`docs/review/build-2026-12-12-night.md`) built the rest. G187 a
 - G196 (locked 2026-12-12 21:30; to build, when Dan says, in the phases of the core redesign): everything in section 17 of `docs/research/grammar-changes-log.md` that the lock covers. None of it is built; each entry in `docs/design.md` says what the core does today. Phase 0, the paper spec, comes first and has not been started.
 - G197 (locked 2026-12-13 02:31; to build, when Dan says, in the phases of the core redesign): everything the lock of 02:31 covers (`docs/design.md`, "Locked: every hold of 2026-12-12 23:00 to 2026-12-13 02:30"). None of it is built.
 - G198 (locked 2026-12-13 03:36; to build, when Dan says, in the phases of the core redesign): the holds of 03:15 to 03:35 (`docs/design.md`, "Locked: every hold of 2026-12-13 03:15 to 03:35"). None of it is built.
+
+## From the agent-control build (2026-12-14)
+
+Written down on purpose as not built. The reason is the judgment call, not a missing implementation of something the roadmap required.
+
+| G199 | Adopt `@modelcontextprotocol/sdk` | roadmap "Not built, on purpose"; judgment A1 | not possible: the hand-written MCP server stays (A1). Dan can overturn that call |
+| G200 | Adopt chrome-devtools-mcp | DevTools review; judgment A18 | not possible: raw CDP over Playwright's existing session, no second protocol stack (A18) |
+| G201 | Every operation as its own MCP tool | roadmap "Not built, on purpose"; judgment A13 | not possible: the core tools plus the generic `op` tool (A13). `ops` lists the rest |
+| G202 | Binary encodings, inlined pictures, DuckDB or Parquet | roadmap "Not built, on purpose"; judgments A1 and A13 | not possible: replies stay small JSON. Pictures and heaps stay on disk |
+| G203 | A sentence-grammar command language for every operation | roadmap "Not built, on purpose"; judgments A4 and A13 | not possible: operations stay `defineOp`. No new template for a command language |
+| G204 | Per-step counter columns and insight-score columns on the index, and the full accessibility tree on a saved failure | DevTools review items 5 and 6; judgment A31 | to build: blocked while `grokbuild-1213` holds `src/steps/run.ts`. The live reply already carries the counters. `runs.trend` already trends record fields |
+| G205 | WebMCP, a webauthn operation family, JS coverage, an animations flag, Recorder JSON import | DevTools review item 17; judgment A34 | not possible: WebMCP needs a Chrome flag, webauthn is large and steps already have passkeys, coverage slows the page, and a Recorder import would risk a new grammar template (A34). `eval --pure` is built |

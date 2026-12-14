@@ -32,7 +32,7 @@ Keep one session open. Run one sentence, read the envelope, change that sentence
 3. **Exact:** `search_exact <pointer> --q <query>`: a composite query in a snapshot (`css=`, `xpath=`, `role=`, a description), log fields (`k=error src=net text~"declined"`), a picture template or change inside a box.
 4. For a failed test: `runs_summary --run <r…>` first, then follow its `next:` line (`log_get`, `signals_first`, `shots_timeline`, `runs_diff`).
 
-Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply ends with the exact next call. Use your own tools (grep, an image viewer) only after a pointer has isolated something, and `log_files` gives the paths then.
+Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply ends with the exact next call. Use your own tools (grep, an image viewer) only after a pointer has isolated something, and `log_files` gives the paths then. The chapter `tools` lists each layer and the call that comes next.
 
 ## First move, by task
 
@@ -53,8 +53,8 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 | Try PlayBlocks and report on it | `trial_start` | `trials` |
 | Make a PlayBlocks coverage report | `profile_map`, then `report_coverage` | `coverage-report` |
 | See what a PlayBlocks upgrade changed, and rerun the tests it touches | `upgrade_check` | `upgrade` |
-| Find a tool you don't see | `ops` | `operations` |
+| Find a tool you don't see | `ops` | `tools`, then `operations` |
 
 ## Chapters
 
-`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `upgrade` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).
+`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `upgrade` · `tools` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).

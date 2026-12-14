@@ -373,3 +373,44 @@ Measured on this machine on 2026-12-14, the same way. The before column is the P
 | `ops` index | 2156 bytes, 793 ms | 2173 bytes, 730 ms | no saving. 17 more bytes, from the longer devtools summary and the higher count. The wall time is one run and is faster; it is not claimed as a saving |
 | A class-list diff | no such call | 108 bytes | the reply is the result. It does not become a default attached to other calls (A7, A8) |
 | A live heap summary and a route rule | not separated | the e2e that takes a snapshot, reads counters, mocks a route, sets a logpoint and reads with `eval --pure` finished in 3595 ms | a saving is not shown. The snapshot file stays on disk. The reply-byte count of that live snapshot was not captured |
+
+## Agent control build, summary
+
+The phase sections above hold the calls. This table is the headline of each one. A saving that does not show in those numbers is not claimed.
+
+| Phase | `ops` bytes | Headline | Saving |
+| --- | --- | --- | --- |
+| 65 | 1997 → 2026 | one receipt (117 bytes) instead of a second snap (199); `runs.cause` is one call instead of three | shown for those questions. The index grew by 29 bytes |
+| 66 | 2026 → 2154 | ten live calls: 1513 ms as ten processes, 192 ms on one connection. A warm `session list` went from 652 ms to 132 ms | shown. No daemon (A15). The index grew by 128 bytes |
+| 67 | 2154 → 2154 | a view's snap was 187 bytes against a full snap of 230. One window was 236 bytes against three calls of 436 | shown, and small. A view stays opt-in |
+| 68 | 2154 → 2155 | `screenshot.diff` was 80 bytes against a PNG of 7252. `shots.text` was 95 bytes | shown for a visual question. The fingerprint adds bytes. A view stays opt-in |
+| 69 | 2155 → 2156 | `runs.diff` was 179 bytes on the fixture and 1342 on the consumer records. `runs.trend` was 352 and 1235 | the replies are the result. A saving against reading the records is not shown. They do not become defaults on other calls |
+| 70 | 2156 → 2173 | `mem.diff` was 108 bytes. The live snapshot's reply bytes were not captured | a saving is not shown |
+
+Node's own start stayed about 30 to 35 ms in every phase. The `ops` index did not get smaller.
+
+## Agent control build, final step
+
+Measured on this machine on 2026-12-14, the same way. The final step adds no operation. The before column is the Phase 70 after column, remeasured at the start of this step. Reply bytes are the printed JSON. The first page is `guide/README.md`.
+
+### Before
+
+| Call | Wall ms | Bytes | Tokens (about) |
+| --- | --- | --- | --- |
+| Node start (`node -e`) | 33, 30, 30 | | |
+| `ops` (fresh process) | 733 | 2173 | 543 |
+| `guide/README.md` | | 8161 | 2040 |
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| `ops` (fresh process) | 734 | 2173 | 543 | the same index. A guide chapter does not change it |
+| `guide/README.md` | | 8253 | 2063 | 92 bytes more: the `tools` chapter is named, and the task table points at it |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2173 bytes, 733 ms | 2173 bytes, 734 ms | no saving, and no growth. The wall time is one run |
+| First page | 8161 bytes | 8253 bytes | the page grew by 92 bytes so an agent can find `tools`. It stays one short page |

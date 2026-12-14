@@ -326,11 +326,50 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `d2365732` mock routes, logpoints, a heap summary, and a pure eval
 - `c3168b45` document the measurements and call A34
 
+## Final step: discovery, audit and report
+
+Built. No new operation and no new grammar template.
+
+- `guide/tools.md` is the layered map: the `ops` index, look, isolate, see, compare, control, and the devtools group. One line per tool and the call that comes next. `guide/README.md` names the chapter, and `src/cli/agentguide.ts` says the file is that map. `guideChapters()` picks the file up with the others.
+- `guide/strategies.md` says which layer to start in and what each layer costs. The strategies that were already there are unchanged.
+- `guide/debugging.md` traces a leak: `runs.diff` for the first divergence, `runs.window --back` for that moment, `state.digest`, `state.diff`, signals, entities and the counters for what earlier steps left behind, `step` for the one sentence, then a confirming change and `snap.diff`.
+- `AGENTS.md` points at those three chapters. The first page went from 8161 bytes to 8253.
+- The efficiency summary of phases 65 to 70, and this step's own before and after, are in the audit.
+- `CHANGELOG.md`, `docs/plan.md`, `docs/review/gaps.md` (G199 to G205), a short current state at the top of `docs/handover.md`, and the synthesis status line.
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test src/cli/agentguide.test.ts` | 4 pass, 0 fail |
+| `node --test src/cli/gaps.test.ts` | 1 pass, 0 fail |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass. 136 templates, 395 words, 2260 states. Hash `48aca361479a` kept |
+
+No new template.
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, summary" and "Agent control build, final step".
+
+| Question | Before | After |
+| --- | --- | --- |
+| `ops` index | 2173 bytes, 733 ms | 2173 bytes, 734 ms (no saving) |
+| First page | 8161 bytes | 8253 bytes (92 more, so the page names `tools`) |
+
+### Judgment calls
+
+None in this step. G199 to G205 record the earlier calls A1, A4, A13, A18, A31 and A34 as gaps.
+
+### Commits
+
+Filled in after the push.
+
 ## Not finished
 
-The final step of the roadmap, then the dogfood loop.
+The dogfood loop, then Workbench menus and rows generated from the grammar, then the fuller current design in `docs/handover.md`.
 
-A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21).
+A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The short state is at the top of that file. The `file:` audit in that message is done as snapshot mode (A21).
 
 DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built. Phase 70 items 10, 11, 13, 14 and `eval --pure` are built. The rest of item 17 is A34.
 
