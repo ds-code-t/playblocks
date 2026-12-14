@@ -7,7 +7,7 @@ import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../dr
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, encodePng } from '../select/index.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
-import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import {
   agentFacts,
   diffOutlines,
@@ -530,9 +530,22 @@ export const wait = defineOp({
   ) {
     const s = sessionsOf(ctx).get(i.session);
     const t0 = Date.now();
-    if (i.ms !== undefined) await s.driver.wait({ ms: i.ms });
-    else if (i.load) await s.driver.wait({ load: i.load }, i.timeout);
-    else if (i.text) await s.driver.wait({ text: i.text, gone: i.gone }, i.timeout);
+    ctx.progress?.({ progress: 1, message: 'wait' });
+    if (i.ms !== undefined) {
+      await new Promise<void>((res, rej) => {
+        const t = setTimeout(() => {
+          ctx.signal?.removeEventListener('abort', on);
+          res();
+        }, i.ms);
+        const on = () => {
+          clearTimeout(t);
+          rej(new PbError('E_STATE', 'the call was cancelled (the client went away)'));
+        };
+        if (ctx.signal?.aborted) on();
+        else ctx.signal?.addEventListener('abort', on);
+      });
+    } else if (i.load) await raceSignal(s.driver.wait({ load: i.load }, i.timeout), ctx.signal);
+    else if (i.text) await raceSignal(s.driver.wait({ text: i.text, gone: i.gone }, i.timeout), ctx.signal);
     else throw new PbError('E_INPUT', 'wait needs text, --load, or --ms');
     return { waited: Date.now() - t0 };
   },
@@ -768,7 +781,8 @@ export const audit = defineOp({
     if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'audits work on browser sessions');
     const url = i.url ?? s.page.url();
     const cookies = await s.context.cookies(url).catch(() => []);
-    return auditPage(url, { categories: i.categories, cookies, cwd: ctx.cwd });
+    ctx.progress?.({ progress: 1, message: 'audit' });
+    return raceSignal(auditPage(url, { categories: i.categories, cookies, cwd: ctx.cwd }), ctx.signal);
   },
 });
 
@@ -854,7 +868,8 @@ export const watch = defineOp({
       fields: i.fields,
       human: i.human,
     };
-    const r = i.wait ? await w.wait(q, i.wait) : w.read(q);
+    if (i.wait) ctx.progress?.({ progress: 1, message: 'watch' });
+    const r = i.wait ? await raceSignal(w.wait(q, i.wait), ctx.signal) : w.read(q);
     return { rows: r.rows, next: r.next };
   },
 });

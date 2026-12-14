@@ -316,8 +316,9 @@ export const batch = defineOp({
       if (!e || typeof e.op !== 'string') throw new PbError('E_INPUT', 'each entry needs an op name');
     const surface = (ctx.services.surface as Surface) ?? SURFACES.agent;
     const out: { op: string; ok: boolean; ms: number; items?: unknown[]; err?: unknown }[] = [];
-    for (const e of list) {
-      if (ctx.signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled');
+    for (const [n, e] of list.entries()) {
+      ctx.progress?.({ progress: n + 1, total: list.length, message: e.op });
+      if (ctx.signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
       const env = await invoke(reg, e.op!, e.input ?? {}, {
         surface,
         mode: ctx.mode,
@@ -326,6 +327,7 @@ export const batch = defineOp({
         services: ctx.services,
         signal: ctx.signal,
         actor: ctx.actor,
+        progress: ctx.progress,
       });
       out.push({
         op: env.op,

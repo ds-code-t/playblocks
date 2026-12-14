@@ -1,5 +1,5 @@
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
-import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError, raceSignal } from '../registry/index.ts';
 import { PW_OVERLAPS, pwOptionsCatalog, readPwConfig, removePwConfig, writePwConfig } from './pwconfig.ts';
 import { defaultConfig } from './defaults.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
@@ -65,23 +65,27 @@ export const testRun = defineOp({
     // the call gives itself still wins.
     const own = wb ? workbenchLaunch(ctx.cwd) : {};
     const base = baseUrl ?? own.baseUrl;
-    return runTests(
-      ctx.cwd,
-      {
-        ...rest,
-        ...(rest.project === undefined && own.projects?.length ? { project: own.projects.join(',') } : {}),
-        ...(rest.headed === undefined && own.headed ? { headed: true } : {}),
-        ...(rest.workers === undefined && own.workers ? { workers: own.workers } : {}),
-        stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY),
-      },
-      {
-        ...process.env,
-        ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
-        ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
-        ...(base ? { PLAYBLOCKS_BASE_URL: base } : {}),
-        ...(own.settings ? { PLAYBLOCKS_LAUNCH: JSON.stringify(own.settings) } : {}),
-        ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
-      },
+    ctx.progress?.({ progress: 1, message: 'test' });
+    return raceSignal(
+      runTests(
+        ctx.cwd,
+        {
+          ...rest,
+          ...(rest.project === undefined && own.projects?.length ? { project: own.projects.join(',') } : {}),
+          ...(rest.headed === undefined && own.headed ? { headed: true } : {}),
+          ...(rest.workers === undefined && own.workers ? { workers: own.workers } : {}),
+          stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY),
+        },
+        {
+          ...process.env,
+          ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
+          ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
+          ...(base ? { PLAYBLOCKS_BASE_URL: base } : {}),
+          ...(own.settings ? { PLAYBLOCKS_LAUNCH: JSON.stringify(own.settings) } : {}),
+          ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
+        },
+      ),
+      ctx.signal,
     );
   },
 });

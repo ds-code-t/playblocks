@@ -7,7 +7,7 @@ import { locate, revealNode, type Session, type SessionManager, sessionsOf } fro
 import { resetCatalog, yaml } from '../data/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
-import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
 import {
@@ -1665,7 +1665,8 @@ export const chatWait = defineOp({
   params: { timeout: { type: 'number', default: 300_000, desc: 'ms' } },
   async run(i: { timeout: number }, ctx) {
     const c = collabOf(ctx);
-    const replies = await c.waitReply(i.timeout);
+    ctx.progress?.({ progress: 1, message: 'chat.wait' });
+    const replies = await raceSignal(c.waitReply(i.timeout), ctx.signal);
     return replies.map((r) => ({ id: r.id, text: r.text }));
   },
 });
@@ -1735,7 +1736,8 @@ export const eventsWait = defineOp({
     timeout: { type: 'number', default: 60_000, desc: 'ms; returns what arrived so far' },
   },
   async run(i: { after: number; until?: string; id?: string; types?: string[]; timeout: number }, ctx) {
-    const r = await collabOf(ctx).waitEvents(i.after, i);
+    ctx.progress?.({ progress: 1, message: 'events.wait' });
+    const r = await raceSignal(collabOf(ctx).waitEvents(i.after, i), ctx.signal);
     // Compact: no timestamps; the cursor is the last seq.
     const events = r.events.map(({ at: _at, topic: _topic, ...e }) => e);
     return r.timedOut ? { cursor: r.cursor, events, timedOut: true } : { cursor: r.cursor, events };

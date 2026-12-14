@@ -2,7 +2,7 @@
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Action, Driver } from '../driver/index.ts';
-import { defineOp } from '../registry/index.ts';
+import { defineOp, raceSignal } from '../registry/index.ts';
 import { outline, type SNode } from '../snapshot/index.ts';
 import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
 import { sessionsOf } from './ops.ts';
@@ -127,11 +127,15 @@ export const stepOp = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
-    const result = await runWithReceipt(m, s, i.sentence, {
-      mode: ctx.mode ?? 'human',
-      timeout: i.timeout,
-      receipt: i.receipt !== false,
-    });
+    ctx.progress?.({ progress: 1, message: 'step' });
+    const result = await raceSignal(
+      runWithReceipt(m, s, i.sentence, {
+        mode: ctx.mode ?? 'human',
+        timeout: i.timeout,
+        receipt: i.receipt !== false,
+      }),
+      ctx.signal,
+    );
     const body = { done: result.done, saved: result.saved };
     if (!result.receipt) return body;
     const r = result.receipt;
