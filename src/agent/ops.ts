@@ -10,8 +10,10 @@ import { auditPage, captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
   agentFacts,
+  diffOutlines,
   focusOf,
   identityOf,
+  loadSnapshot,
   outline,
   parseBox,
   windowLine,
@@ -228,6 +230,62 @@ export const snap = defineOp({
     const mark = windowLine(sn);
     if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
     return [head, ...lines];
+  },
+});
+
+/** A session snapshot id (s1-3), a pointer (snap:s1-3 or snap:s1-3/n12), or a file path. */
+function snapshotPath(cwd: string, id: string): string {
+  if (existsSync(resolve(cwd, id))) return resolve(cwd, id);
+  const key = id.replace(/^snap:/, '').split('/')[0] ?? id;
+  const named = join(cwd, '.playblocks', 'snapshots', key.endsWith('.json') ? key : `${key}.json`);
+  if (existsSync(named)) return named;
+  throw new PbError('E_NOT_FOUND', `no snapshot "${id}"`, {
+    possibleCause:
+      'the id may be a session snapshot such as s1-3, a pointer snap:s1-3, or the latest (snap.diff --since <id>)',
+  });
+}
+
+function outlineText(sn: Snapshot, mode: 'human' | 'full'): string {
+  const lines = outline(sn, { mode })
+    .split('\n')
+    .filter((l) => l.length > 0);
+  const mark = windowLine(sn);
+  if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
+  return lines.join('\n');
+}
+
+export const snapDiff = defineOp({
+  name: 'snap.diff',
+  summary:
+    'Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: {
+    ...sessionParam,
+    from: { type: 'string', desc: 'earlier snapshot (s1-1, snap:s1-1, or a file)' },
+    to: { type: 'string', desc: 'later snapshot (default with --since: the latest)' },
+    since: { type: 'string', desc: 'compare this snapshot with the latest' },
+    max: { type: 'number', default: 50, desc: 'maximum change lines' },
+  },
+  async run(i: { session?: string; from?: string; to?: string; since?: string; max?: number }, ctx) {
+    const fromId = i.from ?? i.since;
+    if (!fromId) throw new PbError('E_INPUT', 'snap.diff needs --from and --to, or --since <id>');
+    const toId = i.to ?? (i.since || !i.to ? 'latest' : undefined);
+    const load = async (id: string): Promise<Snapshot> => {
+      if (id === 'latest') {
+        const m = sessionsOf(ctx);
+        return m.snap(m.get(i.session));
+      }
+      return loadSnapshot(snapshotPath(ctx.cwd, id), ctx.cwd);
+    };
+    const later = toId ?? 'latest';
+    const diff = diffOutlines(
+      outlineText(await load(fromId), ctx.mode),
+      outlineText(await load(later), ctx.mode),
+      i.max,
+    );
+    const head = `${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed, ${diff.moved.length} moved${diff.truncated ? ` (+${diff.truncated} more)` : ''}`;
+    return [head, ...(diff.lines.length ? diff.lines : ['no changes'])];
   },
 });
 
@@ -837,6 +895,7 @@ export const ops: OpDef[] = [
   sessionList,
   open,
   snap,
+  snapDiff,
   find,
   findExplain,
   reveal,
