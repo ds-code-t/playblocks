@@ -3,7 +3,7 @@
 status: active
 purpose: Fix the grammar-core open failures; Windows+Chrome targeted tests, then Windows+Chrome full regression cycles
 started: 2026-12-14T04:38:11Z
-last seen: 2026-12-14T05:36:46Z
+last seen: 2026-12-14T06:24:12Z
 inbox mark: 2026-12-14T05:47:31Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-14T05:47:31Z
 - 2026-12-14T05:02:00Z Built the binder fixes; running the targeted Chrome consumer files for the 15 open failures
 - 2026-12-14T05:20:28Z Binder fixes pushed (a3e88d49). Flipbook passed beside 7 Workbench files at concurrency 8. Next: full Windows Chrome e2e side by side, then the regression.
 - 2026-12-14T05:36:46Z Margin and adverb stay together (fccdca8e). Quantities passes alone. Next: full Windows Chrome regression.
+- 2026-12-14T06:24:12Z Desktop is unlocked. Notepad and 45 pass alone, including the drag and the Tea cell. Next: full Windows Chrome regression.
