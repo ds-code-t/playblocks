@@ -1,7 +1,10 @@
 // Watching the browser: one event stream per page for agents and run records.
 export {
+  BODY_CAP,
+  BODY_CAP_DENSE,
   diagnose,
   frameBytes,
+  type NetBody,
   redactText,
   setWatchMasker,
   Watch,

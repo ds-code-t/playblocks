@@ -9,7 +9,7 @@ import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
-import { Watch } from '../watch/index.ts';
+import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 
 export interface LogEntry {
   at: number;
@@ -57,6 +57,12 @@ export interface Session {
   shownFlags?: Set<string>;
   /** The last watch seq breadcrumbs were taken from. */
   attentionAt?: number;
+  /** What emulate last set, so the next call can say what it replaced. */
+  emulation?: Record<string, string>;
+  /** The performance trace perf.trace last wrote. */
+  lastTrace?: string;
+  /** A trace is being recorded on the session's DevTools connection. */
+  tracing?: boolean;
   startedAt: string;
 }
 
@@ -70,6 +76,8 @@ export interface StartOptions {
   debugPort?: boolean;
   /** Characters kept from each WebSocket or EventSource frame. */
   frameBytes?: number;
+  /** Keep larger response bodies (4 MB instead of 256 KB). */
+  dense?: boolean;
 }
 
 /** A free loopback port. */
@@ -146,6 +154,7 @@ export class SessionManager {
       cdpOpens: 0,
       views: new Map(),
       shownFlags: new Set(),
+      emulation: {},
       startedAt: new Date().toISOString(),
       ...extra,
     };
@@ -191,6 +200,8 @@ export class SessionManager {
     if (debugPort) s.debugPort = debugPort;
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
+      bodyDir: join(this.cwd, '.playblocks', 'bodies'),
+      ...(o.dense ? { bodyCap: BODY_CAP_DENSE } : {}),
       ...(o.frameBytes ? { frameBytes: o.frameBytes } : {}),
     });
     await s.watch.attach(page);

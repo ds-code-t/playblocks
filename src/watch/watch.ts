@@ -5,9 +5,10 @@
 // page binding), dom (summarised mutations), log (Chromium's violations and interventions),
 // cdp (a subscribed DevTools event), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
+import { createHash } from 'node:crypto';
 import { isSecretField } from '../driver/index.ts';
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
 import { mappedFrame } from './sourcemap.ts';
 import { netTimings } from './timing.ts';
@@ -54,6 +55,36 @@ export interface WatchOptions {
   page?: boolean;
   /** Characters kept from each WebSocket or EventSource frame. */
   frameBytes?: number;
+  /** Where a response body is written, named by its content hash. The row never carries the body. */
+  bodyDir?: string;
+  /** Bytes kept from one response body (default 256 KB). Dense mode raises it. */
+  bodyCap?: number;
+}
+
+/** Bytes of a response body kept unless the session asks for the dense cap. */
+export const BODY_CAP = 256 * 1024;
+/** Bytes of a response body kept when the session is started dense. */
+export const BODY_CAP_DENSE = 4 * 1024 * 1024;
+
+/** A response body kept on the computer. The text is redacted and capped. The reply never includes it. */
+export interface NetBody {
+  id: string;
+  hash?: string;
+  /** The response body size in bytes, before the cap. */
+  size: number;
+  url: string;
+  status?: number;
+  mime?: string;
+  headers: Record<string, string>;
+  /** Set when the body was kept. Absent when it was over the cap or not text. */
+  stored?: number;
+  /** Redacted text. Operations return a pointer, not this. */
+  text?: string;
+  protocol?: string;
+  via?: string;
+  initiator?: string;
+  redirects?: string[];
+  timing?: { dns?: number; conn?: number; tls?: number; ttfb?: number; dl?: number };
 }
 
 /** How much of a WebSocket or EventSource frame is kept. The shipped default is 200 characters. */
@@ -311,6 +342,9 @@ export class Watch {
   #waiters = new Set<Waiter>();
   #step?: string;
   #pages = new WeakSet<Page>();
+  #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
+  #bodyDir?: string;
+  #bodyCap: number;
 
   constructor(o: WatchOptions = {}) {
     this.#ring = o.ring ?? 5000;
@@ -318,11 +352,84 @@ export class Watch {
     this.#maxKb = o.maxKb ?? 8192;
     this.#kinds = o.kinds ? new Set(o.kinds) : undefined;
     this.#frameBytes = frameBytes(o.frameBytes);
+    this.#bodyDir = o.bodyDir;
+    this.#bodyCap = o.bodyCap && o.bodyCap > 0 ? o.bodyCap : BODY_CAP;
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
+    if (this.#bodyDir) mkdirSync(this.#bodyDir, { recursive: true });
   }
 
   get seq(): number {
     return this.#seq;
+  }
+
+  /** One stored response, after its body has been read. */
+  async body(id: string): Promise<NetBody | undefined> {
+    const b = this.#bodies.get(String(id));
+    if (!b) return undefined;
+    await b.pending;
+    return b;
+  }
+
+  /** Every stored response, after the reads have finished. */
+  async allBodies(): Promise<NetBody[]> {
+    const all = [...this.#bodies.values()];
+    await Promise.all(all.map((b) => b.pending));
+    return all;
+  }
+
+  /**
+   * Keep a finished response on the computer: redacted headers, a content hash, and the text when
+   * it is under the cap. The watch row is unchanged.
+   */
+  #keepBody(
+    id: string,
+    r: Request,
+    extra: {
+      bytes?: number;
+      protocol?: string;
+      via?: string;
+      initiator?: string;
+      redirects?: string[];
+      timing?: NetBody['timing'];
+    },
+  ): void {
+    const hit = new Set<string>();
+    const slot: NetBody & { pending?: Promise<void> } = {
+      id,
+      size: extra.bytes ?? 0,
+      url: redactUrl(r.url(), hit),
+      headers: {},
+      ...(extra.protocol ? { protocol: extra.protocol } : {}),
+      ...(extra.via ? { via: extra.via } : {}),
+      ...(extra.initiator ? { initiator: extra.initiator } : {}),
+      ...(extra.redirects?.length ? { redirects: extra.redirects } : {}),
+      ...(extra.timing ? { timing: extra.timing } : {}),
+    };
+    this.#bodies.set(id, slot);
+    slot.pending = (async () => {
+      const res = await r.response().catch(() => null);
+      if (!res) return;
+      slot.status = res.status();
+      slot.mime = res.headers()['content-type']?.split(';')[0];
+      const rawHeaders = await res.allHeaders().catch(() => res.headers());
+      slot.headers = headers(rawHeaders, hit);
+      const known = extra.bytes ?? 0;
+      if (known > this.#bodyCap) {
+        slot.size = known;
+        return;
+      }
+      const buf = await res.body().catch(() => undefined);
+      if (!buf) return;
+      slot.size = buf.length;
+      slot.hash = createHash('sha256').update(buf).digest('hex').slice(0, 12);
+      const mime = slot.mime ?? '';
+      const textual = /json|text|xml|javascript|svg|html/.test(mime) || mime === '';
+      if (!textual || buf.length > this.#bodyCap) return;
+      const text = redactText(buf.toString('utf8'), hit);
+      slot.stored = buf.length;
+      slot.text = text.slice(0, this.#bodyCap);
+      if (this.#bodyDir && slot.hash) writeFileSync(join(this.#bodyDir, slot.hash), slot.text);
+    })().catch(() => undefined);
   }
 
   /** The step now running: every row carries it until the next one. */
@@ -502,6 +609,15 @@ export class Watch {
         ...(meta?.initiator ? { initiator: meta.initiator } : {}),
         ...(redirects.length ? { redirects } : {}),
       });
+      if (m)
+        this.#keepBody(String(m.id), r, {
+          bytes: size?.responseBodySize,
+          protocol: meta?.protocol,
+          via: meta?.via,
+          initiator: meta?.initiator,
+          redirects,
+          timing: netTimings(timing),
+        });
     });
     page.on('requestfailed', (r) => {
       const m = req.get(r);

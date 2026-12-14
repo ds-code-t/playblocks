@@ -169,7 +169,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'devtools',
     summary: 'Chrome DevTools on the live page: one command, a subscription, or what a method takes',
-    ops: ['cdp', 'state'],
+    ops: ['cdp', 'state', 'net', 'perf', 'emulate', 'styles', 'listeners', 'ax'],
   },
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
   {

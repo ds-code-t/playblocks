@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
-import { crop, decodePng, encodePng } from '../select/index.ts';
+import { crop, decodePng, drawMarks, encodePng } from '../select/index.ts';
+import { regionDiff } from '../records/index.ts';
 import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { describeProtocol, listProtocol } from './protocol.ts';
@@ -19,7 +20,9 @@ import {
   diffOutlines,
   focusOf,
   identityOf,
+  INTERACTIVE,
   loadSnapshot,
+  nodeFp,
   outline,
   parseBox,
   windowLine,
@@ -88,14 +91,36 @@ export function keyName(chord: string): string {
     .join('+');
 }
 
-/** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
+/** `fp:` plus 12 hex characters. Anything else is a ref or a query. */
+function fpOf(target: string): string | undefined {
+  return /^fp:([0-9a-f]{12})$/i.exec(target.trim())?.[1]?.toLowerCase();
+}
+
+function nodesByFp(snap: Snapshot, fp: string): SNode[] {
+  return snap.nodes.filter((n) => nodeFp(snap, n) === fp);
+}
+
+/** Find one element: a fingerprint, a ref from the latest snapshot, or any query on a fresh snapshot. */
 async function locate(
   m: SessionManager,
   s: Session,
   target: string,
   mode: 'human' | 'full',
 ): Promise<{ snap: Snapshot; node: SNode }> {
-  return locateOn(sessionHost(m, s), target, mode);
+  const fp = fpOf(target);
+  if (!fp) return locateOn(sessionHost(m, s), target, mode);
+  const snap = await m.snap(s);
+  const hits = nodesByFp(snap, fp);
+  if (!hits.length)
+    throw new PbError('E_NOT_FOUND', `no element fp:${fp}`, {
+      possibleCause: 'the fingerprint may be from another page (snap prints the current ones)',
+    });
+  if (hits.length > 1)
+    throw new PbError('E_INPUT', `${hits.length} elements share fp:${fp}`, {
+      possibleCause:
+        'the same role, name and place may match more than one element (a test id makes the fingerprint unique)',
+    });
+  return { snap, node: hits[0]! };
 }
 
 /** Perform reveal actions, re-snapshot, and find the same element again (the Library's revealOn). */
@@ -129,6 +154,10 @@ export const sessionStart = defineOp({
       type: 'number',
       desc: 'characters kept from each WebSocket or EventSource frame (default 200)',
     },
+    dense: {
+      type: 'boolean',
+      desc: 'keep response bodies up to 4 MB (the default cap is 256 KB)',
+    },
   },
   async run(
     i: {
@@ -141,6 +170,7 @@ export const sessionStart = defineOp({
       window?: string;
       debugPort?: boolean;
       frameBytes?: number;
+      dense?: boolean;
     },
     ctx,
   ) {
@@ -208,8 +238,15 @@ export const snap = defineOp({
     },
     margin: { type: 'number', desc: 'with focus: widen the region by this many pixels' },
     view: { type: 'string', desc: 'a standing view (view.set): only the element that sentence names' },
+    since: {
+      type: 'string',
+      desc: 'change-only against this snapshot (s1-1 or snap:s1-1). Omit it for the full outline',
+    },
   },
-  async run(i: { session?: string; max?: number; focus?: string; margin?: number; view?: string }, ctx) {
+  async run(
+    i: { session?: string; max?: number; focus?: string; margin?: number; view?: string; since?: string },
+    ctx,
+  ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     const full = await m.snap(s);
@@ -252,6 +289,11 @@ export const snap = defineOp({
     // A parked or maximized window is not in the ordinary outline (C69). One line names it.
     const mark = windowLine(sn);
     if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
+    if (i.since) {
+      const earlier = outlineText(loadSnapshot(snapshotPath(ctx.cwd, i.since), ctx.cwd), ctx.mode);
+      const diff = diffOutlines(earlier, lines.join('\n'), i.max ?? 50);
+      lines = diff.lines.length ? diff.lines : ['no changes'];
+    }
     return [head, ...lines];
   },
 });
@@ -266,6 +308,24 @@ function snapshotPath(cwd: string, id: string): string {
     possibleCause:
       'the id may be a session snapshot such as s1-3, a pointer snap:s1-3, or the latest (snap.diff --since <id>)',
   });
+}
+
+/** The background most text sits on, as r,g,b. Hidden nodes are left out. */
+function commonColour(sn: Snapshot): string | undefined {
+  const counts = new Map<string, number>();
+  for (const n of sn.nodes) {
+    if (n.level === 'hidden' || !n.bg) continue;
+    const key = n.bg.join(',');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let best: string | undefined;
+  let n = 0;
+  for (const [k, c] of counts)
+    if (c > n) {
+      best = k;
+      n = c;
+    }
+  return best;
 }
 
 function outlineText(sn: Snapshot, mode: 'human' | 'full'): string {
@@ -288,9 +348,13 @@ export const snapDiff = defineOp({
     from: { type: 'string', desc: 'earlier snapshot (s1-1, snap:s1-1, or a file)' },
     to: { type: 'string', desc: 'later snapshot (default with --since: the latest)' },
     since: { type: 'string', desc: 'compare this snapshot with the latest' },
+    node: { type: 'string', desc: 'only lines for this ref or fp:<value>' },
     max: { type: 'number', default: 50, desc: 'maximum change lines' },
   },
-  async run(i: { session?: string; from?: string; to?: string; since?: string; max?: number }, ctx) {
+  async run(
+    i: { session?: string; from?: string; to?: string; since?: string; node?: string; max?: number },
+    ctx,
+  ) {
     const fromId = i.from ?? i.since;
     if (!fromId) throw new PbError('E_INPUT', 'snap.diff needs --from and --to, or --since <id>');
     const toId = i.to ?? (i.since || !i.to ? 'latest' : undefined);
@@ -302,13 +366,17 @@ export const snapDiff = defineOp({
       return loadSnapshot(snapshotPath(ctx.cwd, id), ctx.cwd);
     };
     const later = toId ?? 'latest';
-    const diff = diffOutlines(
-      outlineText(await load(fromId), ctx.mode),
-      outlineText(await load(later), ctx.mode),
-      i.max,
-    );
+    const earlier = await load(fromId);
+    const laterSn = await load(later);
+    const diff = diffOutlines(outlineText(earlier, ctx.mode), outlineText(laterSn, ctx.mode), i.max);
+    let lines = diff.lines;
+    if (i.node) lines = lines.filter((l) => l.includes(i.node!));
+    if (!lines.length) lines = ['no changes'];
+    const was = commonColour(earlier);
+    const now = commonColour(laterSn);
+    if (was && now && was !== now) lines.unshift(`~ colour ${now} (was: ${was})`);
     const head = `${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed, ${diff.moved.length} moved${diff.truncated ? ` (+${diff.truncated} more)` : ''}`;
-    return [head, ...(diff.lines.length ? diff.lines : ['no changes'])];
+    return [head, ...lines];
   },
 });
 
@@ -322,6 +390,8 @@ export const find = defineOp({
   async run(i: { q: string; session?: string }, ctx) {
     const m = sessionsOf(ctx);
     const sn = await m.snap(m.get(i.session));
+    const fp = fpOf(i.q);
+    if (fp) return nodesByFp(sn, fp).map((n) => brief(n));
     return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(sn.node(x.ref)));
   },
 });
@@ -586,12 +656,54 @@ export const screenshot = defineOp({
     full: { type: 'boolean' },
     of: { type: 'string', desc: 'ref, description or query: a picture of that element only (batch 3, G86)' },
     around: { type: 'number', desc: 'pixels around the element (with --of)' },
+    marks: { type: 'boolean', desc: 'number the actionable elements and return the index' },
     ...sessionParam,
   },
-  async run(i: { path?: string; full?: boolean; of?: string; around?: number; session?: string }, ctx) {
+  async run(
+    i: { path?: string; full?: boolean; of?: string; around?: number; marks?: boolean; session?: string },
+    ctx,
+  ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
+    if (i.marks && i.of)
+      throw new PbError('E_INPUT', '--marks cannot be combined with --of', {
+        possibleCause: 'the picture may be of the whole screen with marks, or of one element without marks',
+      });
     let buf = await s.driver.screenshot({ fullPage: i.full && !i.of });
+    let marks: { n: number; ref: string; box: number[] }[] | undefined;
+    if (i.marks) {
+      const sn = await m.snap(s);
+      const origin = s.driver.kind === 'desktop' ? (sn.nodes[0]?.box ?? { x: 0, y: 0 }) : { x: 0, y: 0 };
+      const img = decodePng(buf);
+      const chosen = sn.nodes.filter((n) => {
+        if (!INTERACTIVE.has(n.role) || n.level === 'hidden' || !n.box) return false;
+        const x = n.box.x - origin.x;
+        const y = n.box.y - origin.y;
+        if (n.box.w < 2 || n.box.h < 2) return false;
+        if (x >= img.width || y >= img.height || x + n.box.w <= 0 || y + n.box.h <= 0) return false;
+        return true;
+      });
+      drawMarks(
+        img,
+        chosen.map((n) => ({
+          x: n.box!.x - origin.x,
+          y: n.box!.y - origin.y,
+          w: n.box!.w,
+          h: n.box!.h,
+        })),
+      );
+      buf = encodePng(img);
+      marks = chosen.map((n, idx) => ({
+        n: idx + 1,
+        ref: n.ref,
+        box: [
+          Math.round(n.box!.x - origin.x),
+          Math.round(n.box!.y - origin.y),
+          Math.round(n.box!.w),
+          Math.round(n.box!.h),
+        ],
+      }));
+    }
     if (i.of) {
       // Cut from what is on screen, so nothing scrolls; an element off screen says so.
       const { snap, node } = await locate(m, s, i.of, ctx.mode);
@@ -621,7 +733,50 @@ export const screenshot = defineOp({
       : join(screens, `${s.id}-${Date.now()}.png`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, buf);
-    return { file: relative(ctx.cwd, file), bytes: buf.length };
+    return { file: relative(ctx.cwd, file), bytes: buf.length, ...(marks ? { marks } : {}) };
+  },
+});
+
+export const screenshotDiff = defineOp({
+  name: 'screenshot.diff',
+  summary:
+    'How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: {
+    a: { type: 'string', pos: 0, desc: 'a png path, or now for the live screen' },
+    b: { type: 'string', pos: 1, desc: 'a png path, or now for the live screen' },
+    box: { type: 'string', desc: 'x,y,w,h: only this region' },
+    ...sessionParam,
+  },
+  async run(i: { a?: string; b?: string; box?: string; session?: string }, ctx) {
+    const live = (v?: string) => !v || v === 'now';
+    if (live(i.a) && live(i.b))
+      throw new PbError('E_INPUT', 'screenshot.diff needs one stored picture', {
+        possibleCause: 'one side may be a png path and the other now',
+      });
+    const m = sessionsOf(ctx);
+    const s = live(i.a) || live(i.b) ? m.get(i.session) : undefined;
+    const load = async (v?: string) => {
+      if (live(v)) return decodePng(await s!.driver.screenshot());
+      const file = resolve(ctx.cwd, v!);
+      if (!existsSync(file))
+        throw new PbError('E_NOT_FOUND', `no picture ${v}`, {
+          possibleCause: 'the path may be a png saved by screenshot',
+        });
+      return decodePng(readFileSync(file));
+    };
+    const box = i.box ? (i.box.split(',').map(Number) as [number, number, number, number]) : undefined;
+    if (box && (box.length !== 4 || box.some((n) => Number.isNaN(n))))
+      throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
+        possibleCause: 'the box may be four numbers separated by commas',
+      });
+    const c = regionDiff(await load(i.a), await load(i.b), box);
+    return {
+      changed: Math.round(c.changed * 1000) / 10,
+      kind: c.kind,
+      ...(c.boxes.length ? { boxes: c.boxes } : {}),
+    };
   },
 });
 
@@ -1044,6 +1199,7 @@ export const ops: OpDef[] = [
   act,
   wait,
   screenshot,
+  screenshotDiff,
   evalOp,
   cdp,
   cdpSubscribe,
