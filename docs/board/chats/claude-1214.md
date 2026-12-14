@@ -3,7 +3,7 @@
 status: active
 purpose: Finish the paused agent-control build (Phases 65-70 remainder): verify main vs plan, build the remaining items, close the report
 started: 2026-12-14T16:50:38Z
-last seen: 2026-12-14T16:57:23Z
+last seen: 2026-12-14T16:57:26Z
 inbox mark: 2026-12-14T16:50:38Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-14T16:50:38Z
 - 2026-12-14T16:53:20Z released ac-check-green: 7 lint errors and the boundary error cleared in ea84bf4; no rule loosened
 - 2026-12-14T16:53:23Z claimed ac-attention-defs
 - 2026-12-14T16:57:23Z released ac-attention-defs: A37 in d2fcc20
+- 2026-12-14T16:57:26Z claimed ac-a35-dialog-composite
