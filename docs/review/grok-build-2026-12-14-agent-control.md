@@ -462,7 +462,7 @@ Measurements: the `ops` index is 2,173 bytes before and after (`b927e0f` against
 
 Grok's Windows and Chrome run found G-1 to G-10. Fixed under A44: G-1 (a step that opens a dialog hung), G-2 (`attention`/`dialog` missing from the groups and the catalog), G-4 (`notepadTitle()` on a clean machine), G-5 (`attention.e2e.ts` split into four tests) and G-8 (text-node fingerprints). G-3 is most likely a stale `dist/`: rerun `records.e2e` after `npm run build`. G-6, G-7, G-9, G-10 and the proposals in that report wait for Dan.
 
-## Proposals built (`claude-1214c`, 11:40 AM MST)
+## Proposals built (`claude-1214c`, 11:20 AM MST)
 
 Dan approved the recommended proposals from Grok's report at 11:11 AM MST. Built under A45: 1 (the dialog answer as the grammar's sentence), 2 (`step --diff`), 4 as an opt-in only (`snap --fp none`), 5, 6, 7, 8, 9, 10, 11, and 12 as a guide change. Waiting for Dan: 3 (a smaller MCP default tool list) and a fingerprint default change (4). Not built by decision: 13 (views from a bare description). Unit tests only; the Windows run is Grok's.
 
