@@ -55,3 +55,15 @@ test('diagnose summarises errors, failed requests, console problems and the last
   assert.match(d, /warn slow/);
   assert.match(d, /click button "Pay"/);
 });
+
+test("the agent's own input is left out of a read unless asked for (Dan, 2026-12-14 2:10 PM)", () => {
+  const w = new Watch();
+  w.push({ kind: 'input', sub: 'click', target: 'button "OK"', by: 'agent' });
+  w.push({ kind: 'input', sub: 'click', target: 'button "Pay"', person: true });
+  w.push({ kind: 'console', text: 'hi' });
+  assert.deepEqual(
+    w.read().rows.map((r) => r.target ?? r.text),
+    ['button "Pay"', 'hi'],
+  );
+  assert.equal(w.read({ agent: true }).rows.length, 3);
+});

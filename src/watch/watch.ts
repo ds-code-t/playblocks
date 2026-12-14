@@ -929,6 +929,11 @@ export interface WatchQuery {
   fields?: string[];
   /** Only the person's own input (and chat answers recorded as input rows). */
   human?: boolean;
+  /**
+   * Keep the agent's own input rows (by: agent). Left out by default (Dan, 2026-12-14 2:10 PM): the
+   * agent knows what it did, and one press is four rows.
+   */
+  agent?: boolean;
 }
 
 const LEVELS = ['debug', 'info', 'warn', 'error'];
@@ -943,6 +948,7 @@ function matches(r: WatchRow, q: WatchQuery): boolean {
   if (q.since !== undefined && r.seq <= q.since) return false;
   if (q.kinds?.length && !q.kinds.includes(r.kind)) return false;
   if (q.human && !(r.kind === 'input' && r.person)) return false;
+  if (!q.agent && r.kind === 'input' && r.by === 'agent') return false;
   if (q.level) {
     const want = LEVELS.indexOf(q.level);
     const have = LEVELS.indexOf(String(r.level ?? 'info'));

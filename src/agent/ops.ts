@@ -1238,6 +1238,7 @@ export const watch = defineOp({
     limit: { type: 'number', desc: 'the newest N matching rows' },
     fields: { type: 'strings', desc: 'keep only these keys of each row' },
     human: { type: 'boolean', desc: "only the person's own input" },
+    agent: { type: 'boolean', desc: 'keep your own input rows (by: agent); left out by default' },
     wait: { type: 'number', desc: 'wait up to this many ms for a matching row' },
     view: { type: 'string', desc: 'a standing view: only rows that name its element' },
     iso: {
@@ -1256,6 +1257,7 @@ export const watch = defineOp({
       limit?: number;
       fields?: string[];
       human?: boolean;
+      agent?: boolean;
       wait?: number;
       view?: string;
     },
@@ -1272,6 +1274,7 @@ export const watch = defineOp({
       limit: i.limit ?? (lean ? 20 : undefined),
       fields: i.fields,
       human: i.human,
+      agent: i.agent,
     };
     if (i.wait) ctx.progress?.({ progress: 1, message: 'watch' });
     const r = i.wait ? await raceSignal(w.wait(q, i.wait), ctx.signal) : w.read(q);
