@@ -3,7 +3,7 @@
 status: active
 purpose: Windows+Chrome agent-control test of main 130c0434; results doc only
 started: 2026-12-14T17:56:31Z
-last seen: 2026-12-14T17:56:33Z
+last seen: 2026-12-14T17:56:50Z
 inbox mark: 2026-12-14T17:56:31Z
 
 ## Log
@@ -22,3 +22,4 @@ inbox mark: 2026-12-14T17:56:31Z
 - 2026-12-14T16:23:02Z released docs-pause-update: docs updated to main as of 9:22 AM MST; build paused
 - 2026-12-14T17:56:31Z started: Windows+Chrome agent-control test of main 130c0434; results doc only
 - 2026-12-14T17:56:33Z claimed agent-control-test-1214
+- 2026-12-14T17:56:50Z released agent-control-test-1214: results doc docs/review/agent-control-test-2026-12-14.md pushed
