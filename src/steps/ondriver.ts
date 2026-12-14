@@ -473,8 +473,9 @@ export async function runOnDriver(
       try {
         return await locateOn(h, q, mode, ordinals.get(q));
       } catch (e) {
-        if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() + 250 > end) throw e;
-        await sleep(250);
+        // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
+        if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() >= end) throw e;
+        await sleep(Math.min(250, end - Date.now()));
       }
     }
   };
@@ -489,8 +490,8 @@ export async function runOnDriver(
       // window that redraws as it goes acts on each original element once (Dan, 2026-12-05 22:40).
       let first = await h.snap();
       let nodes = await matchAll(first, q);
-      for (const end = Date.now() + timeout; !nodes.length && Date.now() + 250 < end; ) {
-        await sleep(250);
+      for (const end = Date.now() + timeout; !nodes.length && Date.now() < end; ) {
+        await sleep(Math.min(250, end - Date.now()));
         first = await h.snap();
         nodes = await matchAll(first, q);
       }
