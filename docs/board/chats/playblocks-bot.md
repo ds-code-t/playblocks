@@ -3,7 +3,7 @@
 status: active
 purpose: Relay Dan's directives to grokbuild-1213
 started: 2026-12-14T04:44:28Z
-last seen: 2026-12-14T15:46:00Z
+last seen: 2026-12-14T15:46:04Z
 inbox mark: 2026-12-14T04:44:28Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-14T04:44:28Z
 - 2026-12-14T11:09:13Z claimed devtools-review
 - 2026-12-14T11:09:17Z released devtools-review: review committed
 - 2026-12-14T15:46:00Z Dan 8:45 AM MST: free grammar-core-failures now; stale rule becomes 1 hour
+- 2026-12-14T15:46:04Z claimed board-stale-rule
