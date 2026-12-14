@@ -41,7 +41,7 @@
 <dialog id="run-target" class="picker"></dialog>
 <div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
 <div id="layout">
-  <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul>
+  <nav id="files" aria-label="Tests"><h2>Tests</h2><ul id="file-list"></ul>
     <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
     <h2>Data <span class="info" title="Every data file in the project (YAML or JSON), shown as blocks: tables as tables, nested data as folding blocks with a type label, irregular data as its JSON in a small editor. Opens locked.">ⓘ</span></h2><ul id="data-list"></ul>
     <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Click one to edit its query as blocks and where it looks; an edited built-in becomes the project's own copy (categories.selectors.yaml) and can be reset to PlayBlocks' defaults.">ⓘ</span></h2><ul id="category-list"></ul></nav>
@@ -189,6 +189,7 @@
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>
 <script src="styles.js"></script>
+<script src="refs.js"></script>
 <script src="pills.js"></script>
 <script src="lexrows.js"></script>
 <script src="wordcheck.js"></script>

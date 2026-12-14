@@ -37,6 +37,17 @@ window.pbBlocks = (() => {
     if (fn) return `${fn[1] ?? fn[2]} (code)`;
     return firstLine(t) || '(empty code)';
   };
+  /** Code that holds only import lines (and blank lines or comments): the file header. */
+  const isFileHeader = (code) => {
+    const lines = String(code || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('//'));
+    return (
+      lines.some((l) => /^import\b/.test(l)) &&
+      lines.every((l) => /^import\b/.test(l) || /^[}\w$,\s]*\}?\s*from\s/.test(l) || /^[\w$,{}\s]+$/.test(l))
+    );
+  };
   const firstLine = (s) => {
     const l = String(s || '').split('\n')[0];
     return l.length > 70 ? `${l.slice(0, 67)}…` : l;
@@ -2256,6 +2267,21 @@ window.pbBlocks = (() => {
       case 'code':
         b.setFieldValue(titleOf(m.code), 'PREVIEW');
         extra.code = m.code;
+        // Import lines are plumbing the editor owns (it adds a missing package import on save):
+        // one folded "file header" row, fixed in place; right-click → Edit text shows them (W0, P5).
+        if (isFileHeader(m.code)) {
+          const n = String(m.code)
+            .split('\n')
+            .filter((l) => /^\s*import\b/.test(l)).length;
+          b.setFieldValue(`▸ file header (${n} import${n === 1 ? '' : 's'}, hidden)`, 'PREVIEW');
+          b.setTooltip(
+            'The file header: import lines the editor owns. Saved byte for byte; right-click → Edit text to see them.',
+          );
+          b.setMovable(false);
+          b.setDeletable(false);
+          b.setColour('#4a5366');
+          extra.fileHeader = true;
+        }
         break;
     }
     setData(b, extra);

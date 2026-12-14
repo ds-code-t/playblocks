@@ -2879,8 +2879,11 @@
     const files = await call('spec.list');
     draw(
       files.length
-        ? html`${files.map((f) => html`<li><a href="#" data-file=${f}>${f}</a></li>`)}`
-        : html`<li class="muted">no specs</li>`,
+        ? html`${files.map(
+            (f) =>
+              html`<li><a href="#" data-file=${f} title=${f}>${window.pbShortName ? window.pbShortName(f) : f}</a></li>`,
+          )}`
+        : html`<li class="muted">no tests</li>`,
       $('#file-list'),
     );
   }
@@ -4476,16 +4479,8 @@
 
   // ---- template references as pills ----
   function pills(model) {
-    const text = JSON.stringify(model);
-    const names = new Set([...text.matchAll(/\{\{\s*([^}|]+?)\s*(?:\|[^}]*)?\}\}/g)].map((m) => m[1]));
-    const walk = (bs) => {
-      for (const b of bs) {
-        if (b.kind === 'data') names.add(b.name);
-        if (b.body) walk(b.body);
-        if (b.else) walk(b.else);
-      }
-    };
-    walk(model.blocks);
+    // Read from the model's strings, unescaped and de-duplicated (P7: no JSON.stringify).
+    const names = new Set(window.pbRefs.referencesOf(model));
     draw(
       names.size
         ? html`${[...names].map((n) => html`<button type="button" class="pill" data-pill=${n}>{{${n}}}</button>`)}`
