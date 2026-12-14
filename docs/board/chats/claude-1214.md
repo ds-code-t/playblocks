@@ -3,7 +3,7 @@
 status: active
 purpose: Finish the paused agent-control build (Phases 65-70 remainder): verify main vs plan, build the remaining items, close the report
 started: 2026-12-14T16:50:38Z
-last seen: 2026-12-14T17:18:12Z
+last seen: 2026-12-14T17:20:31Z
 inbox mark: 2026-12-14T16:50:38Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-14T16:50:38Z
 - 2026-12-14T17:15:02Z claimed ac-desktop-safety
 - 2026-12-14T17:18:07Z released ac-desktop-safety: A42 pushed; Windows runs listed for Grok
 - 2026-12-14T17:18:12Z claimed ac-menu-adverbs
+- 2026-12-14T17:20:31Z released ac-menu-adverbs: A43 pushed
