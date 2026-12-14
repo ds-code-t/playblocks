@@ -164,3 +164,43 @@ test('dense mode records locals at a throw and the next click still runs', {
   const value = await cli('eval', "document.querySelector('#ok').textContent");
   assert.equal((value.items?.[0] as { value?: string })?.value, 'Ok', JSON.stringify(value));
 });
+
+test('dense items: net.resend, audit.forms and emulate --sensor on a live page', {
+  timeout: 120_000,
+}, async (t) => {
+  const server = createServer((req, res) => {
+    if (req.url === '/api') {
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return;
+    }
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end(
+        `<!doctype html><title>F</title><form><input id="a"><input id="a"></form><script>fetch('/api')</script>`,
+      );
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const cwd = tempDir(t, 'pb-phase70-items-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+    server.close();
+  });
+  assert.ok((await cli('session', 'start', url, '--dense')).ok);
+  const net = await cli('watch', '--kinds', 'net', '--wait', '3000');
+  const rows = (net.items?.[0] as { rows?: Record<string, unknown>[] } | undefined)?.rows ?? [];
+  const api = rows.find((r) => String(r.url).endsWith('/api') && r.id !== undefined);
+  assert.ok(api, JSON.stringify(rows.slice(0, 4)));
+  const again = await cli('net.resend', String(api.id));
+  assert.ok(again.ok, JSON.stringify(again.err));
+  assert.equal((again.items?.[0] as { status?: number } | undefined)?.status, 200);
+  const forms = await cli('audit.forms');
+  assert.ok(forms.ok, JSON.stringify(forms.err));
+  assert.match(JSON.stringify(forms.items), /Form|no form issues/);
+  const sensed = await cli('emulate', '--sensor', 'accelerometer:0,9.8,0');
+  assert.ok(sensed.ok, JSON.stringify(sensed.err));
+  assert.equal((await cli('emulate', '--sensor', 'compass:1')).err?.code, 'E_INPUT');
+  assert.ok((await cli('emulate', '--reset')).ok);
+});

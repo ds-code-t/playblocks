@@ -280,6 +280,10 @@ export const emulate = defineOp({
     locale: { type: 'string' },
     timezone: { type: 'string' },
     geolocation: { type: 'string', desc: 'latitude,longitude' },
+    sensor: {
+      type: 'string',
+      desc: 'a device sensor reading: accelerometer|gyroscope|magnetometer|gravity|linear-acceleration:x,y,z, or ambient-light:lux',
+    },
     userAgent: { type: 'string' },
   },
   async run(i: Record<string, unknown> & { session?: string; reset?: boolean }, ctx) {
@@ -305,9 +309,11 @@ export const emulate = defineOp({
       'locale',
       'timezone',
       'geolocation',
+      'sensor',
       'userAgent',
     ])
       take(k);
+    const sensor = patch.sensor ? sensorOf(patch.sensor) : undefined;
     const { replaced, now } = nextEmulation(s.emulation ?? {}, patch, !!i.reset);
     if (i.reset) {
       await page.emulateMedia({ colorScheme: null, reducedMotion: null, contrast: null, forcedColors: null });
@@ -326,9 +332,18 @@ export const emulate = defineOp({
         .catch(() => undefined);
       await send(cdp, 'Emulation.clearGeolocationOverride').catch(() => undefined);
       await send(cdp, 'Emulation.setEmulatedVisionDeficiency', { type: 'none' }).catch(() => undefined);
+      const had = s.emulation?.sensor ? sensorOf(s.emulation.sensor) : undefined;
+      if (had)
+        await send(cdp, 'Emulation.setSensorOverrideEnabled', { enabled: false, type: had.type }).catch(
+          () => undefined,
+        );
       s.emulation = {};
       s.last = undefined;
       return { replaced, now: {} };
+    }
+    if (sensor) {
+      await send(cdp, 'Emulation.setSensorOverrideEnabled', { enabled: true, type: sensor.type });
+      await send(cdp, 'Emulation.setSensorOverrideReadings', { type: sensor.type, reading: sensor.reading });
     }
     if (patch.colorScheme || patch.reducedMotion || patch.contrast || patch.forcedColors) {
       const media: Record<string, string> = {};
@@ -623,3 +638,18 @@ export const devtoolsOps: OpDef[] = [
   listeners,
   axQuery,
 ];
+
+const XYZ_SENSORS = ['accelerometer', 'gyroscope', 'magnetometer', 'gravity', 'linear-acceleration'];
+
+/** `accelerometer:0,9.8,0` or `ambient-light:300` as a DevTools sensor override. */
+export function sensorOf(text: string): { type: string; reading: Record<string, unknown> } {
+  const m = /^([a-z-]+):(.+)$/.exec(text.trim());
+  const nums = m ? m[2].split(',').map((x) => Number(x.trim())) : [];
+  if (m && XYZ_SENSORS.includes(m[1]) && nums.length === 3 && nums.every(Number.isFinite))
+    return { type: m[1], reading: { xyz: { x: nums[0], y: nums[1], z: nums[2] } } };
+  if (m && m[1] === 'ambient-light' && nums.length === 1 && Number.isFinite(nums[0]))
+    return { type: m[1], reading: { single: { value: nums[0] } } };
+  throw new PbError('E_INPUT', `"${text}" is not a sensor reading`, {
+    possibleCause: `the reading may be ${XYZ_SENSORS.join('|')}:x,y,z or ambient-light:lux`,
+  });
+}

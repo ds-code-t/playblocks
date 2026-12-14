@@ -57,3 +57,9 @@ These are the `devtools` group. Ask for the summary. Do not ask for a raw body o
 - `eval --pure` reads a value and refuses a write. Next: `step` when you meant to change the page.
 - `ax_query --role button --name Keep` asks Chrome's accessibility tree. `ax_query --full` writes the tree to a file and returns a count. Next: `find` when you need to act.
 - `export_har <run>` and `export_otel <run>` write a file beside the run and return its path. Secret headers are redacted. No network call.
+- `state_clear` clears the session's cookies and every storage type of the page's origin, and names what it removed. Next: `state_digest` to see it is empty. A saved test records the same names, never values, at its start and end (`k: state` entries on the log).
+- `net_resend <id>` sends that request again with the session's cookies and returns its status, time and size, not the body. A request that had a body needs `--body`. Next: `net_get` on the new row when you need its headers.
+- `audit_forms` is Chrome's form check on the live page (a field without a label, a bad autocomplete, a duplicate id), one short line each.
+- `emulate --sensor accelerometer:0,9.8,0` (also gyroscope, magnetometer, gravity, linear-acceleration, or `ambient-light:300`) overrides a device sensor. `--geolocation lat,lon` sets the position. Next: `emulate --reset`.
+- `session_start --dense` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.
+- A `console` row on `watch` keeps up to three non-text arguments as JSON previews in `args`, 80 characters each. Read `args` before you reach for `eval`.

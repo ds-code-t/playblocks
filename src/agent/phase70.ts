@@ -56,9 +56,34 @@ interface CdpClient {
   off(event: string, handler: (params: unknown) => void): void;
 }
 
+interface AsyncTrace {
+  description?: string;
+  callFrames?: { functionName?: string; url?: string; lineNumber?: number }[];
+  parent?: AsyncTrace;
+}
+
 interface Paused {
   reason?: string;
   callFrames?: { scopeChain?: { type?: string; object?: { objectId?: string } }[] }[];
+  asyncStackTrace?: AsyncTrace;
+}
+
+/**
+ * The async frames behind a paused exception (dense sessions set the async stack depth): each
+ * hop's description and its first frame, nearest first, at most `max` hops.
+ */
+export function asyncFrames(trace: AsyncTrace | undefined, max = 5): string {
+  const out: string[] = [];
+  for (let t = trace; t && out.length < max; t = t.parent) {
+    const f = t.callFrames?.[0];
+    const where = f
+      ? `${f.functionName || '(anonymous)'} ${String(f.url ?? '')
+          .split('/')
+          .pop()}:${(f.lineNumber ?? 0) + 1}`
+      : '';
+    out.push([t.description, where].filter(Boolean).join(' '));
+  }
+  return out.join(' < ');
 }
 
 interface PropValue {
@@ -266,7 +291,9 @@ async function onPaused(s: Session, client: CdpClient, params: Paused): Promise<
   try {
     if (s.dense && params.reason === 'exception') {
       const locals = await readLocals(client, params);
-      if (locals) attachLocals(s, locals);
+      const hops = asyncFrames(params.asyncStackTrace);
+      const text = [locals, hops ? `async: ${hops}` : ''].filter(Boolean).join(' ');
+      if (text) attachLocals(s, text);
     }
   } catch {
     // The page still resumes.
@@ -303,7 +330,65 @@ async function ensureDebugger(s: Session, exceptions: boolean): Promise<CdpClien
 /** Dense sessions pause on an uncaught exception only long enough to read locals. */
 export async function armDenseExceptions(s: Session): Promise<void> {
   if (!s.dense || !s.page) return;
-  await ensureDebugger(s, true);
+  const client = await ensureDebugger(s, true);
+  // Dense diagnostics (devtools review, tier B): async frames behind an exception, media player
+  // errors and Reporting API reports become watch rows. A domain this Chrome lacks is one note.
+  const note = (what: string) =>
+    s.watch?.push({ kind: 'log', sub: 'dense', level: 'info', text: `${what} is not in this Chrome` });
+  await client.send('Debugger.setAsyncCallStackDepth', { maxDepth: 32 }).catch(() => note('async stacks'));
+  try {
+    await client.send('Media.enable');
+    client.on('Media.playerErrorsRaised', (p) => {
+      const ev = p as { playerId?: string; errors?: { errorType?: string; code?: number; data?: unknown }[] };
+      for (const e of ev.errors ?? [])
+        s.watch?.push({
+          kind: 'log',
+          sub: 'media',
+          level: 'error',
+          code: e.errorType,
+          text: `media player ${ev.playerId ?? ''} ${e.errorType ?? 'error'} ${e.code ?? ''}`.trim(),
+        });
+    });
+  } catch {
+    note('the Media domain');
+  }
+  try {
+    await client.send('Network.enableReportingApi', { enable: true });
+    client.on('Network.reportingApiReportAdded', (p) => {
+      const r = (p as { report?: { type?: string; initiatorUrl?: string; destination?: string } }).report;
+      s.watch?.push({
+        kind: 'log',
+        sub: 'report',
+        level: 'warn',
+        code: r?.type,
+        text: `report ${r?.type ?? ''} to ${r?.destination ?? ''}`.trim(),
+        ...(r?.initiatorUrl ? { where: r.initiatorUrl } : {}),
+      });
+    });
+  } catch {
+    note('the Reporting API');
+  }
+}
+
+/** Form problems Chrome finds (labels, autocomplete, duplicate ids), as short lines. */
+export async function formIssues(s: Session): Promise<string[]> {
+  if (!s.page) throw new PbError('E_UNSUPPORTED', 'audit.forms works on browser sessions');
+  const client = await cdpOf(s);
+  let res: { formIssues?: { code?: string; details?: Record<string, unknown> }[] };
+  try {
+    await client.send('Audits.enable').catch(() => {});
+    res = (await client.send('Audits.checkFormsIssues')) as typeof res;
+  } catch (e) {
+    throw cdpError('Audits.checkFormsIssues', e);
+  }
+  return (res.formIssues ?? []).slice(0, 50).map((f) => {
+    const inner = Object.values(f.details ?? {})[0] as Record<string, unknown> | undefined;
+    const kind =
+      inner && typeof inner === 'object'
+        ? Object.values(inner).find((v) => typeof v === 'string')
+        : undefined;
+    return `${String(f.code ?? 'issue').replace(/Issue$/, '')}${kind ? ` ${String(kind)}` : ''}`;
+  });
 }
 
 /** Evaluate without running a write. The expression is sent as itself, not wrapped in a function. */
@@ -817,7 +902,58 @@ const memCounters = defineOp({
   },
 });
 
+const netResend = defineOp({
+  name: 'net.resend',
+  summary:
+    "Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body",
+  tags: WRITE,
+  host: 'session',
+  params: {
+    id: { type: 'string', required: true, pos: 0, desc: 'the request id from a watch row' },
+    body: { type: 'string', desc: 'the body to send, for a request that had one (POST, PUT, ...)' },
+    ...sessionParam,
+  },
+  async run(i: { id: string; body?: string; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.context) throw new PbError('E_UNSUPPORTED', 'net.resend works on browser sessions');
+    const row = s.watch?.rows.find(
+      (r) => r.kind === 'net' && String(r.id) === i.id && typeof r.url === 'string',
+    );
+    if (!row)
+      throw new PbError('E_NOT_FOUND', `no request ${i.id} on this session`, {
+        possibleCause: 'the id may be from an earlier session (watch --kinds net lists current ids)',
+      });
+    const method = String(row.method ?? 'GET').toUpperCase();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && i.body === undefined)
+      throw new PbError('E_INPUT', `${method} ${row.url} had a body, which is not kept`, {
+        possibleCause: 'give the body to send with --body (net.get shows the request, not its body)',
+      });
+    const t0 = Date.now();
+    const res = await s.context.request.fetch(String(row.url), {
+      method,
+      ...(i.body !== undefined ? { data: i.body } : {}),
+    });
+    const bytes = (await res.body().catch(() => Buffer.alloc(0))).length;
+    return { method, url: row.url, status: res.status(), ms: Date.now() - t0, bytes };
+  },
+});
+
+const auditForms = defineOp({
+  name: 'audit.forms',
+  summary:
+    "Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each",
+  tags: READ,
+  host: 'session',
+  params: { ...sessionParam },
+  async run(i: { session?: string }, ctx) {
+    const lines = await formIssues(sessionsOf(ctx).get(i.session));
+    return lines.length ? lines : ['no form issues'];
+  },
+});
+
 export const phase70Ops: OpDef[] = [
+  netResend,
+  auditForms,
   netMock,
   netBlock,
   netThrottle,
