@@ -1,6 +1,6 @@
 # Workbench GUI reorganization: plan
 
-Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI; running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
+Status: proposal for Dan, written 2026-12-14 (MST) by the PlayBlocks bot from the brainstorm with Dan (his messages t207u to t214u, and his direction t219u of 2:53 PM MST and t220u of 2:57 PM MST from his live tour of the new GUI, and his decisions and notes from the agent-driven tour, about 3:10 to 3:20 PM MST (m30, m35); running notes in `review/gui-plan-notes.md` outside the repo). Part of it is built: `docs/review/grok-gui-test-2026-12-14.md` lists what is built (W0 to W4, W5 slim, W6, W7 element types, part of W9) and what is not. Nothing here is locked by this document. Where Dan decided something it says so and cites his message; where the plan fills a gap with general guidance or a recommendation it says "proposal". Where a point would touch a lock or a guiding principle it is flagged in section 11 and asked in section 12, never settled here.
 
 Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regression/hcr.md` (the Human Collaboration Regression), `AGENTS.md` (principles 3, 9, 10, 13, 14, 17, 18, 20, 22 to 24; "Operation tagging"), `docs/design.md` ("Workbench"; batches 10, 11, 15, 32 and 33), `docs/plan.md` (lines 708 to 714: the master block, locked), `src/workbench/README.md`, `guide/workbench.md`, `docs/review/word-inventory.md` (every word category), `src/steps/profiles.ts` and `src/describe/categories.ts` (what a profile holds today).
 
@@ -31,13 +31,23 @@ Read with: `docs/review/grok-gui-test-2026-12-14.md` (what is built), `docs/regr
 13. **Every block has its own mini tutorial** that walks the person through it (4.8).
 14. **Tutorials are predefined and run without an AI agent driving them.** AI agents can trigger a predefined tutorial, but don't author it live (4.8, 8.2).
 15. **A scratch work area** for trying out and learning blocks, separate from project tests and not saved into the project (4.8).
-16. **The file-header block needs a clear label or explanation** (P13 in 2.1).
+16. **The file-header block needs a clear label or explanation** (P13 in 2.1). *Superseded by Dan's decision m30 (item 18): the file header is not on the canvas at all.*
 
 **Dan's decision on the master block (t223u, 3:03 PM MST):**
 
 17. **The master block must not open as a popup or dialog**, because that breaks consistent Blockly use. It is a block, so it must be accessible and editable in the main Blockly editor like any other block: in the main canvas workspace, not a modal and not a separate mini-editor (section 6).
 
 **GUI principle from Dan (t224u, 3:07 PM MST).** Popups or dialogs as special-case exceptions to the Blockly or editor model go against the project's whole guiding philosophy. Everything must be streamlined: **one consistent editing model, no one-off popups.** **Every change cleans up what it replaces:** old paths and dialogs are retired in the same phase as their replacement, and their tests are updated together with the feature, never weakened ("We always want to clean up after changes"). Section 5.1 applies this to every dialog and popup the plan keeps.
+
+**Dan's decision on the canvas content (m30, agent-driven tour, about 3:10 to 3:20 PM MST).** Dan: "Only Playwright Test steps need to be represented in blockly. Not code like imports or any other boiler plate and file headers."
+
+18. **The canvas shows only test steps.** Imports, other boilerplate and file headers are not blocks on the canvas; they are handled invisibly and saved back unchanged. The code stays reachable through the Code view or Files. This supersedes the folded file-header row (W0, 4.5 "Hidden plumbing") and the file-header label item (16 above, P13, and W14 part (e)); the header row is retired in W2, the canvas phase, per the cleanup rule (4.5).
+
+**Notes from Dan's agent-driven tour (about 3:10 to 3:20 PM MST).**
+
+19. **Three distinct highlight kinds** (m35): (a) selected blocks (P15); (b) the existing agent-cue blink, which works as it should; (c) new, an **execution trail**: the currently executing block is highlighted, the previous block a little dimmer, and the one before that dimmer still. All three must be visually distinct from each other (4.5.3).
+20. **Names and labels are self-explanatory**: Dan did not know what the canvas tab names and Explorer mode names refer to (P17, 4.8).
+21. **Pace of agent-driven tours and tutorials:** one step at a time, and wait for the person after each (4.8, 9.3).
 
 **Core requirements added by Dan (t214u), binding on everything below:**
 
@@ -75,10 +85,11 @@ What exists today (read from the repo on 2026-12-14, `main` at `dcbcb46d`):
 | P10 | Settings and the master block are HTML forms and a modal, not the framing block the locked design asks for (see 2.2). | `app.js` 3690 to 3740 |
 | P11 | No search across tests, flows, data, definitions and steps. | none exists; `search.*` ops search snapshots and logs only |
 | P12 | No light theme, no small-width behaviour, almost no ARIA, no command palette, no layout memory. | section 2 |
-| P13 | **Usability finding (Dan's direction, t220u).** The grey file-header block that folds the import lines is not self-explanatory: its label ("▸ file header (2 imports, hidden)") and tooltip do not say what it is for or that the editor owns those lines, so a person new to the Workbench cannot tell whether it matters. It needs a clear label or explanation (4.5, "Hidden plumbing"). | `blocks.js` lines 2332 to 2339; Dan's tour |
+| P13 | **Usability finding (Dan's direction, t220u).** The grey file-header block that folds the import lines is not self-explanatory: its label ("▸ file header (2 imports, hidden)") and tooltip do not say what it is for or that the editor owns those lines, so a person new to the Workbench cannot tell whether it matters. It needs a clear label or explanation (4.5, "Hidden plumbing"). **Superseded by Dan's decision m30:** the file header is not shown on the canvas, so no label is needed; the row is retired in W2. | `blocks.js` lines 2332 to 2339; Dan's tour |
 | P14 | **Usability finding (Dan's direction, t220u).** Many blocks are confusing in general; it is not clear how to build even a simple click step sentence. Addressed by the tutorials and the scratch area (4.8). | Dan's tour |
 | P15 | **Usability finding (Dan, live tour, t222u).** The selection highlight is too vague: only the last-selected block is clearly highlighted, and the other blocks in the selection are too subtle. Every selected block needs a clearly visible, equal-strength highlight, with the most recent block or anchor distinguishable but not the only obvious one, and a distinct style for agent-set highlights versus the person's selection (4.5.1, item 6). | Dan's tour |
 | P16 | **Gap against Dan's decision (t223u, 3:03 PM MST): the master block is not in the main Blockly workspace.** Today it is drawn in its own small Blockly workspace above the canvas (`frame.js`, `#frame-ws`, injected separately, A57), and it can still be opened in the master dialog (`#master-dialog`, `openMaster` in `app.js`; the Settings ▸ Master block command clicks `#master`), which A52 kept until parity. Neither is the main canvas workspace, so both are gaps against the decision: the master block must be accessible and editable in the main Blockly editor like any other block. | `frame.js`; `index.html` `#master-dialog`; A52, A57 |
+| P17 | **Usability finding (Dan, agent-driven tour, about 3:10 to 3:20 PM MST).** Dan does not know what the canvas tab names and the Explorer mode names refer to. Names and labels of tabs, modes and other parts of the Workbench need to be self-explanatory: a plain-language name, and a tooltip or short explanation where the name alone is not enough. The built-in tutorial walks through them (4.8, W14). | Dan's tour |
 
 ### 2.2 Gaps from locked design, recorded for Dan's t213u
 
@@ -103,7 +114,7 @@ Four main panels plus the top bar and a status line. **Explorer** (left), **Canv
 │▦ │ [Tests][Data][Files]│ ┌ MASTER BLOCK  (slim frame)  ⚙ headline ▾ ──┐│ [Page][Control│
 │▥ │ [Definitions]       │ │ ┌ launch  (this run)                       ││  & Record]    │
 │◈ │ 🔍 filter…          │ │ │ ┌ test  read values off the page         ││ [Palette &    │
-│  │ ▾ Tests             │ │ │ │ ▸ file header (2 imports, hidden)      ││  References]  │
+│  │ ▾ Tests             │ │ │ │ step  open the page                          ││  References]  │
 │  │   ▾ 7-page-as-data  │ │ │ │ step  click the "Save" Button          ││               │
 │  │      read values…   │ │ │ │ step  ensure …                         ││ Snapshot      │
 │  │ ▾ Flows             │ │ │ └─────────────────────────────────────────┘│ Audit         │
@@ -256,7 +267,7 @@ Pointers: every node has a stable pointer, proposal: `defs:Pega/Claims/types/Dro
 ### 4.5 Canvas and the block menu
 
 - **Tabs** for open items (a test or flow, a data file, a profile or a definition node, the master frame), each with a dirty dot, a close button and a middle-click close; reopening restores. The view switch (Steps, Picture, Code, Log) is a segmented control in the canvas's own toolbar, with the log's run selectors beside it, shown only for a test. **Split…** keeps its meaning (a second spec beside the first, drag steps across).
-- **Hidden plumbing.** Import lines and other plumbing the editor owns collapse into one folded "file header" row ("2 imports, hidden"), closed by default; opening it shows them as read-only code (they are still saved byte for byte: it is a view change only). Fixes P5. (Dan agreed the imports are not for the canvas, t207u.) **P13 (t220u):** the folded row needs a clear label or explanation; the wording is not decided here (Q22).
+- **Imports, boilerplate and file headers are not on the canvas** (Dan's decision, m30). The canvas shows only test steps. Imports, other boilerplate and file headers are handled invisibly and saved back unchanged (byte for byte when nothing in the file's steps changed). The code stays reachable through the Code view or Files. Fixes P5. *Superseded:* the folded "file header" row built in W0 ("2 imports, hidden"), which collapsed those lines into one closed row, and the label question P13 (t220u; Q22); the row is retired in W2 per the cleanup rule (t224u), with its tests updated together with the change, never weakened.
 - **The block menu** replaces the flat strip. It is a categorized flyout with a search box at the top, opened by a toolbar button and docked beside the canvas; recent blocks on top; every block has a plain-language name and a one-line tooltip, and the cryptic ones are renamed in the menu only (a code-visible label stays in the block's tooltip): "text value" (`pb_pill`, the empty quote), "pick by position" (`pb_pos`, `#1`), "reach into a value" (`pb_reach`, `( ).name`). Proposal: adjust the categories to the real blocks:
 
 | Category | Blocks (type) | Note |
@@ -301,6 +312,18 @@ Pointers: every node has a stable pointer, proposal: `defs:Pega/Claims/types/Dro
 4. **Mapping to ops.** Play uses `test` (the run op; a "from block" or "selection" scope is a gap, ✚, until an option exists). Pause and stop at a breakpoint use `pause.resume` (continue, step, stop). Pausing a running test that is not at a breakpoint, and stopping a running test from outside, are gaps (✚): no such op exists today. The hover buttons call only these ops, through commands in the command registry (8.2), so the agent can do the same.
 5. The existing pause bar and "Pause here" stay; the hover buttons are the same commands shown on the block.
 
+#### 4.5.3 Three highlight kinds (Dan's note, m35)
+
+Dan named three highlight kinds, which must all be visually distinct from each other (by more than colour: a label, line style, badge or motion):
+
+| Kind | Meaning | State |
+| --- | --- | --- |
+| (a) Selection | the blocks the person or an agent selected (4.5.1, P15) | required by t219u and t222u |
+| (b) Agent cue | the existing agent-cue blink that shows where the agent is acting | works as it should (Dan, m35); unchanged |
+| (c) Execution trail | the currently executing block is highlighted, the previous block a little dimmer, and the one before that dimmer still (m35) | **new**; W11 |
+
+**Execution trail (c).** While a test runs, the canvas shows where execution is: the current block at full strength, then two earlier blocks fading. It follows the run, so it also shows a run paused at a breakpoint. It is view state and is never saved in a spec. Agents can read which block is executing now and the two before it (8.2), so an agent touring the Workbench can say what is running. When a block is both selected and executing, both styles stay recognisable. The styles are entries in the style dictionary (`wb.styles`). How long the trail stays after a run ends is not decided (Q29).
+
 ### 4.6 Inspector (right, with tabs)
 
 Replaces the long scroll (P2). Tabs (Dan accepted the split, t207u):
@@ -332,7 +355,10 @@ A panel of its own (not squeezed under the references), docked bottom-right by d
 2. **A mini tutorial for every block** (t220u): each block kind in the block menu and each block on the canvas offers its own mini tutorial that walks the person through that block.
 3. **Predefined, no agent needed** (t220u): tutorials are written in advance and shipped with PlayBlocks. They run on their own, with no AI agent driving them. An AI agent can **trigger** a predefined tutorial, but does not author it live. The person's progress is kept for them (browser storage, as the layout is, 8.8), never in the project.
 4. **Scratch work area** (t220u): a place to try out and learn blocks, separate from the project's tests, and **not saved into the project**. It is where the tutorials can have the person build a step without touching a project test. Its lifetime (kept across reloads or cleared) is not decided here (Q23).
-5. **How a tutorial shows itself** can reuse the collaboration tools (highlights, labels, walkthrough steps, 9.5) once those work in the Workbench window; the plan does not decide the drawing.
+5. **Names and labels (P17).** Names and labels of the canvas tabs, the Explorer modes and other parts of the Workbench are self-explanatory. The built-in tutorial walks a person through the tabs and Explorer modes and says what each refers to (W14).
+6. **Pace (Dan, agent-driven tour).** An agent-driven tour, and a tutorial, goes one step at a time and waits for the person after each step (also 9.3).
+7. **How a tutorial shows itself** can reuse the collaboration tools (highlights, labels, walkthrough steps, 9.5) once those work in the Workbench window; the plan does not decide the drawing.
+
 
 **Ops.** None exists for tutorials today. Gaps (✚): `tutorial.list` (the predefined tutorials and their steps' titles), `tutorial.start <id>` (start one, for the person or triggered by an agent), `tutorial.state` (which tutorial and step is current), `tutorial.next`, `tutorial.back`, `tutorial.stop`; and for the scratch area `scratch.open`, `scratch.state`, `scratch.clear` (names proposed; check `ops` first). Each tutorial is data shipped with the package, so an agent can list and start it but has no op to write one.
 
@@ -443,7 +469,7 @@ Each leaf has a **Try** box in the Inspector so a definition is tested where it 
 - **Tokens, not one-offs.** One set of CSS custom properties (colour roles, a 4 px spacing grid, a type scale, radii, elevation, one accent colour) shared by the page chrome and the Blockly theme pair. New files, not edits to the 1,825-line `style.css`, so each area is replaceable (principle 1).
 - **Three levels of emphasis:** structure (frames, tabs, headers), content (blocks, trees, forms), assist (hints, badges, tooltips). Destructive actions are the only red buttons; the default button of every dialog is the safe one.
 - **One verb vocabulary** across menus, context menus and the palette (Open, Open beside, Rename, Duplicate, Copy key, Reveal, Reset), each with the same icon.
-- **Progressive disclosure:** closed folds cost one line (file header, outer frames, settings groups, inherited entries); detail opens on demand and re-closes when the selection moves away unless pinned.
+- **Progressive disclosure:** closed folds cost one line (outer frames, settings groups, inherited entries); detail opens on demand and re-closes when the selection moves away unless pinned.
 - **Density setting** (comfortable, compact) for the trees and menus.
 
 ### 8.2 The Workbench is a thin overlay: the op behind every capability
@@ -483,7 +509,23 @@ Each leaf has a **Try** box in the Inspector so a definition is tested where it 
 | Chat panel moved, resized, anchored (t219u) | `wb.layout` (chat size, collapsed); `chat.open`, `chat.dock` (the chat window) | ⊕ size and collapsed; ✚ the chat's position, floating or docked, and its anchor |
 | Built-in tutorial and per-block mini tutorials (Dan's direction, t220u) | none | ✚ `tutorial.list`, `tutorial.start`, `tutorial.state`, `tutorial.next`, `tutorial.back`, `tutorial.stop` (proposed names); an agent may start a predefined tutorial, never write one |
 | Scratch work area (t220u) | none (`sandbox.*` is a different thing, see 4.8) | ✚ `scratch.open`, `scratch.state`, `scratch.clear` (proposed names) |
-| File-header label (t220u, P13) | none needed: a label and tooltip are view text | no op; the label text is read by `wb.state` only if it reports the header |
+| File-header label (t220u, P13) | superseded by Dan's decision m30: the file header is not on the canvas | no op; the code stays reachable through the Code view (`wb.view code`) or Files |
+| Execution trail (m35) | reads of the run: `pause.state`, run events | ✚ the current executing block and the two before it, readable by an agent (`wb.state` or the run events; name to check against `ops`) |
+| Canvas without imports, boilerplate and file headers (m30) | `wb.view code`, `project.file` for the code; spec save keeps the hidden lines | ⊕ reads; check that `wb.state` and `wb.blocks` do not list a header block once the row is retired |
+
+**Agent-control gaps found while an agent drove the GUI (Dan's agent-driven tour, about 3:10 to 3:20 PM MST).** Each is a capability a person has in the window that an agent cannot reach by an op today, or an op that does not do what its name suggests. Under principle 9 and the thin-overlay rule each needs an op (or a fix to an existing one) before an agent can rely on it. The ops named are proposals; check `ops` first.
+
+| # | Gap | Op needed (proposed) |
+| --- | --- | --- |
+| G1 | `wb.command` runs a menu item and closes the menu, so no op can open a menu and hold it open to show it to the person. | ✚ open a menu and keep it open, and close it (for example `wb.command <menu> --open` / `--close`, or a menu part of `wb.layout`); `wb.state` reports which menu is open |
+| G2 | `wb.search ">"` runs a project search instead of showing the command list; and `""` does not clear the box (a single space does). | ✚ fix: `>` enters command mode as typing it does; an empty text clears the box |
+| G3 | `wb.command settings.master` opens the old master dialog, and no op opens or collapses the new master block. | ✚ open, expand and collapse the master block in the main workspace (a master pointer on `wb.open`, or the frame's slim and open state), consistent with t223u; the old dialog is retired in W5 |
+| G4 | No op closes dialogs such as the shortcuts list or the master dialog. | ✚ close an open dialog (for example `wb.dialog --close`); `wb.state` reports open dialogs. Dialogs that the cleanup rule retires (5.1) need this only while they exist |
+| G5 | No op toggles "Follow the agent" (it is stored in browser storage). | ✚ read and set "Follow the agent" (a part of `wb.layout` or its own op) |
+| G6 | No op adds a block, opens a new tab or a scratch tab, or opens an element type's editor from Definitions (`wb.explorer --reveal` only focuses a row). | ✚ add a block (a block op or `spec.emit` path reachable from the window); ✚ open a new tab and a scratch tab (`scratch.open`, 4.8); ✚ open a definition's editor by pointer (`wb.open defs:…`) |
+| G7 | `defs.tree` lists only profile names for built-in profiles, with no element types, and `defs.tree --find button` returns nothing. | ✚ fix `defs.tree`: built-in profiles list their element types and other entries; `--find` matches them |
+| G8 | `wb.blocks click` returns nothing, because the click block is called "sentence step", so the catalogue search misses words that appear only in the step text. | ✚ fix `wb.blocks` search to also match verbs and words in the step text (or say which block kind holds them) |
+| G9 | `wb.explorer --mode data` returned 0 rows once (unconfirmed). | re-check; if confirmed, ✚ fix |
 
 *Note on the block menu and principle 24.* The categories in 4.5 are a **proposal for Dan's reading**; the build derives the menu from the one grammar model and the block registry (word categories, verb groups), never from a second hand-written list in `app.js`, so the grammar stays the logic. The category names are labels over groups the model already has.
 
@@ -563,6 +605,7 @@ The **Human Collaboration Regression** (`docs/regression/hcr.md`; its chats, que
 - **Drive.** Every new view (4.2 to 4.7, 6) has a `wb.*` op (8.2). The agent can open a test, a data property or a definition by pointer, switch Explorer mode, search, collapse or size a panel, switch theme, and read all of it back.
 - **Chat.** The Chat panel is first-class and always reachable (rail icon, Alt+4, `wb.layout`). The agent can write to it, ask questions, and read the person's answers whether it is collapsed or not.
 - **Lock out.** Shared control keeps its meaning exactly: the agent takes control (`control.take`), the page shield holds the person's input on the page under test, and the control chip shows it. *Flagged (Q8; A48 left it as today, page only):* today control covers the page session and the input to it, not the Workbench window's own editing. If Dan wants "lock out humans" to also freeze editing in the Workbench window (canvas, trees), that is a **new capability** (a scope on `control.take` plus a visible read-only state), not something this plan assumes. Dan's t219u asks for the page's overlay tools inside the Workbench window (9.5); the page's shield and banner are among the overlay's parts, so that direction bears on Q8, and the plan does not decide it.
+- **Pace (Dan, agent-driven tour).** When an agent drives the Workbench to show it to a person, it goes one step at a time and waits for the person after each step.
 - **Collaborate.** The agent never silently overrides the person's work in the window. If the person has unsaved edits in the tab an agent op would replace, the agent's `wb.open` opens a **new tab** instead and says so in its reply; dialogs the person opened are not closed by an agent op; the agent's navigation flashes and announces itself (cues above); the person can say "follow the agent" (the tab and tree follow agent navigation) or not (the agent's opens are shown as tab badges only). A person's explicit act always wins over an agent's view op.
 - **No GUI-only decisions an agent cannot make.** The first-edit dialog (section 5) and the "edit the original" warning are *views of op arguments*: an agent chooses `copy` (the default) or `--original` with the returned usage count directly; nothing waits on a click only a human can make.
 
@@ -606,12 +649,18 @@ The **Human Collaboration Regression** (`docs/regression/hcr.md`; its chats, que
 
 On current `main`, `src/steps/master.ts` saves the master block as `pb_settings/master.ts`, and `docs/plan.md` (line 708) says `playblocks.settings.yaml` goes away. Two places still name the old file: HCR 54's pass criterion in `docs/regression/hcr.md` ("`playblocks.settings.yaml` holds the pause") and step 3 of the test brief `docs/review/grok-gui-test-2026-12-14.md` ("`playblocks.settings.yaml` must change the same way the dialog changes it"). This plan does not change those files; the finding is for their owners.
 
+### 9.8 Agent-control gaps from the agent-driven tour
+
+The gaps G1 to G9 in 8.2 are gaps against Dan's rule that the agent keeps direct control of the Workbench GUI (t214u): each is something the person can do or see in the window that the agent cannot do or read through an op. They belong to the phases that own the part: G1 and G2 to W1 (commands) and W3 (search); G3 to W5 (master block); G4 to the phases that retire or keep each dialog (5.1); G5 to W9 (follow the agent); G6 to W2, W6 and W14 (scratch tab); G7 to W6 (`defs.tree`); G8 to W2 (`wb.blocks`); G9 to W4 (Data mode), after a re-check. A proposed new HCR case:
+
+- **PB-HCR-74 The agent shows the window to the person (A, P).** A opens a menu and holds it open, shows the command list through the search box, opens and collapses the master block in the main workspace, toggles "Follow the agent", opens an element type's editor from Definitions, and closes a dialog that is still there. Pass: each is done by an op, P sees it, and `wb.state` reports it; A goes one step at a time and waits for P after each.
+
 ## 10. Phased implementation
 
 Every phase: Windows and Chrome only, targeted tests only (no full regression), documents rewritten in place, a `CHANGELOG.md` line, the board rules (claim, small commits, fetch and rebase, never force-push), a gap row for anything not built, and the HCR selector migration and parity check of 9.4. **Cleanup (Dan, t224u):** each phase retires, in the same phase, every old path and dialog that its replacement makes redundant, and updates their tests together with the feature, never weakened; there is no separate later step that retires dialogs. Code goes in new files under `src/workbench/site/` and `src/workbench/` (the `app.js` of 4,946 lines is split as areas are touched: layout, commands, explorer, search, definitions, frames, theme), keeping each module replaceable (principle 1).
 
 **W0. Fixes and bookkeeping**
-- Features: fix P7 (References de-duplicated from the model's strings); rename "Specs" to "Tests" in the list heading and short names; fold imports and plumbing into a header row; plain-language names and tooltips for `pb_pill`, `pb_pos`, `pb_reach`; add the gap rows of 2.2 to `docs/review/gaps.md`.
+- Features: fix P7 (References de-duplicated from the model's strings); rename "Specs" to "Tests" in the list heading and short names; fold imports and plumbing into a header row (built; superseded by Dan's decision m30 and retired in W2); plain-language names and tooltips for `pb_pill`, `pb_pos`, `pb_reach`; add the gap rows of 2.2 to `docs/review/gaps.md`.
 - Ops: none new. Docs: `guide/workbench.md` wording. Tests: unit test for the references walk (`app.js` logic moved to a testable module), `spec.test.ts` keeps byte-for-byte save of an untouched file with the header folded, e2e for "no duplicate references" on `7-page-as-data`.
 - HCR: 49, 56 smoke.
 
@@ -621,8 +670,8 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 - HCR: 07, 11, 28, 29, 49, 50, 52; new 59, 60.
 
 **W2. Canvas and block menu**
-- Features: tabs with dirty dots and guards, the canvas toolbar (view switch, log selectors), the categorized block menu with search and recents (derived from the grammar model and block registry), file header fold polish, context toolbar.
-- Ops: `wb.blocks` (read). Tests: e2e (menu, search, add block, view switch, `wb.view` still drives it).
+- Features: tabs with dirty dots and guards, the canvas toolbar (view switch, log selectors), the categorized block menu with search and recents (derived from the grammar model and block registry), context toolbar. **Dan's decision m30:** the canvas shows only test steps; retire the folded file-header row in W2 (cleanup rule, t224u), with imports, boilerplate and file headers handled invisibly and saved back unchanged, and the code reachable through the Code view or Files. Also plain-language names and labels for the canvas tabs (P17), and the `wb.blocks` search fix (G8).
+- Ops: `wb.blocks` (read), fixed to match words in the step text (G8); an op that adds a block from the window (G6, ✚). Tests: e2e (menu, search, add block, view switch, `wb.view` still drives it); e2e that no header row or import block is on the canvas and that an untouched file saves byte for byte (`spec.test.ts` assertions carried over, never weakened); Code view still shows the imports.
 - HCR: 49, 50, 51, 55.
 
 **W3. Explorer (Tests and flows, Files) and search**
@@ -676,6 +725,9 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 - Ops: `test` with a scope for a block or a selection (✚); `pause.resume` (continue, step, stop) at a breakpoint (⊕); pause and stop a running test outside a breakpoint (✚).
 - Docs: `guide/workbench.md`, the agents' guide entry for running.
 - Tests: unit for the command registry entries; e2e (hover shows the buttons; play from a block runs from there; pause and resume; stop) on a scratch project.
+- **Execution trail (Dan, m35):** while a test runs, the currently executing block is highlighted, the previous block a little dimmer, and the one before that dimmer still (4.5.3). The trail is visually distinct from the selection highlight (a) and the agent-cue blink (b), which stays as it is.
+- Ops for the trail: ✚ the current executing block and the two before it, readable by agents (`wb.state` or the run events).
+- Targeted test for the trail: run a test of at least four steps and check that the executing block, the previous one and the one before carry the three fading trail styles in that order; pause at a breakpoint and check the trail stays; select a block and trigger an agent cue, and check the three kinds are drawn differently (computed style or class) in both the light and the dark theme.
 - HCR: 55 (block menu and blocks, unchanged), new 67.
 
 **W12. The page's collaboration tools in the Workbench window**
@@ -693,10 +745,10 @@ Every phase: Windows and Chrome only, targeted tests only (no full regression), 
 - HCR: 07, 11, 62 (chat reachable wherever it is), new 69.
 
 **W14. Tutorials and the scratch work area (Dan's direction, t220u)**
-- Features: the built-in Workbench tutorial that starts with a single click step; a mini tutorial for every block; predefined tutorial data shipped with the package, running with no agent; an agent can start one; the scratch work area, separate from project tests and never saved into the project; the file-header label or explanation (P13).
+- Features: the built-in Workbench tutorial that starts with a single click step; a mini tutorial for every block; predefined tutorial data shipped with the package, running with no agent; an agent can start one; the scratch work area, separate from project tests and never saved into the project; self-explanatory names and labels, and the built-in tutorial walking through the canvas tabs and Explorer modes (P17); tours and tutorials go one step at a time and wait for the person (Dan). The file-header label (P13) is superseded by Dan's decision m30 and is not built.
 - Ops: `tutorial.list`, `tutorial.start`, `tutorial.state`, `tutorial.next`, `tutorial.back`, `tutorial.stop`; `scratch.open`, `scratch.state`, `scratch.clear` (✚, proposed names). Tutorials that point at things in the Workbench window depend on W12.
 - Docs: `guide/workbench.md`, `src/workbench/README.md`, a guide page for the tutorials.
-- Tests: unit (tutorial data is valid, every block kind in the block catalogue `wb.blocks` has a mini tutorial, the scratch area writes nothing under the project); e2e (start the tutorial with no agent, walk to the first click step, open a block's mini tutorial, use the scratch area and check `git status` shows no change in the project, the file-header label).
+- Tests: unit (tutorial data is valid, every block kind in the block catalogue `wb.blocks` has a mini tutorial, the scratch area writes nothing under the project); e2e (start the tutorial with no agent, walk to the first click step, open a block's mini tutorial, use the scratch area and check `git status` shows no change in the project, the tutorial names each canvas tab and Explorer mode).
 - HCR: new 71, 72 and 73.
 
 ## 11. Check against the guiding principles and locks (Dan, t214u)
@@ -770,7 +822,16 @@ Every proposal was read against AGENTS.md principles 1 to 24 and the locked batc
 | Built-in tutorial; mini tutorial for every block | Principle 9: needs ops (gaps named). Principle 22: tutorial content is shipped; whether a project may add or change tutorials is not asked by Dan and is not decided here. No conflict found. |
 | Predefined, runs without an agent; agents only trigger | Consistent with principle 9 (the trigger is an op). No conflict found. |
 | Scratch work area, not saved into the project | Principle 17: nothing the Workbench keeps may be needed to run a test; consistent if nothing is written into the project. Principle 13: plain files are the truth; the scratch area must not become a second source. Where its contents live (browser storage or a throw-away place outside the project files) is not decided (Q23). **Note:** the existing sandboxes live in `.playblocks/sandboxes/` inside the project folder; the scratch area is not that. |
-| File-header label (P13) | Principle 14: the header is a view of unchanged text; a clearer label changes no saved text. No conflict found. |
+| File-header label (P13) | Superseded by Dan's decision m30: the header is not on the canvas. |
+
+**Dan's tour direction (m30, m35 and notes), checked against the principles and locks.**
+
+| Item | Result |
+| --- | --- |
+| Canvas shows only test steps; imports, boilerplate and file headers handled invisibly and saved back unchanged (m30) | **Tension with principle 14 flagged, not resolved:** principle 14 says text the blocks cannot represent "opens as a read-only code block rather than being changed". A raw-code step inside a test is a step; if "only Playwright Test steps" includes it, it stays as a block. Imports and file headers are not steps, so hiding them keeps them unchanged (principle 13, byte-for-byte save). Dan's earlier agreement that imports are not for the canvas (t207u) is consistent. Whether hidden boilerplate ever includes code that changes behaviour is not decided (Q28). The Code view and Files keep the code reachable, consistent with principle 13. |
+| Folded header row (W0) and P13 retired | Cleanup rule (t224u): retired in W2 with its tests updated together, never weakened. |
+| Three highlight kinds (m35) | No conflict found. Principle 9: the trail needs an agent read (gap named). |
+| Self-explanatory names (P17), pace | No conflict found. |
 
 ## 12. Open questions for Dan
 
@@ -797,13 +858,16 @@ Each is a question; nothing is decided here. The plan's recommendation is in bra
 18. **Range.** Is a Shift+click range the blocks in file order between the anchor and the clicked block, and does it include nested blocks inside them?
 19. **Play.** On a block with a selection, does Play run from that block, run the selection, or offer both (a menu on the button)?
 20. **Overlay tools in the Workbench window and lock-out (Q8).** Should the overlay's shield and "Take control" banner come into the Workbench window with the other tools, so the agent's control can cover the window?
-21. **Chat anchor.**21. **Chat anchor.** Who decides the anchor: the person, the agent (through an op), or both, and does the chat follow the anchor or only appear there once?
-22. **File-header label (P13).** What should the folded file-header block say, and should it explain that the editor owns the import lines and saves them unchanged?
+21. **Chat anchor.** Who decides the anchor: the person, the agent (through an op), or both, and does the chat follow the anchor or only appear there once?
+22. **File-header label (P13). Superseded by Dan's decision m30:** the file header is not on the canvas, so no label is needed.
 23. **Scratch area lifetime and place.** Is the scratch area kept across reloads, cleared when the Workbench stops, or cleared by the person? Where does it live, given it is not saved into the project?
 24. **Tutorials.** Who writes and maintains the predefined tutorials and the per-block mini tutorials, and may a project add its own?
 25. **Master dialog until parity (A52) versus t223u. Resolved by Dan (t224u, 3:07 PM MST): yes.** The master dialog and the separate master workspace are removed as soon as the master block works in the main workspace ("We always want to clean up after changes").
 26. **Remaining dialogs that are not clearly editors:** the Playwright-projects part of the Profiles dialog and the query builder (blocks in a dialog). Should they move into the one editing model, and in which phase?
 27. **Confirmations.** The first-edit copy and "Edit the original" prompts, the edit-original warning, the unsaved-change guard and "Rename everywhere" are confirmations that Dan asked for or that guard against loss. Does "no one-off popups" cover confirmations, or only editing surfaces? If it covers them, where should the choice and the warning appear instead (in the leaf, the Inspector, or the status line)?
+28. **Hidden boilerplate (m30).** Does "only Playwright Test steps" leave raw-code steps inside a test as blocks (they are steps), and is any boilerplate that changes behaviour ever hidden? Principle 14 says unrepresentable text opens as a read-only code block.
+29. **Execution trail (m35).** How long does the trail stay after a run ends or stops?
+30. **Names (P17).** Which names should the canvas tabs and Explorer modes use? (Not proposed here.)
 
 ## 13. Decision log
 
@@ -823,6 +887,9 @@ Dan's decisions (his message ids; all 2026-12-14, MST) and what the plan does wi
 | t222u (3:02 PM) | Dan's decision, answering Q16: Ctrl+click toggles individual blocks in or out of the selection; Shift+click selects a range. This replaces the Shift+click pick behaviour of the 2026-12-04 17:10 lock; picked blocks and the selection merge into one shared selection that agents still see in `wb.state`. Also his finding that the selection highlight is too vague (P15) | 2.1 (P15), 4.5.1, 8.2, 9.6 (HCR 66), 10 (W10), 11, 12 |
 | t223u (3:03 PM) | Dan's decision: the master block must not open as a popup or dialog, because that breaks consistent Blockly use; as a block it must be accessible and editable in the main Blockly editor like any other block, in the main canvas workspace, not a modal and not a separate mini-editor | 1, 2.1 (P16), 6, 8.2, 10 (W5), 11, 12 (Q25) |
 | t224u (3:07 PM) | Dan's answer to Q25: yes, the master dialog and the separate master workspace are removed as soon as the master block works in the main workspace ("We always want to clean up after changes"). Broader direction: popups or dialogs as special-case exceptions to the Blockly or editor model go against the guiding philosophy; everything must be streamlined, one consistent editing model, no one-off popups; every change cleans up what it replaces | 1, 5.1, 6, 9.4, 10, 11, 12 (Q25 to Q27) |
+| m30 (about 3:10 to 3:20 PM) | Dan's decision: "Only Playwright Test steps need to be represented in blockly. Not code like imports or any other boiler plate and file headers." The canvas shows only test steps; imports, boilerplate and file headers are handled invisibly and saved back unchanged; code stays reachable through Code view or Files. Supersedes the folded file-header row (W0) and P13 | 1 (18), 2.1 (P13), 3, 4.5, 8.1, 8.2, 10 (W0, W2), 11, 12 (Q22, Q28) |
+| m35 (about 3:10 to 3:20 PM) | Dan's note: three distinct highlight kinds: selected blocks (P15), the existing agent-cue blink (works as it should), and a new execution trail (current block, previous dimmer, the one before dimmer still) | 1 (19), 4.5.3, 8.2, 10 (W11), 11, 12 (Q29) |
+| tour notes (about 3:10 to 3:20 PM) | Dan does not know what the canvas tab names and Explorer mode names refer to (P17); agent-control gaps G1 to G9 found while the agent drove the GUI; pace: one step at a time, wait for the person after each | 1 (20, 21), 2.1 (P17), 4.8, 8.2, 9.3, 9.8, 10 (W14), 12 (Q30) |
 | (proposals, accepted or not objected to by Dan) | Folded import header; Tests naming; block menu categories (adjusted to the real blocks); four menus plus Run button; four panels; three Explorer modes; scope checkboxes with `tag:` and `key:`; built-ins locked with the copy-first dialog | 4, 5 |
 | (proposals made in this plan, not yet seen by Dan) | A fourth Explorer mode (Definitions); command palette and shortcut map; control chip in the top bar; light theme; the tab and follow-the-agent behaviour; the new ops and HCR cases | marked "proposal" where they appear; questions 4, 8, 14, 15 |
 
