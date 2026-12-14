@@ -225,11 +225,11 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 
 ### Commits
 
-- `9fe3f236` a picture diff can be limited to a box and names a shift or a new region
-- `b8092190` fingerprints on outline lines, and one colour line when the background changes
-- `9d60c6a7` picture matching, OCR, and `img:` pointers on the log
-- `f18c30a1` `net.get`, `net.search`, `perf.trace`, `perf.insights`, `emulate`, `styles`, `listeners`, `ax.query`
-- `b0ddc870` guide, module notes, changelog, audit, A27 to A29 and this section
+- `83f299de` a picture diff can be limited to a box and names a shift or a new region
+- `04cd1d2b` fingerprints on outline lines, and one colour line when the background changes
+- `23c6bbe0` picture matching, OCR, and `img:` pointers on the log
+- `9a37c91a` `net.get`, `net.search`, `perf.trace`, `perf.insights`, `emulate`, `styles`, `listeners`, `ax.query`
+- `f5746bfd` guide, module notes, changelog, audit, A27 to A29 and this section
 
 ## Not finished
 
@@ -237,4 +237,6 @@ Phases 69 and the final step. Then Phase 70 (devtools items 10 dense values, 11,
 
 A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21).
 
-DevTools items still ahead: Phase 69 items 5 (trend), 15 (`export.har`), 6 (insight trends in the index). Phase 68 items 3, 6, 7, 9 and 16 are built. STATUS stays IN PROGRESS until the rest and the board additions are done.
+DevTools items still ahead: Phase 69 items 5 (trend), 15 (`export.har`), 6 (insight trends in the index). Phase 68 items 3, 6, 7, 9 and 16 are built.
+
+A board message (2026-12-14T12:40:34Z) asks that attention rules become definitions a project can override or extend, with tests, before STATUS FINISHED. That is still to do. It does not change a lock. STATUS stays IN PROGRESS until the rest and the board additions are done.
