@@ -2,7 +2,8 @@
 // Every row is one flat JSON object: seq (the cursor), at, kind, sub, the kind's own fields, and
 // the step that was running. Kinds: console, error, net, ws, dialog, download, nav, popup, input
 // (the person's own trusted clicks, keys, typing, changes and submits, pushed at once through a
-// page binding), dom (summarised mutations), log (Chromium's violations and interventions), step.
+// page binding), dom (summarised mutations), log (Chromium's violations and interventions),
+// cdp (a subscribed DevTools event), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
 import { isSecretField } from '../driver/index.ts';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
@@ -21,6 +22,7 @@ export type WatchKind =
   | 'input'
   | 'dom'
   | 'log'
+  | 'cdp'
   | 'step';
 
 export interface WatchRow {
@@ -48,6 +50,60 @@ export interface WatchOptions {
   kinds?: WatchKind[];
   /** Watch the person's input and DOM changes inside the page (default true). */
   page?: boolean;
+  /** Characters kept from each WebSocket or EventSource frame. */
+  frameBytes?: number;
+}
+
+/** How much of a WebSocket or EventSource frame is kept. The shipped default is 200 characters. */
+export function frameBytes(override?: number): number {
+  return override && override > 0 ? Math.floor(override) : 200;
+}
+
+/** The same thresholds DevTools uses, so a long click or layout is a log row. */
+const VIOLATIONS = {
+  config: [
+    { name: 'longTask', threshold: 200 },
+    { name: 'longLayout', threshold: 30 },
+    { name: 'blockedEvent', threshold: 100 },
+    { name: 'blockedParser', threshold: -1 },
+    { name: 'handler', threshold: 150 },
+    { name: 'recurringHandler', threshold: 50 },
+  ],
+};
+
+interface CrSession {
+  send(method: string, params?: object): Promise<unknown>;
+  on(event: string, handler: (payload: unknown) => void): void;
+}
+
+/**
+ * Out-of-process frames keep their own DevTools session. Playwright already owns it;
+ * a second session never sees that frame's violations. `toImpl` is the in-process
+ * bridge to the session Playwright created. A remote connection has no bridge, and
+ * the page session still covers the issues Chrome mirrors.
+ */
+function childFrameSessions(page: Page): CrSession[] {
+  try {
+    const conn = (page as unknown as { _connection?: { toImpl?: (o: object) => unknown } })._connection;
+    if (typeof conn?.toImpl !== 'function') return [];
+    const impl = conn.toImpl(page) as {
+      delegate?: {
+        _mainFrameSession?: { _client?: CrSession };
+        _sessions?: Map<string, { _client?: CrSession }>;
+      };
+    };
+    const sessions = impl?.delegate?._sessions;
+    if (!sessions) return [];
+    const main = impl.delegate?._mainFrameSession?._client;
+    const out: CrSession[] = [];
+    for (const fs of sessions.values()) {
+      const client = fs?._client;
+      if (client && client !== main) out.push(client);
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 const TEXT_CAP = 2000;
@@ -247,6 +303,9 @@ export class Watch {
   #file?: string;
   #maxKb: number;
   #kinds?: Set<WatchKind>;
+  #frameBytes: number;
+  #armed = new Set<CrSession>();
+  #recent = new Map<string, number>();
   #waiters = new Set<Waiter>();
   #step?: string;
   #pages = new WeakSet<Page>();
@@ -256,6 +315,7 @@ export class Watch {
     this.#file = o.file;
     this.#maxKb = o.maxKb ?? 8192;
     this.#kinds = o.kinds ? new Set(o.kinds) : undefined;
+    this.#frameBytes = frameBytes(o.frameBytes);
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
   }
 
@@ -418,7 +478,13 @@ export class Watch {
       const url = redactUrl(ws.url(), new Set());
       this.push({ kind: 'ws', sub: 'opened', url });
       const frame = (sub: string) => (f: { payload: string | Buffer }) =>
-        this.push({ kind: 'ws', sub, url, text: String(f.payload).slice(0, 200), bytes: f.payload.length });
+        this.push({
+          kind: 'ws',
+          sub,
+          url,
+          text: String(f.payload).slice(0, this.#frameBytes),
+          bytes: f.payload.length,
+        });
       ws.on('framesent', frame('sent'));
       ws.on('framereceived', frame('received'));
       ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
@@ -466,30 +532,23 @@ export class Watch {
     // Chromium's own log: violations, interventions, deprecations.
     try {
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Log.enable');
-      cdp.on(
-        'Log.entryAdded',
-        (e: { entry: { source: string; level: string; text: string; url?: string } }) => {
-          if (
-            e.entry.source === 'javascript' ||
-            e.entry.source === 'console-api' ||
-            e.entry.source === 'network'
-          )
-            return;
-          this.push({
-            kind: 'log',
-            sub: e.entry.source,
-            level: levelOf(e.entry.level),
-            text: cap(redactText(e.entry.text, new Set())),
-            ...(e.entry.url ? { where: e.entry.url } : {}),
-          });
-        },
-      );
-      // DevTools' Issues panel (Audits): CORS, mixed content, cookies, forms without labels, ...
-      // An agent asked "why don't these images load?" reads the answer here.
-      await cdp.send('Audits.enable').catch(() => {});
-      cdp.on('Audits.issueAdded', (payload) => {
-        const e = payload as unknown as { issue: { code: string; details?: Record<string, unknown> } };
+      const onLog = (e: { entry: { source: string; level: string; text: string; url?: string } }) => {
+        if (
+          e.entry.source === 'javascript' ||
+          e.entry.source === 'console-api' ||
+          e.entry.source === 'network'
+        )
+          return;
+        this.push({
+          kind: 'log',
+          sub: e.entry.source,
+          level: levelOf(e.entry.level),
+          text: cap(redactText(e.entry.text, new Set())),
+          ...(e.entry.url ? { where: e.entry.url } : {}),
+        });
+      };
+      const onIssue = (payload: unknown) => {
+        const e = payload as { issue: { code: string; details?: Record<string, unknown> } };
         const d = e.issue.details ?? {};
         const inner = Object.values(d)[0] as Record<string, unknown> | undefined;
         const url =
@@ -504,16 +563,104 @@ export class Watch {
           .slice(0, 3)
           .join('; ');
         const why = [cors, why0].filter(Boolean).join('; ');
+        const text = cap(`${e.issue.code.replace(/Issue$/, '')}${why ? ` (${why})` : ''}`);
+        this.#once(`issue:${e.issue.code}:${url ?? ''}`, () =>
+          this.push({
+            kind: 'log',
+            sub: 'issue',
+            level: 'warn',
+            text,
+            ...(url ? { where: cap(redactText(url, new Set())) } : {}),
+          }),
+        );
+      };
+      await cdp.send('Log.enable');
+      // Log.enable alone does not emit violations. The report does, on this session.
+      await cdp.send('Log.startViolationsReport', VIOLATIONS as never).catch(() => {});
+      cdp.on('Log.entryAdded', (e) => this.#once(`log:${e.entry.source}:${e.entry.text}`, () => onLog(e)));
+      // DevTools' Issues panel (Audits): CORS, mixed content, cookies, forms without labels, ...
+      // An agent asked "why don't these images load?" reads the answer here.
+      await cdp.send('Audits.enable').catch(() => {});
+      cdp.on('Audits.issueAdded', onIssue);
+      // EventSource frames. The text is capped by the frame-size setting.
+      await cdp.send('Network.enable').catch(() => {});
+      cdp.on('Network.eventSourceMessageReceived', (e) => {
         this.push({
-          kind: 'log',
-          sub: 'issue',
-          level: 'warn',
-          text: cap(`${e.issue.code.replace(/Issue$/, '')}${why ? ` (${why})` : ''}`),
-          ...(url ? { where: cap(redactText(url, new Set())) } : {}),
+          kind: 'net',
+          sub: 'eventsource',
+          id: e.requestId,
+          ...(e.eventName ? { name: e.eventName } : {}),
+          text: cap(String(e.data ?? '')).slice(0, this.#frameBytes),
         });
       });
+      // A dedicated worker is a child of this page. Flattened events for a session Playwright
+      // did not create are dropped, so the worker stays unflattened and its Log and Audits
+      // events come back as messages here. Chrome refuses violation reports on a worker
+      // ("Violations are not supported for this target"); issues and console still arrive.
+      // The page is not paused.
+      await cdp.send('Target.setAutoAttach', {
+        autoAttach: true,
+        waitForDebuggerOnStart: false,
+        flatten: false,
+      });
+      cdp.on('Target.attachedToTarget', (ev) => {
+        const type = ev.targetInfo?.type;
+        if (type !== 'worker' && type !== 'iframe' && type !== 'service_worker') return;
+        const message = (method: string) => JSON.stringify({ id: 1, method, params: {} });
+        void cdp
+          .send('Target.sendMessageToTarget', { sessionId: ev.sessionId, message: message('Log.enable') })
+          .catch(() => {});
+        void cdp
+          .send('Target.sendMessageToTarget', { sessionId: ev.sessionId, message: message('Audits.enable') })
+          .catch(() => {});
+      });
+      cdp.on('Target.receivedMessageFromTarget', (ev) => {
+        let msg: { method?: string; params?: unknown };
+        try {
+          msg = JSON.parse(ev.message) as { method?: string; params?: unknown };
+        } catch {
+          return;
+        }
+        if (msg.method === 'Log.entryAdded') onLog(msg.params as Parameters<typeof onLog>[0]);
+        if (msg.method === 'Audits.issueAdded') onIssue(msg.params);
+      });
+      // A cross-site iframe's long task is not mirrored onto this page session. The frame
+      // session Playwright already attached can start the same violations report.
+      const arm = () => this.#armFrames(page, onLog);
+      arm();
+      page.on('framenavigated', arm);
+      page.on('frameattached', arm);
     } catch {
       // Not Chromium: Playwright's own events still cover the rest.
+    }
+  }
+
+  /** One row per issue or violation, even when two sessions report it. */
+  #once(key: string, push: () => void): void {
+    const now = Date.now();
+    const prev = this.#recent.get(key);
+    if (prev !== undefined && now - prev < 1000) return;
+    this.#recent.set(key, now);
+    if (this.#recent.size > 200) {
+      for (const [k, t] of this.#recent) if (now - t > 1000) this.#recent.delete(k);
+    }
+    push();
+  }
+
+  #armFrames(
+    page: Page,
+    onLog: (e: { entry: { source: string; level: string; text: string; url?: string } }) => void,
+  ): void {
+    for (const client of childFrameSessions(page)) {
+      if (this.#armed.has(client)) continue;
+      this.#armed.add(client);
+      client.on('Log.entryAdded', (payload) => {
+        const e = payload as { entry: { source: string; level: string; text: string; url?: string } };
+        if (!e?.entry) return;
+        this.#once(`log:${e.entry.source}:${e.entry.text}`, () => onLog(e));
+      });
+      void client.send('Log.enable', {}).catch(() => {});
+      void client.send('Log.startViolationsReport', VIOLATIONS).catch(() => {});
     }
   }
 }

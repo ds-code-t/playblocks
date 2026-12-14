@@ -114,7 +114,11 @@ export function toInput(
         : [];
     if (words.length || listed.length) input[tail[0]] = [...listed, ...words];
     for (const [k, v] of flags)
-      if (k !== tail[0] && (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput))) input[k] = v;
+      if (
+        k !== tail[0] &&
+        (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput) || (k === 'mode' && 'mode' in params))
+      )
+        input[k] = v;
     return input;
   }
   for (let i = 0; i < rest.length; i++) {
@@ -134,7 +138,9 @@ export function toInput(
     }
     input[p[0]] = rest[i];
   }
-  for (const [k, v] of flags) if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput)) input[k] = v;
+  for (const [k, v] of flags)
+    if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput) || (k === 'mode' && 'mode' in params))
+      input[k] = v;
   // Windows PowerShell reads an unquoted `--choices Yes,No` as an array and passes it on as one
   // argument "Yes No". On Windows a list flag with spaces and no comma is read as that list; end
   // a single item with a comma to keep its spaces (--choices "Not sure,").

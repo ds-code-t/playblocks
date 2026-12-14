@@ -6,7 +6,10 @@ import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, encodePng } from '../select/index.ts';
+import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
+import { describeProtocol, listProtocol } from './protocol.ts';
+import type { Hub } from './hub.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import {
   agentFacts,
@@ -115,6 +118,14 @@ export const sessionStart = defineOp({
     height: { type: 'number' },
     app: { type: 'string', desc: 'desktop app to launch, e.g. notepad.exe' },
     window: { type: 'string', desc: 'title of a desktop window to attach to' },
+    debugPort: {
+      type: 'boolean',
+      desc: 'open a loopback debugging port on this session so audit --live can read the page',
+    },
+    frameBytes: {
+      type: 'number',
+      desc: 'characters kept from each WebSocket or EventSource frame (default 200)',
+    },
   },
   async run(
     i: {
@@ -125,6 +136,8 @@ export const sessionStart = defineOp({
       height?: number;
       app?: string;
       window?: string;
+      debugPort?: boolean;
+      frameBytes?: number;
     },
     ctx,
   ) {
@@ -133,7 +146,7 @@ export const sessionStart = defineOp({
       return { session: s.id, kind: 'desktop' };
     }
     const s = await sessionsOf(ctx).startBrowser(i);
-    return { session: s.id, url: s.page?.url() };
+    return { session: s.id, url: s.page?.url(), ...(s.debugPort ? { debugPort: s.debugPort } : {}) };
   },
 });
 
@@ -645,12 +658,73 @@ export const cdp = defineOp({
       throw new PbError('E_INPUT', 'params must be a JSON object', {
         possibleCause: `the shell may have dropped the inner quotes (PowerShell 5.1 needs them escaped: --params '{"text":"hi"}')`,
       });
-    const client = await s.context.newCDPSession(s.page);
-    try {
-      return await client.send(i.method as never, i.params as never);
-    } finally {
-      await client.detach().catch(() => {});
-    }
+    return sendCdp(s, i.method, i.params);
+  },
+});
+
+export const cdpSubscribe = defineOp({
+  name: 'cdp.subscribe',
+  summary: 'Listen for DevTools events on the session page. Rows arrive on watch as kind cdp',
+  tags: CONTROL_WRITE,
+  host: 'session',
+  params: {
+    events: { type: 'strings', required: true, pos: 0, desc: 'Domain.event names, comma-separated' },
+    ...sessionParam,
+  },
+  async run(i: { events: string[]; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    const hub = ctx.services.hub as Hub | undefined;
+    return subscribeCdp(s, i.events, (row) => {
+      const kept = s.watch?.push(row);
+      if (hub && kept)
+        hub.publish('watch', 'cdp', { kind: 'cdp', sub: kept.sub, seq: kept.seq, url: kept.url });
+    });
+  },
+});
+
+export const cdpUnsubscribe = defineOp({
+  name: 'cdp.unsubscribe',
+  summary: 'Stop DevTools events. With no names, stop all of them',
+  tags: CONTROL_WRITE,
+  host: 'session',
+  params: {
+    events: { type: 'strings', desc: 'Domain.event names to stop (default: all)' },
+    ...sessionParam,
+  },
+  run(i: { events?: string[]; session?: string }, ctx) {
+    return unsubscribeCdp(sessionsOf(ctx).get(i.session), i.events);
+  },
+});
+
+export const cdpDescribe = defineOp({
+  name: 'cdp.describe',
+  summary: 'Parameters and result of a DevTools domain or method, from the installed protocol',
+  tags: CONTROL_READ,
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  run(i: { name: string }) {
+    return describeProtocol(i.name);
+  },
+});
+
+export const cdpMethods = defineOp({
+  name: 'cdp.methods',
+  summary: "DevTools domain names, or one domain's methods and events",
+  tags: CONTROL_READ,
+  params: { domain: { type: 'string', pos: 0, desc: 'a domain; omit it for the domain list' } },
+  run(i: { domain?: string }) {
+    return listProtocol(i.domain);
+  },
+});
+
+export const cdpSessions = defineOp({
+  name: 'cdp.sessions',
+  summary: 'How many DevTools sessions this page has opened (one shared session stays at 1)',
+  tags: CONTROL_READ,
+  host: 'session',
+  params: { ...sessionParam },
+  run(i: { session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    return { opens: s.cdpOpens ?? 0 };
   },
 });
 
@@ -712,7 +786,7 @@ export const vitals = defineOp({
           }, 50);
         }),
     );
-    const client = await s.context.newCDPSession(s.page);
+    const client = await sessionCdp(s);
     let chrome: Record<string, number> = {};
     try {
       await client.send('Performance.enable');
@@ -742,8 +816,6 @@ export const vitals = defineOp({
       );
     } catch {
       // Not Chromium.
-    } finally {
-      await client.detach().catch(() => {});
     }
     return {
       url: s.page.url(),
@@ -765,24 +837,63 @@ export const vitals = defineOp({
 export const audit = defineOp({
   name: 'audit',
   summary:
-    "A Lighthouse audit of the session's page (performance, accessibility, best practices, SEO): scores, the main metrics, what to fix first, and the full report. Takes 10 to 30 s; Workbench and agents only, never part of a saved test",
+    "A Lighthouse audit of the session's page: scores, the main metrics, what to fix first (with the flagged node's selector), and the full report. file: and about:blank use snapshot mode. Takes 10 to 30 s; Workbench and agents only, never part of a saved test",
   tags: CONTROL_READ,
   host: 'session',
   params: {
     categories: {
       type: 'strings',
-      desc: 'only these: performance, accessibility, best-practices, seo (default: all)',
+      desc: 'only these: performance, accessibility, best-practices, seo (default: all). agentic-browsing is opt-in',
     },
     url: { type: 'string', desc: "a page to audit instead of the session's" },
+    mode: {
+      type: 'string',
+      enum: ['navigation', 'snapshot', 'timespan'],
+      desc: 'navigation loads the page; snapshot reads it as it is (the default for file: and about:blank); timespan records a short stretch',
+    },
+    live: {
+      type: 'boolean',
+      desc: 'audit the session page through its debugging port (session start --debug-port)',
+    },
+    ms: { type: 'number', desc: 'timespan length in ms (default 1000)' },
+    nodes: { type: 'number', desc: 'flagged nodes kept per failing audit (default 5)' },
     ...sessionParam,
   },
-  async run(i: { categories?: string[]; url?: string; session?: string }, ctx) {
+  async run(
+    i: {
+      categories?: string[];
+      url?: string;
+      mode?: string;
+      live?: boolean;
+      ms?: number;
+      nodes?: number;
+      session?: string;
+    },
+    ctx,
+  ) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'audits work on browser sessions');
     const url = i.url ?? s.page.url();
+    if (i.live && !s.debugPort)
+      throw new PbError('E_STATE', 'this session has no debugging port, so the live page cannot be audited', {
+        possibleCause:
+          'the session may have been started without one (session start --debug-port opens a loopback port)',
+      });
     const cookies = await s.context.cookies(url).catch(() => []);
     ctx.progress?.({ progress: 1, message: 'audit' });
-    return raceSignal(auditPage(url, { categories: i.categories, cookies, cwd: ctx.cwd }), ctx.signal);
+    return raceSignal(
+      auditPage(url, {
+        categories: i.categories,
+        cookies,
+        cwd: ctx.cwd,
+        mode: i.mode,
+        ms: i.ms,
+        nodes: i.nodes,
+        livePort: i.live ? s.debugPort : undefined,
+        signal: ctx.signal,
+      }),
+      ctx.signal,
+    );
   },
 });
 
@@ -836,7 +947,7 @@ export const watch = defineOp({
   params: {
     ...sessionParam,
     since: { type: 'number', desc: 'rows after this seq (the cursor from next)' },
-    kinds: { type: 'strings', desc: 'console,error,net,ws,dialog,download,nav,popup,input,dom,log,step' },
+    kinds: { type: 'strings', desc: 'console,error,net,ws,dialog,download,nav,popup,input,dom,log,cdp,step' },
     match: { type: 'string', desc: 'text anywhere in the row, or re:<regex>' },
     level: { type: 'string', desc: 'lowest level: debug, info, warn, error' },
     limit: { type: 'number', desc: 'the newest N matching rows' },
@@ -920,6 +1031,11 @@ export const ops: OpDef[] = [
   screenshot,
   evalOp,
   cdp,
+  cdpSubscribe,
+  cdpUnsubscribe,
+  cdpDescribe,
+  cdpMethods,
+  cdpSessions,
   vitals,
   audit,
   auditReport,

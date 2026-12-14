@@ -135,7 +135,18 @@ export {
   usePage,
 } from './run.ts';
 export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles } from './session.ts';
-export { AUDIT_CATEGORIES, type AuditSummary, auditPage } from './audit.ts';
+export {
+  AUDIT_CATEGORIES,
+  AUDIT_MODES,
+  AUDIT_OPT_IN,
+  type AuditMode,
+  type AuditNode,
+  type AuditSummary,
+  auditModeFor,
+  auditPage,
+  flaggedCap,
+  flaggedNodes,
+} from './audit.ts';
 export {
   compareValues,
   type DriverHost,

@@ -43,7 +43,6 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'variants',
       'point',
       'eval',
-      'cdp',
       'frozen',
       'clip',
       'wait',
@@ -166,6 +165,11 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
     ops: ['machines', 'desktop'],
   },
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
+  {
+    group: 'devtools',
+    summary: 'Chrome DevTools on the live page: one command, a subscription, or what a method takes',
+    ops: ['cdp'],
+  },
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
   {
     group: 'grammar',

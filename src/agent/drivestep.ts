@@ -5,6 +5,7 @@ import type { Action, Driver } from '../driver/index.ts';
 import { defineOp, raceSignal } from '../registry/index.ts';
 import { outline, type SNode } from '../snapshot/index.ts';
 import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
+import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
 import type { Session, SessionManager } from './sessions.ts';
 
@@ -122,23 +123,39 @@ export const stepOp = defineOp({
       default: true,
       desc: 'add one line: the ref acted on, its box, and whether the outline changed (--receipt false turns it off)',
     },
+    counters: {
+      type: 'boolean',
+      default: true,
+      desc: 'add the change in nodes, listeners and heap across the step (browser sessions)',
+    },
   },
-  async run(i: { sentence: string; timeout: number; session?: string; receipt?: boolean }, ctx) {
+  async run(
+    i: { sentence: string; timeout: number; session?: string; receipt?: boolean; counters?: boolean },
+    ctx,
+  ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
     ctx.progress?.({ progress: 1, message: 'step' });
-    const result = await raceSignal(
-      runWithReceipt(m, s, i.sentence, {
-        mode: ctx.mode ?? 'human',
-        timeout: i.timeout,
-        receipt: i.receipt !== false,
-      }),
-      ctx.signal,
-    );
-    const body = { done: result.done, saved: result.saved };
-    if (!result.receipt) return body;
-    const r = result.receipt;
-    return [body, `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`];
+    const cap =
+      i.counters !== false && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
+    try {
+      const result = await raceSignal(
+        runWithReceipt(m, s, i.sentence, {
+          mode: ctx.mode ?? 'human',
+          timeout: i.timeout,
+          receipt: i.receipt !== false,
+        }),
+        ctx.signal,
+      );
+      const counters = await cap?.finish().catch(() => undefined);
+      const body = { done: result.done, saved: result.saved, ...(counters ? { counters } : {}) };
+      if (!result.receipt) return body;
+      const r = result.receipt;
+      return [body, `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`];
+    } catch (e) {
+      await cap?.finish().catch(() => {});
+      throw e;
+    }
   },
 });

@@ -11,7 +11,8 @@
 - **Recording**: `record_start` / `record_stop` turn the person's actions into sentences.
 - **Breakpoints**: "Pause here" on a block; `pause_state`, `pause_resume` (continue, step, stop).
 - **Runs**: the Run view shows a past run read-only, the saved page beside what the run saw, and a Diagnosis button for failures.
-- **Audits**: `audit` (one page now), and the audit toggle on a block (Lighthouse from the block's start to its end, Workbench runs only).
+- **Audits**: `audit` (one page now; `file:` and `about:blank` use snapshot mode; `--mode navigation` on those pages says to use snapshot mode; `--live` needs `session start --debug-port`), and the audit toggle on a block (Lighthouse from the block's start to its end, Workbench runs only).
+- **DevTools**: `cdp` sends one command on the page's session (the same session for every call). `cdp_subscribe` and `cdp_unsubscribe` listen, and the rows show up on `watch`. `cdp_describe` and `cdp_methods` read the installed protocol, so a method does not have to be guessed.
 - **Panels**: Steps | Picture, Code, Query, Map, Profiles (the config's Playwright projects and your own preferences), Settings, Log, the dashboard.
 - **Workbench API**: every GUI action is an operation over `POST /invoke` on the hub; anything the person can do there, you can do through the CLI or MCP.
 - **The palette**: elements the person picked on the page (`palette_list`, `palette_add`, `palette_clear`), ready to drop into steps.

@@ -1,8 +1,9 @@
 // Live sessions: one browser page (or, later, desktop window) per session, with its
 // latest snapshot, console logs, and network log.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
@@ -40,6 +41,16 @@ export interface Session {
   network: NetEntry[];
   /** The page's event stream (Phase 51): console, errors, network, input, DOM, ... */
   watch?: Watch;
+  /** One DevTools session for commands and subscriptions. Not one per call. */
+  cdp?: CDPSession;
+  /** How many DevTools sessions this page has opened. */
+  cdpOpens: number;
+  cdpDomains?: Set<string>;
+  cdpSubs?: Map<string, (params: unknown) => void>;
+  /** Loopback debugging port, set only when the session was started with --debug-port. */
+  debugPort?: number;
+  /** Performance and Runtime domains already enabled on `cdp`. */
+  countersReady?: boolean;
   startedAt: string;
 }
 
@@ -49,6 +60,23 @@ export interface StartOptions {
   channel?: string;
   width?: number;
   height?: number;
+  /** Open a loopback debugging port on this session's temporary profile. */
+  debugPort?: boolean;
+  /** Characters kept from each WebSocket or EventSource frame. */
+  frameBytes?: number;
+}
+
+/** A free loopback port. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.unref();
+    s.on('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address() as AddressInfo;
+      s.close(() => resolve(port));
+    });
+  });
 }
 
 /** Console lines and network entries kept per session (C12): the newest ones. */
@@ -109,6 +137,7 @@ export class SessionManager {
       snaps: 0,
       logs: [],
       network: [],
+      cdpOpens: 0,
       startedAt: new Date().toISOString(),
       ...extra,
     };
@@ -132,7 +161,16 @@ export class SessionManager {
       o.channel ??
       process.env.PLAYBLOCKS_CHANNEL ??
       (found && found.channel !== 'chromium' ? found.channel : undefined);
-    const browser = await chromium.launch({ headless: !o.headed, channel });
+    const debugPort = o.debugPort ? await freePort() : undefined;
+    // The port is opt-in, loopback, and random. Playwright's own profile is temporary and
+    // goes away when this browser closes. This never attaches to a Chrome that is already open.
+    const browser = await chromium.launch({
+      headless: !o.headed,
+      channel,
+      ...(debugPort
+        ? { args: [`--remote-debugging-port=${debugPort}`, '--remote-debugging-address=127.0.0.1'] }
+        : {}),
+    });
     const context = await browser.newContext({
       viewport: { width: o.width ?? 1280, height: o.height ?? 720 },
     });
@@ -142,7 +180,11 @@ export class SessionManager {
     const { recordCanvasText } = await import('../steps/index.ts');
     await recordCanvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
-    s.watch = new Watch({ file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`) });
+    if (debugPort) s.debugPort = debugPort;
+    s.watch = new Watch({
+      file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
+      ...(o.frameBytes ? { frameBytes: o.frameBytes } : {}),
+    });
     await s.watch.attach(page);
     this.#wire(s, page);
     if (o.url) await page.goto(o.url);
@@ -161,6 +203,11 @@ export class SessionManager {
     const page = await context.newPage();
     const { recordCanvasText } = await import('../steps/index.ts');
     await recordCanvasText(page);
+    await s.cdp?.detach().catch(() => {});
+    s.cdp = undefined;
+    s.cdpDomains = undefined;
+    s.cdpSubs = undefined;
+    s.countersReady = undefined;
     s.page = page;
     s.context = context;
     s.driver = new BrowserDriver(page);
@@ -233,6 +280,8 @@ export class SessionManager {
     const s = this.get(id);
     this.sessions.delete(s.id);
     if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
+    await s.cdp?.detach().catch(() => {});
+    s.cdp = undefined;
     if (s.browser) await s.browser.close().catch(() => {});
     else await s.driver.close().catch(() => {});
     // The session's snapshot files go with it.

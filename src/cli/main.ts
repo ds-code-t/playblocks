@@ -103,7 +103,10 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     const s = flags.get('as') === 'person' && !surfaceName ? SURFACES.agentHuman : pickSurface(surfaceName);
     const num = (k: string) => (flags.has(k) ? Number(flags.get(k)) : undefined);
     const str = (k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : undefined);
-    const mode = str('mode');
+    // --mode is the human/full view, unless this operation has its own mode (audit's
+    // navigation, snapshot or timespan; a device name). That flag belongs to the operation.
+    const opOwnsMode = !!op.params?.mode;
+    const mode = opOwnsMode ? undefined : str('mode');
     if (mode && mode !== 'human' && mode !== 'full')
       throw new PbError('E_INPUT', 'mode must be human or full');
     const input = toInput(op.params ?? {}, m!.rest, flags);
