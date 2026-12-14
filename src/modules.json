@@ -59,7 +59,7 @@
   },
   "record-tools": {
     "side": "workbench",
-    "deps": ["registry", "records", "config", "search-core"]
+    "deps": ["registry", "records", "config", "search-core", "backbone"]
   },
   "calls": {
     "side": "library",

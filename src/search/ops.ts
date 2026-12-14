@@ -62,11 +62,45 @@ export const narrowOp = defineOp({
   params: {
     ptr: { type: 'string', required: true, pos: 0 },
     q: { type: 'string', desc: 'text to look for there (omit: list what is there)' },
+    category: { type: 'string', desc: 'error, network, console, signal, call or pw' },
+    from: { type: 'number', desc: 'ms from the start, with the run pointer' },
+    to: { type: 'number' },
+    sentence: { type: 'string', desc: 'only the step this sentence reads as, matched by its key hash' },
     tok: { type: 'number', default: 800 },
   },
-  async run(i: { ptr: string; q?: string; tok: number }, ctx) {
-    const s = scopeOf(ctx.cwd, i.ptr, runOf);
-    const items = itemsIn(ctx.cwd, s);
+  async run(
+    i: {
+      ptr: string;
+      q?: string;
+      category?: string;
+      from?: number;
+      to?: number;
+      sentence?: string;
+      tok: number;
+    },
+    ctx,
+  ) {
+    let ptr = i.ptr;
+    if ((i.from !== undefined || i.to !== undefined) && !/\/t\d/.test(ptr))
+      ptr = `${ptr.split('/')[0]}/t${i.from ?? 0}..${i.to ?? 86_400_000}`;
+    const s = scopeOf(ctx.cwd, ptr, runOf);
+    let items = itemsIn(ctx.cwd, s);
+    if (i.sentence || i.category) {
+      const { readLog } = await import('../records/index.ts');
+      const { categoryTokens, entryInCategory, stepIndexes } = await import('../record-tools/index.ts');
+      const results = resultsDir(ctx.cwd);
+      const run = runOf(results, ptr.split('/')[0]);
+      const log = readLog(join(results, run.id));
+      const steps = i.sentence ? stepIndexes(log, i.sentence) : undefined;
+      const tokens = i.category ? categoryTokens(i.category) : undefined;
+      const ids = new Set(
+        log
+          .filter((e) => (steps ? e.st !== undefined && steps.has(e.st) : true))
+          .filter((e) => (tokens ? entryInCategory(e, tokens) : true))
+          .map((e) => `${ptrOf(run)}/e${e.id}`),
+      );
+      items = items.filter((item) => ids.has(item.ptr.split('@')[0]));
+    }
     if (!i.q)
       return reply(
         [

@@ -433,9 +433,11 @@ export const exportOp = defineOp({
 });
 
 import { logOps } from './logtools.ts';
+import { runsWindow } from './window.ts';
 
 export const ops: OpDef[] = [
   ...logOps,
+  runsWindow,
   listOp,
   launchesOp,
   openOp,

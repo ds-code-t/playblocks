@@ -33,6 +33,7 @@ import {
 } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { matcherOf } from '../search-core/index.ts';
+import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 import { findRecord, listLaunches, listRecords, resultsDir } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -196,6 +197,8 @@ export const logFind = defineOp({
     text: { type: 'string', desc: 'words, "exact case", \'any case\', or /regex/' },
     from: { type: 'number', desc: 'ms from the start' },
     to: { type: 'number' },
+    category: { type: 'string', desc: 'error, network, console, signal, call or pw' },
+    sentence: { type: 'string', desc: 'only the step this sentence reads as, matched by its key hash' },
     tok: { type: 'number', default: 1200 },
   },
   async run(
@@ -209,17 +212,24 @@ export const logFind = defineOp({
       text?: string;
       from?: number;
       to?: number;
+      category?: string;
+      sentence?: string;
       tok: number;
     },
     ctx,
   ) {
     const results = resultsDir(ctx.cwd);
     const m = i.text ? matcherOf(i.text) : undefined;
+    const tokens = i.category ? categoryTokens(i.category) : undefined;
     const lines: string[] = [];
     for (const r of runsIn(results, { run: i.run, launch: i.launch })) {
-      for (const e of readLog(dirOf(results, r))) {
+      const entries = readLog(dirOf(results, r));
+      const steps = i.sentence ? stepIndexes(entries, i.sentence) : undefined;
+      for (const e of entries) {
         if (i.kind && e.k !== i.kind) continue;
         if (i.src && e.src !== i.src) continue;
+        if (tokens && !entryInCategory(e, tokens)) continue;
+        if (steps && (e.st === undefined || !steps.has(e.st))) continue;
         if (i.step && e.st !== i.step) continue;
         if (i.level && (e.lvl ?? 'info') !== i.level) continue;
         if (i.from !== undefined && e.t < i.from) continue;
@@ -600,7 +610,7 @@ export const findSimilar = defineOp({
 });
 
 /** The last pass of a test before a run, from history (else from the records). */
-function lastPass(
+export function lastPass(
   cwd: string,
   results: string,
   r: RunRecord,
