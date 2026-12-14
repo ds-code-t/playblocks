@@ -870,6 +870,17 @@ Status (2026-12-07): built, with the report `docs/review/build-2026-12-07-batche
 
 Go through every value type and make each unit that says how a value is written a variant of that type (duration: milliseconds, seconds, minutes, hours, days; then sizes, lengths, money, percentages and the rest), each mapping to its parent; keep the default-unit slot only for margins (how far apart two values are). Update the value-type catalogue, the profile examples, the sandbox and the lexicon to match. Design: `docs/design.md`, "Units that say how a value is written are variants".
 
+## Phases 65 to 69: agent control (Dan, voice, 2026-12-14: "Make your own judgment calls and implement everything fully")
+
+Detailed scope: `docs/proposals/agent-control-roadmap-2026-12-14.md`; judgment calls A1 to A14: `docs/review/judgment-calls-agent-control-2026-12-14.md`; research: `docs/research/agent-control-synthesis-2026-12-14.md`. Direct, dynamic agent control through the Workbench, MCP and CLI is the top build priority; the full regression stays on hold.
+
+- **Phase 65:** one-call combinations (`snap.diff`, `runs.cause`, `batch`), opt-in key=value replies on MCP, the `step` receipt.
+- **Phase 66:** a persistent connection on the hand-written MCP server (concurrent requests, progress, cancellation, an opt-in subscription stream, the poll fallback), and a faster CLI path.
+- **Phase 67:** breadcrumb attention flags, cascade windows, category, time-range and step-sentence queries, standing views; all grammar-backed.
+- **Phase 68:** scoped-region diff, image matching and OCR on the computer side, composite snapshots as queryable logs, stable element identity, delta snapshots, the marked screenshot.
+- **Phase 69:** golden and rolling baselines, script-version hashes, divergence by step-key sequence diff, trends, OpenTelemetry export, MCP 2026-07-28 alignment.
+- **Final step:** the layered tool map, strategies and leak-tracing protocol in `guide/`, the refreshed efficiency audit, the build report.
+
 ## Tech debt
 
 - Step wordings the grammar has no template for yet (Dan, voice, 2026-12-13 20:58: removed from the tests and docs, listed here to decide later whether a wording is wanted; the runner still does each through its code API or the blocks):

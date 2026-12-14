@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Agent-control plan** (Dan, 2026-12-14: "Make your own judgment calls and implement everything fully"; documents only, nothing built yet): the research synthesis `docs/research/agent-control-synthesis-2026-12-14.md`, the judgment calls A1 to A14 (`docs/review/judgment-calls-agent-control-2026-12-14.md`; the MCP SDK is not adopted, the hand-written server gets the persistent connection) and the phased roadmap for Phases 65 to 69 (`docs/proposals/agent-control-roadmap-2026-12-14.md`).
 - **Closing a minimized window restores it first.** Windows 11 Notepad stays the foreground window after Minimize and sits at -32000, so the same-process check was leaving it there and the Close button had no on-screen point.
 - **A Windows Forms grid cell with no localized type is still a cell.** DataGridView names them "Item Row 0" and leaves the type blank; the cell is read by the value it shows ("Tea").
 - **A desktop drag sends the press, the move and the release together.** A WinForms drag does not return from mouse-down until the button comes up, so a press on its own was waiting forever and the release never happened.
