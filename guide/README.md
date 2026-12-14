@@ -19,7 +19,7 @@ Keep one session open. Run one sentence, read the envelope, change that sentence
 
 - Browser: `session start <url>`. A window that is already open: `session start --window "<title>"` (stopping the session does not close it). `session start --app <program>` only when that window is yours to close.
 - `snap` is the outline: a ref, a name, and a line each. The head says `targets` (controls you can act on now) and, on a desktop window, `window` (`normal`, `minimized`, or `maximized`). A minimized window still lists controls that are parked; restore it before you click. `--max 40` caps the lines. `find "<what you would click>"`. `step "<one sentence>" --timeout 8000`. A successful `step` adds one receipt line (the ref, its box, and whether the outline changed). `--receipt false` turns it off. `snap_diff --since <id>` lists only the lines that appeared, changed or vanished since that snapshot.
-- Why a finished run failed: `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. Several operations in one call: `batch` with an ordered list of `{op, input}` (it stops on the first error).
+- Why a finished run failed: `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. A reply may add `attention`, a few pointers to follow, not an instruction. Several operations in one call: `batch` with an ordered list of `{op, input}` (it stops on the first error).
 - Full access is yours (principle 6). `--mode full` sees everything; `eval`, `cdp`, `network` and `logs` are included. Human mode is the default subset, not a fence. `--as person` is the human-mode surface only.
 - A window that asks to save is still open. Do not click Don't save on a window you did not create.
 

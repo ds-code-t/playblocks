@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A14 stand. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A26 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -134,10 +134,56 @@ Recorded under "Agent control build, phase 66", "DevTools items in the same phas
 - `cbecfda8` snapshot audits, one CDP session, frame rows, and step counters
 - `b0aee622` document the DevTools capture, the measurements, and calls A22 to A24
 
+## Phase 67: breadcrumbs, windows, queries and views
+
+Built. No new grammar template (A25). Hash `48aca361479a` kept.
+
+- A reply from the session host may add `attention`: at most four pointers (`watch:<seq>`) and a short reason, for rows since the last call. Shipped rules cover a page error, a failed request, an HTTP error, a dialog, a navigation, a popup, a crash, a blocked cookie, CORS, mixed content, a certificate error and a back-forward cache miss. Violation and preload ship off. A project file `.playblocks/attention.json` turns a rule on or off. A flag already shown is not repeated. `--fields` that omits attention leaves it off. A budget that the flags would break drops them and does not mark them shown (A26).
+- `runs.window` merges logs, calls, signals, pictures and steps around `failure`, an entry pointer or a time. `--back` moves the window to the first step whose key differs from the last pass. It reads the log and the signal file through the record tools, not by opening screenshots.
+- `log.find` and `search.narrow` take `--category` (error, network, console, signal, call, pw), `--from`/`--to` (and the existing `t1000..5000` pointer), and `--sentence`. The sentence is read by the grammar. The match is the step key's hash. A sentence that does not read is `E_INPUT`.
+- `view.set`, `view.list` and `view.drop` keep a step sentence on the session. `snap --view`, `watch --view` and `events.wait --view` resolve it when they run. `snap --view` uses the existing element query.
+- `state.digest` and `state.diff` return names, sizes and 12-character hashes. Values are hashed in the page. A diff against an empty baseline lists whatever is present.
+- A finished network row adds `dns`, `conn`, `tls`, `ttfb`, `dl`, protocol, cache or service-worker source, render-blocking, initiator and up to six redirects. The first frame of a page error is rewritten to the original file when the script is served on loopback and names a source map. A crash and a back-forward cache miss are log rows.
+
+`net.get` and `net.search` are Phase 68. Saved-test counter records still wait on `src/steps/run.ts` (grokbuild-1213's claim).
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test` on `src/agent/attention.test.ts`, `src/agent/state.test.ts`, `src/agent/views.test.ts`, `src/record-tools/sentence.test.ts`, `src/record-tools/window.test.ts`, `src/watch/timing.test.ts`, `src/watch/sourcemap.test.ts` | pass (12) |
+| `node --test src/cli/agentguide.test.ts src/cli/coverage.test.ts` | pass |
+| `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/agent/phase67.e2e.ts` (Chrome) | pass (2.3 s): a page error's flag, no repeat, a view that keeps Go and drops Other, a digest that hides the stored value, a stack rewritten to `app.ts`, a finished row whose extra timing JSON is under 150 bytes |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept |
+| `npm run check` | not run as a whole. The lint and boundary failures named under Phase 65 are unchanged and were not edited |
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, phase 67".
+
+| Question | Before | After |
+| --- | --- | --- |
+| `ops` index | 2154 bytes, 621 ms | 2154 bytes, 630 ms (no saving, no byte growth) |
+| A view's snap | 230 bytes | 187 bytes (43 bytes on a two-button page; stays opt-in) |
+| Isolate a seeded failure | 3 calls, 436 bytes | 1 call, 236 bytes, in a process already loaded. Three fresh processes: not shown |
+
+### Judgment calls
+
+- A25 (2026-12-14 5:25 AM MST): a sentence matches by the grammar's hash. A view is a whole step. No new template.
+- A26 (same time): breadcrumbs are attached by the host after `invoke`. A budget that drops them does not mark them shown.
+
+### Commits
+
+- `514d385e` step-sentence queries and `runs.window`
+- `77ae7ce0` request timings and source-mapped frames
+- `22b5bb03` attention flags, standing views, and the storage digest
+- the documentation commit follows this section
+
 ## Not finished
 
-Phases 67, 68, 69 and the final step. Then Phase 70 (devtools items 10, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
+Phases 68, 69 and the final step. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
 
 A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21), not by serving the file over loopback.
 
-DevTools items still ahead, in the phases the review names: Phase 67 items 3 (rows and flags), 4, 8, 10 (frames); Phase 68 items 3 (pointers and search), 6, 7, 9, 16; Phase 69 items 5 (trend), 15, 6 (insight trends). STATUS stays IN PROGRESS until those and the board additions are done.
+DevTools items still ahead, in the phases the review names: Phase 68 items 3 (pointers and search: `net.get`, `net.search`), 6, 7, 9, 16; Phase 69 items 5 (trend), 15, 6 (insight trends). Phase 67 items 3 (rows and flags), 4, 8 and 10 (frames) are built. STATUS stays IN PROGRESS until the rest and the board additions are done.

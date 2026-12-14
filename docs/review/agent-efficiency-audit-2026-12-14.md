@@ -274,3 +274,29 @@ Same method, after audit snapshot mode, the persistent CDP session, iframe and w
 | `ops` index after the new operations | 2026 bytes, 755 ms | 2154 bytes, 621 ms | no saving. The index grew by 128 bytes (the new operations and the devtools group). The faster wall time is one run, not a saving to claim |
 | Per-step counters always on | no counters | median 2 ms, max 8 ms | the steady cost is under 5 ms, so the default stays on (A23). A token saving is not shown: the reply is larger by the counter object |
 | `file:` audit | `E_INPUT` before snapshot mode | snapshot returns scores; navigation is `E_INPUT` and names snapshot mode | the page is audited. Bytes saved against serving it over loopback: not shown |
+
+## Agent control build, phase 67
+
+Measured on this machine on 2026-12-14, the same way: a new process for `ops` and for Node's own start; reply bytes are the printed JSON. The live page was two buttons on a local page in Chrome. The window comparison is one process that had already loaded the registry, so those milliseconds are the operation, not a fresh CLI start. Nothing below is a full regression.
+
+The before column for `ops` is the Phase 66 DevTools measurement (621 ms, 2154 bytes).
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 37, 31, 35 | | | median 35 |
+| `ops` (fresh process) | 630 | 2154 | 539 | same byte size as Phase 66. The index is one line per group; page, records and devtools counts grew and stayed the same number of digits |
+| `snap` | 179 | 230 | 58 | two buttons, the whole outline |
+| `snap --view mine` | 24 | 187 | 47 | the same page, only the Go button. The 24 ms is a second snap, so the time is not claimed |
+| `runs.window --at failure` | 3 | 236 | 59 | registry already loaded |
+| `runs.cause` plus two `log.find --category` calls | 18 + 2 + 2 | 197 + 123 + 116 = 436 | 109 | the same fixture, same process |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2154 bytes, 621 ms | 2154 bytes, 630 ms | no saving, and no byte growth. The new operations sit on groups that were already one line |
+| Bytes of a view's snap | 230 | 187 | yes, 43 bytes (about 11 tokens) on this two-button page. Not enough to make a view the default. A view stays opt-in |
+| Isolate a seeded failure | 3 calls, 436 bytes | 1 call (`runs.window`), 236 bytes | yes, 2 fewer calls and about 200 bytes on this fixture, in a process that was already loaded. The same comparison as three fresh CLI processes: not shown |
+| Attention on ordinary replies | no flags | a few pointers when something happened | a token saving is not shown. The reply is larger by those pointers when a rule matches |
