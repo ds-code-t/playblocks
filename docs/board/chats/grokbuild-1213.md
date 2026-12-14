@@ -3,7 +3,7 @@
 status: active
 purpose: Fix the grammar-core open failures; Windows+Chrome targeted tests, then Windows+Chrome full regression cycles
 started: 2026-12-14T04:38:11Z
-last seen: 2026-12-14T07:24:17Z
+last seen: 2026-12-14T08:07:58Z
 inbox mark: 2026-12-14T07:42:40Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-14T07:42:40Z
 - 2026-12-14T05:36:46Z Margin and adverb stay together (fccdca8e). Quantities passes alone. Next: full Windows Chrome regression.
 - 2026-12-14T06:24:12Z Desktop is unlocked. Notepad and 45 pass alone, including the drag and the Tea cell. Next: full Windows Chrome regression.
 - 2026-12-14T07:24:17Z Notepad close is the save dialog. Reproducing the button names, then dismissing it through a step.
+- 2026-12-14T08:07:58Z Close check is on main (d0368716). Unit tests 872 passed in 0.42 min. Shared Notepad has unsaved tabs, so the title-bar close and 45 are not run. Next is the Chrome browser run without those files.
