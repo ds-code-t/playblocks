@@ -90,7 +90,7 @@ defineStep('set the {theme} theme', {
     w.pbOpenPicker({ phrase: b, row: 0 });
   });
   await page.waitForSelector('#picker[open]');
-  await page.fill('#picker-q', 'wait 2 seconds');
+  await page.fill('#picker-q', 'wait for 2 seconds');
   await page.waitForSelector('#picker-list li .group:text("Sentence")');
   await page.keyboard.press('Enter');
   await save(`click the "Save" Button, then wait for 2 seconds`);

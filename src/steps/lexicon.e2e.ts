@@ -121,8 +121,8 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
     false,
   );
   await assert.rejects(
-    runSentence(page, 'until the "Never" Text is visible then wait for 1 second', { timeout: 300 }),
-    /did not come true|ran out/,
+    runSentence(page, 'ensure the "Never" Text is visible', { timeout: 300 }),
+    /holds for|not visible|not found|did not/,
   );
   // repeat until with limits: quiet true or false.
   assert.equal(

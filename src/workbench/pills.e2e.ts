@@ -39,7 +39,14 @@ async function save(page: Page, dir: string, has: string | RegExp) {
     document.querySelector('#status')!.textContent = '';
   });
   await page.click('#save');
-  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
+  await page
+    .waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'), undefined, {
+      timeout: 8000,
+    })
+    .catch(async (e) => {
+      console.error('STATUS', await page.textContent('#status'));
+      throw e;
+    });
   const text = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   if (typeof has === 'string') assert.ok(text.includes(has), `${has}\n---\n${text}`);
   else assert.match(text, has);
@@ -111,7 +118,8 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   await save(
     page,
     dir,
-    `enter "{{run,test,steps,data:$default(users.admin.role, "nobody")}}" into the "Name" Textbox`,
+    // A whole reference with quotes of its own is written bare (the grammar core).
+    `enter {{run,test,steps,data:$default(users.admin.role, "nobody")}} into the "Name" Textbox`,
   );
 
   // A value pill: the kind dropdown's value types write the literal forms.
@@ -163,7 +171,8 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     `const b = ${phrase(1)}; b.setFieldValue('ignore-case', 'R0_CMP'); b.setFieldValue('0.01', 'R0_MARGIN');`,
   );
   // Either side's style applies to both sides, so the writer styles both.
-  await save(page, dir, `ensure \\'{{total}}\\' equals \\'12.50\\' within 0.01`);
+  // (A decimal margin is a value in single quotes in the grammar.)
+  await save(page, dir, `ensure \\'{{total}}\\' equals \\'12.50\\' within \\'0.01\\'`);
 
   // Saving: how it saves and the rules, on the key-name pill's row.
   await blocks(
@@ -185,11 +194,16 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
      pos.getInput('PILL').connection.connect(pill.outputConnection);
      inp.connection.connect(pos.outputConnection);`,
   );
-  await save(page, dir, 'save "{{(total)[[0,2..3]]}}" as "kept"');
+  // Save options stand before the name (the grammar core).
+  await save(
+    page,
+    dir,
+    'save "{{(total)[[0,2..3]]}}" to the run kept constant keeping numbers only as "kept"',
+  );
 
   // Joiners: the row's dropdown picks then, and, a comma or _.
   await blocks(page, `${phrase(3)}.setFieldValue(' and ', 'R1_JOIN');`);
-  await save(page, dir, `await pb('click the "Save" Button and wait 1 second');`);
+  await save(page, dir, `await pb('click the "Save" Button and wait for 1 second');`);
 
   // New actions in the dropdown: log with a level, return, call, log in.
   await blocks(page, `const b = ${phrase(3)}; b.setVerb_(1, 'log');`);

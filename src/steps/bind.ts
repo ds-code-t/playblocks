@@ -432,7 +432,7 @@ function thingOf(r: N, c: BindCtx): Operand {
     const pos = positionOf(r.position, c.line);
     if (!pos)
       throw cannot(r, c.line, `"${r.position.word}" says which one only for a Tab, a Window or a Dialog`);
-    if (t.quant === 'every' && !pos.fromEnd && !pos.to) t.nth = pos;
+    if (t.quant === 'every' && !pos.to) t.nth = pos;
     else t.position = pos;
   }
   for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: stateName(s) });
@@ -787,9 +787,16 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
     return { target: { exact: true, states: [], context: [], text: `{{${o.text}}}` } };
   // A count in an action takes the first that many found (held 23:41): the lexicon's count, not
   // the runner's exact quantity.
-  if (o.kind === 'thing' && o.count) return { lex: { text: '', query: o } };
+  // (The lexicon's query stands beside the runner's `it`, as the older reader wrote it: the blocks
+  // read it so.)
+  if (o.kind === 'thing' && o.count) return { target: { it: true }, lex: { text: '', query: o } };
   const d = describeThing(o);
-  if (!d) return { lex: { text: '', query: o } };
+  if (!d)
+    return {
+      target: { it: true },
+      lex: { text: '', query: o },
+      ...(o.kind === 'thing' && o.quant === 'no' ? { noAction: 'no' as const } : {}),
+    };
   // `in the "Calculator" App` on an element says which app it is in (the runner's own field).
   const app = d.context.findIndex((x) => x.rel === 'in' && x.target.category === 'App' && x.target.text);
   if (app >= 0) {
@@ -931,6 +938,17 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       ...(b.claim.not ? { not: true } : {}),
     };
   }
+  // A written text with a state only an element has (`"PlayBlocks" is not displayed`): the thing
+  // called that, as the older reader read it (`the "PlayBlocks" Element`).
+  if (
+    subject.kind === 'value' &&
+    subject.quote === 'double' &&
+    b.claim.kind === 'state' &&
+    !['true', 'false', 'truthy', 'falsy', 'resolved', 'blank', 'empty', 'valid', 'invalid'].includes(
+      b.claim.state,
+    )
+  )
+    subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
   if (b.past) return pastOf2(base, subject, b, r, c);
   // Two values compared (`{{r}} contains "Bo"`): the runner's own comparison.
   if (
@@ -1535,8 +1553,29 @@ defineBinder('fail', (v) => endStep(v, 'fail', nameOf(need(v.a, v, 'the block it
 defineBinder('soft-fail', (v) => endStep(v, 'soft', nameOf(need(v.a, v, 'the block it ends'))));
 defineBinder('call', (v) => {
   const a = need(v.a, v, 'what it calls');
-  if (typeOf(a) === 'Service') return { verb: 'call', value: nameOf(a), place: 'app' };
-  return { verb: 'call', value: slotText(a) };
+  if (typeOf(a) === 'Service' && isNode(a) && many((a as N).filters).length)
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'a call is given its input with `passing "…"`; `with` here would describe the Service',
+    );
+  const out: StepAction =
+    typeOf(a) === 'Service'
+      ? { verb: 'call', value: nameOf(a), place: 'app' }
+      : { verb: 'call', value: slotText(a) };
+  // What it is given: an input, the current context.
+  const opts = v.node.options;
+  const items =
+    opts === undefined
+      ? []
+      : isNode(opts) && idOf(opts) === 'callopts'
+        ? (opts.items as Reading[])
+        : [opts as Reading];
+  for (const o of items) {
+    if (isNode(o) && tagOf(o) === 'input') out.input = slotText(o.input as Reading);
+    else if (isNode(o) && tagOf(o) === 'context') out.passParent = true;
+  }
+  return out;
 });
 defineBinder('return', (v) => {
   const a = need(v.a, v, 'what it returns');
@@ -2089,7 +2128,11 @@ export function bindLine(line: string, engine: Engine): Plan {
   const typed = (
     ifItFails ? line.trim().replace(/^(verify|try)\s+/, check ? 'ensure ' : '') : line.trim()
   ).replace(/\.$/, '');
-  const phrases: Phrase[] = [{ kind: 'action', text: typed }];
+  // A line the lexicon runs is one piece, as the older reader gave it (the blocks open it as a row).
+  const phrases =
+    actions.length === 1 && actions[0].lex?.query && !actions[0].loop
+      ? [{ kind: 'action' as const, text: typed }]
+      : piecesOf(r.reading, line, typed);
   return {
     sentence: line,
     actions,
@@ -2098,6 +2141,50 @@ export function bindLine(line: string, engine: Engine): Plan {
     ...(colon ? { colon: true } : {}),
     ...(ifItFails ? { ifItFails } : {}),
   };
+}
+
+/**
+ * The line in pieces, for the blocks and for `parse --phrases`: the verb, what it acts on, the link
+ * word and the second slot (`enter` · `"Ava"` · `into` · `the "Name" Textbox`), read from the
+ * reading's own places. A line of another shape is one piece.
+ */
+function piecesOf(reading: Reading, line: string, typed: string): Phrase[] {
+  const step = isNode(reading) && idOf(reading) === 'step.act' ? reading : undefined;
+  const act = step && isNode(step.action) ? (step.action as N) : undefined;
+  if (!act || step?.actor !== undefined || step?.naming !== undefined || step?.repeat !== undefined)
+    return [{ kind: 'action', text: typed }];
+  const slot = (k: string) =>
+    isNode(act[k]) || typeof act[k] === 'string' ? (act[k] as Reading) : undefined;
+  const a = slot('obj') ?? slot('a');
+  const b = slot('b');
+  const at = (x: Reading | undefined): number | undefined => (isNode(x) ? x.at : undefined);
+  const kindOf = (x: Reading): Phrase['kind'] =>
+    isNode(x) && (idOf(x) === 'noun.thing' || idOf(x) === 'noun.of' || idOf(x) === 'thing.selector')
+      ? 'target'
+      : 'value';
+  // Where a bare written value starts: the first quote, reference or number after the verb.
+  const startOf = (x: Reading | undefined, from: number): number | undefined => {
+    if (x === undefined) return undefined;
+    const n = at(x);
+    if (n !== undefined) return n;
+    const k = line.indexOf(String(x), from);
+    return k >= 0 ? k : undefined;
+  };
+  const end = line.replace(/[.\s]+$/, '').length;
+  const aAt = startOf(a, act.at);
+  if (aAt === undefined) return [{ kind: 'action', text: typed }];
+  const out: Phrase[] = [{ kind: 'action', text: line.slice(act.at, aAt).trimEnd() }];
+  const bAt = startOf(b, aAt);
+  if (b === undefined || bAt === undefined || typeof act.link !== 'string') {
+    out.push({ kind: kindOf(a as Reading), text: line.slice(aAt, end) });
+    return out;
+  }
+  const linkAt = line.lastIndexOf(` ${act.link} `, bAt);
+  if (linkAt < aAt) return [{ kind: 'action', text: typed }];
+  out.push({ kind: kindOf(a as Reading), text: line.slice(aAt, linkAt) });
+  out.push({ kind: 'joiner', text: act.link });
+  out.push({ kind: kindOf(b), text: line.slice(bAt, end) });
+  return out;
 }
 
 /** What a lexicon query or check says, for the run log and its messages: written from what was read. */

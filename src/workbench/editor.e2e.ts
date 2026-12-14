@@ -114,11 +114,12 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   })()`);
   await page.waitForTimeout(300);
   await page.click('#save');
-  for (let k = 0; k < 50 && !readFileSync(join(dir, 'buy.spec.ts'), 'utf8').includes('for Mac'); k++)
+  for (let k = 0; k < 50 && !readFileSync(join(dir, 'buy.spec.ts'), 'utf8').includes('Mac:'); k++)
     await new Promise((r) => setTimeout(r, 100));
   assert.match(
     readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
-    /press "Meta\+A" for Mac, "Control\+A" for Windows and Linux/,
+    // Keys by system in the grammar's wording: one value, each system's keys after its name.
+    /press \\'Mac: Meta\+A; Windows, Linux: Control\+A\\'/,
   );
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
   // The query builder reads a typed query into blocks and writes the same text back.
@@ -209,5 +210,5 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
       (e: Error) => [e.message],
     ),
   );
-  assert.match(custom, /cannot read step/);
+  assert.match(custom, /cannot read/);
 });

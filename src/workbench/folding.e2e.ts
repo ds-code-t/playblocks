@@ -60,7 +60,8 @@ test('a run of steps dropped on a pill folds into it, and unfolds again', async 
   await page.waitForFunction(() => /Saved/i.test(document.querySelector('#status')?.textContent ?? ''));
   assert.match(
     readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
-    /save "\{\{step: get the \\"Total\\" Text as \\"t\\", then return \\"\{\{t\}\}\\"\}\}" as "total"|save "\{\{step: get the "Total" Text as "t", then return "\{\{t\}\}"\}\}" as "total"/,
+    // A quote inside a written text has a backslash (the grammar core): the file holds two.
+    /save "\{\{step: get the \\\\"Total\\\\" Text as \\\\"t\\\\", then return \\\\"\{\{t\}\}\\\\"\}\}" as "total"/,
   );
 
   // Dragged out onto the board, the step pill is blocks again.

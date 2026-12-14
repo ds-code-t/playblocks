@@ -19,7 +19,7 @@ Nothing here is held or locked: every call below is for your review, one at a ti
 ## Not finished, and why
 
 1. **The browser tests were run in part.** The step browser tests that failed after the switch were fixed one by one (the runner read some of its own steps, such as `ensure it is checked`, which the grammar binds differently; see C30). The full run of the step and Workbench browser tests and the consumer suite is in the board note of this chat with its result.
-2. **The Workbench's menus are not yet built from the templates.** `phrases.schema` now serves the grammar's words by kind (`grammar`), and what the blocks write and open goes through the grammar's writer and reader, so a block can only hold a line the grammar reads; the menus' own labels are still the ones they had (some name older verbs, such as `overwrite`, and write the grammar's wording). Building the menus from the definitions is the next step (open items).
+2. **The Workbench's menus and rows are not yet built from the templates.** A one-line `until …, then <action>` shows as typed (C46), and the compare dropdown still writes the older quote style for ignoring case. `phrases.schema` now serves the grammar's words by kind (`grammar`), and what the blocks write and open goes through the grammar's writer and reader, so a block can only hold a line the grammar reads; the menus' own labels are still the ones they had (some name older verbs, such as `overwrite`, and write the grammar's wording). Building the menus from the definitions is the next step (open items).
 3. **A few older forms have no wording** (each says so when written, with the reason): a quiet condition after an action (`click … if visible`; written as an `if` before it), several gets in one step, a query written in a step (`where the query is`, dropped 2026-12-13 01:01: a type is defined by it), a linked map keyed by something other than its writer.
 
 ## Judgment calls
@@ -74,6 +74,17 @@ Nothing here is held or locked: every call below is for your review, one at a ti
 - **C38. `accept the next Dialog with "Ava"` is refused** with the wording that answers a prompt (`answer "Ava" to the next Dialog`): read as written, `with "Ava"` would only describe the Dialog, and the answer would be lost without a word.
 - **C39. `wait for the "Done" Text or 20 seconds`** reads and waits at most that long, quietly, as the older reader did.
 - **C37. A test that presses and releases the mouse by hand runs before any drag:** after a drag, the browser's own mouse state leaves the release unseen. Not a grammar matter; noted for the runner.
+
+### Fitting the rest of the project (17:24: templating and decoupling)
+
+- **C40. `call` takes its own options template (`passing the current context`, `passing "x"`),** apart from the shared action options: the shared `with` would have made `call the "Checkout" Flow with …` read two ways.
+- **C41. A run block writes its options first and the profile last (`using the "x" Profile`),** so the profile never swallows an option after it.
+- **C42. `wait until X` is written `ensure X`:** a check already waits up to its time; the older `until X then wait for 1 second` looped for long, which is what the older line meant to avoid.
+- **C43. A quoted text with an element state (`the "Save" Element is checked`) names an Element,** so the check is the runner's own and not a lexicon query on any Element.
+- **C44. References are masked while the writer respells a line,** so `{{$default(a, "b")}}` keeps its comma and quotes (a nested quote is escaped).
+- **C45. A line the lexicon runs alone (`click no Row #2`) is one piece,** as the older reader gave it, so the blocks open it as one row.
+- **C46. The blocks open `if <claim>, <action>` as its members:** the grammar reads it as one group, the rows show the condition and the action as the older reader gave them, and the writer joins them back to the same line (tested). `until <claim> then <action>` on one line is a loop with a body; the blocks have no row for a group yet, so it is kept as typed.
+- **C47. A joiner the person picks in a block (`and`, `then`) is kept** when the line is written; the writer's own joiner is used only where none was picked.
 
 ## Questions for you, one at a time
 

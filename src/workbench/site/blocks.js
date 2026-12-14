@@ -1770,10 +1770,12 @@ window.pbBlocks = (() => {
       const q = (v) => `"${String(v).replace(/(["\\])/g, '\\$1')}"`;
       const map = f('MAP').trim();
       const parent = f('PARENT') === 'TRUE' ? ' passing the current context' : '';
-      if (kind === 'call') return `call the ${q(f('NAME'))} Service${map ? ` with ${q(map)}` : ''}${parent}`;
+      // The grammar's wording (the grammar core, 2026-12-13): options before the profile, which is last.
+      if (kind === 'call')
+        return `call the ${q(f('NAME'))} Service${parent}${map ? ` passing ${q(map)}` : ''}`;
       const set = kind === 'flow' ? f('SET').trim() : '';
-      return `run ${q(f('NAME'))}${map ? ` with ${q(map)}` : ''}${set ? ` using the ${q(set)} profile` : ''}${parent}${
-        f('BG') === 'TRUE' ? ' in the background' : ''
+      return `run ${q(f('NAME'))}${parent}${f('BG') === 'TRUE' ? ' in the background' : ''}${map ? ` passing ${q(map)}` : ''}${
+        set ? ` using the ${q(set)} Profile` : ''
       }`;
     },
     /** Fill the fields from the sentence's one run or call phrase. */
@@ -2123,7 +2125,17 @@ window.pbBlocks = (() => {
         if (phrase) {
           if (phrase.hints?.length) b.lexHints_ = phrase.hints;
           if (phrase.slots?.length) b.slots_ = phrase.slots;
-          b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
+          // `if <claim>, <action>` is read as one group (the condition and what it guards); the rows
+          // show its members, as the older reader gave them, and the writer joins them back.
+          const g = phrase.actions.length === 1 ? phrase.actions[0] : undefined;
+          const plain =
+            g?.verb === 'group' &&
+            Object.keys(g).every((k) => k === 'verb' || k === 'group') &&
+            g.group[0]?.verb === 'if' &&
+            g.group.every((x) => x.verb !== 'group');
+          const actions = plain ? g.group : phrase.actions;
+          const joins = plain ? g.group.slice(1).map(() => ', ') : (phrase.raw?.joins ?? []);
+          b.loadExtraState({ actions, joins });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
           extra.phrase = phrase;

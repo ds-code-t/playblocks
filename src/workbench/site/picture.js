@@ -206,16 +206,9 @@
       );
       const q = $('#pic-options-case').checked ? (v) => `'${v.replace(/'/g, '')}'` : quote;
       const items = picked.map(q);
-      const list =
-        items.length === 0
-          ? ''
-          : items.length === 1
-            ? items[0]
-            : items.length === 2
-              ? `(${items[0]}, and ${items[1]})`
-              : `(${items.slice(0, -1).join(', ')}, and ${items.at(-1)})`;
+      // The grammar's wording (the grammar core, 2026-12-13): `options equal` (all of them) or `contain`.
       return items.length
-        ? `ensure the ${quote(name)} Dropdown has ${$('#pic-options-exact').checked ? 'exactly ' : ''}the options ${list}`
+        ? `ensure the ${quote(name)} Dropdown options ${$('#pic-options-exact').checked ? 'equal' : 'contain'} ${items.join(' and ')}`
         : '';
     };
     const preview = () => ($('#pic-options-preview').textContent = sentence() || 'Tick at least one option.');
@@ -397,7 +390,8 @@
                 return 'page';
               }
             })();
-          addStep(`check the frozen page ${quote(title)} at least 70% alike`);
+          // The grammar's wording (the grammar core, 2026-12-13): a Frozen Page and its likeness.
+          addStep(`ensure the ${quote(title)} Frozen Page likeness is at least 70`);
         };
       },
       true,
@@ -511,7 +505,8 @@
     const t = run.test;
     const s = t.steps[i];
     const list = t.frozen || [];
-    const check = /check the frozen page "([^"]+)"/.exec(s.title || '');
+    const check = /the "([^"]+)" Frozen Page|check the frozen page "([^"]+)"/.exec(s.title || '');
+    if (check) check[1] = check[1] ?? check[2];
     if (check) {
       const a = list.find((x) => x.name === `frozen check: ${check[1]}`);
       return a ? { live: a, check: check[1] } : { check: check[1] };

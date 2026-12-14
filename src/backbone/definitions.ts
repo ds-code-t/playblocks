@@ -409,7 +409,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'action.options',
     makes: 'Action',
     boundTo: 'verb',
-    choices: { A: ACT, O: ['SaveOpts', 'RunOpts', 'OpenOpts', 'EndOpts'] },
+    choices: { A: ACT, O: ['SaveOpts', 'RunOpts', 'OpenOpts', 'EndOpts', 'CallOpts'] },
     pattern: 'Adverb? <base>~Phrase {A/s} {O:options} | Adverb? <s>~Phrase {A/s} {O:options}',
     what: "A verb, what it acts on, and options of the verb's own kind that say how (the options of one verb are not another's).",
     example: 'save the "Order ID" Text to the test',
@@ -476,6 +476,20 @@ export const TEMPLATES: TemplateDef[] = [
     pattern: "RunList:list | [using] RunList:list? 'using' Thing:profile",
     what: 'How a run goes: its options, and last the profile whose defaults it takes (last, as a thing may be described further).',
     example: 'in the background using the "admin" Profile',
+  },
+  {
+    id: 'callopts',
+    makes: 'CallOpts',
+    seq: true,
+    pattern: 'CallOpt | CallOpts CallOpt',
+    what: 'What a call is given, in a row.',
+  },
+  {
+    id: 'callopt',
+    makes: 'CallOpt',
+    pattern: "[context] 'passing' 'the' 'current' 'context' | [input] 'passing' Text1:input",
+    what: 'A call given the current context, or a value as its input (only these: what follows a thing could describe it).',
+    example: 'passing "{{order}}"',
   },
   {
     id: 'openopts',
@@ -1619,7 +1633,14 @@ export const WORDS: WordDef[] = [
       },
     ),
   ),
-  verb('call', [does('Any')], 'flow', { note: '`call the "Create order" Service`, or a stored function.' }),
+  verb(
+    'call',
+    [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'CallOpts' } }],
+    'flow',
+    {
+      note: '`call the "Create order" Service`, or a stored function; it is given an input or the current context (`passing "{{order}}"`, `passing the current context`).',
+    },
+  ),
   verb('return', [does('Any')], 'flow', { fixed: 'ends a called step with what it names' }),
   verb(
     'take a screenshot',

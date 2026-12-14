@@ -8,7 +8,7 @@
 import { type Description, quote } from '../describe/index.ts';
 import { writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
+import { parseLegacy, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
@@ -138,7 +138,66 @@ export function writeStep(given: StepAction): string {
  * The older spellings the plans carry, in the grammar's: lists without commas, a decimal margin in
  * single quotes, a time window in front, `fully resolved`, matches as Match, below for `under`.
  */
-const grammarOnly = (line: string): string => {
+/** Where the reference opening at `i` (`{{`) ends: just after its own `}}`, references inside counted. */
+function refEnd(line: string, i: number): number {
+  let depth = 0;
+  for (let k = i; k < line.length - 1; k++) {
+    if (line.startsWith('{{', k)) {
+      depth++;
+      k++;
+    } else if (line.startsWith('}}', k)) {
+      depth--;
+      k++;
+      if (depth === 0) return k + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * References kept whole: a quoted whole reference with quotes of its own is written bare (as the
+ * grammar reads it), and nothing inside a reference is respelled. `f` gets the line with each
+ * reference masked, and the references go back after it.
+ */
+function keepRefs(line: string, f: (x: string) => string): string {
+  const refs: string[] = [];
+  let out = '';
+  for (let k = 0; k < line.length; ) {
+    if (line.startsWith('{{', k)) {
+      const end = refEnd(line, k);
+      if (end > 0) {
+        let ref = line.slice(k, end);
+        // `"{{…"x"…}}"`: bare, as quoting it would end the text early.
+        // (A reference with references inside stays quoted, its quotes with a backslash: the
+        // reader ends a bare reference at the first `}}`.)
+        if (
+          out.endsWith('"') &&
+          line[end] === '"' &&
+          /"/.test(ref.slice(2, -2)) &&
+          !ref.slice(2).includes('{{')
+        ) {
+          out = out.slice(0, -1);
+          refs.push(ref.replace(/\\(["\\])/g, '$1'));
+          out += `\u0000${refs.length - 1}\u0000`;
+          k = end + 1;
+          continue;
+        }
+        // Quoted with references inside: its own quotes take a backslash.
+        if (out.endsWith('"') && line[end] === '"') ref = ref.replace(/(?<!\\)"/g, '\\"');
+        refs.push(ref);
+        out += `\u0000${refs.length - 1}\u0000`;
+        k = end;
+        continue;
+      }
+    }
+    out += line[k];
+    k++;
+  }
+  return f(out).replace(/\u0000(\d+)\u0000/g, (_, n: string) => refs[Number(n)]);
+}
+
+const grammarOnly = (line: string): string => keepRefs(line, grammarOnly0);
+const grammarOnly0 = (line: string): string => {
   let out = line;
   // Lists in parentheses join by `and` or `or`, with no comma (held: commas only join steps).
   for (let k = 0; k < 4; k++)
@@ -192,8 +251,20 @@ function writeStep0(given: StepAction): string {
     const thing = T(given.target);
     if (head.endsWith(thing)) return `${head} in the ${V(inApp.name)} App`;
   }
-  // One spelling: types in capitals, `every` and not `all`.
-  const a = capitals(everyNotAll(given));
+  // One spelling: types in capitals, `every` and not `all`; a thing named by its text alone is
+  // `the "Save" Element`, in every place (the older `click "Save"`).
+  const t0 = given.target && !('it' in given.target) ? (given.target as Description) : undefined;
+  const textOnly =
+    t0 &&
+    !t0.category &&
+    t0.text !== undefined &&
+    !/^\{\{/.test(t0.text) &&
+    !t0.selector &&
+    !t0.where &&
+    t0.group === undefined;
+  const a = capitals(
+    everyNotAll(elements(textOnly ? { ...given, target: { ...t0, category: 'Element' } } : given)),
+  );
   if (a.verb === 'group') return writeGroup(a);
   if (a.ifItFails) {
     const s = writeStep({ ...a, ifItFails: undefined });
@@ -288,7 +359,8 @@ function writeStep0(given: StepAction): string {
       if (a.until !== undefined)
         return a.orTime && a.timeout !== undefined
           ? untilLimited(a.until, a.timeout)
-          : `until ${a.until} then wait for 1 second`;
+          : // `wait until` (dropped): an ensure waits for its claim, up to the step's time.
+            `ensure ${claimText(a.until.replace(/^ensure /, ''))}`;
       // `wait for the "Done" Text or 20 seconds`: at most that long, quietly.
       if (a.timeout !== undefined && a.orTime && a.target)
         return `wait for ${T(a.target)} or ${duration(a.timeout)}`;
@@ -392,8 +464,10 @@ function writeStep0(given: StepAction): string {
       const link = a.set !== undefined ? ` using the ${V(a.set)} Profile` : '';
       return `run${a.runs ? ` ${a.runs}` : ''} ${V(a.value)}${opts.length ? ` ${opts.join(' ')}` : ''}${link}`;
     }
-    case 'call':
-      return a.place === 'app' ? `call the ${V(a.value)} Service` : `call ${V(a.value)}`;
+    case 'call': {
+      const opts = `${a.passParent ? ' passing the current context' : ''}${a.input !== undefined ? ` passing ${V(a.input)}` : ''}`;
+      return `${a.place === 'app' ? `call the ${V(a.value)} Service` : `call ${V(a.value)}`}${opts}`;
+    }
     case 'login':
       return a.value === undefined
         ? 'log in'
@@ -494,7 +568,21 @@ function condText(a: StepAction): string {
 
 /** `wait up to …`, `… or 20 seconds`: the limit as a claim joined by `or` (held 02:28). */
 function untilLimited(claim: string, ms: number): string {
-  return `until ${claim}, or the Step duration is greater than ${duration(ms)} then wait for 1 second`;
+  return `until ${claimText(claim)}, or the Step duration is greater than ${duration(ms)} then wait for 1 second`;
+}
+
+/**
+ * A claim the older reader kept as text (`wait until …`), in the grammar's words: read as a check by
+ * that reader and written by this writer. A claim that does not read so stays as it was.
+ */
+function claimText(claim: string): string {
+  try {
+    const acts = parseLegacy(`ensure ${claim}`).actions;
+    if (acts.length === 1 && acts[0].verb === 'assert') return writeStep(acts[0]).replace(/^ensure /, '');
+  } catch {
+    // Kept as it was.
+  }
+  return claim;
 }
 
 function notOf(claim: string): string {
@@ -727,7 +815,13 @@ function writeGroup(a: StepAction): string {
 /** A plan's actions as one line of the grammar. */
 export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
   // A line read whole and left as it was is written back as typed.
-  if (raw && original && raw.phrases.length === 1 && JSON.stringify(given) === JSON.stringify(original))
+  if (
+    raw &&
+    original &&
+    raw.phrases.length === 1 &&
+    !raw.joins.length &&
+    JSON.stringify(given) === JSON.stringify(original)
+  )
     return raw.phrases[0];
   // An opener's time window is carried by each check after it (`within`), which writes it.
   const actions = given.filter((x) => !(x.verb === 'group' && !x.group?.length && x.window !== undefined));
@@ -760,7 +854,8 @@ export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: Ste
                 : a.verb === 'else' || a.verb === 'elseif'
                   ? ', '
                   : ', then ';
-    if (i) out += same ? (typed?.joins[i - 1] ?? join) : join;
+    // A joiner the person chose (the blocks' join dropdown) is kept; otherwise the one the plan says.
+    if (i) out += raw?.joins?.[i - 1] ?? (same ? typed?.joins[i - 1] : undefined) ?? join;
     out += text;
   });
   if (actions[actions.length - 1]?.endsColon && !out.trimEnd().endsWith(':')) out += ':';

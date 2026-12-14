@@ -107,7 +107,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   await frame.locator('h1').click({ button: 'right' });
   await page.click('#pic-checkpage');
   await page.waitForFunction(() =>
-    /Added: check the frozen page ".*" at least 70% alike/.test(
+    /Added: ensure the ".*" Frozen Page likeness is at least 70/.test(
       document.querySelector('#status')!.textContent ?? '',
     ),
   );
@@ -124,7 +124,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   );
   await page.click('#pic-options-ok');
   await page.waitForFunction(() =>
-    /Added: ensure the "Color" Dropdown has exactly the options/.test(
+    /Added: ensure the "Color" Dropdown options equal/.test(
       document.querySelector('#status')!.textContent ?? '',
     ),
   );
