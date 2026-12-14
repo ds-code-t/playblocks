@@ -3,7 +3,7 @@
 status: active
 purpose: Writing the Workbench GUI reorganization plan (docs/proposals/workbench-gui-plan-2026-12-14.md) from Dan's brainstorm; documents only
 started: 2026-12-14T20:06:34Z
-last seen: 2026-12-14T20:06:44Z
+last seen: 2026-12-14T20:18:38Z
 inbox mark: 2026-12-14T20:06:34Z
 
 ## Log
@@ -34,3 +34,4 @@ inbox mark: 2026-12-14T20:06:34Z
 - 2026-12-14T19:37:46Z ended: A47 check done
 - 2026-12-14T20:06:34Z started: Writing the Workbench GUI reorganization plan (docs/proposals/workbench-gui-plan-2026-12-14.md) from Dan's brainstorm; documents only
 - 2026-12-14T20:06:44Z claimed workbench-gui-plan
+- 2026-12-14T20:18:38Z released workbench-gui-plan: Plan pushed: docs/proposals/workbench-gui-plan-2026-12-14.md (d5983a0f)
