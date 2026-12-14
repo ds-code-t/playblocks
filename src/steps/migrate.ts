@@ -105,8 +105,9 @@ const PLACES = [
   new RegExp(String.raw`(\bstep:\s*)${Q}`, 'g'),
 ];
 
-const unescape = (s: string, q: string): string => s.replace(new RegExp(String.raw`\\([${q}\\])`, 'g'), '$1');
-const escape = (s: string, q: string): string =>
+const unescapeQuoted = (s: string, q: string): string =>
+  s.replace(new RegExp(String.raw`\\([${q}\\])`, 'g'), '$1');
+const escapeQuoted = (s: string, q: string): string =>
   s.replace(/\\/g, '\\\\').replace(new RegExp(q, 'g'), `\\${q}`);
 
 export interface FileMigration {
@@ -128,18 +129,18 @@ export function migrateText(text: string, file = ''): FileMigration {
       // A step written with escapes may sit inside another string (a file a test writes): its
       // escaping cannot be told from here, so it is listed to be moved by hand.
       if (body.includes('\\')) {
-        const m = migrateLine(unescape(body, q));
+        const m = migrateLine(unescapeQuoted(body, q));
         if (m.status !== 'reads') left.push({ line: body, why: 'written with escapes: move it by hand' });
         return all;
       }
-      const line = unescape(body, q);
+      const line = unescapeQuoted(body, q);
       // Templates written with ${…} in a JavaScript string are not steps of their own.
       if (q === '`' && body.includes('${')) return all;
       const m = migrateLine(line);
       if (m.status === 'moved') {
         moved.push({ line, now: m.now, same: m.same });
         const quote = m.now.includes(q) && q !== '`' ? (m.now.includes("'") ? '`' : "'") : q;
-        return `${head}${quote}${escape(m.now, quote)}${quote}`;
+        return `${head}${quote}${escapeQuoted(m.now, quote)}${quote}`;
       }
       if (m.status === 'left') left.push({ line, why: m.why });
       return all;

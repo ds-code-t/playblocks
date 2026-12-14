@@ -648,14 +648,9 @@ export async function runOnDriver(
           const windows = snap.nodes.filter((w) => w.role === 'window' && w.level === 'visible');
           // A second window is a prompt (Notepad's save dialog). It will not close on its own.
           if (windows.length > 1)
-            throw new PbError(
-              'E_ASSERT',
-              `${said}: it did not become closed, but the window is still open`,
-              {
-                possibleCause:
-                  'a prompt in the window may need an answer first (for example a save dialog)',
-              },
-            );
+            throw new PbError('E_ASSERT', `${said}: it did not become closed, but the window is still open`, {
+              possibleCause: 'a prompt in the window may need an answer first (for example a save dialog)',
+            });
           return windows.length === 0;
         }
         const m = await fresh();

@@ -395,9 +395,7 @@ test('closing the session window is not done when it only renames', async () => 
         type: 'TitleBar',
         runtimeId: '2',
         rect: [0, 0, 800, 30],
-        children: [
-          { type: 'Button', name: 'Close', runtimeId: '5', rect: [750, 0, 40, 30] },
-        ],
+        children: [{ type: 'Button', name: 'Close', runtimeId: '5', rect: [750, 0, 40, 30] }],
       },
     ],
   });

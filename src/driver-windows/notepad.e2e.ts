@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { acquire, machineName } from '../steps/lock.ts';
+import { acquire, machineName } from '../steps/index.ts';
 
 // Notepad is one window. The consumer demo holds the machine desktop lock for a whole test
 // (src/steps/lock.ts). This file drives Notepad through the CLI, which does not take that lock,
@@ -43,9 +43,7 @@ async function notepadTitle(): Promise<string> {
  * Attach to the Notepad that is already open. Launch one only when none is open.
  * A launched window is closed at the end; an attached one is not (C3, C65).
  */
-async function startNotepad(
-  cli: (...argv: string[]) => Promise<Envelope>,
-): Promise<{ launched: boolean }> {
+async function startNotepad(cli: (...argv: string[]) => Promise<Envelope>): Promise<{ launched: boolean }> {
   const title = await notepadTitle();
   if (title) {
     const start = await cli('session', 'start', '--window', title);
@@ -62,7 +60,9 @@ async function snapHtml(cli: (...argv: string[]) => Promise<Envelope>, cwd: stri
   const { join } = await import('node:path');
   const snap = await cli('snap');
   assert.ok(snap.ok, JSON.stringify(snap.err));
-  const file = (snap.items?.[0] as { file: string }).file;
+  const first = snap.items?.[0] as { file: string } | undefined;
+  assert.ok(first, 'snap returned no item');
+  const file = first.file;
   return (JSON.parse(readFileSync(join(cwd, file), 'utf8')) as { html: string }).html;
 }
 

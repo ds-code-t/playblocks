@@ -55,7 +55,10 @@ function rootWindow(snap: Snapshot): SNode | undefined {
  * What an agent needs before it reads the outline (C69): how many controls it can act on now,
  * and whether the desktop window is on screen. A browser page has no window node.
  */
-export function agentFacts(snap: Snapshot): { window?: 'minimized' | 'maximized' | 'normal'; targets: number } {
+export function agentFacts(snap: Snapshot): {
+  window?: 'minimized' | 'maximized' | 'normal';
+  targets: number;
+} {
   const root = rootWindow(snap);
   const window = !root
     ? undefined
