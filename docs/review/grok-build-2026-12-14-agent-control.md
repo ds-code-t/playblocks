@@ -178,7 +178,7 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `514d385e` step-sentence queries and `runs.window`
 - `77ae7ce0` request timings and source-mapped frames
 - `22b5bb03` attention flags, standing views, and the storage digest
-- the documentation commit follows this section
+- `b4366112` guide, module notes, changelog, audit, A25, A26 and this report
 
 ## Not finished
 
