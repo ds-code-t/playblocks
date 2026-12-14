@@ -727,3 +727,43 @@ button.danger {
   background: #b3261e;
   color: #fff;
 }
+
+/* The slim settings frame (W5) */
+#frame {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line, #333);
+}
+#frame .frame-line {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  padding: 0.1em 0.6em;
+  font-size: 0.8em;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#frame .frame-line:hover,
+#frame .frame-line:focus-visible {
+  opacity: 1;
+  outline: 1px solid var(--accent, #6aa0ff);
+}
+#frame-launch {
+  padding-left: 1.6em !important;
+}
+/* Agent activity cues (W9) */
+.agent-cue {
+  outline: 2px solid var(--agent, #d58cff) !important;
+  outline-offset: 2px;
+  transition: outline-color 0.6s;
+}
+#status-agent.busy::before {
+  content: "● ";
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-cue {
+    transition: none;
+  }
+}

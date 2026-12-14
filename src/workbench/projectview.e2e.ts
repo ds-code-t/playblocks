@@ -11,6 +11,7 @@ import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { resetValueTypes } from '../lexicon/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -47,7 +48,7 @@ test('the Project view: lanes, a file, a value type tried and made up, a project
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await page.click('#project');
+  await clickMoved(page, '#project');
   await page.waitForSelector('#project-view .pv-lane');
   // Three lanes.
   assert.deepEqual(await page.locator('#project-view .pv-lane > h3').allTextContents(), [

@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -52,7 +53,7 @@ test('the settings panel: project and block settings, inherited values and their
   assert.equal(await run(page, `return ${first('pb_log')}.getFieldValue('TYPE');`), 'container');
 
   // The project's settings, from the toolbar.
-  await page.click('#settings');
+  await clickMoved(page, '#settings');
   await page.waitForSelector('#settings-dialog[open]');
   assert.match(
     (await page.getAttribute('[data-setting="phrasePause"]', 'placeholder')) ?? '',

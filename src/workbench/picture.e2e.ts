@@ -8,6 +8,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -143,7 +144,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   assert.equal(await page.textContent('#pic-flip'), '▶ Flip-book');
 
   // The Run view: view only, each step passed, the page the run saw beside the saved one.
-  await page.click('#runs');
+  await clickMoved(page, '#runs');
   await page.waitForSelector('#runview:not([hidden])');
   assert.match((await page.textContent('#run-banner-text')) ?? '', /Run of .* · pays · passed · view only/);
   assert.ok((await page.locator('#run-steps li.ok').count()) >= 3);

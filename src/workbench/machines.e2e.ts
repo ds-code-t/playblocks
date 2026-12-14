@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -27,7 +28,7 @@ test('the Machines page: add, state, pause and resume, bench and put back, remov
   const page = await browser.newPage();
   t.after(() => page.close());
   await page.goto(wb.url);
-  const [tab] = await Promise.all([page.context().waitForEvent('page'), page.click('#machines')]);
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), clickMoved(page, '#machines')]);
   await tab.waitForLoadState();
   await tab.getByText('No machines yet').waitFor();
   await tab.fill('input[name=name]', 'vdi-07');

@@ -103,6 +103,7 @@
   <hr class="splitter" data-panel="explorer" aria-orientation="vertical" aria-label="Resize the Explorer" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
   <main aria-label="Canvas">
     <div id="tabs" role="tablist" aria-label="Open items"></div>
+    <nav id="frame" aria-label="Settings frame" hidden></nav>
     <div id="canvas-bar" role="toolbar" aria-label="Canvas">
       <span id="file-name" class="muted">no file open</span>
       <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
@@ -286,6 +287,8 @@
 <script src="explorer.js"></script>
 <script src="search.js"></script>
 <script src="defs.js"></script>
+<script src="frame.js"></script>
+<script src="cues.js"></script>
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
 </body>

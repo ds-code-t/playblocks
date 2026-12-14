@@ -3175,6 +3175,7 @@
     refreshValueStyles();
     document.body.dataset.opened = file;
     await window.pbTabs?.opened(file);
+    window.dispatchEvent(new CustomEvent('pb-opened', { detail: { file } }));
     if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
     window.pbReportGui?.();
     return { file, ...(kept ? { kept: 'the tab you left has unsaved edits, kept in its tab' } : {}) };

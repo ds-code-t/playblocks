@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -106,7 +107,7 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
   await page.waitForFunction(() => (window as any).__run.getFieldValue('NAME') === 'Buy a shirt');
 
   // The master block: Playwright's config fixed in its top slot; a field rewrites the file in place.
-  await page.click('#master');
+  await clickMoved(page, '#master');
   await page.waitForSelector('#master-dialog[open]');
   const master = `const mws = Blockly.getMainWorkspace() === ws ? null : null; const w = Blockly.Workspace.getAll().find((x) => x.getTopBlocks(false).some((b) => b.type === 'pb_master'));`;
   await page.waitForFunction(() =>

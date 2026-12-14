@@ -6,6 +6,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -77,7 +78,7 @@ test('the log view shows the last run on the blocks, with resolved values and wh
   await page.click('#log'); // off
   await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 0);
   // The flow map: the test runs "Fill name"; the last run is highlighted; Mermaid for docs.
-  await page.click('#map');
+  await clickMoved(page, '#map');
   await page.waitForSelector('body[data-map]');
   const g = await page.evaluate(() => {
     const cy = (window as any).pbFlowMap.cy;

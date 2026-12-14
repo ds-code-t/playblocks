@@ -9,6 +9,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -50,7 +51,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   await page.click('[data-file="p.spec.ts"]');
   await page.waitForSelector('body[data-opened="p.spec.ts"]');
 
-  await page.click('#profiles');
+  await clickMoved(page, '#profiles');
   await page.waitForSelector('#profiles-dialog[open] table.profiles');
   const rows = await page.locator('table.profiles tbody tr').allTextContents();
   assert.equal(rows.length, 2);
@@ -74,7 +75,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   assert.equal(pace.value, 10);
   assert.ok(!existsSync(join(dir, '.playblocks', 'prefs.json')));
   // The dialog shows the row with its source tag.
-  await page.click('#profiles');
+  await clickMoved(page, '#profiles');
   await page.waitForSelector('#profiles-dialog[open] [data-launch="stepPause"]');
   assert.match(
     (await page.textContent('[data-launch="stepPause"]')) ?? '',
@@ -107,7 +108,7 @@ test('profile folders: an unsettled clash between includes is red, and settled f
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await page.click('#profiles');
+  await clickMoved(page, '#profiles');
   await page.waitForSelector('#profiles-dialog[open] .profile-folders');
   const red = page.locator('.profile-block.clash');
   assert.equal(await red.count(), 1);
@@ -127,7 +128,7 @@ test('profile folders: an unsettled clash between includes is red, and settled f
     readFileSync(join(dir, 'profiles/Claims/profile.ts'), 'utf8'),
     /winners: \{\n\s+field: 'Common'/,
   );
-  await page.click('#profiles');
+  await clickMoved(page, '#profiles');
   await page.waitForSelector('#profiles-dialog[open] .profile-folders');
   assert.equal(await page.locator('.profile-block.clash').count(), 0);
 });

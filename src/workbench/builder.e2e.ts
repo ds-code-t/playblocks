@@ -9,6 +9,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -109,7 +110,7 @@ defineStep('set the {theme} theme', {
   assert.ok(asText.includes('click the "Save" Button, then wait for 2 seconds'), String(asText));
 
   // The builder: a step with a typed slot and a body from blocks, written into blocks/.
-  await page.click('#build');
+  await clickMoved(page, '#build');
   await page.waitForSelector('#builder[open]');
   await page.fill('#builder-name', 'pick the {size} size');
   await page.fill('#builder-help', 'Choose a size.');
