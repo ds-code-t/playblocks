@@ -48,6 +48,8 @@ export type Block =
           written: string;
           text: string;
         }[];
+        /** A group's member lines and the writer's joiner between each pair. Display only (A36). */
+        shown?: { lines: string[]; joins: string[] };
       };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;

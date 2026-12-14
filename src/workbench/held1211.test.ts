@@ -2,8 +2,10 @@
 // step marked unreadable and no stray hint, and saves back byte for byte.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSentence, withFailureSlot, writeSentence } from '../steps/index.ts';
-import { stepHints } from './ops.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { invoke, SURFACES } from '../registry/index.ts';
+import { compareWords, parseSentence, withFailureSlot, writeSentence } from '../steps/index.ts';
+import { groupShown, stepHints } from './ops.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
 const SENTENCES = [
@@ -43,6 +45,33 @@ test('every held form reads, with no hint, and is written back as typed', () => 
     assert.deepEqual(stepHints(s), [], s);
     assert.equal(withFailureSlot(s, writeSentence(p.actions, p.raw, p.actions)), s, s);
   }
+});
+
+test('a one-line until-then group is shown in the writer words and saved as typed', () => {
+  const sentence =
+    'until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second';
+  const p = parseSentence(sentence);
+  assert.deepEqual(groupShown(p.actions), {
+    lines: [
+      'until the Loading is hidden, or the Step duration is greater than 5 seconds',
+      'wait for 1 second',
+    ],
+    joins: [' then '],
+  });
+  assert.equal(withFailureSlot(sentence, writeSentence(p.actions, p.raw, p.actions)), sentence);
+});
+
+test('the compare menu is the adverbs the writer can emit', async () => {
+  assert.deepEqual(compareWords(), [
+    ['(no adverb)', 'normal'],
+    ['loosely', 'ignore-case'],
+    ['literally', 'exact'],
+  ]);
+  const reg = await loadRegistry();
+  const out = (await invoke(reg, 'phrases.schema', {}, { surface: SURFACES.agent, cwd: process.cwd() })) as {
+    items: { compare: [string, string][] }[];
+  };
+  assert.deepEqual(out.items[0].compare, compareWords());
 });
 
 test('a spec with the held forms opens as blocks and saves back byte for byte', () => {

@@ -8,13 +8,11 @@ import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
-import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
 before(async () => {
-  const ch = detectBrowsers()[0];
-  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  browser = await chromium.launch({ channel: 'chrome' });
 });
 after(async () => {
   await browser?.close();
@@ -76,9 +74,12 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   // A loop with a limit is the grammar's `until …, or the Step round is greater than 5` (the
   // grammar core); the row shows it as typed until the rows are built from the templates.
   assert.match(shown[5], /^repeat until/);
-  // `until …, then <action>` on one line binds to a group (loop and body); the blocks have no row
-  // for a group yet, so the whole line is kept as typed (recorded in the grammar-core report).
-  assert.match(shown[7], /^repeat until|^\(phrase kept as typed\)$/);
+  // `until …, then <action>` on one line is a group. The row shows the writer's lines (A36).
+  // Spinner is the typed word; the grammar's category word on the row is Loading.
+  assert.match(
+    shown[7],
+    /^until the Loading is hidden, or the Step duration is greater than 5 seconds then wait for 1 second$/,
+  );
   assert.match(shown[8], /^click no Row #2 no action/);
   assert.match(shown[9], /^if the Row #3 contains "Done"/);
   // The older `all Rows` is rewritten once by `grammar.migrate` (the grammar does not read it), so
@@ -126,6 +127,11 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
     /pb\('for every Row containing "x" as "order":', async \(\) => {\n {4}await pb\('click it'\);/,
   );
   assert.match(saved, /pb\('click every 2nd from last Cell in the 5th to last Rows'\)/);
+  // The until-then row shows the writer's words. The file keeps the sentence that was typed.
+  assert.match(
+    saved,
+    /until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second/,
+  );
   assert.deepEqual(errors, []);
 });
 

@@ -218,4 +218,11 @@ export {
   type VerbInput,
 } from './bind.ts';
 export { GRAMMAR_FILE, grammarFileOf, stepEngine, useGrammar } from './core.ts';
-export { NoWording, noWording, writeLine, writeLine as writeSentence, writeStep } from './write.ts';
+export {
+  compareWords,
+  NoWording,
+  noWording,
+  writeLine,
+  writeLine as writeSentence,
+  writeStep,
+} from './write.ts';

@@ -305,7 +305,8 @@ window.pbBlocks = (() => {
     ['paste', 'paste', () => ({ verb: 'paste', value: '', target: EL('Textbox') })],
     // enter with no target (held 2026-12-12 02:43): where the focus is.
     ['enter, where the focus is', 'type', () => ({ verb: 'type', value: '' })],
-    ['overwrite', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
+    // The grammar writes this outcome as `set … to` (the verb key stays overwrite, A36).
+    ['set … to', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
     ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
     ['select', 'select', () => ({ verb: 'select', value: '', target: EL('Dropdown') })],
     ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
@@ -379,7 +380,7 @@ window.pbBlocks = (() => {
       () => ({ verb: 'save', value: '', saveAs: 'list', saveHow: { mode: 'insert' } }),
     ],
     [
-      'overwrite the saved',
+      'set the saved to',
       'overwritevalue',
       () => ({ verb: 'save', value: '', saveAs: 'value', saveHow: { mode: 'overwrite' } }),
     ],
@@ -484,13 +485,18 @@ window.pbBlocks = (() => {
     ['is less than', 'lt'],
     ['is at most', 'lte'],
   ];
-  // How a check compares text (Dan, 2026-12-02); the sentence writes the quote style.
-  const COMPARE = [
-    ['normal', 'normal'],
-    ['ignore case', 'ignore-case'],
-    ['exact', 'exact'],
-    ['letters only', 'letters'],
-  ];
+  // How a check compares. The label is an adverb the writer emits (phrases.schema `compare`).
+  // The stored value is the runner's. A word the writer cannot emit is not offered (A36).
+  // The fallback pairs match compareWords() for a page whose schema has not arrived.
+  const compareOptions = () => {
+    const words = new Set(schema().grammar?.adverb || []);
+    const pairs = schema().compare || [
+      ['(no adverb)', 'normal'],
+      ['loosely', 'ignore-case'],
+      ['literally', 'exact'],
+    ];
+    return pairs.filter((pair) => pair[0] === '(no adverb)' || words.size === 0 || words.has(pair[0]));
+  };
   // How a save goes in, and the rules on the key name (one "rules" option on the key-name pill).
   const HOW = [
     ['(history)', 'normal'],
@@ -1214,6 +1220,21 @@ window.pbBlocks = (() => {
           this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
           return;
         }
+        if (!editable(a) && a.verb === 'group' && this.shown_?.lines?.length) {
+          // The writer's lines for the group. Labels are not fields the row reads back, so an
+          // untouched save keeps the typed sentence (A36).
+          this.shown_.lines.forEach((line, n) => {
+            if (n) {
+              const join = String(this.shown_.joins?.[n - 1] ?? ' ').trim();
+              if (join) row.appendField(new B.FieldLabelSerializable(join));
+            }
+            row.appendField(new B.FieldLabelSerializable(line));
+          });
+          plus();
+          this.appendEndRowInput(`${p}_END`);
+          this.initial_[i] = JSON.stringify(this.fieldValues_(i));
+          return;
+        }
         if (!editable(a)) {
           const kept = new B.FieldLabelSerializable(
             a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)',
@@ -1387,7 +1408,7 @@ window.pbBlocks = (() => {
               pill('SUBJ', a.subject ?? '');
               drop('VOP', VOPS, vopKey(a));
               text('VAL', a.value);
-              drop('CMP', COMPARE, a.compare ?? 'normal');
+              drop('CMP', compareOptions(), a.compare ?? 'normal');
               row.appendField('within');
               row.appendField(
                 new B.FieldTextInput(a.margin !== undefined ? String(a.margin) : ''),
@@ -1417,7 +1438,7 @@ window.pbBlocks = (() => {
             this.setFieldValue(String(predKey(a)), `${p}_PRED`);
             if (PRED[predKey(a)][2]) {
               text('VAL', a.value);
-              drop('CMP', COMPARE, a.compare ?? 'normal');
+              drop('CMP', compareOptions(), a.compare ?? 'normal');
             }
             // A past or new check looks back over a window: by default since the last block
             // (2026-12-04), said on the block so it is never a surprise.
@@ -2125,6 +2146,8 @@ window.pbBlocks = (() => {
         if (phrase) {
           if (phrase.hints?.length) b.lexHints_ = phrase.hints;
           if (phrase.slots?.length) b.slots_ = phrase.slots;
+          // Set before loadExtraState: that call rebuilds the rows at once.
+          if (phrase.shown?.lines?.length) b.shown_ = phrase.shown;
           // `if <claim>, <action>` is read as one group (the condition and what it guards); the rows
           // show its members, as the older reader gave them, and the writer joins them back.
           const g = phrase.actions.length === 1 ? phrase.actions[0] : undefined;

@@ -23,7 +23,7 @@ import {
   type Variant,
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
-import { writeLine as writeSentence } from './write.ts';
+import { compareWords, writeLine as writeSentence } from './write.ts';
 import { stepEngine } from './core.ts';
 import { migrateFile } from './migrate.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
@@ -168,6 +168,8 @@ export const schemaOp = defineOp({
       queryFunctions: queryFunctionNames(),
       // The grammar's own words by kind (the grammar core, 2026-12-13): what the menus may offer.
       grammar: grammarWords(ctx.cwd),
+      // The adverbs this writer emits, for the compare menu (A36). The stored value stays the runner's.
+      compare: compareWords(),
     };
   },
 });

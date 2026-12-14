@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A35 are in the judgment file. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A36 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -400,11 +400,39 @@ A35. The empty possibleCause stays blocked.
 
 - `5d7eaa9d` the dogfood record and A35
 
+## Workbench menus
+
+A one-line group opens as the grammar writer's lines. `spec.open` sets `phrase.shown` from `writeLine` (each member, and the joiner between them). The block draws those labels. They are not fields, so an untouched save keeps the typed sentence: the file still says `Spinner`, and the row says `Loading`. The compare menu is `compareWords()` on `phrases.schema`: `(no adverb)`, `loosely`, `literally`, stored as `normal`, `ignore-case` and `exact`. A label stays only while that word is an adverb in the project's grammar. The verb menu says `set … to` (the key stays `overwrite`) and `set the saved to`. The Phrases menu stays the phrase table. Of 87 template examples, 31 read as sentences, and 162 of 165 phrase examples are not template examples, so that menu was not replaced. No new template. The proof hash stayed `48aca361479a`.
+
+### Tests
+
+| Run | Result |
+| --- | --- |
+| `node --test src/workbench/held1211.test.ts` | 4 passed |
+| `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/workbench/lexrows.e2e.ts` (Chrome) | 5 passed, including the until-then row and the Spinner sentence still in the file |
+| `node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/workbench/pills.e2e.ts` (Chrome) | 3 passed, including the adverb labels and `set … to` |
+| `npm run typecheck` | passed |
+| `npm run backbone` | passed, hash `48aca361479a` kept |
+
+`npm run check` was not run. The pre-existing lint and boundary failures were left as they were.
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, menus". The `ops` index stayed 2173 bytes (774 ms before, 745 ms after, one run each). A saving is not shown. No opt-in feature became a default.
+
+### Judgment calls
+
+A36. Rows and menus use the writer's words. The phrase list stays the phrase table. `precisely`, `numerically` and `letters only` are not offered.
+
+### Commits
+
+- (this commit) the writer lines on a group row, the compare adverbs, and `set … to`
+
 ## Not finished
 
-Workbench menus and rows generated from the grammar, then the fuller current design in `docs/handover.md`, then attention rules as definitions a project can override.
+The fuller current design in `docs/handover.md`, then attention rules as definitions a project can override.
 
-A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: Workbench menus and rows generated from the grammar, and `docs/handover.md` brought up to the current design. The dogfood loop in that message is done. The short state is at the top of the handover. The `file:` audit in that message is done as snapshot mode (A21).
+A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires `docs/handover.md` brought up to the current design. The dogfood loop in that message is done. The short state is at the top of the handover. The `file:` audit in that message is done as snapshot mode (A21). The Workbench menus and rows in that message are done (A36).
 
 DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built. Phase 70 items 10, 11, 13, 14 and `eval --pure` are built. The rest of item 17 is A34.
 

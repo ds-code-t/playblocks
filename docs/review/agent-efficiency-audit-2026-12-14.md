@@ -455,3 +455,30 @@ Measured on this machine on 2026-12-14, the same way. No operation was added, so
 | `ops` index | 2173 bytes, 734 ms | 2173 bytes, 771 ms | no saving. No new operation |
 | A live step after the session is up | | 134 to 254 ms, 157 to 260 bytes | the missing-button call is the timeout it was given, not a second cost |
 | The saved spec, rerun as a file | the blocked-server run never reached the page | 4942 ms, 1 passed | the file run works. A saving against the live session is not the question, and is not shown |
+
+## Agent control build, menus
+
+Measured on this machine on 2026-12-14, the same way, before and after the Workbench row and menu change. No operation was added. `phrases.schema` now also returns `compare` (three pairs). That list is not part of the `ops` index, and this table does not have a before size for that one reply.
+
+### Before
+
+| Call | Wall ms | Bytes | Tokens (about) |
+| --- | --- | --- | --- |
+| Node start (`node -e`) | 45, 40, 39 | | |
+| `ops` (fresh process) | 774 | 2173 | 543 |
+| `guide/README.md` | | 8253 | 2063 |
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 44, 40, 39 | | | one process each |
+| `ops` (fresh process) | 745 | 2173 | 543 | same index. The wall time is one run |
+| `guide/README.md` | | 8253 | 2063 | the first page was not edited |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2173 bytes, 774 ms | 2173 bytes, 745 ms | no saving, and no growth. The wall time is one run |
+| First page | 8253 bytes | 8253 bytes | unchanged |

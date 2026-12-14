@@ -253,6 +253,18 @@ const counted = (line: string): string =>
 
 /** The held adverbs for the older quote styles (C22): `'x'` is loosely, `` `x` `` literally. */
 const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', exact: 'literally' };
+
+/** The compare menu: each adverb the writer can emit, then the value the runner stores.
+ * `(no adverb)` is a comparison with no adverb. A word this writer cannot emit is absent.
+ */
+export function compareWords(): [string, string][] {
+  const rows: [string, string][] = [['(no adverb)', 'normal']];
+  for (const value of ['ignore-case', 'exact'] as const) {
+    const word = ADVERB[value];
+    if (word) rows.push([word, value]);
+  }
+  return rows;
+}
 const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
   is: ['equals', 'equal'],
   equals: ['equals', 'equal'],

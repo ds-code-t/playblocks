@@ -7,13 +7,11 @@ import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
-import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
 before(async () => {
-  const ch = detectBrowsers()[0];
-  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  browser = await chromium.launch({ channel: 'chrome' });
 });
 after(async () => {
   await browser?.close();
@@ -166,6 +164,20 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     `const b = ${phrase(1)}; return [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_VOP'), b.getFieldValue('R0_CMP')];`,
   )) as string[];
   assert.deepEqual(vrow, ['ensurevalue', 'equals', 'normal']);
+  const labels = (await blocks(
+    page,
+    `const f = ${phrase(1)}.getField('R0_CMP'); return f.getOptions(false).map((o) => o[0]);`,
+  )) as string[];
+  assert.ok(labels.includes('loosely') && labels.includes('literally'));
+  assert.equal(labels.includes('ignore case'), false);
+  assert.equal(labels.includes('letters only'), false);
+  assert.equal(labels.includes('precisely'), false);
+  const verbLabels = (await blocks(
+    page,
+    `return ${phrase(0)}.getField('R0_VERB').getOptions(false).map((o) => o[0]);`,
+  )) as string[];
+  assert.ok(verbLabels.includes('set … to'));
+  assert.equal(verbLabels.includes('overwrite'), false);
   await blocks(
     page,
     `const b = ${phrase(1)}; b.setFieldValue('ignore-case', 'R0_CMP'); b.setFieldValue('0.01', 'R0_MARGIN');`,

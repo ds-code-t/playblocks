@@ -38,6 +38,7 @@ import {
   VERB_RESULT,
   withFailureSlot,
   writeSentence,
+  writeStep,
   checkSettings,
   LAUNCH_ENV,
   launchRows,
@@ -81,12 +82,56 @@ const eachStepReach = (
 const readStep = (sentence: string, reach: boolean) =>
   reach ? parseSentenceWithIt(sentence) : parseSentence(sentence);
 
+/** A one-action group's member lines, and the joiner the writer puts between each pair.
+ * Display only. The actions are not rewritten, so an untouched save keeps the typed sentence.
+ * A member the writer cannot say leaves the group with nothing to show.
+ */
+export function groupShown(actions: StepAction[]): { lines: string[]; joins: string[] } {
+  const only = actions.length === 1 ? actions[0] : undefined;
+  const members = only?.verb === 'group' ? only.group : undefined;
+  if (!members?.length) return { lines: [], joins: [] };
+  const lines: string[] = [];
+  for (const member of members) {
+    try {
+      const line = writeLineOf(member);
+      if (!line) return { lines: [], joins: [] };
+      lines.push(line);
+    } catch {
+      return { lines: [], joins: [] };
+    }
+  }
+  const joins: string[] = [];
+  for (let i = 1; i < members.length; i++) {
+    try {
+      const both = writeSentence(members.slice(0, i + 1));
+      const head = writeSentence(members.slice(0, i));
+      const tail = lines[i] ?? '';
+      joins.push(
+        both.startsWith(head) && both.endsWith(tail) && both.length >= head.length + tail.length
+          ? both.slice(head.length, both.length - tail.length)
+          : ' ',
+      );
+    } catch {
+      joins.push(' ');
+    }
+  }
+  return { lines, joins };
+}
+
+/** One action as the writer would show it on its own, including a colon the line writer adds. */
+const writeLineOf = (action: StepAction): string => {
+  const line = writeSentence([action]);
+  return line || writeStep(action);
+};
+
 /** Mark each step: a phrase step (with its actions) or a custom step (with the reason). */
 function annotateSteps(model: SpecModel): void {
   eachStepReach(model.blocks, (b, reach) => {
     try {
       const p = readStep(b.sentence, reach);
       b.phrase = { actions: p.actions, raw: p.raw };
+      const shown = groupShown(p.actions);
+      if (shown.lines.length) b.phrase.shown = shown;
       // Older forms read with a quiet hint (batch 26): the normaliser's, the Workbench shows them.
       const hints = stepHints(b.sentence);
       if (hints.length) b.phrase.hints = hints;
