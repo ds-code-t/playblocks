@@ -60,7 +60,7 @@ export async function guidePage(chapter?: string): Promise<string> {
 /** The pointer a consumer project keeps in its AGENTS.md and CLAUDE.md (never a copy of the guide). */
 export const POINTER = `## PlayBlocks
 
-This project tests its app with PlayBlocks (Playwright tests whose steps are plain sentences, plus the Workbench, a separate tool). Before working on tests, read \`node_modules/playblocks/guide/README.md\` (or run \`npx playblocks agents guide\`): it matches the installed version and names the first tool and the chapter for each task. The PlayBlocks MCP server is in \`.mcp.json\` (\`npx playblocks mcp\`). Nothing saved in a test may need the Workbench to run.
+This project tests its app with PlayBlocks (Playwright tests whose steps are plain sentences, plus the Workbench, a separate tool). Before working on tests, read \`node_modules/playblocks/guide/README.md\` (or run \`npx playblocks agents guide\`): it matches the installed version and names the first tool and the chapter for each task. To isolate a failure, keep one session open and rerun one sentence with \`npx playblocks step "<sentence>"\` (\`--mode full\` for full access). \`session start --window "<title>"\` does not close that window when the session stops. The PlayBlocks MCP server is in \`.mcp.json\` (\`npx playblocks mcp\`). Nothing saved in a test may need the Workbench to run.
 `;
 
 const START = '<!-- playblocks:start (written by `playblocks init`; edit outside these markers) -->';

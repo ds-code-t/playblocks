@@ -1,5 +1,13 @@
 # Debugging a failure
 
+Isolate before you read a whole log. The failure shows in one place. Ask whether it started earlier, rule out the places it cannot be, and name the step that is left. Each question has one call.
+
+- Where does it show? `step "<sentence>"` on the open session, or `runs_summary --run <r…>` for a finished test. Read `err.cause` first.
+- Did it start earlier? `runs_summary` (the launch) and `signals_first <run>`. A step that passed is not the cause.
+- What was on screen? `snap --max 40`, then `find "<the control>"`. A ref from that snap is what `act` clicks.
+- What changed? `shots_diff` and `runs_diff` against the last pass. A small reply that names the first diverging step is enough.
+- Narrow. `search_find "<words>"`, then `search_narrow` on the pointer it gives. Do not open the raw log.
+
 1. Read before guessing: `records_open <record>` gives the record with the failure's `diagnosis.md` (page errors with their first frame, failed requests, console errors, the person's last input, the last steps) and any failure recording.
 2. Live: `watch` (console, errors, network with bodies, page issues such as CORS, dialogs, DOM changes, input; filter by kind, level, text) and `diagnose` on a session.
 3. Why an element isn't found or clicked: `find_explain` (what each part of the description matched).
