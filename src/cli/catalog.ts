@@ -28,6 +28,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
 /** First op-name segment -> owning module. */
 export const PREFIX_OWNER: Record<string, string | string[]> = {
   ops: 'cli',
+  batch: 'cli',
   run: 'cli',
   doctor: 'cli',
   agents: 'cli',

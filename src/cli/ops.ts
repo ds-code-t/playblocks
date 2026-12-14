@@ -173,7 +173,11 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'The grammar on paper: the word inventory and its check, and the backbone (prove it, look a word up, read a line, list the templates)',
     ops: ['grammar'],
   },
-  { group: 'tools', summary: 'This index, and running any operation by name', ops: ['ops', 'run'] },
+  {
+    group: 'tools',
+    summary: 'This index, running any operation by name, and running several in one call',
+    ops: ['ops', 'run', 'batch'],
+  },
 ];
 
 /** The group an operation belongs to, by the first word of its name. */
@@ -260,6 +264,86 @@ export const runOp = defineOp({
   },
 });
 
+/** How many entries one batch call accepts (the cap; a longer list is refused). */
+export const BATCH_MAX = 32;
+
+export const batch = defineOp({
+  name: 'batch',
+  summary:
+    'Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused',
+  tags: tags({ input: ['human', 'control'], view: ['human', 'full'], effect: 'write' }),
+  host: 'session',
+  params: {
+    entries: {
+      type: 'json',
+      required: true,
+      pos: 0,
+      desc: 'ordered list of {op, input}',
+    },
+    onError: {
+      type: 'string',
+      enum: ['stop', 'continue'],
+      default: 'stop',
+      desc: 'stop on the first error (default) or continue',
+    },
+    max: { type: 'number', default: BATCH_MAX, desc: 'cap on the number of entries' },
+    budget: { type: 'number', desc: 'stop once the combined reply reaches this many bytes' },
+  },
+  async run(
+    i: {
+      entries: { op?: string; input?: Record<string, unknown> }[];
+      onError: 'stop' | 'continue';
+      max: number;
+      budget?: number;
+    },
+    ctx,
+  ) {
+    const reg = ctx.services.registry as Registry | undefined;
+    if (!reg) throw new PbError('E_STATE', 'batch has no registry');
+    const list = i.entries;
+    if (!Array.isArray(list)) throw new PbError('E_INPUT', 'entries must be a list of {op, input}');
+    const cap = i.max ?? BATCH_MAX;
+    if (list.length > cap)
+      throw new PbError('E_INPUT', `batch accepts at most ${cap} entries`, {
+        possibleCause:
+          'the list may be longer than one batch can take; split it into more than one batch call',
+      });
+    if (list.some((e) => e?.op === 'batch'))
+      throw new PbError('E_INPUT', 'nested batch is refused', {
+        possibleCause: 'the inner operations may belong in this batch instead of a batch inside a batch',
+      });
+    for (const e of list)
+      if (!e || typeof e.op !== 'string') throw new PbError('E_INPUT', 'each entry needs an op name');
+    const surface = (ctx.services.surface as Surface) ?? SURFACES.agent;
+    const out: { op: string; ok: boolean; ms: number; items?: unknown[]; err?: unknown }[] = [];
+    for (const e of list) {
+      if (ctx.signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled');
+      const env = await invoke(reg, e.op!, e.input ?? {}, {
+        surface,
+        mode: ctx.mode,
+        verbose: ctx.verbose,
+        cwd: ctx.cwd,
+        services: ctx.services,
+        signal: ctx.signal,
+        actor: ctx.actor,
+      });
+      out.push({
+        op: env.op,
+        ok: env.ok,
+        ms: env.ms,
+        ...(env.items ? { items: env.items } : {}),
+        ...(env.err ? { err: env.err } : {}),
+      });
+      if (!env.ok && i.onError !== 'continue') break;
+      if (i.budget !== undefined && JSON.stringify(out).length > i.budget) {
+        out.push({ op: 'batch', ok: true, ms: 0, items: [`stopped: budget ${i.budget}`] });
+        break;
+      }
+    }
+    return out;
+  },
+});
+
 export const SUPPORTED_PLAYWRIGHT = { min: [1, 50], below: [2, 0] } as const;
 
 export function playwrightInRange(version: string): boolean {
@@ -323,4 +407,4 @@ export const doctor = defineOp({
   },
 });
 
-export const ops: OpDef[] = [opsList, runOp, doctor, coverageOp, ...guideOps];
+export const ops: OpDef[] = [opsList, runOp, batch, doctor, coverageOp, ...guideOps];
