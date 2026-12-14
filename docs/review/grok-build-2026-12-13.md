@@ -34,7 +34,15 @@ Firefox, WebKit, Linux and macOS were not run.
 
 Windows, Chrome, concurrency 8. Command: every `src/**/*.e2e.ts` except `src/config/consumer.e2e.ts` and `src/driver-windows/notepad.e2e.ts`, `--test-skip-pattern firefox`. Those two files close Notepad, so they were not started.
 
-First run: 2.71 min, 204 passed, 1 failed, 4 skipped. The failure was `src/workbench/pills.e2e.ts:93`: unchecking the override layer did not change the checkbox. Alone, that file passed (3 of 3). A slow pill lookup was redrawing the dialog over the click. A refresh that a newer edit has already replaced now stops instead of drawing. The file passed again after that change (3 of 3). The safe phase is being run again on that fix.
+First run: 2.71 min, 204 passed, 1 failed, 4 skipped. The failure was `src/workbench/pills.e2e.ts:93`: unchecking the override layer did not change the checkbox. Alone, that file passed (3 of 3). A slow pill lookup was redrawing the dialog over the click. A refresh that a newer edit has already replaced now stops instead of drawing. The file passed again after that change (3 of 3). The safe phase was run again on that fix (`76b58120`): 2.74 min, 205 passed, 0 failed, 4 skipped. The 4 skips are Firefox tests, skipped by name. WebKit was not run.
+
+After that fix, on the same machine: typecheck 0.11 min (exit 0), grammar proof 0.01 min (exit 0, hash `48aca361479a` kept, no conflict), unit tests 0.43 min (exit 0), and `npm run build` 0.13 min (exit 0).
+
+The consumer suite, from `examples/consumer`, `--workers 8`, every file except `45-windows-apps.spec.ts`: 1.00 min, 243 passed, 0 failed, 6 skipped. The skips are three ordered-suite steps, one row that is switched off, and the Linux gedit test.
+
+`45-windows-apps` Calculator then failed (0.38 min, the Test App test did not run because that file is serial). The session adopted a Notepad save dialog as Calculator's window (`nothing matches the "Seven" Button`; the outline was that dialog). Test cleanup closes a launched app, so it closed that window. The Notepad process is no longer running. This session did not click Don't save and will not open Notepad again: opening it can restore unsaved tabs, and a later close would discard them. The Notepad package folder has a file written at 2026-12-14T08:22:03Z. Its contents were not read.
+
+C68: a new window is the launched app only when it is that program or ApplicationFrameHost, and close refuses any other process. `src/driver-windows/windows.test.ts` passed after that change (exit 0). Calculator and the Test App are rerun on the built package. `notepad.e2e.ts` and the Notepad test in `45-windows-apps` are not run.
 
 ## Open failures
 

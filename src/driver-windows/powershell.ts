@@ -690,6 +690,9 @@ while ($true) {
         $el = $null; $procId = 0; $found = $null; $openMs = $null
         if ($a.app) {
           $base = [System.IO.Path]::GetFileNameWithoutExtension($a.app)
+          # Close may only target this program (or a Store app's frame). Set before the
+          # window is chosen, so a window found by mistake is not closed with the session.
+          $script:ExpectProc = $base
           $before = @{}
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) { $before[(Rid $w)] = 1 }
           # A URI (ms-settings:, a protocol handler) has no program to start: Explorer opens it and
@@ -712,9 +715,10 @@ while ($true) {
           # that takes whichever shows first: the started process's main window (the only thing
           # looked for in the first 2 s while it runs); else (packaged
           # apps such as Windows 11 Notepad hand the start to another process, or open a tab in a
-          # window already open) a new window of that program; after 3 s a new named window of any
-          # process (Store apps such as Calculator show theirs under ApplicationFrameHost); after
-          # 5 s the program's window that was already open. Which one it was is reported.
+          # window already open) a new window of that program; after 3 s a new
+          # ApplicationFrameHost window (Store apps such as Calculator). Another program's
+          # window is not taken: a save dialog was adopted as the app and then closed.
+          # After 5 s, the program's window that was already open. Which one it was is reported.
           $limit = if ($a.deadlineMs) { [int]$a.deadlineMs } else { 15000 }
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           while (-not $el -and $sw.ElapsedMilliseconds -lt $limit) {
@@ -734,7 +738,7 @@ while ($true) {
               if ((ProcName $w.Current.ProcessId) -eq $base) {
                 if ($isNew) { $el = $w; $found = "a new window of $base"; break }
                 if (-not $old) { $old = $w }
-              } elseif ($isNew -and -not $fresh -and $w.Current.Name) { $fresh = $w }
+              } elseif ($isNew -and -not $fresh -and $w.Current.Name -and (ProcName $w.Current.ProcessId) -eq 'ApplicationFrameHost') { $fresh = $w }
             }
             # A URI names no program: the window it opens (or brings back, when the app was open
             # already) comes to the front (Casita retest 2: Settings was open, nothing was found).
@@ -788,6 +792,7 @@ while ($true) {
           $el = $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $c)
           if ($el) { $procId = $el.Current.ProcessId }
         } else {
+          $script:ExpectProc = ''
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
             if (($a.window -and $w.Current.Name -like "$($a.window)*") -or ($a.pid -and $w.Current.ProcessId -eq $a.pid)) { $el = $w; break }
           }
@@ -914,7 +919,16 @@ while ($true) {
           [PbOverlay]::Set($RootH, [string]$a.spec)
         } else { [PbOverlay]::Close() }
       }
-      'close' { if ($OverlayOk) { [PbOverlay]::Close() }; $e = $cache[$a.root]; if ($e) { (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close() } }
+      'close' {
+        if ($OverlayOk) { [PbOverlay]::Close() }
+        $e = $cache[$a.root]
+        $pn = ProcName $RootPid
+        # The program this session launched, or a Store app's frame. Nothing else:
+        # a save dialog adopted by mistake must not be closed.
+        if ($e -and $pn -and (($pn -eq $script:ExpectProc) -or ($pn -eq 'ApplicationFrameHost'))) {
+          (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close()
+        }
+      }
       default { throw "unknown command $($q.cmd)" }
     }
   } catch { $res.ok = $false; $res.error = "$_" }

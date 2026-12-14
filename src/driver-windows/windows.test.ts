@@ -911,7 +911,17 @@ test('G154: the overlay window lets clicks through, stays on top, never takes th
   // The C# is compiled by Windows PowerShell 5.1 (C# 5): no interpolated strings or $ at all.
   assert.ok(!part.includes('$'), 'no $ in the C# (the here-string would expand it)');
   assert.match(SCRIPT, /'overlay' \{/);
-  assert.match(SCRIPT, /'close' \{ if \(\$OverlayOk\) \{ \[PbOverlay\]::Close\(\) \}/);
+  assert.match(SCRIPT, /'close' \{/);
+  assert.match(
+    SCRIPT,
+    /\$pn -eq \$script:ExpectProc/,
+    'close refuses a window that is not the program this session launched',
+  );
+  assert.match(
+    SCRIPT,
+    /\$w\.Current\.Name -and \(ProcName \$w\.Current\.ProcessId\) -eq 'ApplicationFrameHost'\) \{ \$fresh = \$w \}/,
+    'a Store app frame can be the new window; another program cannot',
+  );
 });
 
 test('G154: the Mac and Linux helpers draw no overlay: the driver says so', async () => {
