@@ -1833,3 +1833,10 @@ Dan: "The grammar and inheritance scope is central to everything. The GUI should
 - **Value types** follow the same chain: `profiles/<Name>/valuetypes.selectors.yaml` gives a profile's own (a shipped type may be given again there, never in the project file), in force where the profile is, over the project's and PlayBlocks'; `valuetypes.save|remove|list --profile`.
 - The Workbench's Definitions tree shows each profile's words and meanings like every other group (own, overrides, removed, inherited, locked), edited through `profile.grammar`.
 
+## The master block frame, single-definition editors and references between definitions (locked, Dan, voice, 2026-12-14 2:11 to 2:16 PM MST)
+
+- **The master block is a real Blockly block that collapses**, like every other block. It always shows above the open test as one summary line ("Master block · 3 set · profile Pega"). A click opens it in place, with the same rows as Settings ▸ Master block, and it collapses again. A view with every test nested under it is optional and not built.
+- **One definition opens as one Blockly block** (an element type, with its variants nested and collapsed to one line each). Variants are also children of their type in the Definitions tree, and a variant opens as its own editor, its parent named in the header with a link back.
+- **A definition may use another definition's find rule** (`ref: dropdown/searchable` in a variant): only the find rule, never the rest of the definition; the contract between a variant and its type is unchanged (accepted wherever the type is, maps to it).
+- **Checked like the grammar.** Saving a type follows every reference of every type in force; a reference that leads back to itself, or names a type or variant that is not there, is refused and nothing stays written (`checkCategories`, in `categories.set`).
+

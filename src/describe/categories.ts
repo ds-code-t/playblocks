@@ -57,6 +57,13 @@ export interface Variant {
   version?: string;
   /** Or a query of its own. */
   query?: string;
+  /**
+   * Or the find rule of another definition, by its path: a type (`dropdown`) or one of its variants
+   * (`dropdown/searchable`, nested: `dropdown/multiselect/tag box`). Only the find rule is taken,
+   * never the rest of the definition (Dan, 2026-12-14 2:16 PM: a parent may use its variant's
+   * query). References are followed through; one that comes back to itself is an error.
+   */
+  ref?: string;
   /** Use this variant only when this query matches something here (a conditional). */
   when?: string;
   /** Use this variant only when this query matches nothing here (the "else" of a conditional). */
@@ -443,7 +450,7 @@ export function registerCategory(
 /** Each variant has a find rule: a reference, a query, roles or css, or sub-definitions that do. */
 function checkVariants(name: string, vs: Variant[]): void {
   for (const v of vs) {
-    if (!v.usual && !v.query && !v.find && !v.roles?.length && !v.css && !v.variants)
+    if (!v.usual && !v.ref && !v.query && !v.find && !v.roles?.length && !v.css && !v.variants)
       throw new PbError(
         'E_INPUT',
         `category "${name}": each variant has a find rule (a reference with usual, a query, roles or css)`,
@@ -587,9 +594,54 @@ export function typeSources(name: string): { from: string; def: Category }[] {
 }
 
 /** A variant's find rule as one query: its own, its reference's, or its sub-definitions' joined. */
+/** The references being followed now, to stop a loop (a find rule that leads back to itself). */
+const refStack: string[] = [];
+
+/** The find rule a reference names: a type's whole query, or one variant's find rule. */
+export function refFind(ref: string, holds?: Holds): string | undefined {
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const segs = ref
+    .split('/')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const k = segs.map(flat).join('/');
+  if (refStack.includes(k))
+    throw new PbError(
+      'E_INPUT',
+      `element types refer to each other in a loop: ${[...refStack, k].join(' → ')}`,
+      {
+        possibleCause:
+          "this may be because a variant's find rule refers back to the type or variant that refers to it",
+      },
+    );
+  refStack.push(k);
+  try {
+    const [type, ...path] = segs;
+    const hit = type ? names().get(key(type)) : undefined;
+    const raw = hit ? rawOf(hit.own) : undefined;
+    if (!raw) throw new PbError('E_INPUT', `the reference "${ref}" names no element type`);
+    if (!path.length) return categoryQuery(resolved(raw, holds));
+    let vs = raw.variants ?? [];
+    let node: Variant | undefined;
+    for (const seg of path) {
+      const at = vs.findIndex((x, n) => flat(variantName(x, n)) === flat(seg));
+      if (at < 0)
+        throw new PbError('E_INPUT', `the reference "${ref}" names no variant "${seg}"`, {
+          candidates: vs.map((x, n) => variantName(x, n)),
+        });
+      node = vs[at];
+      vs = variantList(node.variants) ?? [];
+    }
+    return variantFind(node!, holds);
+  } finally {
+    refStack.pop();
+  }
+}
+
 export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>()): string | undefined {
   let q: string | undefined;
-  if (v.usual) {
+  if (v.ref) q = refFind(v.ref, holds);
+  else if (v.usual) {
     const b = builtinOf(v.usual, v.version);
     q = b ? categoryQuery(resolved(b, holds, seen)) : undefined;
   } else
@@ -959,6 +1011,8 @@ export function typeDefinition(name: string): Record<string, unknown> | undefine
     names: n.singular,
     plurals: n.plural,
     query: categoryQuery(r),
+    // Its own find rule, without what its variants add (the definition editor shows both).
+    own: categoryQuery({ ...raw, variants: undefined }),
     routes: r.routes ?? ['on it'],
     words: Object.fromEntries(WORD_SLOTS.map((w) => [w, r.words?.[w] ?? 'built-in'])),
     ...(raw.variants ? { variants: raw.variants } : {}),
@@ -973,4 +1027,23 @@ export function typeDefinition(name: string): Record<string, unknown> | undefine
     ...(raw.copied ? { copied: raw.copied } : {}),
     ...(raw.pack ? { pack: raw.pack } : {}),
   };
+}
+
+/**
+ * Every element type in force, each with its references followed (Dan, 2026-12-14 2:16 PM: checked
+ * like the grammar, so a definition can never loop or name what is not there). The problems, one
+ * line each; none means every type resolves.
+ */
+export function checkCategories(holds?: Holds): string[] {
+  const out: string[] = [];
+  for (const n of categoryNames()) {
+    if (n.includes('*')) continue;
+    try {
+      const c = getCategory(n, holds);
+      for (const v of c?.variants ?? []) variantFind(v, holds);
+    } catch (e) {
+      out.push(`${n}: ${(e as Error).message}`);
+    }
+  }
+  return [...new Set(out)];
 }

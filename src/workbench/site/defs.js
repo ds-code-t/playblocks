@@ -93,10 +93,30 @@
     li.setAttribute('aria-expanded', 'true');
   }
   /** The profile a pointer is inside, and the entry's group and key. */
+  const GROUPS = [
+    'types',
+    'valuetypes',
+    'verbs',
+    'words',
+    'shortcuts',
+    'programs',
+    'icons',
+    'services',
+    'causes',
+    'secretFields',
+  ];
   function partsOf(pointer) {
     const s = pointer.split('/');
     if (s[0] !== 'profiles' || s.length < 4) return null;
-    return { profile: s.slice(1, -2).join('/'), section: s.at(-2), key: s.at(-1) };
+    // The group is the last group name before the entry: a variant (types/Dropdown/searchable) keeps its type as key.
+    let g = -1;
+    for (let k = s.length - 2; k >= 2; k--)
+      if (GROUPS.includes(s[k])) {
+        g = k;
+        break;
+      }
+    if (g < 0) return null;
+    return { profile: s.slice(1, g).join('/'), section: s[g], key: s[g + 1], path: s.slice(g + 2) };
   }
   function ask(title, text, buttons) {
     return new Promise((resolve) => {
@@ -227,6 +247,16 @@
       call('profile.entry', { name: p.profile, section: p.section, key: p.key, action, ...extra }).then(() =>
         status(`${p.key}: ${action} in ${p.profile}`),
       );
+    // An element type or one of its variants opens as blocks (W7); a variant has its own editor.
+    if (p.section === 'types') {
+      const tail = n.pointer.split('/');
+      const i = tail.indexOf('types');
+      const [type, ...vpath] = tail.slice(i + 1);
+      const editable = e.own;
+      btn(editable ? 'Open as blocks' : 'View as blocks', () =>
+        window.pbDefEditor.open(type, { path: vpath, profile: p.profile, readOnly: !editable }),
+      );
+    }
     if (!e.own) btn(`Edit (copy to ${p.profile})…`, () => firstEdit(n));
     if (n.mark === 'overrides' || e.entry) btn('Reset to inherited', () => entry('reset'));
     btn('Remove here', () => entry('delete'));

@@ -767,3 +767,39 @@ button.danger {
     transition: none;
   }
 }
+
+#frame-ws {
+  height: 34px;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* The single-definition editor (W7): over the canvas, its own Blockly workspace */
+main {
+  position: relative;
+}
+#def-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #151920);
+}
+#def-editor[hidden] {
+  display: none;
+}
+#def-editor .def-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.3em 0.6em;
+  border-bottom: 1px solid var(--line, #333);
+}
+#def-editor .spacer {
+  flex: 1;
+}
+#def-ws {
+  flex: 1;
+  min-height: 200px;
+}

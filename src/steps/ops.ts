@@ -740,8 +740,11 @@ export const settingsSetOp = defineOp({
 /** The project's own category definitions (built-ins edited, and new ones). */
 export const CATEGORIES_FILE = 'categories.selectors.yaml';
 
-function editCategoriesFile(cwd: string, edit: (cats: YAMLTypes.YAMLMap) => void): void {
-  const file = join(cwd, CATEGORIES_FILE);
+function editCategoriesFile(
+  cwd: string,
+  edit: (cats: YAMLTypes.YAMLMap) => void,
+  file = join(cwd, CATEGORIES_FILE),
+): void {
   const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
   if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
   edit(doc.get('categories') as YAMLTypes.YAMLMap);
@@ -790,6 +793,10 @@ export const categoriesSetOp = defineOp({
       type: 'json',
       desc: 'a query per comparison word ({ is, contains, starts, ends, matches }), $words for the words',
     },
+    profile: {
+      type: 'string',
+      desc: "the profile's own type (profiles/<name>/types.selectors.yaml); the project's otherwise",
+    },
   },
   async run(
     i: {
@@ -803,6 +810,7 @@ export const categoriesSetOp = defineOp({
       variants?: Variant[];
       routes?: string[];
       words?: Record<string, string>;
+      profile?: string;
     },
     ctx,
   ) {
@@ -836,24 +844,55 @@ export const categoriesSetOp = defineOp({
       base && !hasProjectCategory(i.name)
         ? { from: i.name.toLowerCase(), version: v, at: new Date().toISOString() }
         : undefined;
-    editCategoriesFile(ctx.cwd, (cats) => {
-      cats.set(
-        i.name,
-        simple && !copied
-          ? i.query
-          : {
-              ...(i.query && !variants ? { query: i.keep ? `(${i.query}) AND (${i.keep})` : i.query } : {}),
-              ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
-              ...(i.aliases?.length ? { aliases: i.aliases } : {}),
-              plural,
-              ...(variants ? { variants } : {}),
-              ...(i.routes ? { routes: i.routes } : {}),
-              ...(i.words ? { words: i.words } : {}),
-              ...(copied ? { copied } : {}),
-            },
-      );
-    });
+    // A profile's own type goes in its folder (types.selectors.yaml); the project's at the root.
+    let file = join(ctx.cwd, CATEGORIES_FILE);
+    if (i.profile) {
+      const dir = join(ctx.cwd, 'profiles', ...i.profile.split('/'));
+      if (!existsSync(dir))
+        throw new PbError('E_NOT_FOUND', `no profile ${i.profile} (profile.new makes one)`);
+      file = join(dir, 'types.selectors.yaml');
+    }
+    const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+    editCategoriesFile(
+      ctx.cwd,
+      (cats) => {
+        cats.set(
+          i.name,
+          simple && !copied
+            ? i.query
+            : {
+                // With explicit variants, an own query stays: the variants then narrow it (G138).
+                ...(i.query && (!variants || i.variants?.length)
+                  ? { query: i.keep ? `(${i.query}) AND (${i.keep})` : i.query }
+                  : {}),
+                ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
+                ...(i.aliases?.length ? { aliases: i.aliases } : {}),
+                plural,
+                ...(variants ? { variants } : {}),
+                ...(i.routes ? { routes: i.routes } : {}),
+                ...(i.words ? { words: i.words } : {}),
+                ...(copied ? { copied } : {}),
+              },
+        );
+      },
+      file,
+    );
     await loadSelectorFiles(ctx.cwd);
+    // Checked like the grammar (Dan, 2026-12-14 2:16 PM): every type must still resolve, its
+    // references followed, or the change is taken back and nothing stays written.
+    const { checkCategories } = await import('../describe/index.ts');
+    const problems = checkCategories();
+    if (problems.length) {
+      if (before === undefined) rmSync(file, { force: true });
+      else writeFileSync(file, before);
+      resetCatalog();
+      await loadSelectorFiles(ctx.cwd);
+      throw new PbError('E_INPUT', `not changed: ${problems[0]}`, {
+        possibleCause:
+          'this may be because a reference names a type or variant that is not there, or leads back to itself',
+        candidates: problems.slice(1, 6),
+      });
+    }
     return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
   },
 });

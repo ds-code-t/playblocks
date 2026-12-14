@@ -38,6 +38,8 @@ export {
   suggestPlural,
   narrowCategory,
   checkTypeName,
+  checkCategories,
+  refFind,
   registerCategory,
   type SlotKind,
   slotOf,

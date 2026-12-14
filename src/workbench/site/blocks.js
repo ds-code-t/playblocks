@@ -1914,6 +1914,67 @@ window.pbBlocks = (() => {
   // The master block (Dan, voice, 2026-12-04 16:33 to 16:39, locked): E-shaped. Its top slot holds
   // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
   // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
+  // ---- a definition as blocks (GUI plan W7, Dan 2026-12-14 2:16 PM) ----
+  // An element type: its names, where it looks, its own find rule, and its variants nested inside,
+  // each collapsed to one line. A variant finds by a query of its own, by another definition's find
+  // rule (a reference: type or type/variant), or by the usual built-in; it nests variants of its own.
+  B.Blocks.pb_typedef = {
+    init() {
+      this.setColour('#7a5c2e');
+      this.setTooltip(
+        'An element type: how its elements are found, and its variants. Saved with categories.set; checked so no reference loops.',
+      );
+      this.appendDummyInput('T').appendField('Element type').appendField(new B.FieldLabel(''), 'NAME');
+      this.appendDummyInput('NAMES')
+        .appendField('plural')
+        .appendField(new B.FieldTextInput(''), 'PLURAL')
+        .appendField('also called')
+        .appendField(new B.FieldTextInput(''), 'ALIASES');
+      this.appendDummyInput('WHERE')
+        .appendField('looks')
+        .appendField(
+          new B.FieldDropdown([
+            ['here', 'here'],
+            ['anywhere', 'anywhere'],
+          ]),
+          'WHERE',
+        );
+      this.appendDummyInput('FIND').appendField('found by').appendField(new B.FieldTextInput(''), 'QUERY');
+      this.appendStatementInput('VARIANTS').setCheck('pb_variant').appendField('variants');
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+  };
+  B.Blocks.pb_variant = {
+    init() {
+      this.setColour('#9a7a44');
+      this.setTooltip(
+        'A variant: accepted wherever its type is, and maps to it. Only its find rule is its own definition.',
+      );
+      this.appendDummyInput('T')
+        .appendField('variant')
+        .appendField(new B.FieldTextInput(''), 'NAME')
+        .appendField(
+          new B.FieldDropdown([
+            ['found by', 'find'],
+            ['uses the find rule of', 'ref'],
+            ['the usual', 'usual'],
+          ]),
+          'KIND',
+        )
+        .appendField(new B.FieldTextInput(''), 'VALUE');
+      this.appendDummyInput('KEEP').appendField('keeping only').appendField(new B.FieldTextInput(''), 'KEEP');
+      this.appendStatementInput('VARIANTS').setCheck('pb_variant').appendField('its variants');
+      this.setPreviousStatement(true, 'pb_variant');
+      this.setNextStatement(true, 'pb_variant');
+    },
+    customContextMenu(options) {
+      if (this.getFieldValue('KIND') !== 'ref' || !this.getFieldValue('VALUE')) return;
+      const ref = this.getFieldValue('VALUE');
+      options.push({ text: `Open ${ref}`, enabled: true, callback: () => window.pbDefEditor?.openRef(ref) });
+    },
+  };
+
   B.Blocks.pb_master = {
     init() {
       this.setColour('#5b5f6b');

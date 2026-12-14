@@ -3727,28 +3727,28 @@
   // ---- the master block (Dan, voice, 2026-12-04 16:33 to 16:39): E-shaped, Playwright's config on
   // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----
   let mws;
-  async function openMaster() {
-    const dlg = $('#master-dialog');
-    dlg.showModal();
-    if (!mws)
-      mws = Blockly.inject('master-ws', { theme: window.pbTheme, zoom: { controls: true, startScale: 0.9 } });
-    mws.clear();
-    Blockly.svgResize(mws);
+  /**
+   * The master block with the Playwright slot and the settings rows, into a workspace: the same
+   * block for the dialog and for the frame above the canvas (W5, Dan 2:16 PM: a real Blockly block
+   * that collapses). Edits are written as they are made, through pwconfig.set and settings.set.
+   */
+  async function fillMaster(ws, showCode) {
     let pw = { values: [] };
     let st = { project: {}, help: {} };
     try {
       [pw] = await call('pwconfig.show');
       [st] = await call('settings.show');
     } catch (e) {
-      return status(e.message, true);
+      status(e.message, true);
+      return {};
     }
     const timers = {};
     const later = (k, fn) => {
       clearTimeout(timers[k]);
       timers[k] = setTimeout(() => fn().catch((e) => status(e.message, true)), 500);
     };
-    const m = mws.newBlock('pb_master');
-    const c = mws.newBlock('pb_pwconfig');
+    const m = ws.newBlock('pb_master');
+    const c = ws.newBlock('pb_pwconfig');
     for (const b of [m, c]) {
       b.initSvg();
       b.render();
@@ -3761,11 +3761,7 @@
           await call('pwconfig.set', { path, value: JSON.stringify(value) });
           status(`playwright.config.ts: ${path} = ${JSON.stringify(value)}`);
         }),
-      (v) => {
-        $('#master-code').hidden = false;
-        $('#master-code').textContent =
-          `${v.path}: ${v.code}\n(worked out in code: edit it in ${pw.file ?? 'playwright.config.ts'})`;
-      },
+      (v) => showCode(v, pw),
     );
     const settings = { ...(st.project ?? {}) };
     m.showSettings_(settings, st.help, (k, v) =>
@@ -3775,6 +3771,23 @@
         status(`${st.file}: ${k} = ${JSON.stringify(v)}`);
       }),
     );
+    return { m, pw, st };
+  }
+  window.pbFillMaster = fillMaster;
+
+  async function openMaster() {
+    const dlg = $('#master-dialog');
+    dlg.showModal();
+    if (!mws)
+      mws = Blockly.inject('master-ws', { theme: window.pbTheme, zoom: { controls: true, startScale: 0.9 } });
+    mws.clear();
+    Blockly.svgResize(mws);
+    const { m, pw, st } = await fillMaster(mws, (v, p) => {
+      $('#master-code').hidden = false;
+      $('#master-code').textContent =
+        `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
+    });
+    if (!m) return;
     m.moveBy(20, 20);
     $('#master-note').textContent = pw.file
       ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st.file}.`
@@ -4746,6 +4759,7 @@
         tabs: window.pbTabs?.state() ?? null,
         explorer: window.pbExplorer?.state() ?? null,
         search: window.pbSearch?.state() ?? null,
+        definition: window.pbDefEditor?.state() ?? null,
       },
     }).catch(() => {});
   window.pbShell?.onChange(() => reportGui());

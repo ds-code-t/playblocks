@@ -14,11 +14,12 @@ Written by `claude-1214f` for the Windows and Chrome run. Plan: `docs/proposals/
 | W5 (slim) | two frame lines above the canvas, Master block and This run, each opening its editor (read only; the dialogs stay, A52) | `site/frame.js` |
 | W6 | the Definitions mode: `defs.tree`, `defs.usage`, `profile.new`; marks; the first-edit copy; actions in the Inspector's Definitions tab | `defsops.ts`, `site/defs.js` |
 | W9 (part) | agent cues and "Follow the agent" | `site/cues.js` |
+| W5, W7 | the master block above the canvas as a collapsed Blockly block (click opens it in place); an element type as one Blockly block, variants nested and opened as their own editors; variant references (`ref: type/variant`) checked for loops and missing names on save | `site/frame.js`, `site/defeditor.js`, `blocks.js`, `describe/categories.ts` |
 | Engine | every word in the profile chain (Dan's lock, 1:47 PM): `profiles/<Name>/grammar.json` holds words, remove and meanings, proved for each chain; `profile.grammar`; value types per profile (`valuetypes.* --profile`) | `steps/core.ts`, `lexicon/definitions.ts`, `lexicon/valuetypes.ts`, `steps/ops.ts` |
 
 Not built, so there is nothing to test yet:
 
-- the full Blockly frame chain and the Blockly leaf editors (W5, W7);
+- the optional view with every test nested under the master block, and Blockly editors for definitions other than element types (value types, verbs, shortcuts keep their Inspector actions);
 - retiring the old dialogs (the parity gate);
 - the Project map's removal.
 
@@ -30,6 +31,8 @@ Not built, so there is nothing to test yet:
    - Run `profile.new Pega`. Then `profile.grammar Pega --action remove --key near`: a step with `near` must fail to read when `profile: Pega` is set, and read without it.
    - Run `profile.grammar Pega --action meaning --key acting:verify --value '{"soft":false}'`: under Pega, a failing `verify` stops the test.
    - Run `valuetypes.save order-id 'PEGA-\d{6}' --profile Pega`: under Pega a check on `order-id` uses that pattern.
+   - In the Definitions tree, open an own element type as blocks, add a variant with "uses the find rule of" another type's variant, and save. Then make it point back at itself: the save must be refused and the file left as it was.
+   - Click the master block above the canvas, change one setting, and collapse it again. `playblocks.settings.yaml` must change the same way the dialog changes it.
 4. **The window by hand** (a few minutes): resize and collapse each panel and reload; the light theme; the keyboard (arrows in the trees, Esc in menus, the `?` shortcuts list); a 1000 px wide window.
 
 ## Metrics to gather (as before)

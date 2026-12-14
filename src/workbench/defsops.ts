@@ -349,8 +349,27 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
     section: group,
   });
   if (leaf.length) {
-    // An entry's children are its variants (element types that name it as their parent).
-    return [];
+    // An element type's children are its variants, nested as the definition nests them (batch 15).
+    if (group !== 'types') return [];
+    const e = eff.entries.find((x) => x.key.toLowerCase() === leaf[0].toLowerCase());
+    if (!e) throw new PbError('E_NOT_FOUND', `no element type ${leaf[0]} in ${profile}`);
+    type V = { name?: string; find?: string; query?: string; ref?: string; usual?: string; variants?: V[] };
+    let vs = ((e.value as { variants?: V[] })?.variants ?? []) as V[];
+    const nameOf = (v: V, k: number) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
+    for (const seg of leaf.slice(1)) {
+      const v = vs.find((x, k) => nameOf(x, k).toLowerCase() === seg.toLowerCase());
+      if (!v) throw new PbError('E_NOT_FOUND', `no variant ${leaf.join('/')}`);
+      vs = v.variants ?? [];
+    }
+    return vs.map((v, k) => ({
+      name: nameOf(v, k),
+      pointer: p(nameOf(v, k)),
+      kind: 'entry' as const,
+      mark: markOf(e),
+      from: e.from,
+      detail: v.ref ? `uses ${v.ref}` : v.usual ? `the usual ${v.usual}` : preview(v.find ?? v.query ?? ''),
+      expandable: !!v.variants?.length,
+    }));
   }
   return eff.entries
     .filter((e) => inherited || e.own || e.entry)
@@ -361,7 +380,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
       mark: markOf(e),
       from: e.from,
       detail: preview(e.value),
-      expandable: false,
+      expandable: group === 'types' && !!(e.value as { variants?: unknown[] })?.variants?.length,
     }));
 }
 
