@@ -3,7 +3,7 @@
 status: active
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-14T03:38:20Z
+last seen: 2026-12-14T03:38:23Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -24,3 +24,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-13T23:56:28Z Grammar backbone complete and standalone (src/backbone/); report docs/review/grammar-backbone-2026-12-13.md waits for Dan. Integration waits for Dan's word.
 - 2026-12-14T00:19:26Z claimed core-grammar
 - 2026-12-14T03:38:20Z Grammar core pushed (7c8e034). Checks: unit steps 184/0 plus core tests; step and Workbench browser tests 157/158 (flipbook fails only when run side by side, passes alone); consumer suite not green: touched files 37 pass / 9 fail, Chrome only per Dan 20:28; open failures listed in docs/review/grammar-core-2026-12-13.md (Not finished, 3). Windows not tested.
+- 2026-12-14T03:38:23Z released core-grammar: Grammar core integrated; report C1-C51 for review; consumer failures listed as open items
