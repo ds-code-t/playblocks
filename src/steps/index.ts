@@ -220,6 +220,7 @@ export {
 export { GRAMMAR_FILE, grammarFileOf, stepEngine, useGrammar } from './core.ts';
 export {
   compareWords,
+  pathWords,
   NoWording,
   noWording,
   writeLine,

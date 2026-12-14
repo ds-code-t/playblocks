@@ -16,6 +16,7 @@ import {
   writeAction,
   writeTarget,
 } from './grammar.ts';
+import { comparingAdverbs, PATH_ADVERBS } from './adverbs.ts';
 
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
@@ -254,16 +255,28 @@ const counted = (line: string): string =>
 /** The held adverbs for the older quote styles (C22): `'x'` is loosely, `` `x` `` literally. */
 const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', exact: 'literally' };
 
-/** The compare menu: each adverb the writer can emit, then the value the runner stores.
- * `(no adverb)` is a comparison with no adverb. A word this writer cannot emit is absent.
+/**
+ * The compare menu, built from what the binder reads (A43): one row per value the runner stores,
+ * labelled with the adverb the writer emits for it first, then every other adverb that binds to
+ * the same value (`literally / precisely`). `(no adverb)` is the plain comparison. One stored value
+ * is one row, so a block reopens on the row it was saved from.
  */
 export function compareWords(): [string, string][] {
-  const rows: [string, string][] = [['(no adverb)', 'normal']];
-  for (const value of ['ignore-case', 'exact'] as const) {
-    const word = ADVERB[value];
-    if (word) rows.push([word, value]);
+  const rows: [string, string][] = [];
+  for (const value of ['normal', 'ignore-case', 'exact'] as const) {
+    const first = value === 'normal' ? '(no adverb)' : ADVERB[value];
+    if (!first) continue;
+    const others = comparingAdverbs()
+      .filter(([w, v]) => v === value && w !== first)
+      .map(([w]) => w);
+    rows.push([[first, ...others].join(' / '), value]);
   }
   return rows;
+}
+
+/** The mouse-path menu: the path adverbs the binder reads, the value stored for each. */
+export function pathWords(): [string, string][] {
+  return [['(default path)', 'default'], ...PATH_ADVERBS.map(([w, v]): [string, string] => [w, v])];
 }
 const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
   is: ['equals', 'equal'],
@@ -348,7 +361,7 @@ function writeStep0(given: StepAction): string {
   }
   if (a.path) {
     const { path, ...rest } = a;
-    return `${path === 'horizontal' ? 'horizontally' : path === 'vertical' ? 'vertically' : 'straight'} ${writeStep(rest)}`;
+    return `${PATH_ADVERBS.find(([, v]) => v === path)?.[0] ?? 'straight'} ${writeStep(rest)}`;
   }
   if (a.onlyIf)
     throw new NoWording(writeAction(a), 'a quiet condition on an action is written as an `if` before it');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';
 import { invoke, SURFACES } from '../registry/index.ts';
-import { compareWords, parseSentence, withFailureSlot, writeSentence } from '../steps/index.ts';
+import { compareWords, parseSentence, pathWords, withFailureSlot, writeSentence } from '../steps/index.ts';
 import { groupShown, stepHints } from './ops.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
@@ -61,12 +61,26 @@ test('a one-line until-then group is shown in the writer words and saved as type
   assert.equal(withFailureSlot(sentence, writeSentence(p.actions, p.raw, p.actions)), sentence);
 });
 
-test('the compare menu is the adverbs the writer can emit', async () => {
+test('the compare and path menus are the adverbs the binder reads, one row per stored value (A43)', async () => {
   assert.deepEqual(compareWords(), [
-    ['(no adverb)', 'normal'],
+    ['(no adverb) / numerically', 'normal'],
     ['loosely', 'ignore-case'],
-    ['literally', 'exact'],
+    ['literally / precisely', 'exact'],
   ]);
+  assert.deepEqual(pathWords(), [
+    ['(default path)', 'default'],
+    ['straight', 'straight'],
+    ['horizontally', 'horizontal'],
+    ['vertically', 'vertical'],
+  ]);
+  // Every word offered reads in the grammar with the value its row stores.
+  for (const [label, value] of compareWords())
+    for (const w of label.split(' / ').filter((x) => x !== '(no adverb)')) {
+      const p = parseSentence(`ensure "a" ${w} equals "a"`);
+      assert.equal(p.actions[0]?.compare ?? 'normal', value === 'normal' ? 'normal' : value, `${w}`);
+    }
+  for (const [w, value] of pathWords().slice(1))
+    assert.equal(parseSentence(`${w} hover over the "Save" Button`).actions[0]?.path, value, w);
   const reg = await loadRegistry();
   const out = (await invoke(reg, 'phrases.schema', {}, { surface: SURFACES.agent, cwd: process.cwd() })) as {
     items: { compare: [string, string][] }[];

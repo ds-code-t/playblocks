@@ -23,7 +23,7 @@ import {
   type Variant,
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
-import { compareWords, writeLine as writeSentence } from './write.ts';
+import { compareWords, pathWords, writeLine as writeSentence } from './write.ts';
 import { stepEngine } from './core.ts';
 import { migrateFile } from './migrate.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
@@ -170,6 +170,7 @@ export const schemaOp = defineOp({
       grammar: grammarWords(ctx.cwd),
       // The adverbs this writer emits, for the compare menu (A36). The stored value stays the runner's.
       compare: compareWords(),
+      paths: pathWords(),
     };
   },
 });

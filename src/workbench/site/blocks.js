@@ -488,14 +488,18 @@ window.pbBlocks = (() => {
   // How a check compares. The label is an adverb the writer emits (phrases.schema `compare`).
   // The stored value is the runner's. A word the writer cannot emit is not offered (A36).
   // The fallback pairs match compareWords() for a page whose schema has not arrived.
+  // A row lists every adverb that binds to its stored value (`literally / precisely`, A43); it is
+  // kept when any of them is still an adverb in the project's grammar.
   const compareOptions = () => {
     const words = new Set(schema().grammar?.adverb || []);
     const pairs = schema().compare || [
-      ['(no adverb)', 'normal'],
+      ['(no adverb) / numerically', 'normal'],
       ['loosely', 'ignore-case'],
-      ['literally', 'exact'],
+      ['literally / precisely', 'exact'],
     ];
-    return pairs.filter((pair) => pair[0] === '(no adverb)' || words.size === 0 || words.has(pair[0]));
+    return pairs.filter(
+      (pair) => words.size === 0 || pair[0].split(' / ').some((w) => w === '(no adverb)' || words.has(w)),
+    );
   };
   // How a save goes in, and the rules on the key name (one "rules" option on the key-name pill).
   const HOW = [
@@ -541,13 +545,15 @@ window.pbBlocks = (() => {
     ['; (chained)', '; '],
     ['→ (one gesture)', ' -> '],
   ];
-  // The mouse path: the element type's default, or one the step says.
-  const PATHS = [
+  // The mouse path: the element type's default, or the path adverb the step says. The labels are
+  // the grammar's words (phrases.schema `paths`, A43); the fallback is for a page with no schema yet.
+  const PATHS_FALLBACK = [
     ['(default path)', 'default'],
     ['straight', 'straight'],
-    ['horizontally first', 'horizontal'],
-    ['vertically first', 'vertical'],
+    ['horizontally', 'horizontal'],
+    ['vertically', 'vertical'],
   ];
+  const pathOptions = () => schema().paths || PATHS_FALLBACK;
   const ORDS = [
     ['', 'none'],
     ['1st', '1'],
@@ -1391,7 +1397,7 @@ window.pbBlocks = (() => {
             el('', a.target);
             row.appendField('to');
             el('2', a.to);
-            drop('PATH', PATHS, a.path ?? 'default');
+            drop('PATH', pathOptions(), a.path ?? 'default');
             break;
           case 'wait':
             if (a.ms !== undefined) {
@@ -1504,7 +1510,7 @@ window.pbBlocks = (() => {
             if (a.target) el('', a.target);
             // The mouse path (Dan, 2026-12-05): a small dropdown on actions that move the mouse.
             if (a.verb === 'hover' || (a.verb === 'mouse' && a.mouse === 'move' && !a.by))
-              drop('PATH', PATHS, a.path ?? 'default');
+              drop('PATH', pathOptions(), a.path ?? 'default');
         }
         // `no` and `not` with an action do nothing (batch 28): a short label, its hint as tooltip.
         window.pbLexRows?.noActionLabel(row, a, p);

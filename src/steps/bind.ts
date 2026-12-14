@@ -9,6 +9,7 @@
 // grammar, and a word the project adds to the grammar with no binder of its own runs as a project
 // step (`custom`), so its behaviour lives where the project keeps it.
 import { endAt, type Engine, type Reading, type ReadingNode, read } from '../backbone/index.ts';
+import { MODIFIER, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
 import { getCategory, categoryWord } from '../describe/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
@@ -106,12 +107,6 @@ const VERB: Record<string, string> = {
   'ends with': 'end with',
   overlaps: 'overlap',
   with: 'with',
-};
-const MODIFIER: Record<string, string> = {
-  loosely: 'ignoring case',
-  precisely: 'as written',
-  literally: 'as written',
-  numerically: 'normal',
 };
 
 const ORDINAL = (s: string): number => Number.parseInt(s, 10);
@@ -1832,8 +1827,8 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       };
     }
     const adv = str(n.adverb);
-    if (adv === 'horizontally' || adv === 'vertically' || adv === 'straight')
-      s.path = adv === 'horizontally' ? 'horizontal' : adv === 'vertically' ? 'vertical' : 'straight';
+    const path = PATH_ADVERBS.find(([w]) => w === adv)?.[1];
+    if (path) s.path = path;
     out.push(s);
   }
   // `click or hover over the Button`: the first that works (20:00).
