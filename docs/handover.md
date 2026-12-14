@@ -1,8 +1,8 @@
 # Handover: where the work stands (read this first in a new chat)
 
-Updated 2026-12-14, 9:30 AM MST, by `playblocks-bot` (Dan, 8:52 AM MST: pause the agent-control build at a natural point and bring every document up to date). It describes the design that is built now and what is next. It points to the documents that hold the detail; where they say more, they win; where they disagree with `AGENTS.md`, `AGENTS.md` wins. Keep this page current: the chat that changes the state updates it, in the same commit. History goes in `CHANGELOG.md`, not here.
+Updated 2026-12-14, 9:25 AM MST, by `playblocks-bot` (Dan, 8:52 AM MST: pause the agent-control build at a natural point and bring every document up to date). It describes the design that is built now and what is next. It points to the documents that hold the detail; where they say more, they win; where they disagree with `AGENTS.md`, `AGENTS.md` wins. Keep this page current: the chat that changes the state updates it, in the same commit. History goes in `CHANGELOG.md`, not here.
 
-## 1. State now (2026-12-14, 9:30 AM MST)
+## 1. State now (2026-12-14, 9:25 AM MST)
 
 **The agent-control build is paused.** The Grok Build chat `grokbuild-1214c` built Phases 65 to 70, the final step, two dogfood rounds and the Workbench row and menu change from 3:16 AM to 7:55 AM MST, then stopped at 7:56 AM MST with "max turns reached" while rewriting this page. It never saw Dan's 8:52 AM pause message. Its work is on `main`. Judgment calls A1 to A36 are in `docs/review/judgment-calls-agent-control-2026-12-14.md`; the build report, `docs/review/grok-build-2026-12-14-agent-control.md`, starts with `STATUS: PAUSED` and lists everything not done. Section 5 below is the list of what is next. Dan's rules for the remaining work: finish quickly with targeted tests only, on Windows and in Chrome only, until he says otherwise; the full regression is on hold (A14).
 
