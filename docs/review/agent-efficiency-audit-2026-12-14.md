@@ -46,11 +46,11 @@ Calculator's frame is three windows that share the name `Calculator`. `close the
 | `session start` / `snap` / `find` / `step` | Live browser or desktop | See the table above | Yes. One sentence, one envelope, session stays open |
 | `ops` | Which tools exist | 499 tokens, 629 ms | Yes, as the index. `ops --all` is the thing not to load |
 | `agents guide` | First page, then a chapter | 1743 tokens | Yes |
-| `runs summary`, `runs diff`, `signals first` | A finished test | Not timed in this pass | The guide's isolate list points here |
-| `search find` / `search narrow` | Logs, snapshots, pictures | Not timed in this pass | The first page already starts here |
-| `shots diff`, `shots similar`, `shots timeline` | Screenshot change | Not timed in this pass | Named in `guide/debugging.md`. Not re-measured |
-| `log cut`, `log get`, `log tree` | Dense logs through an index | Not timed in this pass | The debugging chapter already says to cut first |
-| `eval`, `cdp`, `network`, `logs` | Full access | Not called on the live Notepad | Available with `--mode full`. Human mode is the default |
+| `runs summary`, `runs diff`, `signals first` | A finished test | Timed below (second pass) | The guide's isolate list points here |
+| `search find` / `search narrow` | Logs, snapshots, pictures | Timed below | The first page already starts here |
+| `shots diff`, `shots similar`, `shots timeline` | Screenshot change | Timed below | Named in `guide/debugging.md` |
+| `log cut`, `log get`, `log tree` | Dense logs through an index | Timed below | The debugging chapter already says to cut first |
+| `eval`, `cdp`, `network`, `logs` | Full access | Timed below, on a Chrome page | Available with `--mode full`. Human mode is the default |
 
 ## Slowdowns, ranked
 
@@ -73,13 +73,114 @@ Calculator's frame is three windows that share the name `Calculator`. `close the
 Each line is a proposal for Dan. The example call is the shape, not a new operation.
 
 1. **Snapshot diff as one call.** `snap diff --from s1-1 --to s1-2 --max 20` returns only lines that appeared, changed, or vanished, with refs. Today an agent snaps twice and compares the outlines itself. The outlines are small on Notepad (about 1000 bytes), so this is a convenience, not the top cost.
-2. **Say when the window is minimized in the snap head.** The head has title, file, visible, and reachable. It does not say minimized. A close after minimize was the bug above. `snap` could add `window: minimized` when the root is parked.
+2. **Say when the window is minimized in the snap head.** Built (C69). The head now has `window` (`normal`, `minimized`, or `maximized`) and `targets`. A parked or maximized window also gets one outline line. Measured below.
 3. **`step` could return the outline line of the element it acted on.** The envelope is 75 bytes on success and does not say which ref was clicked. A failing close would be faster to read if it included the ref and the box. Keep it one line.
 4. **Screenshot change as a query.** `shots diff <run> --step 4 --since 3` already exists for a finished run. A live twin, `screenshot diff --session s1`, would say percent changed and whether it is a small shift or a new window, without returning the PNG. Do not put the PNG in the reply.
 5. **Failure cascade as a query.** `runs summary --run <r>` then `signals first` is two calls. A proposal: `runs cause <r>` returns the first failing step, the earlier step it diverged from (from `runs diff`), and the first signal, and nothing else.
 6. **Do not mark an already-open window as launched.** `open the "Notepad" App` sets `launched` even when the window was already there, so `close the App` closes someone's tabs. Proposal: launched means this session started the process. Attaching sets launched false (C3 already says a found window stays open). This would change `45-windows-apps`, which asserts `launched` is true. Needs Dan's word before a code change.
 7. **A second Notepad window for tests.** Windows 11 Notepad is one window. A test that must close a window cannot do that safely while a person has unsaved tabs. Proposal: a test-only way to open a window that is not the person's, or the close check keeps using a clean Untitled and refuses otherwise (what the Notepad title-bar test does now, C65).
 
+## Second pass (2026-12-14, after 08:26Z)
+
+Dan paused the scripted regression. This pass drove a live Chrome page (`https://example.com`) and a Test App window this session launched, then stopped the session and closed that window. Record tools were read from the consumer results already on disk. Wall time is a new CLI process. Host time is the envelope's own `ms`, when it was recorded. Nothing below prints the reply text.
+
+A CLI call pays about 650 ms before the tool runs. The second `snap` on a warm session was 15 ms in the host and 651 ms wall. MCP keeps one process; this pass used the CLI, which forwards session calls to that same host.
+
+### Record tools (consumer results)
+
+| Call | Wall ms | Bytes | Result |
+| --- | --- | --- | --- |
+| `runs summary --tok 400` | 714 | 433 | ok, 5 items |
+| `runs summary --run <r>` | 922 | 189 | ok, 3 items |
+| `signals first <r>` | 810 | 83 | ok, 2 items |
+| `runs diff <r>` | 1113 | 74 | ok, 2 items |
+| `log cut <r> --around errors` | 809 | 208 | ok, 4 items |
+| `log tree <r>` | 807 | 73 | ok, 2 items |
+| `search find failed --run <r>` | 807 | 90 | ok, 2 items |
+| `shots timeline <r>` | 846 | 207 | ok, 3 items. That short run had no picture id |
+| `shots similar <r> --step 1` | 1348 | 135 | ok, 3 items |
+| `failures groups` | 651 | 200 | ok, 3 items |
+| `dashboard query --max 3` | 651 | 892 | ok, 1 item |
+| `ops` | 702 | 1997 | ok, 15 groups. Same size as the first pass |
+| `ops sessions` | 711 | 6453 | ok, 39 operations. One group, not `--all` |
+| `ops records` | 703 | 4779 | ok, 27 operations |
+| `shots at <r> --step 1` | 892 | 214 | ok, on a run that kept frames (271 flip files, 697 frames) |
+| `shots diff` (two of those frames) | 804 | 140 | ok, 2 items. No image in the reply |
+| `shots get` (metadata) | 722 | 112 | ok, 1 item |
+| `search narrow <r>` | 896 | 1392 | ok, 30 items |
+| `log get <r>/e… --around 1` | 955 | 186 | ok, 3 items. Host 289 ms |
+| `log get <r>` (no entry) | 654 | 182 | `E_INPUT`. The pointer is `r1a2b/e212` |
+
+### Live session, before the snap-head change
+
+Local page, then the Test App.
+
+| Call | Wall ms | Bytes | Result |
+| --- | --- | --- | --- |
+| `session start` (Chrome, local page) | 1724 | 136 | ok |
+| `snap` | 895, then 715 | 325 | 6 lines. Head: title, file, visible, reachable. No window, no targets |
+| `find` a button | 662 | 61 | one hit |
+| `step` click | 950 | 73 | ok |
+| `find.explain` | 747 | 339 | ok |
+| `screenshot` | 691 | 115 | png 9998 bytes, not in the reply |
+| `cdp Runtime.evaluate` | 652 | 97 | ok |
+| `eval` | 655 | 53 | ok |
+| `network` | 640 | 178 | ok |
+| `logs` | 635 | 42 | empty |
+| `vitals` | 713 | 304 | ok |
+| `audit` on a `file:` page | 651 | 249 | `E_INPUT`. Lighthouse takes http(s) only |
+| `session start --app` Test App | 3199 | 87 | ok |
+| `snap` (window normal) | 938 | 784 | 22 lines. No window state |
+| `step` minimize | 1064 | 76 | ok |
+| `snap` after minimize | 727 | 263 | 5 lines. The word minimized was not in the reply |
+| `step` maximize, then `snap` | 1333, then 2378 | 76, then 783 | window back, still no window field |
+| `step` close | 2735 | 73 | ok. The Test App process was gone after session stop |
+
+### Live session, after the snap-head change (C69)
+
+`https://example.com` in Chrome, then the same Test App. Host time is in parentheses when recorded.
+
+| Call | Wall ms (host) | Bytes | Result |
+| --- | --- | --- | --- |
+| `session start` Chrome | 1842 (387) | 98 | ok |
+| `snap`, then again | 826 (162), 651 (15) | 984, 983 | head has `targets`. No `window` on a page |
+| `snap --max 5` | 681 (14) | 890 | capped |
+| `find` the link | 675 (20) | 87 | one hit |
+| `step` click | 1305 (634) | 73 | ok |
+| `snap` after the click | 723 (41) | 2133 | 46 lines |
+| `screenshot` | 720 (55) | 116 | png 87202 bytes, not in the reply |
+| `cdp` | 657 (2) | 97 | ok |
+| `eval` | 660 (2) | 53 | ok |
+| `network` | 648 (0) | 1547 | 12 items |
+| `logs` | 660 (0) | 42 | empty |
+| `vitals` | 711 (66) | 295 | ok |
+| `audit --categories performance` | 7822 (7152) | 674 | ok. Scores and the main metrics, not the HTML |
+| `session start --app` Test App | 2120 (1466) | 87 | ok |
+| `snap` (normal) | 956 (252) | 815 | 22 lines. Head has `window` and `targets`. 31 bytes more than the 784-byte snap before the change |
+| `step` minimize | 1096 (414) | 76 | ok |
+| `snap` after minimize | 739 (16) | 344 | `window=minimized` and one window line. Before the change this snap was 263 bytes and did not say minimized |
+| `step` maximize, then `snap` | 1390 (653), 2554 (151) | 76, 865 | `window=maximized` and one window line |
+| `step` close | 2972 (573) | 73 | ok |
+
+The first page of the guide grew from 6988 bytes to 7204 (about 1801 tokens) to say what `targets` and `window` mean. `guide/debugging.md` grew from 5704 to 5807 bytes.
+
+The same consumer run, and one more Chrome page this session opened and then stopped:
+
+| Call | Wall ms (host) | Bytes | Result |
+| --- | --- | --- | --- |
+| `log find --run <r> --kind error` | 910 (235) | 99 | ok, 3 items |
+| `search text failed --run <r>` | 957 (280) | 118 | ok, 3 items |
+| `search first failed --run <r>` | 907 (224) | 98 | ok, 2 items |
+| `signals list` | 666 (14) | 97 | ok, 3 items |
+| `signals registry` | 698 (1) | 839 | ok, 8 items |
+| `shots find <r> --q Button` | 902 (219) | 168 | ok, 2 items |
+| `act click` | 1092 (368) | 139 | ok |
+| `watch --limit 5` | 700 (0) | 1205 | ok |
+| `diagnose` | 718 (0) | 156 | ok |
+| `reveal` | 798 (101) | 104 | ok |
+| `resize` | 679 (4) | 98 | ok |
+| `snap` after resize | 676 (12) | 400 | ok. Head has `targets` |
+
 ## Not measured this pass
 
-Firefox, WebKit, Linux, and macOS. Lighthouse (`audit`) and a browser `cdp` call were not timed. Screenshot hashes and the dashboard history were not re-queried; the operations exist and the debugging chapter already points at them. A test was not built dynamically in the Workbench in this pass. The consumer suite was not run, because `45-windows-apps` closes the real Notepad and that window had unsaved tabs.
+Firefox, WebKit, Linux, and macOS. An MCP client was not opened separately; the CLI forwards session calls to the same host. A test was not built dynamically in the Workbench. `ops --all` was not loaded again (14304 tokens, first pass). The consumer suite except `45-windows-apps` had already passed (243, 0 failed, 6 skipped, 1.00 min) before Dan paused the regression. `45-windows-apps` and `notepad.e2e.ts` were not rerun.

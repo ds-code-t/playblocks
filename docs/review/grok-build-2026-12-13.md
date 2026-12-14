@@ -2,7 +2,7 @@
 
 Windows + Chrome only. Firefox, WebKit, Linux and macOS were not tested.
 
-STATUS: IN PROGRESS. Phase A is on main. The Notepad close check is fixed in the runner and the driver (C64, C66, C67) and covered by unit tests. Dan cleared the desktop at 2026-12-14 08:22Z: Notepad tests may open and close Notepad, and they are being rerun. On 2026-12-14 at 07:59Z, typecheck passed in 0.13 min, the grammar proof passed in 0.01 min (hash `48aca361479a`, no conflict), and unit tests passed in 0.42 min (872 passed, 0 failed). The safe Chrome browser phase later passed: 2.74 min, 205 passed, 0 failed, 4 skipped.
+STATUS: IN PROGRESS. Regression is paused. Dan said at 2026-12-14 08:26Z to stop the scripted regression and work only on agent live-session control. Phase A is on main. The counts below stand and are not a finished green cycle: `45-windows-apps` and `notepad.e2e.ts` were not rerun after the desktop was cleared, and Dan then said not to rerun them. On 2026-12-14 at 07:59Z, typecheck passed in 0.13 min, the grammar proof passed in 0.01 min (hash `48aca361479a`, no conflict), and unit tests passed in 0.42 min (872 passed, 0 failed). The safe Chrome browser phase later passed: 2.74 min, 205 passed, 0 failed, 4 skipped.
 
 ## This continuation (2026-12-14)
 
@@ -40,7 +40,7 @@ After that fix, on the same machine: typecheck 0.11 min (exit 0), grammar proof 
 
 The consumer suite, from `examples/consumer`, `--workers 8`, every file except `45-windows-apps.spec.ts`: 1.00 min, 243 passed, 0 failed, 6 skipped. The skips are three ordered-suite steps, one row that is switched off, and the Linux gedit test.
 
-`45-windows-apps` Calculator then failed (0.38 min, the Test App test did not run because that file is serial). The session adopted a Notepad save dialog as Calculator's window (`nothing matches the "Seven" Button`; the outline was that dialog). That run was between about 1:15 and 1:23 AM MST, while Dan was at the machine saving and closing Notepad tabs (board messages 2026-12-14 08:21Z to 08:23Z). Dan said failures in that window are not defects. They are rerun now that the desktop is clear. Notepad may be opened and closed by those tests.
+`45-windows-apps` Calculator then failed (0.38 min, the Test App test did not run because that file is serial). The session adopted a Notepad save dialog as Calculator's window (`nothing matches the "Seven" Button`; the outline was that dialog). That run was between about 1:15 and 1:23 AM MST, while Dan was at the machine saving and closing Notepad tabs (board messages 2026-12-14 08:21Z to 08:23Z). Dan said failures in that window are not defects. He then paused all regression at 2026-12-14 08:26Z, so those tests were not rerun.
 
 C68 stays: a new window is the launched app only when it is that program or ApplicationFrameHost, and close refuses any other process. A save dialog from another program is not adopted and is not closed. `src/driver-windows/windows.test.ts` passed after that change (exit 0).
 
@@ -120,7 +120,13 @@ C52 to C63 in `docs/review/grammar-core-2026-12-13.md`. C57 to C61 answer the fi
 
 `npm run check` also runs lint. Lint on the whole tree still reports older errors in `scripts/` and `src/describe/states.ts`. Those were not introduced by this session, and this regression does not treat lint as a suite. Firefox tests are skipped by name. WebKit is not run.
 
+## Agent control (after 2026-12-14 08:26Z)
+
+Regression stays paused until Dan says to resume. The work is the live session and the efficiency audit (`docs/review/agent-efficiency-audit-2026-12-14.md`).
+
+A live Chrome page and a Test App window this session launched were driven with the CLI (`session start`, `snap`, `find`, `step`, `screenshot`, `cdp`, `eval`, `network`, `logs`, `vitals`, `audit`). The session was stopped and the Test App was closed. C69: the snap head now says `window` (`normal`, `minimized`, or `maximized`) and `targets`. A minimized Test App snap had not said minimized before that change (263 bytes, 5 lines). After it, the same snap said minimized and named the window (344 bytes, 6 lines). The unit test is `agent facts name a parked window and count the controls that can be acted on` in `src/snapshot/snapshot.test.ts` (1 passed).
+
 ## Not tested
 
 - Firefox, WebKit, Linux, macOS.
-- A full green cycle is still open until `45-windows-apps` and `notepad.e2e.ts` have been rerun on a clear desktop. Dan cleared it at 2026-12-14 08:22Z. LockApp no longer holds the foreground.
+- The full Windows + Chrome regression is paused, not finished. `45-windows-apps` and `notepad.e2e.ts` stay unrerun until Dan says to resume. LockApp no longer holds the foreground.
