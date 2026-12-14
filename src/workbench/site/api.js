@@ -68,15 +68,25 @@ window.pbApi = (() => {
         $('#questions'),
       );
     };
+    // An answer that does not reach the agent says so, in the status line and the console (Grok GUI
+    // finding 7): a failed call was dropped without a word.
+    const failed = (err) => {
+      console.error('chat.answer failed:', err?.message ?? err);
+      window.pbApp?.status(`Your answer did not reach the agent: ${err?.message ?? err}`, true);
+      renderQuestions();
+    };
     const clicks = (e) => {
       const a = e.target.closest('[data-answer]');
-      if (a) call('chat.answer', { qid: a.dataset.qid, value: a.dataset.answer }).then(renderQuestions);
+      if (a) {
+        a.disabled = true;
+        call('chat.answer', { qid: a.dataset.qid, value: a.dataset.answer }).then(renderQuestions, failed);
+      }
       const s = e.target.closest('[data-submit]');
       if (s)
         call('chat.answer', {
           qid: s.dataset.submit,
           value: $('#questions').querySelector(`[data-qinput="${s.dataset.submit}"]`).value,
-        }).then(renderQuestions);
+        }).then(renderQuestions, failed);
     };
     // Listen on the elements themselves: a floating window is another document.
     $('#questions').addEventListener('click', clicks);
