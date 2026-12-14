@@ -13,7 +13,9 @@ Agent operations over live sessions: `session start|stop|list`, `open`, `snap`, 
 ## One call at a time, cancelling, and starting the host
 
 - Input on one session runs one call at a time (a second `act` waits for the first; it does not interleave with it). Reads (`snap`, `find`) and waits are not queued. A queued call whose client has gone away is dropped.
-- A call whose client disconnects (Ctrl+C) is cancelled: the hub aborts it (`OpContext.signal`), and long input such as typing stops between chunks.
+- A call whose client disconnects (Ctrl+C, or an MCP `notifications/cancelled`) is cancelled: the hub aborts it (`OpContext.signal`), and long input such as typing stops between chunks. The session stays open.
+- Long operations (`step`, `wait`, `audit`, `watch --wait`, `batch`, `test`, `chat wait`, `events wait`) report progress through `OpContext.progress`. The CLI prints it on stderr with `--progress`. MCP sends `notifications/progress` when the call carries a progress token. The operation does not know which surface is listening.
+- `GET /ops` on the host (the host token only) returns each operation's name, host and parameters. A CLI call from source, with a host already running, uses that list and forwards a session operation without loading every module.
 - Two CLI calls at once start one hub: starting takes `.playblocks/host.lock`. `host.json` is written whole (renamed into place) and readable by its owner only (0600). A hub that is merely slow to answer is never forgotten.
 - Each session keeps its last 50 snapshot files and its last 500 log and network entries; its snapshot files go when it stops.
 

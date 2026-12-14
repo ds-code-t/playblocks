@@ -10,8 +10,8 @@ PlayBlocks makes Playwright tests whose steps are plain sentences: `await pb('cl
 
 ## How to reach the tools
 
-- MCP: `npx playblocks mcp` (the project's `.mcp.json`, written by `npx playblocks init`). Common tools are listed; `ops` gives a short index of groups (`ops <group>` lists one, `ops <operation>` shows its parameters, `ops --all` lists everything) and `op` runs any by name.
-- CLI: `npx playblocks <op words>` (`npx playblocks records list`). Every reply is one JSON envelope `{ok, items, err}`; on an error read `err.cause` first: one neutral possible cause, worded so the remedy is plain from it (a failing step's message carries it as its second line, `Possible cause: ...`). `--fields`, `--limit`, `--budget` and `--lines` keep replies small. MCP `tools/call` may pass `encoding: "lines"` for that same key=value form. JSON stays the default.
+- MCP: `npx playblocks mcp` (the project's `.mcp.json`, written by `npx playblocks init`). The connection stays open: calls run at the same time, a long call can report progress and be cancelled without closing the session, and a listen request opts that connection in to hub events. A client that ignores notifications keeps using events wait. Common tools are listed; `ops` gives a short index of groups (`ops <group>` lists one, `ops <operation>` shows its parameters, `ops --all` lists everything) and `op` runs any by name.
+- CLI: `npx playblocks <op words>` (`npx playblocks records list`). When a session host is already running, a session call reads that host's operation list and forwards, instead of loading every module. `--progress` prints progress on stderr. Every reply is one JSON envelope `{ok, items, err}`; on an error read `err.cause` first: one neutral possible cause, worded so the remedy is plain from it (a failing step's message carries it as its second line, `Possible cause: ...`). `--fields`, `--limit`, `--budget` and `--lines` keep replies small. MCP `tools/call` may pass `encoding: "lines"` for that same key=value form. JSON stays the default.
 
 ## Isolate a failure before you run a test file
 

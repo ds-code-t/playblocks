@@ -222,3 +222,39 @@ That is 2 calls to see whether a step changed the page, and 3 calls to ask why a
 | Key=value instead of JSON | 199 bytes JSON | 161 bytes lines | yes, about 19% on this small snap. Not enough to change the default (A7) |
 
 `ops` did not get smaller. The receipt's extra line is 44 bytes (117 against 73). It replaces a follow-up snap of 199 bytes on this page, so the default stays on (A3). A saving that is only the receipt's `changed` flag, without the line diff, is the 117-byte reply. The line diff is `snap.diff`.
+
+## Agent control build, phase 66
+
+Measured on this machine on 2026-12-14, the same way: a new CLI process per call, wall time, reply bytes, tokens about bytes divided by 4. The live page was a local button (`Go`) in Chrome. The persistent column is one MCP process already connected to that host, timing from the request to the reply. Nothing below is a full regression.
+
+The ten calls, in order: `session list`, `snap`, `find` the "Go" Button, `snap`, `session list`, `snap`, `snap`, `find button` (that one is `E_INPUT`, the same on both surfaces), `session list`, `snap`.
+
+### Before
+
+The before column is the source CLI loading its modules, measured earlier the same morning with a host already up. Node's own start was 37 ms. `ops` was 749 ms. A warm `session list` was 652 ms. The Phase 65 `ops` index was 2026 bytes.
+
+| Call | Wall ms | Bytes |
+| --- | --- | --- |
+| Node start (`node -e`) | 37 | |
+| warm `session list` | 652 | |
+| `ops` | 749 | 2026 |
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) |
+| --- | --- | --- | --- |
+| Node start (`node -e`) | 50 | | |
+| warm `session list` (three calls) | 128, 132, 134 | 164 | 41 |
+| `ops` | 755 | 2026 | 507 |
+| ten calls, a new CLI process each | 1513 total | | |
+| the same ten calls on one MCP connection | 192 total | | |
+
+A five-call slice of that list (`session list`, `snap`, `find`, `snap`, `session list`) was 825 ms on the CLI and 95 ms on the connection.
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| Warm session CLI call | 652 ms | 132 ms median | yes: about 520 ms, under the 250 ms bar, so no daemon (A15) |
+| Ten live calls | 1513 ms as ten processes | 192 ms on one connection | yes: the process start is the cost the connection removes |
+| `ops` index | 2026 bytes | 2026 bytes | no saving. `ops` still loads the registry, because it is not a session operation |

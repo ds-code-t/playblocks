@@ -26,3 +26,5 @@ The research behind the calls is `docs/research/agent-control-synthesis-2026-12-
 ## Questions left for Dan
 
 None block the build. The calls above are the answers the build works to. Anything the build decides later is added below as A15 and on, with its reason.
+
+- **A15. No persistent CLI or daemon.** (2026-12-14 4:10 AM MST.) A warm `session list` from source, with the session host already running, is 132 ms (three calls: 128, 132, 134). Starting Node itself is 50 ms. The same call before the host's operation list was used was 652 ms, which was module loading. 132 ms is under the 250 ms bar in the roadmap, so `playblocks shell` and a second daemon are not built. One-shot CLI stays the interface and uses the same host and the same operations. `ops` is not a session operation, so it still loads the registry (755 ms, 2026 bytes, the same index as Phase 65).

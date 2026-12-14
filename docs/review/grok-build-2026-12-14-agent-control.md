@@ -49,8 +49,50 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `2c3c0f6b` MCP encoding `lines`
 - `e5807835` guide, module notes, changelog, audit and this report
 
+## Phase 66: persistent connection
+
+Built. No CLI daemon (A15).
+
+- MCP calls on one connection run at the same time. Each in-flight `tools/call` has its own abort controller. Responses are matched by id.
+- Long operations report through `OpContext.progress`: `step`, `wait`, `audit`, `watch --wait`, `batch`, `test`, `chat wait`, `events wait`. The CLI prints the notes on stderr with `--progress`. MCP sends `notifications/progress` when the call includes `_meta.progressToken`. The progress number always increases.
+- `notifications/cancelled` aborts that call. The session stays open. A cancelled call gets no JSON-RPC result. Cancelling the HTTP forward settles once (the socket error is not an unhandled rejection).
+- `subscriptions/listen` opts that connection in to hub events, with a filter (topic, type, run, session) and a cursor in the reply. A connection that did not opt in is sent nothing. Events published before the listen are not delivered. If the MCP process is not the hub, it reads the host's `/events` stream. `events wait` is unchanged.
+- With a host already running and no manifest file, a session CLI call reads `GET /ops` and forwards. It does not load every operation module. `ops` still loads the registry.
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test` on `src/mcp/persist.test.ts`, `src/mcp/mcp.test.ts`, `src/cli/lazy.test.ts`, `src/cli/progress.test.ts`, `src/agent/host.test.ts`, `src/cli/agentguide.test.ts` | pass (15 tests; the host file's first combined run failed to load on a redeclared name, fixed, then 14 host tests passed) |
+| `node --test src/mcp/persist.e2e.ts` (Chrome: progress, cancel, then snap on the same connection) | pass (2.2 s, and 2.6 s after formatting) |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept (no grammar change) |
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, phase 66".
+
+| Question | Before | After |
+| --- | --- | --- |
+| Warm `session list` from source | 652 ms | 132 ms median (128, 132, 134). Node start 50 ms |
+| Ten live calls | 1513 ms as ten CLI processes | 192 ms on one MCP connection |
+| Five of those calls | 825 ms | 95 ms |
+| `ops` index | 2026 bytes | 2026 bytes (no saving) |
+
+### Judgment calls
+
+- A15 (2026-12-14 4:10 AM MST): no persistent CLI or daemon. 132 ms is under 250 ms.
+
+### Commits
+
+- `d9fa1d5f` progress callback and `raceSignal`
+- `92d8e23a` host progress stream, `GET /ops`, cancel settles once
+- `d00ef34b` long operations report progress and stop when cancelled
+- `b1629c4c` CLI forwards from the host schema; `--progress`
+- `355a0106` MCP concurrent calls, progress, cancel, listen
+
 ## Not finished
 
-Phases 66, 67, 68, 69 and the final step.
+Phases 67, 68, 69 and the final step.
 
 After those, a board message from playblocks-bot (2026-12-14T10:28:31Z, Dan 3:25 AM MST) adds four mandatory items: a dogfood loop through CLI and MCP until a round finds nothing worth changing; `audit` on `file:` pages (serve over loopback, or a clear error, with a test); Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. STATUS stays IN PROGRESS until those are done.
