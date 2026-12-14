@@ -75,7 +75,7 @@ export interface Thing {
   /** An ordinal or a range wrapping everything after it (batch 19). */
   position?: Position;
   /** A count before the type (batch 18): exactly (unwritten), more than, fewer than, at least, at most. */
-  count?: { word: CountWord; n: number | Value };
+  count?: { word: CountWord; n: number | Value; within?: number };
   /** States in front (filters before any pick). */
   states: { state: string; not?: boolean }[];
   /** The name: quoted text before the type (its associated text). */
@@ -95,6 +95,12 @@ export interface Thing {
   filters: Filter[];
   /** The article as typed (kept for writing back). */
   article?: string;
+  /**
+   * Found by a named selector from the project's selectors file rather than by its type (under
+   * the hood): `the @ui.nameBox`, written `@ui.nameBox` here. A query written in the step went
+   * (2026-12-13 01:01): a query belongs in a type's definition.
+   */
+  query?: string;
 }
 
 export type Filter =
@@ -110,7 +116,12 @@ export type Filter =
    * itself. Any comparison word and modifier of the grammar fits; with none, the part equals.
    */
   | PartFilter
-  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand };
+  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand }
+  /**
+   * Filters joined by `or` (the backbone, 2026-12-13): a candidate passes when one of them does. All
+   * that describes one thing is one list with one joiner; `and` is the plain list of filters.
+   */
+  | { kind: 'any'; items: Filter[]; not?: boolean };
 
 /**
  * A part compared (locked 2026-12-12 01:45): `where the label is "Name"`, `where the identifier
@@ -167,7 +178,12 @@ export type Claim =
   /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
   /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
-  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand; is?: true };
+  | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand; is?: true }
+  /**
+   * Claims joined by `and` (all) or `or` (any), or a group of them (the backbone, 2026-12-13):
+   * `is visible and (checked or enabled)`, `contains "A" and is enabled`.
+   */
+  | { kind: 'all' | 'any'; items: Claim[]; not?: boolean };
 
 export interface Hint {
   /** What was typed. */
@@ -1187,8 +1203,8 @@ export function parseCheck(src: string, opts: ParseOptions = {}): Check & { hint
 export function popClaim(subject: Operand): Check {
   // A where-filter (locked 2026-12-12) has no claim form: it stays in the subject.
   const tail = subject.kind === 'thing' ? subject.filters[subject.filters.length - 1] : undefined;
-  if (subject.kind === 'thing' && subject.filters.length && tail?.kind !== 'part') {
-    const last = subject.filters[subject.filters.length - 1];
+  if (subject.kind === 'thing' && subject.filters.length && tail?.kind !== 'part' && tail?.kind !== 'any') {
+    const last = subject.filters[subject.filters.length - 1] as Exclude<Filter, { kind: 'any' }>;
     const rest = { ...subject, filters: subject.filters.slice(0, -1) };
     const claim: Claim =
       last.kind === 'state'
@@ -1214,7 +1230,14 @@ export function popClaim(subject: Operand): Check {
 /** Push a claim back in as the subject's last filter (when another piece is added, batch 24). */
 export function pushClaim(c: Check): Operand {
   // exists has no filter form; is the … (same) stays a claim; is a <Type> goes in as its filter.
-  if (c.subject.kind !== 'thing' || c.claim.kind === 'exists' || c.claim.kind === 'same') return c.subject;
+  if (
+    c.subject.kind !== 'thing' ||
+    c.claim.kind === 'exists' ||
+    c.claim.kind === 'same' ||
+    c.claim.kind === 'all' ||
+    c.claim.kind === 'any'
+  )
+    return c.subject;
   const f: Filter =
     c.claim.kind === 'state'
       ? { kind: 'state', state: c.claim.state, ...(c.claim.not ? { not: true } : {}) }
@@ -1226,9 +1249,11 @@ export function pushClaim(c: Check): Operand {
             ? { ...c.claim }
             : {
                 kind: 'couple',
-                word: c.claim.word,
-                object: c.claim.object,
-                ...(c.claim.and ? { and: c.claim.and } : {}),
+                word: (c.claim as Extract<Claim, { kind: 'couple' }>).word,
+                object: (c.claim as Extract<Claim, { kind: 'couple' }>).object,
+                ...((c.claim as Extract<Claim, { kind: 'couple' }>).and
+                  ? { and: (c.claim as Extract<Claim, { kind: 'couple' }>).and }
+                  : {}),
                 ...(c.claim.not ? { not: true } : {}),
               };
   return { ...c.subject, filters: [...c.subject.filters, f] };
@@ -1343,6 +1368,10 @@ export function writeOperand(o: Operand): string {
         } else if (f.kind === 'state') {
           // After a pick a state reads "that is checked"; elsewhere it is written in front.
           parts.push(`that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${f.state}`);
+        } else if (f.kind === 'any') {
+          parts.push(
+            `(${f.items.map((x) => writeOperand({ kind: 'thing', states: [], filters: [x] }).replace(/^\S*\s*/, '')).join(' or ')})`,
+          );
         } else {
           parts.push(`${f.not ? 'not ' : ''}${formFor(f.word, 'filter')} ${writeOperand(f.object)}`);
           if (f.and) parts.push(`and ${writeOperand(f.and)}`);
@@ -1390,6 +1419,11 @@ export function writeClaim(c: Claim, plural: boolean): string {
       return `where ${partText(c)}`;
     case 'same':
       return `${be} ${c.not ? 'not ' : ''}${writeOperand(c.object)}`;
+    case 'all':
+    case 'any': {
+      const inner = c.items.map((x) => writeClaim(x, plural)).join(c.kind === 'all' ? ' and ' : ' or ');
+      return c.not ? `not (${inner})` : `(${inner})`;
+    }
     case 'couple': {
       const obj = `${writeOperand(c.object)}${c.and ? ` and ${writeOperand(c.and)}` : ''}`;
       if (c.is) return `${be} ${c.not ? 'not ' : ''}${obj}`;

@@ -171,11 +171,25 @@ export function targetQuery(
   t: Exclude<Target, { it: true }>,
   readingOrder = false,
 ): { q: string; ordinal?: number } {
-  const pic = t.selector ? `@${t.selector}` : t.where;
+  // A type defined by a query with a picture operand (a query is part of a type's definition since
+  // `where the query is` went, 2026-12-13 01:01) is scored the same way.
+  const own = !t.selector && !t.where && t.category ? getCategory(t.category)?.query : undefined;
+  const fromType = own && hasPicture(own) ? own : undefined;
+  const pic = t.selector ? `@${t.selector}` : (t.where ?? fromType);
   if (pic && hasPicture(pic)) {
     const rest = t.selector
       ? undefined
-      : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
+      : fromType
+        ? t.text !== undefined
+          ? formatDescription({
+              ...t,
+              category: undefined,
+              where: undefined,
+              ordinal: undefined,
+              every: false,
+            })
+          : undefined
+        : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
     const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }

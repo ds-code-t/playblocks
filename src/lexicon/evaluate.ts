@@ -25,7 +25,10 @@ export interface Adapter<N> {
    * `how` is a comparison word for the name (with the identifier containing "Case": contain, start
    * with, end with, match); with none, the name is matched the way the text in front of a type is.
    */
-  find(type: string | undefined, opts: { name?: Value; within?: N; how?: string }): Promise<N[]>;
+  find(
+    type: string | undefined,
+    opts: { name?: Value; within?: N; how?: string; query?: string },
+  ): Promise<N[]>;
   /** A state of an element (checked, visible, red, empty, blank...). */
   state(n: N, state: string): Promise<boolean>;
   /**
@@ -555,6 +558,7 @@ export class Evaluator<N> {
       set = await this.a.find(th.type, {
         ...(name ? { name } : {}),
         ...(how ? { how } : {}),
+        ...(th.query ? { query: th.query } : {}),
         ...(scope !== undefined ? { within: scope } : {}),
       });
     }
@@ -678,6 +682,11 @@ export class Evaluator<N> {
 
   /** Does one candidate pass one filter? */
   async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
+    if (f.kind === 'any') {
+      let hit = false;
+      for (const x of f.items) if (await this.filter(n, x, scope, type)) hit = true;
+      return hit !== !!f.not;
+    }
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
     if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
     if (f.kind === 'valued') return (await this.valued({ node: n })) !== !!f.not;
@@ -788,6 +797,13 @@ export class Evaluator<N> {
   async claim(it: Item<N>, c: Claim, scope?: N, type?: string): Promise<boolean> {
     let r: boolean;
     switch (c.kind) {
+      case 'all':
+      case 'any': {
+        const each: boolean[] = [];
+        for (const x of c.items) each.push(await this.claim(it, x, scope, type));
+        r = c.kind === 'all' ? each.every(Boolean) : each.some(Boolean);
+        break;
+      }
       case 'exists':
         r = true;
         break;
@@ -871,6 +887,11 @@ export class Evaluator<N> {
       empty = onNone;
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
+    } else if (how && (subject as Thing).count?.within !== undefined && how.row.shape === 'count') {
+      // A count with a margin (the backbone: `exactly 3 Rows within 1`): the number may be off by that much.
+      const want = this.countNumber(how.n);
+      const by = (subject as Thing).count!.within!;
+      pass = [...Array(2 * by + 1).keys()].some((k) => how.row.holds(passed, n, want - by + k));
     } else if (how) pass = how.row.holds(passed, n, this.countNumber(how.n));
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;

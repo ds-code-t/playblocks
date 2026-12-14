@@ -19,6 +19,8 @@ import { PbError } from '../registry/index.ts';
 import { categoryWord, customCategory, getCategory } from '../describe/index.ts';
 import type { KeysBySystem, System } from '../driver/index.ts';
 import { type Tense, windowMs } from './tense.ts';
+import { bindLine } from './bind.ts';
+import { stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
   type Hint,
@@ -93,6 +95,8 @@ export type Verb =
   | 'elseif'
   | 'else'
   | 'repeat'
+  /** Actions that run as one (the grammar core, 2026-12-13): what an opener or a condition covers. */
+  | 'group'
   | 'custom';
 
 export type Target = Description | { it: true };
@@ -253,7 +257,7 @@ export interface StepAction {
   onlyIf?: string;
   /** Where a save goes: step (default), parent, test, run, override. */
   saveTo?: 'step' | 'parent' | 'test' | 'run' | 'override';
-  direction?: 'up' | 'down';
+  direction?: 'up' | 'down' | 'left' | 'right';
   amount?: number;
   /** press ... N times */
   times?: number;
@@ -415,6 +419,18 @@ export interface StepAction {
   /** For custom steps: the regex groups. */
   args?: string[];
   custom?: string;
+  /** The actions of a group (verb `group`), run in order with their own conditions and contexts. */
+  group?: StepAction[];
+  /** A mode word with a colon (`verify:`, `try as "login":`): how the group's failures go, and its name. */
+  wrap?: { ifItFails?: 'soft' | 'ignore'; as?: string };
+  /** Joined to the next one by `or`: when this one fails, that one runs instead (the first that works). */
+  orElse?: StepAction;
+  /** This action's own failure mode, when the line has several steps (verify, try). */
+  ifItFails?: 'soft' | 'ignore';
+  /** A loop's condition, read by the grammar: checked before each pass. */
+  untilAction?: StepAction;
+  /** `in the last 5 seconds, …`: the window the checks of the group look back over, in ms. */
+  window?: number;
 }
 
 export interface Phrase {
@@ -3266,6 +3282,8 @@ export function writeAction(a: StepAction): string {
   }
   const body = ((): string => {
     switch (a.verb) {
+      case 'group':
+        return (a.group ?? []).map((x) => writeAction(x)).join(', ');
       case 'screenshot':
         return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` with ${a.around} px around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'repeat':
@@ -3556,7 +3574,12 @@ export function writeAction(a: StepAction): string {
  * Write a plan as a sentence. Phrases whose action is unchanged keep the text they were typed
  * with, and joiners keep their spelling; new or edited phrases use the canonical words.
  */
-export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
+/** The older writer of a whole sentence: kept for the older reader's own tests. The grammar's is write.ts. */
+export function writeLegacySentence(
+  actions: StepAction[],
+  raw?: Plan['raw'],
+  original?: StepAction[],
+): string {
   let out = '';
   actions.forEach((a, i) => {
     const same = raw && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
@@ -3719,9 +3742,40 @@ export function parseSentenceWithIt(sentence: string): Plan {
   }
 }
 
+/**
+ * Read a step. The grammar backbone reads it and the binder turns its one reading into the plan
+ * (the grammar core, 2026-12-13): what may be written, and what it means, comes from the templates.
+ * A sentence the project registered by pattern (registerSentence) still runs when the grammar does
+ * not read the line, with a hint to write it as a word of the project's grammar.
+ */
 export function parseSentence(sentence: string): Plan {
+  try {
+    return bindLine(sentence, stepEngine());
+  } catch (e) {
+    const s = sentence.trim().replace(/[.:]$/, '');
+    for (const c of custom) {
+      const m = c.pattern.exec(s);
+      if (m)
+        return {
+          sentence,
+          actions: [
+            { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) },
+          ],
+          phrases: [{ kind: 'action', text: s }],
+          raw: { phrases: [s], joins: [] },
+        };
+    }
+    throw e;
+  }
+}
+
+/**
+ * The reader of the wordings before the grammar core: kept only to move older steps to the grammar
+ * (grammar.migrate). Nothing runs from it.
+ */
+export function parseLegacy(sentence: string): Plan {
   const slot = failureSlot(sentence);
-  if (slot) return { ...parseSentence(slot.rest), sentence, ifItFails: slot.ifItFails };
+  if (slot) return { ...parseLegacy(slot.rest), sentence, ifItFails: slot.ifItFails };
   if (!tokensIn(sentence)) return parseSealed(sentence);
   const { text, restore } = seal(sentence);
   try {

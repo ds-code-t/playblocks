@@ -151,7 +151,8 @@
       "watch",
       "config",
       "remote",
-      "lexicon"
+      "lexicon",
+      "backbone"
     ]
   },
   "search-core": {

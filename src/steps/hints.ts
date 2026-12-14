@@ -7,6 +7,7 @@ import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../desc
 import { checkItReach, closest, normaliseSentence } from '../lexicon/index.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
+import { allActions } from './bind.ts';
 
 export interface Hint {
   /** The kind, for turning a kind off. */
@@ -83,7 +84,7 @@ defineHint({
   id: 'repeat-without-count',
   about: 'a repeat for every item with no count check before it',
   check(steps, i) {
-    const rep = steps[i]!.actions.find((a) => a.verb === 'repeat' && a.each?.need === 'every');
+    const rep = allActions(steps[i]!.actions).find((a) => a.verb === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
     const prev = steps[i - 1]?.sentence ?? '';
     if (/\bcount\b/i.test(prev)) return undefined;

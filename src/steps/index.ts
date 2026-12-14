@@ -18,7 +18,8 @@ export {
   VERBS,
   type VerbSig,
   writeAction,
-  writeSentence,
+  writeLegacySentence,
+  parseLegacy,
   PHRASES,
   phraseTable,
   type Phrase,
@@ -192,3 +193,17 @@ export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey } from './named.ts';
 // G175: a spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, type SpecStep, specSteps, unsureFormProblems } from './specnest.ts';
+// The grammar core (2026-12-13): every line read by the grammar backbone and bound to the plan; the
+// plan written back as a line of the grammar.
+export {
+  bindLine,
+  boundVerbs,
+  defineBinder,
+  describeThing,
+  keysBySystemOf,
+  litValue,
+  type VerbBinder,
+  type VerbInput,
+} from './bind.ts';
+export { GRAMMAR_FILE, grammarFileOf, stepEngine, useGrammar } from './core.ts';
+export { NoWording, noWording, writeLine, writeLine as writeSentence, writeStep } from './write.ts';

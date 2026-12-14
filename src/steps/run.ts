@@ -80,6 +80,7 @@ import {
   setActiveBranch,
   treeList,
   treeValue,
+  parseDescription,
 } from '../describe/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import {
@@ -233,6 +234,7 @@ import {
   ONLY_IF_RULES,
   parseConditionAction,
 } from './grammar.ts';
+import { allActions } from './bind.ts';
 import {
   convert,
   coreOverrides,
@@ -1578,8 +1580,15 @@ function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | un
 
 /** A description read back from its text (a named element's stored description). */
 function readTarget(desc: string): Target {
-  const a = parseSentence(`click ${desc}`).actions[0];
-  if (a.target) return a.target;
+  // A description is read by the grammar; one stored in the describe module's own words (a named
+  // element saved before) is read by that module (the grammar core keeps the two apart).
+  let a: StepAction | undefined;
+  try {
+    a = parseSentence(`click ${desc}`).actions[0];
+  } catch {
+    return parseDescription(desc);
+  }
+  if (a?.target) return a.target;
   throw new PbError('E_INPUT', `cannot read the description "${desc}"`);
 }
 
@@ -4167,6 +4176,9 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   return conditionHolds({ verb: 'if', cond }, ctx);
 }
 
+/** For a line ending `if …:` or `else …:`: whether a branch of that if was taken, by the scope its lines are in. */
+const ifTaken = new WeakMap<object, boolean>();
+
 /** Each phrase's place in its sentence (from 1), for hooks: conditions (if, else) are not phrases. */
 const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
 
@@ -4195,6 +4207,47 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (inIf && !active) continue;
+    // The grammar core (2026-12-13): a group runs what an opener, a condition or a sentence covers;
+    // its context ends with it. A mode word with a colon guards the group.
+    if (a.verb === 'group') {
+      const inner: RunCtx = { ...ctx };
+      const run = () => runActions(a.group ?? [], inner);
+      if (a.wrap?.ifItFails) {
+        const g = await guarded(a.wrap.ifItFails, run);
+        result = a.wrap.ifItFails === 'ignore' ? g.ok : g.value;
+      } else result = await run();
+      if (a.wrap?.as) data.set(a.wrap.as, result);
+      // What the group changed beyond its own context (a tab switched to, an app) stays.
+      ctx.page = inner.page;
+      ctx.session = inner.session;
+      ctx.app = inner.app;
+      continue;
+    }
+    // A step with its own failure mode on a line of several (verify, try).
+    if (a.ifItFails) {
+      const g = await guarded(a.ifItFails, () => runActions([{ ...a, ifItFails: undefined }], ctx));
+      result = a.ifItFails === 'ignore' ? g.ok : g.value;
+      continue;
+    }
+    // Joined by `or`: the first that works (2026-12-12 20:00); a step that cannot be read is no failure to pass over.
+    if (a.orElse) {
+      try {
+        result = await runActions([{ ...a, orElse: undefined }], ctx);
+      } catch (e) {
+        if (
+          e instanceof EndSignal ||
+          (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED'))
+        )
+          throw e;
+        recordEvent({
+          type: 'log',
+          level: 'info',
+          msg: `${writeAction({ ...a, orElse: undefined })} did not work (${(e as Error).message.split('\n')[0]}); trying the next`,
+        });
+        result = await runActions([a.orElse], ctx);
+      }
+      continue;
+    }
     // "... if visible", "... if non-blank": a miss skips this action, quietly.
     if (a.onlyIf && !(await onlyIfHolds(a, ctx))) {
       recordEvent({
@@ -4281,6 +4334,12 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       result = await runPhrase(a, ctx, () => runAction(a, ctx));
       i++;
       continue;
+    }
+    if (a.verb === 'return' && a.lex?.query) {
+      // return the Price: what the evaluator reads (the grammar core).
+      const v = await runLexOperand(a.lex.query, ctx);
+      setIt(v);
+      return v;
     }
     if (a.verb === 'return') {
       // return "x": the sentence stops here and hands back the value.
@@ -4392,9 +4451,11 @@ async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: Ru
   for (let pass = 1; ; pass++) {
     data.set('$loop', pass);
     stopIfTold();
+    // A loop the grammar read checks its claim before each pass (held 2026-12-13 02:26).
+    if (a.untilAction && (await conditionHolds(a.untilAction, ctx))) return true;
     if (h.kind === 'while' && !(await claimHolds(h.claim, ctx))) return true;
     await body?.();
-    if (h.kind === 'until' && (await claimHolds(h.claim, ctx))) return true;
+    if (h.kind === 'until' && !a.untilAction && (await claimHolds(h.claim, ctx))) return true;
     if (pass >= maxPasses || Date.now() > end) {
       if (limited) return false;
       throw new PbError(
@@ -4583,6 +4644,20 @@ async function runLexCount(text: string, ctx: RunCtx): Promise<unknown> {
   const q = parseQuery(text, { types: lexTypes }).query;
   const items = await lexEvaluator(ctx).set(q);
   return items[0] && 'value' in items[0] ? items[0].value : items.length;
+}
+
+/** The verbs whose slot is a value to read, not an element to act on. */
+const VALUE_VERBS = new Set<StepAction['verb']>(['save', 'log', 'get', 'return']);
+
+/** What an evaluator operand reads to: one value, a list of values, the elements found, or a count. */
+async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunCtx): Promise<unknown> {
+  const items = await lexEvaluator(ctx).set(q);
+  const values = items.flatMap((x) => ('value' in x ? [x.value] : []));
+  if (!values.length && items.length)
+    return items.map((x) => ('node' in x ? (x.node as { loc?: unknown }).loc : undefined));
+  if (values.length !== items.length) return items.length;
+  const many = (q.kind === 'of' && !q.first) || (q.kind === 'thing' && (q.plural || q.quant === 'every'));
+  return many ? values : values[0];
 }
 
 /** What a locked-grammar value reads to: one value, a list of values (matches), else a count. */
@@ -5659,6 +5734,23 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (!got.found) throw new PbError('E_NOT_FOUND', `${writeAction(a)}: the named element was not found`);
     return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
   }
+  // A value read by the evaluator (the grammar core): what a save, a log, a get or a return reads.
+  if (a.lex?.query && !a.lex.check && VALUE_VERBS.has(a.verb)) {
+    const v = await runLexOperand(a.lex.query, ctx);
+    if (a.verb === 'save') {
+      setIt(v);
+      return runAction({ ...a, lex: undefined, fromIt: true }, ctx);
+    }
+    if (a.verb === 'log') {
+      const level = a.level ?? 'info';
+      const msg = typeof v === 'string' ? v : JSON.stringify(v);
+      recordEvent({ type: 'log', level, text: msg });
+      if (level === 'error') throw new PbError('E_ASSERT', msg);
+      return v;
+    }
+    setIt(v);
+    return v;
+  }
   if (a.lex) return runLex(a, ctx);
   await preResolve(a, ctx);
   const list = listOf(a.target);
@@ -6223,7 +6315,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'scroll':
       if (!a.target) {
-        await page.mouse.wheel(0, (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600));
+        const by = (a.direction === 'up' || a.direction === 'left' ? -1 : 1) * (a.amount ?? 600);
+        if (a.direction === 'left' || a.direction === 'right') await page.mouse.wheel(by, 0);
+        else await page.mouse.wheel(0, by);
         return;
       }
       break;
@@ -6531,6 +6625,24 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await l.press('End');
         return l.page().keyboard.insertText(text(a.value));
       case 'overwrite':
+        {
+          // `set … to` (held 2026-12-13 00:53): the thing ends holding exactly that value; each kind
+          // of element reaches it its own way.
+          const kind = await l
+            .evaluate((el) => {
+              const e = el as HTMLInputElement;
+              if (e.tagName === 'SELECT') return 'select';
+              if (e.tagName === 'INPUT' && (e.type === 'checkbox' || e.type === 'radio')) return 'check';
+              const role = e.getAttribute('role');
+              return role === 'checkbox' || role === 'switch' || role === 'radio' ? 'check' : 'text';
+            })
+            .catch(() => 'text');
+          if (kind === 'select') return l.selectOption({ label: textOut(a.value, 'typed') }, { timeout });
+          if (kind === 'check') {
+            const on = !/^(false|no|off|0|unchecked)$/i.test(textOut(a.value, 'typed').trim());
+            return l.setChecked(on, { timeout });
+          }
+        }
         if (human) {
           await l.click({ timeout });
           await l.press('ControlOrMeta+a');
@@ -6990,7 +7102,7 @@ export async function pb(
       });
   }
   const ti = info();
-  const ctx = await newCtx(opts, ti, plan.actions[0]);
+  const ctx = await newCtx(opts, ti, allActions(plan.actions)[0]);
   ctx.sentence = sentence;
   // A Workbench run may stop here first (a breakpoint, or stepping).
   await maybePause(sentence, ti, ctx.page);
@@ -7084,7 +7196,7 @@ export async function pb(
               sentence,
               ...(opts.name ? { name: opts.name } : {}),
             };
-            const stepKit = phraseKit(plan.actions[0] ?? { verb: 'custom' }, ctx);
+            const stepKit = phraseKit(allActions(plan.actions)[0] ?? { verb: 'custom' }, ctx);
             stepKit.kinds.clear();
             await runHooks('beforeStep', stepInfo, stepKit);
             // Health checks a test, flow or step attaches: once per test, before its first step.
@@ -7092,7 +7204,8 @@ export async function pb(
             const t0 = Date.now();
             let r: unknown;
             // A loop ending the sentence with a colon runs the nested steps on each pass (batch 28).
-            const loopBody = !!then && !!plan.colon && plan.actions.at(-1)?.verb === 'repeat';
+            const lastAction = allActions(plan.actions).at(-1);
+            const loopBody = !!then && !!plan.colon && lastAction?.verb === 'repeat';
             if (loopBody) ctx.nested = () => then!(undefined);
             try {
               r = await runActions(plan.actions, ctx);
@@ -7134,7 +7247,19 @@ export async function pb(
               stepKit,
             );
             await fireTriggers('step', stepKit);
-            if (then && !loopBody) {
+            // A condition ending with a colon (`if X:`, `else if X:`, `else:`): the nested steps run
+            // only on its branch; the line after a taken branch skips its else (the grammar core).
+            const branch = then && plan.colon ? lastAction?.verb : undefined;
+            let skipNested = false;
+            if (branch === 'if' || branch === 'elseif' || branch === 'else') {
+              const parentScope = data.scope.parent ?? data.scope;
+              const before = ifTaken.get(parentScope);
+              const open = branch === 'if' ? true : before === false;
+              const holds = open && (branch === 'else' ? true : await conditionHolds(lastAction!, ctx));
+              ifTaken.set(parentScope, branch === 'if' ? holds : (before ?? false) || holds);
+              skipNested = !holds;
+            }
+            if (then && !loopBody && !skipNested) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
               // A colon at the end (2026-12-04): what the last phrase found is the nested steps'

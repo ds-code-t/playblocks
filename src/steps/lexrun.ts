@@ -100,7 +100,10 @@ async function nodesOf(loc: Locator): Promise<PageNode[]> {
 export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   const box = async (n: PageNode) => n.h.boundingBox();
   return {
-    async find(type, { name, within, how }) {
+    async find(typed, { name, within, how, query }) {
+      // A named variant (G138): `multiselect_Dropdown` is the Dropdown type, that variant.
+      const vm = /^([a-z][a-z0-9-]*)_(.+)$/.exec(typed ?? '');
+      const type = vm ? vm[2] : typed;
       // A comparison word on the identifier (with the identifier containing "Case"; held 2026-12-11
       // 23:27) is the finder's own name match in that mode, so the type's definition of what it is
       // found by decides, as it does for the text in front of a type.
@@ -128,6 +131,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
                 : `[\\s\\S]*(?:${re})[\\s\\S]*`;
       const d: Description = {
         ...(type ? { category: type } : {}),
+        ...(vm ? { variant: vm[1] } : {}),
         // A name no type has goes through Custom * (row 9).
         ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
@@ -139,6 +143,8 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         states: [],
         context: [],
         every: true,
+        // Found by a named selector (under the hood).
+        ...(query ? { selector: query.replace(/^@/, '') } : {}),
       };
       // A type called by its column header (a Cell; held 2026-12-11 23:29) is named from outside
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
