@@ -189,6 +189,43 @@ export interface Change {
   ignored: number;
 }
 
+export interface RegionDiff {
+  /** Share of the compared area that changed, 0 to 1. */
+  changed: number;
+  boxes: [number, number, number, number][];
+  /** same: nothing moved. shift: the same colours in new places. new: the colours changed. */
+  kind: 'same' | 'shift' | 'new';
+}
+
+/**
+ * How two pictures differ inside a box (the whole picture when the box is omitted).
+ * A shift is the same colours in different places. Anything else that changed is new.
+ */
+export function regionDiff(a: Pic, b: Pic, box?: [number, number, number, number]): RegionDiff {
+  const ignore = new Set<number>();
+  let area = GRID_W * GRID_H;
+  if (box) {
+    const inside = cellsOf(box, a.width, a.height);
+    area = Math.max(1, inside.length);
+    const keep = new Set(inside);
+    for (let c = 0; c < GRID_W * GRID_H; c++) if (!keep.has(c)) ignore.add(c);
+  }
+  const ga = gridOf(a);
+  const gb = gridOf(b);
+  const c = compareGrids(ga, gb, b, VISUAL_DEFAULTS, ignore);
+  if (!c.cells.length) return { changed: 0, boxes: [], kind: 'same' };
+  const sig = (g: Float32Array) => {
+    const rows: string[] = [];
+    for (let i = 0; i < GRID_W * GRID_H; i++) {
+      if (ignore.has(i)) continue;
+      rows.push(`${Math.round(g[i * 3])},${Math.round(g[i * 3 + 1])},${Math.round(g[i * 3 + 2])}`);
+    }
+    rows.sort();
+    return rows.join(';');
+  };
+  return { changed: c.cells.length / area, boxes: c.boxes, kind: sig(ga) === sig(gb) ? 'shift' : 'new' };
+}
+
 /** Cells covered by a box in a w by h picture. */
 export function cellsOf(box: [number, number, number, number], w: number, h: number): number[] {
   const out: number[] = [];

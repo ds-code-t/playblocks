@@ -107,6 +107,7 @@ export {
   palette,
   paletteCloseness,
   pixelChange,
+  regionDiff,
   type ShotRow,
   sha12,
   storePicture,

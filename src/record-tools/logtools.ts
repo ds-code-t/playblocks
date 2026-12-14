@@ -15,8 +15,9 @@ import {
   effectiveSignals,
   type Entry,
   entryLine,
-  gridOf,
   compareGrids,
+  gridOf,
+  regionDiff,
   type Hit,
   type HistoryRun,
   medianMad,
@@ -864,15 +865,23 @@ export const shotsDiff = defineOp({
   params: {
     a: { type: 'string', required: true, pos: 0 },
     b: { type: 'string', required: true, pos: 1 },
+    box: { type: 'string', desc: 'x,y,w,h: only this region' },
     tok: { type: 'number', default: 400 },
   },
-  async run(i: { a: string; b: string; tok: number }, ctx) {
+  async run(i: { a: string; b: string; box?: string; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
     const pa = decodePicture(readFileSync(picOf(results, i.a, ctx.cwd).file));
     const pb = decodePicture(readFileSync(picOf(results, i.b, ctx.cwd).file));
-    const c = compareGrids(gridOf(pa), gridOf(pb), pb, VISUAL_DEFAULTS);
+    const box = i.box ? (i.box.split(',').map(Number) as [number, number, number, number]) : undefined;
+    if (box && (box.length !== 4 || box.some((n) => Number.isNaN(n))))
+      throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
+        possibleCause: 'the box may be four numbers separated by commas',
+      });
+    const c = regionDiff(pa, pb, box);
     return reply(
-      [`changed ${Math.round(c.chg * 1000) / 10}%${c.boxes.length ? ` at ${JSON.stringify(c.boxes)}` : ''}`],
+      [
+        `changed ${Math.round(c.changed * 1000) / 10}% kind=${c.kind}${c.boxes.length ? ` at ${JSON.stringify(c.boxes)}` : ''}`,
+      ],
       i.tok,
     );
   },

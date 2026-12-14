@@ -2,12 +2,12 @@
 // change gets a tiny share; areas that change by themselves still count, said apart; score only keeps
 // no picture; scoring off keeps pictures without scores.
 import assert from 'node:assert/strict';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { encodePng } from '../select/index.ts';
-import { paletteCloseness, pct, processShots, VISUAL_DEFAULTS } from './shots.ts';
+import { decodePicture, paletteCloseness, pct, processShots, regionDiff, VISUAL_DEFAULTS } from './shots.ts';
 
 const W = 128;
 const H = 72;
@@ -63,4 +63,20 @@ test('colour fingerprints: the same theme on another screen is close, another th
   assert.match(p1, /^bg:[0-7]{3};/);
   assert.ok(paletteCloseness(p1, p2) >= 0.8, `${p1} ~ ${p2}`);
   assert.ok(paletteCloseness(p1, p3) < 0.5, `${p1} vs ${p3}`);
+});
+
+test('a boxed diff names a shift, a new region, or no change outside the box', (t) => {
+  const dir = tempDir(t, 'pb-region-');
+  const load = (name: string, paint: (x: number, y: number) => number) =>
+    decodePicture(readFileSync(pic(dir, name, paint)));
+  const block = (x0: number, y0: number) => (x: number, y: number) =>
+    x >= x0 && x < x0 + 24 && y >= y0 && y < y0 + 24 ? 0 : 255;
+  const white = load('w.png', () => 255);
+  const left = load('l.png', block(8, 8));
+  const right = load('r.png', block(64, 8));
+  assert.equal(regionDiff(white, white).kind, 'same');
+  assert.equal(regionDiff(left, right).kind, 'shift');
+  assert.equal(regionDiff(white, left).kind, 'new');
+  assert.equal(regionDiff(white, left, [80, 0, 40, 70]).kind, 'same');
+  assert.ok(regionDiff(white, left, [0, 0, 40, 40]).changed > 0);
 });
