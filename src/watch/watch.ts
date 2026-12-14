@@ -9,6 +9,8 @@ import { isSecretField } from '../driver/index.ts';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Page, Request } from '@playwright/test';
+import { mappedFrame } from './sourcemap.ts';
+import { netTimings } from './timing.ts';
 
 export type WatchKind =
   | 'console'
@@ -395,7 +397,7 @@ export class Watch {
     page.on('console', (m) => {
       const hit = new Set<string>();
       const loc = m.location();
-      this.push({
+      const row = this.push({
         kind: 'console',
         sub: m.type(),
         level: levelOf(m.type()),
@@ -403,6 +405,16 @@ export class Watch {
         ...(loc?.url ? { where: `${loc.url}:${loc.lineNumber + 1}` } : {}),
         ...(hit.size ? { redacted: [...hit] } : {}),
       });
+      const handles = m.args();
+      if (row && handles.length)
+        void Promise.all(handles.slice(0, 3).map((h) => h.jsonValue().catch(() => undefined))).then(
+          (vals) => {
+            const args = vals
+              .filter((v) => v !== undefined && typeof v !== 'string')
+              .map((v) => JSON.stringify(v).slice(0, 80));
+            if (args.length) row.args = args;
+          },
+        );
     });
     page.on('pageerror', (e) => {
       const hit = new Set<string>();
@@ -412,13 +424,20 @@ export class Watch {
         .map((l) => l.trim().replace(/^at\s+/, ''))
         .filter(Boolean)
         .slice(0, 20);
-      this.push({
-        kind: 'error',
-        sub: 'exception',
-        level: 'error',
-        text: cap(redactText(e.message.split('\n')[0], hit)),
-        ...(frames.length ? { stack: frames } : {}),
-      });
+      const text = cap(redactText(e.message.split('\n')[0], hit));
+      const first = frames[0];
+      // Map before the row is published, so a reader never sees the generated frame first.
+      void (async () => {
+        const mapped = first ? await mappedFrame(first).catch(() => undefined) : undefined;
+        const stack = mapped ? [mapped, ...frames.slice(1)] : frames;
+        this.push({
+          kind: 'error',
+          sub: 'exception',
+          level: 'error',
+          text,
+          ...(stack.length ? { stack } : {}),
+        });
+      })();
     });
     page.on('request', (r) => {
       const hit = new Set<string>();
@@ -451,15 +470,37 @@ export class Watch {
         url: m ? undefined : redactUrl(r.url(), new Set()),
       });
     });
+    const netMeta = new Map<
+      string,
+      { protocol?: string; via?: string; renderBlocking?: string; initiator?: string }
+    >();
+    const chainOf = (r: Request): string[] => {
+      const chain: string[] = [];
+      let cur = r.redirectedFrom();
+      while (cur && chain.length < 6) {
+        chain.unshift(redactUrl(cur.url(), new Set()));
+        cur = cur.redirectedFrom();
+      }
+      return chain;
+    };
     page.on('requestfinished', async (r) => {
       const m = req.get(r);
       const size = await r.sizes().catch(() => undefined);
+      const timing = r.timing();
+      const meta = netMeta.get(r.url());
+      const redirects = chainOf(r);
       this.push({
         kind: 'net',
         sub: 'finished',
         id: m?.id,
         ms: m ? Date.now() - m.t0 : undefined,
         bytes: size?.responseBodySize,
+        ...netTimings(timing),
+        ...(meta?.protocol ? { protocol: meta.protocol } : {}),
+        ...(meta?.via ? { via: meta.via } : {}),
+        ...(meta?.renderBlocking ? { renderBlocking: meta.renderBlocking } : {}),
+        ...(meta?.initiator ? { initiator: meta.initiator } : {}),
+        ...(redirects.length ? { redirects } : {}),
       });
     });
     page.on('requestfailed', (r) => {
@@ -584,6 +625,49 @@ export class Watch {
       cdp.on('Audits.issueAdded', onIssue);
       // EventSource frames. The text is capped by the frame-size setting.
       await cdp.send('Network.enable').catch(() => {});
+      cdp.on('Network.requestWillBeSent', (e) => {
+        const ev = e as {
+          request: { url: string };
+          initiator?: { type?: string; stack?: { callFrames?: { url: string; lineNumber: number }[] } };
+        };
+        const frame = ev.initiator?.stack?.callFrames?.[0];
+        const prev = netMeta.get(ev.request.url) ?? {};
+        netMeta.set(ev.request.url, {
+          ...prev,
+          initiator: frame ? `${frame.url}:${frame.lineNumber + 1}` : ev.initiator?.type,
+        });
+      });
+      cdp.on('Network.responseReceived', (e) => {
+        const ev = e as {
+          response: {
+            url: string;
+            protocol?: string;
+            fromDiskCache?: boolean;
+            fromServiceWorker?: boolean;
+            renderBlocking?: string;
+          };
+        };
+        const prev = netMeta.get(ev.response.url) ?? {};
+        const via = ev.response.fromServiceWorker
+          ? 'service-worker'
+          : ev.response.fromDiskCache
+            ? 'cache'
+            : undefined;
+        netMeta.set(ev.response.url, {
+          ...prev,
+          ...(ev.response.protocol ? { protocol: ev.response.protocol } : {}),
+          ...(via ? { via } : {}),
+          ...(ev.response.renderBlocking ? { renderBlocking: ev.response.renderBlocking } : {}),
+        });
+      });
+      cdp.on('Inspector.targetCrashed', () => {
+        this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' });
+      });
+      cdp.on('Page.backForwardCacheNotUsed', (e) => {
+        const ev = e as { notRestoredExplanations?: { reason?: string }[] };
+        const reason = ev.notRestoredExplanations?.[0]?.reason ?? 'not restored';
+        this.push({ kind: 'log', sub: 'bfcache', level: 'warn', text: cap(reason) });
+      });
       cdp.on('Network.eventSourceMessageReceived', (e) => {
         this.push({
           kind: 'net',
