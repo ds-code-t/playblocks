@@ -687,3 +687,43 @@ fieldset.panel-toggles {
 search#search-box {
   display: block;
 }
+
+/* Definitions marks (W6): a shape and a word, never colour alone */
+.tree .mark {
+  font-size: 0.75em;
+  margin-left: 0.4em;
+  padding: 0 0.3em;
+  border: 1px solid var(--line, #444);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.tree .mark-locked,
+.tree .mark-inherited {
+  opacity: 0.7;
+}
+.tree .mark-overrides {
+  border-style: dashed;
+}
+.tree .mark-removed {
+  text-decoration: line-through;
+}
+.tree .mark-clash {
+  border-width: 2px;
+}
+.tree .read-only .name {
+  font-style: italic;
+}
+.defs-toggle {
+  display: block;
+  font-size: 0.85em;
+  margin: 0.2em 0 0.4em;
+}
+.defs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+button.danger {
+  background: #b3261e;
+  color: #fff;
+}

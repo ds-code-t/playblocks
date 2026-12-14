@@ -92,3 +92,53 @@ test('the window ops hand the page exactly what was asked (wb.layout, wb.command
     { action: 'explorer', mode: 'data', reveal: 'data:users/alice' },
   ]);
 });
+
+test('defs.tree reads the Definitions tree with marks; defs.usage counts what an original reaches; profile.new makes a profile (W6)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-defs-'));
+  try {
+    mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
+    writeFileSync(
+      join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
+      'categories:\n  Thing: css=.thing\n  Button: css=.act\n',
+    );
+    const run = async (...a: string[]) => {
+      const e = await main(a, { out: () => {}, cwd: dir, env: {} });
+      assert.ok(e.ok, JSON.stringify(e));
+      return (e.items as Record<string, unknown>[])[0] as {
+        nodes: { name: string; pointer: string; mark?: string; readOnly?: string }[];
+      };
+    };
+    assert.deepEqual(
+      (await run('defs.tree')).nodes.map((n) => n.pointer),
+      ['master', 'grammar', 'builtin', 'profiles'],
+    );
+    const types = (await run('defs.tree', 'defs:profiles/Pega/types')).nodes;
+    assert.deepEqual(
+      types.map((n) => `${n.name} ${n.mark}`),
+      ['button overrides', 'thing own'],
+      'own and overriding only, by default',
+    );
+    assert.ok((await run('defs.tree', 'profiles/Pega/types', '--inherited')).nodes.length > types.length);
+    assert.ok((await run('defs.tree', 'profiles/Pega/words')).nodes.every((n) => n.readOnly?.includes('Q6')));
+    assert.ok(
+      (await run('defs.tree', 'grammar/action-verb')).nodes.some(
+        (n) => n.name === 'click' && n.mark === 'locked',
+      ),
+    );
+    assert.ok(
+      (await run('defs.tree', '--find', 'thing')).nodes.some(
+        (n) => n.pointer === 'profiles/Pega/types/thing',
+      ),
+    );
+    await run('profile.new', 'Pega/Claims');
+    assert.ok(
+      (await run('defs.tree', 'profiles/Pega')).nodes.some((n) => n.pointer === 'profiles/Pega/Claims'),
+    );
+    const usage = (await run('defs.usage', 'profiles/Pega/types/Thing')) as unknown as { profiles: string[] };
+    assert.ok(usage.profiles.includes('Pega'));
+    const bad = await main(['profile.new', '../x'], { out: () => {}, cwd: dir, env: {} });
+    assert.equal(bad.ok, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

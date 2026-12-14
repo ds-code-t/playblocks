@@ -1,6 +1,6 @@
 import { networkDoctor } from '../config/index.ts';
 import { HOOK_CATALOG } from './hooks.ts';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
@@ -396,6 +396,30 @@ export const profileEffectiveOp = defineOp({
           (!i.section || e.section === i.section) && (i.inherited === undefined || e.own !== i.inherited),
       ),
     };
+  },
+});
+
+export const profileNewOp = defineOp({
+  name: 'profile.new',
+  summary:
+    'Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega)',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile name (nested: Pega/Claims)' },
+  },
+  run(i: { name: string }, ctx) {
+    const segs = i.name.split('/');
+    if (segs.some((s) => !/^[A-Za-z0-9][\w .-]*$/.test(s) || s.endsWith('.')))
+      throw new PbError('E_INPUT', `not a profile name: ${i.name}`, {
+        possibleCause:
+          'a profile name is letters, digits, spaces, dots, dashes and underscores; nested ones are joined by "/"',
+      });
+    const dir = join(ctx.cwd, 'profiles', ...segs);
+    if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.name} is already there`);
+    if (segs.length > 1 && !existsSync(join(ctx.cwd, 'profiles', ...segs.slice(0, -1))))
+      throw new PbError('E_NOT_FOUND', `no profile ${segs.slice(0, -1).join('/')} to put ${segs.at(-1)} in`);
+    mkdirSync(dir, { recursive: true });
+    return { name: i.name, folder: relative(ctx.cwd, dir).split(sep).join('/') };
   },
 });
 
@@ -884,6 +908,7 @@ export const ops: OpDef[] = [
   profileIncludeOp,
   profileEffectiveOp,
   profileEntryOp,
+  profileNewOp,
   profileMapOp,
   upgradeCheckOp,
   reportCoverageOp,

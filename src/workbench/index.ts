@@ -2,6 +2,7 @@
 // agent collaboration tools. It only produces finished tests; nothing it creates needs it.
 import { ops as wbOps } from './ops.ts';
 import { projectOps } from './projectops.ts';
+import { defsOps } from './defsops.ts';
 import { startOps } from './startop.ts';
 
 export {
@@ -28,4 +29,4 @@ export {
   type SpecModel,
   splitStatements,
 } from './spec.ts';
-export const ops = [...wbOps, ...startOps, ...projectOps];
+export const ops = [...wbOps, ...startOps, ...projectOps, ...defsOps];

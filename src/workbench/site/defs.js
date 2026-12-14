@@ -1,0 +1,281 @@
+/* The Definitions mode (GUI plan W6, 4.4, 5): the tree from defs.tree, with provenance marks that
+   carry a text label and a shape (never colour alone), a "Show inherited" toggle, and the
+   Inspector's Definitions tab for the selected entry: where it is defined, its value, and the
+   actions that change it (each the op that owns it: profile.entry). The first edit of something
+   that is not the profile's own stops and offers a copy into the profile being edited; editing the
+   original opens the defining node after a firm warning that names what it reaches (defs.usage). */
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const call = (op, args) => window.pbApi.call(op, args);
+  const status = (m, bad) => window.pbApp?.status(m, bad);
+  const MARK = {
+    locked: ['🔒', 'built in'],
+    inherited: ['↑', 'inherited'],
+    own: ['✎', 'own'],
+    overrides: ['⇄', 'overrides'],
+    conditional: ['⏸', 'conditional'],
+    removed: ['✕', 'removed here'],
+    repointed: ['⤴', 're-pointed'],
+    clash: ['⚠', 'clash'],
+  };
+  const tree = () => $('#explorer-defs');
+  let showInherited = false;
+  const nodes = new Map();
+
+  function rowOf(n, level) {
+    nodes.set(n.pointer, n);
+    const li = window.pbExplorer.row({
+      label: n.name,
+      level,
+      expandable: n.expandable,
+      path: n.pointer.split('/'),
+      kind: n.kind,
+      title: `defs:${n.pointer}${n.from ? ` (from ${n.from})` : ''}${n.readOnly ? ` · ${n.readOnly}` : ''}`,
+      detail: n.counts
+        ? `${n.counts.own} own · ${n.counts.overriding} overriding · +${n.counts.inherited} inherited`
+        : (n.detail ?? ''),
+    });
+    if (n.mark) {
+      const [shape, text] = MARK[n.mark];
+      const m = document.createElement('span');
+      m.className = `mark mark-${n.mark}`;
+      m.textContent = `${shape} ${text}`;
+      li.querySelector('.name').after(m);
+      li.dataset.mark = n.mark;
+    }
+    if (n.readOnly) li.classList.add('read-only');
+    return li;
+  }
+  async function level(at) {
+    const [r] = await call('defs.tree', { at, inherited: showInherited, counts: true });
+    return r.nodes;
+  }
+  async function draw() {
+    const t = tree();
+    t.innerHTML = '';
+    const bar = document.createElement('label');
+    bar.className = 'defs-toggle';
+    bar.innerHTML = '<input type="checkbox" id="defs-inherited"> Show inherited entries';
+    bar.querySelector('input').checked = showInherited;
+    bar.querySelector('input').addEventListener('change', (e) => {
+      showInherited = e.target.checked;
+      draw();
+    });
+    const ul = document.createElement('ul');
+    ul.className = 'tree';
+    ul.setAttribute('role', 'group');
+    t.append(bar, ul);
+    for (const n of await level('')) ul.append(rowOf(n, 1));
+    const first = ul.querySelector('[role=treeitem]');
+    if (first) first.tabIndex = 0;
+  }
+  async function expand(li) {
+    if (li.getAttribute('aria-expanded') !== 'false') return;
+    const at = JSON.parse(li.dataset.path).join('/');
+    const lv = Number(li.getAttribute('aria-level')) + 1;
+    let after = li;
+    const kids = await level(at);
+    for (const n of kids) {
+      const r = rowOf(n, lv);
+      after.after(r);
+      after = r;
+    }
+    if (!kids.length) {
+      const r = window.pbExplorer.row({
+        label: showInherited ? 'Nothing here' : 'Nothing of its own here (Show inherited lists the rest)',
+        level: lv,
+        path: [...at.split('/'), '…'],
+        kind: 'empty',
+      });
+      r.classList.add('muted');
+      after.after(r);
+    }
+    li.setAttribute('aria-expanded', 'true');
+  }
+  /** The profile a pointer is inside, and the entry's group and key. */
+  function partsOf(pointer) {
+    const s = pointer.split('/');
+    if (s[0] !== 'profiles' || s.length < 4) return null;
+    return { profile: s.slice(1, -2).join('/'), section: s.at(-2), key: s.at(-1) };
+  }
+  function ask(title, text, buttons) {
+    return new Promise((resolve) => {
+      const d = document.createElement('dialog');
+      d.innerHTML = '<form method="dialog"><h3></h3><p></p><menu></menu></form>';
+      d.querySelector('h3').textContent = title;
+      d.querySelector('p').textContent = text;
+      for (const [value, label, cls] of buttons) {
+        const b = document.createElement('button');
+        b.value = value;
+        b.textContent = label;
+        if (cls) b.className = cls;
+        d.querySelector('menu').append(b);
+      }
+      document.body.append(d);
+      d.addEventListener('close', () => {
+        resolve(d.returnValue || 'cancel');
+        d.remove();
+      });
+      d.showModal();
+      d.querySelector('menu button').focus();
+    });
+  }
+  /** The first-edit dialog (section 5): copy into the profile being edited is the default. */
+  async function firstEdit(n) {
+    const p = partsOf(n.pointer);
+    if (n.mark === 'locked') {
+      const c = await ask(
+        'Built-in definition',
+        `${p.key} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are. The original ships with PlayBlocks and is not edited here.`,
+        [
+          ['copy', `Copy to ${p.profile} and edit`],
+          ['cancel', 'Cancel'],
+        ],
+      );
+      return c === 'copy' ? copy(p) : false;
+    }
+    const c = await ask(
+      'Inherited definition',
+      `${p.key} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are.`,
+      [
+        ['copy', `Copy to ${p.profile} and edit`],
+        ['original', 'Edit the original…'],
+        ['cancel', 'Cancel'],
+      ],
+    );
+    if (c === 'copy') return copy(p);
+    if (c !== 'original') return false;
+    const [u] = await call('defs.usage', { at: `profiles/${n.from}/${p.section}/${p.key}` });
+    const sure = await ask(
+      'Edit the original',
+      `This changes ${p.key} for ${u.profiles.length} profile${u.profiles.length === 1 ? '' : 's'} (${u.profiles.join(', ') || 'none'}) and may change at least ${u.atLeast.tests} test file${u.atLeast.tests === 1 ? '' : 's'} that run under them.`,
+      [
+        ['cancel', 'Cancel'],
+        ['go', 'Edit the original anyway', 'danger'],
+      ],
+    );
+    if (sure === 'go')
+      await window.pbExplorer.drive({ reveal: `defs:profiles/${n.from}/${p.section}/${p.key}` });
+    return false;
+  }
+  async function copy(p) {
+    await call('profile.entry', { name: p.profile, section: p.section, key: p.key, action: 'copy' });
+    status(`Copied ${p.key} into ${p.profile}: it is now its own there`);
+    await draw();
+    await window.pbExplorer.drive({ reveal: `defs:profiles/${p.profile}/${p.section}/${p.key}` });
+    return true;
+  }
+  /** The Inspector's Definitions tab for one node. */
+  async function inspect(n) {
+    const box = $('#defs-inspector');
+    if (!box) return;
+    window.pbShell?.setInspectorTab('defs');
+    box.innerHTML = '';
+    const h = document.createElement('h3');
+    h.textContent = n.name;
+    const where = document.createElement('p');
+    where.className = 'muted';
+    where.textContent = `defs:${n.pointer}${n.mark ? ` · ${MARK[n.mark][1]}` : ''}${n.from ? ` · from ${n.from}` : ''}`;
+    box.append(h, where);
+    if (n.readOnly) {
+      const ro = document.createElement('p');
+      ro.textContent = `Read only: ${n.readOnly}.`;
+      box.append(ro);
+    }
+    if (n.kind === 'master') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Open the master block';
+      b.addEventListener('click', () => $('#master')?.click());
+      box.append(b);
+      return;
+    }
+    const p = partsOf(n.pointer);
+    if (!p || n.kind !== 'entry' || p.section === 'valuetypes') return;
+    const [eff] = await call('profile.effective', { name: p.profile, section: p.section });
+    const e = eff.entries.find((x) => x.key === p.key);
+    if (!e) return;
+    const chain = document.createElement('p');
+    chain.textContent = `Chain: ${eff.chain.join(' › ')}`;
+    const layers = document.createElement('ol');
+    layers.setAttribute('aria-label', 'Defined in, most specific first');
+    for (const l of e.layers) {
+      const li = document.createElement('li');
+      li.textContent = `${l.from}: ${JSON.stringify(l.value)}`;
+      layers.append(li);
+    }
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(e.value, null, 2);
+    const acts = document.createElement('div');
+    acts.className = 'defs-actions';
+    const btn = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () =>
+        fn().then(
+          () => draw(),
+          (err) => status(err.message, true),
+        ),
+      );
+      acts.append(b);
+    };
+    const entry = (action, extra = {}) =>
+      call('profile.entry', { name: p.profile, section: p.section, key: p.key, action, ...extra }).then(() =>
+        status(`${p.key}: ${action} in ${p.profile}`),
+      );
+    if (!e.own) btn(`Edit (copy to ${p.profile})…`, () => firstEdit(n));
+    if (n.mark === 'overrides' || e.entry) btn('Reset to inherited', () => entry('reset'));
+    btn('Remove here', () => entry('delete'));
+    btn('Only when…', async () => {
+      const when = prompt(`Keep ${p.key} only while this template is true:`, e.entry?.when ?? '');
+      if (when) await entry('conditional', { when });
+    });
+    if (e.layers.length > 1)
+      btn('Inherit from…', async () => {
+        const from = prompt(`Inherit ${p.key} from which layer? (${e.layers.map((l) => l.from).join(', ')})`);
+        if (from) await entry('repoint', { from });
+      });
+    box.append(chain, layers, pre, acts);
+  }
+  async function open(li) {
+    const n = nodes.get(JSON.parse(li.dataset.path).join('/'));
+    if (!n) return;
+    if (n.kind === 'new') {
+      const name = prompt('Name of the new profile (nested: Pega/Claims):');
+      if (!name) return;
+      await call('profile.new', { name });
+      status(`Made the profile ${name}`);
+      return draw();
+    }
+    if (n.expandable) {
+      if (li.getAttribute('aria-expanded') === 'true') window.pbExplorer.collapse(li);
+      else await expand(li);
+    }
+    await inspect(n);
+  }
+  function wire() {
+    const t = tree();
+    if (!t) return;
+    window.pbExplorer.treeKeys(t, (li) => open(li).catch((err) => status(err.message, true)));
+    t.addEventListener('click', (e) => {
+      const li = e.target.closest('[role=treeitem]');
+      if (!li) return;
+      for (const r of t.querySelectorAll('[role=treeitem]')) r.tabIndex = -1;
+      li.tabIndex = 0;
+      open(li).catch((err) => status(err.message, true));
+    });
+  }
+  async function search(text) {
+    const [r] = await call('defs.tree', { find: text });
+    return r.nodes.map((n) => ({
+      kind: 'definition',
+      file: n.pointer,
+      label: n.name,
+      path: n.pointer.split('/'),
+      preview: n.detail,
+    }));
+  }
+  wire();
+  window.pbDefs = { draw, expand, search, inspect, nodes };
+})();
