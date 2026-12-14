@@ -327,3 +327,29 @@ Measured on this machine on 2026-12-14, the same way. The before column is the P
 | Bytes of a view's snap | 187 | 203 | the fingerprint is on that line too (16 more bytes). A view is still smaller than the full snap (241 to 203) and stays opt-in (A8) |
 | A visual question | the PNG, 7252 bytes | `screenshot.diff` 80 bytes, or `shots.text` 95 bytes | yes. The diff answers "what changed" without the picture (about 1800 tokens not sent). OCR answers "what words" in 95 bytes and costs 1248 ms on the computer |
 | A response body | the text would be in the reply | `net.get` is 385 bytes and the body is a pointer; the stored HTML is 187 bytes | a token saving is not shown on this page. The headers are larger than the body. The body text is not in the reply (A27) |
+
+## Agent control build, phase 69
+
+Measured on this machine on 2026-12-14, the same way. The before column is the Phase 68 after column. A new process for `ops` and for Node's own start; reply bytes are the printed JSON. `runs.diff` and `runs.trend` were also timed on the consumer project's existing records (399 records, the Calculator test's later fail against an earlier pass). The index rebuild is those same 399 records, after the `script` column. Nothing below is a full regression. No new browser was started.
+
+### After
+
+| Call | Wall ms | Bytes | Tokens (about) | Notes |
+| --- | --- | --- | --- | --- |
+| Node start (`node -e`) | 41, 33, 30 | | | median 33. Before: 34, 32, 33, median 33 |
+| `ops` (fresh process) | 793 | 2156 | 539 | before: 708 ms, 2155 bytes. 16 groups. The records group is 33 operations. The devtools group is still 16 |
+| `runs.diff --baseline golden` (fixture, registry already loaded) | 9 | 179 | 45 | says the baseline is of another definition. The operation's own `ms` is 9 |
+| `runs.diff --baseline golden` (fresh process, same fixture) | 786 | 181 | 45 | the fresh process is the CLI start, not the compare |
+| `runs.trend` (fixture, registry already loaded) | 5 | 352 | 88 | three runs and the between line |
+| `runs.diff --baseline last-pass` (consumer Calculator records) | 379 | 1342 | 336 | the operation's own `ms`. The first call in that process was 690 ms, which includes loading the registry |
+| `runs.trend` (same consumer test) | 185 | 1235 | 309 | several runs of that test, with script version and commit |
+| index rebuild (399 consumer records) | 733 | | | schema 6, including `script`. No before time: the column landed with this phase |
+
+### What the numbers show
+
+| Question | Before | After | Shown |
+| --- | --- | --- | --- |
+| `ops` index | 2155 bytes, 708 ms | 2156 bytes, 793 ms | no saving. One extra byte. The wall time is one run and is slower; it is not claimed as a cost of the new operations |
+| A diff against a known-good run | no such call | 179 bytes on the fixture, 1342 bytes on the consumer Calculator records | the reply is the result. A saving against reading the two records is not shown, because that reading was not timed |
+| A test over time | no such call | 352 bytes on the fixture, 1235 bytes on the consumer test | the table is small. It does not become a default attached to other calls (A7, A8): nothing here says an ordinary reply should carry it |
+| Index rebuild | not measured before the column | 733 ms for 399 records | a saving is not shown. The new column is one 12-hex value per run |

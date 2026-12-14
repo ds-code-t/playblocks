@@ -1,6 +1,6 @@
 STATUS: IN PROGRESS
 
-Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A29 are in the judgment file. Full regression was not run (A14).
+Build chat `grokbuild-1214c`. Roadmap: `docs/proposals/agent-control-roadmap-2026-12-14.md`. Calls A1 to A33 are in the judgment file. Full regression was not run (A14).
 
 ## Phase 65: one-call combinations and receipts
 
@@ -231,12 +231,60 @@ Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent cont
 - `9a37c91a` `net.get`, `net.search`, `perf.trace`, `perf.insights`, `emulate`, `styles`, `listeners`, `ax.query`
 - `f5746bfd` guide, module notes, changelog, audit, A27 to A29 and this section
 
+## Phase 69: baselines, trends, export and spec alignment
+
+Built.
+
+- `runs.diff --baseline last-pass|golden|rolling:N` compares a run with a known-good one. The default with no `--baseline` is still the last pass, including a history row when no earlier record exists. `runs.baseline set|clear` writes the golden tag on `record.json`. The index does not keep a baseline of its own.
+- The script version is 12 hex of the ordered `key|hash|def`. The index column is `script` (schema 6). A rebuild and an incremental update write the same value. When the versions differ, the diff says the baseline is of another definition and names added, removed and changed steps. The commit and `changes.diff` are named on `runs.trend`, not folded into the version (A33).
+- Divergence is a longest common subsequence on the step key. The first matched step whose status, error or duration differs is the divergence. A duration counts only past 50 ms and half the shorter step (A30). The older `spans()` lines on `runs.diff` stay, so the template comparison is still there.
+- `runs.trend --test <id> --last N` is a short table: result, duration, script version, commit, and what changed between the last pass and the later fail. Rows name the record id, because the short pointer is the same for every run of one test (A33).
+- `export.har` writes HAR 1.2 beside the run. Secret headers are `[redacted]`. The body is not copied. `export.otel` writes OTLP-JSON traces and logs for one run (one document) or a launch (a list). A step whose category is `agent` carries `gen_ai.tool.name`. No dependency and no network call.
+- MCP negotiates `2026-07-28` first, then `2025-06-18`, `2025-03-26` and `2024-11-05`. On `2026-07-28`, a listen that sends `notifications` is acknowledged first and completes when the stream ends. Older clients still get a cursor. Cancellation was already the spec's stdio shape (A32).
+
+### Not in this phase, and why
+
+DevTools item 5 asked for a trend of per-step counters in the index, and item 6 for insight scores in the index. Those numbers are not on the saved record, and `src/steps/run.ts` is held by grokbuild-1213 (`grammar-core-failures`, not stale). A31 records the wait. The trend that landed uses what the record already stores. No new grammar template. The proof hash stays `48aca361479a`.
+
+A fresh consumer spec was not run. The Calculator records already on disk show the stale-baseline line and a real divergence, and launching Calculator would touch a desktop window. The unit fixture covers golden, rolling, the trend, HAR redaction and OTLP.
+
+### Tests
+
+| Test | Result |
+| --- | --- |
+| `node --test` on `src/records/diverge.test.ts`, `src/records/export.test.ts`, `src/record-tools/trend.test.ts`, `src/record-tools/cause.test.ts`, `src/mcp/persist.test.ts`, `src/dashboard/dashboard.test.ts` | pass |
+| `npm run typecheck` | pass |
+| `npm run backbone` | pass, hash `48aca361479a` kept |
+| `npm run check` | not run this phase |
+
+### Measurements
+
+Recorded in `docs/review/agent-efficiency-audit-2026-12-14.md` under "Agent control build, phase 69".
+
+| Question | Before | After |
+| --- | --- | --- |
+| `ops` index | 2155 bytes, 708 ms | 2156 bytes, 793 ms (no saving) |
+| `runs.diff` | no such baseline flag | 179 bytes on the fixture (9 ms); 1342 bytes on the consumer Calculator records (379 ms) |
+| `runs.trend` | no such call | 352 bytes on the fixture (5 ms); 1235 bytes on the consumer test (185 ms) |
+| Index rebuild | not measured before the column | 733 ms for 399 consumer records |
+
+### Judgment calls
+
+- A30 (2026-12-14 6:33 AM MST): a duration differs only past 50 ms and half the shorter step.
+- A31 (same time): no counter or insight-score columns while those numbers are not on the record.
+- A32 (same time): MCP `2026-07-28` acknowledges a listen and completes it when the stream ends. Older clients keep the cursor.
+- A33 (same time): the script version is the steps. The commit is named beside it. A missing hash is not another script.
+
+### Commits
+
+Filled in after the push.
+
 ## Not finished
 
-Phases 69 and the final step. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
+The final step of the roadmap. Then Phase 70 (devtools items 10 dense values, 11, 13, 14, and 17 if it stays small) before the dogfood loop.
 
 A board message (2026-12-14T10:28:31Z, Dan 3:25 AM MST) still requires, after the phases: a dogfood loop through CLI and MCP until a round finds nothing worth changing; Workbench menus and rows generated from the grammar; `docs/handover.md` brought up to the current design. The `file:` audit in that message is done as snapshot mode (A21).
 
-DevTools items still ahead: Phase 69 items 5 (trend), 15 (`export.har`), 6 (insight trends in the index). Phase 68 items 3, 6, 7, 9 and 16 are built.
+DevTools still blocked from Phase 69: per-step counter columns and insight-score columns (A31), while grokbuild-1213 holds `src/steps/run.ts`. Phase 68 items 3, 6, 7, 9 and 16 are built. Phase 69 items 5 (the trend from the record) and 15 (`export.har`) are built.
 
 A board message (2026-12-14T12:40:34Z) asks that attention rules become definitions a project can override or extend, with tests, before STATUS FINISHED. That is still to do. It does not change a lock. STATUS stays IN PROGRESS until the rest and the board additions are done.

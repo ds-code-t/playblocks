@@ -23,6 +23,14 @@ Isolate before you read a whole log. The failure shows in one place. Ask whether
 
 Rule things out before looking closely: `log cut <r…>` keeps a window round each error (or `--around failure|signals|calls`, or any search: words, `/regex/`, an account number, a pointer), `--drop same-as-pass,noise` cuts what went as in the last pass and the repeats, and the reply lists the spans it kept and what it cut and why. Search and read inside those spans. Then start with `search find "<words>"` (or `runs summary --run <r…>` for one failed test) and follow the `next:` line of each reply. The log ladder: `runs summary` → `log tree`, `log find`, `search text`, `search first` → `log get` → `log deep`. Repeats come folded; stacks show the project's own frame first. `log patterns` lists the log's repeated shapes; `runs diff` compares a run with its last pass (which steps agree, where it diverges, and which of the three change rules fired: a new template, a count above the baseline, an unseen pair); `failures groups` and `search across --sig` find the same failure in other tests.
 
+## A known-good run, and one test over time
+
+`runs_diff <run> --baseline last-pass` compares with the previous pass. `--baseline golden` uses the run marked by `runs_baseline <run> set` (a tag on that record; `clear` takes it off). `--baseline rolling:N` is the Nth earlier pass. The reply names the two run ids and the script versions (12 hex of the ordered step keys and hashes). When those differ it says the baseline is of another definition and names the steps that were added, removed or changed. The first matched step whose status, error or duration differs is the divergence. A duration counts only when the gap is more than 50 ms and more than half the shorter step. A history row with no hash is not called another script on that alone.
+
+`runs_trend <test id> --last 8` is a short table: result, duration, script version, commit, and what changed between the last pass and the later fail. The commit and the path of `changes.diff` are named there. They are not part of the script version. A stale baseline means the sentences changed. Read the changed steps before treating a status difference as the app.
+
+`export_har <run>` writes `export.har` beside the run. Secret headers are `[redacted]` and the body is not copied. `export_otel <run>` writes `otel-traces.json` and `otel-logs.json` for that run. The same call with a launch id writes a list, one document per run, beside the launch. No network call.
+
 A worked example: cut, find, then narrow, and read as little as you can.
 
 0. `log cut r1a2b --around errors --drop same-as-pass`: 2 spans kept of 240 entries; the rest went as in the last pass.
