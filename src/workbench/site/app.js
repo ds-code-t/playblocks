@@ -71,6 +71,28 @@
     move: { scrollbars: true, drag: true, wheel: false },
   });
   window.pbWorkspace = ws;
+  // Undo and redo act on every change made before them. Blockly puts a change on the undo stack
+  // only when it flushes its event queue (a frame, then a task), so an undo that ran sooner would
+  // take back an older change. Every undo and redo (Ctrl+Z, the canvas menu, an agent's ws.undo)
+  // comes through here and runs after that flush: frame callbacks, and timers of the same delay,
+  // run in the order they were asked for. The promise says when it has run.
+  const undoNow = ws.undo.bind(ws);
+  ws.undo = (redo = false) =>
+    new Promise((done) => {
+      const run = () =>
+        setTimeout(() => {
+          try {
+            undoNow(redo);
+          } finally {
+            done();
+          }
+        }, 0);
+      try {
+        requestAnimationFrame(run);
+      } catch {
+        run();
+      }
+    });
   window.pbBlocks.enableNesting?.(ws);
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
@@ -621,19 +643,23 @@
       const text = P.write(st);
       if (text === applied || block.isDisposed?.()) return;
       const before = Blockly.Events.BlockChange.getExtraBlockState_(block);
-      block.setPill_(text);
-      applied = text;
+      // Every event of the change (the label field too) joins the visit's group.
       Blockly.Events.setGroup(group);
-      Blockly.Events.fire(
-        new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
-          block,
-          'mutation',
-          null,
-          before,
-          Blockly.Events.BlockChange.getExtraBlockState_(block),
-        ),
-      );
-      Blockly.Events.setGroup(false);
+      try {
+        block.setPill_(text);
+        applied = text;
+        Blockly.Events.fire(
+          new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
+            block,
+            'mutation',
+            null,
+            before,
+            Blockly.Events.BlockChange.getExtraBlockState_(block),
+          ),
+        );
+      } finally {
+        Blockly.Events.setGroup(false);
+      }
     };
     const syncAndApply = sync;
     sync = async (reload) => {
