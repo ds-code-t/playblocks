@@ -1844,6 +1844,8 @@ Dan: "The grammar and inheritance scope is central to everything. The GUI should
 
 Recorded by chat `review-1214`; locked by Dan's go-ahead to build them. the plan `docs/proposals/workbench-gui-plan-2026-12-14.md` (section 14) maps them onto its questions.
 
+- **PlayBlocks' own definitions are copy-only (Dan, 2026-12-14 5:36 PM MST, locked: "consumer projects should not be able to edit PlayBlock native definitions. But they can copy and edit them for an override").** A definition that ships with PlayBlocks (the grammar, the built-in profiles and their types, prefixes and catalog) is read only in every surface. Editing one makes the project's own copy in the profile being edited, which overrides it there; the shipped one never changes. "Edit the original" is offered only for definitions in the project's own profiles. The Workbench's first-edit bar offers copy or cancel for a shipped definition, `defs.tree` marks shipped rows read only, and the Workbench's file ops refuse any path inside an installed package.
+
 - **Confirmations are not popups (Q27).** The first-edit choice, the "edit the original" warning, the unsaved-change guard and "Rename everywhere" show inside the definition or the Inspector, never as a modal. Dan: "whatever way you think is ideal."
 - **Play and the playhead (Q19).**
   - The play button shows on the top selected block. With a selection, play runs only the selected blocks, top to bottom, and stops after the last, like a small flow; a selected parent counts all its children. Ctrl+click takes a block out of the selection to skip it; a single selected step plays by itself. Inside a flow, the run goes from where it starts to the end of the selection.
