@@ -2,7 +2,7 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: the phases of `docs/plan.md` up to 64 and most of the 2026-12-04 roadmap are built (see the plan's "Roadmap in progress" for what is still open). Not yet published to npm. Pending: the round 6 Windows retest (`docs/regression/hcr.md`), and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: built and tested as `AGENTS.md` ("Current state") describes; `docs/open-items.md` lists everything still open, and `docs/regression/hcr.md` is the hand-run Windows regression. Not yet published to npm.
 
 `examples/consumer/` is a demo project that uses PlayBlocks only through its package, with one self-explaining test for each part of the step language and the data model, a kitchen-sink page with every kind of control, and service calls against its own test server. It is also PlayBlocks' regression. Start there.
 
@@ -19,7 +19,7 @@ test('checkout', async ({ page }) => {
   const total = await pb('save the "Total" Text as "total"');
   entity('order', 'A-1001');
   await pb('call the "createCustomer" Service');          // data/calls/createCustomer.yaml
-  await pb('ensure the "Total" Text has text "{{total}}"');
+  await pb('ensure the "Total" Text is "{{total}}"');
 });
 ```
 
@@ -27,21 +27,21 @@ test('checkout', async ({ page }) => {
 
 ```ts
 test('approval', async () => {
-  await pb('User Alice logs in to the "Shop" App');                                       // data/users, data/apps
-  await pb('User Alice clicks every "Approve" Button');
+  await pb('User "Alice" logs in to the "Shop" App');                                     // data/users, data/apps
+  await pb('User "Alice" clicks every "Approve" Button');
   await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
-  await pb('click the Button where "bg~#d32f2f<12 AND NOT text=Cancel"');               // query language
-  await pb('ensure the "Email" Textbox has an error "is required"');                     // markers next to a field
-  await pb('click the last "Open" Button in the 2nd group');                             // groups, Sections, items
+  await pb('click the "Delete" Button that is enabled');                                // states narrow what is found
+  await pb('ensure the "Email" Textbox has an "is required" error');                     // markers next to a field
+  await pb('click the last "Open" Button in the 2nd Section');                           // Sections, Rows, items
   await pb('hover over the "File" Menuitem -> hover over the "Export" Menuitem -> click the "PDF" Menuitem'); // one gesture
   await pb('save the "Order ID" Text as "id"', { name: 'createOrder' });
   await pb('enter "{{createOrder.id}}" into the "Search" Textbox');                       // named step
   await pb('enter "{{users.admin.name}}" into the "Name" Textbox');                       // data/users/admin.yaml
   await pb('ensure \'{{page: elements[checked].name}}\' contains \'email\'');               // the page as data, ignore case
   if (await pb.test('the "Cookie" Button is visible')) await pb('click it');
-  await pb('try to click the "Dismiss" Button');                                         // true or false, never fails
-  await pb('get "caseId" matching "Case (\\d+)" from "{{email.body}}"');                 // saved as caseId
-  await pb('save "{{$default(nickname, \"Guest\")}}" as "shown"');                       // $ functions, no pipes
+  await pb('try click the "Dismiss" Button');                                            // true or false, never fails
+  await pb('save every /Case (\\d+)/ Match in "{{email.body}}" as "caseId"');            // a pattern's matches
+  await pb('save "{{$default(nickname, \'Guest\')}}" as "shown"');                       // $ functions, no pipes
 });
 ```
 

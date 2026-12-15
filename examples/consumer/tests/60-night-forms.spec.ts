@@ -1,5 +1,4 @@
-// The forms built in the night of 2026-12-12: the outcome
-// verbs and their states, where comparing a part, a pattern in front of a type, a pattern's matches,
+// The outcome verbs and their states, where comparing a part, a pattern in front of a type, a pattern's matches,
 // a value type's matches, the Rows count, starts with and ends with on what an element shows.
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';
@@ -36,7 +35,9 @@ test('where, patterns, matches and counts', async ({ page }) => {
   expect(resolve('{{phones}}')).toBeTruthy();
   await pb('save (the Cells containing "open") count as "open"');
   expect(String(resolve('{{open}}'))).toBe('2');
-  await expect(pb('ensure the "Case ID" Textbox matches /C/', { timeout: 300 })).rejects.toThrow();
+  await expect(pb('ensure the "Case ID" Textbox matches /C/', { timeout: 300 })).rejects.toThrow(
+    /"matches" is not a known word/,
+  );
 });
 
 test('auto-scroll off: visible is in view now, and acting out of view fails', async ({ page }) => {

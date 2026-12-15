@@ -1,4 +1,4 @@
-# A coverage report from a project using PlayBlocks (batch 5, G117; docs/research/coverage-reports.md).
+# A coverage report from a project using PlayBlocks (guide/coverage-report.md).
 # Made by the project's agent with `playblocks report coverage` (the agents' guide, coverage-report),
 # read by the person, and posted here by hand. Public: nothing in it may identify a company or an app.
 name: Coverage report

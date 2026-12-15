@@ -2,7 +2,7 @@
 
 The spec file is the truth; blocks are a view of it. Each block writes ordinary code, and code the blocks can't show stays as a code block, unchanged.
 
-- **Step**: one sentence, `await pb('...')`. Its phrases show as rows; values are pills. Right-click: Settings…, Audit this block, Table…, Pause here, disable, Make into a flow, test or service call.
+- **Step**: one sentence, `await pb('click the "Save" Button')`. Its phrases show as rows; values are pills. Right-click: Settings…, Audit this block, Table…, Pause here, disable, Make into a flow, test or service call.
 - **Pills**: a value in a slot: plain text, a `{{reference}}`, a typed value, a file or key, the page as data. Click to edit; drop steps on a pill to fold them into it. Outlines show where a value comes from (external reference, constant, live, secret).
 - **Log / container**: `log(message, fn, { type })`; a container holds steps and passes its settings to them.
 - **Repeat**: `repeat(...)`: a number, while, until, for every item, for every row.

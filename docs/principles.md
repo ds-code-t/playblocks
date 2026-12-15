@@ -5,7 +5,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 ## The program is the design
 
 - Everything that is part of the program is documented by the program, from one source, with its explanation written once where it is defined. There is never a second copy to drift.
-- There is no legacy. A replaced form, word, option or file is deleted outright, never kept as an alias, a migration or a hint. Git history is the only record of the past.
+- Only the current design exists. A replaced form, word, option or file is deleted outright, never kept as an alias, a migration or a hint. Git history is the only record of the past.
 - Special cases are ready-made combinations of general blocks, never new kinds of block.
 - A rule that only one or two words use carries a written reason or folds into a general rule. No rule hangs on how a name is spelled.
 - Small hand-written parts beat heavy libraries; complexity is added only when a measurement shows the need. A feature costs nothing to steps that do not use it. Heavy files are not optimized until they are measured.
