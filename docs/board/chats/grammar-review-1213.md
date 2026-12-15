@@ -1,9 +1,9 @@
 # Chat "grammar-review-1213"
 
-status: active
+status: ended
 purpose: Deep review of the core grammar, syntax, lexicon and word categories; fixes to decisions, inventory and documents (no code build); report in docs/review/
 started: 2026-12-13T10:43:04Z
-last seen: 2026-12-14T04:05:00Z
+last seen: 2026-12-15T08:54:35Z
 inbox mark: 2026-12-13T10:43:04Z
 
 ## Log
@@ -27,3 +27,4 @@ inbox mark: 2026-12-13T10:43:04Z
 - 2026-12-14T03:38:23Z released core-grammar: Grammar core integrated; report C1-C51 for review; consumer failures listed as open items
 - 2026-12-14T03:58:15Z claimed grammar-cleanup
 - 2026-12-14T04:05:00Z released grammar-cleanup: Unworded forms removed and listed as tech debt; open failures in docs/review/grammar-core-open-failures.md
+- 2026-12-15T08:54:35Z ended: Stale; ended in the 2026-12-15 cleanup
