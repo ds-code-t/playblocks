@@ -277,7 +277,7 @@ export type { StepMode };
 
 export interface PbOptions {
   /**
-   * The step's own definitions (written in a spec as fused definitions, 2026-12-14): for this step and its nested steps, worked out
+   * The step's own definitions (written in a spec as `given` lines): for this step and its nested steps, worked out
    * only when used ({{A}}); a value is itself, a function decides each time (data's cache helpers).
    */
   defines?: Record<string, unknown>;
@@ -4432,20 +4432,17 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
  * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
  */
 /**
- * Fused definitions (G219; Dan, 2026-12-14, locked: "A fused definition adds one key to that step's
- * own step map, worked out lazily when something uses it"). `"x" is <thing> :>` runs nothing: it
- * waits here, per scope, for the next ordinary step in the same scope, which takes it into its own
- * definitions (its `defines`); several chain onto that one step. `<: "x" is <thing>` belongs to the
- * step before it, which has already run, so it joins its scope's definitions for the steps after it
- * and never runs by itself.
+ * Given lines: `given "x" is <thing>` runs nothing. It waits here, per scope, for the next ordinary
+ * step in the same scope, which takes it into its own definitions (its `defines`), worked out lazily
+ * when something uses it; several given lines stack onto that one step.
  */
 const pendingFused = new WeakMap<Scope, Record<string, unknown>>();
-/** A fused definition of a thing: the find it does when a step first uses its name. */
+/** A given thing: the find it does when a step first uses its name. */
 const fusedFinds = new WeakMap<object, { name: string; action: StepAction }>();
-/** Fused element definitions being worked out now (a find that names itself does not loop). */
+/** Given things being worked out now (a find that names itself does not loop). */
 const fusedWorking = new Set<string>();
 
-/** The definition a fused line makes: a value given back when used, or a thing found when used. */
+/** The definition a given line makes: a value given back when used, or a thing found when used. */
 function fusedDefinition(a: StepAction): unknown {
   const d = a.define!;
   if (d.value !== undefined) {
@@ -4465,17 +4462,16 @@ function fusedDefinition(a: StepAction): unknown {
   return fn;
 }
 
-/** A fused line (`:>` or `<:`): it runs nothing, it adds a definition. */
+/** A given line: it runs nothing, it adds a definition for the next step. */
 function addFused(a: StepAction, sentence: string): undefined {
   const d = a.define!;
-  recordEvent({ type: 'definition', sentence, name: d.name, dir: d.dir });
+  recordEvent({ type: 'definition', sentence, name: d.name });
   const def = { [d.name]: fusedDefinition(a) };
-  if (d.dir === 'prev') defines(def, data.scope);
-  else pendingFused.set(data.scope, { ...(pendingFused.get(data.scope) ?? {}), ...def });
+  pendingFused.set(data.scope, { ...(pendingFused.get(data.scope) ?? {}), ...def });
   return undefined;
 }
 
-/** The fused definitions waiting for the next ordinary step in the current scope, taken once. */
+/** The given lines waiting for the next ordinary step in the current scope, taken once. */
 function takeFused(): Record<string, unknown> | undefined {
   const p = pendingFused.get(data.scope);
   if (p) pendingFused.delete(data.scope);
@@ -4483,7 +4479,7 @@ function takeFused(): Record<string, unknown> | undefined {
 }
 
 /**
- * Work out the fused thing definitions a phrase names, before it runs: each is found then, through
+ * Work out the given things a phrase names, before it runs: each is found then, through
  * the normal find path, and named in the scope that holds the definition, so the step and its
  * nested steps read it as any named element from then on.
  */
@@ -7094,7 +7090,7 @@ export async function pb(
   let opts: PbOptions = typeof optsOrThen === 'function' ? {} : optsOrThen;
   const then = typeof optsOrThen === 'function' ? optsOrThen : maybeThen;
   if (opts.skip) {
-    takeFused(); // a disabled step's fused definitions go with it
+    takeFused(); // a disabled step's given lines go with it
     // Disabled: kept in the code, skipped, and reported as skipped.
     recordEvent({ type: 'skipped', sentence, disabled: true });
     if (opts.name) finishStep(opts.name, { $status: 'skipped' });
@@ -7163,7 +7159,7 @@ export async function pb(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
-  // A fused definition runs nothing; the next ordinary step takes the waiting ones.
+  // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
   {
     const fused = takeFused();

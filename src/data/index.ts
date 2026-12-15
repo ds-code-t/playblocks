@@ -142,7 +142,7 @@ export {
   sourceOf,
   writeBlockFile,
 } from './blockfile.ts';
-// Definitions with their own caching, and a step's own definitions (fused definitions, 2026-12-14).
+// Definitions with their own caching, and a step's own definitions (`given` lines in a spec).
 export {
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,

@@ -2313,10 +2313,8 @@ window.pbBlocks = (() => {
       elseTail: m.elseTail,
       mod: m.mod,
       exported: m.exported,
-      // Fused definitions: the `:>` lines above this step and the `<:` lines below it, kept
-      // whole and written back as their own lines on save.
+      // Given lines: those just above this step, kept whole and written back as their own lines on save.
       ...(m.fusedTop ? { fusedTop: m.fusedTop } : {}),
-      ...(m.fusedBottom ? { fusedBottom: m.fusedBottom } : {}),
     };
     switch (m.kind) {
       case 'test':
@@ -2582,20 +2580,17 @@ window.pbBlocks = (() => {
   const disabledOf = (b) => (b.isEnabled ? !b.isEnabled() : false);
 
   /**
-   * A step's fused definitions drawn as part of it: a thick top for each `:>` line, a thick
-   * bottom for each `<:` line, each a row with the marker "defines x" and the line as written.
+   * A step's given lines drawn as part of it: a thick top for each given line above it, each a row
+   * with the marker "given x" and the line as written.
    */
   function showFused(b, d) {
-    const rows = window.pbFused?.rows(d.fusedTop, d.fusedBottom) ?? [];
+    const rows = window.pbFused?.rows(d.fusedTop) ?? [];
     if (!rows.length) return;
     const first = b.inputList[0]?.name;
     rows.forEach((r, i) => {
       const name = `FUSED_${r.where}_${i}`;
       b.appendDummyInput(name).appendField(
-        new B.FieldLabelSerializable(
-          `${r.where === 'top' ? '▼' : '▲'} defines ${r.name}: ${r.sentence}`,
-          `pb-fused pb-fused-${r.where}`,
-        ),
+        new B.FieldLabelSerializable(`▼ given ${r.name}: ${r.sentence}`, `pb-fused pb-fused-${r.where}`),
         `${name}_LABEL`,
       );
       if (r.where === 'top' && first) b.moveInputBefore(name, first);
@@ -2615,10 +2610,8 @@ window.pbBlocks = (() => {
     const out = [];
     for (let b = first; b; b = b.getNextBlock()) {
       const d = getData(b);
-      // A step's fused definitions go back as their own lines in place.
-      out.push(
-        ...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop, d.fusedBottom) : [toModel(b)]),
-      );
+      // A step's given lines go back as their own lines just above it.
+      out.push(...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop) : [toModel(b)]));
     }
     return out;
   }

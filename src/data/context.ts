@@ -182,7 +182,7 @@ export interface StepOptions {
   /** This block is a flow: "end this flow" ends it (internal). */
   isFlow?: boolean;
   /**
-   * A step's own definitions (written as fused definitions, 2026-12-14): definitions belonging to this step and its nested steps,
+   * A step's own definitions (written in a spec as `given` lines): definitions belonging to this step and its nested steps,
    * worked out only when used, gone when the step finishes.
    */
   defines?: Record<string, unknown>;

@@ -8,7 +8,7 @@
 // `oncePerTest`, `forTime`, `once`) and generators with options (`generate.guid`, ...); a project
 // writes its own. Saving the value again under another key freezes it. No special syntax.
 //
-// A step's own definitions (lexicon, 15:10 to 15:18; written in a spec as fused definitions, `:>` and `<:`, since 2026-12-14): definitions belonging to one step. They never run
+// A step's own definitions (written in a spec as `given` lines): definitions belonging to one step. They never run
 // on their own; their names belong to that step and its nested steps, gone when the step finishes;
 // they are referenced the normal way ({{A}}) and, like every definition, worked out only when used.
 // A profile is a collection of the same definition blocks (`defineValue` here, project-wide).
@@ -248,7 +248,7 @@ function makeDef(name: string, v: unknown, async?: boolean): Definition {
 }
 
 /**
- * A step's own definitions (fused definitions in a spec):
+ * A step's own definitions (`given` lines in a spec):
  * definitions in place under a step (the current one by default). A plain value (template text
  * too) is a definition that returns itself; a function decides each time.
  */

@@ -196,10 +196,6 @@ export function lex(engine: Engine, text: string): LexResult {
     } else if (rest.startsWith('->')) {
       push("'->'", i, i + 2);
       i += 2;
-    } else if (rest.startsWith(':>') || rest.startsWith('<:')) {
-      // The fused-definition marks: `… :>` belongs to the step after, `<: …` to the step before.
-      push(`'${rest.slice(0, 2)}'`, i, i + 2);
-      i += 2;
     } else if ('(),;:'.includes(ch)) {
       push(`'${ch}'`, i, i + 1);
       i++;

@@ -16,7 +16,7 @@ export interface CopyOptions {
   /**
    * Which fields' values are hidden as secret-looking: definitions, or false for
    * none. Unset: PlayBlocks' built-in rule (agents and the Workbench). A test's failure files pass
-   * the setting secretFields.
+   * the definitions of the profiles in force when the setting hideSecrets is on.
    */
   secretFields?: SecretFieldDef[] | false;
 }

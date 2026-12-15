@@ -1943,11 +1943,9 @@ function bindStep(n: N, c: BindCtx): Built {
     return { actions: out, ...(mode === 'try' ? { ifItFails: 'ignore' } : {}) };
   }
   if (id === 'step.define') {
-    // A fused definition (`"x" is <thing>:>`, `<: "x" is <thing>`):
-    // it runs nothing. Which step it belongs to is the grammar's own tag (next or prev); a value is
-    // kept as written (a template resolves when used), a thing is found when a step uses its name.
+    // A given line (`given "x" is <thing>`): it runs nothing and belongs to the step after it; a
+    // value is kept as written (a template resolves when used), a thing is found when a step uses its name.
     const o = operand(n.value as Reading, c);
-    const dir = tagOf(n) === 'prev' ? 'prev' : 'next';
     const name = textOf(n.name as string);
     // The thing as written, from where the reading puts it in the line (a template or quote reads as itself).
     const v = n.value as Reading;
@@ -1957,11 +1955,11 @@ function bindStep(n: N, c: BindCtx): Built {
         actions: [
           {
             verb: 'get',
-            define: { name, dir, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
+            define: { name, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
           },
         ],
       };
-    return { actions: [{ verb: 'get', ...element(o), define: { name, dir, text } }] };
+    return { actions: [{ verb: 'get', ...element(o), define: { name, text } }] };
   }
   throw cannot(n, c.line, 'this step cannot be read');
 }

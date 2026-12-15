@@ -1,6 +1,5 @@
-// G219: a fused definition is not a block of its own. `:>` lines show as
-// a thick top of the next step block and `<:` lines as a thick bottom of the step before, each a row
-// marked "defines x"; an untouched file saves byte for byte with them back as their own lines.
+// A given line is not a block of its own: given lines show as a thick top of the next step block,
+// each a row marked "given x"; an untouched file saves byte for byte with them back as their own lines.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,11 +12,11 @@ import { startWorkbench } from './index.ts';
 
 const SPEC = `import { pb, test } from 'playblocks';
 
-test('fused', async () => {
-  await pb('"row" is the Row with a "red" Cell :>');
-  await pb('"n" is "5" :>');
+test('given', async () => {
+  await pb('given "row" is the Row with a "red" Cell');
+  await pb('given "n" is "5"');
   await pb('click {{row}}');
-  await pb('<: "total" is {{price}}');
+  await pb('given "total" is {{price}}');
   await pb('ensure the "Save" Button is visible');
 });
 `;
@@ -31,7 +30,7 @@ after(async () => {
   await browser?.close();
 });
 
-test('fused definitions are a thick top and bottom of their step, and save byte for byte', async (t) => {
+test('given lines are a thick top of their step, and save byte for byte', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'fused.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -53,17 +52,19 @@ test('fused definitions are a thick top and bottom of their step, and save byte 
         last: b.inputList.filter((i: any) => i.name !== 'THEN').at(-1)?.name,
       })),
   );
-  // Two step blocks: the fused lines are parts of them, not blocks.
+  // Two step blocks: the given lines are parts of them, not blocks.
   assert.equal(steps.length, 2, JSON.stringify(steps));
   assert.deepEqual(
-    steps[0].rows.map((r: string) => /defines (\w+)/.exec(r)?.[1]),
-    ['row', 'n', 'total'],
+    steps[0].rows.map((r: string) => /given (\w+)/.exec(r)?.[1]),
+    ['row', 'n'],
     JSON.stringify(steps[0]),
   );
   assert.match(steps[0].first, /^FUSED_top_/); // the thick top comes first
-  assert.match(steps[0].last, /^FUSED_bottom_/); // the thick bottom comes last
-  assert.deepEqual(steps[1].rows, []);
-  // Saving without edits writes the fused lines back in place, byte for byte.
+  assert.deepEqual(
+    steps[1].rows.map((r: string) => /given (\w+)/.exec(r)?.[1]),
+    ['total'],
+  );
+  // Saving without edits writes the given lines back in place, byte for byte.
   await page.click('#save');
   await page.waitForFunction(() => /No changes|Saved/.test(document.querySelector('#status')!.textContent!));
   assert.equal(readFileSync(join(dir, 'fused.spec.ts'), 'utf8'), SPEC);

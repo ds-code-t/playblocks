@@ -375,10 +375,10 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'step.define',
     // A whole sentence of its own: it never joins other steps with `and`, `,` or `then`.
     makes: 'Sentence',
-    pattern: "[next] TEXT:name 'is' Any:value ':>' | [prev] '<:' TEXT:name 'is' Any:value",
+    pattern: "'given' TEXT:name 'is' Any:value",
     about:
-      'A fused definition gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
-    example: '"x" is the Row with a "red" Cell :>',
+      'A given line gives a name to a thing or a value for the step after it and the steps nested in it. Given lines stack above a step and fuse to each other and to it. It runs nothing by itself.',
+    example: 'given "x" is the Row with a "red" Cell',
   },
   {
     id: 'repeat',
@@ -2556,8 +2556,10 @@ export const MARKS: [string, string][] = [
   ['that', 'Turns a claim into a filter on the nearest noun before it.'],
   ['not', 'Plain not: after `is`, after `does`, or in front of a filter.'],
   ['as', 'Gives what stands before it a name.'],
-  [':>', 'Ends a definition that belongs to the step after it: `"x" is the Row with a "red" Cell :>`.'],
-  ['<:', 'Starts a definition that belongs to the step before it: `<: "x" is the Row with a "red" Cell`.'],
+  [
+    'given',
+    'Starts a definition that belongs to the step after it: `given "x" is the Row with a "red" Cell`.',
+  ],
   ['else', 'Answers the nearest `if` before it that has no `else` yet.'],
   ['times', 'After a number: how many times.'],
   ['only', 'In `the only`: these and no others.'],

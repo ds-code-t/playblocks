@@ -160,8 +160,8 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
     .map((k) => ({ kind: 'setting' as const, name: k, example: '', where: empty() }));
   for (const row of settings) {
     const re = new RegExp(`\\b${row.name}\\s*:`);
+    // A setting is set on a profile (profile({ ... }), profile: { ... }) or through the settings ops.
     for (const { rel, text } of texts)
-      // A setting is set on a profile (profile({ ... }), profile: { ... }) or through the settings ops.
       if (re.test(text) && /settings|Settings|\bprofile\(|\bprofile:\s*\{/.test(text)) add(row.where, rel);
   }
   const ex = exceptions(root);

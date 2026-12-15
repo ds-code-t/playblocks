@@ -268,7 +268,7 @@ interface ScopeRow {
 export const specScope = defineOp({
   name: 'spec.scope',
   summary:
-    'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the definitions fused to it (`… :>` before, `<: …` after); --run adds what the last run resolved there, each value with its layer',
+    'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the given lines fused to it (those just above it); --run adds what the last run resolved there, each value with its layer',
   tags: READ,
   params: {
     file: { type: 'string', required: true, pos: 0, desc: 'the spec or flow file' },
@@ -317,19 +317,18 @@ export const specScope = defineOp({
     let settings = [...rows.values()];
     if (i.changed) settings = settings.filter((r) => r.from !== 'default');
     if (i.key) settings = settings.filter((r) => r.key.toLowerCase().includes(i.key!.toLowerCase()));
-    // Definitions fused to a block: lines ending in `:>` just before it at
-    // the same level, and lines starting with `<:` just after it; for each enclosing block too,
-    // outermost first (lazy: shown as written).
+    // Given lines fused to a block: the given lines just before it at the same level; for each
+    // enclosing block too, outermost first (lazy: shown as written).
     const defs: { name: string; text: string; for: string }[] = [];
     const parentsOf = (k: number) =>
       k === 0 ? specAt(ctx.cwd, i.file, '').blocks : kidsOf(path[k - 1]).map((c) => c.b);
-    // Which lines are fused is the grammar's own reading (the template's next/prev tag), not their text.
+    // Which lines are given lines is the grammar's own reading, not their text.
     const { parseSentence } = await import('../steps/index.ts');
-    const fused = (s: Block, dir: 'next' | 'prev') => {
+    const fused = (s: Block) => {
       if (s.kind !== 'step') return undefined;
       try {
         const a = parseSentence(s.sentence).actions;
-        return a.length === 1 && a[0].define?.dir === dir ? a[0].define : undefined;
+        return a.length === 1 ? a[0].define : undefined;
       } catch {
         return undefined;
       }
@@ -342,18 +341,11 @@ export const specScope = defineOp({
       for (let j = me - 1; j >= 0; j--) {
         const s = sibs[j];
         if (s.kind === 'code') continue;
-        const d = fused(s, 'next');
+        const d = fused(s);
         if (!d) break;
         before.unshift({ name: d.name, text: d.text, for: at });
       }
       defs.push(...before);
-      for (let j = me + 1; j < sibs.length; j++) {
-        const s = sibs[j];
-        if (s.kind === 'code') continue;
-        const d = fused(s, 'prev');
-        if (!d) break;
-        defs.push({ name: d.name, text: d.text, for: at });
-      }
     });
     const { profileChain } = await import('../steps/index.ts');
     const out: Record<string, unknown> = {

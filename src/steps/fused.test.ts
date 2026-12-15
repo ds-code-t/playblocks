@@ -1,6 +1,5 @@
-// G219: fused definitions (`"x" is <thing> :>`, `<: "x" is <thing>`) are lazy: the line runs
-// nothing; `:>` goes into the next ordinary step's own definitions, `<:` joins its scope for the
-// steps after it; each is worked out only when a step uses its name.
+// Given lines (`given "x" is <thing>`) are lazy: the line runs nothing and goes into the next
+// ordinary step's own definitions; each is worked out only when a step uses its name.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { data, onDefinitionUse, scopeDefinition } from '../data/index.ts';
@@ -14,29 +13,30 @@ onDefinitionUse((e) => {
   uses[e.name] = (uses[e.name] ?? 0) + 1;
 });
 
-test('the grammar tags the direction; a value stays as written, a thing is found later', () => {
+test('a given line names a thing or a value: a value stays as written, a thing is found later', () => {
   const e = stepEngine();
-  const next = bindLine('"x" is the Row with a "red" Cell :>', e).actions[0];
-  assert.deepEqual(next.define, { name: 'x', dir: 'next', text: 'the Row with a "red" Cell' });
+  const next = bindLine('given "x" is the Row with a "red" Cell', e).actions[0];
+  assert.deepEqual(next.define, { name: 'x', text: 'the Row with a "red" Cell' });
   assert.equal(next.target && 'category' in next.target ? next.target.category : undefined, 'Row');
   assert.equal(next.nameAs, undefined); // nothing is found and named when the line is read
-  assert.deepEqual(bindLine('<: "total" is {{price}}', e).actions[0].define, {
+  assert.deepEqual(bindLine('given "total" is {{price}}', e).actions[0].define, {
     name: 'total',
-    dir: 'prev',
     text: '{{price}}',
     value: '{{price}}',
   });
-  assert.deepEqual(bindLine('"n" is "5" :>', e).actions[0].define, {
+  assert.deepEqual(bindLine('given "n" is "5"', e).actions[0].define, {
     name: 'n',
-    dir: 'next',
     text: '"5"',
     value: '5',
   });
+  // The marks of the other form are not words of the grammar.
+  assert.throws(() => bindLine('"n" is "5" :>', e));
+  assert.throws(() => bindLine('<: "n" is "5"', e));
 });
 
-test(':> runs nothing and goes to the next step, worked out only when used, seen by nested steps', async () => {
+test('a given line runs nothing and goes to the next step, worked out only when used, seen by nested steps', async () => {
   uses.a = 0;
-  assert.equal(await pb('"a" is "7" :>'), undefined);
+  assert.equal(await pb('given "a" is "7"'), undefined);
   assert.equal(uses.a, 0);
   let nested: unknown;
   await pb('save "1" as "unused"', async () => {
@@ -54,7 +54,7 @@ test(':> runs nothing and goes to the next step, worked out only when used, seen
 
 test('a step reading the name works it out each use (lazy, counted)', async () => {
   uses.b = 0;
-  await pb('"b" is "x" :>');
+  await pb('given "b" is "x"');
   await pb('save "{{b}}" as "b1"', async () => {
     resolve('{{b}}');
     resolve('{{b}}');
@@ -63,9 +63,9 @@ test('a step reading the name works it out each use (lazy, counted)', async () =
   assert.equal(data.get('b1'), 'x');
 });
 
-test('several :> lines chain onto the same next step', async () => {
-  await pb('"c1" is "one" :>');
-  await pb('"c2" is "two" :>');
+test('given lines stack and fuse to each other and to the same next step', async () => {
+  await pb('given "c1" is "one"');
+  await pb('given "c2" is "two"');
   let got: unknown[] = [];
   await pb('save "z" as "chain"', async () => {
     got = [resolve('{{c1}}'), resolve('{{c2}}')];
@@ -73,18 +73,8 @@ test('several :> lines chain onto the same next step', async () => {
   assert.deepEqual(got, ['one', 'two']);
 });
 
-test('<: joins the scope for the steps after it, and never runs by itself', async () => {
-  await pb('save "3" as "price"');
-  uses.total = 0;
-  await pb('<: "total" is {{price}}');
-  assert.equal(uses.total, 0);
-  await pb('save "{{total}}" as "t"');
-  assert.equal(String(data.get('t')), '3');
-  assert.equal(uses.total, 1);
-});
-
 test('a thing definition finds nothing when the line runs; the next step holds it', async () => {
-  await pb('"btn" is the "Save" Button :>');
+  await pb('given "btn" is the "Save" Button');
   let held = false;
   await pb('save "q" as "holder"', async () => {
     for (let s: typeof data.scope | undefined = data.scope; s; s = s.parent)

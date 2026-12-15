@@ -311,12 +311,11 @@ export interface StepAction {
    */
   nameAs?: { name: string; whole?: boolean };
   /**
-   * A fused definition: `"x" is <thing>:>` (next) or `<: "x" is
-   * <thing>` (prev). It runs nothing: the runner adds it to a step's own definitions, worked out when
+   * A given line: `given "x" is <thing>`. It runs nothing: the runner adds it to a step's own definitions, worked out when
    * a step uses `{{x}}`. `text` is the thing as written; `value` is set for a value; otherwise
    * `target` is the element it finds then.
    */
-  define?: { name: string; dir: 'next' | 'prev'; text: string; value?: string };
+  define?: { name: string; text: string; value?: string };
   /** save "x" mask as "k" (written after the value, 2026-12-12): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */

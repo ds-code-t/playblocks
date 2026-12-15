@@ -1,6 +1,6 @@
-// G219: in the blocks a fused definition is not a block of its own. site/fused.js stacks `:>` lines
-// onto the next step (a thick top) and `<:` lines onto the step before (a thick bottom), from the
-// grammar's plan (its `define`), and writes them back as their own lines in place, byte for byte.
+// In the blocks a given line is not a block of its own. site/fused.js stacks given lines onto the
+// next step (a thick top), from the grammar's plan (its `define`), and writes them back as their own
+// lines just above it, byte for byte.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,12 +9,12 @@ import { runInNewContext } from 'node:vm';
 import { parseSentence } from '../steps/index.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
-type M = { kind: string; sentence?: string; phrase?: unknown; body?: M[]; fusedTop?: M[]; fusedBottom?: M[] };
+type M = { kind: string; sentence?: string; phrase?: unknown; body?: M[]; fusedTop?: M[] };
 type Api = {
-  dirOf(m: M): string | undefined;
+  isGiven(m: M): boolean;
   fold(l: M[]): M[];
-  unfold(m: M, t?: M[], b?: M[]): M[];
-  rows(t?: M[], b?: M[]): { where: string; name: string; sentence: string }[];
+  unfold(m: M, t?: M[]): M[];
+  rows(t?: M[]): { where: string; name: string; sentence: string }[];
 };
 const ctx = { window: {} as { pbFused?: Api } };
 runInNewContext(readFileSync(join(import.meta.dirname, 'site', 'fused.js'), 'utf8'), {
@@ -25,13 +25,13 @@ const F = ctx.window.pbFused!;
 
 const SRC = `import { pb, test } from 'playblocks';
 
-test('fused', async () => {
-  await pb('"x" is the Row with a "red" Cell :>');
-  await pb(  '"y" is "5" :>');
+test('given', async () => {
+  await pb('given "x" is the Row with a "red" Cell');
+  await pb(  'given "y" is "5"');
   await pb('click {{x}}', async () => {
-    await pb('<: "z" is {{y}}');
+    await pb('given "z" is {{y}}');
   });
-  await pb('<: "total" is {{price}}');
+  await pb('given "total" is {{price}}');
   await pb('ensure the "Save" Button is visible');
 });
 `;
@@ -48,12 +48,11 @@ function roundTrip(list: M[]): M[] {
   return F.fold(list).flatMap((m) => {
     const back = { ...m, ...(m.body ? { body: roundTrip(m.body) } : {}) };
     delete back.fusedTop;
-    delete back.fusedBottom;
-    return F.unfold(back, m.fusedTop, m.fusedBottom);
+    return F.unfold(back, m.fusedTop);
   });
 }
 
-test('fused lines join their step: :> as a thick top, <: as a thick bottom', () => {
+test('given lines stack above their step and fuse to it as a thick top', () => {
   const model = parseSpec(SRC);
   const body = (model.blocks.find((b) => b.kind === 'test') as unknown as M).body!;
   annotate(body);
@@ -62,12 +61,10 @@ test('fused lines join their step: :> as a thick top, <: as a thick bottom', () 
     [...folded.map((m) => m.sentence)],
     ['click {{x}}', 'ensure the "Save" Button is visible'],
   );
-  assert.deepEqual(
-    [...F.rows(folded[0].fusedTop, folded[0].fusedBottom).map((r) => `${r.where} ${r.name}`)],
-    ['top x', 'top y', 'bottom total'],
-  );
-  // A nested `<:` alone in its list has no step before it: it stays a block.
-  assert.deepEqual([...F.fold(folded[0].body!).map((m) => m.sentence)], ['<: "z" is {{y}}']);
+  assert.deepEqual([...F.rows(folded[0].fusedTop).map((r) => `${r.where} ${r.name}`)], ['top x', 'top y']);
+  assert.deepEqual([...F.rows(folded[1].fusedTop).map((r) => `${r.where} ${r.name}`)], ['top total']);
+  // A nested given line with no step after it in its list stays a block.
+  assert.deepEqual([...F.fold(folded[0].body!).map((m) => m.sentence)], ['given "z" is {{y}}']);
 });
 
 test('the spec saves byte for byte through open and save', () => {
@@ -79,10 +76,10 @@ test('the spec saves byte for byte through open and save', () => {
   assert.equal(emitSpec({ ...model, blocks: blocks as unknown as typeof model.blocks }), SRC);
 });
 
-test('a step line is fused only by its plan, never by its text', () => {
-  assert.equal(F.dirOf({ kind: 'step', sentence: '"x" is "1" :>' }), undefined);
+test('a step line is a given line only by its plan, never by its text', () => {
+  assert.equal(F.isGiven({ kind: 'step', sentence: 'given "x" is "1"' }), false);
   assert.equal(
-    F.dirOf({ kind: 'step', phrase: { actions: parseSentence('<: "x" is "1"').actions } }),
-    'prev',
+    F.isGiven({ kind: 'step', phrase: { actions: parseSentence('given "x" is "1"').actions } }),
+    true,
   );
 });

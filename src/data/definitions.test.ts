@@ -1,4 +1,4 @@
-// Batch 17: caching in definitions (replacing Remember), generators, a step's own definitions (written as fused definitions since 2026-12-14).
+// Caching in definitions, generators, and a step's own definitions (written in a spec as given lines).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve, resolveAsync } from '../template/index.ts';
@@ -114,7 +114,7 @@ test('generators take options', () => {
   assert.equal(generate.timestamp({ as: 'ms' })({ ...c, now: 42 }), 42);
 });
 
-test("a step's own definitions (fused definitions): names for the step and its nested steps only, worked out when used", async () => {
+test("a step's own definitions (given lines in a spec): names for the step and its nested steps only, worked out when used", async () => {
   let ran = 0;
   await withScope('test', 'w', async () => {
     await withScope('step', 'outer', async () => {

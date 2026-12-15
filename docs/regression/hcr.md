@@ -523,8 +523,8 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 **PB-HCR-80 The pill magnifier (P)** — new (A68) — `src/workbench/pills.e2e.ts`, `steps34.e2e.ts`
 - Pass: every value grows in place; Esc closes it; one Ctrl+Z takes the whole visit back; no dialog.
 
-**PB-HCR-81 Fused definitions (P, A)** — new (G219) — `src/workbench/fused.e2e.ts`
-- Pass: `:>` lines show on top of the next step and `<:` lines under the one before; saving writes them byte for byte; a thing is found only when first used.
+**PB-HCR-81 Given lines (P, A)** — `src/workbench/fused.e2e.ts`
+- Pass: `given` lines show on top of the next step; saving writes them byte for byte; a thing is found only when first used.
 
 **PB-HCR-82 A definition shipped with PlayBlocks is copy-only (P)** — new (Dan, 5:36 PM) — by hand
 - Steps: P opens Definitions, shows inherited entries, picks a shipped element type and presses Edit.
@@ -665,4 +665,4 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | CLI reply time while other clients run | covered by `scripts/hcr-run.ts` (PB-HCR-76): 20 forwarded `chat send` calls while 10 `snap` calls run, each under 1.5 s (median 27 to 48 ms on the 2-core Linux workspace) |
 
 Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
-| One test per work area; play, selection and the trail; the master block; the pill magnifier; fused definitions; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `steps34.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |
+| One test per work area; play, selection and the trail; the master block; the pill magnifier; given lines; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `steps34.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |
