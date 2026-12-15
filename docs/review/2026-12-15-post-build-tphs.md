@@ -120,6 +120,39 @@ Test executables: `PbConfirmApp.exe` was built once into `%LOCALAPPDATA%\playblo
 
 Windows 11 Notepad brings back the last session's unsaved tabs. On TPHS it held two unsaved tabs reading exactly "hello from PlayBlocks", the text of `examples/consumer/tests/45-windows-apps.spec.ts`, left by earlier runs. A test that launches Notepad then gets those tabs in its window. It closes only its own tab, so the window stays open, and the next Notepad tests skip as designed. One tab was discarded at 10:52 MST, after its text was checked to be exactly the test string. One tab remains, so the two Notepad tests that need their own window still skip on TPHS until it is closed with "Don't save".
 
+## Fixes from part 2, and the second full run (11:19 to 11:25 MST)
+
+Claude fix session `fix-1215b` ran from 10:55 to 11:17 MST. Each commit was read on `main` and checked against its bug:
+
+| Bug | Commit (MST) | Change |
+|---|---|---|
+| B7 | `99c62de5` (10:58) | the test expects `ax.json` in every mode and checks it holds the page's accessibility tree (root, button, textbox, parents) |
+| B8 | `aed07479` (10:58) | the expectation names `INITIATOR`, as the fixture does |
+| B9 | `c7568b08` and `583f43da` (11:17) | stopping a session whose page crashed closes first and detaches after, so `session stop` and `host stop` return (`src/agent/sessions.ts`). `tempDir` runs its cleanup after every cleanup the test registers later, so a test's own `session stop` no longer starts a new host in a folder already removed (`scripts/testkit.ts`, checked by `scripts/testkit.test.ts`). `scripts/e2e-windows-chrome.mjs` runs `scripts/check-leaks.ts` at the end, after a failed part too |
+
+Before the second run, the last Notepad tab holding exactly "hello from PlayBlocks" was discarded (11:19 MST), so Notepad starts clean on TPHS.
+
+Second full run, test clone at `9bb71d1d`, after `npm ci` and `npm run build`:
+
+| Suite | Result |
+|---|---|
+| `npm run check` | 1 failure (B10) |
+| `npm run backbone` | proof unchanged, but it rewrites `docs/reference/operations.md` on Windows (B10) |
+| `node scripts/e2e-windows-chrome.mjs`, part 1 | 255 tests: 249 passed, 2 failed (B6, B11), 4 skipped. B7 and B8 pass. "no leaked hosts" (B9 fixed) |
+| `npm run regression:coverage` | the same 230 features short (tech debt) |
+
+### B10 (medium). The generated `docs/reference/operations.md` depends on the operating system
+
+- Where: `src/calls/services.ts:24` (`SERVICES_FILE = join('data', 'services.yaml')`), used in the summaries of `services.harvest`, `services.init` and `services.list`. The check is `src/steps/reference.test.ts:11`.
+- Observed: on Windows, `npm run backbone` writes `data\services.yaml` into those three summaries, so `git status` shows the page changed. On `main` (written on POSIX) the page says `data/services.yaml`, so "every reference page is generated from the registry and current" fails in `npm run check` on Windows. `fix-1215b` reported the same on the board.
+- Expected: the generated pages are the same on every operating system, and `npm run check` passes on Windows and POSIX.
+
+### B6 and B11 (medium). Two pill magnifier tests fail intermittently, also when run alone
+
+- Where: `src/workbench/steps34.e2e.ts:179` (B6: the wait for one Ctrl+Z to take back the magnifier's whole visit times out after 30 s) and `src/workbench/pills.e2e.ts:92` (B11: `locator.uncheck` on `#pill-layers li[data-layer="override"] input` reports "Clicking the checkbox did not change its state").
+- Observed: `steps34` failed at concurrency 4 (part 1) and 8 (second full run) and passed in the first full run. Run alone, both failed once (11:25 MST) and then passed (11:26 MST).
+- Expected: both pass every time. A person's Ctrl+Z after Esc always takes the visit back, and a click on the layer checkbox always changes it.
+
 ## Judgement calls
 
 Each was decided from `docs/principles.md` and `AGENTS.md` and recorded on the board. Dan can overturn any of them.
