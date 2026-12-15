@@ -5,7 +5,7 @@
 // catalog map on its own snapshots (`profile map --again`), and reports. Nothing fails hard: what
 // changed is a warning to read, and the project's own copies never change.
 //
-// What the project last checked against is kept in a block of the utilities kind,
+// What the project last checked against is kept in a settings block of its own,
 // `pb_settings/upgrade.ts` (`upgradeCheck({ version, checkedAt, definitions })`): one short
 // fingerprint per built-in definition, so the next check can tell what changed.
 import { createHash } from 'node:crypto';

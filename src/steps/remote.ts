@@ -226,7 +226,7 @@ export async function chooseMachine(runOn: string | undefined): Promise<MachineE
   if (!list.length)
     throw new PbError('E_CONFIG', `runOn is "${runOn}", but no machines are listed`, {
       possibleCause:
-        'no machines may be listed yet (on the Machines page, or profile({ machines: { "vdi-07": { address: "10.20.0.7" } } }) on the master block)',
+        'no machines may be listed yet (on the Machines page, or machines: { "vdi-07": { address: "10.20.0.7" } } on the root profile, profiles/default/profile.ts)',
     });
   const named = list.find((m) => m.name.toLowerCase() === runOn.trim().toLowerCase());
   const pool = named ? [named] : list;

@@ -1,7 +1,7 @@
 // Settings blocks saved as plain TypeScript block files. Every PlayBlocks setting lives on a block,
 // and these are its files: a profile's settings block (`profiles/<Name>/profile.ts`; the root
-// profile, the master block, is `profiles/default/profile.ts`), the utilities block
-// (`pb_settings/utilities.ts`) and the profile builder's catalog map (`profiles/<App>/catalog-map.ts`)
+// profile, the master block, is `profiles/default/profile.ts`), the upgrade check
+// (`pb_settings/upgrade.ts`) and the profile builder's catalog map (`profiles/<App>/catalog-map.ts`)
 // are all one shape:
 //
 //   import { profile } from 'playblocks';
@@ -31,8 +31,6 @@ function block<K extends string>(kind: K, header: Record<string, unknown> = {}):
   return { kind, header, [BLOCK]: true } as SettingsBlock<K>;
 }
 
-/** The utilities block (`pb_settings/utilities.ts`): clean-up rules and other upkeep. */
-export const utilities = (header: Record<string, unknown> = {}) => block('utilities', header);
 /** The profile builder's catalog map (`profiles/<App>/catalog-map.ts`). */
 export const catalogMap = (header: Record<string, unknown> = {}) => block('catalogMap', header);
 

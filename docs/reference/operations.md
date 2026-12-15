@@ -224,7 +224,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
 | `record.stop` | Stop recording and return the recorded steps | `npx playblocks record.stop` |
 | `records.branch` | Write the spec as it ran into a new spec file linked to the record | `npx playblocks records.branch <id> --name <name>` |
-| `records.clean` | Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })); for a scheduled CI job. Pinned runs and the newest launch are kept | `npx playblocks records.clean` |
+| `records.clean` | Clean up old local run records now, by the root profile's run-wide cleanUp setting (profiles/default/profile.ts, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept | `npx playblocks records.clean` |
 | `records.entities` | Find entity usages across records | `npx playblocks records.entities [kind] [id]` |
 | `records.errors` | Find errors across records | `npx playblocks records.errors` |
 | `records.export` | Export a record or a whole launch as one zip | `npx playblocks records.export <id>` |

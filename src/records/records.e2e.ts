@@ -239,20 +239,16 @@ test('fails with a screenshot', async ({ page }) => {
   assert.ok(ex.ok && existsSync(join(dir, 'lib.zip')));
 });
 
-test('the publish block: a test, the run and the local dashboard, published when each finishes (Dan, 2026-12-05)', async (t) => {
+test('publishing is run-wide: the run and the local dashboard publish when the run ends; a block may not set it', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'pub.spec.ts': `import { profile, step, test } from 'playblocks';
-test('a step publishes when it ends', async ({ page }) => {
+    'pub.spec.ts': `import { expect, profile, step, test } from 'playblocks';
+test('a block may not publish by itself', async ({ page }) => {
   await step('Checkout', async () => {
-    profile({ publish: 'folder:pub-step' });
+    expect(() => profile({ publish: 'folder:pub-step' })).toThrow(/publish is run-wide/);
     await page.setContent('<h1>Step</h1>');
   });
-});
-test('published by itself', async ({ page }) => {
-  profile({ publish: 'folder:pub-test' });
-  await page.setContent('<h1>Published</h1>');
 });
 test('only in the run', async ({ page }) => {
   await page.setContent('<h1>Run</h1>');
@@ -272,16 +268,11 @@ test('only in the run', async ({ page }) => {
   const sent = (launch.publish as { to: string; level: string; ok: boolean; error?: string }[]).map(
     (p) => `${p.level} ${p.to} ${p.ok ? 'ok' : p.error}`,
   );
-  assert.deepEqual(sent.sort(), [
-    'run folder:pub-run ok',
-    'run local dashboard ok',
-    'step folder:pub-step ok',
-    'test folder:pub-test ok',
-  ]);
-  for (const f of ['pub-step', 'pub-test', 'pub-run']) {
-    assert.ok(existsSync(join(dir, f, 'index.html')), f);
-    assert.ok(existsSync(join(dir, f, 'records', id, 'launch.json')), f);
-  }
+  assert.deepEqual(sent.sort(), ['run folder:pub-run ok', 'run local dashboard ok']);
+  assert.equal(launch.counts?.failed ?? 0, 0, 'the refusal is what the test expects');
+  assert.ok(existsSync(join(dir, 'pub-run', 'index.html')));
+  assert.ok(existsSync(join(dir, 'pub-run', 'records', id, 'launch.json')));
+  assert.ok(!existsSync(join(dir, 'pub-step')));
   assert.ok(existsSync(join(dir, '.playblocks', 'dashboard', 'index.html')), 'local dashboard rebuilt');
   // A plain run with nothing set publishes nothing.
   rmSync(join(dir, 'pub-run'), { recursive: true });

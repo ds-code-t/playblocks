@@ -72,10 +72,10 @@ export {
   type CleanUpRules,
   cleanUp,
   localResults,
-  readUtilities,
-  UTILITIES_FILE,
-  type UtilitiesBlock,
-} from './utilities.ts';
+  type CleanUpSetting,
+  readCleanUp,
+  ROOT_PROFILE_FILE,
+} from './cleanup.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {
   classifyError,

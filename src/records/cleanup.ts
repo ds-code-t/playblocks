@@ -1,17 +1,14 @@
-// The utilities block and its clean-up rules (batch 7, D5 10, G122; Dan, voice, 2026-12-07 02:23
-// to 02:26, locked). Clean-up is housekeeping, not part of running a test, so its rules live on a
-// block outside the master and launch chain, saved like every other block (AGENTS.md principle 18,
-// batch 11, G155) in pb_settings/utilities.ts:
+// Keeping runs: the clean-up rules are the run-wide setting cleanUp on the root profile
+// (profiles/default/profile.ts), read without running the file, so a CI job reads it without
+// loading the project:
 //
-//   export default utilities({
+//   export default profile({
 //     cleanUp: {
 //       days: 30,       // local run records older than this go (oldest first)
 //       size: '5GB',    // and, past this size together, the oldest go first
-//       on: ['run', 'workbench', 'dashboard', 'ledger'], // the triggers that run it (default: all four)
+//       on: ['run', 'workbench', 'dashboard', 'ledger'], // the moments that clean (default: all four)
 //     },
 //   });
-//
-// Its header is read without running the file, so a CI job reads it without loading the project.
 //
 // Pinned runs (`records pin`), the newest launch and the running one are always kept. With no
 // background service, it runs on triggers: when a test run starts, when the Workbench opens, when
@@ -24,7 +21,8 @@ import { RESULTS_DIR } from './model.ts';
 import { PbError } from '../registry/index.ts';
 import { KEEP_RUNS_DAYS, KEEP_RUNS_SIZE, parseSize, pruneOnce, pruneRecords } from './prune.ts';
 
-export const UTILITIES_FILE = 'pb_settings/utilities.ts';
+/** The root profile, which holds the run-wide cleanUp setting. */
+export const ROOT_PROFILE_FILE = 'profiles/default/profile.ts';
 export const CLEAN_TRIGGERS = ['run', 'workbench', 'dashboard', 'ledger'] as const;
 export type CleanTrigger = (typeof CLEAN_TRIGGERS)[number];
 
@@ -34,21 +32,23 @@ export interface CleanUpRules {
   on: CleanTrigger[];
 }
 
-export interface UtilitiesBlock {
+export interface CleanUpSetting {
   cleanUp: CleanUpRules;
-  /** Where the rules came from: the utilities block, or defaults. */
-  from: 'utilities' | 'defaults';
+  /** Where the rules came from: the root profile, or defaults. */
+  from: 'root profile' | 'defaults';
 }
 
-/** The utilities block as written: its clean-up rules over the defaults. */
-export function readUtilities(root: string): UtilitiesBlock {
-  const f = join(root, UTILITIES_FILE);
+/** The root profile's cleanUp setting over the defaults. */
+export function readCleanUp(root: string): CleanUpSetting {
+  const f = join(root, ROOT_PROFILE_FILE);
   const base: CleanUpRules = { days: KEEP_RUNS_DAYS, size: KEEP_RUNS_SIZE, on: [...CLEAN_TRIGGERS] };
   if (!existsSync(f)) return { cleanUp: base, from: 'defaults' };
-  const v: unknown = readBlockFile(f, 'utilities', UTILITIES_FILE)?.header;
-  const c = ((v ?? {}) as { cleanUp?: Record<string, unknown> }).cleanUp ?? {};
+  const v: unknown = readBlockFile(f, 'profile', ROOT_PROFILE_FILE)?.header;
+  const set = (v ?? {}) as { cleanUp?: Record<string, unknown> };
+  if (!set.cleanUp) return { cleanUp: base, from: 'defaults' };
+  const c = set.cleanUp;
   const bad = (what: string) =>
-    new PbError('E_CONFIG', `${UTILITIES_FILE}: cleanUp.${what}`, {
+    new PbError('E_CONFIG', `${ROOT_PROFILE_FILE}: cleanUp.${what}`, {
       possibleCause:
         'the rules may be written in another form (cleanUp: { days: <number>, size: <"5GB">, on: [run, workbench, dashboard, ledger] })',
     });
@@ -73,7 +73,7 @@ export function readUtilities(root: string): UtilitiesBlock {
       size: (c.size as number | string | undefined) ?? base.size,
       on: (c.on as CleanTrigger[] | undefined) ?? base.on,
     },
-    from: 'utilities',
+    from: 'root profile',
   };
 }
 
@@ -86,7 +86,7 @@ export function localResults(root: string): string {
 const ranFor = new Set<string>();
 
 /**
- * Clean up the local run records by the utilities block, when this trigger is one of its triggers.
+ * Clean up the local run records by the cleanUp setting, when this trigger is one of its triggers.
  * A run start cleans once per launch (the running launch kept); the other triggers once per
  * process. Returns the launches removed, or undefined when this trigger is not on.
  */
@@ -95,8 +95,8 @@ export function cleanUp(
   resultsDir: string,
   trigger: CleanTrigger | 'command',
   o: { launch?: string } = {},
-): { removed: string[]; rules: UtilitiesBlock } | undefined {
-  const rules = readUtilities(root);
+): { removed: string[]; rules: CleanUpSetting } | undefined {
+  const rules = readCleanUp(root);
   if (trigger !== 'command' && !rules.cleanUp.on.includes(trigger)) return undefined;
   const opts = { days: rules.cleanUp.days, size: rules.cleanUp.size };
   if (trigger === 'run' && o.launch) return { removed: pruneOnce(resultsDir, o.launch, opts), rules };

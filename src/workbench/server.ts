@@ -57,7 +57,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     const { cleanUp, localResults } = await import('../records/index.ts');
     cleanUp(o.cwd, localResults(o.cwd), 'workbench');
   } catch {
-    // a bad utilities block is reported when it is used from the CLI; the Workbench still opens
+    // a bad cleanUp setting is reported when it is used from the CLI; the Workbench still opens
   }
   const sessions = new SessionManager(o.cwd);
   const hub = new Hub();

@@ -90,7 +90,7 @@ test('records written on Windows by older versions read back with / separators',
   assert.equal((errs.items![0] as { loc: string }).loc, 'tests/e2e/shop.spec.ts:7');
 });
 
-test('records pin keeps a launch from pruning; records clean uses the utilities block (3 days and 2GB by default)', async (t) => {
+test("records pin keeps a launch from pruning; records clean uses the root profile's cleanUp setting (3 days and 2GB by default)", async (t) => {
   const cwd = tempDir(t, 'pb-pin-');
   const results = join(cwd, 'playblocks-results');
   const id = writeWindowsRecord(results).split('/')[0];
@@ -101,16 +101,20 @@ test('records pin keeps a launch from pruning; records clean uses the utilities 
   assert.ok(existsSync(join(results, id, 'pinned')));
   await cli('records', 'pin', id, '--off');
   assert.ok(!existsSync(join(results, id, 'pinned')));
-  // The utilities block's defaults: 3 days and 2GB; records clean runs them now.
-  const { readUtilities } = await import('../records/index.ts');
-  assert.deepEqual(readUtilities(cwd).cleanUp, {
+  // The defaults: 3 days and 2GB; records clean runs them now.
+  const { readCleanUp } = await import('../records/index.ts');
+  assert.deepEqual(readCleanUp(cwd).cleanUp, {
     days: 3,
     size: '2GB',
     on: ['run', 'workbench', 'dashboard', 'ledger'],
   });
-  // A pinned launch survives even a zero-day limit.
-  mkdirSync(join(cwd, 'pb_settings'), { recursive: true });
-  writeFileSync(join(cwd, 'pb_settings', 'utilities.yaml'), 'cleanUp:\n  days: 0\n  size: 1KB\n');
+  // A pinned launch survives even a zero-day limit set on the root profile.
+  mkdirSync(join(cwd, 'profiles', 'default'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'default', 'profile.ts'),
+    "export default profile({ cleanUp: { days: 0, size: '1KB' } });\n",
+  );
+  assert.equal(readCleanUp(cwd).from, 'root profile');
   await cli('records', 'pin', id);
   mkdirSync(join(results, 'zz-newer'), { recursive: true });
   writeFileSync(join(results, 'zz-newer', 'launch.json'), '{}');

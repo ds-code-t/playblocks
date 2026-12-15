@@ -82,7 +82,7 @@ function warnIfNoRecords(info: TestInfo): void {
     );
 }
 
-/** Clean-up when a run starts: one worker per launch, by the utilities block's rules. */
+/** Clean-up when a run starts: one worker per launch, by the root profile's cleanUp setting. */
 function pruneOldRecords(info: TestInfo): void {
   const id = process.env.PLAYBLOCKS_LAUNCH_ID;
   if (!id) return;
@@ -92,7 +92,7 @@ function pruneOldRecords(info: TestInfo): void {
     : join(root, RESULTS_DIR);
   const s = currentSettings();
   try {
-    // The utilities block's clean-up rules.
+    // The root profile's cleanUp setting.
     cleanUp(root, dir, 'run', { launch: id });
   } catch (e) {
     process.emitWarning(`old run records were not pruned: ${(e as Error).message}`, {

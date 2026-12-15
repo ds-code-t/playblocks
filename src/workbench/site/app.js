@@ -1702,9 +1702,8 @@
       ['warn', 'error', 'off'],
       'Masking and values',
     ],
-    // The publish block: when this block finishes, its results are
-    // added to the target; never a default target. The local dashboard is a launch-block setting.
-    ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
+    // Run-wide: the run's results are added to the target when it ends; never a default target.
+    ['publish', 'When the run ends, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
     ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean', 'Results'],
     [
       'composite',
@@ -1915,7 +1914,8 @@
           : 'set here'
       }</td></tr>`;
     };
-    const ROWS = rowsOf(info);
+    // Run-wide settings are set only on the project (the root profile), never on a block.
+    const ROWS = rowsOf(info).filter((r) => !block || !(info.runWide ?? []).includes(r[0].split('.')[0]));
     const groups = [...new Set(ROWS.map((r) => r[3]).filter(Boolean))];
     const redraw = () =>
       draw(
@@ -2056,8 +2056,6 @@
       else if (next.settings) next.settings = {};
       window.pbBlocks.setData(block, next);
       changed(block);
-      // The block's footer follows its end actions at once (no workspace event carries a data change).
-      window.pbMarkEnds?.();
     };
   }
   $('#settings').addEventListener('click', () => editSettings(null));
@@ -5153,36 +5151,6 @@
   ws.addChangeListener(() => {
     clearTimeout(fullMarks);
     fullMarks = setTimeout(markFullMode, 120);
-  });
-  // Blocks are C-shaped logically: settings sit in the header, and
-  // what runs when the block finishes shows in a footer, only when there is something to run (the
-  // publish block). A block with no end action keeps its compact look.
-  const endLabel = (b) => {
-    const p = window.pbBlocks.getData(b)?.settings?.publish;
-    const to = p && typeof p === 'object' ? p.to : p;
-    return to && to !== 'off' ? `when this finishes: publish to ${to}` : '';
-  };
-  const markEnds = () => {
-    for (const b of ws.getAllBlocks(false)) {
-      if (!b.getSvgRoot?.()) continue;
-      const want = endLabel(b);
-      const has = b.getInput('PB_END');
-      if (!want) {
-        if (has) b.removeInput('PB_END');
-        continue;
-      }
-      if (!has) b.appendDummyInput('PB_END').appendField(want, 'PB_END_LABEL');
-      else if (b.getFieldValue('PB_END_LABEL') !== want) b.setFieldValue(want, 'PB_END_LABEL');
-      b.getSvgRoot().setAttribute('data-end', want);
-    }
-  };
-  window.pbMarkEnds = markEnds;
-  setTimeout(markEnds, 300);
-  let endMarks = 0;
-  ws.addChangeListener((e) => {
-    if (e.isUiEvent) return;
-    clearTimeout(endMarks);
-    endMarks = setTimeout(markEnds, 120);
   });
   // The hook badge (Phase 56): a block that sets or switches off hooks shows a mark and says so.
   let hookMarks = 0;

@@ -36,8 +36,8 @@ export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.t
 // Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
 // file, and a block's own profile, all written profile(...).
 export { type ProfileBlock, type ProfileBodyInput, profile } from './steps/index.ts';
-// Settings blocks of their own: the utilities block, a catalog map.
-export { catalogMap, type SettingsBlock, utilities } from './data/index.ts';
+// A settings block of its own: the profile builder's catalog map.
+export { catalogMap, type SettingsBlock } from './data/index.ts';
 // The ledger (2026-12-06): a light store tests read and write, shared across runs and machines.
 export {
   type LedgerEntry,

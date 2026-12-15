@@ -35,6 +35,7 @@ import {
   masterSettings,
   HOOK_MOMENTS,
   SETTINGS_DEFAULTS,
+  RUN_WIDE,
   SETTINGS_DEFS,
   type SettingsPatch,
   writeMasterSettings,
@@ -238,6 +239,8 @@ export const settingsShowOp = defineOp({
     file: MASTER_FILE,
     launch: launchRows(ctx.cwd),
     help: Object.fromEntries(Object.entries(SETTINGS_DEFS).map(([k, d]) => [k, d.about])),
+    // Run-wide settings: the root profile and the launch block only, never a block.
+    runWide: RUN_WIDE,
     // Settings blocks of the project's own, and the built-in ones.
     blocks: (() => {
       try {

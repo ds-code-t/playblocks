@@ -582,13 +582,12 @@ export default class PlayBlocksReporter implements Reporter {
         .catch((e) =>
           console.log(`PlayBlocks: records not streamed back (kept here): ${(e as Error).message}`),
         );
-    // The publish block: a step's or test's results go out now that their record is
-    // written; the run's (master or launch block) and the local dashboard wait for the run's end.
+    // Publishing is run-wide (the root profile or the launch block): the run's publish and the
+    // local dashboard wait for the run's end.
     for (const e of events) {
       if (e.type !== 'publish') continue;
       if (e.local) this.#localDashboard = true;
-      else if (e.level === 'run') this.#runPublish.set(`${e.to}|${e.token ?? ''}`, e);
-      else this.#queuePublish(e);
+      else this.#runPublish.set(`${e.to}|${e.token ?? ''}`, e);
     }
     if (this.#lib) {
       const files = record.attachments

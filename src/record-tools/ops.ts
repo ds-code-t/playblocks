@@ -330,7 +330,7 @@ export const pinOp = defineOp({
 export const cleanOp = defineOp({
   name: 'records.clean',
   summary:
-    "Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })); for a scheduled CI job. Pinned runs and the newest launch are kept",
+    "Clean up old local run records now, by the root profile's run-wide cleanUp setting (profiles/default/profile.ts, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept",
   tags: WRITE,
   params: {},
   async run(_i: Record<string, never>, ctx) {

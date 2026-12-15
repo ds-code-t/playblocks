@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getTestScope, Scope, withScope } from '../data/index.ts';
@@ -118,6 +118,43 @@ test("a block's own profile: an unnamed one is a map of settings, a named one is
     assert.equal(settingsWithSources().sources.profile, 'test "own"');
     assert.throws(() => profile({ profile: 'Pega' }), /switched on by its name: profile\('Pega'\)/);
     assert.throws(() => profile({ includes: ['Pega'] }), /says how a named profile is made/);
+  });
+});
+
+test("a named profile's settings come in where it is switched on, each level once, under the block's own; run-wide settings are the root profile's and the launch block's", (t) => {
+  inProject(t, (dir) => {
+    mkdirSync(join(dir, 'profiles', 'Pega', 'Claims'), { recursive: true });
+    writeFileSync(
+      join(dir, 'profiles', 'Pega', 'profile.ts'),
+      "export default profile({ includes: ['builtin:pega'], stepPause: 30, dialogWait: 900 });\n",
+    );
+    writeFileSync(
+      join(dir, 'profiles', 'Pega', 'Claims', 'profile.ts'),
+      'export default profile({ stepPause: 40 });\n',
+    );
+    writeMasterSettings({ stepPause: 10, publish: 'folder:shared' });
+    withScope('test', 'named', () => {
+      assert.equal(settingsWithSources().settings.stepPause, 10);
+      profile('Pega');
+      const a = settingsWithSources();
+      assert.deepEqual([a.settings.stepPause, a.settings.dialogWait], [30, 900]);
+      assert.equal(a.sources.stepPause, 'profile Pega');
+      withScope('step', 'inner', () => {
+        profile({ dialogWait: 100 });
+        profile('Pega/Claims');
+        const b = settingsWithSources();
+        // Claims comes in at this step; Pega, already in, is not brought in again over the step's own.
+        assert.deepEqual([b.settings.stepPause, b.settings.dialogWait], [40, 100]);
+      });
+      // Run-wide: refused on a block, allowed on the root profile.
+      assert.throws(() => profile({ publish: 'folder:x' }), /publish is run-wide/);
+      assert.equal(a.settings.publish, 'folder:shared');
+    });
+    writeFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'export default profile({ machines: {} });\n');
+    withScope('test', 'bad', () => {
+      profile('Pega');
+      assert.throws(() => settingsWithSources(), /profiles\/Pega\/profile\.ts: machines is run-wide/);
+    });
   });
 });
 

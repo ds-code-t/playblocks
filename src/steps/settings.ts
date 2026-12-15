@@ -13,7 +13,8 @@ import {
   type NetworkSettings,
   playwrightProxy,
 } from '../config/index.ts';
-import { currentScope, type Scope } from '../data/index.ts';
+import { join } from 'node:path';
+import { currentScope, readBlockFile, type Scope } from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
@@ -571,12 +572,17 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   publish: {
     about:
-      'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
+      'Run-wide (the root profile or the launch block only): when the run ends, its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
     example: "publish: 'pages:acme/test-results'",
+  },
+  cleanUp: {
+    about:
+      'Run-wide (the root profile only): keeping runs. Local run records older than days go, oldest first, and past size together the oldest go first; on lists the moments that clean (run, workbench, dashboard, ledger; all four by default). Pinned runs, the newest launch and the running one are always kept; 3 days and 2GB by default.',
+    example: "cleanUp: { days: 30, size: '5GB', on: ['run', 'workbench'] }",
   },
   localDashboard: {
     about:
-      'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+      'Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
     example: 'localDashboard: true',
   },
   logDepth: {
@@ -968,6 +974,33 @@ export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPa
 /** Keys of a profile's map that say how a named profile is made, not settings. */
 export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'entries', 'attributes', 'learned'];
 
+/**
+ * Run-wide settings: the whole run has one value, so they are set only on the root profile
+ * (profiles/default/profile.ts) and the launch block beneath it, and are fixed for everything below.
+ */
+export const RUN_WIDE = [
+  'publish',
+  'localDashboard',
+  'launchName',
+  'health',
+  'machines',
+  'bench',
+  'cleanUp',
+];
+
+function refuseRunWide(p: Record<string, unknown>, where: string): void {
+  for (const k of Object.keys(p))
+    if (RUN_WIDE.includes(k))
+      throw new PbError(
+        'E_INPUT',
+        `${where}: ${k} is run-wide: it is set on the root profile (${MASTER_FILE}) or the launch block`,
+        {
+          possibleCause:
+            'this may be because a setting for the whole run is set on a block or a named profile',
+        },
+      );
+}
+
 /** A profile's map split: its settings, and how it is made. */
 export function splitProfile(header: Record<string, unknown>): {
   settings: Record<string, unknown>;
@@ -991,7 +1024,14 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
 }
 
-const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName', 'runOn', 'autoScroll']);
+const KEYS = new Set([
+  ...Object.keys(SETTINGS_DEFAULTS),
+  'waitTime',
+  'launchName',
+  'runOn',
+  'autoScroll',
+  'cleanUp',
+]);
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
@@ -1213,6 +1253,8 @@ function check(p: unknown, where: string): SettingsPatch {
     }
     if (k === 'profileEvaluation' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "profileEvaluation" in ${where} is true or false`);
+    if (k === 'cleanUp' && (v === null || typeof v !== 'object' || Array.isArray(v)))
+      throw new PbError('E_INPUT', `setting "cleanUp" in ${where} is { days, size, on }`);
     if (k === 'profile' && typeof v !== 'string')
       throw new PbError('E_INPUT', `setting "profile" in ${where} is the name of a folder under profiles/`);
     if (k === 'pictureReach' && !['page', 'window', 'screen'].includes(v as string))
@@ -1563,6 +1605,7 @@ export function blockProfile(p: string | Record<string, unknown>, where = 'a ste
         },
       );
   }
+  refuseRunWide(p, where);
   return check(p, where);
 }
 
@@ -1594,6 +1637,30 @@ export function profile(
   // other call is the current block's own profile.
   if (!body) useProfile(currentScope(), p);
   return profileBlock(p as Record<string, unknown>, body);
+}
+
+/** The levels of a named profile, outermost first: Pega/Claims is Pega, then Pega/Claims. */
+const namedLevels = (name: string): string[] => {
+  const parts = name.split(/[\/]/).filter(Boolean);
+  return parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter((n) => n.toLowerCase() !== 'default');
+};
+
+/**
+ * A named profile's own settings (its settings block, profiles/<name>/profile.ts, without how it
+ * is made), checked: a named profile holds no run-wide setting and switches no other profile on.
+ */
+export function namedProfileSettings(root: string, name: string): SettingsPatch {
+  const rel = `profiles/${name}/profile.ts`;
+  const b = readBlockFile(join(root, 'profiles', ...name.split('/'), 'profile.ts'), 'profile', rel);
+  if (!b) return {};
+  const { settings } = splitProfile(b.header);
+  if ('profile' in settings)
+    throw new PbError(
+      'E_INPUT',
+      `${rel}: a named profile does not switch another one on; it nests inside it (profiles/<outer>/<inner>)`,
+    );
+  refuseRunWide(settings, rel);
+  return check(settings, rel);
 }
 
 /**
@@ -1631,7 +1698,22 @@ export function settingsWithSources(
     } else sources[k] = 'default';
   }
   let s = merge(structuredClone(SETTINGS_DEFAULTS), undefined);
+  // A named profile switched on brings its own settings in at that point, each level once, under
+  // what the block that switched it on sets itself.
+  const root = process.cwd();
+  const applied = new Set<string>();
+  const withNamed = (p: SettingsPatch | undefined) => {
+    if (typeof p?.profile !== 'string') return;
+    for (const n of namedLevels(p.profile)) {
+      if (applied.has(n)) continue;
+      applied.add(n);
+      const own = namedProfileSettings(root, n);
+      s = merge(s, own);
+      note(own, `profile ${n}`);
+    }
+  };
   const header = masterSettings();
+  withNamed(header);
   s = merge(s, header);
   note(header, 'master');
   // The run, the worker and the master block's body come before the launch block; the test and
@@ -1641,10 +1723,12 @@ export function settingsWithSources(
   const fromScope = (sc: Scope) => (sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`);
   for (const sc of before) {
     const p = marks.get(sc);
+    withNamed(p);
     s = merge(s, p);
     note(p, fromScope(sc));
   }
   const env = envLayer();
+  withNamed(env.patch);
   s = merge(s, env.patch);
   for (const [k, name] of Object.entries(env.from)) sources[k] = `environment (${name})`;
   const wb = workbenchLayer();
@@ -1652,6 +1736,7 @@ export function settingsWithSources(
   note(wb, 'Workbench');
   for (const sc of after) {
     const p = marks.get(sc);
+    withNamed(p);
     s = merge(s, p);
     note(p, fromScope(sc));
   }
