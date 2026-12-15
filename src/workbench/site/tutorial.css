@@ -1,7 +1,9 @@
 /* The tutorial card and highlight, and the scratch area (W14). In-window, never a modal (Q27). */
 .tutorial-card {
   position: fixed;
-  z-index: 40;
+  /* Above Blockly's toolbox (z-index 70), its flyout and the play bar (90), so Next always takes
+     the click (Grok r2, HCR 71); below the top bar's open menus (100) and native dialogs. */
+  z-index: 95;
   width: 320px;
   max-height: 70vh;
   overflow: auto;

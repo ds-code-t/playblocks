@@ -66,8 +66,15 @@ test('the Workbench tutorial starts with a single click step and names each canv
   assert.equal(itabs.length, 5);
   for (const l of [...modes, ...itabs]) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
   assert.match(text, /tabs above it are the files you have open/);
-  assert.match(text, /Steps shows/);
-  assert.match(text, /Picture shows/);
+  // The view switch's two buttons by the names the window shows (Grok r2, HCR 71).
+  const views = [...html.matchAll(/id="mode-(?:steps|picture)"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(views, ['Steps', 'Picture']);
+  for (const v of views) assert.ok(text.includes(`"${v}"`), `the tutorial names "${v}"`);
+  assert.match(text, /"Steps", which shows its blocks/);
+  assert.match(text, /"Picture", which shows the page/);
+  // Each Inspector tab is named in the one card that points at the Inspector's tabs.
+  const inspector = wb.steps.find((s) => s.target === '#inspector-tabs')!;
+  for (const l of itabs) assert.ok(inspector.text.includes(`"${l}"`), `the Inspector card names "${l}"`);
   // Every target the Workbench tutorial points at is in the window (or made by scratch.js).
   for (const s of wb.steps) {
     const id = s.target?.match(/^#([\w-]+)$/)?.[1];
@@ -194,4 +201,16 @@ test('the page keeps tutorial progress and the scratch area in browser storage o
   const calls = [...`${tut}\n${scratch}`.matchAll(/pbApi\.call\('([\w.]+)'/g)].map((m) => m[1]);
   assert.deepEqual(calls, ['step']);
   assert.doesNotMatch(`${tut}\n${scratch}`, /fetch\(|showModal|<dialog/);
+});
+
+test("Grok r2 (HCR 71): the tutorial card stacks above Blockly's toolbox and flyout and the play bar, below the top bar's menus", () => {
+  const z = (css: string, sel: RegExp) => Number(css.match(sel)?.[1]);
+  const card = z(site('tutorial.css'), /\.tutorial-card \{[^}]*?z-index: (\d+)/);
+  const shell = site('shell.css');
+  const topbar = z(shell, /header#topbar \{[^}]*?z-index: (\d+)/);
+  const playbar = z(shell, /#play-bar \{[^}]*?z-index: (\d+)/);
+  // Blockly 13 draws its toolbox at z-index 70 and its flyouts below that.
+  assert.ok(card > 70, `card ${card} above the toolbox (70)`);
+  assert.ok(card > playbar, `card ${card} above the play bar (${playbar})`);
+  assert.ok(card < topbar, `card ${card} below the top bar's menus (${topbar})`);
 });

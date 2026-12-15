@@ -85,7 +85,7 @@
       },
       {
         title: 'The canvas',
-        text: 'The middle is the canvas. The tabs above it are the files you have open (a dot means unsaved edits); the scratch area sits over the canvas and is not one of them. For an open test, Steps shows its blocks and Picture shows the page each step acted on in the last run.',
+        text: 'The middle is the canvas. The tabs above it are the files you have open (a dot means unsaved edits); the scratch area sits over the canvas and is not one of them. For an open test, the view switch above the canvas has "Steps", which shows its blocks, and "Picture", which shows the page each step acted on in the last run.',
         target: '#scratch-panel',
       },
       {
