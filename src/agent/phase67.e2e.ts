@@ -44,6 +44,10 @@ test('a page error becomes a breadcrumb, a view keeps one control, and storage h
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   const started = await cli('session', 'start', `http://127.0.0.1:${port}/`);
   assert.ok(started.ok, JSON.stringify(started.err));
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+  });
   const secret = 's3cret-value';
   const stored = await cli(
     'eval',

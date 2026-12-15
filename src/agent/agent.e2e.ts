@@ -283,5 +283,6 @@ test('agents: resize, device modes and the page variants read from its style she
     assert.equal((await cli('find', 'the "Reports" Button')).items?.length, 1);
   } finally {
     await cli('session', 'stop');
+    await cli('host', 'stop');
   }
 });

@@ -4,7 +4,9 @@
 // Most files run together at concurrency 8. Two files run afterwards, one at a time:
 // the consumer demo (its faint-button check fails when the other browser files are also
 // running) and the real Notepad file (one Notepad window, shared with the demo).
-// Firefox tests are skipped by name. WebKit is not started.
+// Firefox tests are skipped by name. WebKit is not started. At the end, as `npm run test:e2e`
+// does, scripts/check-leaks.ts fails the run on a session host a test left running (it runs
+// after a failed phase too, so a leak is never hidden by an earlier failure).
 //
 //   node scripts/e2e-windows-chrome.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -37,20 +39,28 @@ if (missing.length) {
 const parallel = all.filter((p) => !serial.includes(p));
 
 function run(files, concurrency) {
-  const r = spawnSync(
-    process.execPath,
-    [
-      '--test',
-      `--test-concurrency=${concurrency}`,
-      '--test-force-exit',
-      '--test-timeout=300000',
-      '--test-skip-pattern',
-      'firefox',
-      ...files,
-    ],
-    { cwd: ROOT, stdio: 'inherit' },
+  return (
+    spawnSync(
+      process.execPath,
+      [
+        '--test',
+        `--test-concurrency=${concurrency}`,
+        '--test-force-exit',
+        '--test-timeout=300000',
+        '--test-skip-pattern',
+        'firefox',
+        ...files,
+      ],
+      { cwd: ROOT, stdio: 'inherit' },
+    ).status ?? 1
   );
-  if ((r.status ?? 1) !== 0) process.exit(r.status ?? 1);
+}
+
+function leaks() {
+  return (
+    spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-leaks.ts')], { cwd: ROOT, stdio: 'inherit' })
+      .status ?? 1
+  );
 }
 
 console.log(
@@ -58,5 +68,7 @@ console.log(
 );
 // Paths relative to the repo root: the absolute form overflows the Windows command line.
 const rel = (p) => relative(ROOT, p);
-run(parallel.map(rel), 8);
-run(serial.map(rel), 1);
+let status = run(parallel.map(rel), 8);
+if (status === 0) status = run(serial.map(rel), 1);
+const leaked = leaks();
+process.exit(status || leaked);

@@ -4,10 +4,11 @@ The browser end-to-end run on this machine (Windows 11, 24 logical CPUs) is:
 
 `node scripts/e2e-windows-chrome.mjs`
 
-That command runs two phases.
+That command runs two phases and a leak check.
 
 1. Every `src/**/*.e2e.ts` file except the two below, at concurrency 8 (`--test-force-exit --test-timeout=300000 --test-skip-pattern firefox`).
-2. Then one file at a time: `src/config/consumer.e2e.ts` (the whole consumer demo) and `src/driver-windows/notepad.e2e.ts`.
+2. Then one file at a time: `src/config/consumer.e2e.ts` (the whole consumer demo) and `src/driver-windows/notepad.e2e.ts`. This phase runs only when the first one passed.
+3. At the end, whether or not a phase failed, `scripts/check-leaks.ts`, as `npm run test:e2e` runs it: a session host (`host serve`) a test left running, from a test project in the temp folder or from this repository's own CLI, is listed, ended with its browsers, and fails the run.
 
 Concurrency 8 is the fastest stable count for the browser files. Concurrency 12 and 16 are not stable: short waits fail (the arrow joiner's 2 second budget, a 400 ms hover, a recording checked after 200 ms, a button that is hidden for only 400 ms, and a screenshot judged too faint).
 

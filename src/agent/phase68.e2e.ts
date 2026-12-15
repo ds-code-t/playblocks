@@ -73,7 +73,10 @@ test('bodies, fingerprints, marks and a picture diff stay small', { timeout: 180
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   const started = await cli('session', 'start', `http://127.0.0.1:${portBox.port}/`);
   assert.ok(started.ok, JSON.stringify(started.err));
-  t.after(() => cli('session', 'stop'));
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+  });
   const fetched = await cli(
     'eval',
     `() => Promise.all([fetch('/data.json', { headers: { Authorization: 'Bearer zephyr-secret' } }).then((r) => r.text()), fetch('/hop').then((r) => r.text())])`,
@@ -215,7 +218,10 @@ test('emulation, styles, listeners, a trace and the accessibility query', { time
   const cwd = tempDir(t, 'pb-p68b-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   assert.ok((await cli('session', 'start', `http://127.0.0.1:${portBox.port}/`)).ok);
-  t.after(() => cli('session', 'stop'));
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+  });
   const base = await cli('snap');
   assert.ok(base.ok, JSON.stringify(base.err));
   const dark = await cli('emulate', '--color-scheme', 'dark');

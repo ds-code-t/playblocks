@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readHost, stopHost } from '../src/agent/client.ts';
 
 export const REPO = resolve(import.meta.dirname, '..');
 
@@ -63,7 +64,7 @@ function unlinkAll(dir: string): void {
 export function removeTemp(dir: string): void {
   if (!existsSync(dir)) return;
   // Windows cannot delete the folder a process is in: a test that changed into it changes back in
-  // its own cleanup, which may run after this one (round 9, R9-11: left on the Windows runner).
+  // its own cleanup, which may run after this one.
   const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const cwd = norm(process.cwd());
   if (cwd === norm(dir) || cwd.startsWith(norm(dir) + sep)) process.chdir(tmpdir());
@@ -74,49 +75,88 @@ export function removeTemp(dir: string): void {
     // Still open (a database the test closes in a later cleanup, on Windows): try again when the
     // test file's process ends, after every cleanup has run.
     later.add(dir);
-    if (later.size === 1)
-      process.on('exit', () => {
-        for (const d of later) {
-          try {
-            rmSync(d, { recursive: true, force: true });
-          } catch (e) {
-            // Leftover temp folders are not a test result here; scripts/check-temp.ts reports them.
-            process.stderr.write(`testkit: could not remove ${d}: ${(e as Error).message}\n`);
-          }
-        }
-      });
+    removeAtExit();
   }
 }
+/** Folders to remove when the process ends. */
 const later = new Set<string>();
+/** Folders made by tempDir whose cleanup has not run yet (a cleanup before it threw). */
+const pending = new Set<string>();
+let atExit = false;
+function removeAtExit(): void {
+  if (atExit) return;
+  atExit = true;
+  process.on('exit', () => {
+    for (const d of pending) {
+      const pid = leftHostPid(d);
+      if (pid) {
+        try {
+          process.kill(pid);
+          process.stderr.write(`testkit: ended a session host (pid ${pid}) left running in ${d}\n`);
+        } catch {}
+      }
+      later.add(d);
+    }
+    for (const d of later) {
+      try {
+        unlinkAll(d);
+        rmSync(d, { recursive: true, force: true });
+      } catch (e) {
+        // Leftover temp folders are not a test result here; scripts/check-temp.ts reports them.
+        process.stderr.write(`testkit: could not remove ${d}: ${(e as Error).message}\n`);
+      }
+    }
+  });
+}
+
+/** The pid of a session host recorded in this folder by another process, if any. */
+function leftHostPid(dir: string): number | undefined {
+  const pid = readHost(dir)?.pid;
+  return pid && pid !== process.pid ? pid : undefined;
+}
 
 /**
- * Stop a Workbench host that a test's CLI calls started in this folder and left running (round 8,
- * R8-8: hosts outlived their deleted folders). An in-process Workbench (this test's own pid) is
+ * Stop a session host that a test's CLI calls started in this folder and left running, the way
+ * `host stop` does: it stops its sessions and their browsers, then exits, so nothing holds the
+ * folder. A host that does not answer is ended. An in-process Workbench (this test's own pid) is
  * the test's to stop. `scripts/check-leaks.ts` catches any host this does not.
  */
-export function stopLeftHost(dir: string): void {
-  let pid: number | undefined;
+export async function stopLeftHost(dir: string): Promise<void> {
+  const pid = leftHostPid(dir);
+  if (!pid) return;
   try {
-    pid = (JSON.parse(readFileSync(join(dir, '.playblocks', 'host.json'), 'utf8')) as { pid?: number }).pid;
+    const r = await stopHost(readHost(dir)!, { cwd: dir });
+    if (!r.already)
+      process.stderr.write(`testkit: stopped a session host (pid ${pid}) left running in ${dir}\n`);
   } catch {
-    return;
-  }
-  if (!pid || pid === process.pid) return;
-  try {
-    process.kill(pid);
-    process.stderr.write(`testkit: stopped a Workbench host (pid ${pid}) left running in ${dir}\n`);
-  } catch {
-    // already gone
+    try {
+      process.kill(pid);
+      process.stderr.write(`testkit: ended a session host (pid ${pid}) left running in ${dir}\n`);
+    } catch {
+      // already gone
+    }
   }
 }
 
-/** A new folder `<tmp>/<prefix>XXXXXX`, removed (links first) when the test ends. */
+/**
+ * A new folder `<tmp>/<prefix>XXXXXX`, removed (links first) when the test ends. A test's cleanups
+ * run in the order they are registered, so this one moves itself behind every cleanup the test
+ * registers after making the folder: the test's own `host stop`, browser close and server close
+ * run while the folder is still there, and the folder goes last. A session host still recorded in
+ * it then is stopped first. If a cleanup before it throws, the folder is removed when the process
+ * ends.
+ */
 export function tempDir(t: Cleanup, prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  t.after(() => {
-    stopLeftHost(dir);
-    removeTemp(dir);
-  });
+  pending.add(dir);
+  removeAtExit();
+  t.after(() =>
+    t.after(async () => {
+      await stopLeftHost(dir);
+      removeTemp(dir);
+      pending.delete(dir);
+    }),
+  );
   return dir;
 }
 
