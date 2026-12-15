@@ -46,9 +46,11 @@ test('a spec opens as blocks, an edit saves back, and the saved spec runs withou
       (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.type),
     );
     // The import line is not a block (Dan, m30): the file header is kept aside and saved back.
+    // The master block frames the file (A63, Dan t223u and Q25) with its Playwright options block;
+    // neither is saved into the spec (the round trip below checks that).
     assert.deepEqual(
       types.sort(),
-      ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_test'].sort(),
+      ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_master', 'pb_pwconfig', 'pb_test'].sort(),
     );
     const texts = await page.evaluate(() =>
       (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.toString()),

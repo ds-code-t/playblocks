@@ -176,7 +176,10 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     page,
     `const f = ${phrase(1)}.getField('R0_CMP'); return f.getOptions(false).map((o) => o[0]);`,
   )) as string[];
-  assert.ok(labels.includes('loosely') && labels.includes('literally'));
+  // One row per stored value, every adverb that binds to it on the row (A43): `loosely` and
+  // `literally / precisely`. Each word is checked as a word of a row's label.
+  const words = labels.map((l) => l.split(' / '));
+  assert.ok(words.some((w) => w.includes('loosely')) && words.some((w) => w.includes('literally')));
   assert.equal(labels.includes('ignore case'), false);
   assert.equal(labels.includes('letters only'), false);
   assert.equal(labels.includes('precisely'), false);

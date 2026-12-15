@@ -1021,11 +1021,14 @@ window.pbBlocks = (() => {
       const own = !E.getGroup();
       if (own) E.setGroup(true);
       const group = E.getGroup();
+      // The state before the field changed: a validator runs before the new value is stored, so
+      // this is the old verb and the old shape. Taken later it would already hold the new value,
+      // and one undo would put back the new verb's shape (Grok r2, pills.e2e.ts:271).
+      const before = JSON.stringify(this.saveExtraState());
       setTimeout(() => {
         try {
           if (this.isDisposed() || !this.workspace || !this.readActions_()[i]) return;
           E.setGroup(group);
-          const before = JSON.stringify(this.saveExtraState());
           reshape();
           const after = JSON.stringify(this.saveExtraState());
           if (before !== after && E.isEnabled())

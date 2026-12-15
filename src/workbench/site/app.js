@@ -651,7 +651,12 @@
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', esc, true);
       window.pbPillOpen = null;
-      ws.getParentSvg()?.focus?.();
+      // Focus goes back to the canvas, so Ctrl+Z reaches it at once (Grok r2, steps34.e2e.ts:179).
+      try {
+        Blockly.getFocusManager?.().focusTree(ws);
+      } catch {
+        ws.getParentSvg()?.focus?.();
+      }
     };
     const outside = (e) => {
       if (mag.contains(e.target)) return;
@@ -3882,16 +3887,21 @@
    * block for the dialog and for the frame above the canvas (W5, Dan 2:16 PM: a real Blockly block
    * that collapses). Edits are written as they are made, through pwconfig.set and settings.set.
    */
-  async function fillMaster(ws, showCode) {
-    let pw = { values: [] };
-    let st = { project: {}, help: {} };
+  /** What the master block shows, fetched before any block is built (events stay on meanwhile). */
+  async function masterData() {
     try {
-      [pw] = await call('pwconfig.show');
-      [st] = await call('settings.show');
+      const [pw] = await call('pwconfig.show');
+      const [st] = await call('settings.show');
+      return { pw, st };
     } catch (e) {
       status(e.message, true);
-      return {};
+      return undefined;
     }
+  }
+  async function fillMaster(ws, showCode, pre) {
+    const got = pre ?? (await masterData());
+    if (!got) return {};
+    const { pw, st } = got;
     const timers = {};
     const later = (k, fn) => {
       clearTimeout(timers[k]);
@@ -3932,14 +3942,22 @@
    * playwright.config.ts as they change, as the master dialog did, which it replaces.
    */
   async function frameMaster() {
+    // Fetch first with events on: events are global in Blockly, so a click during the fetch would
+    // otherwise be lost (Grok r2: the first click after a spec opened did not select, even at 4 s).
+    const pre = await masterData();
+    if (!pre) return;
     Blockly.Events.disable();
     let r;
     try {
-      r = await fillMaster(ws, (v, p) => {
-        $('#master-code').hidden = false;
-        $('#master-code').textContent =
-          `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
-      });
+      r = await fillMaster(
+        ws,
+        (v, p) => {
+          $('#master-code').hidden = false;
+          $('#master-code').textContent =
+            `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
+        },
+        pre,
+      );
       if (!r.m) return;
       const m = r.m;
       m.setMovable(false);
@@ -4977,6 +4995,24 @@
     }).catch(() => {});
   window.pbShell?.onChange(() => reportGui());
   window.pbReportGui = reportGui;
+  // Ctrl+Z (Cmd+Z on a Mac) and Ctrl+Shift+Z undo and redo the canvas when focus is on the page
+  // but outside any text box and outside Blockly (Blockly handles its own): after the pill
+  // magnifier or a panel took focus, the person's undo must still reach the canvas.
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
+    const t = document.activeElement;
+    if (t?.closest?.('input, textarea, select, [contenteditable="true"], .injectionDiv, dialog[open]'))
+      return;
+    e.preventDefault();
+    ws.undo(e.shiftKey);
+  });
+  // A dialog that opens or closes, however it was opened, is reported at once, so wb.state lists
+  // what is open now (Grok r2: the shortcuts dialog opened by script was missing from dialogs).
+  new MutationObserver(() => reportGui()).observe(document.body, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['open'],
+  });
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.SELECTED) reportGui();
   });

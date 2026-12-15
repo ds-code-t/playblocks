@@ -136,3 +136,66 @@ test('defs.tree lists what built-in profiles hold and --find matches it (G7); wb
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Grok r2 (HCR 66): the first click after a spec opens must select, so the person's clicks are read
+// from the pointer, never from Blockly's click events (global, switched off while blocks load).
+test('clicks select from the pointer: plain, Shift range, Ctrl toggle, a drag does not, blank clears', () => {
+  const listeners: Record<string, (e: unknown) => void> = {};
+  const svg = { addEventListener: (t: string, f: (e: unknown) => void) => (listeners[t] = f) };
+  const mk = (id: string, next?: unknown) => ({
+    id,
+    outputConnection: null,
+    getNextBlock: () => next,
+    inputList: [],
+    getSvgRoot: () => undefined,
+  });
+  const s3 = mk('s3');
+  const s2 = mk('s2', s3);
+  const s1 = mk('s1', s2);
+  const blocks: Record<string, unknown> = { s1, s2, s3 };
+  const ws = {
+    getParentSvg: () => svg,
+    addChangeListener: () => {},
+    getAllBlocks: () => [s1, s2, s3],
+    getTopBlocks: () => [s1],
+    getBlockById: (id: string) => blocks[id],
+  };
+  const ctx = {
+    window: { Blockly: { Events: {} } } as { pbSelection?: { attach(w: unknown, n: string): Sel } },
+    document: { querySelector: () => null },
+    setTimeout,
+  };
+  runInNewContext(readFileSync(join(import.meta.dirname, 'site', 'selection.js'), 'utf8'), {
+    ...ctx,
+    globalThis: ctx.window,
+  });
+  const sel = ctx.window.pbSelection!.attach(ws, 'canvas');
+  const at = (id: string | null, blank = false) => ({
+    closest: () => (id ? { getAttribute: () => id } : null),
+    classList: { contains: (c: string) => blank && c === 'blocklyMainBackground' },
+  });
+  const click = (
+    id: string | null,
+    o: { shift?: boolean; ctrl?: boolean; move?: number; blank?: boolean } = {},
+  ) => {
+    listeners.pointerdown({
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+      shiftKey: !!o.shift,
+      ctrlKey: !!o.ctrl,
+      target: at(id, o.blank),
+    });
+    listeners.pointerup({ clientX: 10 + (o.move ?? 0), clientY: 10 });
+  };
+  click('s1');
+  assert.deepEqual([...sel.state().ids], ['s1'], 'the very first click selects');
+  click('s3', { shift: true });
+  assert.deepEqual([...sel.state().ids], ['s1', 's2', 's3'], 'Shift+click: the range');
+  click('s2', { ctrl: true });
+  assert.deepEqual([...sel.state().ids], ['s1', 's3'], 'Ctrl+click toggles');
+  click('s2', { move: 30 });
+  assert.deepEqual([...sel.state().ids], ['s1', 's3'], 'a drag is not a click');
+  click(null, { blank: true });
+  assert.deepEqual([...sel.state().ids], [], 'a click on the blank canvas clears');
+});

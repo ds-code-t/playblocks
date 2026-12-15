@@ -123,12 +123,46 @@
   function attach(ws, name) {
     if (!ws || editors.has(name)) return editors.get(name)?.sel;
     const sel = createSelection(() => orderOfWorkspace(ws));
-    let mods = { shift: false, toggle: false };
+    // The person's clicks are read from the pointer itself, not from Blockly's click events: those
+    // are global, can be switched off while blocks load, and the first gesture after a load can be
+    // taken by Blockly's focus handling (Grok r2, HCR 66: the first click after a spec opened did
+    // not select). A press and release on the same block without a drag is a click.
     const svg = ws.getParentSvg?.();
+    let down;
+    const blockAt = (target) => {
+      const g = target?.closest?.('g[data-id]');
+      return g ? ws.getBlockById(g.getAttribute('data-id')) : undefined;
+    };
     svg?.addEventListener(
       'pointerdown',
       (e) => {
-        mods = { shift: e.shiftKey, toggle: e.ctrlKey || e.metaKey };
+        if (e.button !== 0) {
+          down = undefined;
+          return;
+        }
+        down = {
+          x: e.clientX,
+          y: e.clientY,
+          shift: e.shiftKey,
+          toggle: e.ctrlKey || e.metaKey,
+          b: blockAt(e.target),
+          blank: !!e.target?.classList?.contains('blocklyMainBackground'),
+        };
+      },
+      true,
+    );
+    svg?.addEventListener(
+      'pointerup',
+      (e) => {
+        const d = down;
+        down = undefined;
+        if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+        const b = d.b;
+        if (b && !b.isDisposed?.()) {
+          // A part inside a step (a pill, a query part) selects alone and never starts a range.
+          const step = !b.outputConnection;
+          sel.click(b.id, step ? { shift: d.shift, toggle: d.toggle } : {}, 'person');
+        } else if (d.blank && !d.shift && !d.toggle) sel.clear('person');
       },
       true,
     );
@@ -156,14 +190,7 @@
       }
     };
     ws.addChangeListener((e) => {
-      if (e.type === window.Blockly.Events.CLICK) {
-        if (e.targetType === 'block' && e.blockId) {
-          const b = ws.getBlockById(e.blockId);
-          // A part inside a step (a pill, a query part) selects alone and never starts a range.
-          const id = b && !b.outputConnection ? b.id : e.blockId;
-          sel.click(id, b && !b.outputConnection ? mods : {}, 'person');
-        } else if (e.targetType === 'workspace' && !mods.shift && !mods.toggle) sel.clear('person');
-      } else if (e.type === window.Blockly.Events.BLOCK_DELETE) sel.prune((id) => !!ws.getBlockById(id));
+      if (e.type === window.Blockly.Events.BLOCK_DELETE) sel.prune((id) => !!ws.getBlockById(id));
       if (e.type === window.Blockly.Events.BLOCK_CREATE || e.type === window.Blockly.Events.FINISHED_LOADING)
         setTimeout(draw, 0);
     });
