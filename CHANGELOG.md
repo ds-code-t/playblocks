@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Agent metrics script** (`npm run metrics:agent`, `scripts/agent-metrics.ts`): discovery sizes, page-session calls, a realistic task in three styles and the Workbench reads, as one table. First run and findings: `docs/review/metrics-2026-12-14-evening.md`.
 - **Targeted browser tests run by the building agent** (Dan, 7:28 PM): AGENTS.md says to build and run the e2e files a change touches before pushing. The first local run fixed the snapshot test's query and a moment after building a query when a part could still be dragged out.
 - **Fixes from Grok's GUI round 5** (`docs/review/gui-fixes-2026-12-14-r5.md`): a tutorial step that is already done when it shows goes on by itself; the snapshot test writes CSS as `css=…`, as the guide now says.
 - **Fixes from Grok's GUI round 4** (`docs/review/gui-fixes-2026-12-14-r4.md`): the play bar sits beside the selected block, not over the step above; Blockly menus stay inside the canvas and scroll; the tutorial's canvas card shows the tab strip with no file open; a selection run reports passed (the steps after it do nothing) instead of skipped; a trailing comma on a one-sentence `--only` is dropped.

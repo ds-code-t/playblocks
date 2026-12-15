@@ -36,6 +36,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.ts",
+    "metrics:agent": "npm run build && node scripts/agent-metrics.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check src scripts",
     "format": "biome check --write src scripts",
