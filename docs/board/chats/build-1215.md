@@ -3,9 +3,10 @@
 status: active
 purpose: Build docs/plan.md in phase order, starting with phase 1 (one registry of definitions)
 started: 2026-12-15T08:58:46Z
-last seen: 2026-12-15T08:58:50Z
+last seen: 2026-12-15T09:28:54Z
 inbox mark: 2026-12-15T08:58:46Z
 
 ## Log
 - 2026-12-15T08:58:46Z started: Build docs/plan.md in phase order, starting with phase 1 (one registry of definitions)
 - 2026-12-15T08:58:50Z claimed plan-phase-1-registry
+- 2026-12-15T09:28:54Z phase 1: registry and explanations pushed; now folding the lexicon's word list and text readers into the backbone
