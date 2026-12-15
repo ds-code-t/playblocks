@@ -51,7 +51,7 @@ export const testRun = defineOp({
     only: {
       type: 'strings',
       items: 'sentences',
-      desc: 'Workbench runs: play only these steps (their sentences, in order); after the last, the test's other steps do nothing and the run reports passed (a selection). One sentence as is (a trailing comma is dropped); several as a JSON list or by repeating --only (a sentence is never split at spaces or commas)',
+      desc: 'Workbench runs: play only these steps (their sentences, in order); after the last, the other steps of the test do nothing and the run reports passed (a selection). One sentence as is (a trailing comma is dropped); several as a JSON list or by repeating --only (a sentence is never split at spaces or commas)',
     },
   },
   run(
