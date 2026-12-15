@@ -430,9 +430,14 @@
     await show(m);
     let li;
     for (let k = 1; k <= path.length; k++) {
-      li = [...treeOf(m).querySelectorAll('[role=treeitem]')].find(
-        (r) => r.dataset.path === JSON.stringify(path.slice(0, k)),
-      );
+      const rows = [...treeOf(m).querySelectorAll('[role=treeitem]')];
+      const want = JSON.stringify(path.slice(0, k));
+      // An exact name first; else the same name in another case (type names are capitalised, and
+      // an agent may write defs:project/types/picker for Picker).
+      li =
+        rows.find((r) => r.dataset.path === want) ??
+        rows.find((r) => r.dataset.path?.toLowerCase() === want.toLowerCase());
+      if (li) path.splice(0, k, ...JSON.parse(li.dataset.path));
       if (!li) throw new Error(`no ${path.slice(0, k).join('/')} in the ${m} mode`);
       if ((k < path.length || open) && li.getAttribute('aria-expanded') === 'false') {
         if (m === 'data') await expandData(li);
@@ -466,5 +471,5 @@
     }
     return state();
   }
-  window.pbExplorer = { show, state, drive, revealData, row, treeKeys, collapse, childrenOf };
+  window.pbExplorer = { show, state, drive, revealData, row, treeKeys, collapse, childrenOf, rowAt };
 })();

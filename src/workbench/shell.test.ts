@@ -202,6 +202,14 @@ test("an element type saved without a profile shows under the project's own defi
     assert.ok(
       (await run('defs.tree', '--find', 'Picker')).nodes.some((n) => n.pointer === 'project/types/picker'),
     );
+    // Grok r2 (Fix 6 not done): the Workbench reads every level with --counts and --inherited; the
+    // project's own node failed there with 'no profile folder ""', so it never expanded.
+    for (const at of ['project', 'project/types', 'project/types/picker'])
+      assert.ok((await run('defs.tree', at, '--counts', '--inherited')).nodes.length, at);
+    assert.deepEqual(
+      (await run('defs.tree', 'project', '--counts')).nodes.map((n) => n.pointer),
+      ['project/types', 'project/valuetypes'],
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

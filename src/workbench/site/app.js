@@ -5138,7 +5138,12 @@
   /** wb.open defs:<pointer> opens that definition: an element type or a variant opens as blocks. */
   async function openDefinitionByPointer(pointer) {
     await window.pbExplorer.drive({ reveal: pointer });
-    const p = pointer.replace(/^defs:/, '').split('/');
+    const li = await window.pbExplorer.rowAt(
+      pointer.startsWith('defs:') ? pointer : `defs:${pointer}`,
+      false,
+    );
+    // The row's own path: a type named in another case (defs:project/types/picker) opens Picker.
+    const p = li?.dataset?.path ? JSON.parse(li.dataset.path) : pointer.replace(/^defs:/, '').split('/');
     const node = window.pbDefs?.nodes.get(p.join('/'));
     const g = p.lastIndexOf('types');
     if (g < 0 || g === p.length - 1) return { revealed: pointer };

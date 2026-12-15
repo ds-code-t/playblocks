@@ -681,6 +681,8 @@ export const defsTree = defineOp({
       for (const n of nodes)
         if (
           n.kind === 'group' &&
+          // Counts are per profile; the project's own groups (project/types, Grok r2 Fix 6) have none.
+          n.pointer.startsWith('profiles/') &&
           !['settings', 'valuetypes', 'words'].includes(n.pointer.split('/').at(-1)!)
         ) {
           const ps = n.pointer.split('/');
