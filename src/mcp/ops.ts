@@ -10,8 +10,13 @@ export const mcpServe = defineOp({
   params: {
     human: { type: 'boolean' },
     person: { type: 'boolean', desc: 'act as the person (human-mode tools; input not marked as the agent)' },
+    tools: {
+      type: 'string',
+      enum: ['core', 'all'],
+      desc: 'core (default): the most used tools plus op, which runs any other; all: every operation as its own tool',
+    },
   },
-  async run(i: { human?: boolean; person?: boolean }, ctx) {
+  async run(i: { human?: boolean; person?: boolean; tools?: 'core' | 'all' }, ctx) {
     const load = ctx.services.loadRegistry as () => Promise<Registry>;
     const registry = await load();
     const agent = await import('../agent/index.ts');
@@ -23,6 +28,7 @@ export const mcpServe = defineOp({
         registry,
         human: i.human,
         person: i.person,
+        ...(i.tools ? { tools: i.tools } : {}),
         cwd: ctx.cwd,
         services: { loadRegistry: load, hostInfo: existing },
         forward: (op, input, opts, extra) =>
@@ -48,6 +54,7 @@ export const mcpServe = defineOp({
         registry,
         human: i.human,
         person: i.person,
+        ...(i.tools ? { tools: i.tools } : {}),
         cwd: ctx.cwd,
         services: { sessions, hub, hostInfo: host.address, loadRegistry: load },
       });

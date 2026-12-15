@@ -358,6 +358,10 @@ export const dialogOp = defineOp({
     s.watch!.openDialog = undefined;
     if (i.answer === 'accept') await open.answer.accept(i.text);
     else await open.answer.dismiss();
+    // What the page missed while the dialog held it (a chat message, a question) reaches it now.
+    await (ctx.services.collab as { push?(s?: unknown): Promise<void> } | undefined)
+      ?.push?.(s)
+      .catch(() => {});
     return { answered: i.answer, was: line };
   },
 });

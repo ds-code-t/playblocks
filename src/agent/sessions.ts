@@ -312,7 +312,15 @@ export class SessionManager {
   /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
   async snap(s: Session): Promise<Snapshot> {
     blockedBy(s);
-    const file = await s.driver.snapshot();
+    const file = await s.driver.snapshot().catch((e: Error) => {
+      // The page went away while it was read (closed a moment ago): named as blockedBy names it.
+      if (/has been closed|Target closed/i.test(e.message) && s.kind === 'browser')
+        throw new PbError('E_STATE', `the page of session ${s.id} was closed`, {
+          possibleCause:
+            'the person may have closed the window, or the browser went away: session stop then session start opens it again',
+        });
+      throw e;
+    });
     // The Workbench's in-page tools look refs up in the page: a DOMSnapshot capture hands them over.
     const pub = (s.driver as { publishRefs?: () => Promise<number> }).publishRefs;
     if (pub) await pub.call(s.driver).catch(() => 0);
@@ -347,14 +355,29 @@ export class SessionManager {
     for (const id of [...this.sessions.keys()]) await this.stop(id);
   }
 
-  list(): { id: string; kind: string; url?: string; current: boolean; startedAt: string }[] {
-    return [...this.sessions.values()].map((s) => ({
-      id: s.id,
-      kind: s.kind,
-      url: s.page?.url(),
-      current: s.id === this.current,
-      startedAt: s.startedAt,
-    }));
+  list(): {
+    id: string;
+    kind: string;
+    url?: string;
+    current: boolean;
+    startedAt: string;
+    closed?: boolean;
+    blocked?: string;
+  }[] {
+    return [...this.sessions.values()].map((s) => {
+      const closed = s.kind === 'browser' && !!s.page?.isClosed?.();
+      const dialog = closed ? undefined : dialogLine(s);
+      return {
+        id: s.id,
+        kind: s.kind,
+        url: closed ? undefined : s.page?.url(),
+        current: s.id === this.current,
+        startedAt: s.startedAt,
+        // What a person would see at a glance: the window gone, or a dialog waiting (HCR-35, 40).
+        ...(closed ? { closed: true } : {}),
+        ...(dialog ? { blocked: dialog } : {}),
+      };
+    });
   }
 }
 
@@ -369,6 +392,13 @@ export function dialogLine(s: Session): string | undefined {
  * that needs the page fails at once and names it, instead of hanging until its timeout.
  */
 export function blockedBy(s: Session): void {
+  // A browser session whose page was closed (the person closed the window, or it crashed) says so
+  // at once, not with the driver's own words (HCR-40, 2026-12-14 evening).
+  if (s.kind === 'browser' && s.page?.isClosed?.())
+    throw new PbError('E_STATE', `the page of session ${s.id} was closed`, {
+      possibleCause:
+        'the person may have closed the window, or the browser went away: session stop then session start opens it again',
+    });
   const line = dialogLine(s);
   if (!line) return;
   throw new PbError('E_STATE', `the page is blocked: ${line}`, {

@@ -69,8 +69,11 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const ex = await cli('find.explain', 'role=button AND NOT text=Nope');
     assert.ok(ex.ok, JSON.stringify(ex.err));
     assert.match((ex.items![0] as { text: string }).text, /read as: \(role=button AND \(NOT text=Nope\)\)/);
-    const unsupported = await cli('step', 'accept the next Dialog');
-    assert.equal(unsupported.err?.code, 'E_UNSUPPORTED');
+    // A live session answers page dialogs now (A38, Phase 65 to 70): the step sets up the answer
+    // for the next dialog, and nothing is open, so nothing is blocked.
+    const armed = await cli('step', 'accept the next Dialog');
+    assert.ok(armed.ok, JSON.stringify(armed.err));
+    assert.equal(((await cli('session', 'list')).items as { blocked?: string }[])[0].blocked, undefined);
     // A collapsed section is expanded the way a person would.
     const inside = await cli('act', 'click', 'the "Inside" Button');
     assert.ok(inside.ok, JSON.stringify(inside.err));
@@ -168,7 +171,18 @@ class McpClient {
 
 test('MCP: same flow; human-mode server lists and runs only human tools', async (t) => {
   const cwd = tempDir(t, 'pb-mcp-');
-  const c = new McpClient([], cwd);
+  // The default lists the core tools plus op (Phase 66); --tools all lists every operation, as here.
+  const core = new McpClient([], cwd);
+  try {
+    await core.request('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
+    const listed = ((await core.request('tools/list')).result.tools as { name: string }[]).map((t) => t.name);
+    for (const n of ['session_start', 'snap', 'find', 'act', 'step', 'dialog', 'batch', 'op'])
+      assert.ok(listed.includes(n), n);
+    assert.ok(!listed.includes('eval'), 'eval is reached through op');
+  } finally {
+    await core.close();
+  }
+  const c = new McpClient(['--tools', 'all'], cwd);
   try {
     const init = await c.request('initialize', {
       protocolVersion: '2025-06-18',
@@ -201,7 +215,7 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
   } finally {
     await c.close();
   }
-  const h = new McpClient(['--human'], cwd);
+  const h = new McpClient(['--human', '--tools', 'all'], cwd);
   try {
     await h.request('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
     const names = ((await h.request('tools/list')).result.tools as { name: string }[]).map((t) => t.name);

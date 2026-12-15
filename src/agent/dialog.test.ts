@@ -178,3 +178,34 @@ test('"dismiss the next Dialog, then click" answers the confirm as it opens and 
   assert.equal(reply[0].blocked, undefined);
   assert.deepEqual(reply[0].dialogs, ['dismissed confirm "Delete it?"']);
 });
+
+// HCR-40 and HCR-35, run by the agent (2026-12-14 evening): a closed page is named as such (it was
+// the driver's own "Target page, context or browser has been closed"), and `session list` shows a
+// closed page and a waiting dialog the way a person would see them.
+test('a closed page is named at once; session list marks closed and blocked sessions', async () => {
+  const { SessionManager } = await import('./sessions.ts');
+  const closedPage = { isClosed: () => true, url: () => 'http://x/' };
+  const s = { id: 's1', kind: 'browser', page: closedPage, watch: {} };
+  assert.throws(
+    () => blockedBy(s as never),
+    (e: Error & { code?: string }) => e.code === 'E_STATE' && /page of session s1 was closed/.test(e.message),
+  );
+  const m = new SessionManager('.');
+  const open = { isClosed: () => false, url: () => 'http://x/' };
+  (m as any).sessions.set('s1', { ...s, startedAt: 't' });
+  (m as any).sessions.set('s2', {
+    id: 's2',
+    kind: 'browser',
+    page: open,
+    startedAt: 't',
+    watch: { openDialog: { type: 'alert', message: 'hi', seq: 3 } },
+  });
+  const list = m.list();
+  assert.deepEqual(
+    list.map((x) => [x.id, x.closed ?? false, x.blocked ?? '']),
+    [
+      ['s1', true, ''],
+      ['s2', false, 'dialog alert "hi" [blocking] watch:3'],
+    ],
+  );
+});

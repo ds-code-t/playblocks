@@ -440,6 +440,12 @@ export class Collab extends EventEmitter {
         void p;
       });
     }
+    // A page held by a dialog, or closed, answers nothing: reading it would hang the caller
+    // (HCR-35: chat send waited 20 s). Its overlay is brought up to date once the dialog closes.
+    if (page.isClosed() || s.watch?.openDialog) {
+      this.behind.add(s.id);
+      return;
+    }
     if (this.overlayOpen)
       await page
         .evaluate(() => {
@@ -563,6 +569,9 @@ export class Collab extends EventEmitter {
   }
 
   /** Send the current state to the page overlay (if any) and to GUI listeners. */
+  /** Sessions whose page missed a state push while a dialog blocked it (sent when it closes). */
+  behind = new Set<string>();
+
   async push(s?: Session): Promise<void> {
     const state = {
       type: 'state',
@@ -575,6 +584,13 @@ export class Collab extends EventEmitter {
     const targets = s ? [s] : [...this.sessions.sessions.values()];
     for (const t of targets) {
       if (!t.page || !this.attached.has(t.page)) continue;
+      // A page with a dialog open answers nothing until it is answered: pushing to it would hang
+      // the call (chat send waited 20 s in HCR-35). The page gets the state once the dialog closes.
+      if (t.page.isClosed() || t.watch?.openDialog) {
+        this.behind.add(t.id);
+        continue;
+      }
+      this.behind.delete(t.id);
       await t.page.evaluate((m) => (window as any).__pbFromHost?.(m), state).catch(() => {});
       await this.toFrames(t);
       await t.page
