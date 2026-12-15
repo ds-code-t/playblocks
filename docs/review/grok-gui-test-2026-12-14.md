@@ -35,6 +35,30 @@ Not built, so there is nothing to test yet:
    - Click the master block above the canvas, change one setting, and collapse it again. `pb_settings/master.ts` must change the same way the dialog changes it.
 4. **The window by hand** (a few minutes): resize and collapse each panel and reload; the light theme; the keyboard (arrows in the trees, Esc in menus, the `?` shortcuts list); a 1000 px wide window.
 
+## Round 2: the full build from the reviewed plan (Dan, 4:44 PM lock) and the fixes for your GUI findings
+
+Run these after the list above, Windows and Chrome only, each once. Your nine findings and their fixes are in `docs/review/gui-fixes-2026-12-14.md`.
+
+1. **E2E files new or changed since the first run of this brief:**
+   - the fixes for your findings: `chatanswer`, `layout1000`, `defsreveal`;
+   - the master block in the canvas: `masterframe`, `ui2026`;
+   - the pill magnifier (every value opens in place; Esc closes; one Ctrl+Z undoes the visit): `pills`, `steps34`;
+   - the canvas cleanup (no header blocks, block info, in-place bars): `canvasclean`, `workbench`, `editor`;
+   - the snapshot of what the person sees: `wbsnap` (log its size and time; they set gap G220's budget);
+   - the shared selection: `selection`, `fullmode`;
+   - play from a block, play a selection and the trail: `playhead`;
+   - marks and notes on named parts, the floating Chat: `wbmark`;
+   - tutorials and the scratch area: `tutorial`;
+   - fused definitions (`:>` rows on top of the next step, `<:` rows under the one before, saved byte for byte; a thing found only when first used): `fused`.
+2. **HCR cases** 65, 66, 68, 69, 71, 72 and 73 in `docs/regression/hcr.md`.
+3. **By hand, a few minutes:**
+   - Select a step and press the play bar's "Play from here", then select two steps and "Play selection". Press Pause, then Continue; press Stop. While it runs, the step running now should be drawn strongest and the two before it dimmer.
+   - From the CLI against the live Workbench: `pause.request pause`, `trail.state`, `pause.resume continue`; `test --files tests/x.spec.ts --from "<a step's sentence>"` and `--only`.
+   - `wb.mark` a block, a toolbox block (`palette:<type>`), an Explorer row and a button, each with a note; scroll and zoom the canvas; the marks and notes must stay on their parts. `wb.unmark --all`.
+   - `spec.tree`, `spec.scope --line N --run last`, `grammar.card`, `grammar.suggest "<a near miss>"`: note reply sizes.
+   - Editing a definition that ships with PlayBlocks offers only "Copy to <profile> and edit" (Dan's 5:36 PM lock).
+4. **Report** each failing check with its file and the smallest step that shows it. Never weaken, skip or delete a test.
+
 ## Metrics to gather (as before)
 
 - Round trips and reply sizes for:
