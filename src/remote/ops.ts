@@ -6,7 +6,7 @@ import { request } from 'node:https';
 import { join } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { fingerprintOf } from './cert.ts';
-import { installerPs1, installerSh, workflowYaml } from './install.ts';
+import { installerPs1, installerSh } from './install.ts';
 import { DEFAULT_RELAY_PORT, startRelay } from './relay.ts';
 import { DEFAULT_MACHINE_PORT, machineStateDir, setLocalPause, startMachineServer } from './server.ts';
 import { playblocksVersion } from './version.ts';
@@ -243,10 +243,9 @@ export const machineRelay = defineOp({
 export const machineInstall = defineOp({
   name: 'machine.install',
   summary:
-    'Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac: the server at logon as the test user, and a GitHub self-hosted runner) and the whole-run workflow template',
+    'Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac): PlayBlocks and the machine server, started at logon as the test user',
   tags,
   params: {
-    repo: { type: 'string', required: true, desc: 'owner/repo the runner serves' },
     allow: { type: 'strings', required: true },
     org: { type: 'string', required: true },
     team: { type: 'string' },
@@ -257,13 +256,10 @@ export const machineInstall = defineOp({
     grid: { type: 'string' },
     relay: { type: 'string' },
     version: { type: 'string', desc: 'PlayBlocks version (default: this one)' },
-    noRunner: { type: 'boolean' },
     out: { type: 'string', default: 'machine-setup' },
-    workflow: { type: 'boolean', default: true, desc: 'also write .github/workflows/playblocks-machine.yml' },
   },
   run(
     i: {
-      repo: string;
       allow: string[];
       org: string;
       team?: string;
@@ -274,9 +270,7 @@ export const machineInstall = defineOp({
       grid?: string;
       relay?: string;
       version?: string;
-      noRunner?: boolean;
       out: string;
-      workflow: boolean;
     },
     ctx,
   ) {
@@ -285,14 +279,7 @@ export const machineInstall = defineOp({
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'install-machine.ps1'), installerPs1(o));
     writeFileSync(join(dir, 'install-machine.sh'), installerSh(o), { mode: 0o755 });
-    const files = [`${i.out}/install-machine.ps1`, `${i.out}/install-machine.sh`];
-    if (i.workflow) {
-      const wf = join(ctx.cwd, '.github', 'workflows');
-      mkdirSync(wf, { recursive: true });
-      writeFileSync(join(wf, 'playblocks-machine.yml'), workflowYaml({ port: i.port }));
-      files.push('.github/workflows/playblocks-machine.yml');
-    }
-    return { files, version: o.version };
+    return { files: [`${i.out}/install-machine.ps1`, `${i.out}/install-machine.sh`], version: o.version };
   },
 });
 

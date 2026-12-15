@@ -1,4 +1,4 @@
-// Remote machines in tests (Dan, voice, 2026-12-06 11:00 to 12:19, design part 7).
+// Remote machines in tests (design part 7).
 //
 // Remote mode: the script runs here, on the initiator, and drives a machine's lowest layer through
 // its server. Browsers go through Playwright's own server on the machine (a worker connects once,
@@ -7,8 +7,8 @@
 // name or a requirement such as "Windows 11 with Edge") says where; the least busy matching
 // machine gets the work, each first getting its minimum share.
 //
-// Whole-run mode: everything runs on the machine (a GitHub self-hosted runner pulls the branch);
-// tests there take their slot and lease from the machine's own server over loopback.
+// Whole-run mode: everything runs on the machine; tests there take their slot and lease from the
+// machine's own server over loopback. Nothing starts it yet: its launcher is in docs/open-items.md.
 //
 // Per test: a slot (or exclusive use) in the machine's queue, by priority; the desktop lease when
 // the test controls the desktop (marked by the scan, or `desktop: true`); a desktop step reached

@@ -21,7 +21,6 @@ import {
   selfSignedCert,
   unbench,
   versionMismatch,
-  workflowYaml,
 } from './index.ts';
 
 test('the allowlist: addresses and subnets, IPv4 seen through IPv6, IPv6 subnets', () => {
@@ -223,9 +222,8 @@ test('requirements and load balancing: "Windows 11 with Edge", minimum shares, t
   assert.match(pickMachine('Mac', cands, {}).why.join(), /does not meet "Mac"/);
 });
 
-test('the installer and the workflow template', () => {
+test('the installer', () => {
   const o = {
-    repo: 'acme/tests',
     version: '1.2.0',
     allow: ['10.20.0.0/16'],
     org: 'acme',
@@ -237,12 +235,9 @@ test('the installer and the workflow template', () => {
   assert.match(ps, /npm install --no-audit --no-fund playblocks@1\.2\.0/);
   assert.match(ps, /machine\.serve --port 4460 --allow 10\.20\.0\.0\/16 --org acme --team qa/);
   assert.match(ps, /-RunLevel Limited/, 'never as an administrator');
-  assert.match(ps, /--labels "playblocks,windows,vdi-07,edge"/);
+  assert.doesNotMatch(ps, /actions-runner|RunnerToken/, 'the machine server only');
   const shx = installerSh(o);
   assert.match(shx, /systemctl --user enable --now playblocks-machine\.service/);
-  assert.match(shx, /actions-runner/);
+  assert.doesNotMatch(shx, /actions-runner|RUNNER_TOKEN/, 'the machine server only');
   assert.throws(() => installerSh({ ...o, allow: [] }), /--allow/);
-  const wf = workflowYaml();
-  assert.match(wf, /runs-on: \[self-hosted, playblocks, "\$\{\{ inputs\.machine \}\}"\]/);
-  assert.match(wf, /PLAYBLOCKS_MACHINE_LOCAL: "1"/);
 });

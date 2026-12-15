@@ -8,5 +8,5 @@ Remote machines (design part 7, 2026-12-06). The machine runs only the lowest la
 - `queue.ts`: slots and the desktop lease in one queue, by priority; a Selenium Grid's sessions count as the desktop taken.
 - `machines.ts`: benching, requirements ("Windows 11 with Edge") and load balancing.
 - `facts.ts`: name, OS, IP, screens, scaling and session, the same shape for initiator and machine.
-- `install.ts`: the installer scripts (server at logon as the test user, GitHub runner) and the whole-run workflow (`playblocks machine.install`).
+- `install.ts`: the installer scripts: PlayBlocks and the machine server, started at logon as the test user (`playblocks machine.install`).
 - `ops.ts`: `machine.serve|status|pause|resume|log|relay|install`. The initiator's `machines.*` and `desktop.scan` live in `src/steps/machinesops.ts`.

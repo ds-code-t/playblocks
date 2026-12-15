@@ -1,11 +1,10 @@
-// The initiator's commands for remote machines (Dan, voice, 2026-12-06, design part 7): the
+// The initiator's commands for remote machines (design part 7): the
 // machines list (kept in the master block's `machines` setting), each machine's state for the
 // Machines page (reachable, version, queue, lease, paused, benched, failure stats), pausing
-// centrally, benching and putting back, which machine a requirement would get, whole-run mode,
-// and the desktop scan.
+// centrally, benching and putting back, which machine a requirement would get, the desktop scan,
+// and the answers to a machine's run map requests (`answerMap`, for whole-run mode).
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { readRunStore, runStoreFile } from '../data/index.ts';
@@ -283,16 +282,6 @@ export const machinesPick = defineOp({
   },
 });
 
-/** The repository from the git remote (owner/repo). */
-function repoOf(cwd: string): string {
-  try {
-    const url = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' }).trim();
-    const m = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(url);
-    if (m) return m[1];
-  } catch {}
-  throw new PbError('E_INPUT', 'which repository? give --repo owner/repo');
-}
-
 /** Answer the machine's run map requests from this computer's own run map (the initiator holds it). */
 export function answerMap(
   body: Record<string, unknown>,
@@ -336,116 +325,6 @@ export function answerMap(
   throw new PbError('E_INPUT', `unknown map operation ${op}`);
 }
 
-export const machinesRun = defineOp({
-  name: 'machines.run',
-  summary:
-    'Whole-run mode: start the PlayBlocks workflow on a labelled machine for a branch or commit (its GitHub runner pulls it and runs everything there), and hold the run map here for it until the workflow ends',
-  tags: { ...WRITE, on: ['cli'] },
-  params: {
-    machine: { type: 'string', required: true, pos: 0, desc: "its name in the list (the runner's label)" },
-    ref: { type: 'string', default: 'main' },
-    repo: { type: 'string', desc: 'owner/repo (default: the git remote)' },
-    workflow: { type: 'string', default: 'playblocks-machine.yml' },
-    grep: { type: 'string' },
-    serve: { type: 'boolean', default: true, desc: 'hold the run map here while it runs' },
-  },
-  async run(
-    i: { machine: string; ref: string; repo?: string; workflow: string; grep?: string; serve: boolean },
-    ctx,
-  ) {
-    const token = process.env.PLAYBLOCKS_GITHUB_TOKEN ?? process.env.GITHUB_TOKEN;
-    if (!token) throw new PbError('E_CONFIG', 'set GITHUB_TOKEN to start the workflow');
-    const repo = i.repo ?? repoOf(ctx.cwd);
-    const run = `whole-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`;
-    const api = (process.env.PLAYBLOCKS_GITHUB_API ?? 'https://api.github.com').replace(/\/$/, '');
-    const headers = {
-      authorization: `Bearer ${token}`,
-      accept: 'application/vnd.github+json',
-      'user-agent': 'playblocks',
-    };
-    const started = Date.now();
-    const r = await fetch(
-      `${api}/repos/${repo}/actions/workflows/${encodeURIComponent(i.workflow)}/dispatches`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          ref: i.ref,
-          inputs: { ref: i.ref, machine: i.machine, run, grep: i.grep ?? '' },
-        }),
-      },
-    );
-    if (r.status !== 204)
-      throw new PbError(
-        'E_STATE',
-        `GitHub did not start the workflow (HTTP ${r.status}): ${(await r.text()).slice(0, 200)}`,
-        {
-          possibleCause: `the workflow may not be in the repository yet (playblocks machine.install adds .github/workflows/${i.workflow}; it needs pushing)`,
-        },
-      );
-    if (!i.serve) return { repo, machine: i.machine, run, started: true };
-    // Hold the run map for it: answer the machine's requests over the connection until the run ends.
-    const c = client(i.machine, ctx.cwd);
-    (c.o as { run: string }).run = run;
-    await c.connect();
-    const locks = new Map<string, { token: string; at: number }>();
-    let done = false;
-    let conclusion: string | null = null;
-    const watch = (async () => {
-      while (!done) {
-        await new Promise((res) => setTimeout(res, 15_000));
-        const w = await fetch(
-          `${api}/repos/${repo}/actions/workflows/${encodeURIComponent(i.workflow)}/runs?event=workflow_dispatch&per_page=10`,
-          { headers },
-        )
-          .then(
-            (x) =>
-              x.json() as Promise<{
-                workflow_runs?: { created_at: string; status: string; conclusion: string | null }[];
-              }>,
-          )
-          .catch(() => ({ workflow_runs: [] }));
-        const mine = (w.workflow_runs ?? []).find((x) => Date.parse(x.created_at) >= started - 60_000);
-        if (mine?.status === 'completed') {
-          conclusion = mine.conclusion;
-          done = true;
-        }
-      }
-    })();
-    process.once('SIGINT', () => {
-      done = true;
-    });
-    let served = 0;
-    while (!done) {
-      const got = await c
-        .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
-          'map.serve',
-          { run, ms: 20_000 },
-          40_000,
-        )
-        .catch(() => ({ requests: [] }));
-      for (const req of got.requests) {
-        served++;
-        try {
-          await c.call('map.answer', { id: req.id, result: answerMap(req, locks) });
-        } catch (e) {
-          await c.call('map.answer', { id: req.id, error: (e as Error).message }).catch(() => undefined);
-        }
-      }
-    }
-    await watch.catch(() => undefined);
-    await c.close();
-    return {
-      repo,
-      machine: i.machine,
-      run,
-      conclusion,
-      mapRequests: served,
-      map: existsSync(runStoreFile()) ? readFileSync(runStoreFile(), 'utf8').length : 0,
-    };
-  },
-});
-
 export const desktopScanOp = defineOp({
   name: 'desktop.scan',
   summary:
@@ -465,7 +344,6 @@ export const machinesOps: OpDef[] = [
   machinesRemove,
   ...controlOps,
   machinesPick,
-  machinesRun,
   desktopScanOp,
 ];
 

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (373)
+## Operation (372)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -145,7 +145,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `logpoint.set` | Log an expression when a script line runs. The page does not pause | `npx playblocks logpoint.set <url> <line> <expr>` |
 | `logs` | Console messages and page errors of the session | `npx playblocks logs` |
 | `machine` | This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given) | `npx playblocks machine` |
-| `machine.install` | Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac: the server at logon as the test user, and a GitHub self-hosted runner) and the whole-run workflow template | `npx playblocks machine.install --repo <repo> --allow <allow> --org <org>` |
+| `machine.install` | Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac): PlayBlocks and the machine server, started at logon as the test user | `npx playblocks machine.install --allow <allow> --org <org>` |
 | `machine.log` | The machine server's log of who sent what (newest last): connections, refusals, commands (typed text masked), tunnels, the queue | `npx playblocks machine.log` |
 | `machine.pause` | Pause this machine locally: it stays reachable and takes no new tests | `npx playblocks machine.pause [reason]` |
 | `machine.relay` | Run a relay for machines that may not open a port: they dial out to it, initiators ask it for a machine by name; it only joins the two encrypted streams. Runs until stopped | `npx playblocks machine.relay` |
@@ -159,7 +159,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `machines.pick` | Which machine a requirement ("Windows 11 with Edge", "tag:finance", a name) would get now, and why the others would not | `npx playblocks machines.pick <requirement>` |
 | `machines.remove` | Remove a machine from the list | `npx playblocks machines.remove <name>` |
 | `machines.resume` | Resume a machine paused centrally | `npx playblocks machines.resume <name> [reason]` |
-| `machines.run` | Whole-run mode: start the PlayBlocks workflow on a labelled machine for a branch or commit (its GitHub runner pulls it and runs everything there), and hold the run map here for it until the workflow ends | `npx playblocks machines.run <machine>` |
 | `machines.screen` | A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked) | `npx playblocks machines.screen <machine>` |
 | `machines.unbench` | Put a benched machine back into rotation (its problem streak starts again) | `npx playblocks machines.unbench <name> [reason]` |
 | `make.into` | Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call | `npx playblocks make.into <kind> <name>` |
@@ -277,9 +276,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
 | `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
 | `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
-| `services.harvest` | Propose entries for data\services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
-| `services.init` | Start the standard service health test: tests/health.spec.ts, and data\services.yaml from the harvest when it is missing | `npx playblocks services.init` |
-| `services.list` | The services the tests depend on (data\services.yaml), with their health history, the tests that use each, and servers seen in runs but not listed | `npx playblocks services.list` |
+| `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
+| `services.init` | Start the standard service health test: tests/health.spec.ts, and data/services.yaml from the harvest when it is missing | `npx playblocks services.init` |
+| `services.list` | The services the tests depend on (data/services.yaml), with their health history, the tests that use each, and servers seen in runs but not listed | `npx playblocks services.list` |
 | `session.lean` | Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging | `npx playblocks session.lean [on]` |
 | `session.list` | List sessions | `npx playblocks session.list` |
 | `session.start` | Start a browser session (optionally open a URL), or a desktop session with --app or --window | `npx playblocks session.start [url]` |

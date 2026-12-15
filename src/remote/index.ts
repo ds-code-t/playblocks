@@ -1,6 +1,6 @@
-// Remote machines (Dan, voice, 2026-12-06 11:00 to 12:19, design part 7): the machine server, the
-// initiator's client, the relay, the queue with slots and the desktop lease, the machines list with
-// benching and load balancing, and the installer for whole-run mode.
+// Remote machines (design part 7): the machine server, the initiator's client, the relay, the queue
+// with slots and the desktop lease, the machines list with benching and load balancing, and the
+// machine installer.
 export { checkAllowEntry, ipAllowed, isLoopback } from './allow.ts';
 export { fingerprintOf, type MachineCert, sameFingerprint, selfSignedCert } from './cert.ts';
 export {
@@ -57,5 +57,5 @@ export {
   withFileLock,
 } from './machines.ts';
 export { playblocksVersion, playwrightVersion, versionMismatch } from './version.ts';
-export { type InstallOptions, installerPs1, installerSh, workflowYaml } from './install.ts';
+export { type InstallOptions, installerPs1, installerSh } from './install.ts';
 export { ops } from './ops.ts';

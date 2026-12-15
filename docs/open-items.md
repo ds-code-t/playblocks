@@ -100,11 +100,12 @@ Platforms:
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).
 - Attended Windows checks W02, W06, W13 (display scaling at 125% and 150%: needs Dan's permission to sign out), W14 (elevated window), W15 (hard-killed host); `paint~` on a scaled screen.
 - Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop.
-- Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner.
+- Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine.
 - Real Pega markers (UI-Kit, Cosmos, Constellation) from a page census; needs a real Pega app.
 
 ## Tech debt
 
+- Whole-run mode has no launcher. Build it on the machine server, with no CI runner on machines (Dan, voice, 2026-12-15): the initiator (for example a GitHub Actions job inside the company network) tells a machine's server which repository and branch or commit to run; the machine clones it the first time and only updates it after, runs the tests there as the test user, and deletes checkouts unused for a while so they do not pile up. The run map stays with the initiator (`answerMap`) and records stream back per test (`records/streamback.ts`), as the machine side already does. A DoltLite sandbox branch may name what to run, but the files that run are the Git commit's.
 - Mac and Linux desktop control: the Mac backend's first real run, a Linux and Mac full regression, composite C5 on Linux and the Mac helper's bulk read.
 - Split `src/steps/run.ts` and `grammar.ts` by verb family; features short of a test on every surface.
 - The lexicon's writer joins two filters with `and` (`the Element containing "Open" and that is a Row`), which the grammar refuses; the grammar's form has no `and` there.

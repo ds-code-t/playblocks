@@ -164,7 +164,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'machines',
     summary:
-      'Remote machines: the list, pausing, benching, which machine a need gets, whole-run mode, the desktop scan (each runs machine.serve)',
+      'Remote machines: the list, pausing, benching, which machine a need gets, the installer, the desktop scan (each runs machine.serve)',
     ops: ['machines', 'machine', 'desktop'],
   },
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
