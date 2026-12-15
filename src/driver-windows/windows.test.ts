@@ -587,6 +587,15 @@ test('the helper script: Unicode packets go one at a time, and paste keeps every
   );
 });
 
+test('a drag reaches a window on any monitor: its points are scaled to the whole virtual desktop', () => {
+  const part = SCRIPT.slice(SCRIPT.indexOf('public static void DragGesture'), SCRIPT.indexOf('OpenProcess'));
+  // SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN.
+  assert.match(part, /GetSystemMetrics\(76\), vy = GetSystemMetrics\(77\), vw = GetSystemMetrics\(78\)/);
+  // MOUSEEVENTF_MOVE | MOUSEEVENTF_VIRTUALDESK | MOUSEEVENTF_ABSOLUTE: without VIRTUALDESK Windows
+  // maps the points onto the primary monitor.
+  assert.match(part, /uint f = 0xC001;/);
+});
+
 test('the helper script: JSON depth covers the tree depth, and input is refused without a window', () => {
   const tree = Number(/\$depth -lt (\d+)/.exec(SCRIPT)![1]);
   const json = Number(/ConvertTo-Json -Depth (\d+)/.exec(SCRIPT)![1]);

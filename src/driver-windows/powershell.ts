@@ -142,7 +142,9 @@ public static class PbInput {
       int y = s == 0 ? y1 : y1 + (y2 - y1) * s / 13;
       i.u.mi.dx = (x - vx) * 65535 / vw;
       i.u.mi.dy = (y - vy) * 65535 / vh;
-      uint f = 0x8001;
+      // Move, absolute, and scaled to the whole virtual desktop (VIRTUALDESK): without that flag
+      // Windows maps the points onto the primary monitor, and a window on another monitor is missed.
+      uint f = 0xC001;
       if (s == 0 && down) f |= 2; else if (s == 13 && up) f |= 4;
       i.u.mi.dwFlags = f;
       list.Add(i);
