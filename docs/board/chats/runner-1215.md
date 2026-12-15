@@ -3,7 +3,7 @@
 status: active
 purpose: Remove the GitHub runner from the machine installer and whole-run launch (Dan, voice 2026-12-15); note the branch-clone launcher as an open item
 started: 2026-12-15T17:59:18Z
-last seen: 2026-12-15T20:08:25Z
+last seen: 2026-12-15T20:08:27Z
 inbox mark: 2026-12-15T17:59:18Z
 
 ## Log
