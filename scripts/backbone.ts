@@ -4,6 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadRegistry } from '../src/cli/catalog.ts';
+import { sharedUtilitiesPage } from './check-boundaries.ts';
 import { referencePages } from '../src/steps/reference.ts';
 import { DEFINITIONS } from '../src/backbone/definitions.ts';
 import { engineFor, prove } from '../src/backbone/prove.ts';
@@ -16,6 +17,7 @@ const root = join(import.meta.dirname, '..');
 const ops = (await loadRegistry()).list();
 for (const [file, text] of Object.entries(referencePages(root, ops)))
   writeFileSync(join(root, 'docs', 'reference', file), text);
+writeFileSync(join(root, 'docs', 'reference', 'shared-utilities.md'), sharedUtilitiesPage(join(root, 'src')));
 for (const p of proof.problems) console.log(`- ${p.kind}: ${p.message}`);
 for (const p of proof.examples.problems) console.log(`- example (${p.kind}): ${p.text}: ${p.message}`);
 console.log(

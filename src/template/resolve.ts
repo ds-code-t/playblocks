@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { TIME_FUNCTIONS } from './times.ts';
-import { resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
 import {
   applyChanges,
@@ -36,6 +35,7 @@ import {
   useSaveSeal,
   walk,
 } from '../data/index.ts';
+import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
@@ -295,8 +295,9 @@ registerSource('file', (key, o) => {
   const [file, path = ''] = key.split('#');
   const cwd = o.cwd ?? process.cwd();
   if (!strictRoot(cwd)) {
-    // Without a data/ folder the data root is the project, as before (any text file reads as text).
-    const full = resolvePath(cwd, file);
+    // Without a data/ folder the data root is the project (any text file reads as text). The path is
+    // checked as any written path is (the shared path utility).
+    const full = localPath(file, cwd);
     if (!existsSync(full)) return undefined;
     if (!/\.(ya?ml|json|[cm]?[jt]s)$/i.test(file)) return pathValue(readFileSync(full, 'utf8'), path);
   }
@@ -570,16 +571,6 @@ function walkOrMissing(base: unknown, path: (string | number)[]): unknown {
 /** A copy of an object or list, so changing what a template returned never changes the source. */
 const clone = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
 
-function legacyPath(path: string, o: ResolveOptions): unknown {
-  const parts = parsePath(path);
-  if (o.values && String(parts[0]) in o.values) {
-    const v = walk(o.values, parts);
-    return isMissing(v) ? MISSING : v;
-  }
-  const v = currentScope().lookup(path);
-  return isMissing(v) ? MISSING : clone(v);
-}
-
 function toText(v: unknown): string {
   if (v === undefined || v === null) return '';
   // A named element reads as its type's default value; a key as its name.
@@ -612,7 +603,7 @@ const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== 
 const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
 
 /**
- * PlayBlocks' own $ functions (Dan, 2026-12-02 night: pipes are gone). They cover what JSONata
+ * PlayBlocks' own $ functions. They cover what JSONata
  * lacks; everything else is JSONata's own ($uppercase, $trim, $string, $number, $count, ...).
  * The history picks read the saved history of the name they are given, not only its latest value.
  */
@@ -1027,12 +1018,6 @@ export function templateProblem(
   } catch (e) {
     return (e as Error).message;
   }
-  const pipe =
-    /(?:^|[^|])\|\s*(all|first|last|at|count|default|ifEmpty|required|lastNonEmpty|firstNonEmpty|firstNumber|json|text|number|list|upper|lower|trim|mask)\b/.exec(
-      unquoted(head),
-    );
-  if (pipe)
-    return `"| ${pipe[1]}" is the old pipe form: write $${pipe[1] === 'upper' ? 'uppercase' : pipe[1] === 'lower' ? 'lowercase' : pipe[1]}(...) instead`;
   try {
     const page = /^page:([\s\S]*)$/.exec(head);
     const pm = PREFIX.exec(head);

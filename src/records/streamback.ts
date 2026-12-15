@@ -5,7 +5,8 @@
 // the files stay in the run's checkout on the machine. Per test, not per entry: the live view of
 // a test still running reads the machine (later).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
+import { relativePosix } from '../paths/index.ts';
 
 const sent = new Set<string>();
 
@@ -24,7 +25,7 @@ export function streamFiles(results: string, runDir: string): { path: string; da
   const launch = join(runDir, '..');
   const out: { path: string; data: string }[] = [];
   const add = (abs: string) => {
-    const rel = relative(results, abs).replaceAll('\\', '/');
+    const rel = relativePosix(results, abs);
     if (rel.startsWith('..')) return;
     out.push({ path: rel, data: readFileSync(abs).toString('base64') });
   };

@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
+import { toPosix } from '../paths/index.ts';
 
-const posix = (p: string) => p.replaceAll('\\', '/');
 const SKIP = new Set(['node_modules', 'dist', 'results', 'test-results', 'playwright-report', 'coverage']);
 
 type N = { type: string; start: number; end: number; loc?: { start: { line: number } } } & Record<
@@ -254,7 +254,7 @@ export function projectDefinitions(cwd: string): Definition[] {
   for (const f of sourceFiles(cwd)) {
     const src = readFileSync(f, 'utf8');
     if (!/defineStep|defineFunction|flow\(|function|=>/.test(src)) continue;
-    for (const d of definitionsIn(src, posix(relative(cwd, f)))) out.push(d);
+    for (const d of definitionsIn(src, toPosix(relative(cwd, f)))) out.push(d);
   }
   return out;
 }
@@ -352,10 +352,10 @@ export function saveDefinition(
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${base}.ts`);
   if (existsSync(file) && !overwrite)
-    throw new PbError('E_STATE', `${posix(relative(cwd, file))} already exists`, {
+    throw new PbError('E_STATE', `${toPosix(relative(cwd, file))} already exists`, {
       possibleCause: 'a file of that name may already be there from before (save with overwrite replaces it)',
     });
   const text = writeDefinition(d);
   writeFileSync(file, text);
-  return { file: posix(relative(cwd, file)), text };
+  return { file: toPosix(relative(cwd, file)), text };
 }

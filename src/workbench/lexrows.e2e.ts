@@ -82,8 +82,7 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   );
   assert.match(shown[8], /^click no Row #2 no action/);
   assert.match(shown[9], /^if the Row #3 contains "Done"/);
-  // The older `all Rows` is rewritten once by `grammar.migrate` (the grammar does not read it), so
-  // the line is in its current form here and carries no hint and no warning.
+  // The line carries no hint and no warning.
   assert.match(shown[10], /click every Row$/);
   assert.equal(await run(page, 'return steps[10].warning ? "warn" : "none";'), 'none');
   // The claim slot is marked.

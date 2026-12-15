@@ -73,6 +73,8 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 | `calls` | REST, SOAP, and SQLite calls with one request/response shape |
 | `describe`, `snapshot` | Element descriptions; composite snapshot engine with human view levels, queries, identity |
 | `driver`, `driver-browser`, `driver-windows` | Driver interface; Playwright and Windows UI Automation drivers |
+| `win-helper` | The Windows helper program (`playblocks-win.exe`): every call into Windows goes through it |
+| `paths` | The shared path utility: stored paths in "/" form, written paths checked for the machine they are meant for, Windows command lines from argument lists |
 | `agent`, `mcp` | Agent sessions and operations; MCP surface |
 | `dashboard` | Index from records and one static dashboard |
 | `workbench` | Blockly editor over `.spec.ts`, in-page overlay, chat, guides, recording, shared control |
@@ -81,7 +83,7 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 
 ReportPortal: install `@reportportal/agent-js-playwright` (optional), keep the API key in a secret, and set `reportPortal: { endpoint, project }` in the root profile, `profiles/default/profile.ts`; results stream live with each test's steps.
 
-Remote machines: run `npx playblocks machine.serve --allow 10.20.0.0/16 --org acme` on each machine (or `npx playblocks machine.install` there, which installs it for the user and starts it at each logon), list them on the Workbench's Machines page (or `machines.add vdi-07 --address 10.20.0.7`), and set `runOn: 'Windows 11 with Edge'` in the root profile, `profiles/default/profile.ts`: browsers and apps run there, the script stays here.
+Remote machines: run `npx playblocks machine.serve --allow 10.20.0.0/16 --org acme` on each machine (or `npx playblocks machine.install` there, which installs it for the user; `--autostart` also starts it at each logon), list them on the Workbench's Machines page (or `machines.add vdi-07 --address 10.20.0.7`), and set `runOn: 'Windows 11 with Edge'` in the root profile, `profiles/default/profile.ts`: browsers and apps run there, the script stays here.
 
 Each module has its own README under `src/<module>/`.
 

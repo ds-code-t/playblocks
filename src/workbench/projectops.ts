@@ -3,10 +3,11 @@
 // generators and parts), read, tried and written. The Workbench's Project view draws them; the CLI
 // and the MCP server get them too, as every operation.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { parkedLines } from './spec.ts';
+import { relativePosix } from '../paths/index.ts';
 
 const READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const WRITE: OpTags = { ...READ, effect: 'write' };
@@ -57,7 +58,7 @@ export function projectTree(root: string, dir = root, depth = 0): FileNode[] {
   for (const name of names.sort((a, b) => a.localeCompare(b))) {
     if (SKIP.has(name) || (name.startsWith('.') && name !== '.github')) continue;
     const full = join(dir, name);
-    const rel = relative(root, full).split(sep).join('/');
+    const rel = relativePosix(root, full);
     let st: ReturnType<typeof statSync>;
     try {
       st = statSync(full);
@@ -165,7 +166,7 @@ export const valueTypesList = defineOp({
           ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
           generates: !!d.generate,
           parts: !!d.parts,
-          from: d.from ? relative(ctx.cwd, d.from).split(sep).join('/') : 'PlayBlocks',
+          from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
         },
       ];
     });
@@ -307,7 +308,7 @@ export const valueTypesSave = defineOp({
     writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
     return {
       name: i.name,
-      file: relative(ctx.cwd, file).split(sep).join('/'),
+      file: relativePosix(ctx.cwd, file),
       ...(i.profile ? { profile: i.profile } : {}),
     };
   },

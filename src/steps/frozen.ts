@@ -9,9 +9,10 @@
 // default). The pages are saved next to the tests, in frozen/<spec file>/, one per step, and kept
 // in the run's record; a run that sees a page changed updates the file (the run keeps the old).
 // checkPage(name, { closeness }) compares the page now with a frozen page by meaning.
+import { relativePosix } from '../paths/index.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -484,9 +485,7 @@ const slug = (n: string) =>
 
 /** Where a test's frozen pages live: frozen/<spec file>/<test>/. */
 export function testFrozenDir(ti: TestInfo, cwd = process.cwd()): string {
-  const spec = relative(cwd, ti.file)
-    .replace(/\\/g, '/')
-    .replace(/\.[cm]?[jt]s$/, '');
+  const spec = relativePosix(cwd, ti.file).replace(/\.[cm]?[jt]s$/, '');
   return join(frozenDir(cwd), spec, slug(ti.titlePath.slice(1).join(' > ') || ti.title));
 }
 

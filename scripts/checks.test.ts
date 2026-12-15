@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
-import { checkBoundaries } from './check-boundaries.ts';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
 import { testOnlyFile, testOnlyImports } from './check-pack.ts';
 
@@ -86,4 +88,32 @@ test('package check: a shipped file importing the test kit, a test or the demo i
     './appdialog.e2e.ts',
     '../../examples/consumer/setup.ts',
   ]);
+});
+
+test('a shared utility is the one place its job is done, and its page is current', (t) => {
+  const src = mkdtempSync(join(tmpdir(), 'pb-shared-'));
+  t.after(() => rmSync(src, { recursive: true, force: true }));
+  const mod = (name: string, body: string) => {
+    mkdirSync(join(src, name), { recursive: true });
+    writeFileSync(join(src, name, 'index.ts'), body);
+  };
+  writeFileSync(
+    join(src, 'modules.json'),
+    JSON.stringify({
+      paths: { side: 'library', deps: [], shared: { about: 'Paths.', copies: ["replaceAll('\\\\', '/')"] } },
+      a: { side: 'library', deps: [] },
+    }),
+  );
+  mod('paths', "export function toPosix(p: string) { return p.replaceAll('\\\\', '/'); }\n");
+  mod('a', "export const f = (p: string) => p.replaceAll('\\\\', '/');\n");
+  assert.deepEqual(checkBoundaries(src), [
+    `a${sep}index.ts: does by hand what the shared utility "paths" does (replaceAll('\\\\', '/')); use paths/index.ts`,
+  ]);
+  assert.match(sharedUtilitiesPage(src), /## `paths`[\s\S]*Public names: `toPosix`/);
+  const repo = join(import.meta.dirname, '..');
+  assert.equal(
+    readFileSync(join(repo, 'docs', 'reference', 'shared-utilities.md'), 'utf8'),
+    sharedUtilitiesPage(join(repo, 'src')),
+    'docs/reference/shared-utilities.md: run npm run backbone',
+  );
 });

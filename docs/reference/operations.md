@@ -145,7 +145,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `logpoint.set` | Log an expression when a script line runs. The page does not pause | `npx playblocks logpoint.set <url> <line> <expr>` |
 | `logs` | Console messages and page errors of the session | `npx playblocks logs` |
 | `machine` | This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given) | `npx playblocks machine` |
-| `machine.install` | Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server and start the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do | `npx playblocks machine.install --allow <allow> --org <org>` |
+| `machine.install` | Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server; --autostart also starts the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do | `npx playblocks machine.install --allow <allow> --org <org>` |
 | `machine.log` | The machine server's log of who sent what (newest last): connections, refusals, commands (typed text masked), tunnels, the queue | `npx playblocks machine.log` |
 | `machine.pause` | Pause this machine locally: it stays reachable and takes no new tests | `npx playblocks machine.pause [reason]` |
 | `machine.relay` | Run a relay for machines that may not open a port: they dial out to it, initiators ask it for a machine by name; it only joins the two encrypted streams. Runs until stopped | `npx playblocks machine.relay` |

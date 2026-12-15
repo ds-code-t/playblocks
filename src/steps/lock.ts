@@ -92,7 +92,7 @@ const lastHere = new Map<string, number>();
 
 /**
  * The pool's last entry: 0 when there is none, or when the file holds anything
- * but a time (a crash mid-write by an older version, a partial copy): the next entry replaces it.
+ * but a time (a crash mid-write, a partial copy): the next entry replaces it.
  * Only an error reading the file (a transient lock on Windows) answers undefined: wait a moment
  * and try again; acquire gives up on that after a few seconds and names the file.
  */

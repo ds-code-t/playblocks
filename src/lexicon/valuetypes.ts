@@ -6,6 +6,7 @@
 //
 // One registry: the shipped types below, and any a project or profile adds with defineValueType.
 // The core: plain functions and data (principle 21).
+import { pathKind, pathProblem } from '../paths/kinds.ts';
 import { PbError } from '../registry/index.ts';
 import { US_ZIP_BITS } from './uszips.ts';
 
@@ -526,6 +527,35 @@ const BUILT_IN: ValueTypeDef[] = [
       } catch {
         return {};
       }
+    },
+  },
+  {
+    name: 'path',
+    about:
+      'A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\\Users\\dan\\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on.',
+    pattern: String.raw`(?<![\w:/\\.])(?:(?:[A-Za-z]:[\\/]|\\\\|~/|\.{1,2}/|/)(?:[\w.()&%+@-]+[\\/])*[\w.()&%+@-]*[\w%+@-][\\/]?|(?:[\w.()&%+@-]+[\\/])+[\w()&%+@-]+\.[A-Za-z][A-Za-z0-9]{0,7})(?![\w/\\])`,
+    check: (t) => {
+      const kind = pathKind(t);
+      return !pathProblem(t, kind === 'windows' || kind === 'unc' ? 'windows' : 'linux');
+    },
+    examples: [
+      'uploads/report.pdf',
+      'C:\\Users\\dan\\report.pdf',
+      '/home/dan/report.pdf',
+      '~/Downloads/r&d.csv',
+    ],
+    generate: () =>
+      `uploads/${pick(['report', 'invoice', 'photo', 'notes'])}.${pick(['pdf', 'png', 'csv', 'txt'])}`,
+    parts: (t) => {
+      const name = t.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '');
+      const folder = t.slice(0, t.length - name.length).replace(/[\\/]+$/, '');
+      const dot = name.lastIndexOf('.');
+      return {
+        kind: pathKind(t),
+        ...(folder ? { folder } : {}),
+        name,
+        ...(dot > 0 ? { extension: name.slice(dot + 1) } : {}),
+      };
     },
   },
   {

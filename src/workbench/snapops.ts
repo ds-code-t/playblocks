@@ -4,9 +4,10 @@
 // when the person asks. Not for routine reads: wb.state and the other ops give the state, so it is
 // not in the default MCP list. Light by default, with a change counter read first.
 import { writeFileSync } from 'node:fs';
-import { relative, resolve, sep } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { defineOp, type OpTags, PbError } from '../registry/index.ts';
 import { collabOf } from './ops.ts';
+import { toPosix } from '../paths/index.ts';
 
 const TAGS: OpTags = {
   input: ['human', 'control'],
@@ -50,7 +51,7 @@ export const wbSnap = defineOp({
       if (rel.startsWith('..')) throw new PbError('E_INPUT', 'save inside the project');
       writeFileSync(file, r.html);
       delete r.html;
-      r.saved = rel.split(sep).join('/');
+      r.saved = toPosix(rel);
     }
     return capDeep(r, i);
   },

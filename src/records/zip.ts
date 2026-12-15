@@ -1,5 +1,6 @@
 // Minimal zip writer (deflate) on Node's zlib. Enough for exporting records.
 import { crc32, deflateRawSync } from 'node:zlib';
+import { toPosix } from '../paths/index.ts';
 
 export interface ZipEntry {
   name: string;
@@ -19,7 +20,7 @@ export function zip(entries: ZipEntry[], when = new Date()): Buffer {
   const centrals: Buffer[] = [];
   let offset = 0;
   for (const e of entries) {
-    const name = Buffer.from(e.name.replace(/\\/g, '/'));
+    const name = Buffer.from(toPosix(e.name));
     const packed = deflateRawSync(e.data);
     const crc = crc32(e.data);
     const local = Buffer.alloc(30);

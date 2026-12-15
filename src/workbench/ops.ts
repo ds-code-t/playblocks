@@ -222,6 +222,7 @@ import {
   splitPlacements,
 } from './wbguide.ts';
 import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
+import { relativePosix, toPosix } from '../paths/index.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -589,7 +590,7 @@ export const runsLog = defineOp({
     },
   },
   run(i: { file: string; live?: boolean; launch?: string }, ctx) {
-    const want = i.file.replaceAll('\\', '/');
+    const want = toPosix(i.file);
     const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
     const tests: Record<string, unknown>[] = [];
     const seen = new Set<string>();
@@ -610,7 +611,7 @@ export const runsLog = defineOp({
         if (!existsSync(f)) continue;
         try {
           const r = JSON.parse(readFileSync(f, 'utf8')) as RunRecord;
-          if (r.test.file.replaceAll('\\', '/') !== want) continue;
+          if (toPosix(r.test.file) !== want) continue;
           n++;
           if (!r.ok) failed++;
           at ??= r.startedAt;
@@ -631,7 +632,7 @@ export const runsLog = defineOp({
           continue;
         }
         const id = r.test.id ?? r.test.title;
-        if (r.test.file.replaceAll('\\', '/') !== want || seen.has(id)) continue;
+        if (toPosix(r.test.file) !== want || seen.has(id)) continue;
         const had = best.get(id);
         if (!had || (r.retry ?? 0) > (had.retry ?? 0)) best.set(id, r);
       }
@@ -1229,7 +1230,7 @@ export const flowsTests = defineOp({
     const text = flowTestsFile(ctx.cwd, dir);
     const same = existsSync(file) && readFileSync(file, 'utf8') === text;
     if (!same) writeFileSync(file, text);
-    return { file: relative(ctx.cwd, file).replaceAll('\\', '/'), changed: !same };
+    return { file: relativePosix(ctx.cwd, file), changed: !same };
   },
 });
 

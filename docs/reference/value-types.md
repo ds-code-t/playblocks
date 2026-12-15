@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, its words in `grammar.json`. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Value type (45)
+## Value type (46)
 
 A value type: a kind of value, written as a literal, read and compared.
 
@@ -34,6 +34,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `mask` | A value masked: it never shows in logs, records or pictures. | `save "{{token}}" mask as "token"` | src/backbone/definitions.ts |
 | `number` | A number: digits, with a sign, a decimal point and thousands commas as written | `42` | src/lexicon/valuetypes.ts |
 | `option` | The options a Dropdown offers. | `ensure the "Colour" Dropdown options contain "Blue"` | src/backbone/definitions.ts |
+| `path` | A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\Users\dan\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on. | `uploads/report.pdf` | src/lexicon/valuetypes.ts |
 | `phone` | A US phone number (ten digits; area code and exchange do not start with 0 or 1) | `(602) 555-0143` | src/lexicon/valuetypes.ts |
 | `query` | The description that found it, as words. | `log the "Save" Button query` | src/backbone/definitions.ts |
 | `raw` | A value exactly as it came, nothing cleaned up. | `log the "Notes" Textarea raw` | src/backbone/definitions.ts |

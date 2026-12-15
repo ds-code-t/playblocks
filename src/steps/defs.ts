@@ -19,6 +19,7 @@ import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts'
 import { MASTER_FILE, readMaster } from './master.ts';
 import { DEFAULT_ROWS, SETTINGS_DEFS } from './settings.ts';
 import { settingsBlocks } from './settingsblocks.ts';
+import { toPosix } from '../paths/index.ts';
 
 const SHIPPED = 'PlayBlocks';
 const FILES = {
@@ -32,7 +33,6 @@ const FILES = {
   secretFields: 'src/driver/secret.ts',
 };
 
-const posix = (p: string) => p.replaceAll('\\', '/');
 const lower = (s: string) => s.toLowerCase();
 const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
 
@@ -159,12 +159,12 @@ function projectFileOf(cwd: string, e: Omit<DefEntry, 'where'>): string {
     }
   };
   if (inFile(GRAMMAR_FILE)) return GRAMMAR_FILE;
-  const own = posix(join(PROFILES_DIR, 'default', GRAMMAR_FILE));
+  const own = toPosix(join(PROFILES_DIR, 'default', GRAMMAR_FILE));
   if (inFile(own)) return own;
   if (e.kind === 'type') return selectorFileOf(cwd, e.key) ?? '';
   if (e.kind === 'valuetype') {
     const from = valueTypeDef(e.key, ['default'])?.from;
-    return from ? posix(relative(cwd, from)) : '';
+    return from ? toPosix(relative(cwd, from)) : '';
   }
   return '';
 }
@@ -187,7 +187,7 @@ function selectorFileOf(cwd: string, key: string): string | undefined {
     const at = text.indexOf('categories:');
     if (at < 0) continue;
     const names = [...text.slice(at).matchAll(/^\s{2}['"]?([^'":\n]+?)['"]?\s*:/gm)].map((m) => lower(m[1]));
-    if (names.includes(lower(key))) return posix(relative(cwd, f));
+    if (names.includes(lower(key))) return toPosix(relative(cwd, f));
   }
   return undefined;
 }
@@ -233,7 +233,7 @@ function projectSettings(cwd: string): { label: string; file: string; s: Record<
     try {
       const s = profileSettings(cwd, n);
       if (Object.keys(s).length)
-        out.push({ label: `profile ${n}`, file: posix(join(PROFILES_DIR, n, 'profile.ts')), s });
+        out.push({ label: `profile ${n}`, file: toPosix(join(PROFILES_DIR, n, 'profile.ts')), s });
     } catch {}
   return out;
 }
@@ -333,7 +333,7 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
       if (!had.has(`${e.kind}\u0000${e.key}`))
         book.add(e, {
           from: l.label,
-          file: l.parent ? posix(relative(cwd, profileGrammarFile(cwd, name))) : projectFileOf(cwd, e),
+          file: l.parent ? toPosix(relative(cwd, profileGrammarFile(cwd, name))) : projectFileOf(cwd, e),
         });
     const after = ids(now);
     for (const e of before) if (!after.has(`${e.kind}\u0000${e.key}`)) book.removed(e.kind, e.key, l.label);

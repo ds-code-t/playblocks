@@ -10,9 +10,10 @@
 // fingerprint per built-in definition, so the next check can tell what changed.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../describe/index.ts';
+import { relativePosix } from '../paths/index.ts';
 
 export const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
 const FN = 'upgradeCheck';
@@ -150,7 +151,7 @@ export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: st
     }
     for (const p of profilesWith)
       if (new RegExp(`profile['"]?\\s*:\\s*['"]${reEscape(p)}`, 'i').test(text)) uses.add(`profile ${p}`);
-    if (uses.size) out.push({ file: relative(cwd, f).replaceAll('\\', '/'), uses: [...uses] });
+    if (uses.size) out.push({ file: relativePosix(cwd, f), uses: [...uses] });
   }
   return out;
 }
@@ -198,7 +199,7 @@ export async function upgradeCheck(
       changes: [],
       tests: [],
       maps: [],
-      baseline: relative(cwd, file).replaceAll('\\', '/'),
+      baseline: relativePosix(cwd, file),
       warnings: ['first check: the baseline is recorded; the next check after an upgrade lists what changed'],
     };
   }
@@ -230,9 +231,9 @@ export async function upgradeCheck(
   let baseline: string | undefined;
   // The baseline moves on once the changes are reported, unless asked to keep it (or tests failed).
   if (!o.keep && !run?.failed)
-    baseline = relative(
+    baseline = relativePosix(
       cwd,
       writeBaseline(cwd, { version: to, checkedAt: new Date().toISOString(), definitions: now }),
-    ).replaceAll('\\', '/');
+    );
   return { from: before.version, to, first: false, changes, tests, maps, run, baseline, warnings };
 }

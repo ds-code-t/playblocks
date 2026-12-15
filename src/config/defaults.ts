@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { REPORTER_PATH } from '../records/index.ts';
 import { detectBrowsers } from './browsers.ts';
 import type { Plain } from './merge.ts';
+import { toPosix } from '../paths/index.ts';
 
 const EXT = import.meta.filename.slice(-3);
 /**
@@ -29,7 +30,7 @@ export function defaultConfig(): Plain {
     testDir: '.',
     // A sandbox's tree lives inside .playblocks/: there, only the tree's own .playblocks is skipped.
     testIgnore: process.env.PLAYBLOCKS_SANDBOX
-      ? ['**/node_modules/**', `${process.cwd().replaceAll('\\', '/')}/.playblocks/**`]
+      ? ['**/node_modules/**', `${toPosix(process.cwd())}/.playblocks/**`]
       : ['**/node_modules/**', '**/.playblocks/**'],
     timeout: 30_000,
     fullyParallel: true,

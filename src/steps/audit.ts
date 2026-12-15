@@ -7,6 +7,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { detectBrowsers } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
+import { toPosix } from '../paths/index.ts';
 
 /** A free local port. */
 function freePort(): Promise<number> {
@@ -183,7 +184,7 @@ function summarise(
     scores,
     metrics,
     fix,
-    report: file.slice(cwd.length + 1).replaceAll('\\', '/'),
+    report: toPosix(file.slice(cwd.length + 1)),
     ...(notes.length ? { notes } : {}),
     ms: Date.now() - t0,
   };

@@ -4,7 +4,10 @@
   "type": "module",
   "description": "A project that uses PlayBlocks only through its public package: one self-explaining test for each piece of the step language and the data model.",
   "scripts": {
-    "test": "playblocks test"
+    "test": "playblocks test",
+    "pb:test": "node pb.mjs test",
+    "pb:workbench": "node pb.mjs workbench",
+    "pb:release-check": "node pb.mjs release-check"
   },
   "dependencies": {
     "playblocks": "file:../.."

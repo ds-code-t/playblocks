@@ -21,6 +21,7 @@ import { PbError } from '../registry/index.ts';
 import { IGNORED } from './catalog.ts';
 import { parsePath, selectPath } from './path.ts';
 import { yaml } from './yaml.ts';
+import { toPosix } from '../paths/index.ts';
 
 /** The folders a kind word reads by default: User Alice -> users.alice. */
 export const KIND_FOLDERS: Record<string, string> = {
@@ -58,7 +59,6 @@ export function strictRoot(cwd: string = process.cwd()): boolean {
 }
 
 const DATA_EXT = /\.(ya?ml|json|[cm]?ts|[cm]?js)$/i;
-const posix = (p: string) => p.replaceAll('\\', '/');
 
 interface Folder {
   dir: string;
@@ -126,7 +126,7 @@ function readFolder(dir: string): Folder {
 function clashError(a: string, b: string, cwd: string): PbError {
   return new PbError(
     'E_INPUT',
-    `two entries share one name: ${posix(relative(cwd, a))} and ${posix(relative(cwd, b))}`,
+    `two entries share one name: ${toPosix(relative(cwd, a))} and ${toPosix(relative(cwd, b))}`,
     {
       possibleCause:
         'this may be because the two names are the same once the file extension, letter case, spaces and punctuation are ignored (a file and a folder count too)',
@@ -276,8 +276,8 @@ export function treeNames(cwd: string = process.cwd()): string[] {
 export function dataFile(path: string, cwd: string = process.cwd()): unknown {
   const full = resolve(dataRoot(cwd), path);
   if (!existsSync(full))
-    throw new PbError('E_NOT_FOUND', `no file ${posix(path)} under the data root`, {
-      possibleCause: `this may be because the path is not read from ${posix(relative(cwd, dataRoot(cwd)) || '.')}, where data paths start`,
+    throw new PbError('E_NOT_FOUND', `no file ${toPosix(path)} under the data root`, {
+      possibleCause: `this may be because the path is not read from ${toPosix(relative(cwd, dataRoot(cwd)) || '.')}, where data paths start`,
     });
   if (DATA_EXT.test(full)) return readDataFile(full);
   return readFileSync(full, 'utf8');
@@ -327,7 +327,7 @@ export function treeNameClashes(cwd: string = process.cwd()): NameClash[] {
       if (isDir) visit(path, depth + 1);
     }
     for (const [k, list] of byKey)
-      if (list.length > 1) out.push({ folder: posix(relative(cwd, dir)) || '.', names: list, as: k });
+      if (list.length > 1) out.push({ folder: toPosix(relative(cwd, dir)) || '.', names: list, as: k });
   };
   const root = dataRoot(cwd);
   // The project folder itself as the data root (no data/ folder): only data names count there.

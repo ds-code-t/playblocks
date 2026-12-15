@@ -8,10 +8,11 @@
 // docs/regression/coverage.md; src/cli/coverage.test.ts fails when something has no test at all and
 // is not in docs/regression/coverage-exceptions.md with a reason.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { defineOp, PbError } from '../registry/index.ts';
 import { parseSentence, PHRASES, SETTINGS_DEFAULTS, type StepAction } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
+import { relativePosix } from '../paths/index.ts';
 
 export type Place = 'consumer' | 'workbench' | 'other';
 
@@ -91,7 +92,7 @@ function exceptions(root: string): Map<string, string> {
 export async function coverageMap(root: string): Promise<CoverageRow[]> {
   const files = walk(root);
   const texts = files.map((f) => ({
-    rel: relative(root, f).replace(/\\/g, '/'),
+    rel: relativePosix(root, f),
     text: readFileSync(f, 'utf8'),
   }));
   // The Workbench's and the dashboard's own pages call ops by name; their e2e tests drive those pages,

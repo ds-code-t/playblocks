@@ -2,9 +2,10 @@
 // blocks use the lexicon module itself (its claim splitter, word forms and writer), never a copy.
 // The server hands its files to the page as ES modules at /lib/lexicon/<name>.js: from the built
 // package they are tsc's own .js output; from source (PlayBlocks' own development) the types are
-// stripped by Node's type stripping, the same thing Node does when it runs the .ts. The one import
-// outside the module (PbError from the registry) is answered by a small stand-in with the same
-// shape, so nothing of the Node-side registry reaches the page.
+// stripped by Node's type stripping, the same thing Node does when it runs the .ts. Two imports
+// reach outside the module: PbError from the registry, answered by a small stand-in with the same
+// shape (nothing of the Node-side registry reaches the page), and the path utility's Node-free
+// part (src/paths/kinds.ts), served as it is at /lib/lexicon/__paths.js.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -43,12 +44,13 @@ async function stripper(): Promise<(code: string) => string> {
   return strip;
 }
 
-/** Point every import at the served names: siblings as .js, the registry at the stand-in. */
+/** Point every import at the served names: siblings as .js, the registry at the stand-in, the path kinds at __paths. */
 export function rewriteImports(code: string): string {
   return code.replace(
     /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\2/g,
     (m, pre, q, spec: string) => {
       if (/^\.\.\/registry\/index\.(ts|js)$/.test(spec)) return `${pre}${q}./__registry.js${q}`;
+      if (/^\.\.\/paths\/kinds\.(ts|js)$/.test(spec)) return `${pre}${q}./__paths.js${q}`;
       const own = /^\.\/([\w-]+)\.(ts|js)$/.exec(spec);
       if (own) return `${pre}${q}./${own[1]}.js${q}`;
       return m;
@@ -62,6 +64,7 @@ export function rewriteImports(code: string): string {
  */
 export async function lexiconModule(name: string, dir = LEXICON_DIR): Promise<string | undefined> {
   if (name === '__registry') return REGISTRY_SHIM;
+  if (name === '__paths') return lexiconModule('kinds', join(dir, '..', 'paths'));
   if (!/^[\w-]+$/.test(name) || name.endsWith('.test')) return undefined;
   const js = join(dir, `${name}.js`);
   const ts = join(dir, `${name}.ts`);

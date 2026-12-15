@@ -109,3 +109,21 @@ test('a project defines its own value type: lowercase, a regex, an optional chec
   assert.throws(() => defineValueType({ name: 'OrderId', pattern: 'x' }), /lowercase/);
   assert.throws(() => defineValueType({ name: 'bad', pattern: '(' }), /not a regex/);
 });
+
+test('a path: found in text for every OS, never a web address or a date, its parts by name', () => {
+  const found = (t: string) => valuesIn(t, 'path');
+  assert.deepEqual(found('attach uploads/report.pdf to the "Files" Upload'), ['uploads/report.pdf']);
+  assert.deepEqual(found('copy C:\\R&D\\q1.csv and /home/dan/q1.csv.'), [
+    'C:\\R&D\\q1.csv',
+    '/home/dan/q1.csv',
+  ]);
+  assert.deepEqual(found('open https://example.com/help/a.pdf on 12/05/2026 and/or later'), []);
+  assert.deepEqual(found('save C:\\x\\CON.txt'), [], 'a name Windows reserves is not a Windows path');
+  assert.ok(isWholeValue('~/Downloads/r&d.csv', 'path'));
+  assert.deepEqual(valueTypeDef('path')?.parts?.('C:\\Users\\dan\\report.pdf'), {
+    kind: 'windows',
+    folder: 'C:\\Users\\dan',
+    name: 'report.pdf',
+    extension: 'pdf',
+  });
+});

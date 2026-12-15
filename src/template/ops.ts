@@ -33,9 +33,9 @@ import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
 import { scan } from './parse.ts';
 import { onResolve, resolve, templateProblem } from './resolve.ts';
+import { toPosix } from '../paths/index.ts';
 
 /** Paths are shown with / on every OS. */
-const posix = (p: string) => p.replaceAll('\\', '/');
 
 const READ = {
   input: ['human', 'control'],
@@ -144,7 +144,7 @@ export const keysShow = defineOp({
           if (typeof k === 'string') ownKey = k;
           x = rest;
         }
-        return { key: i.key, file: posix(relative(ctx.cwd, t.file)), value: x, ownKey };
+        return { key: i.key, file: toPosix(relative(ctx.cwd, t.file)), value: x, ownKey };
       }
     }
     if (!e)
@@ -155,7 +155,7 @@ export const keysShow = defineOp({
       });
     // A file that declares its own key ($key) names it here (a copy can't keep it).
     const ownKey = basename(e.file).replace(/\.[^.]+$/, '') !== e.key ? e.key : undefined;
-    return { key: i.key, file: posix(relative(ctx.cwd, e.file)), value: entryValue(e, ctx.cwd), ownKey };
+    return { key: i.key, file: toPosix(relative(ctx.cwd, e.file)), value: entryValue(e, ctx.cwd), ownKey };
   },
 });
 
@@ -172,7 +172,7 @@ export const keysWhere = defineOp({
         .split('\n')
         .forEach((l, n) => {
           if (l.includes('{{') && refHeads(l).includes(i.key))
-            used.push({ file: posix(relative(ctx.cwd, f)), line: n + 1, text: l.trim().slice(0, 160) });
+            used.push({ file: toPosix(relative(ctx.cwd, f)), line: n + 1, text: l.trim().slice(0, 160) });
         });
     }
     return { key: i.key, defined: def, used };
@@ -308,7 +308,7 @@ export const keysWrite = defineOp({
     }
     writeFileSync(e.file, out);
     resetCatalog();
-    return { key: head, file: posix(relative(ctx.cwd, e.file)), changed: out !== text };
+    return { key: head, file: toPosix(relative(ctx.cwd, e.file)), changed: out !== text };
   },
 });
 
@@ -352,7 +352,7 @@ export const dataTree = defineOp({
     if (i.file) v = dataFile(i.file, ctx.cwd);
     else if (!segs.length)
       return {
-        root: posix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
+        root: toPosix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
         parts: treeNames(ctx.cwd).map((n) => {
           const x = treeValue(n, ctx.cwd);
           return {
@@ -381,11 +381,11 @@ export const dataFiles = defineOp({
     const root = dataRoot(ctx.cwd);
     const q = (i.query ?? '').toLowerCase();
     const files = sourceFiles(root)
-      .map((f) => posix(relative(root, f)))
+      .map((f) => toPosix(relative(root, f)))
       .filter((f) => !q || f.toLowerCase().includes(q))
       .sort()
       .slice(0, 500);
-    return { root: posix(relative(ctx.cwd, root) || '.'), files };
+    return { root: toPosix(relative(ctx.cwd, root) || '.'), files };
   },
 });
 
@@ -401,7 +401,7 @@ function renamePlaces(from: string, to: string, cwd: string) {
       if (!l.includes('{{')) return;
       const after = l.replace(re, `$1${to}`);
       if (after !== l)
-        out.push({ file: posix(relative(cwd, f)), line: n + 1, before: l.trim(), after: after.trim() });
+        out.push({ file: toPosix(relative(cwd, f)), line: n + 1, before: l.trim(), after: after.trim() });
     });
   }
   return { re, places: out };
@@ -458,7 +458,7 @@ export const keysRename = defineOp({
         from: i.from,
         to: i.to,
         places,
-        entry: entry ? posix(relative(ctx.cwd, entry.file)) : undefined,
+        entry: entry ? toPosix(relative(ctx.cwd, entry.file)) : undefined,
       };
     for (const f of new Set(places.map((p) => p.file))) {
       const full = join(ctx.cwd, f);
@@ -472,9 +472,9 @@ export const keysRename = defineOp({
       // A whole file or folder of the tree: rename it on disk (same folder, same extension).
       const target = join(dirname(tree.file), newLast + extname(tree.file));
       if (existsSync(target))
-        throw new PbError('E_STATE', `${posix(relative(ctx.cwd, target))} already exists`);
+        throw new PbError('E_STATE', `${toPosix(relative(ctx.cwd, target))} already exists`);
       renameSync(tree.file, target);
-      renamed = posix(relative(ctx.cwd, target));
+      renamed = toPosix(relative(ctx.cwd, target));
     } else if (entry && sameParent) {
       const text = readFileSync(entry.file, 'utf8');
       // Path segments inside the file, with the file's own name first (as for catalog keys).
@@ -485,7 +485,7 @@ export const keysRename = defineOp({
       );
       if (segs.length === 1 && own.test(text)) {
         writeFileSync(entry.file, text.replace(own, `$1${i.to}$2`));
-        renamed = posix(relative(ctx.cwd, entry.file));
+        renamed = toPosix(relative(ctx.cwd, entry.file));
       } else if (segs.length > 1 && !/\.json$/i.test(entry.file)) {
         const Y = createRequire(import.meta.url)('yaml') as typeof import('yaml');
         const doc = Y.parseDocument(text);
@@ -497,7 +497,7 @@ export const keysRename = defineOp({
         if (pair) {
           (pair.key as { value: unknown }).value = newLast;
           writeFileSync(entry.file, doc.toString());
-          renamed = posix(relative(ctx.cwd, entry.file));
+          renamed = toPosix(relative(ctx.cwd, entry.file));
         }
       } else if (segs.length > 1) {
         const v = JSON.parse(text);
@@ -508,7 +508,7 @@ export const keysRename = defineOp({
           for (const k of Object.keys(o)) delete o[k];
           Object.assign(o, next);
           writeFileSync(entry.file, `${JSON.stringify(v, null, 2)}\n`);
-          renamed = posix(relative(ctx.cwd, entry.file));
+          renamed = toPosix(relative(ctx.cwd, entry.file));
         }
       }
     }
@@ -564,7 +564,7 @@ export const dataNames = defineOp({
       );
     return {
       ok: true,
-      root: posix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
+      root: toPosix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
       ...(i.install ? { hook: '.git/hooks/pre-push' } : {}),
     };
   },

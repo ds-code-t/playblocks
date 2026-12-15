@@ -41,38 +41,6 @@ test('index is built from records and can be rebuilt', async (t) => {
   assert.equal((await buildIndex(results, file)).runs, 3);
 });
 
-test('the index stores record paths with / even for older records written on Windows', async (t) => {
-  const results = tempDir(t, 'pb-idx-');
-  const launch = '20261201-090000-0bbb';
-  writeLaunch(results, launch, Date.UTC(2026, 11, 1, 9), [
-    { title: 'checkout', status: 'failed', error: ['universal', 'boom'] },
-  ]);
-  const [dir] = readdirSync(join(results, launch)).filter((n) => n !== 'launch.json');
-  const file = join(results, launch, dir, 'record.json');
-  const win = (s: string) => s.replaceAll('/', String.fromCharCode(92));
-  const rec = JSON.parse(readFileSync(file, 'utf8'));
-  rec.test.file = win('tests/e2e/shop.spec.ts');
-  rec.errors[0].loc = win('tests/e2e/shop.spec.ts:7');
-  rec.trace = win('../../trace.zip');
-  writeFileSync(file, JSON.stringify(rec));
-  const db = join(results, 'index.db');
-  await buildIndex(results, db);
-  const { DatabaseSync } = await import('node:sqlite');
-  const q = new DatabaseSync(db);
-  assert.deepEqual(
-    { ...q.prepare('SELECT file, trace FROM runs').get() },
-    {
-      file: 'tests/e2e/shop.spec.ts',
-      trace: '../../trace.zip',
-    },
-  );
-  assert.equal(
-    (q.prepare('SELECT loc FROM errors').get() as { loc: string }).loc,
-    'tests/e2e/shop.spec.ts:7',
-  );
-  q.close();
-});
-
 test('updateIndex re-indexes only changed launches and drops removed ones', async (t) => {
   const base = tempDir(t, 'pb-idx-');
   const results = join(base, 'results');

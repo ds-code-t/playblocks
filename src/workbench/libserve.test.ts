@@ -19,7 +19,7 @@ test('the served lexicon runs as plain ES modules (the same code, no copy)', asy
   const names = readdirSync(LEXICON_DIR)
     .filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))
     .map((n) => n.replace(/\.ts$/, ''));
-  for (const n of [...names, '__registry']) {
+  for (const n of [...names, '__registry', '__paths']) {
     const code = await lexiconModule(n);
     assert.ok(code, n);
     assert.doesNotMatch(code, /from '\.\.\//, `${n} imports nothing outside the served folder`);

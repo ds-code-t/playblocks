@@ -105,7 +105,10 @@ function processFor(name) {
 
 function attach(a) {
   if (a.app) {
-    app.doShellScript('open -a ' + quoted(a.app));
+    // The app's own arguments and environment travel as a list, as on Windows and Linux.
+    const env = Object.keys(a.env || {}).flatMap((k) => ['--env', k + '=' + a.env[k]]);
+    const args = a.args && a.args.length ? ['--args'].concat(a.args.map(String)) : [];
+    run('/usr/bin/open', env.concat(['-a', String(a.app)], args));
     LAUNCHED = a.app.replace(/^.*\//, '').replace(/\.app$/, '');
     for (let i = 0; i < 150; i++) {
       const p = processFor(a.app);
@@ -144,8 +147,14 @@ function attach(a) {
   throw new Error('window not found');
 }
 
-function quoted(s) {
-  return "'" + String(s).replace(/'/g, "'\\''") + "'";
+/** Run a program with a list of arguments (no shell reads them) and wait for it. */
+function run(program, args) {
+  const t = $.NSTask.alloc.init;
+  t.launchPath = program;
+  t.arguments = $(args);
+  t.launch;
+  t.waitUntilExit;
+  if (t.terminationStatus !== 0) throw new Error(program + ' stopped with code ' + t.terminationStatus);
 }
 
 function mouse(type, x, y, button, clicks) {
@@ -188,7 +197,7 @@ function keys(chord) {
 
 function screenshot(a) {
   const f = $.NSTemporaryDirectory().js + 'playblocks-shot.png';
-  app.doShellScript('screencapture -x -R' + [a.x, a.y, a.w, a.h].join(',') + ' ' + quoted(f));
+  run('/usr/sbin/screencapture', ['-x', '-R' + [a.x, a.y, a.w, a.h].join(','), f]);
   const data = $.NSData.dataWithContentsOfFile(f);
   return data.base64EncodedStringWithOptions(0).js;
 }

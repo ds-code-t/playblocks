@@ -63,6 +63,5 @@ export {
   type InstallPlan,
   installMachine,
   serveArgs,
-  winQuote,
 } from './install.ts';
 export { ops } from './ops.ts';

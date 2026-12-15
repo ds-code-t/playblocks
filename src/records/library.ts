@@ -5,9 +5,10 @@
 // node:sqlite, keeping one snapshot per launch but no branches. Only this module opens it.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { git as runGit } from './git.ts';
+import { toPosix } from '../paths/index.ts';
 
 function git(cwd: string, args: string[]): string {
   const r = runGit(cwd, args);
@@ -168,7 +169,7 @@ export function snapshotLaunch(
         if (!changed.has(p)) put.run(p, read(p), statSync(join(root, p)).size);
         else {
           try {
-            const body = Buffer.from(git(root, ['show', `HEAD:${p.split(sep).join('/')}`]), 'utf8');
+            const body = Buffer.from(git(root, ['show', `HEAD:${toPosix(p)}`]), 'utf8');
             put.run(p, body, body.length);
           } catch {}
         }

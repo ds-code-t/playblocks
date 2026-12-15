@@ -4,19 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
-import {
-  classifyError,
-  type LaunchRecord,
-  newLaunchId,
-  PlayBlocksReporter,
-  posixLaunch,
-  posixRecord,
-  type RunRecord,
-  recordEvent,
-  slug,
-  toPosix,
-  zip,
-} from './index.ts';
+import { classifyError, newLaunchId, PlayBlocksReporter, recordEvent, slug, zip } from './index.ts';
 
 test('error scopes', () => {
   assert.equal(classifyError('page.goto: net::ERR_CONNECTION_REFUSED at http://x', []), 'environmental');
@@ -52,70 +40,6 @@ test('zip round trip', () => {
     assert.deepEqual(data, f.data);
     off += 30 + nlen + csize;
   }
-});
-
-test('relative record paths use / and absolute paths are kept', () => {
-  // `win` writes a path the way older Windows records stored it.
-  const win = (s: string) => s.replaceAll('/', String.fromCharCode(92));
-  assert.equal(toPosix(win('tests/sub/a.spec.ts:3')), 'tests/sub/a.spec.ts:3');
-  assert.equal(toPosix('tests/sub/a.spec.ts'), 'tests/sub/a.spec.ts');
-  const old = {
-    v: 1,
-    id: 'L1/checkout-abc-r0',
-    launch: 'L1',
-    test: {
-      id: 't',
-      title: win('a/b'),
-      titlePath: ['chromium', win('tests/sub/a.spec.ts'), win('group/x'), win('a/b')],
-      file: win('tests/sub/a.spec.ts'),
-      line: 3,
-      project: 'chromium',
-    },
-    errors: [
-      { msg: win('C:/x boom'), scope: 'universal', loc: win('tests/sub/a.spec.ts:7') },
-      { msg: 'm', scope: 'entity' },
-    ],
-    trace: win('../../../test-results/a/trace.zip'),
-    attachments: [
-      { name: 'shot', file: win('attachments/0-a.png'), type: 'image/png' },
-      { name: 'n', type: 'text/plain' },
-    ],
-  } as unknown as RunRecord;
-  const r = posixRecord(old);
-  assert.equal(r.test.file, 'tests/sub/a.spec.ts');
-  // Only the spec file entry of the title path is a path; titles keep their backslashes.
-  assert.deepEqual(r.test.titlePath, ['chromium', 'tests/sub/a.spec.ts', win('group/x'), win('a/b')]);
-  assert.equal(r.test.title, win('a/b'));
-  assert.equal(r.errors[0].loc, 'tests/sub/a.spec.ts:7');
-  assert.equal(r.errors[0].msg, win('C:/x boom'), 'messages are not paths');
-  assert.equal(r.errors[1].loc, undefined);
-  assert.equal(r.trace, '../../../test-results/a/trace.zip');
-  assert.deepEqual(
-    r.attachments.map((a) => a.file),
-    ['attachments/0-a.png', undefined],
-  );
-  assert.equal(old.test.file, win('tests/sub/a.spec.ts'), 'the input is not changed');
-  assert.deepEqual(posixRecord(r), r, 'idempotent');
-  // Without a project the spec file is the first title path entry.
-  const noProject = posixRecord({
-    ...old,
-    test: { ...old.test, project: '', titlePath: [win('x/a.spec.ts'), win('a/b')] },
-  });
-  assert.deepEqual(noProject.test.titlePath, ['x/a.spec.ts', win('a/b')]);
-
-  const launch = {
-    v: 1,
-    id: 'L1',
-    rootDir: win('C:/work/shop'),
-    cwd: win('C:/work/shop'),
-    git: { commit: 'c', branch: 'main', dirty: false, root: 'C:/work/shop' },
-    config: { workers: 1, projects: [{ name: 'chromium', testDir: win('tests/e2e'), use: {} }] },
-  } as unknown as LaunchRecord;
-  const l = posixLaunch(launch);
-  assert.deepEqual((l.config.projects as { testDir: string }[])[0].testDir, 'tests/e2e');
-  assert.equal(l.rootDir, win('C:/work/shop'), 'absolute paths are real paths and stay as stored');
-  assert.equal(l.cwd, win('C:/work/shop'));
-  assert.equal(l.git?.root, 'C:/work/shop');
 });
 
 test('the reporter writes relative paths with / on every OS', async () => {

@@ -1,8 +1,6 @@
 // The grammar at the core: every step is read by the backbone, bound into the runner's
-// plan, and written back in the grammar's wording; older lines move once with grammar.migrate.
+// plan, and written back in the grammar's wording.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';

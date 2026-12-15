@@ -255,6 +255,7 @@ import {
   useProfilesInForce,
   withData,
 } from '../lexicon/index.ts';
+import { local as localPath } from '../paths/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 
@@ -6969,7 +6970,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           await l.setInputFiles(file, { timeout });
           return { name, file };
         }
-        return l.setInputFiles(text(a.value), { timeout });
+        // A path written in the step or data: relative to the project, or absolute on this computer.
+        return l.setInputFiles(localPath(text(a.value)), { timeout });
       }
       case 'save': {
         const v = await l.evaluate((e) => {

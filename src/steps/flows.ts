@@ -5,7 +5,7 @@
 // (Playwright cannot start a test inside another), waits for it, and gives back its result and
 // what it saved. A flow with `test: true` also runs as a regular top-level test (flowTests()).
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
+import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
 import { allFlows, type Flow, flowNamed, flowNames } from '../data/index.ts';
@@ -13,6 +13,7 @@ import { PbError } from '../registry/index.ts';
 import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
 import { testFiles } from './upgrade.ts';
+import { relativePosix } from '../paths/index.ts';
 
 /** Where flows live: flows/ by default, or PLAYBLOCKS_FLOWS_DIR. */
 export function flowsDir(cwd = process.cwd()): string {
@@ -76,11 +77,11 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
       throw new PbError('E_INPUT', `${file} is data, not a call: nothing to run`, {
         possibleCause: 'this may be because the file has no protocol, endpoint or url, so it is data',
       });
-    return { kind: 'call', def, file: relative(cwd, abs).replaceAll('\\', '/') };
+    return { kind: 'call', def, file: relativePosix(cwd, abs) };
   }
   if (isSpec(abs)) {
     if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
-    return { kind: 'test', file: relative(cwd, abs).replaceAll('\\', '/'), title: name };
+    return { kind: 'test', file: relativePosix(cwd, abs), title: name };
   }
   const before = new Set(flowNames());
   await import(pathToFileURL(abs).href);
@@ -109,7 +110,7 @@ export function testNamed(title: string, cwd = process.cwd()): { kind: 'test'; f
   const hits = testFiles(cwd).flatMap((f) =>
     testTitlesIn(f)
       .filter((t) => t.trim().toLowerCase() === want)
-      .map((t) => ({ file: relative(cwd, f).replaceAll('\\', '/'), title: t })),
+      .map((t) => ({ file: relativePosix(cwd, f), title: t })),
   );
   if (hits.length === 1) return { kind: 'test', ...hits[0]! };
   if (!hits.length)
@@ -215,7 +216,7 @@ export function flowTestsFile(cwd = process.cwd(), specDir = 'tests'): string {
   walk(dir, 0);
   const from = resolvePath(cwd, specDir);
   const rel = (f: string) => {
-    const r = relative(from, f).replaceAll('\\', '/');
+    const r = relativePosix(from, f);
     return r.startsWith('.') ? r : `./${r}`;
   };
   return [

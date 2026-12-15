@@ -138,13 +138,11 @@ export function pathToQuery(src: string): string {
         if (s[j] === '(')
           fail(`"${name}(" looks like a function: functions start with $, as in $${name}(...)`);
         // A name holding an operator is almost always an expression typed without its
-        // parentheses (or the old pipe form): say so instead of looking up an odd name.
+        // parentheses: say so instead of looking up an odd name.
         const op = /[|=<>&!?;,"'*+/~:^]/.exec(name);
         if (op)
           fail(
-            op[0] === '|'
-              ? `"|" is the old pipe form: write $${/\|\s*(\w+)/.exec(name)?.[1] ?? 'default'}(...) around the value`
-              : `"${op[0]}" in the name "${name}": an expression goes inside parentheses, (${name}); a name with that character goes in backticks`,
+            `"${op[0]}" in the name "${name}": an expression goes inside parentheses, (${name}); a name with that character goes in backticks`,
           );
         out += nameForQuery(name);
         i = j;
@@ -162,9 +160,7 @@ export function pathToQuery(src: string): string {
       segmentStart = true;
     } else if (/\s/.test(c)) {
       i++;
-    } else if (c === '|')
-      fail('"|" is the old pipe form: write $default(...), $all(...) and so on around the value');
-    else fail(`unexpected "${c}" after a name (write operators inside parentheses: (a - b))`);
+    } else fail(`unexpected "${c}" after a name (write operators inside parentheses: (a - b))`);
   }
   if (segmentStart && s.length) fail('the path ends with a dot');
   return out;

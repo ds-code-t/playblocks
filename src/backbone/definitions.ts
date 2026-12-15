@@ -2431,6 +2431,7 @@ export const WORDS: WordDef[] = [
   }),
   word('valuetype', 'email', { forms: { many: 'emails' } }),
   word('valuetype', 'url', { forms: { many: 'urls' } }),
+  word('valuetype', 'path', { forms: { many: 'paths' } }),
   word('valuetype', 'phone', { forms: { many: 'phones' } }),
   word('valuetype', 'address', { forms: { many: 'addresses' } }),
   word('valuetype', 'loose-address', { forms: { many: 'loose-addresses' }, variantOf: 'address' }),

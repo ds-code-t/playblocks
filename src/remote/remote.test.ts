@@ -9,7 +9,6 @@ import {
   forgetGithubAnswers,
   type InstallDeps,
   installMachine,
-  winQuote,
   ipAllowed,
   MachineQueue,
   meets,
@@ -223,7 +222,7 @@ test('requirements and load balancing: "Windows 11 with Edge", minimum shares, t
   assert.match(pickMachine('Mac', cands, {}).why.join(), /does not meet "Mac"/);
 });
 
-test('the installer sets the machine up itself: npm through node, a login start, no script or shell', () => {
+test('the installer sets the machine up itself: npm through node, a login start only when asked, no script or shell', () => {
   const o = {
     version: '1.2.0',
     allow: ['10.20.0.0/16'],
@@ -251,8 +250,13 @@ test('the installer sets the machine up itself: npm through node, a login start,
     };
     return { deps, ran, written, helper };
   };
+  // By default it installs and starts nothing.
+  const plain = fake('win32');
+  assert.deepEqual(installMachine(o, plain.deps).autostart, { skipped: 'not asked for' });
+  assert.equal(plain.helper.length, 0);
+  assert.equal(plain.ran.length, 1);
   const win = fake('win32');
-  const p = installMachine(o, win.deps);
+  const p = installMachine({ ...o, autostart: true }, win.deps);
   assert.deepEqual(win.ran[0], {
     cmd: '/usr/bin/node',
     args: ['/usr/lib/npm-cli.js', 'install', '--no-audit', '--no-fund', 'playblocks@1.2.0'],
@@ -265,14 +269,15 @@ test('the installer sets the machine up itself: npm through node, a login start,
   assert.ok(!win.ran.some((r) => /powershell|cmd(\.exe)?$|^sh$/.test(r.cmd)), 'no script host or shell');
   assert.match(p.serve.join(' '), /machine\.serve/);
   const lin = fake('linux');
-  installMachine({ ...o, wholeRun: true }, lin.deps);
+  installMachine({ ...o, wholeRun: true, autostart: true }, lin.deps);
   assert.match([...lin.written.values()].join(), /ExecStart="\/usr\/bin\/node" .*"--whole-run"/);
   assert.deepEqual(lin.ran.at(-1)?.args, ['--user', 'enable', '--now', 'playblocks-machine.service']);
   // --plan only says what it would do.
   const planned = fake('darwin');
-  assert.match(JSON.stringify(installMachine(o, planned.deps, true).autostart), /launch agent/);
+  assert.match(
+    JSON.stringify(installMachine({ ...o, autostart: true }, planned.deps, true).autostart),
+    /launch agent/,
+  );
   assert.equal(planned.ran.length + planned.written.size, 0);
   assert.throws(() => installMachine({ ...o, allow: [] }, fake('linux').deps), /--allow/);
-  assert.equal(winQuote('C:\\Program Files\\node.exe'), '"C:\\Program Files\\node.exe"');
-  assert.equal(winQuote('plain'), 'plain');
 });

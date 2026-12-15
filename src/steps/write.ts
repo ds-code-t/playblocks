@@ -1,8 +1,8 @@
 // Writing a plan back as a line of the grammar. The Workbench writes
-// its blocks with it, and `grammar.migrate` writes older lines with it. Every line it writes is a
+// its blocks with it. Every line it writes is a
 // line the grammar reads: the tests read each one back.
 //
-// Most actions are written by the older writer of src/steps/grammar.ts, whose words are the
+// Most actions are written by the writer of src/steps/grammar.ts, whose words are the
 // grammar's; the actions the grammar writes another way are written here, each in the wording of its
 // template (definitions in src/backbone/definitions.ts).
 import { type Description, quote } from '../describe/index.ts';
@@ -123,7 +123,7 @@ function duration(ms: number): string {
   return `${ms} millisecond${ms === 1 ? '' : 's'}`;
 }
 
-/** A step that has no wording in the grammar: said, so that a migration can list it. */
+/** A step that has no wording in the grammar: said, so that the Workbench can show it. */
 export class NoWording extends PbError {
   constructor(what: string, why: string) {
     super('E_UNSUPPORTED', `"${what}" has no wording in the grammar: ${why}`);
@@ -919,7 +919,7 @@ export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: Ste
   return out;
 }
 
-/** The writer's name for what it cannot write (for a migration's list). */
+/** Whether an error is the writer saying it cannot write a step. */
 export const noWording = (e: unknown): e is NoWording => e instanceof NoWording;
 
 /** For the tests: a description written as the grammar writes it. */

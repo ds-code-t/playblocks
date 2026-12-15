@@ -26,7 +26,7 @@ import { compareWords, pathWords, writeLine as writeSentence } from './write.ts'
 import { profileChain, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
-import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
+import { FUNCTION_DEFS } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
@@ -44,6 +44,7 @@ import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { grammarCardOps } from './grammarcard.ts';
+import { relativePosix } from '../paths/index.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -449,7 +450,7 @@ export const profileNewOp = defineOp({
     if (segs.length > 1 && !existsSync(join(ctx.cwd, 'profiles', ...segs.slice(0, -1))))
       throw new PbError('E_NOT_FOUND', `no profile ${segs.slice(0, -1).join('/')} to put ${segs.at(-1)} in`);
     mkdirSync(dir, { recursive: true });
-    return { name: i.name, folder: relative(ctx.cwd, dir).split(sep).join('/') };
+    return { name: i.name, folder: relativePosix(ctx.cwd, dir) };
   },
 });
 
@@ -509,7 +510,7 @@ export const profileGrammarOp = defineOp({
     };
     const show = () => ({
       profile: i.name,
-      file: relative(ctx.cwd, file).split(sep).join('/'),
+      file: relativePosix(ctx.cwd, file),
       chain,
       words: g.words ?? [],
       templates: g.templates ?? [],
@@ -681,7 +682,7 @@ export const profileMapOp = defineOp({
       const file = writeCatalogMap(ctx.cwd, dirName, plain);
       const count = (st: string) => map.types.filter((t) => t.status === st).length;
       return {
-        file: relative(ctx.cwd, file).replaceAll('\\', '/'),
+        file: relativePosix(ctx.cwd, file),
         screens: map.screens,
         default: count('default'),
         overridden: map.types
@@ -1192,7 +1193,7 @@ export const runTargetsOp = defineOp({
     'What a run step can run, read from the folders without running anything: calls, apps and their flows, flows, tests; each with the reference to write in run "..."',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run(_i, ctx) {
-    const rel = (p: string) => relative(ctx.cwd, p).replaceAll('\\', '/');
+    const rel = (p: string) => relativePosix(ctx.cwd, p);
     const walk = (dir: string, keep: (f: string) => boolean, out: string[] = [], depth = 0): string[] => {
       if (!existsSync(dir) || depth > 5) return out;
       for (const n of readdirSync(dir).sort()) {

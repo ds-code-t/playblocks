@@ -1168,9 +1168,9 @@ namespace PlayBlocks.Win {
 
     [STAThread]
     static int Main(string[] argv) {
-      // With PLAYBLOCKS_DPI_AWARE=1 the helper is per-monitor DPI aware, so UI Automation boxes,
-      // the mouse and the window picture all use the screen's real pixels.
-      if (Environment.GetEnvironmentVariable("PLAYBLOCKS_DPI_AWARE") == "1") { try { Input.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { } }
+      // Per-monitor DPI aware: UI Automation boxes, the mouse and the window picture all use the
+      // screen's real pixels, on every monitor. `windowinfo` reports it and the driver scales by it.
+      try { Input.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
       Json.MaxJsonLength = int.MaxValue;
       Json.RecursionLimit = 1000;
       bool providers = false;

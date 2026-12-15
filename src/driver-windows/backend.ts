@@ -1,5 +1,7 @@
 // UI Automation backends behind one interface. The driver never knows which one it uses.
 import { readFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { programFor, type TargetOs } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { UiaNode } from './uia.ts';
 
@@ -192,4 +194,12 @@ export class RecordedUiaBackend implements UiaBackend {
     this.calls.push({ fn: opts.launched ? 'close' : 'detach', args: [root] });
     return Promise.resolve();
   }
+}
+
+/**
+ * The target with its app checked for the computer it opens on (`os`): a name or a link passes as
+ * it is, a path must be an absolute path of that OS (the shared path utility's rule and message).
+ */
+export function checkedTarget(t: WindowTarget, os: TargetOs): WindowTarget {
+  return t.app ? { ...t, app: programFor(t.app, { os, machine: hostname() }) } : t;
 }

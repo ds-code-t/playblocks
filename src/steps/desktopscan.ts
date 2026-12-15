@@ -7,8 +7,9 @@
 // templated name, or a name it cannot find, "may touch a desktop app through a called flow". A test
 // that reaches a desktop step on a machine with no desktop reserved fails at once (remote.ts).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { useDesktopNeed } from './remote.ts';
+import { relativePosix } from '../paths/index.ts';
 
 const DESKTOP =
   /"[^"\n]+"\s+App\b|\bthe App\b|\bon the desktop\b|\bthe Root Context\b|\breserve the desktop\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
@@ -181,7 +182,7 @@ export function desktopReport(root: string = process.cwd()): {
     for (const t of s.tests) {
       const r = partNeeds(scan, t.part);
       out.push({
-        file: relative(scan.root, f).replaceAll('\\', '/'),
+        file: relativePosix(scan.root, f),
         test: t.title,
         desktop: r.needs,
         may: r.may,

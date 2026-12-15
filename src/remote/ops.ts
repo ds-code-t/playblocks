@@ -1,7 +1,7 @@
 // The machine's own commands (run on the machine): serve, status, pause and resume locally, the log
 // of who sent what, the relay, and the installer. The initiator's commands (the machines list,
 // pausing centrally, benching, whole-run) are in the steps module, beside the settings they edit.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { join } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
@@ -251,7 +251,7 @@ export const machineRelay = defineOp({
 export const machineInstall = defineOp({
   name: 'machine.install',
   summary:
-    "Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server and start the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do",
+    "Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server; --autostart also starts the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do",
   tags,
   params: {
     allow: { type: 'strings', required: true },
@@ -264,7 +264,10 @@ export const machineInstall = defineOp({
     grid: { type: 'string' },
     relay: { type: 'string' },
     wholeRun: { type: 'boolean', desc: 'let initiators run whole test runs here (off by default)' },
-    autostart: { type: 'boolean', default: true, desc: 'start the server at each logon' },
+    autostart: {
+      type: 'boolean',
+      desc: "also start the server at each logon in this user's session (off by default)",
+    },
     version: { type: 'string', desc: 'PlayBlocks version (default: this one)' },
     plan: { type: 'boolean', desc: 'only say what it would do' },
   },
@@ -279,7 +282,7 @@ export const machineInstall = defineOp({
     grid?: string;
     relay?: string;
     wholeRun?: boolean;
-    autostart: boolean;
+    autostart?: boolean;
     version?: string;
     plan?: boolean;
   }) {

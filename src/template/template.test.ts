@@ -49,8 +49,7 @@ test("functions: PlayBlocks' own $ functions and JSONata's; the old pipes are an
   assert.equal(r('{{$uppercase(customer.name)}}'), 'AVA');
   assert.equal(r('{{$ifEmpty(blankOne, "none")}}', { values: { ...values, blankOne: '  ' } }), 'none');
   assert.throws(() => r('{{$nope(count)}}'), /nope/);
-  assert.throws(() => r('{{count | text}}'), /old pipe form: write \$text/);
-  assert.throws(() => r('{{customer.name | upper}}'), /old pipe form/);
+  assert.throws(() => r('{{count | text}}'));
 });
 
 test("nothing found is null (the pill's default); $required makes it fail", () => {

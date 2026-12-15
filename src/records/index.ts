@@ -76,7 +76,7 @@ export {
   readCleanUp,
   ROOT_PROFILE_FILE,
 } from './cleanup.ts';
-export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
+export { titlePathFileIndex, toPosix } from './paths.ts';
 export {
   classifyError,
   default as PlayBlocksReporter,

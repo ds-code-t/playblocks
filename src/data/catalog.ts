@@ -7,9 +7,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { yaml } from './yaml.ts';
+import { toPosix } from '../paths/index.ts';
 
 /** Paths are shown with / on every OS. */
-const posix = (p: string) => p.replaceAll('\\', '/');
 
 export type EntryKind = 'data' | 'call' | 'flow' | 'selectors';
 
@@ -157,7 +157,7 @@ function checkClash(e: Entry, root: string): void {
   if (e.clash)
     throw new PbError(
       'E_INPUT',
-      `two files claim the key "${e.key}": ${posix(relative(root, e.file))} and ${posix(relative(root, e.clash))}`,
+      `two files claim the key "${e.key}": ${toPosix(relative(root, e.file))} and ${toPosix(relative(root, e.clash))}`,
       {
         possibleCause:
           'this may be because two files ended up with the same key (each key belongs to one file; a key: line gives a file another)',
@@ -199,8 +199,8 @@ export function catalogKeys(
     .map((e) => ({
       key: e.key,
       kind: e.kind,
-      file: posix(relative(root, e.file) || basename(e.file)),
-      ...(e.clash ? { clash: posix(relative(root, e.clash)) } : {}),
+      file: toPosix(relative(root, e.file) || basename(e.file)),
+      ...(e.clash ? { clash: toPosix(relative(root, e.clash)) } : {}),
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }

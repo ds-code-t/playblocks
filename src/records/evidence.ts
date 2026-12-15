@@ -5,7 +5,7 @@
 // analysis against earlier passes, the summary and the index rows. Passive: it reads what the
 // test left behind and never changes a test.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
@@ -29,6 +29,7 @@ import {
   scanPictures,
   scanText,
 } from './signals.ts';
+import { relativePosix } from '../paths/index.ts';
 
 export interface EvidenceInput {
   launchDir: string;
@@ -317,9 +318,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
           .map((f) => {
             const phrase = f.name.replace(/^frozen: /, '').slice(0, 160);
             const e = entries.find((x) => x.k === 'phrase' && x.msg === phrase);
-            return e
-              ? { t: e.t, st: e.st, file: relative(inp.runDir, f.file).replaceAll('\\', '/') }
-              : undefined;
+            return e ? { t: e.t, st: e.st, file: relativePosix(inp.runDir, f.file) } : undefined;
           })
           .filter(Boolean),
         pointer: entries

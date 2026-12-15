@@ -18,6 +18,7 @@ import { resolve, truthy } from '../template/index.ts';
 // The run-data environment variable (data's RUN_DATA_ENV; config does not depend on data).
 const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 import { runTests, type TestOptions, type TestSummary } from './runner.ts';
+import { toPosix } from '../paths/index.ts';
 
 /**
  * One run step of an ordered suite: a complete, independent test, picked
@@ -132,7 +133,7 @@ export function suiteGrep(d: SuiteDefinition): string {
     ...(d.tags ?? []).map((t) => `${escapeRe(t.startsWith('@') ? t : `@${t}`)}\\b`),
     ...(d.folders ?? []).map(
       (f) =>
-        `(?:^|[\\s/\\\\])${escapeRe(f.replace(/\\/g, '/').replace(/^\.\/|\/$/g, '')).replace(/\//g, '[/\\\\]')}[/\\\\]`,
+        `(?:^|[\\s/\\\\])${escapeRe(toPosix(f).replace(/^\.\/|\/$/g, '')).replace(/\//g, '[/\\\\]')}[/\\\\]`,
     ),
   ];
   return parts.join('|');

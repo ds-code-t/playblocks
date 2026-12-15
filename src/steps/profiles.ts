@@ -55,6 +55,7 @@ import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { checkSettings, currentSettings } from './settings.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { toPosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
@@ -67,8 +68,6 @@ function blockFileIn(dir: string): string | undefined {
 
 const PROFILE_INTRO =
   "// A profile's settings block (batch 11, G155): what it includes and how clashes are settled, its\n// verbs, shortcuts, program names, icon names, possible causes and trust lists. Plain values only.\n";
-
-const posix = (p: string) => p.replaceAll('\\', '/');
 
 /** The profile folders under profiles/. */
 export function profileNames(cwd = process.cwd()): string[] {
@@ -122,10 +121,10 @@ export function profileSettings(cwd: string, name: string): Record<string, unkno
   if (!dir) return {};
   const f = blockFileIn(dir);
   if (!f) return {};
-  const v = readBlockFile(f, 'profile', posix(relative(cwd, f)))?.header;
+  const v = readBlockFile(f, 'profile', toPosix(relative(cwd, f)))?.header;
   if (v === null || v === undefined) return {};
   if (typeof v !== 'object' || Array.isArray(v))
-    throw new PbError('E_INPUT', `${posix(relative(cwd, f))} is a map of settings`, {
+    throw new PbError('E_INPUT', `${toPosix(relative(cwd, f))} is a map of settings`, {
       possibleCause: "the header may not be a map: profile({ includes: ['Pega'], ordered: true })",
     });
   return v as Record<string, unknown>;
@@ -135,14 +134,14 @@ export function profileSettings(cwd: string, name: string): Record<string, unkno
 export function readProfileFolder(cwd: string, name: string): ProfileFolder | undefined {
   const dir = dirOf(cwd, name);
   if (!dir) return undefined;
-  const real = posix(relative(join(cwd, PROFILES_DIR), dir));
+  const real = toPosix(relative(join(cwd, PROFILES_DIR), dir));
   const types: ProfileFolder['types'] = {};
   for (const f of filesIn(dir)) {
     if (!/\.selectors\.(ya?ml|json)$/i.test(f)) continue;
     const v = (parse(f) ?? {}) as { categories?: Record<string, unknown> };
     for (const [t, q] of Object.entries(v.categories ?? {})) {
       const def = (typeof q === 'string' ? { query: q } : q) as Partial<Category>;
-      const rel = posix(relative(cwd, f));
+      const rel = toPosix(relative(cwd, f));
       if (types[t])
         throw new PbError('E_INPUT', `profile "${real}" defines "${t}" twice: ${types[t].file} and ${rel}`);
       types[t] = { def, file: rel };
@@ -663,8 +662,8 @@ function writeSettings(cwd: string, name: string, s: Record<string, unknown>): s
   const dir = dirOf(cwd, name) ?? join(cwd, PROFILES_DIR, name);
   mkdirSync(dir, { recursive: true });
   const f = join(dir, PROFILE_FILE);
-  writeBlockFile(f, 'profile', s, PROFILE_INTRO, posix(relative(cwd, f)));
-  return posix(relative(cwd, f));
+  writeBlockFile(f, 'profile', s, PROFILE_INTRO, toPosix(relative(cwd, f)));
+  return toPosix(relative(cwd, f));
 }
 
 /** The keys of a profile's settings block that say how the profile is made, not settings. */
@@ -743,7 +742,7 @@ export function includeInProfile(
       f,
       `# A copy of ${includeName(ref)}'s element types (principle 20): yours to change; the original stays as it is.\n${YAML.stringify({ categories })}`,
     );
-    return { file: posix(relative(cwd, f)), copied: types.length };
+    return { file: toPosix(relative(cwd, f)), copied: types.length };
   }
   const s = profileSettings(cwd, name);
   const list = Array.isArray(s.includes) ? [...s.includes] : [];
@@ -884,7 +883,7 @@ export function catalogMapFile(cwd: string, name: string): string | undefined {
 export function readCatalogMap(cwd: string, name: string): Record<string, unknown> | undefined {
   const f = catalogMapFile(cwd, name);
   if (!f) return undefined;
-  return readBlockFile(f, 'catalogMap', posix(relative(cwd, f)))?.header;
+  return readBlockFile(f, 'catalogMap', toPosix(relative(cwd, f)))?.header;
 }
 
 /** Write a profile's catalog map block; returns the file. */
@@ -897,7 +896,7 @@ export function writeCatalogMap(cwd: string, name: string, map: Record<string, u
     'catalogMap',
     map,
     `// The catalog mapped onto ${name} (profile.map; rerun with --again after an upgrade). A block (G155).\n`,
-    posix(relative(cwd, f)),
+    toPosix(relative(cwd, f)),
   );
   return f;
 }
@@ -1138,7 +1137,7 @@ export function changeEntry(
           f,
           `# Copies of inherited element types (principle 20): yours to change; the originals stay as they are.\n${YAML.stringify({ categories })}`,
         );
-        copied = posix(relative(cwd, f));
+        copied = toPosix(relative(cwd, f));
       } else {
         const sec = { ...((s[o.section] as Record<string, unknown>) ?? {}) };
         sec[row.key] = row.value;

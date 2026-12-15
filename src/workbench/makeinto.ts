@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { flowsDir, parseSentence, writeSentence } from '../steps/index.ts';
+import { relativePosix } from '../paths/index.ts';
 
 /** A fixed value a step types, picks or checks: the input it could become. */
 export interface StepValue {
@@ -118,7 +119,7 @@ export function makeFlow(
     '',
   ].join('\n');
   writeFileSync(file, text);
-  return { file: relative(cwd, file).replaceAll('\\', '/'), run: `run "${name.replace(/"/g, '\\"')}"` };
+  return { file: relativePosix(cwd, file), run: `run "${name.replace(/"/g, '\\"')}"` };
 }
 
 /** Write a new test whose typed values are a table: it runs once per row. */
@@ -149,7 +150,7 @@ export function makeTest(
   } else lines.push("import { pb, test } from 'playblocks';", '', `test(${q(name)}, async () => {`);
   lines.push(...steps.map((s) => `  await pb(${q(s)});`), '});', '');
   writeFileSync(file, lines.join('\n'));
-  return { file: relative(cwd, file).replaceAll('\\', '/') };
+  return { file: relativePosix(cwd, file) };
 }
 
 /** A request the recording saw, as the watcher keeps it. */
@@ -214,5 +215,5 @@ export function makeCall(cwd: string, name: string, req: SeenRequest): { file: s
       possibleCause: 'a file of that name may already be there from before',
     });
   writeFileSync(file, `${JSON.stringify(def, null, 2)}\n`);
-  return { file: relative(cwd, file).replaceAll('\\', '/'), call: `call the "${slug(name)}" Service` };
+  return { file: relativePosix(cwd, file), call: `call the "${slug(name)}" Service` };
 }

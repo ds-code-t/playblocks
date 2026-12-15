@@ -40,6 +40,7 @@ import { DEFAULT_LEASE_MS, gridBusy, MachineQueue, type TicketKind } from './que
 import { dialRelay } from './relay.ts';
 import { playblocksVersion, playwrightVersion, versionMismatch } from './version.ts';
 import { wholeRunner } from './wholerun.ts';
+import { toPosix } from '../paths/index.ts';
 
 /** The port a machine server listens on unless told otherwise (not 4444: Selenium Grid's). */
 export const DEFAULT_MACHINE_PORT = 4460;
@@ -234,7 +235,7 @@ export function setLocalPause(
 
 function appAllowed(app: string | undefined, list: string[] | undefined): boolean {
   if (!app || !list) return true;
-  const norm = (s: string) => s.replaceAll('\\', '/').toLowerCase();
+  const norm = (s: string) => toPosix(s).toLowerCase();
   return list.some((p) => {
     const re = new RegExp(
       `^${norm(p)

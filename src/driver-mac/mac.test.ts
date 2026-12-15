@@ -144,3 +144,12 @@ test('Mac: a button with only an identifier is named from it, in words (real Cal
     ['Seven', 'All Clear', undefined],
   );
 });
+
+test('the Mac helper starts programs from a list of arguments, never through a shell', () => {
+  const jxa = readFileSync(join(import.meta.dirname, 'helper.jxa'), 'utf8');
+  assert.doesNotMatch(jxa, /doShellScript/);
+  assert.match(jxa, /run\('\/usr\/bin\/open', env\.concat\(\['-a', String\(a\.app\)\], args\)\)/);
+  assert.match(jxa, /\['--args'\]\.concat\(a\.args/);
+  // Node parses the helper the way osascript's JavaScript does (ObjC calls are plain property reads).
+  assert.doesNotThrow(() => new Function(jxa.replace(/^ObjC\.import.*$/gm, '')));
+});

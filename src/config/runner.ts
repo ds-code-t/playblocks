@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
 import { findProjectConfig } from './project.ts';
+import { toPosix } from '../paths/index.ts';
 
 export function resolvePlaywrightCli(cwd: string): string {
   for (const base of [join(cwd, 'package.json'), import.meta.filename]) {
@@ -154,7 +155,7 @@ export function failureText(
     .map((l) => /\(?((?:[A-Za-z]:)?[^()\s]+\.(?:spec|test)\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l))
     .find((m) => m && !/node_modules/.test(m[1]));
   const loc = error?.location ?? (frame ? { file: frame[1], line: Number(frame[2]) } : undefined);
-  if (loc) parts.push(`at ${loc.file.replace(/\\/g, '/').split('/').slice(-2).join('/')}:${loc.line}`);
+  if (loc) parts.push(`at ${toPosix(loc.file).split('/').slice(-2).join('/')}:${loc.line}`);
   if (step) parts.push(`in "${step.slice(0, 160)}"`);
   else if (loc)
     try {

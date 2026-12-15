@@ -8,12 +8,13 @@
 // a word seen as page text. The person reads both files and posts them by hand to a "Coverage
 // report" issue on the PlayBlocks repository; nothing is uploaded from here.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { catalogVersion, categoryNames, countMarkers, PACKS, packsOn, ROUTES } from '../describe/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { loadSnapshot, type CatalogMap } from '../snapshot/index.ts';
-import { catalogMapFile, profileNames, PROFILES_DIR, readCatalogMap, readProfileFolder } from './profiles.ts';
+import { catalogMapFile, profileNames, readCatalogMap, readProfileFolder } from './profiles.ts';
+import { relativePosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
@@ -335,13 +336,13 @@ export function makeCoverageReport(
     ]),
   ];
   const dir = join(cwd, opts.out ?? 'coverage-report');
-  if (refused.length) return { dir: relative(cwd, dir).replaceAll('\\', '/'), files: [], removed, refused };
+  if (refused.length) return { dir: relativePosix(cwd, dir), files: [], removed, refused };
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'coverage-report.yaml'), yamlText);
   writeFileSync(join(dir, 'notes.md'), notes);
   return {
-    dir: relative(cwd, dir).replaceAll('\\', '/'),
-    files: ['coverage-report.yaml', 'notes.md'].map((f) => relative(cwd, join(dir, f)).replaceAll('\\', '/')),
+    dir: relativePosix(cwd, dir),
+    files: ['coverage-report.yaml', 'notes.md'].map((f) => relativePosix(cwd, join(dir, f))),
     removed,
   };
 }

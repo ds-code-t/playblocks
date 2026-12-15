@@ -5,6 +5,9 @@
 //  2. A module may import only the modules it declares in src/modules.json.
 //  3. A library module may never import a workbench module.
 //  4. Declared module dependencies must not form a cycle.
+//  5. A shared utility (a module with "shared" in modules.json) is the one place its job is done:
+//     no other module writes its own copy (each of its "copies" is a piece of code that does that
+//     job by hand). `sharedUtilitiesPage` lists the shared utilities (docs/reference/shared-utilities.md).
 // Test files (*.test.ts, *.e2e.ts) follow rule 1 only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -15,6 +18,8 @@ export interface ModuleInfo {
   deps: string[];
   /** Extra public files besides index.ts: light entry points that skip the module's heavy imports. */
   entries?: string[];
+  /** A shared utility: what it is the one place for, and the hand-written copies it rules out. */
+  shared?: { about: string; copies?: string[] };
 }
 
 const IMPORT_RE =
@@ -74,6 +79,14 @@ export function checkBoundaries(srcDir: string): string[] {
       continue;
     }
     const text = readFileSync(file, 'utf8');
+    // Browser code (.js served to a page) cannot import a module: the rule is for TypeScript.
+    if (file.endsWith('.ts') && !/\.(test|e2e)\.ts$/.test(file))
+      for (const [name, info] of Object.entries(modules))
+        for (const copy of info.shared?.copies ?? [])
+          if (from !== name && text.includes(copy))
+            problems.push(
+              `${relative(srcDir, file)}: does by hand what the shared utility "${name}" does (${copy}); use ${name}/index.ts`,
+            );
     for (const m of text.matchAll(IMPORT_RE)) {
       const spec = m[1] ?? m[2] ?? m[3];
       if (!spec?.startsWith('.')) continue;
@@ -101,6 +114,49 @@ export function checkBoundaries(srcDir: string): string[] {
     }
   }
   return problems;
+}
+
+/** The shared utilities page, from modules.json and each module's public names. */
+export function sharedUtilitiesPage(srcDir: string): string {
+  const modules = JSON.parse(readFileSync(join(srcDir, 'modules.json'), 'utf8')) as Record<
+    string,
+    ModuleInfo
+  >;
+  const lines = [
+    '# Shared utilities',
+    '',
+    'Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Each is the one place its job is done: use it, and never write a copy of it in another module (`npm run check:boundaries` finds the known copies). A new shared utility is a module with `shared` in `src/modules.json`.',
+    '',
+  ];
+  for (const [name, info] of Object.entries(modules).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!info.shared) continue;
+    const index = readFileSync(join(srcDir, name, 'index.ts'), 'utf8');
+    const names = [
+      ...new Set(
+        [
+          ...[...index.matchAll(/^export (?:async )?(?:function|const|class|type|interface) (\w+)/gm)].map(
+            (m) => m[1],
+          ),
+          ...[...index.matchAll(/^export (?:type )?\{([^}]*)\}/gm)].flatMap((m) =>
+            m[1]
+              .split(',')
+              .map((n) =>
+                n
+                  .replace(/^\s*type\s+/, '')
+                  .replace(/^.*\bas\s+/, '')
+                  .trim(),
+              )
+              .filter(Boolean),
+          ),
+        ].sort((a, b) => a.localeCompare(b)),
+      ),
+    ];
+    lines.push(`## \`${name}\` (\`src/${name}/index.ts\`)`, '', info.shared.about, '');
+    if (names.length) lines.push(`Public names: ${names.map((n) => `\`${n}\``).join(', ')}.`, '');
+    if (info.shared.copies?.length)
+      lines.push(`Never by hand: ${info.shared.copies.map((c) => `\`${c}\``).join(', ')}.`, '');
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

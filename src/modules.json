@@ -16,11 +16,27 @@
   },
   "registry": {
     "side": "library",
-    "deps": []
+    "deps": [],
+    "shared": {
+      "about": "Every operation (`defineOp`: its parameters, tags and reply envelope) and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause)."
+    }
   },
   "win-helper": {
     "side": "library",
-    "deps": ["registry"]
+    "deps": ["registry"],
+    "shared": {
+      "about": "Every call into Windows: the Windows helper program, one request per line (`helperOnce` for a single answer, the driver's backend for a session). Nothing starts PowerShell, cmd or a script host.",
+      "copies": ["powershell.exe -", "-ExecutionPolicy", "Add-Type"]
+    }
+  },
+  "paths": {
+    "side": "library",
+    "deps": ["registry"],
+    "entries": ["kinds.ts"],
+    "shared": {
+      "about": "Every path that is stored, written by a person (a step, a data file, a template) or sent to another machine: the \"/\" form PlayBlocks stores, a written path checked and resolved for the machine and OS it is meant for (with an explicit message when it cannot be used there), a program to open, and a Windows command line built from a list of arguments. Paths that stay on this computer otherwise use Node's own path tools.",
+      "copies": ["replaceAll('\\\\', '/')", "replace(/\\\\/g, '/')", "split(sep).join('/')"]
+    }
   },
   "cli": {
     "side": "workbench",
@@ -41,24 +57,25 @@
       "search",
       "remote",
       "lexicon",
-      "backbone"
+      "backbone",
+      "paths"
     ]
   },
   "config": {
     "side": "library",
-    "deps": ["registry", "records", "template", "win-helper"]
+    "deps": ["registry", "records", "template", "win-helper", "paths"]
   },
   "data": {
     "side": "library",
-    "deps": ["registry"]
+    "deps": ["registry", "paths"]
   },
   "template": {
     "side": "library",
-    "deps": ["registry", "data"]
+    "deps": ["registry", "data", "paths"]
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template", "select"]
+    "deps": ["registry", "data", "template", "select", "paths"]
   },
   "record-tools": {
     "side": "workbench",
@@ -108,7 +125,7 @@
   },
   "driver-windows": {
     "side": "library",
-    "deps": ["registry", "driver", "driver-browser", "snapshot", "win-helper"]
+    "deps": ["registry", "driver", "driver-browser", "snapshot", "win-helper", "paths"]
   },
   "driver-mac": {
     "side": "library",
@@ -134,7 +151,8 @@
       "template",
       "records",
       "lexicon",
-      "describe"
+      "describe",
+      "paths"
     ]
   },
   "steps": {
@@ -157,7 +175,8 @@
       "config",
       "remote",
       "lexicon",
-      "backbone"
+      "backbone",
+      "paths"
     ]
   },
   "search-core": {
@@ -178,15 +197,15 @@
   },
   "remote": {
     "side": "library",
-    "deps": ["registry", "driver-windows", "driver-mac", "driver-linux", "config", "win-helper"]
+    "deps": ["registry", "driver-windows", "driver-mac", "driver-linux", "config", "win-helper", "paths"]
   },
   "sandbox": {
     "side": "workbench",
-    "deps": ["registry", "config"]
+    "deps": ["registry", "config", "paths"]
   },
   "lexicon": {
     "side": "library",
-    "deps": ["registry"]
+    "deps": ["registry", "paths"]
   },
   "backbone": {
     "side": "library",

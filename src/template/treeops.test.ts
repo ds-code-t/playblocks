@@ -65,10 +65,7 @@ test('the click-in tree, the file selector, red pills and rename everywhere', (t
     run<{ problems: string[] }>(templateCheck, { text: '{{order-items.first}}' }, dir).problems,
     [],
   );
-  assert.match(
-    run<{ problems: string[] }>(templateCheck, { text: '{{x | upper}}' }, dir).problems[0],
-    /old pipe form/,
-  );
+  assert.equal(run<{ problems: string[] }>(templateCheck, { text: '{{x | upper}}' }, dir).problems.length, 1);
   const dry = run<{ places: { file: string }[] }>(
     keysRename,
     { from: 'users.alice.role', to: 'users.alice.title' },

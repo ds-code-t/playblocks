@@ -4,10 +4,11 @@
 // Each block carries the same key the run log uses for a step (file:line:hash), so an agent goes
 // from a failing log entry to its block and back. Read only, small replies.
 import { readFileSync } from 'node:fs';
-import { relative, resolve, sep } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { shortHash } from '../records/index.ts';
 import { defineOp, type OpContext, PbError, type Registry } from '../registry/index.ts';
 import { type Block, parseSpec } from './spec.ts';
+import { relativePosix } from '../paths/index.ts';
 
 function safePath(cwd: string, file: string): string {
   const p = resolve(cwd, file);
@@ -156,7 +157,7 @@ export function specAt(
   const src = readFileSync(full, 'utf8');
   const { blocks } = parseSpec(src);
   const lines = placeLines(src, blocks);
-  const rel = relative(cwd, full).split(sep).join('/');
+  const rel = relativePosix(cwd, full);
   let here = blocks.map((b, k) => ({ at: String(k), b }));
   const path: Block[] = [];
   const segs = at.split('/').filter(Boolean);

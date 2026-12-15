@@ -4,6 +4,7 @@
 // from, an owner and a time to live. A run materialises the project with the changes applied in
 // the sandbox's own tree/ and runs the tests there; promote copies the changes into the project,
 // refusing a file the project changed since the sandbox started (unless forced).
+import { toPosix } from '../paths/index.ts';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -12,7 +13,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -57,7 +57,7 @@ function checkName(name: string): void {
 
 /** A project-relative path, refusing anything outside the project or inside PlayBlocks' own folders. */
 function rel(cwd: string, path: string): string {
-  const r = normalize(isAbsolute(path) ? relative(cwd, path) : path).replaceAll('\\', '/');
+  const r = toPosix(normalize(isAbsolute(path) ? relative(cwd, path) : path));
   if (!r || r.startsWith('..') || isAbsolute(r) || SKIP.has(r.split('/')[0]))
     throw new PbError('E_INPUT', `"${path}" is not a project file a sandbox can change`);
   return r;

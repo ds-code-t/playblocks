@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PbError } from '../registry/index.ts';
-import type { MouseButton, UiaBackend, WindowTarget } from './backend.ts';
+import { osOf } from '../paths/index.ts';
+import { checkedTarget, type MouseButton, type UiaBackend, type WindowTarget } from './backend.ts';
 import type { HelperSpawn } from './winbackend.ts';
 import type { UiaNode } from './uia.ts';
 
@@ -151,7 +152,9 @@ export class HelperBackend implements UiaBackend {
   }
 
   async attach(t: WindowTarget) {
-    const r = await this.request<{ pid: number; root: string }>('attach', { ...t });
+    const r = await this.request<{ pid: number; root: string }>('attach', {
+      ...checkedTarget(t, osOf(this.spec.platform)),
+    });
     this.#attached = true;
     return r;
   }

@@ -11,7 +11,8 @@ Everything still open, easiest first within each section. Strike an item in the 
 - Data: expressions beyond plain JSONata, get-and-save chaining.
 - Calls: WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters.
 - Overlays on desktop apps through a see-through window.
-- Signing the Windows helper: SignPath Foundation's free signing for open-source projects (they review a project before accepting it). Until then it ships unsigned, which strict Smart App Control or App Control machines refuse. A published package must be built where the helper compiles (Windows, or the .NET SDK with the .NET Framework 4.8 reference assemblies), or it has no helper.
+- Signing the Windows helper: SignPath Foundation's free signing for open-source projects (they review a project before accepting it). Until then it ships unsigned, which strict Smart App Control or App Control machines refuse.
+- Release builds run on Windows (a Windows CI job, or Dan's machine), where `npm run build` compiles the helper with Windows' own compiler; `npm publish` refuses a package without a current helper (`scripts/check-publish.ts`).
 - Workbench: dashboard versions and links; business entities; Workbench settings; the Windows by-path slowness.
 - The address city check needs ZIP-to-city data; GeoNames is CC BY 4.0, which is not on the licence list.
 
@@ -103,7 +104,9 @@ Platforms:
 - Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop.
 - Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, `machine.install` as a standard user (the login task without administrator rights), and a whole run (`machines.run`) cloning a private repository with a real token.
 - The Windows helper (`playblocks-win.exe`) in place of the PowerShell script: the desktop reruns above, OCR, the overlay, paste, an elevated window, and Norton's reaction to the new program on Casita; built there by `npm run build` with Windows' own compiler.
-- Whether the helper's measuring default (DPI unaware, as tried) matches what the driver tuned against on a scaled screen; W13 covers it.
+- On a real Mac: an app opened with its own arguments and environment (the Mac helper's `open -a … --args`, `--env`), and pictures through `screencapture` started from an argument list.
+- On Casita, the shared path utility's tests with real Windows paths (`node --test src/paths/paths.test.ts`: the awkward folder name and the command-line quoting read back by Windows).
+- On a scaled screen (125% or 150%) and with two monitors of different scale, the helper's real-pixel measuring lines up boxes, clicks and pictures (W13).
 - Real Pega markers (UI-Kit, Cosmos, Constellation) from a page census; needs a real Pega app.
 
 ## Tech debt

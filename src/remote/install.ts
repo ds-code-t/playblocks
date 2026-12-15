@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { helperOnce } from '../win-helper/index.ts';
 import { DEFAULT_MACHINE_PORT } from './server.ts';
+import { windowsCommandLine } from '../paths/index.ts';
 
 export interface InstallOptions {
   /** The machine's name (default: its host name at install time). */
@@ -32,7 +33,7 @@ export interface InstallOptions {
   relay?: string;
   /** Let initiators run whole test runs here (whole-run mode; off unless this machine says so). */
   wholeRun?: boolean;
-  /** Start the server at each logon (default true). */
+  /** Also start the server at each logon in this user's session (off unless asked for). */
   autostart?: boolean;
 }
 
@@ -109,12 +110,6 @@ export function serveArgs(o: InstallOptions): string[] {
   return a;
 }
 
-/** One argument for a Windows command line: quoted when it holds a space, a tab or a quote. */
-export function winQuote(s: string): string {
-  if (s && !/[\s"]/.test(s)) return s;
-  return `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
-}
-
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Install PlayBlocks for the machine server and set up its start at logon (or only say how, with plan). */
@@ -123,7 +118,7 @@ export function installMachine(o: InstallOptions, deps: InstallDeps, plan = fals
   const bin = join(dir, 'node_modules', 'playblocks', 'dist', 'cli', 'bin.js');
   const serve = [deps.node, bin, ...serveArgs(o)];
   const out: InstallPlan = { dir, serve, autostart: { skipped: 'not asked for' } };
-  if (o.autostart !== false) {
+  if (o.autostart) {
     if (deps.platform === 'win32')
       out.autostart = { how: 'a Task Scheduler task at logon (PlayBlocks machine server)' };
     else if (deps.platform === 'darwin')
@@ -154,12 +149,12 @@ export function installMachine(o: InstallOptions, deps: InstallDeps, plan = fals
       `npm could not install playblocks@${o.version}: ${npm.out.trim().split('\n').at(-1) ?? ''}`,
     );
 
-  if (o.autostart === false) return out;
+  if (!o.autostart) return out;
   if (deps.platform === 'win32') {
     deps.helper('autostart', {
       name: 'PlayBlocks machine server',
       program: deps.node,
-      args: serve.slice(1).map(winQuote).join(' '),
+      args: windowsCommandLine(serve.slice(1)),
       dir,
     });
   } else if (deps.platform === 'darwin') {

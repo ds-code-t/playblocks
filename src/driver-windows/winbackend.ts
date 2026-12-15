@@ -17,7 +17,14 @@ import {
   missingHelper,
   startFailure,
 } from '../win-helper/index.ts';
-import type { MouseButton, OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
+import {
+  checkedTarget,
+  type MouseButton,
+  type OverlayShape,
+  type UiaBackend,
+  type WindowInfo,
+  type WindowTarget,
+} from './backend.ts';
 import type { UiaNode } from './uia.ts';
 
 /** A word read by OCR: its text, its line, and its box in screen pixels. */
@@ -230,7 +237,7 @@ export class WinHelperBackend implements UiaBackend {
 
   async attach(t: WindowTarget) {
     const r = await this.request<{ pid: number; root: string; found?: string; ms?: number }>('attach', {
-      ...t,
+      ...checkedTarget(t, 'windows'),
     });
     this.#attached = true;
     this.#pid = r?.pid || undefined;
