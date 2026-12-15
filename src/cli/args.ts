@@ -59,7 +59,15 @@ export function parseArgs(argv: string[], params: Params = {}): RawArgs {
         });
       if (isBool || nextArg === undefined || nextArg.startsWith('--')) flags.set(key, true);
       else {
-        flags.set(key, nextArg);
+        // A repeated list flag adds to the list (Grok r3: two --only flags kept only the last).
+        const prev = flags.get(key);
+        const spec = params[key];
+        if (spec?.type === 'strings' && typeof prev === 'string') {
+          if (spec.items === 'sentences') {
+            const list = prev.trim().startsWith('[') ? (JSON.parse(prev) as string[]) : [prev];
+            flags.set(key, JSON.stringify([...list, nextArg]));
+          } else flags.set(key, `${prev},${nextArg}`);
+        } else flags.set(key, nextArg);
         i++;
       }
       continue;
@@ -147,7 +155,13 @@ export function toInput(
   if (platform === 'win32')
     for (const [k, p] of Object.entries(params)) {
       const v = input[k];
-      if (p.type === 'strings' && typeof v === 'string' && !v.includes(',') && /\s/.test(v.trim()))
+      if (
+        p.type === 'strings' &&
+        p.items !== 'sentences' &&
+        typeof v === 'string' &&
+        !v.includes(',') &&
+        /\s/.test(v.trim())
+      )
         input[k] = v.trim().split(/\s+/);
     }
   return input;

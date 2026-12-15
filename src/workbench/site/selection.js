@@ -263,6 +263,18 @@
     return out;
   }
 
-  window.pbSelection = { createSelection, orderOfWorkspace, attach, state, editors, keepFor, restoreFor };
+  /** Every selected block id in every editor: the model itself, never the drawn outline, so a
+   * read right after a select (wb.snap after wb.open and wb.select) sees it (Grok r3). */
+  const ids = () => [...editors.values()].flatMap((e) => e.sel.state().ids);
+  window.pbSelection = {
+    createSelection,
+    orderOfWorkspace,
+    attach,
+    state,
+    editors,
+    keepFor,
+    restoreFor,
+    ids,
+  };
   if (typeof globalThis !== 'undefined') globalThis.pbSelection = window.pbSelection;
 })();

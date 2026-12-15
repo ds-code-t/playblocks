@@ -3,7 +3,7 @@
 // Workbench runs only: they come in PLAYBLOCKS_BREAKPOINTS and are never written in a test file,
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
 // writes .playblocks/resume.json with what to do.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { data } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { valueMap } from './valuemap.ts';
@@ -146,11 +146,21 @@ export function scopeVerdict(sentence: string): 'run' | 'skip' | 'end' {
     if (sentence !== st.scope.from) return 'skip';
     st.started = true;
   }
-  if (!st.scope.only) return 'run';
+  if (!st.scope.only) return ranInScope(sentence);
   if (!st.left.length) return 'end';
   const k = st.left.indexOf(sentence);
   if (k < 0) return 'skip';
   st.left.splice(k, 1);
+  return ranInScope(sentence);
+}
+
+/** Where a scoped run notes each step it played, so `test` can say when none did (Grok r3). */
+export const scopeRanFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'scope-ran.log');
+function ranInScope(sentence: string): 'run' {
+  try {
+    mkdirSync(join(process.cwd(), '.playblocks'), { recursive: true });
+    appendFileSync(scopeRanFile(), `${JSON.stringify(sentence)}\n`);
+  } catch {}
   return 'run';
 }
 

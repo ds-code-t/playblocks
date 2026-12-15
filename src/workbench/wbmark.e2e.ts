@@ -100,7 +100,15 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
     env: {},
   });
   await page.waitForTimeout(300);
-  await page.locator('g.blocklyDraggable', { hasText: 'Save' }).first().click();
+  // The Save step itself, at its left edge (its centre can be a pill, and the test block that holds
+  // it also contains "Save": Grok r3 clicked the test block's empty centre).
+  const save = await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase' && /Save/.test(x.toString()));
+    const r = b.getSvgRoot().getBoundingClientRect();
+    return { x: r.left + 12, y: r.top + 8 };
+  });
+  await page.mouse.click(save.x, save.y);
   const p = (await pointed).items?.[0] as { target: string };
   assert.match(p.target, /^wb:block:/);
 

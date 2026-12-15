@@ -18,6 +18,11 @@ export interface ParamSpec {
    * An op with one has single-word positionals: extra words go here, not into the last positional.
    */
   rest?: boolean;
+  /**
+   * For a list: 'sentences' means each item is a whole sentence (spaces and commas inside it are
+   * kept). One value is one item; several come as a JSON list or by repeating the flag.
+   */
+  items?: 'sentences';
 }
 
 export type Params = Record<string, ParamSpec>;
@@ -47,6 +52,17 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
       if (v === 'false' || v === false) return false;
       throw new PbError('E_INPUT', `${name}: expected true or false`);
     case 'strings':
+      if (spec.items === 'sentences' && typeof v === 'string') {
+        const t = v.trim();
+        if (t.startsWith('[')) {
+          try {
+            const a = JSON.parse(t);
+            if (Array.isArray(a)) return a.map(String);
+          } catch {}
+          throw new PbError('E_INPUT', `${name}: a list of sentences must be a JSON list of strings`);
+        }
+        return t ? [t] : [];
+      }
       if (typeof v === 'string') return v.split(',').filter(Boolean);
       if (Array.isArray(v)) return v.map(String);
       throw new PbError('E_INPUT', `${name}: expected a list`);

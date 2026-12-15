@@ -269,9 +269,19 @@ test('C14: a verb change reshapes safely, even when the block is deleted at once
   );
   const changed = (await shape()) as string[];
   assert.equal(changed[0], 'click');
+  // What one undo will take back (Grok r3 could not see why it did not restore the verb): the last
+  // undo entries with their group, so a failure names the entry that was on top.
+  const stack = await blocks(
+    page,
+    `const id = ${phrase(0)}.id; return (ws.getUndoStack?.() ?? ws.undoStack_ ?? []).slice(-6).map((e) => [e.type, e.element ?? '', e.name ?? '', e.group ?? '', e.blockId === id]);`,
+  );
   await blocks(page, 'ws.undo(false);');
   await page.waitForTimeout(200);
-  assert.deepEqual(await shape(), before, 'one undo puts back the old verb and the old shape together');
+  assert.deepEqual(
+    await shape(),
+    before,
+    `one undo puts back the old verb and the old shape together; undo stack before: ${JSON.stringify(stack)}`,
+  );
   assert.deepEqual(errors, []);
 });
 

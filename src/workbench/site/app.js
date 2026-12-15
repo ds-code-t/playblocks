@@ -3251,6 +3251,9 @@
     document.body.dataset.opened = file;
     await window.pbTabs?.opened(file);
     window.pbSelection.restoreFor(file);
+    // Blockly draws blocks in a queue: open is done only once they are drawn, so an agent's next
+    // call (wb.select, wb.snap) finds the blocks where the person sees them (Grok r3, wbsnap:47).
+    await Blockly.renderManagement?.finishQueuedRenders?.();
     window.dispatchEvent(new CustomEvent('pb-opened', { detail: { file } }));
     if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
     window.pbReportGui?.();
@@ -3489,19 +3492,14 @@
   // runs only the selected steps top to bottom and stops after the last (a selected parent counts
   // its children), Pause and Stop act on the whole run between steps. While a run goes the step it is
   // on is drawn strongest and the two before it dimmer (the trail); agents read it with trail.state.
-  const stepsOf = (ids) => {
-    const out = [];
-    const seen = new Set();
-    const visit = (b) => {
-      if (!b || seen.has(b.id)) return;
-      seen.add(b.id);
-      const s = logView.sentenceOf(b);
-      if (s) out.push(s);
-      for (const c of b.getChildren(true)) if (!c.outputConnection) visit(c);
-    };
-    for (const id of ids) visit(ws.getBlockById(id));
-    return out;
-  };
+  // The selection's steps and the bar's buttons come from playsel.js (unit-tested): only what is
+  // nested inside a block counts as its own, never the steps after it (Grok r3).
+  const stepsOf = (ids) =>
+    window.pbPlaySel.stepsOf(
+      (id) => ws.getBlockById(id),
+      ids,
+      (b) => logView.sentenceOf(b),
+    );
   const mainSelection = () => window.pbSelection?.editors?.get('canvas')?.sel?.state?.().ids ?? [];
   const playBar = $('#play-bar');
   const placePlayBar = () => {
@@ -3516,7 +3514,8 @@
     playBar.style.left = `${Math.max(0, r.left)}px`;
     playBar.style.top = `${Math.max(0, r.top - 30)}px`;
     playBar.hidden = false;
-    $('#play-sel').hidden = ids.length < 2 && !top.getChildren(true).some((c) => !c.outputConnection);
+    // Play selection shows for two or more steps (one block with steps nested in it counts).
+    $('#play-sel').hidden = !window.pbPlaySel.buttons(stepsOf(ids)).selection;
   };
   ws.addChangeListener(() => setTimeout(placePlayBar, 0));
   const drawTrail = async () => {
@@ -4995,6 +4994,32 @@
     }).catch(() => {});
   window.pbShell?.onChange(() => reportGui());
   window.pbReportGui = reportGui;
+  // Blockly's menus (a block's right-click menu, dropdowns) open inside the canvas, under the top
+  // bar's stacking: a tall menu placed at the top of the window had its first items ("Show me how")
+  // hidden under the top bar (Grok r3, HCR 72). After any menu opens, it is moved below the top
+  // bar and, if it is still too tall, it scrolls.
+  const fitMenus = () => {
+    const bar = $('#topbar')?.getBoundingClientRect().bottom ?? 0;
+    for (const div of document.querySelectorAll('.blocklyWidgetDiv, .blocklyDropDownDiv')) {
+      if (getComputedStyle(div).display === 'none') continue;
+      const r = div.getBoundingClientRect();
+      if (r.height && r.top < bar + 2)
+        div.style.top = `${(Number.parseFloat(div.style.top) || 0) + (bar + 2 - r.top)}px`;
+      const menu = div.querySelector('.blocklyMenu, .blocklyContextMenu') ?? div;
+      menu.style.maxHeight = `${Math.max(120, window.innerHeight - bar - 12)}px`;
+      menu.style.overflowY = 'auto';
+    }
+  };
+  window.pbFitMenus = fitMenus;
+  for (const type of ['contextmenu', 'pointerup', 'keydown'])
+    document.addEventListener(
+      type,
+      () => {
+        setTimeout(fitMenus, 0);
+        requestAnimationFrame(() => requestAnimationFrame(fitMenus));
+      },
+      true,
+    );
   // Ctrl+Z (Cmd+Z on a Mac) and Ctrl+Shift+Z undo and redo the canvas when focus is on the page
   // but outside any text box and outside Blockly (Blockly handles its own): after the pill
   // magnifier or a panel took focus, the person's undo must still reach the canvas.

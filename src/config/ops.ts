@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
 import { defineOp, type OpDef, PbError, raceSignal } from '../registry/index.ts';
 import { PW_OVERLAPS, pwOptionsCatalog, readPwConfig, removePwConfig, writePwConfig } from './pwconfig.ts';
@@ -48,7 +50,8 @@ export const testRun = defineOp({
     },
     only: {
       type: 'strings',
-      desc: 'Workbench runs: play only these steps (their sentences, in order) and end the test after the last (a selection)',
+      items: 'sentences',
+      desc: 'Workbench runs: play only these steps (their sentences, in order) and end the test after the last (a selection). One sentence as is; several as a JSON list or by repeating --only (a sentence is never split at spaces or commas)',
     },
   },
   run(
@@ -76,6 +79,22 @@ export const testRun = defineOp({
     const own = wb ? workbenchLaunch(ctx.cwd) : {};
     const base = baseUrl ?? own.baseUrl;
     ctx.progress?.({ progress: 1, message: 'test' });
+    // A run limited to some steps says so when none of them ran (Grok r3: a sentence split into
+    // words matched nothing, and the run still read "1 passed").
+    const scoped = !!(from || only?.length);
+    const ranLog = join(ctx.cwd, '.playblocks', 'scope-ran.log');
+    if (scoped) rmSync(ranLog, { force: true });
+    // Each Workbench run starts a fresh trail (Grok r3 read a trail left by the run before).
+    if (wb) rmSync(join(ctx.cwd, '.playblocks', 'trail.json'), { force: true });
+    const checkScope = <T>(r: T): T => {
+      if (!scoped) return r;
+      const ran = existsSync(ranLog) ? readFileSync(ranLog, 'utf8').split('\n').filter(Boolean).length : 0;
+      if (ran === 0)
+        throw new PbError('E_NOT_FOUND', 'no step ran: none matched --from or --only', {
+          possibleCause: `each --only item must be a whole step sentence as written in the test (asked: ${JSON.stringify(only ?? [])}${from ? `, from ${JSON.stringify(from)}` : ''}); on the command line give several as a JSON list, --only '["save \\"1\\" as \\"a\\"", "..."]', or repeat --only`,
+        });
+      return r;
+    };
     return raceSignal(
       runTests(
         ctx.cwd,
@@ -102,7 +121,7 @@ export const testRun = defineOp({
           ...(own.settings ? { PLAYBLOCKS_LAUNCH: JSON.stringify(own.settings) } : {}),
           ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
         },
-      ),
+      ).then(checkScope),
       ctx.signal,
     );
   },

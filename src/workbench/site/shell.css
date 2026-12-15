@@ -427,6 +427,15 @@ body.resizing iframe {
 #tabs:empty {
   display: none;
 }
+/* A tutorial step that points at the tabs with no file open still shows the strip (Grok r3). */
+#tabs.pb-tut-target:empty {
+  display: flex;
+}
+#tabs.pb-tut-target:empty::before {
+  content: "No file open yet: each file you open gets a tab here";
+  padding: 0.2rem 0.5rem;
+  color: var(--muted);
+}
 #tabs [role="tab"] {
   display: inline-flex;
   align-items: center;

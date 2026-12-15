@@ -64,6 +64,40 @@ test('the play bar plays from the top selected block, and Play selection runs on
   assert.match(log, /save \\"3\\" as \\"c\\"/, 'the trail holds the last step');
   assert.doesNotMatch(log, /save \\"1\\" as \\"a\\"/, 'the step before the playhead did not run');
 
+  // Play selection: the first two steps of three play, and the third does not (Grok r3: it sent the
+  // steps after the selection too).
+  const edge = (n: number) =>
+    page.evaluate((k) => {
+      const ws = (window as any).pbWorkspace;
+      const r = ws
+        .getAllBlocks(true)
+        .filter((b: any) => b.type === 'pb_phrase')
+        [k].getSvgRoot()
+        .getBoundingClientRect();
+      return { x: r.left + 12, y: r.top + 8 };
+    }, n);
+  const first = await edge(0);
+  await page.mouse.click(first.x, first.y);
+  const second = await edge(1);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('Shift');
+  await page.waitForSelector('#play-sel:not([hidden])');
+  await page.evaluate(() => {
+    document.querySelector('#status')!.textContent = '';
+  });
+  await page.click('#play-sel');
+  await page.waitForFunction(
+    () => /1 passed, 0 failed/.test(document.querySelector('#status')?.textContent ?? ''),
+    null,
+    {
+      timeout: 120000,
+    },
+  );
+  const sel = readFileSync(join(dir, '.playblocks', 'trail.json'), 'utf8');
+  assert.match(sel, /save \\"2\\" as \\"b\\"/, 'the selection ran to its last step');
+  assert.doesNotMatch(sel, /save \\"3\\" as \\"c\\"/, 'the step after the selection did not run');
+
   // The trail is drawn on the blocks while running and cleared after.
   assert.equal(await page.locator('.pb-trail-0').count(), 0);
 });
