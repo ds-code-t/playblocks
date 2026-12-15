@@ -75,6 +75,7 @@ Agents and the Workbench window:
 
 Capture, records and runs:
 
+- `dismiss the Dialog` on a Windows desktop app reports success while the app's modal dialog stays open: in `examples/consumer/tests/45-windows-apps.spec.ts` ("the test app: fields, a check box, a list, a dialog, tabs, a table and drag and drop") the Status text stays "Saved Ada (agreed) Green" instead of "Kept", and the TestApp window is left waiting on its delete confirmation. It fails the same way with nobody touching the PC. Fix the Windows driver's dialog answer (`src/driver-windows/`) and check it on Dan's PC.
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
 - The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
 - The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.
