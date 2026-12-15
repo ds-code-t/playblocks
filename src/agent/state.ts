@@ -1,11 +1,16 @@
-// Names and hashes of what a page stored. Values stay in the page; the reply has neither.
+// Names and hashes of what a page shows and what it stored. Values stay in the page; the reply
+// has neither. Human mode holds only what a person can see: the page's address, title and text,
+// and each field's shown value, from the same human view as snap. Full mode adds what the page
+// stored (cookies, storage, IndexedDB, caches, service workers).
 import type { Page } from '@playwright/test';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
+import { outline, type Snapshot } from '../snapshot/index.ts';
 import {
   diffDigest,
   EMPTY_DIGEST as EMPTY,
   hashText,
   type NamedHash,
+  STORED_KINDS,
   type StateDigest,
 } from '../watch/index.ts';
 import type { SessionManager } from './sessions.ts';
@@ -18,7 +23,53 @@ function sessionsOf(ctx: OpContext): SessionManager {
   return m;
 }
 
-const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
+const tags = {
+  input: ['human', 'control'],
+  view: ['human', 'full'],
+  on: ['cli', 'mcp', 'gui'],
+  effect: 'read',
+} as const;
+
+const storedOnly = (d: StateDigest): StateDigest =>
+  Object.fromEntries(STORED_KINDS.filter((k) => d[k]).map((k) => [k, d[k]]));
+
+const named = (name: string, text: string): NamedHash => ({ name, hash: hashText(text), bytes: text.length });
+
+/**
+ * What a person sees, from a snapshot's human view (visible and reachable, as snap shows it):
+ * `page` holds the address, the title and the text (the human outline without refs and
+ * fingerprints, which shift when something a person cannot see comes or goes), and `fields` each
+ * field's shown value or checked state, named by its role and name. A secret field's value is
+ * never captured, so its hash is of the mask a person sees.
+ */
+export function shownDigest(sn: Snapshot): Pick<StateDigest, 'page' | 'fields'> {
+  const meta = sn.file.meta;
+  const text = outline(sn, { mode: 'human', fp: false, max: Number.MAX_SAFE_INTEGER })
+    .split('\n')
+    .map((line) =>
+      line
+        .split(' ')
+        .filter((word) => !sn.byRef.has(word.replace(/,$/, '')))
+        .join(' '),
+    )
+    .join('\n');
+  const page = [
+    ...(meta?.url ? [named('url', meta.url)] : []),
+    named('title', meta?.title ?? ''),
+    named('text', text),
+  ];
+  const fields: NamedHash[] = [];
+  const seen = new Map<string, number>();
+  for (const n of sn.inView('human')) {
+    const checks = n.states.filter((x) => x === 'checked' || x === 'unchecked' || x === 'mixed');
+    if (n.value === undefined && !checks.length) continue;
+    const base = `${n.role} ${JSON.stringify(n.name)}`;
+    const k = (seen.get(base) ?? 0) + 1;
+    seen.set(base, k);
+    fields.push(named(k > 1 ? `${base} #${k}` : base, [n.value ?? '', ...checks].join('|')));
+  }
+  return { page, fields };
+}
 
 interface PageDigest {
   local: NamedHash[];
@@ -115,24 +166,27 @@ export async function digestPage(
 
 export const stateDigest = defineOp({
   name: 'state.digest',
-  summary: 'Names, sizes and hashes of cookies, storage, IndexedDB, caches and service workers. No values',
+  summary:
+    "Names, sizes and hashes, no values. Human mode: what a person sees (the page's address, title and text, each field's value). Full mode adds cookies, storage, IndexedDB, caches and service workers",
   tags,
   host: 'session',
   params: { session: { type: 'string', desc: 'which session (default: current)' } },
   async run(i: { session?: string }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
-    if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'state.digest works on browser sessions');
-    const url = s.page.url();
-    const cookies = await s.context.cookies(url).catch(() => []);
-    return digestPage(s.page, cookies);
+    // The snapshot fails at once on a page held by a dialog, before anything reads the page.
+    const shown = shownDigest(await m.snap(s));
+    if (ctx.mode === 'human') return shown;
+    if (!s.page || !s.context) return shown;
+    const cookies = await s.context.cookies(s.page.url()).catch(() => []);
+    return { ...shown, ...(await digestPage(s.page, cookies)) };
   },
 });
 
 export const stateDiff = defineOp({
   name: 'state.diff',
   summary:
-    'What storage changed. With no baseline, anything present is a leak against an empty page. Names only',
+    'What changed since a state.digest, in the kinds both hold. With no baseline, against an empty page: anything present is new. Names only',
   tags,
   host: 'session',
   params: {
@@ -154,7 +208,7 @@ export const stateClear = defineOp({
   name: 'state.clear',
   summary:
     "Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed",
-  tags: { ...tags, effect: 'write' },
+  tags: { input: ['control'], view: ['full'], on: tags.on, effect: 'write' },
   host: 'session',
   params: { session: { type: 'string', desc: 'which session (default: current)' } },
   async run(i: { session?: string }, ctx) {
@@ -173,7 +227,8 @@ export const stateClear = defineOp({
       }
     }
     const after = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
-    const d = diffDigest(before, after);
+    // What was stored, not what the page shows (clearing storage may change the page's text).
+    const d = diffDigest(storedOnly(before), storedOnly(after));
     return { origin, removed: d.removed, left: [...d.added, ...d.changed] };
   },
 });

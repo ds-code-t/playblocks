@@ -18,12 +18,16 @@ export {
 } from './watch.ts';
 export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
 export {
+  DIGEST_KINDS,
+  type DigestKind,
   diffDigest,
   digestNames,
   digestStorageState,
   EMPTY_DIGEST,
   hashText,
   type NamedHash,
+  SHOWN_KINDS,
+  STORED_KINDS,
   type StateDigest,
   type StorageStateLike,
 } from './state.ts';

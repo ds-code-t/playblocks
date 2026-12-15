@@ -316,8 +316,8 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `spec.scope` | Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the definitions fused to it (`… :>` before, `<: …` after); --run adds what the last run resolved there, each value with its layer | `npx playblocks spec.scope <file> [at]` |
 | `spec.tree` | A test or flow file as its blocks, one level at a time (like log.tree): each block with its pointer, kind, short label, line and, for a step, the run log key (file:line:hash); --at opens one block, --find lists every block whose label holds the text | `npx playblocks spec.tree <file>` |
 | `state.clear` | Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed | `npx playblocks state.clear` |
-| `state.diff` | What storage changed. With no baseline, anything present is a leak against an empty page. Names only | `npx playblocks state.diff` |
-| `state.digest` | Names, sizes and hashes of cookies, storage, IndexedDB, caches and service workers. No values | `npx playblocks state.digest` |
+| `state.diff` | What changed since a state.digest, in the kinds both hold. With no baseline, against an empty page: anything present is new. Names only | `npx playblocks state.diff` |
+| `state.digest` | Names, sizes and hashes, no values. Human mode: what a person sees (the page's address, title and text, each field's value). Full mode adds cookies, storage, IndexedDB, caches and service workers | `npx playblocks state.digest` |
 | `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible | `npx playblocks step <sentence>` |
 | `styles` | The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB | `npx playblocks styles <ref>` |
 | `suite.list` | The suites in the data tree (data/suites/) | `npx playblocks suite.list` |

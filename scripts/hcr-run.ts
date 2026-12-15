@@ -215,10 +215,16 @@ try {
     );
     const went = await readPage("document.querySelector('#went').textContent");
     const digest = await A('state.digest');
-    const pass = batch.ok && went === 'Went: ada@x.io';
+    // Human mode: only what a person sees (page and fields), never the typed value, no storage.
+    const seen = JSON.stringify(digest.items ?? []);
+    const kinds = Object.keys((digest.items?.[0] ?? {}) as object)
+      .sort()
+      .join(',');
+    const digestOk = digest.ok && kinds === 'fields,page' && !seen.includes('ada@x.io');
+    const pass = batch.ok && went === 'Went: ada@x.io' && digestOk;
     return {
       result: pass ? 'pass' : 'fail',
-      evidence: `batch ${batch.ok ? 'ok' : `${batch.err?.code} ${batch.err?.msg}`} ${JSON.stringify(batch.items).slice(0, 200)}; page says "${went}"; state.digest in human mode: ${digest.ok ? 'ok' : digest.err?.code}`,
+      evidence: `batch ${batch.ok ? 'ok' : `${batch.err?.code} ${batch.err?.msg}`} ${JSON.stringify(batch.items).slice(0, 200)}; page says "${went}"; state.digest in human mode: ${digest.ok ? kinds : digest.err?.code}`,
     };
   });
 

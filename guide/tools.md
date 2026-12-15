@@ -49,7 +49,7 @@ These are the `devtools` group. Ask for the summary. Do not ask for a raw body o
 - `cdp_subscribe` writes rows of kind `cdp` on `watch`. Next: `watch --since <seq>`. `cdp describe` lists one command's parameters before you send it.
 - `net_get <id>` returns redacted headers, timing and `body:<hash>`, never the body text. Next: `net_search "<words>"` (at most eight lines).
 - `net_mock`, `net_block` and `net_throttle` install a route. Next: `net_rules`, then `net_clear` when you are done. A step receipt names the rules still active.
-- `state_digest` and `state_diff` name cookies, storage and databases by hash. They do not return the values. Next: `step` the sentence that should have cleared them.
+- `state_digest` and `state_diff` name by hash what a person sees in human mode (the page's address, title and text, each field's value), and with `--mode full` also cookies, storage and databases. They do not return the values. Next: `step` the sentence that should have cleared them.
 - `perf_insights` is at most five lines. The trace file stays on disk. Next: open that file only when the five lines are not enough.
 - `emulate` sets colour scheme, motion, contrast, viewport, locale, offline, CPU rate or a named network, and says what it replaced. Next: `emulate --reset`.
 - `styles <ref>` is the cascade that won. `listeners <ref>` lists the handlers and their lines. Next: `ax_query` when the question is the accessibility tree.

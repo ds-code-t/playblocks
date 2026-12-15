@@ -8,30 +8,29 @@ export interface NamedHash {
   bytes: number;
 }
 
-export interface StateDigest {
-  cookies: NamedHash[];
-  local: NamedHash[];
-  session: NamedHash[];
-  idb: NamedHash[];
-  caches: NamedHash[];
-  workers: NamedHash[];
-  quota?: { usage?: number; quota?: number };
-}
+/** What a person sees of the page: its address, title and text, and each field's shown value. */
+export const SHOWN_KINDS = ['page', 'fields'] as const;
+/** What the page stored, which only full access reads. */
+export const STORED_KINDS = ['cookies', 'local', 'session', 'idb', 'caches', 'workers'] as const;
+export const DIGEST_KINDS = [...SHOWN_KINDS, ...STORED_KINDS] as const;
+export type DigestKind = (typeof DIGEST_KINDS)[number];
 
-export const EMPTY_DIGEST: StateDigest = {
-  cookies: [],
-  local: [],
-  session: [],
-  idb: [],
-  caches: [],
-  workers: [],
+/**
+ * A digest holds the kinds it read: in human mode only the shown kinds, in full mode all of them.
+ * A kind it did not read is absent, never an empty list.
+ */
+export type StateDigest = { [K in DigestKind]?: NamedHash[] } & {
+  quota?: { usage?: number; quota?: number };
 };
+
+/** An empty page: it shows nothing and stored nothing. */
+export const EMPTY_DIGEST: StateDigest = Object.fromEntries(DIGEST_KINDS.map((k) => [k, []]));
 
 export function hashText(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 12);
 }
 
-/** What was added, removed or changed, by `kind:name`. No values. */
+/** What was added, removed or changed, by `kind:name`, in the kinds both digests read. No values. */
 export function diffDigest(
   before: StateDigest,
   after: StateDigest,
@@ -40,16 +39,18 @@ export function diffDigest(
   const added: string[] = [];
   const removed: string[] = [];
   const changed: string[] = [];
-  const kinds = ['cookies', 'local', 'session', 'idb', 'caches', 'workers'] as const;
-  for (const kind of kinds) {
-    const was = new Map(before[kind].map((row) => [row.name, row.hash]));
-    const now = new Map(after[kind].map((row) => [row.name, row.hash]));
-    for (const row of after[kind]) {
+  for (const kind of DIGEST_KINDS) {
+    const a = before[kind];
+    const b = after[kind];
+    if (!a || !b) continue;
+    const was = new Map(a.map((row) => [row.name, row.hash]));
+    const now = new Map(b.map((row) => [row.name, row.hash]));
+    for (const row of b) {
       const prev = was.get(row.name);
       if (prev === undefined) added.push(id(kind, row));
       else if (prev !== row.hash) changed.push(id(kind, row));
     }
-    for (const row of before[kind]) if (!now.has(row.name)) removed.push(id(kind, row));
+    for (const row of a) if (!now.has(row.name)) removed.push(id(kind, row));
   }
   return { added, removed, changed };
 }
@@ -66,7 +67,6 @@ export interface StorageStateLike {
  */
 export function digestStorageState(state: StorageStateLike): StateDigest {
   return {
-    ...EMPTY_DIGEST,
     cookies: state.cookies.map((c) => ({
       name: `${c.domain}${c.path && c.path !== '/' ? c.path : ''} ${c.name}`,
       hash: hashText(c.value),
@@ -84,6 +84,5 @@ export function digestStorageState(state: StorageStateLike): StateDigest {
 
 /** Every `kind:name` a digest holds. */
 export function digestNames(d: StateDigest): string[] {
-  const kinds = ['cookies', 'local', 'session', 'idb', 'caches', 'workers'] as const;
-  return kinds.flatMap((k) => d[k].map((row) => `${k}:${row.name}`));
+  return DIGEST_KINDS.flatMap((k) => (d[k] ?? []).map((row) => `${k}:${row.name}`));
 }

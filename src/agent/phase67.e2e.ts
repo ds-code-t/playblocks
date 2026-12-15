@@ -1,10 +1,11 @@
-// Breadcrumbs, a standing view, and a storage digest. Chrome only.
+// Breadcrumbs, a standing view, and a state digest (human and full). Chrome only.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { hashText } from '../watch/index.ts';
 
 const MAP = JSON.stringify({
   version: 3,
@@ -16,6 +17,7 @@ const MAP = JSON.stringify({
 
 const PAGE = `<!doctype html><title>P67</title>
 <button id="go">Go</button><button id="other">Other</button>
+<p><label>Nick <input id="nick"></label> <label>Password <input type="password" id="pw"></label></p>
 <script src="/boom.js"></script>
 <script>
 document.getElementById('go').addEventListener('click', function () { fetch('/missing').catch(function () {}); });
@@ -45,7 +47,7 @@ test('a page error becomes a breadcrumb, a view keeps one control, and storage h
   const secret = 's3cret-value';
   const stored = await cli(
     'eval',
-    `() => { localStorage.setItem('token', ${JSON.stringify(secret)}); document.cookie = 'a=b; SameSite=None'; }`,
+    `() => { localStorage.setItem('token', ${JSON.stringify(secret)}); document.cookie = 'a=b; SameSite=None'; document.getElementById('nick').value = 'Ada'; document.getElementById('pw').value = ${JSON.stringify(secret)}; }`,
   );
   assert.ok(stored.ok, JSON.stringify(stored.err));
   const snap = await cli('snap');
@@ -73,12 +75,38 @@ test('a page error becomes a breadcrumb, a view keeps one control, and storage h
     false,
   );
 
-  const digest = await cli('state', 'digest');
+  // Human mode (the default, and a human-mode surface): only what a person sees.
+  let human0: Record<string, unknown> | undefined;
+  for (const human of [
+    await cli('state', 'digest'),
+    await cli('state', 'digest', '--surface', 'agent-human'),
+  ]) {
+    assert.ok(human.ok, JSON.stringify(human.err));
+    const seen = human.items?.[0] as Record<string, { name: string }[]>;
+    assert.deepEqual(Object.keys(seen).sort(), ['fields', 'page']);
+    assert.deepEqual(
+      seen.page.map((r) => r.name),
+      ['url', 'title', 'text'],
+    );
+    assert.equal(JSON.stringify(seen).includes('token'), false, 'storage is not what a person sees');
+    assert.deepEqual(
+      seen.fields.map((r) => r.name),
+      ['textbox "Nick"', 'textbox "Password"'],
+    );
+    // A secret field's value is never captured: neither it nor its hash is in the reply.
+    const text = JSON.stringify(seen);
+    assert.equal(text.includes(secret) || text.includes(hashText(secret)), false, text);
+    human0 ??= seen;
+  }
+  const digest = await cli('state', 'digest', '--mode', 'full');
   assert.ok(digest.ok, JSON.stringify(digest.err));
   const body = JSON.stringify(digest.items);
   assert.equal(body.includes(secret), false);
   assert.match(body, /token/);
-  const diff = await cli('state', 'diff');
+  // Human mode is a subset of full mode: the same page and fields, and storage besides.
+  const full = digest.items?.[0] as Record<string, unknown>;
+  assert.deepEqual({ page: full.page, fields: full.fields }, human0);
+  const diff = await cli('state', 'diff', '--mode', 'full');
   assert.ok(diff.ok, JSON.stringify(diff.err));
   assert.match(JSON.stringify(diff.items), /local:token/);
   // state.clear removes it, names what it removed, and returns no value.
@@ -86,7 +114,8 @@ test('a page error becomes a breadcrumb, a view keeps one control, and storage h
   assert.ok(cleared.ok, JSON.stringify(cleared.err));
   assert.match(JSON.stringify(cleared.items), /local:token/);
   assert.equal(JSON.stringify(cleared.items).includes(secret), false);
-  const after = await cli('state', 'digest');
+  assert.equal(JSON.stringify(cleared.items).includes('page:'), false, 'clear names storage only');
+  const after = await cli('state', 'digest', '--mode', 'full');
   assert.equal(JSON.stringify(after.items).includes('token'), false);
 
   const seen = await cli('watch', '--kinds', 'error', '--wait', '2000');

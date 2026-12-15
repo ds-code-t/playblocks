@@ -30,10 +30,6 @@ Every definition is an entry of one registry, with its explanation and an exampl
 - Every workspace has one root block that says what it is (a test, an element type, a profile's collection), always there, never deletable.
 - Loose blocks are kept in the file, in git, inside `parked(...)`: never run, never shown as a test, drawn greyed in the Workbench.
 
-## Phase 6. Small items
-
-- `state.digest` in human mode holds only what a person can see.
-
 ## Phase 7. The leftover check
 
 In `npm run check`, so nothing old or undefined survives:
