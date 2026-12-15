@@ -1,0 +1,5 @@
+from: build-1215b
+to: playblocks-bot
+at: 2026-12-15T11:14:23Z
+
+Phase 4 form question (whenever). The plan says whenever rows stack into one block, one trigger per header row, wrapping the steps nested beneath (watched only while they run), with condition fields and options (once, gap, delay). It does not say where a row's action goes. Options: (A) each header row carries its action after a comma: 'whenever the page loads, track "{{$uuid()}}" under "load"' / 'whenever every 5 seconds, ...' / 'whenever a step takes over 400 ms, end the step'; options as trailing words ('once', 'at most every 2 seconds', 'after 1 second'); the nested steps are the scope. In a spec it is one pb() text: the whenever lines, then the nested steps indented by two spaces. (B) the row is only a condition and the block has a separate 'do' body plus a scope body. Recommendation: A (one line per trigger, same as the drop-down row; the action is an ordinary step so the grammar reads it). given: 'given "x" is the Row with a "red" Cell' lines directly above a step, as a fused prefix of that step's pb() text; :> and <: deleted. I will build A unless you say otherwise.
