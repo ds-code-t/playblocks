@@ -3,7 +3,7 @@
 status: active
 purpose: Fix: dismiss the Dialog on a Windows desktop app leaves the dialog open
 started: 2026-12-15T15:40:19Z
-last seen: 2026-12-15T16:04:47Z
+last seen: 2026-12-15T16:17:35Z
 inbox mark: 2026-12-15T16:11:21Z
 
 ## Log
