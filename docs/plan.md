@@ -15,6 +15,15 @@ Today the grammar's words and templates already live in one place (`src/backbone
 - The `lexicon` module's own word lists and query parser fold into the backbone, so one reader reads everything. Its value types, comparison words and evaluator become registry entries and behaviours looked up by key.
 - A check in `npm run check` fails when a shipped entry has no explanation or no example.
 
+Design:
+
+- An entry is `{ key, kind, about, example, where: [{ from, file }] }`; `from` is `PlayBlocks`, `project` or `profile <name>`. The kinds, each with its own explanation, are listed once in `src/registry/definitions.ts`: every word kind of the grammar (`type` is shown as element type, `valuetype` as value type, `state` as state), `word kind`, `template`, `setting`, `signal`, `trigger`, `service`, `secret field`, `operation`.
+- Each kind's entries are read from where that kind is defined, never copied: words, templates and word kinds from the backbone merged with the project's and each profile's `grammar.json`; element types from the catalog, the built-in profiles and the project's selector files; value types from their definitions; settings from the settings table; signals, triggers and secret fields from the shipped tables and the project's master settings; services from the shipped block and `pb_settings/blocks/`; operations from the operation registry.
+- `grammar.words` stays the command and grows: every entry, filtered by `--kind`, `--from` and `--find`, and `--here [profile]` for what is in force there, each key with its innermost definition.
+- The explanation sits on the definition itself: a word's `about` and `example` (a word's note folds into `about`); a template's and a word kind's `about`; an element type's and a value type's `about` and example; the settings table holds `about` and `example`; signals, the built-in trigger, the secret-field definitions and the shipped service add an example. An operation's `about` is its summary and its example is its call shape from its parameters unless it gives its own.
+- The lexicon keeps meaning only: value type behaviours, the meanings of comparison words and quantifiers keyed by the word's key, the evaluator over reading trees, word forms, and the tree's writer. Its word list and every text reader go (the query and check reader, the normalisers, the loop and wait readers, the text checks for `it`). The runner takes trees from the binder, never text; text handed in by code (`repeat({ forEvery })`) is read by the backbone. A value type's word is its one name (`float`, `integer` and `loose-address` become words).
+- Two tests in `npm run check`: every shipped entry has its `about` and `example`; every behaviour key (a meaning, a value type) is a word of the registry.
+
 ## Phase 2. Generated from the registry
 
 - `docs/reference/`: one generated page per kind (grammar, element types, value types, settings, operations), never edited by hand.
