@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { type Block, emitSpec, importedFlows, parseSpec, splitStatements } from './index.ts';
+import { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
 import { yaml } from '../data/index.ts';
 
@@ -503,4 +503,55 @@ test('t', async () => {
     /if \(await verify\('the form is ready', async \(\) => \{\n\s+await pb\('ensure the "Email" Textbox is visible'\);\n\s+\}\)\) \{/,
   );
   assert.equal(parseSpec(out).blocks.length, model.blocks.length);
+});
+
+test('loose blocks are kept at the file top level in parked(...): read back as parked, never a test', () => {
+  const src = [
+    "import { parked, pb, test } from 'playblocks';",
+    '',
+    "test('Buy', async ({ page }) => {",
+    "  await pb('click the \"Buy\" Button');",
+    '});',
+    '',
+    'parked(async () => {',
+    "  await pb('click the \"Later\" Button');",
+    "  test('Not a test', async () => {});",
+    '});',
+    '',
+  ].join('\n');
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src, 'an unchanged file is saved byte for byte');
+  const p = m.blocks.find((b) => b.kind === 'parked') as Extract<Block, { kind: 'parked' }>;
+  assert.deepEqual(
+    p.body.map((b) => b.kind),
+    ['step', 'test'],
+  );
+  assert.deepEqual([...parkedLines(src)], [7, 8, 9, 10]);
+  // Further in, parked(...) is code like any other call: only the file's top level parks.
+  const inner = parseSpec("test('T', async () => {\n  parked(async () => {\n    await pb('click the \"X\" Button');\n  });\n});\n");
+  const t = inner.blocks[0] as Extract<Block, { kind: 'test' }>;
+  assert.equal(t.body[0].kind, 'code');
+  // A new loose stack is written in the predictable shape, and the import gains parked.
+  const out = emitSpec({
+    blocks: [
+      { kind: 'code', code: "import { pb, test } from 'playblocks';" },
+      { kind: 'parked', body: [{ kind: 'step', sentence: 'click the "Later" Button' }] },
+    ],
+    trailer: '\n',
+  });
+  assert.equal(
+    out,
+    "import { pb, test, parked } from 'playblocks';\nparked(async () => {\n  await pb('click the \"Later\" Button');\n});\n",
+  );
+  assert.equal(parseSpec(out).blocks[1].kind, 'parked');
+});
+
+test('parked never calls its steps', async () => {
+  const { parked } = await import('../index.ts');
+  let ran = false;
+  parked(async () => {
+    ran = true;
+  });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ran, false);
 });

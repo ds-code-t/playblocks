@@ -38,6 +38,7 @@ export { afterTest, throttle } from './pacing.ts';
 export { captureScreen, type ScreenLook, type ScreenOptions, screen, screenDir } from './screen.ts';
 export { inBackground, settleBackground, waitFor, waitForState } from './background.ts';
 export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
+export { parked } from './parked.ts';
 export {
   flowsDir,
   flowTests,

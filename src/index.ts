@@ -66,6 +66,7 @@ export {
   type LogOptions,
   type RepeatOptions,
   repeat,
+  parked,
   flowTests,
   checkPage,
   checkClip,

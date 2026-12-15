@@ -27,6 +27,7 @@ export {
   emitSpec,
   importedFlows,
   matchBracket,
+  parkedLines,
   parseSpec,
   parseStatement,
   quote,

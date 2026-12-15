@@ -87,6 +87,8 @@ export type Block =
     })
   | (Container & { kind: 'test'; title: string; fixtures: string; mod?: string })
   | (Container & { kind: 'describe'; title: string; mod?: string })
+  /** Loose blocks kept at the file's top level: parked(async () => { ... }), never run, never a test. */
+  | (Container & { kind: 'parked' })
   | (Container & {
       kind: 'flow';
       name: string;
@@ -447,6 +449,7 @@ const RE = {
   ),
   closeLog: /^\}\s*(?:,\s*(\{[\s\S]*\})\s*)?\)\s*;?\s*$/,
   closeTest: /^\}\s*\)\s*;?\s*$/,
+  parked: /^parked\(\s*async\s*\(\s*\)\s*=>\s*\{/,
   data: /^(export\s+)?const\s+(\w+)\s*=\s*([[{][\s\S]*[\]}])\s*;?\s*$/,
   xml: /^(export\s+)?const\s+(\w+)\s*=\s*`(\s*<[^`]*)`\s*;?\s*$/,
   yaml: /^(export\s+)?const\s+(\w+)\s*=\s*yaml`([^`]*)`\s*;?\s*$/,
@@ -1011,6 +1014,10 @@ export function parseStatement(stmt: string): Block {
         );
       }
     }
+    if ((m = RE.parked.exec(code))) {
+      const p = tryBody(m, RE.closeTest);
+      if (p) return container({ kind: 'parked', body: p.body, head: p.head, tail: p.tail, close: p.close }, stmt);
+    }
     if ((m = RE.describe.exec(code))) {
       const p = tryBody(m, RE.closeTest);
       if (p) {
@@ -1162,6 +1169,18 @@ export function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
+/** A parked(...) below the file's top level stays the code it is. */
+function unparkInside(b: Block): void {
+  const c = b as { body?: Block[]; else?: Block[]; question?: Block[] };
+  for (const list of [c.body, c.else, c.question]) {
+    if (!list) continue;
+    list.forEach((x, k) => {
+      if (x.kind === 'parked') list[k] = container({ kind: 'code', code: lead(x.raw!).code.replace(/\s+$/, '') }, x.raw!);
+      else unparkInside(x);
+    });
+  }
+}
+
 /** Names of the flows defined anywhere in the blocks. */
 function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
   for (const b of blocks) {
@@ -1232,8 +1251,29 @@ function linkCalls(blocks: Block[], names: Set<string>): Block[] {
 export function parseSpec(src: string, opts: { flows?: string[] } = {}): SpecModel {
   const { stmts, trailer } = splitStatements(src);
   const blocks = stmts.map(parseStatement);
+  // Loose blocks are parked at the file's top level only: further in, parked(...) is ordinary code.
+  for (const b of blocks) if (b.kind !== 'parked') unparkInside(b);
   const names = flowNames(blocks, new Set(opts.flows));
   return { blocks: names.size ? linkCalls(blocks, names) : blocks, trailer };
+}
+
+/** The lines (from 1) of a file's parked blocks: what they hold is never a test or a flow of the file. */
+export function parkedLines(src: string): Set<number> {
+  const out = new Set<number>();
+  let at = 0;
+  for (const b of parseSpec(src).blocks) {
+    const raw = b.raw ?? '';
+    const start = src.indexOf(raw, at);
+    if (start < 0) break;
+    if (b.kind === 'parked') {
+      const text = raw.trimStart();
+      const first = src.slice(0, start + raw.length - text.length).split('\n').length;
+      const n = text.split('\n').length;
+      for (let k = 0; k < n; k++) out.add(first + k);
+    }
+    at = start + raw.length;
+  }
+  return out;
 }
 
 /** Flows a spec imports from the project's own files (relative imports that define them). */
@@ -1414,6 +1454,10 @@ export function emitBlock(b: Block, depth: number): string {
         : `${nl}test${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, async (${b.fixtures}) => {`;
       return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
     }
+    case 'parked': {
+      const head = keepFrame ? c.head : `${nl}parked(async () => {`;
+      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
+    }
     case 'describe': {
       const head = keepFrame
         ? c.head
@@ -1482,6 +1526,7 @@ const PACKAGE_NAMES = [
   'screen',
   'inBackground',
   'waitFor',
+  'parked',
 ];
 
 function withImports(text: string): string {
@@ -1534,6 +1579,8 @@ export function blockLabel(b: Block): string {
       return `test: ${b.title}`;
     case 'describe':
       return `describe: ${b.title}`;
+    case 'parked':
+      return `parked: ${b.body.length} block${b.body.length === 1 ? '' : 's'}, never run`;
     case 'flow':
       return `flow ${b.name}: ${b.title}`;
     case 'call':

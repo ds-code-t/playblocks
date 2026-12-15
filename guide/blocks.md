@@ -10,6 +10,8 @@ The spec file is the truth; blocks are a view of it. Each block writes ordinary 
 - **Run block**: runs a flow, a test or a service call (`run "X"`), optionally in the background.
 - **Table and data blocks**: tables on steps and blocks; JSON, YAML and XML values.
 - **Test and flow blocks**: `test(...)`, `flow(...)` with their defaults and sets.
+- **The root block**: every work area has one, saying what it holds (a test, a file's setup, an element type, a profile's collection); it is always there and cannot be deleted.
+- **Parked blocks**: a block left loose beside the root is kept in the file at its top level, `parked(async () => { ... })`, drawn greyed; it never runs and is never a test. Drag it back into the root to use it again. A value pill is never left loose: it goes back to its slot.
 - **Picture mode**: each page step shown on the page as it was saved; click an element to add a step; right-click to mark it required.
 - Settings panel (a block's menu, Settings…): pauses, waits, focus, the failure recording, the audit toggle and its submenu, and hooks (inherited ones shown faintly, with "Off here" and "+ Add"). Blocks that set hooks have a dashed amber edge.
 - Agents edit blocks through the same model: `spec_open`, `spec_save`, `spec_parse`, `spec_emit`, and drive the GUI with `wb_open`, `wb_view`, `wb_select`, `wb_state`.

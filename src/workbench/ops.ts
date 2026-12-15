@@ -1129,6 +1129,8 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
   // Flows first, so calls by variable name map to the flow's own name.
   const eachBlock = (bs: SpecModel['blocks'], fn: (b: SpecModel['blocks'][number]) => void) => {
     for (const b of bs) {
+      // Parked blocks never run: they are not part of the map.
+      if (b.kind === 'parked') continue;
       fn(b);
       if ('body' in b) eachBlock(b.body ?? [], fn);
       if (b.kind === 'if' && b.else) eachBlock(b.else, fn);

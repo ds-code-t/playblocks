@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, relative, sep } from 'node:path';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { parkedLines } from './spec.ts';
 
 const READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const WRITE: OpTags = { ...READ, effect: 'write' };
@@ -383,9 +384,10 @@ export function searchProject(root: string, query: string, kinds?: string[], lim
       } catch {
         continue;
       }
+      const parked = text.includes('parked(') ? parkedLines(text) : undefined;
       text.split('\n').forEach((line, k) => {
         const m = TITLE.exec(line);
-        if (m && has(m[2]))
+        if (m && has(m[2]) && !parked?.has(k + 1))
           out.push({ kind: f.kind === 'test' ? 'test' : 'flow', file: f.path, label: m[2], line: k + 1 });
       });
     } else if (f.kind === 'data' && want('data') && /\.(ya?ml|json)$/i.test(f.name)) {

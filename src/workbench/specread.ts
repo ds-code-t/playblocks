@@ -72,6 +72,8 @@ export function labelOf(b: Block): string {
       return `table as ${b.saveAs}`;
     case 'code':
       return b.code.split('\n').find((l) => l.trim()) ?? '';
+    case 'parked':
+      return 'parked, never run';
   }
 }
 
