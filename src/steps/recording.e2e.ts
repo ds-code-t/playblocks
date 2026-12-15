@@ -45,6 +45,26 @@ function records(dir: string): { title: string; dir: string; record: Record<stri
   return out;
 }
 
+// The full accessibility tree written on failure: the page's root, its button and its textbox
+// with their roles and names, and every other node under a parent.
+function assertAxTree(diag: string) {
+  const ax = JSON.parse(readFileSync(join(diag, 'ax.json'), 'utf8')) as {
+    v: number;
+    nodes: { id: string; role: string; name?: string; parent?: string }[];
+    ignored: number;
+  };
+  assert.equal(ax.v, 1);
+  const root = ax.nodes.find((n) => n.role === 'RootWebArea');
+  assert.ok(root, JSON.stringify(ax.nodes.slice(0, 5)));
+  assert.equal(root.parent, undefined);
+  const button = ax.nodes.find((n) => n.role === 'button' && n.name === 'Slow');
+  assert.ok(button, JSON.stringify(ax.nodes));
+  const box = ax.nodes.find((n) => n.role === 'textbox' && n.name === 'Name');
+  assert.ok(box, JSON.stringify(ax.nodes));
+  // Every other kept node names the node it sits under.
+  assert.ok(ax.nodes.length > 2 && ax.nodes.every((n) => n === root || n.parent), JSON.stringify(ax.nodes));
+}
+
 async function run(t: test.TestContext, level: string) {
   const dir = freshProject(t, {
     'playwright.config.ts':
@@ -64,6 +84,7 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
     assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), [
+      'ax.json',
       'copy.html',
       'snapshot.json',
       'viewer.html',
@@ -79,6 +100,7 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(inv, 'a needs-investigation marker');
     assert.match(readFileSync(join(failed.dir, inv.file), 'utf8'), /"needed": true/);
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'copy.html'), 'utf8'), /data-pb-copy="complete"/);
+    assertAxTree(join(failed.dir, 'diagnosis'));
   }
   // Light: slow work and the accessibility view, no screen, no trace; nothing kept for the passing test.
   {
@@ -87,7 +109,15 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
-    assert.deepEqual(files, ['aria.yaml', 'copy.html', 'slow-work.json', 'snapshot.json', 'viewer.html']);
+    assert.deepEqual(files, [
+      'aria.yaml',
+      'ax.json',
+      'copy.html',
+      'slow-work.json',
+      'snapshot.json',
+      'viewer.html',
+    ]);
+    assertAxTree(join(failed.dir, 'diagnosis'));
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
     const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));
     assert.ok(
@@ -108,6 +138,8 @@ test('the failure recording: off by default, light, full, and raised by one step
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
     assert.ok(files.includes('perf-trace.json.gz'), files.join(','));
     assert.ok(files.includes('screen.html') && files.includes('screen'), files.join(','));
+    assert.ok(files.includes('ax.json'), files.join(','));
+    assertAxTree(join(failed.dir, 'diagnosis'));
     assert.ok(readdirSync(join(failed.dir, 'diagnosis', 'screen')).length >= 1);
     const env = await cli(dir, 'records', 'open', failed.record.id as string, '--perf');
     assert.ok(env.ok, JSON.stringify(env.err));
