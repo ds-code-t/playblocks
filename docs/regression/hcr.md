@@ -14,6 +14,7 @@ How to ask for it:
 |---|---|
 | `Run the PlayBlocks HCR` | The whole catalog. Only when Dan asks for it explicitly. Finishing a phase or a full regression does not trigger it. |
 | `Run PB-HCR-12` (any id) | That one test. An agent may also run a few single tests without asking when a change may have affected what they cover; it records why it picked each one. |
+| `Run the HCR cases an agent can run alone` | `npm run build`, then `node scripts/hcr-run.ts`: PB-HCR-35, 36, 40 and 74 to 76, headless, with P played through real input (section 3, "Run by the agent alone"). |
 | `Run the PlayBlocks HCR, Windows section` | PB-HCR-W01 to W08, attended, on Dan's PC. Part of the attended regression (`attended.md`). |
 
 Failures: let the run finish and collect every failure. Fix them together, each with a reproducing automated test where one can exist, then rerun only the tests that failed.
@@ -492,6 +493,53 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Steps: P opens Help ▸ Scratch area, places a typed step, writes a click, presses Try on the page with a session open, then reloads the Workbench and opens the scratch area again; A runs `scratch.state`; P presses Clear.
 - Pass: the area is marked "not saved", sits below the canvas tabs and is separate from the project's tests; the step runs on the page; after the reload the blocks are still there; A's read lists the same blocks and sentences P sees; after Clear it is empty; nothing was ever written under the project (`git status` clean).
 
+### Direct control and the reviewed Workbench (2026-12-14; Phases 65 to 70 and the GUI plan's build)
+
+Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by the agent alone"); 77 to 84 are covered by the e2e files named, and P's eyes on them are a headed check.
+
+**PB-HCR-74 Direct control in human mode: batch and --diff on the form (A)** — new (Phases 65 to 70)
+- Steps: A: `open <hcr.html>`, `batch '[["step","enter \"ada@x.io\" into the \"Email\" Textbox"],["step","click the \"Go\" Button","--diff"]]'`, `state.digest`. P reads `#went`.
+- Pass: the batch is `ok` with both steps' receipts and the click's diff; P sees `Went: ada@x.io`; `state.digest` is refused in human mode (`E_TIER`: it is a control-tier read).
+
+**PB-HCR-75 The panel is not recorded: typing in the chat during a recording (A, P)** — new (section 5's "own UI is not recorded")
+- Steps: A: `record start`. P clicks Email, types `ada@x.io`, clicks the panel's composer, types a note, clicks `#pb-send`, clicks Go. A waits a moment, then `record stop`.
+- Pass: the steps are `enter "ada@x.io" into the "Email" Textbox` and `click the "Go" Button`; nothing from the panel.
+
+**PB-HCR-76 CLI replies while another client works (A)** — new (section 5's "CLI reply time while other clients run")
+- Steps: A-full runs 10 `snap --max 5` while A sends 20 `chat send`.
+- Pass: every `chat send` answers within 1.5 s.
+
+**PB-HCR-77 One test per work area (P, A)** — new (Dan, 2026-12-14 8:18 PM) — `src/workbench/testbar.e2e.ts`
+- Steps: open a file with a hook, a test and a group of two tests. P reads the test bar, switches to the group's second test and edits it; A: `wb.open <file> --test one`, then `--test setup`, `wb.state`; P saves.
+- Pass: the canvas holds only the current test; the bar lists `one`, `group › two`, `group › three`, `File setup`; the setup view shows each test as one locked line; the saved file has the edit and the rest byte for byte; an unknown test name is refused with the list.
+
+**PB-HCR-78 Play from a block, play a selection, Pause, Stop and the trail (P, A)** — new (Q19) — `src/workbench/playhead.e2e.ts`
+- Steps: P selects one step (only "Play from here" shows), plays from it; selects two of three steps and plays the selection; during a slow run presses Pause, Continue, Stop. A: `trail.state`, `test --only`, `pause.request`.
+- Pass: the steps before the playhead and after the selection do not run; the run reports passed; the current step is drawn strongest and the two before it dimmer; A's reads agree.
+
+**PB-HCR-79 The master block frames the open file (P)** — new (A63) — `src/workbench/masterframe.e2e.ts`, `ui2026.e2e.ts`
+- Pass: the master block is the canvas's outer block, slim by default, opens in place with its options in the Inspector, and is never written into the spec.
+
+**PB-HCR-80 The pill magnifier (P)** — new (A68) — `src/workbench/pills.e2e.ts`, `steps34.e2e.ts`
+- Pass: every value grows in place; Esc closes it; one Ctrl+Z takes the whole visit back; no dialog.
+
+**PB-HCR-81 Fused definitions (P, A)** — new (G219) — `src/workbench/fused.e2e.ts`
+- Pass: `:>` lines show on top of the next step and `<:` lines under the one before; saving writes them byte for byte; a thing is found only when first used.
+
+**PB-HCR-82 A definition shipped with PlayBlocks is copy-only (P)** — new (Dan, 5:36 PM) — by hand
+- Steps: P opens Definitions, shows inherited entries, picks a shipped element type and presses Edit.
+- Pass: the only choices are "Copy to <profile> and edit" and Cancel; the shipped file is never written (`git status` clean).
+
+**PB-HCR-83 What the person sees, read by the agent (A)** — new (W11, G220) — `src/workbench/wbsnap.e2e.ts`
+- Pass: `wb.snap` lists the window's tagged parts with the selected step marked; `--since` answers "same" while nothing changes; a `--deep` reply without `--max` is at most about 50 KB and its `cut` says how to read the rest (`--save` and `snapshot.query 'css=…'`).
+
+**PB-HCR-84 The agent marks and points inside the Workbench (A, P)** — new (W12) — `src/workbench/wbmark.e2e.ts` (and PB-HCR-68)
+- Pass: `wb.mark` puts a word and a style on a block, a toolbox block, a row and a button; `wb.state --markable` lists the names; `point --in workbench` returns the step the person clicked.
+
+### Run by the agent alone
+
+`npm run build`, then `node scripts/hcr-run.ts [--only 35,40] [--json out.json]` runs PB-HCR-35, 36, 40 and 74 to 76 in headless Chromium: A through `--surface agent-human`, P only through real input (`cdp Input.*`) and the page as P sees it. It writes the fixture site above itself, times and sizes every call, and prints the scoreboard and the slowest calls. A call that does not answer in 20 s fails that case with `E_TIMEOUT` instead of stopping the run.
+
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
 Dan plays P. Run in a normal (non-elevated) PowerShell in a scratch folder. The Workbench is the hub as in Setup step 2 (no fixture server needed for W01 to W04). Notepad is Windows 11 Notepad unless noted. These are the pending verifications in `docs/plan.md` (Phases 8, 12, and 20).
@@ -801,10 +849,10 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | The overlay over a modal dialog and on strict CSP pages | covered by `src/workbench/overlay.e2e.ts`: "the panel works over an open modal dialog and goes back when it closes" and "the overlay works on a page with a strict CSP and Trusted Types" |
 | Typing in the panel does not reach the page | covered by `src/workbench/overlay.e2e.ts`: "typing in the panel does not trigger page shortcuts" |
 | The overlay comes back after a reload or navigation, with chat and placements | covered by `src/workbench/round8.e2e.ts`: open questions come back after a reload and a navigation; a comment and a label are drawn only on their page and found again on returning (R8-9); one panel in the top frame only (R8-3) |
-| Own UI is not recorded (panel clicks, chat typing during recording) | **not covered**: suggest extending the recording test to type in the composer and press `#pb-rec` while recording |
+| Own UI is not recorded (panel clicks, chat typing during recording) | covered by `scripts/hcr-run.ts` (PB-HCR-75): the person types in the composer and sends while recording; only the page steps are recorded |
 | The agent's own input is not taken for the person's | covered by `src/workbench/channel.e2e.ts`: the agent's own input is not recorded and does not advance a walkthrough |
-| A JavaScript dialog does not hang the session or the overlay | **not covered**: suggest a test that a page `alert` and `confirm` during a session leave `snap`, `chat send`, and the overlay working, and state what the person sees |
-| The browser closes under a session (the person closes it, or it crashes) | **not covered**: suggest a test that closes the session's browser and checks that `snap` fails fast with a clear error and `session list` marks it |
+| A JavaScript dialog does not hang the session or the overlay | covered by `scripts/hcr-run.ts` (PB-HCR-35): `snap` names the dialog, `chat send` answers at once (it hung for 20 s before 2026-12-14 evening), `dialog accept` closes it and the panel catches up; and `src/agent/dialog.test.ts` |
+| The browser closes under a session (the person closes it, or it crashes) | covered by `scripts/hcr-run.ts` (PB-HCR-40): `snap` fails at once with "the page of session s1 was closed" and `session list` marks it `closed`; and `src/agent/dialog.test.ts` |
 | A second `record start` returns only the new steps | covered by `src/workbench/round8.e2e.ts`: the agent records, then the person starts again with the panel's Record button: the old steps are gone, and a click inside an iframe is recorded (R8-12) |
 | Shadow roots, frames, masked passwords, act by ref | covered by `src/driver-browser/driver.e2e.ts`: "capture flattens shadow roots, stitches frames, masks passwords, and acts by ref" |
 | One process for CLI, MCP, Workbench, and dashboard | covered by `src/dashboard/onehub.e2e.ts`: "the CLI, MCP, the Workbench, and the dashboard share one process" and "an MCP server with no hub running becomes the hub, and CLI calls use it" |
@@ -821,6 +869,7 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | Magnifier, palette, pretend cursor, "Do it for me" | covered by `src/workbench/tools37.e2e.ts`; HCR-45 to 48 check them with a person's eyes |
 | The agent drives the Workbench and the dashboard | covered by `src/workbench/gui38.e2e.ts`; HCR-49 to 52 |
 | The consumer project as the regression (every control, service calls, nesting, parallel workers) | covered by `src/config/consumer.e2e.ts` (runs the whole project); HCR-53 |
-| CLI reply time while other clients run | **not covered**: pickleball measured 3 to 30 s per CLI call under load; suggest a timing check that 20 forwarded calls to a running hub stay under a budget |
+| CLI reply time while other clients run | covered by `scripts/hcr-run.ts` (PB-HCR-76): 20 forwarded `chat send` calls while 10 `snap` calls run, each under 1.5 s (median 27 to 48 ms on the 2-core Linux workspace) |
 
 Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
+| One test per work area; play, selection and the trail; the master block; the pill magnifier; fused definitions; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `steps34.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |
