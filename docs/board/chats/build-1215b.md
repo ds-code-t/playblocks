@@ -3,7 +3,7 @@
 status: active
 purpose: Build docs/plan.md from the first unfinished item through Phase 7
 started: 2026-12-15T11:11:30Z
-last seen: 2026-12-15T15:35:52Z
+last seen: 2026-12-15T15:35:55Z
 inbox mark: 2026-12-15T15:34:44Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-15T15:34:44Z
 - 2026-12-15T11:57:50Z phase 3 C1 pushed (root profile file, profile() both positions); next: named profile settings, run-wide keys
 - 2026-12-15T15:05:58Z phase 3: C1-C4 pushed (root profile, named settings, run-wide, defs in profiles, block grammar proof); next Workbench defaults block and one-field setting blocks
 - 2026-12-15T15:35:52Z released plan-phase-3-settings-profiles: pushed: root profile, profile() both positions, named settings, run-wide, defs in profiles, block grammar proof, defaults block
+- 2026-12-15T15:35:55Z claimed plan-phase-4-given-whenever
