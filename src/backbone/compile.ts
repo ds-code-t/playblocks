@@ -120,7 +120,7 @@ export function hashDefinitions(defs: Definitions, engineVersion: string): strin
             Object.entries(v as Record<string, unknown>)
               .filter(
                 ([k, x]) =>
-                  !['what', 'job', 'note', 'example', 'group', 'fixed', 'marks', 'miss'].includes(k) &&
+                  !['what', 'about', 'example', 'group', 'fixed', 'marks', 'miss'].includes(k) &&
                   x !== undefined,
               )
               .sort(([a], [b]) => (a < b ? -1 : 1))

@@ -151,8 +151,8 @@ test('a change to any definition reruns the proof; words that only explain do no
     assert.notEqual(hashOf(template), hashOf(DEFINITIONS));
 
     const reworded = withDefs((d) => {
-      d.templates[0].what = 'said another way';
-      d.words[0].note = 'a note';
+      d.templates[0].about = 'said another way';
+      d.words[0].about = 'a note';
     });
     assert.equal(hashOf(reworded), hashOf(DEFINITIONS));
 
@@ -202,7 +202,7 @@ test('a clashing word is refused: an ordering word as a bare filter collides wit
         makes: 'Filter',
         boundTo: 'order',
         pattern: '<word> Value1:obj',
-        what: 'test',
+        about: 'test',
       });
       (d.words.find((w) => w.key === 'at least') as WordDef).uses?.push({ template: 'order.bare' });
     }),
@@ -233,7 +233,7 @@ test('a clashing template is refused, and the report names it', () => {
   // A list right inside a claim: `contains a Row and a Cell` would be one check or two.
   const e = build(
     withDefs((d) =>
-      d.templates.push({ id: 'bad.inner-list', makes: 'Any1', pattern: 'Any1 and~Item Any1', what: 'test' }),
+      d.templates.push({ id: 'bad.inner-list', makes: 'Any1', pattern: 'Any1 and~Item Any1', about: 'test' }),
     ),
   );
   const conflicts = e.problems.filter((x) => x.kind === 'conflict');
@@ -248,7 +248,7 @@ test('a clashing template is refused, and the report names it', () => {
         id: 'repeat.again',
         makes: 'Repeat',
         pattern: "NUMBER:count 'times'",
-        what: 'test',
+        about: 'test',
       }),
     ),
   );
@@ -259,7 +259,7 @@ test('a clashing template is refused, and the report names it', () => {
 test('two names side by side are refused: a run of capitals must be one name', () => {
   const e = build(
     withDefs((d) =>
-      d.templates.push({ id: 'bad.pair', makes: 'NounT', pattern: 'TYPE:owner TYPE:type', what: 'test' }),
+      d.templates.push({ id: 'bad.pair', makes: 'NounT', pattern: 'TYPE:owner TYPE:type', about: 'test' }),
     ),
   );
   assert.ok(e.problems.some((p) => p.kind === 'names' || p.kind === 'conflict'));
@@ -305,13 +305,13 @@ test('definitions that are not complete are refused, each with the word it is ab
   // Something nothing takes: it could never be written.
   assert.ok(
     problems((d) =>
-      d.templates.push({ id: 't.y', makes: 'Orphan', pattern: "'poke' TEXT", what: 'test' }),
+      d.templates.push({ id: 't.y', makes: 'Orphan', pattern: "'poke' TEXT", about: 'test' }),
     ).some((m) => /t\.y makes Orphan, which no template takes/.test(m)),
   );
   // A slot nothing builds.
   assert.ok(
     problems((d) =>
-      d.templates.push({ id: 't.x', makes: 'Step', pattern: "'poke' Nothing", what: 'test' }),
+      d.templates.push({ id: 't.x', makes: 'Step', pattern: "'poke' Nothing", about: 'test' }),
     ).some((m) => /t\.x names "Nothing", which no template builds/.test(m)),
   );
 });

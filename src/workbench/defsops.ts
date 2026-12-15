@@ -150,22 +150,23 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
   const [top, ...rest] = segs;
   if (top === 'grammar') {
     const inv = await read<{
-      kinds: { key: string; layer: string; job: string }[];
-      words: { word: string; kind: string }[];
+      kinds: { key: string; layer?: string; about: string }[];
+      entries: { key: string; kind: string }[];
     }>(ctx, 'grammar.words');
     if (!rest.length)
-      return inv.kinds.map((c) => ({
-        name: c.key,
-        pointer: p(c.key),
-        kind: 'category',
-        mark: 'locked',
-        detail: `${c.layer} · ${inv.words.filter((e) => e.kind === c.key).length} words`,
-        expandable: true,
-        readOnly: LAW,
-      }));
-    return inv.words
+      return inv.kinds
+        .filter((c) => c.layer)
+        .map((c) => ({
+          name: c.key,
+          pointer: p(c.key),
+          kind: 'category',
+          mark: 'locked',
+          detail: `${c.layer} · ${inv.entries.filter((e) => e.kind === c.key).length} words`,
+          expandable: true,
+          readOnly: LAW,
+        }));
+    return inv.entries
       .filter((e) => e.kind === rest[0])
-      .map((e) => ({ ...e, key: e.word }))
       .map((e) => ({
         name: e.key,
         pointer: p(e.key),
@@ -572,12 +573,16 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
   const q = text.toLowerCase();
   const has = (s: string) => s.toLowerCase().includes(q);
   const out: DefNode[] = [];
-  const inv = await read<{ words: { word: string; kind: string }[] }>(ctx, 'grammar.words', { find: text });
-  for (const e of inv.words)
-    if (has(e.word))
+  const inv = await read<{
+    kinds: { key: string; layer?: string }[];
+    entries: { key: string; kind: string }[];
+  }>(ctx, 'grammar.words', { find: text });
+  const wordKinds = new Set(inv.kinds.filter((k) => k.layer).map((k) => k.key));
+  for (const e of inv.entries)
+    if (has(e.key) && wordKinds.has(e.kind))
       out.push({
-        name: e.word,
-        pointer: `grammar/${e.kind}/${e.word}`,
+        name: e.key,
+        pointer: `grammar/${e.kind}/${e.key}`,
         kind: 'word',
         mark: 'locked',
         detail: e.kind,

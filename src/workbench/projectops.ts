@@ -158,7 +158,7 @@ export const valueTypesList = defineOp({
           pattern: d.pattern,
           ...(d.flags ? { flags: d.flags } : {}),
           ...(d.of ? { of: d.of } : {}),
-          ...(d.description ? { description: d.description } : {}),
+          ...(d.about ? { about: d.about } : {}),
           examples: d.examples ?? [],
           check: !!d.check,
           ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
@@ -243,7 +243,7 @@ export const valueTypesGenerate = defineOp({
 
 export const valueTypesSave = defineOp({
   name: 'valuetypes.save',
-  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, a description and examples`,
+  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples`,
   tags: WRITE,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },
@@ -251,7 +251,7 @@ export const valueTypesSave = defineOp({
     flags: { type: 'string', desc: 'regex flags (i: any case)' },
     mustMatch: { type: 'string', desc: 'a check: a regex the whole value must also match' },
     of: { type: 'string', desc: 'the value type it is a variant of' },
-    description: { type: 'string', desc: 'one line on what it is' },
+    about: { type: 'string', desc: 'one line on what it is' },
     examples: { type: 'strings', desc: 'values it must recognise' },
     profile: {
       type: 'string',
@@ -266,7 +266,7 @@ export const valueTypesSave = defineOp({
       flags?: string;
       mustMatch?: string;
       of?: string;
-      description?: string;
+      about?: string;
       examples?: string[];
     },
     ctx,
@@ -283,7 +283,7 @@ export const valueTypesSave = defineOp({
       ...(i.flags ? { flags: i.flags } : {}),
       ...(i.mustMatch ? { mustMatch: i.mustMatch } : {}),
       ...(i.of ? { of: i.of } : {}),
-      ...(i.description ? { description: i.description } : {}),
+      ...(i.about ? { about: i.about } : {}),
       ...(i.examples?.length ? { examples: i.examples } : {}),
     };
     const file = valueTypesFile(ctx.cwd, i.profile);

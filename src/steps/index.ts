@@ -76,7 +76,7 @@ export {
   launchRows,
   masterSettings,
   SETTINGS_DEFAULTS,
-  SETTINGS_HELP,
+  SETTINGS_DEFS,
   settingEnvName,
   type Settings,
   type SettingsPatch,

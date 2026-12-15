@@ -10,7 +10,7 @@ export interface TemplateInfo {
   family?: string;
   makes: string;
   pattern: string;
-  what: string;
+  about: string;
   example?: string;
   /** The kind whose words fill it. */
   filledBy?: string;
@@ -27,8 +27,8 @@ export interface WordHit {
   key: string;
   kind: string;
   layer: string;
-  /** What the kind does. */
-  job: string;
+  /** What the kind's words do. */
+  kindAbout: string;
   /** Which of the word's forms this is, and where that form stands. */
   role: string;
   where: string;
@@ -39,7 +39,8 @@ export interface WordHit {
   group?: string;
   variantOf?: string;
   fixed?: string;
-  note?: string;
+  about?: string;
+  example?: string;
   /** Every form of the word. */
   forms: { role: string; text: string; made: boolean; tags?: string[] }[];
   /** The templates it fills, with what it bound in each. */
@@ -61,7 +62,7 @@ export type Hit =
       is: 'kind';
       id: string;
       layer: string;
-      job: string;
+      about: string;
       roles: { id: string; what: string; make?: string; optional?: boolean }[];
       complete?: string[];
       words: string[];
@@ -129,7 +130,7 @@ function info(t: TemplateDef): TemplateInfo {
     family: t.family,
     makes: t.makes,
     pattern: t.pattern,
-    what: t.what,
+    about: t.about,
     example: t.example,
     filledBy: t.boundTo,
     choices: t.choices,
@@ -198,7 +199,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       key: row.key,
       kind: row.kind,
       layer: kind?.layer ?? '',
-      job: kind?.job ?? '',
+      kindAbout: kind?.about ?? '',
       role: row.role,
       where: kind?.roles.find((r) => r.id === row.role)?.what ?? '',
       tags: row.tags,
@@ -206,7 +207,8 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       group: w?.group,
       variantOf: w?.variantOf,
       fixed: w?.fixed,
-      note: w?.note,
+      about: w?.about,
+      example: w?.example,
       forms: compiled.forms
         .filter((f) => f.key === row.key)
         .map((f) => ({ role: f.role, text: f.text, made: f.made, tags: f.tags })),
@@ -275,7 +277,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
           is: 'kind',
           id: k.id,
           layer: k.layer,
-          job: k.job,
+          about: k.about,
           roles: k.roles,
           complete: k.complete,
           words: defs.words.filter((w) => w.kind === k.id).map((w) => w.key),

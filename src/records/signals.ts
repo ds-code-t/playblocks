@@ -13,6 +13,8 @@ import type { Pic, ShotRow } from './shots.ts';
 export interface SignalDef {
   /** For people and agents: what it means and where to look first. */
   about: string;
+  /** What it catches, as a person would see it. */
+  example?: string;
   /** For sorting and colour only; a signal never fails a test. */
   level?: 'info' | 'warn' | 'error';
   on: {

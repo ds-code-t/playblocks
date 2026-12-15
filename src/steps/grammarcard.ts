@@ -4,10 +4,16 @@
 // lookup aids built from the grammar in force (shipped, project and profile words). They never read
 // or run a step: steps are read only by the grammar engine.
 import { createHash } from 'node:crypto';
-import { defineOp, type OpContext } from '../registry/index.ts';
-import { DEFINITIONS } from '../backbone/index.ts';
+import {
+  DEF_KINDS,
+  defineOp,
+  KIND_NAMES,
+  type OpContext,
+  type Registry,
+  SURFACES,
+} from '../registry/index.ts';
 import { profileChain, stepDefinitions } from './core.ts';
-import { profileNames } from './profiles.ts';
+import { definitionsAnywhere, definitionsHere, filterEntries } from './defs.ts';
 
 const READ = {
   input: ['control', 'human'],
@@ -144,86 +150,58 @@ export const grammarSuggest = defineOp({
   },
 });
 
-/** One word as it stands in the project: what kind it is, and every place that defines or removes it. */
-export interface DefinedWord {
-  word: string;
-  kind: string;
-  /** Where it is defined: "PlayBlocks", "project", or "profile <name>". */
-  from: string[];
-  /** Profiles that remove it. */
-  removedIn?: string[];
-}
-
-/**
- * Every word defined anywhere in the project, in one flat list: PlayBlocks' own, the project's
- * grammar file, and every profile's. The one place to ask what words exist; nothing else keeps a list.
- */
-export function definedWords(cwd: string): DefinedWord[] {
-  const id = (w: { key: string; kind: string }) => `${w.kind}\u0000${w.key}`;
-  const out = new Map<string, DefinedWord>();
-  const keysOf = (ws: { key: string; kind: string }[]) => new Set(ws.map(id));
-  const shipped = DEFINITIONS.words;
-  for (const w of shipped) out.set(id(w), { word: w.key, kind: w.kind, from: ['PlayBlocks'] });
-  const seen = (chain: string[]) => stepDefinitions(cwd, chain).words;
-  const chains: { label: string; chain: string[]; parent: string[] | undefined }[] = [
-    { label: 'project', chain: ['default'], parent: undefined },
-    ...profileNames(cwd)
-      .filter((n) => n !== 'default')
-      .map((n) => {
-        const parts = n.split('/');
-        const chain = ['default', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))];
-        return { label: `profile ${n}`, chain, parent: chain.slice(0, -1) };
-      }),
-  ];
-  for (const c of chains) {
-    const now = seen(c.chain);
-    const before = c.parent ? keysOf(seen(c.parent)) : keysOf(shipped);
-    for (const w of now)
-      if (!before.has(id(w))) {
-        const e = out.get(id(w)) ?? { word: w.key, kind: w.kind, from: [] };
-        e.from.push(c.label);
-        out.set(id(w), e);
-      }
-    const after = keysOf(now);
-    for (const k of before)
-      if (!after.has(k) && out.has(k)) {
-        const e = out.get(k)!;
-        e.removedIn = [...(e.removedIn ?? []), c.label];
-      }
-  }
-  return [...out.values()].sort((a, b) => a.word.localeCompare(b.word) || a.kind.localeCompare(b.kind));
-}
-
 export const grammarWords = defineOp({
   name: 'grammar.words',
   summary:
-    "Every word defined anywhere in the project, in one flat list: PlayBlocks' own, the project's grammar file and every profile's, each with its kind and where it is defined or removed. The one place to ask what words exist",
+    'Every definition of the program, from the one registry: words, templates, word kinds, element types, value types, states, settings, signals, triggers, services, secret fields and operations, each with what it is, an example and where it is defined (PlayBlocks, the project, a profile) or removed. Everything defined anywhere, or with --here what is in force for a profile. The one place to ask what exists',
+  example: 'npx playblocks grammar.words --kind verb --find click',
   tags: READ,
   params: {
-    kind: { type: 'string', desc: 'only words of this kind (verb, type, state, …)' },
-    from: { type: 'string', desc: 'only words defined here: PlayBlocks, project, or a profile name' },
-    find: { type: 'string', desc: 'only words containing this text' },
-    plain: { type: 'boolean', desc: 'just the words, one string each' },
+    kind: {
+      type: 'string',
+      desc: 'only entries of this kind (verb, element type, value type, state, template, setting, operation, …)',
+    },
+    from: { type: 'string', desc: 'only entries defined here: PlayBlocks, project, or a profile name' },
+    find: { type: 'string', desc: 'only entries whose key contains this text' },
+    here: {
+      type: 'boolean',
+      desc: "only what is in force (for --profile, or the setting's profile), each key once",
+    },
+    profile: {
+      type: 'string',
+      desc: "with --here: the profile (Pega/Claims); the project's default otherwise",
+    },
+    plain: { type: 'boolean', desc: 'just the keys' },
   },
-  run(i: { kind?: string; from?: string; find?: string; plain?: boolean }, ctx) {
-    const cwd = (ctx as OpContext).cwd;
-    let words = definedWords(cwd);
-    if (i.kind) words = words.filter((w) => w.kind === i.kind);
-    if (i.from) {
-      const f = i.from.toLowerCase();
-      words = words.filter((w) =>
-        w.from.some((x) => x.toLowerCase() === f || x.toLowerCase() === `profile ${f}`),
-      );
-    }
-    if (i.find) words = words.filter((w) => w.word.toLowerCase().includes(i.find!.toLowerCase()));
-    const kinds = stepDefinitions(cwd, ['default']).kinds.map((k) => ({
+  async run(
+    i: { kind?: string; from?: string; find?: string; here?: boolean; profile?: string; plain?: boolean },
+    ctx,
+  ) {
+    const c = ctx as OpContext;
+    const reg = c.services.registry as Registry | undefined;
+    const ops = reg ? reg.list(SURFACES.agent) : [];
+    try {
+      await (await import('./session.ts')).loadSelectorFiles(c.cwd);
+    } catch {}
+    const all =
+      i.here || i.profile
+        ? definitionsHere(c.cwd, i.profile || profileChain().slice(-1)[0], { ops })
+        : definitionsAnywhere(c.cwd, { ops });
+    const entries = filterEntries(all, i);
+    if (i.plain) return { count: entries.length, keys: entries.map((e) => e.key) };
+    const wordKinds = stepDefinitions(c.cwd, ['default']).kinds.map((k) => ({
       key: k.id,
       layer: k.layer,
-      job: k.job,
+      about: k.about,
     }));
-    return i.plain
-      ? { count: words.length, words: words.map((w) => w.word) }
-      : { count: words.length, kinds, words };
+    const kinds = [
+      ...wordKinds.map((k) => (KIND_NAMES[k.key] ? { ...k, name: KIND_NAMES[k.key] } : k)),
+      ...DEF_KINDS.filter((k) => !wordKinds.some((w) => w.key === k.id)).map((k) => ({
+        key: k.id,
+        about: k.about,
+      })),
+    ];
+    return { count: entries.length, ...(i.kind ? {} : { kinds }), entries };
   },
 });
 

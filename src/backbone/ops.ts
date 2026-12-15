@@ -74,13 +74,14 @@ function brief(h: Hit): string {
       const fills = h.fills.map((f) => f.id).join(', ');
       const open = h.open.map((f) => f.id).join(', ');
       return [
-        `"${h.text}": the ${h.role} form of the ${h.kind} "${h.key}" (${h.layer}; ${h.job})`,
+        `"${h.text}": the ${h.role} form of the ${h.kind} "${h.key}" (${h.layer}; ${h.kindAbout})`,
         `where: ${h.where}`,
         `forms: ${forms}`,
         fills ? `fills: ${fills}` : '',
         open ? `open to its kind: ${open}` : '',
         h.fixed ? `fixed: ${h.fixed}` : '',
-        h.note ?? '',
+        h.about ?? '',
+        h.example ? `e.g. ${h.example}` : '',
       ]
         .filter(Boolean)
         .join(' · ');
@@ -88,11 +89,11 @@ function brief(h: Hit): string {
     case 'fixed word':
       return `"${h.text}": a fixed word of the grammar${h.what ? `. ${h.what}` : ''} · in: ${h.templates.map((t) => t.id).join(', ')}`;
     case 'template':
-      return `${h.template.id}: a template that makes ${h.template.makes} · ${h.template.pattern} · ${h.template.what}${h.template.example ? ` · e.g. ${h.template.example}` : ''}${h.words.length ? ` · filled by: ${h.words.map((w) => w.key).join(', ')}` : ''}`;
+      return `${h.template.id}: a template that makes ${h.template.makes} · ${h.template.pattern} · ${h.template.about}${h.template.example ? ` · e.g. ${h.template.example}` : ''}${h.words.length ? ` · filled by: ${h.words.map((w) => w.key).join(', ')}` : ''}`;
     case 'family':
       return `${h.id}: a family of templates (${h.templates.map((t) => t.id).join(', ')}) · filled by: ${h.words.join(', ')}`;
     case 'kind':
-      return `${h.id}: a kind of word (${h.layer}; ${h.job}) · forms: ${h.roles.map((r) => r.id).join(', ')} · words: ${h.words.join(', ')}`;
+      return `${h.id}: a kind of word (${h.layer}; ${h.about}) · forms: ${h.roles.map((r) => r.id).join(', ')} · words: ${h.words.join(', ')}`;
     case 'slot':
       return `${h.name}: built by ${h.madeBy.map((t) => t.id).join(', ')}${h.usedIn.length ? ` · taken by: ${h.usedIn.join(', ')}` : ''}`;
     case 'lexeme':
@@ -250,7 +251,7 @@ export const grammarTemplates = defineOp({
         id: t.id,
         makes: t.makes,
         pattern: t.pattern,
-        what: t.what,
+        about: t.about,
         example: t.example,
         family: t.family,
         filledBy: t.boundTo,

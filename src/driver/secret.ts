@@ -65,6 +65,10 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
  */
 export interface SecretFieldDef {
   usual?: 'password' | 'card' | 'one-time code' | 'named secret';
+  /** What it counts as secret. */
+  about?: string;
+  /** A field it counts. */
+  example?: string;
   type?: string;
   autocomplete?: string[];
   words?: string[];

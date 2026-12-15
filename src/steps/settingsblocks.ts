@@ -28,6 +28,8 @@ export interface SettingsBlockDef {
   key: string;
   name: string;
   help?: string;
+  /** How its values are set. */
+  example?: string;
   fields: Record<string, SettingsField>;
   builtIn?: boolean;
 }
@@ -79,7 +81,13 @@ export function settingsBlocks(cwd = process.cwd()): SettingsBlockDef[] {
         `${join(SETTINGS_BLOCKS_DIR, f)} needs fields: { <name>: { type, help, default } }`,
       );
     for (const [n, fd] of Object.entries(d.fields)) if (fd.secret) fd.env ??= envName(key, n);
-    out.push({ key, name: d.name ?? key, ...(d.help ? { help: d.help } : {}), fields: d.fields });
+    out.push({
+      key,
+      name: d.name ?? key,
+      ...(d.help ? { help: d.help } : {}),
+      ...(d.example ? { example: d.example } : {}),
+      fields: d.fields,
+    });
   }
   return out;
 }

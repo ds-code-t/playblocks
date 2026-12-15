@@ -53,6 +53,8 @@ export interface OpContext {
 export interface OpDef<I = any> {
   name: string;
   summary: string;
+  /** How it is called, when its call shape from the parameters does not show it well. */
+  example?: string;
   tags: OpTags;
   params?: Params;
   /** Where the op must run. "session" ops run in the process that holds live sessions. */

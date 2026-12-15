@@ -34,7 +34,7 @@ import {
   masterSettings,
   HOOK_MOMENTS,
   SETTINGS_DEFAULTS,
-  SETTINGS_HELP,
+  SETTINGS_DEFS,
   type SettingsPatch,
   writeMasterSettings,
 } from './settings.ts';
@@ -209,7 +209,7 @@ export const settingsShowOp = defineOp({
     project: masterSettings(ctx.cwd),
     file: MASTER_FILE,
     launch: launchRows(ctx.cwd),
-    help: SETTINGS_HELP,
+    help: Object.fromEntries(Object.entries(SETTINGS_DEFS).map(([k, d]) => [k, d.about])),
     // Settings blocks of the project's own, and the built-in ones.
     blocks: (() => {
       try {

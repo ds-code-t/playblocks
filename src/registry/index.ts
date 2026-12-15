@@ -35,6 +35,17 @@ export {
   tagString,
   type View,
 } from './registry.ts';
+export {
+  DEF_KINDS,
+  type DefEntry,
+  type DefKind,
+  type DefinedAt,
+  KIND_NAMES,
+  kindId,
+  opEntry,
+  opExample,
+  unexplained,
+} from './definitions.ts';
 export { lazyModule } from './lazy.ts';
 export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, type ParamType, validate } from './schema.ts';

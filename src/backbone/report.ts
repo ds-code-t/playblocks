@@ -49,7 +49,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       )
       .join(', ');
     p(
-      `| ${k.id} | ${k.layer} | ${cell(k.job)} | ${roles} | ${(k.complete ?? []).join(', ') || '-'} | ${n} |`,
+      `| ${k.id} | ${k.layer} | ${cell(k.about)} | ${roles} | ${(k.complete ?? []).join(', ') || '-'} | ${n} |`,
     );
   }
   p('');
@@ -84,7 +84,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
           .join(', ')}`
       : '';
     p(
-      `| ${t.id} | ${t.makes} | ${code(t.pattern)} | ${cell(t.what)}${flags ? ` (${flags})` : ''} | ${t.example ? code(t.example) : ''} | ${cell(filled)} |`,
+      `| ${t.id} | ${t.makes} | ${code(t.pattern)} | ${cell(t.about)}${flags ? ` (${flags})` : ''} | ${t.example ? code(t.example) : ''} | ${cell(filled)} |`,
     );
   }
   p('', `Built-in lexemes: ${LEXEMES.join(', ')}.`, '');
@@ -102,7 +102,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
     p(
       `### ${k.id} (${k.layer})`,
       '',
-      cell(k.job),
+      cell(k.about),
       '',
       '| Key | Forms | Aliases | Fills | Group | Note |',
       '|---|---|---|---|---|---|',
@@ -128,7 +128,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       const note = [
         w.variantOf ? `variant of ${w.variantOf}` : '',
         w.fixed ? `fixed: ${w.fixed}` : '',
-        w.note ?? '',
+        w.about ?? '',
       ]
         .filter(Boolean)
         .join(' ');

@@ -20,7 +20,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'be',
     layer: 'structure',
-    job: 'links a thing to what is claimed about it, and carries the tense',
+    about: 'links a thing to what is claimed about it, and carries the tense',
     roles: [
       { id: 'now', what: 'the present', make: 'key' },
       { id: 'past', what: 'the past' },
@@ -29,7 +29,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'do',
     layer: 'structure',
-    job: 'carries `not` and the tense in front of a claim verb',
+    about: 'carries `not` and the tense in front of a claim verb',
     roles: [
       { id: 'now', what: 'the present', make: 'key' },
       { id: 'past', what: 'the past' },
@@ -38,14 +38,14 @@ export const KINDS: KindDef[] = [
   {
     id: 'reference',
     layer: 'structure',
-    job: 'points back to a thing, or names the starting set',
+    about: 'points back to a thing, or names the starting set',
     roles: [{ id: 'word', what: 'where a thing stands', make: 'key' }],
   },
   // Grammar words: a small set that fills a slot the templates define; a project may add one.
   {
     id: 'mode',
     layer: 'grammar',
-    job: 'says what happens to a step when it fails',
+    about: 'says what happens to a step when it fails',
     roles: [
       { id: 'front', what: 'in front of a step', make: 'key' },
       { id: 's', what: 'after a named actor, in front of a check', make: 's' },
@@ -55,25 +55,25 @@ export const KINDS: KindDef[] = [
   {
     id: 'actor',
     layer: 'grammar',
-    job: 'says who does the step',
+    about: 'says who does the step',
     roles: [{ id: 'word', what: 'in front of the verb', make: 'key' }],
   },
   {
     id: 'condition',
     layer: 'grammar',
-    job: 'opens a branch: what follows runs depending on whether something holds',
+    about: 'opens a branch: what follows runs depending on whether something holds',
     roles: [{ id: 'word', what: 'opens the condition', make: 'key' }],
   },
   {
     id: 'article',
     layer: 'grammar',
-    job: 'the plain how-many: the one meant, or any one',
+    about: 'the plain how-many: the one meant, or any one',
     roles: [{ id: 'word', what: 'in front of a noun', make: 'key' }],
   },
   {
     id: 'quantifier',
     layer: 'grammar',
-    job: 'says how many of a set',
+    about: 'says how many of a set',
     roles: [
       { id: 'word', what: 'in front of a noun, where something is asked', make: 'key' },
       { id: 'group', what: 'in front of `of` and a set' },
@@ -84,7 +84,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'order',
     layer: 'grammar',
-    job: 'compares an amount with a number',
+    about: 'compares an amount with a number',
     roles: [
       { id: 'word', what: 'after `is`, in front of a value', optional: true },
       { id: 'count', what: 'in front of a number of things', optional: true },
@@ -93,13 +93,13 @@ export const KINDS: KindDef[] = [
   {
     id: 'position',
     layer: 'grammar',
-    job: 'picks by place in a set',
+    about: 'picks by place in a set',
     roles: [{ id: 'word', what: 'in front of a noun', make: 'key' }],
   },
   {
     id: 'relation',
     layer: 'grammar',
-    job: 'relates what is on its left to what is on its right; `is` makes it a claim',
+    about: 'relates what is on its left to what is on its right; `is` makes it a claim',
     roles: [
       {
         id: 'word',
@@ -112,7 +112,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'claimverb',
     layer: 'grammar',
-    job: 'claims something about what is on its left, as a verb of its own',
+    about: 'claims something about what is on its left, as a verb of its own',
     stem: 'unS',
     roles: [
       { id: 'one', what: 'the claim about one thing', make: 'key' },
@@ -125,37 +125,37 @@ export const KINDS: KindDef[] = [
   {
     id: 'adverb',
     layer: 'grammar',
-    job: 'says how something is done or compared',
+    about: 'says how something is done or compared',
     roles: [{ id: 'word', what: 'right before a verb or a comparing word', make: 'key' }],
   },
   {
     id: 'saveoption',
     layer: 'grammar',
-    job: 'says where a saved value goes and how it is kept',
+    about: 'says where a saved value goes and how it is kept',
     roles: [{ id: 'word', what: 'after what `save` keeps, before its name', make: 'key' }],
   },
   {
     id: 'runoption',
     layer: 'grammar',
-    job: 'says how a flow or a test is run',
+    about: 'says how a flow or a test is run',
     roles: [{ id: 'word', what: 'after what `run` runs', make: 'key' }],
   },
   {
     id: 'endoption',
     layer: 'grammar',
-    job: 'says how a step that ends the test or a flow ends it',
+    about: 'says how a step that ends the test or a flow ends it',
     roles: [{ id: 'word', what: 'after the verb that ends it, or its reason', make: 'key' }],
   },
   {
     id: 'trackoption',
     layer: 'grammar',
-    job: 'says what happened to a tracked value',
+    about: 'says what happened to a tracked value',
     roles: [{ id: 'word', what: 'at the end of a `track` step', make: 'key' }],
   },
   {
     id: 'unit',
     layer: 'grammar',
-    job: 'the unit of an amount of time',
+    about: 'the unit of an amount of time',
     roles: [
       { id: 'one', what: 'after 1', make: 'key' },
       { id: 'many', what: 'after any other number', make: 'plural' },
@@ -165,7 +165,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'verb',
     layer: 'vocabulary',
-    job: 'the step does something',
+    about: 'the step does something',
     roles: [
       { id: 'base', what: 'with no actor, or after `I`', make: 'key' },
       { id: 's', what: 'after a named actor', make: 's' },
@@ -174,13 +174,13 @@ export const KINDS: KindDef[] = [
   {
     id: 'state',
     layer: 'vocabulary',
-    job: 'says what a thing is like now',
+    about: 'says what a thing is like now',
     roles: [{ id: 'word', what: 'after `is`, or in front of a noun', make: 'key' }],
   },
   {
     id: 'valuetype',
     layer: 'vocabulary',
-    job: 'a kind of value: names a part of a thing, says what a value is, or converts it',
+    about: 'a kind of value: names a part of a thing, says what a value is, or converts it',
     roles: [
       { id: 'one', what: 'everywhere', make: 'key' },
       { id: 'many', what: 'after a number above 1', optional: true },
@@ -189,7 +189,7 @@ export const KINDS: KindDef[] = [
   {
     id: 'type',
     layer: 'vocabulary',
-    job: 'a kind of thing on the page, or in the data',
+    about: 'a kind of thing on the page, or in the data',
     roles: [
       { id: 'one', what: 'one of them', make: 'key' },
       { id: 'many', what: 'several', make: 'plural', sets: ['number', 'many'] },
@@ -210,14 +210,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Line',
     pass: true,
     pattern: "Sentences | Sentences '.'",
-    what: 'A line is one sentence or several; a period ends each, and the last may go without.',
+    about: 'A line is one sentence or several; a period ends each, and the last may go without.',
   },
   {
     id: 'sentences',
     makes: 'Sentences',
     seq: true,
     pattern: "Sentence | Sentences '.' Sentence",
-    what: 'Sentences on one line, in order.',
+    about: 'Sentences on one line, in order.',
     example: 'in the Table: click the Cell. click the Link.',
   },
   {
@@ -225,27 +225,27 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Sentence',
     pass: true,
     pattern: 'Chain | Else',
-    what: 'A sentence is a chain of pieces, or an `else` with what follows it.',
+    about: 'A sentence is a chain of pieces, or an `else` with what follows it.',
   },
   {
     id: 'chain.steps',
     makes: 'Chain',
     pass: true,
     pattern: 'Steps',
-    what: 'The plain sentence: one step or several.',
+    about: 'The plain sentence: one step or several.',
   },
   {
     id: 'chain.block',
     makes: 'Chain',
     pattern: "Steps:steps ':'",
-    what: 'Steps that end with a colon: the lines under them belong to the last one.',
+    about: 'Steps that end with a colon: the lines under them belong to the last one.',
     example: 'wait for the Dialog as "d":',
   },
   {
     id: 'chain.else',
     makes: 'Chain',
     pattern: "Steps:steps ',' Else:else",
-    what: 'Steps, then a comma and the `else` that answers the `if` before them.',
+    about: 'Steps, then a comma and the `else` that answers the `if` before them.',
     example: 'if the "Save" Button is visible then click it, else click the "Retry" Button',
   },
   {
@@ -253,34 +253,37 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Chain',
     pass: true,
     pattern: 'Scene',
-    what: 'A sentence that starts with an opener or a condition.',
+    about: 'A sentence that starts with an opener or a condition.',
   },
   {
     id: 'chain.after',
     makes: 'Chain',
     pattern: 'Steps:steps StepSep:mark Scene:then',
-    what: 'Steps, then an opener or a condition for the rest of the sentence: one may stand wherever a step may.',
+    about:
+      'Steps, then an opener or a condition for the rest of the sentence: one may stand wherever a step may.',
     example: 'in the Table, verify the "Total" Text exists, in the Row:',
   },
   {
     id: 'chain.opener',
     makes: 'Scene',
     pattern: "Opener:opener OpenerSep:mark Chain:then | [block] Opener:opener ':'",
-    what: 'An opener sets the scene for what follows it: the rest of the sentence after a comma, the rest of the line and the lines under it after a colon.',
+    about:
+      'An opener sets the scene for what follows it: the rest of the sentence after a comma, the rest of the line and the lines under it after a colon.',
     example: 'in the Table, click the Cell',
   },
   {
     id: 'chain.cond',
     makes: 'Scene',
     pattern: "Cond:cond CondSep:mark Chain:then | [block] Cond:cond ':' | [block] Cond:cond 'then' ':'",
-    what: 'A condition and what depends on it. A colon at the end hands it to the lines under it.',
+    about: 'A condition and what depends on it. A colon at the end hands it to the lines under it.',
     example: 'if the "Save" Button is visible then click it',
   },
   {
     id: 'chain.mode',
     makes: 'Scene',
     pattern: "Mode.front:mode Naming? ':' Chain:then | [block] Mode.front:mode Naming? ':'",
-    what: 'A mode word with a colon right after it holds for the rest of the line and the lines under it; a name after it names how they went.',
+    about:
+      'A mode word with a colon right after it holds for the rest of the line and the lines under it; a name after it names how they went.',
     example: 'try as "login":',
   },
   {
@@ -289,20 +292,21 @@ export const TEMPLATES: TemplateDef[] = [
     partner: ['cond.branch'],
     miss: '`else` needs an `if` before it that has no `else` yet',
     pattern: "'else' Chain:then | [block] 'else' ':'",
-    what: '`else` answers the nearest `if` before it that has no `else` yet.',
+    about: '`else` answers the nearest `if` before it that has no `else` yet.',
     example: 'else click the "Retry" Button',
   },
   {
     id: 'mark.opener',
     makes: 'OpenerSep',
     pattern: "[comma] ',' | [colon] ':'",
-    what: 'After an opener: a comma reaches to the end of the sentence, a colon to the end of the line and the lines under it.',
+    about:
+      'After an opener: a comma reaches to the end of the sentence, a colon to the end of the line and the lines under it.',
   },
   {
     id: 'mark.cond',
     makes: 'CondSep',
     pattern: "[then] 'then' | [comma] ',' | [colon] ':'",
-    what: 'What ends a condition: `then`, a comma or a colon.',
+    about: 'What ends a condition: `then`, a comma or a colon.',
   },
 
   // ----- steps
@@ -311,7 +315,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Steps',
     seq: true,
     pattern: 'Step | Steps StepSep:mark Step',
-    what: 'Steps in a row, each separated from the next.',
+    about: 'Steps in a row, each separated from the next.',
     example: 'click the "Add" Button, click the "Save" Button',
   },
   {
@@ -319,13 +323,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'StepSep',
     pattern:
       "[comma] ',' | [semicolon] ';' | [arrow] '->' | [then] 'then' | [then] ',' 'then' | [join] ,?&~Phrase",
-    what: 'Between two steps: a comma, a semicolon, an arrow, `then`, or `and` / `or` in front of a verb.',
+    about: 'Between two steps: a comma, a semicolon, an arrow, `then`, or `and` / `or` in front of a verb.',
   },
   {
     id: 'step.act',
     makes: 'Step',
     pattern: 'Mode? Actor? Action:action Naming? Repeat?',
-    what: 'A step that does something: who does it, the action, a name for what it found, and how many times.',
+    about:
+      'A step that does something: who does it, the action, a name for what it found, and how many times.',
     example: 'click the "Add" Button 3 times',
   },
   {
@@ -333,7 +338,8 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Step',
     pattern:
       'Mode Checks:checks Naming? | Actor Mode Checks:checks Naming? | Actor Mode.s:mode Checks:checks Naming?',
-    what: 'A step that checks: one check or several, and a name for what it found (held 2026-12-11 09:36). With an actor, the mode word follows it.',
+    about:
+      'A step that checks: one check or several, and a name for what it found (held 2026-12-11 09:36). With an actor, the mode word follows it.',
     example: 'ensure the Row is checked',
   },
   {
@@ -341,21 +347,22 @@ export const TEMPLATES: TemplateDef[] = [
     // A whole sentence of its own: it never joins other steps with `and`, `,` or `then`.
     makes: 'Sentence',
     pattern: "[next] TEXT:name 'is' Any:value ':>' | [prev] '<:' TEXT:name 'is' Any:value",
-    what: 'A fused definition (Dan, 2026-12-14 4:40 PM; replaces `given`): gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
+    about:
+      'A fused definition (Dan, 2026-12-14 4:40 PM; replaces `given`): gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
     example: '"x" is the Row with a "red" Cell :>',
   },
   {
     id: 'repeat',
     makes: 'Repeat',
     pattern: "NUMBER:count 'times'",
-    what: 'How many times the action is done.',
+    about: 'How many times the action is done.',
   },
   {
     id: 'actor.self',
     makes: 'Actor',
     boundTo: 'actor',
     pattern: '<word>',
-    what: 'The actor who needs no name.',
+    about: 'The actor who needs no name.',
     example: 'I click the "Save" Button',
   },
   {
@@ -363,7 +370,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Actor',
     boundTo: 'actor',
     pattern: '<word> TEXT:name',
-    what: 'An actor with a name, in double quotes like every other name.',
+    about: 'An actor with a name, in double quotes like every other name.',
     example: 'User "Alice" clicks the "Save" Button',
   },
 
@@ -374,7 +381,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'verb',
     choices: { Obj: ACT },
     pattern: 'Adverb? <base>~Phrase {Obj/s} | Adverb? <s>~Phrase {Obj/s}',
-    what: 'A verb and what it acts on. The verb says what it takes: things, values, either, or nothing.',
+    about: 'A verb and what it acts on. The verb says what it takes: things, values, either, or nothing.',
     example: 'click the "Save" Button',
   },
   {
@@ -383,7 +390,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'verb',
     choices: { A: ACT, B: ACT.slice(0, 4) },
     pattern: 'Adverb? <base>~Phrase {A/s} <link> {B/s} | Adverb? <s>~Phrase {A/s} <link> {B/s}',
-    what: 'A verb with two slots and its own fixed word between them.',
+    about: 'A verb with two slots and its own fixed word between them.',
     example: 'enter "Dan" into the "Name" Textbox',
   },
   {
@@ -393,7 +400,7 @@ export const TEMPLATES: TemplateDef[] = [
     choices: { A: ACT, B: ACT.slice(0, 4) },
     pattern:
       'Adverb? <base>~Phrase {A/s} <link> {B/s} | Adverb? <base>~Phrase {A/s} | Adverb? <s>~Phrase {A/s} <link> {B/s} | Adverb? <s>~Phrase {A/s}',
-    what: 'A verb with two slots, the second of which may be left out.',
+    about: 'A verb with two slots, the second of which may be left out.',
     example: 'enter "Dan"',
   },
   {
@@ -402,7 +409,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'verb',
     choices: { A: ACT },
     pattern: 'Adverb? <base>~Phrase {A/s} <flag> | Adverb? <s>~Phrase {A/s} <flag>',
-    what: 'A verb, what it acts on, and a fixed phrase of its own that says how.',
+    about: 'A verb, what it acts on, and a fixed phrase of its own that says how.',
     example: 'run "Checkout" passing the current context',
   },
   {
@@ -411,7 +418,8 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'verb',
     choices: { A: ACT, O: ['SaveOpts', 'RunOpts', 'OpenOpts', 'EndOpts', 'CallOpts'] },
     pattern: 'Adverb? <base>~Phrase {A/s} {O:options} | Adverb? <s>~Phrase {A/s} {O:options}',
-    what: "A verb, what it acts on, and options of the verb's own kind that say how (the options of one verb are not another's).",
+    about:
+      "A verb, what it acts on, and options of the verb's own kind that say how (the options of one verb are not another's).",
     example: 'save the "Order ID" Text to the test',
   },
   {
@@ -421,7 +429,7 @@ export const TEMPLATES: TemplateDef[] = [
     choices: { A: ACT, B: ACT, O: ['TrackOpts', 'ShotOpts', 'EndOpts'] },
     pattern:
       'Adverb? <base>~Phrase {A/s} <link> {B/s} {O:options} | Adverb? <s>~Phrase {A/s} <link> {B/s} {O:options}',
-    what: "A verb with two slots, and options of the verb's own kind after the second.",
+    about: "A verb with two slots, and options of the verb's own kind after the second.",
     example: 'track "{{orderId}}" under "order" that was created',
   },
   {
@@ -429,15 +437,16 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'SaveOpts',
     seq: true,
     pattern: 'SaveOpt | SaveOpts SaveOpt',
-    what: 'Save options, in a row.',
+    about: 'Save options, in a row.',
   },
-  { id: 'saveopt.word', makes: 'SaveOpt', pass: true, pattern: 'Saveoption', what: 'One save option.' },
+  { id: 'saveopt.word', makes: 'SaveOpt', pass: true, pattern: 'Saveoption', about: 'One save option.' },
   {
     id: 'saveopt.keep',
     makes: 'SaveOpt',
     pattern:
       "[last] 'keeping' 'the' 'last' NUMBER:count | [first] 'keeping' 'the' 'first' NUMBER:count | [most] 'keeping' 'up' 'to' NUMBER:count",
-    what: 'How many values a saved name keeps: the last ones (the oldest roll off), the first ones (later ones are left out), or up to a number (more is an error).',
+    about:
+      'How many values a saved name keeps: the last ones (the oldest roll off), the first ones (later ones are left out), or up to a number (more is an error).',
     example: 'keeping the last 3',
   },
   {
@@ -445,13 +454,13 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Settings',
     list: { join: 'Item', comma: 'never' },
     pattern: 'Setting',
-    what: 'Settings joined by `and`.',
+    about: 'Settings joined by `and`.',
   },
   {
     id: 'setting',
     makes: 'Setting',
     pattern: "TEXT:name 'set' 'to' Text1:value",
-    what: 'One setting by name and the value it is set to.',
+    about: 'One setting by name and the value it is set to.',
     example: '"Time zone" set to "Asia/Tokyo"',
   },
 
@@ -460,21 +469,22 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'RunList',
     seq: true,
     pattern: 'RunOpt | RunList RunOpt',
-    what: 'Run options, in a row.',
+    about: 'Run options, in a row.',
   },
-  { id: 'runopt.word', makes: 'RunOpt', pass: true, pattern: 'Runoption', what: 'One run option.' },
+  { id: 'runopt.word', makes: 'RunOpt', pass: true, pattern: 'Runoption', about: 'One run option.' },
   {
     id: 'runopt.input',
     makes: 'RunOpt',
     pattern: "'passing' Text1:input",
-    what: 'A value a run is given as its input.',
+    about: 'A value a run is given as its input.',
     example: 'passing "{{order}}"',
   },
   {
     id: 'runopts',
     makes: 'RunOpts',
     pattern: "RunList:list | [using] RunList:list? 'using' Thing:profile",
-    what: 'How a run goes: its options, and last the profile whose defaults it takes (last, as a thing may be described further).',
+    about:
+      'How a run goes: its options, and last the profile whose defaults it takes (last, as a thing may be described further).',
     example: 'in the background using the "admin" Profile',
   },
   {
@@ -482,13 +492,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'CallOpts',
     seq: true,
     pattern: 'CallOpt | CallOpts CallOpt',
-    what: 'What a call is given, in a row.',
+    about: 'What a call is given, in a row.',
   },
   {
     id: 'callopt',
     makes: 'CallOpt',
     pattern: "[context] 'passing' 'the' 'current' 'context' | [input] 'passing' Text1:input",
-    what: 'A call given the current context, or a value as its input (only these: what follows a thing could describe it).',
+    about:
+      'A call given the current context, or a value as its input (only these: what follows a thing could describe it).',
     example: 'passing "{{order}}"',
   },
   {
@@ -496,7 +507,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'OpenOpts',
     pass: true,
     pattern: "'having' Settings",
-    what: 'Settings a thing is opened with (`with` would read as a filter of what is opened).',
+    about: 'Settings a thing is opened with (`with` would read as a filter of what is opened).',
     example: 'having "Device" set to "iPhone 13"',
   },
   {
@@ -504,14 +515,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'EndOpts',
     seq: true,
     pattern: 'EndOpt | EndOpts EndOpt',
-    what: 'How a step that ends the test or a flow ends it, in a row.',
+    about: 'How a step that ends the test or a flow ends it, in a row.',
   },
-  { id: 'endopt.word', makes: 'EndOpt', pass: true, pattern: 'Endoption', what: 'One end option.' },
+  { id: 'endopt.word', makes: 'EndOpt', pass: true, pattern: 'Endoption', about: 'One end option.' },
   {
     id: 'endopt.returning',
     makes: 'EndOpt',
     pattern: "'returning' Text1:returns",
-    what: 'What a flow that ends gives back.',
+    about: 'What a flow that ends gives back.',
     example: 'returning {{total}}',
   },
   {
@@ -519,14 +530,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'TrackOpts',
     pass: true,
     pattern: 'Trackoption',
-    what: 'What happened to a tracked value.',
+    about: 'What happened to a tracked value.',
     example: 'that was created',
   },
   {
     id: 'shotopts',
     makes: 'ShotOpts',
     pattern: "'reaching' NUMBER:around 'pixels' 'around' 'it'",
-    what: 'A margin around what a picture is taken of.',
+    about: 'A margin around what a picture is taken of.',
     example: 'reaching 10 pixels around it',
   },
   // ----- conditions and openers
@@ -535,7 +546,8 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Cond',
     boundTo: 'condition',
     pattern: '<word> Mode.cond? Checks:checks | <word> Mode.cond? Actor? Action:action Naming?',
-    what: 'A condition that is tried once; an `else` may answer it. An action as the condition may name what it found.',
+    about:
+      'A condition that is tried once; an `else` may answer it. An action as the condition may name what it found.',
     example: 'if the "Save" Button is visible',
   },
   {
@@ -543,7 +555,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Cond',
     boundTo: 'condition',
     pattern: '<word> Mode.cond? Checks:checks | <word> Mode.cond? Actor? Action:action',
-    what: 'A condition that is tried again and again; no `else` answers it.',
+    about: 'A condition that is tried again and again; no `else` answers it.',
     example: 'until {{count}} is greater than 5',
   },
   {
@@ -552,21 +564,22 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     implied: { is: 'noun.ref', word: 'anything' },
     pattern: 'Filter:first Naming? | Filter:first Links:links Naming?',
-    what: 'A filter with nothing before it: it describes anything, and sets the scene for what follows.',
+    about: 'A filter with nothing before it: it describes anything, and sets the scene for what follows.',
     example: 'in the Table and above the Footer, click the Link',
   },
   {
     id: 'opener.hood',
     makes: 'Opener',
     pattern: "'under' 'the' 'hood'",
-    what: 'What follows is found and done under the hood: by what the page is made of, not only by what a person sees (CS 27).',
+    about:
+      'What follows is found and done under the hood: by what the page is made of, not only by what a person sees (CS 27).',
     example: 'under the hood, click the "b2" Checkbox',
   },
   {
     id: 'opener.times',
     makes: 'Opener',
     pattern: "NUMBER:count 'times'",
-    what: 'Does what follows that many times.',
+    about: 'Does what follows that many times.',
     example: '3 times: click the "Add" Button',
   },
 
@@ -575,7 +588,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'check.bare',
     makes: 'Checks',
     pattern: 'Anys:subject',
-    what: 'A check with no claim: the thing is there, in the number its how-many word asks for.',
+    about: 'A check with no claim: the thing is there, in the number its how-many word asks for.',
     example: 'ensure no "Error" Text',
   },
   {
@@ -583,14 +596,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Checks',
     list: { join: 'Item', comma: 'only' },
     pattern: 'Check',
-    what: 'Several checks in one step: each new one comes after a comma and `and` or `or`.',
+    about: 'Several checks in one step: each new one comes after a comma and `and` or `or`.',
     example: 'ensure exactly 3 Rows exist, and every Row is checked',
   },
   {
     id: 'check',
     makes: 'Check',
     pattern: 'Anys:subject Claims:claims',
-    what: 'What is checked and what is claimed about it.',
+    about: 'What is checked and what is claimed about it.',
     example: 'the Row is checked',
   },
   {
@@ -598,7 +611,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Claims',
     list: { join: 'Claim', comma: 'never' },
     pattern: 'Claim',
-    what: 'Several claims about the same subject, joined by `and` or by `or`, with no comma.',
+    about: 'Several claims about the same subject, joined by `and` or by `or`, with no comma.',
     example: 'contains "Dan" and is enabled',
   },
   {
@@ -606,14 +619,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Claim',
     pass: true,
     pattern: 'ClaimCores',
-    what: 'A claim at the top of a check: its object may be a list, and each item may be described.',
+    about: 'A claim at the top of a check: its object may be a list, and each item may be described.',
     example: 'contains a number or a date',
   },
   {
     id: 'claim.group',
     makes: 'Claim',
     pattern: "'(' Claims:group ')'",
-    what: 'A group of claims: read first, then treated as one claim.',
+    about: 'A group of claims: read first, then treated as one claim.',
     example: '(contains "A" or contains "B") and is enabled',
   },
   {
@@ -621,14 +634,15 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['1', 's'],
     makes: 'ClaimCore@',
     pattern: 'Is:tense States:states | Is:tense Not StateItem:states',
-    what: 'Claims a state, or several joined by `and` or `or`.',
+    about: 'Claims a state, or several joined by `and` or `or`.',
     example: 'is checked and enabled',
   },
   {
     id: 'claim.state.where',
     makes: 'ClaimCores',
     pattern: 'Is:tense States:states Filter:where | Is:tense Not StateItem:states Filter:where',
-    what: 'A state claimed, and where or when: a claim with no object may end with one filter, which narrows the claim.',
+    about:
+      'A state claimed, and where or when: a claim with no object may end with one filter, which narrows the claim.',
     example: 'was displayed in the last 5 seconds',
   },
   {
@@ -636,7 +650,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['1', 's'],
     makes: 'ClaimCore@',
     pattern: 'Is:tense Not? Adverb? Same@:what',
-    what: 'Claims what it is: a written or stored value, or a noun with `the`, `a` or `an` in front.',
+    about: 'Claims what it is: a written or stored value, or a noun with `the`, `a` or `an` in front.',
     example: 'is a number',
   },
   {
@@ -644,35 +658,35 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'SameN',
     pass: true,
     pattern: 'Group | Pronoun | NounA',
-    what: 'A noun a thing can be said to be.',
+    about: 'A noun a thing can be said to be.',
   },
   {
     id: 'same.one',
     makes: 'Same1',
     pass: true,
     pattern: 'SameN | Lit | Ref',
-    what: 'What a thing can be said to be: one, bare.',
+    about: 'What a thing can be said to be: one, bare.',
   },
   {
     id: 'same',
     makes: 'Same',
     run: true,
     pattern: 'Same1:head | SameN:head Links:links',
-    what: 'What a thing can be said to be, and what describes it.',
+    about: 'What a thing can be said to be, and what describes it.',
   },
   {
     id: 'sames',
     makes: 'Sames',
     list: { join: 'Item', comma: 'never' },
     pattern: 'Same',
-    what: 'What a thing can be said to be: one or several, joined by `and` or by `or`.',
+    about: 'What a thing can be said to be: one or several, joined by `and` or by `or`.',
   },
   {
     id: 'noun.a',
     makes: 'NounA',
     opens: true,
     pattern: 'Article:det Core | Article:det Core Parts:parts | Article:det ValueType:type',
-    what: 'A noun with the plain how-many in front: the only kind `is` takes.',
+    about: 'A noun with the plain how-many in front: the only kind `is` takes.',
     example: 'is the 2nd checked Row',
   },
   {
@@ -680,30 +694,30 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'States',
     list: { join: 'State', comma: 'never' },
     pattern: 'StateItem',
-    what: 'States joined by `and` or by `or`: one joiner in a list, and a group to mix them.',
+    about: 'States joined by `and` or by `or`: one joiner in a list, and a group to mix them.',
     example: 'visible and (checked or enabled)',
   },
-  { id: 'state.one', makes: 'StateItem', pass: true, pattern: 'State', what: 'One state.' },
+  { id: 'state.one', makes: 'StateItem', pass: true, pattern: 'State', about: 'One state.' },
   {
     id: 'state.group',
     makes: 'StateItem',
     pattern: "'(' States:group ')'",
-    what: 'A group of states: read first, then treated as one state.',
+    about: 'A group of states: read first, then treated as one state.',
     example: '(checked or enabled)',
   },
   {
     id: 'is',
     makes: 'Is',
     pattern: '[now] Be.now:skip | [past] Be.past:skip',
-    what: 'The linking word, in the present or the past.',
+    about: 'The linking word, in the present or the past.',
   },
   {
     id: 'dont',
     makes: 'Dont',
     pattern: "[now] Do.now:skip 'not' | [past] Do.past:skip 'not'",
-    what: '`not` in front of a claim verb, in the present or the past.',
+    about: '`not` in front of a claim verb, in the present or the past.',
   },
-  { id: 'not', makes: 'Not', pattern: "'not'", what: 'Plain not.' },
+  { id: 'not', makes: 'Not', pattern: "'not'", about: 'Plain not.' },
 
   // ----- the predicate families: one pairing, in every position it can stand
   {
@@ -714,7 +728,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'relation',
     choices: { Obj: OBJ },
     pattern: 'Is:tense Not? Adverb? <word> {Obj/@}',
-    what: 'A relation as a claim: `is` in front of it.',
+    about: 'A relation as a claim: `is` in front of it.',
     example: 'is in the Table',
   },
   {
@@ -724,7 +738,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'relation',
     choices: { Obj: OBJ },
     pattern: 'Not? <word> {Obj/1}',
-    what: 'A relation as a filter: right after the noun.',
+    about: 'A relation as a filter: right after the noun.',
     example: 'the Row in the Table',
   },
   {
@@ -735,7 +749,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'relation',
     choices: { Obj: OBJ },
     pattern: 'Is:tense Not? <word> {Obj/1:from} and~Item {Obj/1:to}',
-    what: 'A relation between two ends, as a claim.',
+    about: 'A relation between two ends, as a claim.',
     example: 'is between 3 and 5',
   },
   {
@@ -745,7 +759,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'relation',
     choices: { Obj: OBJ },
     pattern: 'Not? <word> {Obj/1:from} and~Item {Obj/1:to}',
-    what: 'A relation between two ends, as a filter.',
+    about: 'A relation between two ends, as a filter.',
     example: 'the Row between the Header and the Footer',
   },
   {
@@ -757,7 +771,7 @@ export const TEMPLATES: TemplateDef[] = [
     choices: { Obj: OBJ },
     pattern:
       '[now] Adverb? <one> {Obj/@} | [now] Adverb? <many> {Obj/@} | [not] Dont:tense Adverb? <many> {Obj/@} | [past] Adverb? <past> {Obj/@}',
-    what: 'A claim verb and its object, in each of its forms.',
+    about: 'A claim verb and its object, in each of its forms.',
     example: 'contains "Dan"',
   },
   {
@@ -767,7 +781,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'claimverb',
     choices: { Obj: OBJ },
     pattern: 'Not? <ing> {Obj/1}',
-    what: 'A claim verb as a filter: its -ing form right after the noun.',
+    about: 'A claim verb as a filter: its -ing form right after the noun.',
     example: 'the Row containing "Dan"',
   },
   {
@@ -777,7 +791,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'ClaimCore@',
     boundTo: 'claimverb',
     pattern: '[now] <one> | [now] <many> | [not] Dont:tense <many> | [past] <past>',
-    what: 'A claim verb that takes no object.',
+    about: 'A claim verb that takes no object.',
     example: 'exists',
   },
   {
@@ -787,7 +801,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'claimverb',
     pattern:
       '[now] <one> Filter:where | [now] <many> Filter:where | [not] Dont:tense <many> Filter:where | [past] <past> Filter:where',
-    what: 'A claim verb with no object, and where or when.',
+    about: 'A claim verb with no object, and where or when.',
     example: 'exists in the Table',
   },
   {
@@ -796,7 +810,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Filter',
     boundTo: 'claimverb',
     pattern: 'Not? <ing>',
-    what: 'A claim verb with no object, as a filter.',
+    about: 'A claim verb with no object, as a filter.',
     example: 'the Rows not existing',
   },
   {
@@ -806,7 +820,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'ClaimCore@',
     boundTo: 'order',
     pattern: 'Is:tense Not? Adverb? <word> Value@:obj',
-    what: 'An ordering as a claim about a value.',
+    about: 'An ordering as a claim about a value.',
     example: 'is greater than 5',
   },
   {
@@ -815,7 +829,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Det',
     boundTo: 'order',
     pattern: '<count> NUMBER:count',
-    what: 'An ordering as a how-many: in front of a number of things.',
+    about: 'An ordering as a how-many: in front of a number of things.',
     example: 'at least 3 Rows',
   },
   {
@@ -824,14 +838,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'QuantOf',
     boundTo: 'order',
     pattern: '<count> COUNTOF:count',
-    what: 'An ordering as a how-many of a set.',
+    about: 'An ordering as a how-many of a set.',
     example: 'at least 2 of the Rows',
   },
   {
     id: 'naming',
     makes: 'Naming',
     pattern: "'as' TEXT:name",
-    what: 'Gives what stands before it a name, for the rest of the line and the lines under it.',
+    about: 'Gives what stands before it a name, for the rest of the line and the lines under it.',
     example: 'for every Row as "r":',
   },
 
@@ -841,14 +855,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Links',
     seq: true,
     pattern: 'Link | Links Link',
-    what: 'What follows a noun, in order.',
+    about: 'What follows a noun, in order.',
   },
   {
     id: 'link.next',
     makes: 'Link',
     attach: 'nearest',
     pattern: 'Filter:what',
-    what: 'A filter with nothing in front of it describes the nearest noun before it.',
+    about: 'A filter with nothing in front of it describes the nearest noun before it.',
     example: 'the Row with a Cell containing "A" with a Button',
   },
   {
@@ -856,7 +870,8 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Link',
     attach: 'first',
     pattern: '&~Filter Filter:what',
-    what: 'A filter after `and` or `or` goes back to the first noun of the phrase. One joiner for all that describes one noun.',
+    about:
+      'A filter after `and` or `or` goes back to the first noun of the phrase. One joiner for all that describes one noun.',
     example: 'the Row with a Cell containing "A" and with a Button',
   },
   {
@@ -864,7 +879,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Link',
     attach: 'nearest',
     pattern: 'That:what',
-    what: 'A that-clause describes the nearest noun before it.',
+    about: 'A that-clause describes the nearest noun before it.',
     example: 'the Checkbox that is checked',
   },
   {
@@ -874,14 +889,14 @@ export const TEMPLATES: TemplateDef[] = [
     like: ['link.that', 'link.andthat'],
     miss: '`and that` needs a `that` before it: it describes the same thing',
     pattern: '&~That That:what',
-    what: '`and that` or `or that` describes the same noun as the `that` before it.',
+    about: '`and that` or `or that` describes the same noun as the `that` before it.',
     example: 'a Cell that contains "A" and that contains "B"',
   },
   {
     id: 'that',
     makes: 'That',
     pattern: "'that' ClaimCore1:claim",
-    what: 'A claim used as a filter. Its object is one thing or value, never a list.',
+    about: 'A claim used as a filter. Its object is one thing or value, never a list.',
     example: 'that is checked',
   },
 
@@ -892,14 +907,14 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pass: true,
     pattern: '@NounT | @NounOf | Group | Pronoun',
-    what: 'A thing named by a noun: it can be described.',
+    about: 'A thing named by a noun: it can be described.',
   },
   {
     id: 'thing.selector',
     makes: '@NounT',
     shapes: ['', 'Act'],
     pattern: "'the' SELECTOR:selector",
-    what: "A thing found by a named selector from the project's selectors file (under the hood).",
+    about: "A thing found by a named selector from the project's selectors file (under the hood).",
     example: 'the @ui.nameBox',
   },
   {
@@ -907,7 +922,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'ValueN',
     pass: true,
     pattern: 'NounP | NounV | Group',
-    what: 'A value named by a noun: it can be described.',
+    about: 'A value named by a noun: it can be described.',
   },
   {
     id: 'any.noun',
@@ -915,7 +930,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pass: true,
     pattern: '@NounT | @NounOf | Group | Pronoun | @NounP | @NounV',
-    what: 'A thing or a value named by a noun.',
+    about: 'A thing or a value named by a noun.',
   },
   {
     id: 'thing.one',
@@ -923,14 +938,14 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pass: true,
     pattern: '@ThingN | Ref',
-    what: 'One thing, bare.',
+    about: 'One thing, bare.',
   },
   {
     id: 'value.one',
     makes: 'Value1',
     pass: true,
     pattern: 'ValueN | Lit | Ref | NounW',
-    what: 'One value, bare.',
+    about: 'One value, bare.',
   },
   {
     id: 'any.one',
@@ -938,14 +953,14 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pass: true,
     pattern: '@AnyN | Lit | Ref | @NounW',
-    what: 'One thing or value, bare.',
+    about: 'One thing or value, bare.',
   },
   {
     id: 'text.one',
     makes: 'Text1',
     pass: true,
     pattern: 'Lit | Ref',
-    what: 'One written value or stored value.',
+    about: 'One written value or stored value.',
   },
   {
     id: 'thing',
@@ -953,14 +968,14 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     run: true,
     pattern: '@Thing1:head | @ThingN:head Links:links',
-    what: 'One thing and what describes it.',
+    about: 'One thing and what describes it.',
   },
   {
     id: 'value',
     makes: 'Value',
     run: true,
     pattern: 'Value1:head | ValueN:head Links:links',
-    what: 'One value and what describes it.',
+    about: 'One value and what describes it.',
   },
   {
     id: 'any',
@@ -968,7 +983,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     run: true,
     pattern: '@Any1:head | @AnyN:head Links:links',
-    what: 'One thing or value and what describes it.',
+    about: 'One thing or value and what describes it.',
   },
   {
     id: 'things',
@@ -976,7 +991,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     list: { join: 'Item', comma: 'never' },
     pattern: '@Thing',
-    what: 'Things joined by `and` or by `or`.',
+    about: 'Things joined by `and` or by `or`.',
     example: 'the "Save" Button and the "Cancel" Button',
   },
   {
@@ -984,7 +999,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Values',
     list: { join: 'Item', comma: 'never' },
     pattern: 'Value',
-    what: 'Values joined by `and` or by `or`.',
+    about: 'Values joined by `and` or by `or`.',
   },
   {
     id: 'anys',
@@ -992,14 +1007,14 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     list: { join: 'Item', comma: 'never' },
     pattern: '@Any',
-    what: 'Things or values joined by `and` or by `or`.',
+    about: 'Things or values joined by `and` or by `or`.',
   },
   {
     id: 'texts',
     makes: 'Texts',
     list: { join: 'Item', comma: 'never' },
     pattern: 'Text1',
-    what: 'Written values joined by `and` or by `or`.',
+    about: 'Written values joined by `and` or by `or`.',
     example: '"Red" and "Blue"',
   },
 
@@ -1009,13 +1024,14 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Core',
     inline: true,
     pattern: 'Position? FrontStates:states? ValueType:kind? Name? TYPE:type PICK:pick? Within?',
-    what: 'What a noun is made of after its how-many: a place, states, the kind of value it holds, its name, its type, a pick by number, and a margin on its count.',
+    about:
+      'What a noun is made of after its how-many: a place, states, the kind of value it holds, its name, its type, a pick by number, and a margin on its count.',
   },
   {
     id: 'within',
     makes: 'Within',
     pattern: "'within' NUMBER:by",
-    what: 'How far off a count may be: a number of things.',
+    about: 'How far off a count may be: a number of things.',
     example: 'exactly 3 Rows within 1',
   },
   {
@@ -1024,7 +1040,8 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     opens: true,
     pattern: '@Det:det Core | Name? TYPE:type PICK:pick?',
-    what: 'A thing: how many, which place, its states, the kind of value it holds, its name, its type, and a pick by number. Where it is acted on, its how-many word is one an action takes.',
+    about:
+      'A thing: how many, which place, its states, the kind of value it holds, its name, its type, and a pick by number. Where it is acted on, its how-many word is one an action takes.',
     example: 'the 2nd checked "Save" Button',
   },
   {
@@ -1032,7 +1049,8 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@NounP',
     shapes: ['', 'Act'],
     pattern: '@NounT:of Parts:parts | Group:of Parts:parts | Pronoun:of Parts:parts',
-    what: 'A part of a thing: the value type right after the noun reads it. What follows describes the thing, not the part.',
+    about:
+      'A part of a thing: the value type right after the noun reads it. What follows describes the thing, not the part.',
     example: 'the Row label',
   },
   {
@@ -1041,7 +1059,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     opens: true,
     pattern: '@Det:det ValueType:type | @Det:det ValueType.many:type | @Det:det Name ValueType:type',
-    what: 'A value named by its kind, with its name in front when it has one.',
+    about: 'A value named by its kind, with its name in front when it has one.',
     example: 'a number',
   },
   {
@@ -1049,7 +1067,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@NounW',
     shapes: ['', 'Act'],
     pattern: '@Det:det Position Unit:unit | @Det:det Position Unit.many:unit',
-    what: 'A stretch of time, named like a noun: `in` narrows over time as it does over place.',
+    about: 'A stretch of time, named like a noun: `in` narrows over time as it does over place.',
     example: 'in the last 5 seconds',
   },
   {
@@ -1058,7 +1076,7 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     opens: true,
     pattern: '@QuantOf:det OfBase:of',
-    what: 'So many of a set.',
+    about: 'So many of a set.',
     example: 'none of the Rows',
   },
   {
@@ -1066,7 +1084,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Group',
     opens: true,
     pattern: "'(' Anys:group ')'",
-    what: 'A group: read first, then treated as one piece.',
+    about: 'A group: read first, then treated as one piece.',
     example: '(the 2nd Row) containing "A"',
   },
   {
@@ -1074,7 +1092,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Pronoun',
     opens: true,
     pattern: 'Reference:word',
-    what: 'A word that points back, or stands for anything.',
+    about: 'A word that points back, or stands for anything.',
     example: 'click it',
   },
   {
@@ -1082,27 +1100,27 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'OfBase',
     pass: true,
     pattern: 'NounT | Group | Ref | Pronoun',
-    what: 'The set that `of` takes from.',
+    about: 'The set that `of` takes from.',
   },
   {
     id: 'of.quant',
     makes: 'QuantOf',
     pattern: "Quantifier.group:word 'of'",
-    what: 'A how-many word in its form in front of `of`, where something is asked.',
+    about: 'A how-many word in its form in front of `of`, where something is asked.',
     example: 'none of the Rows',
   },
   {
     id: 'of.quant.act',
     makes: 'ActQuantOf',
     pattern: "Quantifier.actof:word 'of'",
-    what: 'A how-many word in its form in front of `of`, in front of what an action acts on.',
+    about: 'A how-many word in its form in front of `of`, in front of what an action acts on.',
     example: 'click all of the Rows',
   },
   {
     id: 'of.number',
     makes: 'ActQuantOf',
     pattern: 'COUNTOF:count',
-    what: 'A plain number of a set to act on. A number right before `of` always counts.',
+    about: 'A plain number of a set to act on. A number right before `of` always counts.',
     example: 'click 2 of the Rows',
   },
   {
@@ -1111,28 +1129,29 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pass: true,
     pattern: 'Article',
-    what: 'The plain how-many.',
+    about: 'The plain how-many.',
   },
   {
     id: 'det.quant',
     makes: 'Det',
     pass: true,
     pattern: 'Quantifier',
-    what: 'A how-many word, where something is asked: in a check or a filter.',
+    about: 'A how-many word, where something is asked: in a check or a filter.',
   },
   {
     id: 'det.quant.act',
     makes: 'ActDet',
     pass: true,
     pattern: 'Quantifier.act',
-    what: 'A how-many word in front of what an action acts on.',
+    about: 'A how-many word in front of what an action acts on.',
     example: 'click every Button',
   },
   {
     id: 'det.number',
     makes: 'ActDet',
     pattern: 'NUMBER:count',
-    what: 'A plain number of things to act on: the first that many found. In a check or a filter the count word is written (`exactly 3`, `at least 3`).',
+    about:
+      'A plain number of things to act on: the first that many found. In a check or a filter the count word is written (`exactly 3`, `at least 3`).',
     example: 'click 3 Buttons',
   },
   {
@@ -1140,7 +1159,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@Det',
     shapes: ['', 'Act'],
     pattern: "'the' 'only' | 'the' 'only' NUMBER:count",
-    what: 'These and no others.',
+    about: 'These and no others.',
     example: 'the only 3 Rows',
   },
   {
@@ -1148,14 +1167,15 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Position',
     pattern:
       "ORDINAL:nth | [fromlast] ORDINAL:nth 'from' 'last' | [range] ORDINAL:from 'to' ORDINAL:to | [tolast] ORDINAL:from 'to' 'last' | [tofromlast] ORDINAL:from 'to' ORDINAL:to 'from' 'last'",
-    what: 'A place by number, from the start or from the end, or a range of places (`the 2nd to last Rows`: from the 2nd to the last).',
+    about:
+      'A place by number, from the start or from the end, or a range of places (`the 2nd to last Rows`: from the 2nd to the last).',
     example: 'the 2nd from last Row',
   },
   {
     id: 'position.end',
     makes: 'Position',
     pattern: 'Position.word:word | Position.word:word NUMBER:count',
-    what: 'The first or the last, or so many of them.',
+    about: 'The first or the last, or so many of them.',
     example: 'the first 3 Rows',
   },
   {
@@ -1163,28 +1183,28 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'FrontStates',
     seq: true,
     pattern: 'State | FrontStates State',
-    what: 'States in front of a noun.',
+    about: 'States in front of a noun.',
   },
   {
     id: 'name',
     makes: 'Name',
     pass: true,
     pattern: 'TEXT | PATTERN | VALUE | REF',
-    what: 'The name of a thing, in front of its type.',
+    about: 'The name of a thing, in front of its type.',
   },
   {
     id: 'parts',
     makes: 'Parts',
     seq: true,
     pattern: 'Part | Parts Part',
-    what: 'Parts read one after another.',
+    about: 'Parts read one after another.',
     example: 'the Row address zip-code',
   },
   {
     id: 'part',
     makes: 'Part',
     pattern: 'ValueType:type | [many] ValueType.many:type | TEXT:name ValueType:type | MEMBER:member',
-    what: 'One part: a value type, a named one, or a stored member.',
+    about: 'One part: a value type, a named one, or a stored member.',
     example: 'the Link "href" attribute',
   },
 
@@ -1194,37 +1214,38 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Quoted',
     pass: true,
     pattern: 'TEXT | VALUE | PATTERN',
-    what: 'A value written out in quotes or slashes.',
+    about: 'A value written out in quotes or slashes.',
   },
-  { id: 'lit.plain', makes: 'Lit0', pass: true, pattern: 'Quoted | NUMBER', what: 'A value written out.' },
-  { id: 'lit', makes: 'Lit', pass: true, pattern: 'Lit0', what: 'A written value, as it is.' },
+  { id: 'lit.plain', makes: 'Lit0', pass: true, pattern: 'Quoted | NUMBER', about: 'A value written out.' },
+  { id: 'lit', makes: 'Lit', pass: true, pattern: 'Lit0', about: 'A written value, as it is.' },
   {
     id: 'lit.within',
     makes: 'Lit',
     pattern: "Lit0:value 'within' Lit0:by | Ref:value 'within' Lit0:by",
-    what: 'A value with a margin: how far off what is compared with it may be. The margin stands right after the value.',
+    about:
+      'A value with a margin: how far off what is compared with it may be. The margin stands right after the value.',
     example: 'equals 5 within 1',
   },
   {
     id: 'lit.typed',
     makes: 'Lit0',
     pattern: 'Quoted:of Parts:parts',
-    what: 'A written value read as a kind of value.',
+    about: 'A written value read as a kind of value.',
     example: '"hunter2" mask',
   },
   {
     id: 'lit.amount',
     makes: 'Lit0',
     pattern: 'NUMBER:count Unit:unit | NUMBER:count Unit.many:unit',
-    what: 'An amount of time.',
+    about: 'An amount of time.',
     example: '30 seconds',
   },
-  { id: 'ref', makes: 'Ref', pass: true, pattern: 'REF', what: 'A stored value or thing.' },
+  { id: 'ref', makes: 'Ref', pass: true, pattern: 'REF', about: 'A stored value or thing.' },
   {
     id: 'ref.typed',
     makes: 'Ref',
     pattern: 'REF:of Parts:parts',
-    what: 'A stored value read as a kind of value, or one of its members.',
+    about: 'A stored value read as a kind of value, or one of its members.',
     example: '{{a}} number',
   },
 ];
@@ -1288,7 +1309,7 @@ export const WORDS: WordDef[] = [
   word('reference', 'anything', { fixed: 'names the starting set' }),
 
   // ----- grammar words
-  word('mode', 'ensure', { note: 'The default: a step with no mode word is an `ensure`.' }),
+  word('mode', 'ensure', { about: 'The default: a step with no mode word is an `ensure`.' }),
   word('mode', 'verify', { forms: { cond: 'verified' } }),
   word('mode', 'try', { forms: { cond: 'able to' } }),
   word('actor', 'I', { uses: [{ template: 'actor.self' }] }),
@@ -1301,7 +1322,7 @@ export const WORDS: WordDef[] = [
   word('quantifier', 'any', { forms: { group: 'any', act: 'any', actof: 'any' } }),
   word('quantifier', 'some', {
     forms: { group: 'some' },
-    note: 'Only where something is asked: `click some …` does not say which (held 2026-12-12 23:36).',
+    about: 'Only where something is asked: `click some …` does not say which (held 2026-12-12 23:36).',
   }),
   word('quantifier', 'no', { forms: { group: 'none', act: 'no', actof: 'none' } }),
   word('order', 'greater than', {
@@ -1328,18 +1349,19 @@ export const WORDS: WordDef[] = [
     forms: { count: 'exactly' },
     uses: [{ template: 'order.count' }, { template: 'order.of' }],
     group: 'order',
-    note: 'A how-many only. As a claim it is `is` or `equals`; as a way of comparing it is `precisely`.',
+    about: 'A how-many only. As a claim it is `is` or `equals`; as a way of comparing it is `precisely`.',
   }),
   word('position', 'first'),
   word('position', 'last'),
   ...many('position', 'next, previous, new, other', {
-    note: '`next` is the thing after `it` on the page, `previous` the one before it (`click the next Button`); for a Tab or a Browser, the one to the right or left of the current one. `new` is the tab or browser opened last; `other` the one that is not current.',
+    about:
+      '`next` is the thing after `it` on the page, `previous` the one before it (`click the next Button`); for a Tab or a Browser, the one to the right or left of the current one. `new` is the tab or browser opened last; `other` the one that is not current.',
   }),
   rel('in', 'Any', 'inclusion'),
   rel('of', 'Thing', 'inclusion'),
   rel('from', 'Any', 'inclusion'),
   rel('for', 'ActAny', 'inclusion', {
-    note: 'What follows is done for each: it takes the how-many words of an action (`for 3 Buttons:`).',
+    about: 'What follows is done for each: it takes the how-many words of an action (`for 3 Buttons:`).',
   }),
   rel('near', 'Thing', 'place'),
   rel('above', 'Thing', 'place'),
@@ -1347,10 +1369,10 @@ export const WORDS: WordDef[] = [
   rel('left of', 'Thing', 'place'),
   rel('right of', 'Thing', 'place'),
   rel('before', 'Any', 'order', {
-    note: 'Earlier in the order of what it compares: on the page for things, in the list for values.',
+    about: 'Earlier in the order of what it compares: on the page for things, in the list for values.',
   }),
   rel('after', 'Any', 'order', {
-    note: 'Later in the order of what it compares: on the page for things, in the list for values.',
+    about: 'Later in the order of what it compares: on the page for things, in the list for values.',
   }),
   word('relation', 'between', { uses: [{ template: 'span', accepts: { Obj: 'Any' } }], group: 'order' }),
   claimVerb('contains', 'Any', 'inclusion'),
@@ -1360,18 +1382,19 @@ export const WORDS: WordDef[] = [
   claimVerb('overlaps', 'Thing', 'place'),
   claimVerb('with', 'Any', 'inclusion', {
     forms: { one: 'has', many: 'have', ing: 'with', past: 'had' },
-    note: 'The filter is `with`; the claim is `has`.',
+    about: 'The filter is `with`; the claim is `has`.',
   }),
   word('claimverb', 'exists', { uses: [{ template: 'alone' }], group: 'presence' }),
   ...many('adverb', 'loosely, precisely, literally, numerically', { group: 'comparing' }),
   word('adverb', 'immediately', { group: 'timing' }),
   ...many('adverb', 'horizontally, vertically, straight', {
     group: 'path',
-    note: 'The path the mouse takes: `horizontally hover over …` moves along first, then down.',
+    about: 'The path the mouse takes: `horizontally hover over …` moves along first, then down.',
   }),
   ...many('saveoption', 'to the step, to the parent, to the test, to the run', { group: 'where' }),
   ...many('endoption', 'anyway, without cleanup', {
-    note: '`pass the test anyway` passes after soft failures; `without cleanup` skips the cleanup steps (locked 2026-12-03).',
+    about:
+      '`pass the test anyway` passes after soft failures; `without cleanup` skips the cleanup steps (locked 2026-12-03).',
   }),
   ...many('saveoption', 'kept whole, kept constant, kept secret, kept per writer, kept single', {
     group: 'how',
@@ -1400,43 +1423,46 @@ export const WORDS: WordDef[] = [
     [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'OpenOpts' } }],
     'outcome',
     {
-      note: 'A Browser may be opened with settings: `open a new Browser having "Device" set to "iPhone 13" as "Phone"`.',
+      about:
+        'A Browser may be opened with settings: `open a new Browser having "Device" set to "iPhone 13" as "Phone"`.',
     },
   ),
   verb('clear', [does('Any')], 'outcome', {
-    note: 'A field, or a part of the Browser: `clear the Browser "token" cookie`.',
+    about: 'A field, or a part of the Browser: `clear the Browser "token" cookie`.',
   }),
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
-    note: 'With no target it goes into the Active Element.',
+    about: 'With no target it goes into the Active Element.',
   }),
   verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input'),
   verb('press', [maybePuts('Text', 'on', 'Thing')], 'input', {
-    note: 'Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where.',
+    about:
+      'Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where.',
   }),
   ...['middle-click', 'shift-click', 'control-click', 'alt-click', 'meta-click'].map((k) =>
-    word('verb', k, { variantOf: 'click', group: 'input', note: 'A variant of `click`.' }),
+    word('verb', k, { variantOf: 'click', group: 'input', about: 'A variant of `click`.' }),
   ),
   verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input'),
   ...['scroll up', 'scroll down', 'scroll left', 'scroll right'].map((k) =>
     verb(k, [maybePuts('-', 'by', 'Value')], 'input', {
-      note: '`scroll down by 600`: so many pixels; with no amount, one screen.',
+      about: '`scroll down by 600`: so many pixels; with no amount, one screen.',
     }),
   ),
   verb('drag', [puts('Thing', 'to', 'Thing'), puts('Thing', 'by', 'Value')], 'input', {
-    note: "`drag the Slider by '40, 0'`: an offset is a value read by its shape.",
+    about: "`drag the Slider by '40, 0'`: an offset is a value read by its shape.",
   }),
   verb('release the mouse', [maybePuts('-', 'on', 'Thing')], 'input'),
   verb('move the mouse', [puts('-', 'to', 'Thing'), puts('-', 'by', 'Value')], 'input'),
   verb('navigate to', [does('Any')], 'input', {
-    note: 'An address, or a named App or Page: `navigate to the "Kitchen" Page`.',
+    about: 'An address, or a named App or Page: `navigate to the "Kitchen" Page`.',
   }),
   ...['go back', 'go forward', 'reload the page'].map((k) => verb(k, [does('-')], 'input')),
   verb('set', [puts('Any', 'to', 'Value')], 'outcome'),
   verb('select', [puts('Text', 'from', 'Thing')], 'outcome', {
-    note: 'Takes written values only: `from` after a described thing would be a filter.',
+    about: 'Takes written values only: `from` after a described thing would be a filter.',
   }),
   verb('attach', [puts('Any', 'to', 'Thing')], 'outcome', {
-    note: 'A file by its name, or a new File made first: `attach a new "notes.txt" File containing "{{notes}}" to …`.',
+    about:
+      'A file by its name, or a new File made first: `attach a new "notes.txt" File containing "{{notes}}" to …`.',
   }),
   verb('wait for', [does('Any')], 'outcome'),
   verb(
@@ -1444,43 +1470,46 @@ export const WORDS: WordDef[] = [
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'SaveOpts' } }],
     'data',
     {
-      note: 'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
+      about:
+        'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
     },
   ),
   verb('get', [does('Any')], 'data'),
   verb('insert', [puts('Value', 'into', 'Value')], 'data'),
   verb('log', [does('Value')], 'flow', {
-    note: 'Logs at the info level; `trace`, `debug` and `warn` log at theirs.',
+    about: 'Logs at the info level; `trace`, `debug` and `warn` log at theirs.',
   }),
   ...['trace', 'debug', 'warn'].map((k) =>
-    verb(k, [does('Value')], 'flow', { note: `Logs at the ${k} level.` }),
+    verb(k, [does('Value')], 'flow', { about: `Logs at the ${k} level.` }),
   ),
   verb('fail the step', [puts('-', 'with', 'Value')], 'flow', {
     fixed: 'fails the step',
-    note: 'Logs at the error level, which fails the step.',
+    about: 'Logs at the error level, which fails the step.',
   }),
   verb('log in', [maybePuts('-', 'to', 'Thing')], 'flow', {
-    note: 'With no place named it logs in where the project says.',
+    about: 'With no place named it logs in where the project says.',
   }),
   verb('run', [does('Text'), { template: 'action.options', accepts: { A: 'Text', O: 'RunOpts' } }], 'flow', {
-    note: '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48); `passing "{{order}}"` gives it an input.',
+    about:
+      '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48); `passing "{{order}}"` gives it an input.',
   }),
   ...['run test', 'run flow'].map((k) =>
     word('verb', k, {
       variantOf: 'run',
       group: 'flow',
-      note: 'The run step with the kind of thing said (held 2026-12-11 15:20).',
+      about: 'The run step with the kind of thing said (held 2026-12-11 15:20).',
     }),
   ),
   ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow')),
   verb('block requests to', [does('Text')], 'flow'),
   verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
-    note: '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets.',
+    about:
+      '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets.',
   }),
   verb('stop answering', [does('Text')], 'flow'),
-  verb('advance', [puts('Thing', 'by', 'Value')], 'flow', { note: '`advance the Clock by 2 minutes`.' }),
-  verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', { note: '`add a Passkey to the Browser`.' }),
-  verb('use', [does('ActThing')], 'flow', { note: '`use the "{{keys}}" Passkeys`.' }),
+  verb('advance', [puts('Thing', 'by', 'Value')], 'flow', { about: '`advance the Clock by 2 minutes`.' }),
+  verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', { about: '`add a Passkey to the Browser`.' }),
+  verb('use', [does('ActThing')], 'flow', { about: '`use the "{{keys}}" Passkeys`.' }),
   verb(
     'pass the test',
     [
@@ -1495,7 +1524,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends the test here, passed: every later step is skipped. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends the test here, passed: every later step is skipped. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1512,7 +1542,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends the test here, failed softly: the run goes on to the next test. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends the test here, failed softly: the run goes on to the next test. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1529,7 +1560,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends this flow here, passed, and goes back to what ran it (outside a flow it ends the test). The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends this flow here, passed, and goes back to what ran it (outside a flow it ends the test). The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1546,7 +1578,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends this flow here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends this flow here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1563,7 +1596,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends this flow here, failed softly. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends this flow here, failed softly. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1578,14 +1612,14 @@ export const WORDS: WordDef[] = [
     ],
     'data',
     {
-      note: '`track "{{orderId}}" under "order" that was created`.',
+      about: '`track "{{orderId}}" under "order" that was created`.',
     },
   ),
   verb('forget', [does('Text')], 'data'),
   verb('pause', [maybePuts('Thing', 'at', 'Value')], 'flow', {
-    note: "`pause the Clock at '10:00'`.",
+    about: "`pause the Clock at '10:00'`.",
   }),
-  verb('resume', [does('Thing')], 'flow', { note: '`resume the Clock`.' }),
+  verb('resume', [does('Thing')], 'flow', { about: '`resume the Clock`.' }),
   verb(
     'fail the test',
     [
@@ -1600,7 +1634,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: "Ends the test here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
+      about:
+        "Ends the test here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1609,7 +1644,8 @@ export const WORDS: WordDef[] = [
     'flow',
     {
       fixed: 'ends the run',
-      note: 'Ends a named block the step is inside, passed: `leave the "Checkout" Step`; `fail the "Checkout" Step` ends it failed (a call of the grammar core, 2026-12-13).',
+      about:
+        'Ends a named block the step is inside, passed: `leave the "Checkout" Step`; `fail the "Checkout" Step` ends it failed (a call of the grammar core, 2026-12-13).',
     },
   ),
   ...['fail', 'soft-fail'].map((k) =>
@@ -1628,7 +1664,7 @@ export const WORDS: WordDef[] = [
       'flow',
       {
         fixed: 'ends the run',
-        note: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (\`with\` after a thing would read as a filter).`,
+        about: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (\`with\` after a thing would read as a filter).`,
       },
     ),
   ),
@@ -1637,7 +1673,8 @@ export const WORDS: WordDef[] = [
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'CallOpts' } }],
     'flow',
     {
-      note: '`call the "Create order" Service`, or a stored function; it is given an input or the current context (`passing "{{order}}"`, `passing the current context`).',
+      about:
+        '`call the "Create order" Service`, or a stored function; it is given an input or the current context (`passing "{{order}}"`, `passing the current context`).',
     },
   ),
   verb('return', [does('Any')], 'flow', { fixed: 'ends a called step with what it names' }),
@@ -1653,7 +1690,7 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
-      note: 'With a margin: `take a screenshot of the "Total" Section reaching 10 pixels around it`.',
+      about: 'With a margin: `take a screenshot of the "Total" Section reaching 10 pixels around it`.',
     },
   ),
 
@@ -1673,7 +1710,8 @@ export const WORDS: WordDef[] = [
   ...many('state', 'running, finished, passed, failed', { group: 'step' }),
   word('state', 'alike', {
     group: 'picture',
-    note: 'A Clip or a Frozen Page is alike when the page looks as it did when it was kept: `ensure the "Checkout" Clip is alike`.',
+    about:
+      'A Clip or a Frozen Page is alike when the page looks as it did when it was kept: `ensure the "Checkout" Clip is alike`.',
   }),
 
   // ----- value types
@@ -1711,28 +1749,29 @@ export const WORDS: WordDef[] = [
   word('valuetype', 'info'),
   word('valuetype', 'status', {
     forms: { many: 'statuses' },
-    note: 'An HTTP status: `with a "500" status`.',
+    about: 'An HTTP status: `with a "500" status`.',
   }),
   word('valuetype', 'likeness', {
-    note: 'How alike, in percent: `ensure the "Checkout" Clip likeness is at least 80`.',
+    about: 'How alike, in percent: `ensure the "Checkout" Clip likeness is at least 80`.',
   }),
   word('valuetype', 'setting', {
     forms: { many: 'settings' },
-    note: 'A setting of the Browser: `set the Browser "Screen size" setting to "375x812"`.',
+    about: 'A setting of the Browser: `set the Browser "Screen size" setting to "375x812"`.',
   }),
   word('valuetype', 'cookie', { forms: { many: 'cookies' } }),
   word('valuetype', 'option', {
     forms: { many: 'options' },
-    note: 'The options a Dropdown offers: `ensure the "Color" Dropdown options equal "Red" and "Blue"` (all of them, in any order), `… options contain "Red"`.',
+    about:
+      'The options a Dropdown offers: `ensure the "Color" Dropdown options equal "Red" and "Blue"` (all of them, in any order), `… options contain "Red"`.',
   }),
   ...many('valuetype', 'local-storage, session-storage'),
   word('valuetype', 'round', {
     forms: { many: 'rounds' },
-    note: 'How many times a loop has gone round: `the Step round`.',
+    about: 'How many times a loop has gone round: `the Step round`.',
   }),
-  word('valuetype', 'title', { note: 'The page title: `ensure the title is "Main"`.' }),
+  word('valuetype', 'title', { about: 'The page title: `ensure the title is "Main"`.' }),
   ...many('valuetype', 'resolve, unmask', {
-    note: '`resolve` and `unmask` take a tagged value back to its plain form.',
+    about: '`resolve` and `unmask` take a tagged value back to its plain form.',
   }),
 
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
@@ -1754,19 +1793,21 @@ export const WORDS: WordDef[] = [
   ),
   ...many('type', 'Parent, Child, Ancestor, Descendant', {
     group: 'relative',
-    note: 'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`).',
+    about:
+      'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`).',
   }),
   ...many(
     'type',
     'App, Browser, Page, Clock, Download, Request, Profile, Step, Service, File, Passkey, Clip, Frozen Page',
     {
       group: 'outside the page',
-      note: 'Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog.',
+      about:
+        'Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog.',
     },
   ),
   ...many('type', 'Record, Header, Footer, Address, Price, Status', {
     group: 'examples',
-    note: "A project's own type, here for the example sentences.",
+    about: "A project's own type, here for the example sentences.",
   }),
 ];
 

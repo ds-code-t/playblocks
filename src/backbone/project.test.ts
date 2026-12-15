@@ -80,7 +80,7 @@ test('a project adds a kind and a template of its own, and the proof covers them
       {
         id: 'currency',
         layer: 'vocabulary',
-        job: 'the unit of an amount of money',
+        about: 'the unit of an amount of money',
         roles: [
           { id: 'one', what: 'after 1', make: 'key' },
           { id: 'many', what: 'after any other number', make: 'plural' },
@@ -92,7 +92,7 @@ test('a project adds a kind and a template of its own, and the proof covers them
         id: 'lit.money',
         makes: 'Lit0',
         pattern: 'NUMBER:count Currency:in | NUMBER:count Currency.many:in',
-        what: 'An amount of money.',
+        about: 'An amount of money.',
         example: '5 dollars',
       },
     ],
@@ -124,19 +124,19 @@ test('a clashing word or template of a project is refused, and nothing loads', (
   // A template that gives a second way to read what the shipped ones already read.
   assert.deepEqual(
     messages({
-      templates: [{ id: 'lit.span', makes: 'Lit0', pattern: 'NUMBER:count Unit:unit', what: 'Again.' }],
+      templates: [{ id: 'lit.span', makes: 'Lit0', pattern: 'NUMBER:count Unit:unit', about: 'Again.' }],
     }),
     ['the templates lit.amount and lit.span both make Lit0 from the same parts'],
   );
   // A template under a name that is taken, and one that nothing could ever reach.
   assert.deepEqual(
     messages({
-      templates: [{ id: 'lit.amount', makes: 'Lit0', pattern: 'NUMBER:count Unit:unit', what: 'Again.' }],
+      templates: [{ id: 'lit.amount', makes: 'Lit0', pattern: 'NUMBER:count Unit:unit', about: 'Again.' }],
     }),
     ['the template lit.amount is already defined; a project adds templates under names of its own'],
   );
   const loose = messages({
-    templates: [{ id: 'claim.odd', makes: 'Oddity', pattern: "Is:tense 'odd'", what: 'Nothing takes it.' }],
+    templates: [{ id: 'claim.odd', makes: 'Oddity', pattern: "Is:tense 'odd'", about: 'Nothing takes it.' }],
   });
   assert.ok(
     loose.some((m) => m.includes('claim.odd makes Oddity, which no template takes')),

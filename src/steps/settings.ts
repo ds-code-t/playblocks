@@ -490,120 +490,308 @@ export const SETTINGS_DEFAULTS: Settings = {
   bench: { after: 3, timeoutsAcross: 2 },
 };
 
-export const SETTINGS_HELP: Record<string, string> = {
-  phrasePause: 'The pause after a page interaction before the next phrase, with the normal joiner (ms).',
-  chainedPause: 'The pause with the chained joiner ";" (ms); usually none.',
-  stepPause: 'The pause between steps (ms).',
-  waitTime: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
-  conditionLook: 'How long an if, while or until condition looks before it counts as false (ms).',
-  autoScroll:
-    'Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered).',
-  emptyEvery: 'What "every" does on an empty set: fail (the default), warn, or silent (batch 21).',
-  checkGap: 'The gap between checks of a "wait until" or "repeat until|while" claim (ms).',
-  'focus.normal':
-    'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
-  'focus.chained': 'When the chained joiner drops focus: never (default), text, or any.',
-  hooks:
-    'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
-  diagnosis:
-    "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
-  audit:
-    'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
-  unresolved:
-    'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
-  comparison:
-    'The comparison modifier a comparison uses when it names none (lexicon row 3): normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own after the value: containing "x" ignoring case.',
-  namedFallback:
-    'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
-  publish:
-    'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
-  localDashboard:
-    'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
-  logDepth:
-    'How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep.',
-  keepDeep:
-    'Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always.',
-  signals:
-    "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...); name: off switches one off here. Signals never change what a test does.",
-  signalScan:
-    '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
-  visual:
-    'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
-  reportPortal:
-    "Stream results live to ReportPortal (the official agent, @reportportal/agent-js-playwright, installed by the project): off (default) or { endpoint, project, apiKeySecret (the name of the secret holding the API key, default reportPortalApiKey; the key itself is never written in settings), launch (default: launchName), pictures: failure (default: the failure's picture, and the step before it when the two differ) | failureOnly | every | none, includeTestSteps (default true), and any other agent option (attributes, description, mode, rerun, rerunOf, ...) }. Each distinct picture is sent once per launch; a repeat is a line saying which step showed it first. One part at a time from the environment: PLAYBLOCKS_REPORT_PORTAL_ENDPOINT, ..._PROJECT, ..._PICTURES.",
-  launchName:
-    "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
-  health:
-    'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
-  failureDiagnosis:
-    "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
-  pictureReach:
-    "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
-  names:
-    "Names inside attributes (id, name, title, href, src): { prefixes: [] (your own prefixes dropped from the front, such as cx; the general list px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi and the consonant-pair pattern (pxTable, czButton) are on the global built-in profile, each platform's own on its built-in profile), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.",
-  builtInProfiles:
-    'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
-  profile:
-    "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
-  secretFields:
-    "Hiding the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): { hide: false (default) | true, fields: [definitions] }. A definition is { usual: password | card | one-time code | named secret } (PlayBlocks' own, all four by default), or the project's { type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }; a block sets the list it wants (remove one by leaving it out). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
-  profileEvaluation:
-    "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
-  services:
-    "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
-  completeCopy:
-    "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
-  desktopGuide:
-    'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
-  humanMode:
-    'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
-  triggers:
-    'Triggers by name: { on: each phrase | each step | url change | page load | page change | every (seconds) | step time | test time (over: ms; onLimit: fail | end step; cleanup) | loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes).',
-  maskScreenshots:
-    'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
-  maskShortValues:
-    'Also mask values shorter than 3 characters inside free text (logs, page text); off by default, since masking every "4" wrecks the logs.',
-  dialogWait:
-    'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
-  liveCache:
-    'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
-  intrusiveness:
-    'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites.',
-  'intrusiveness.hardFailure':
-    'After a hard failure: live (default; anything, the test has stopped), copy, or quiet.',
-  'intrusiveness.softFailure':
-    'After a soft failure (the test carries on): copy (default; the offline copy at that moment, never live) or quiet.',
-  'intrusiveness.agents': 'The Workbench and agents: any (default, at their declared tier) or quiet.',
-  'intrusiveness.never':
-    'Never intrusive: no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside.',
-  network:
-    'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
-  visibility:
-    'Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read) }.',
-  viewer:
-    'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
-  'network.proxy': 'The proxy entry used when nothing names one ("system" by default).',
-  'network.certificate': 'The certificate entry used when nothing names one ("system" by default).',
-  'network.strict': 'Only named entries: "system" is never used, even as a default.',
-  'network.downloadHost': 'A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST).',
-  machines:
-    'Remote machines by name: { address, port (4460), fingerprint (the machine\'s certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page.',
-  runOn:
-    'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here" or unset: this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
-  desktop:
-    "This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this.",
-  desktopLease:
-    'The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto | force (take it over) | ignore (do not ask) }.',
-  'desktopLease.expires': 'How long the desktop lease lasts without a desktop step (ms; 1 hour by default).',
-  'desktopLease.maxWait':
-    'How long a test waits for a desktop another run holds before it fails, naming the holder (ms).',
-  'desktopLease.mode':
-    'auto (default), force (take the lease over from another run) or ignore (do not ask for it).',
-  priority:
-    "A number on a test's top block, inherited: among tests waiting for a machine's slot or desktop, higher starts first (0 by default; a test can also say test('...', { annotation: { type: 'priority', description: '5' } }, ...)).",
-  exclusive: 'Take every slot of the machine for this test (nothing else runs there meanwhile).',
-  bench:
-    'Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.',
+/** Every setting: what it does and how it is written. The one place a setting is explained. */
+export const SETTINGS_DEFS: Record<string, { about: string; example: string }> = {
+  phrasePause: {
+    about: 'The pause after a page interaction before the next phrase, with the normal joiner (ms).',
+    example: 'phrasePause: 100',
+  },
+  chainedPause: {
+    about: 'The pause with the chained joiner ";" (ms); usually none.',
+    example: 'chainedPause: 0',
+  },
+  stepPause: { about: 'The pause between steps (ms).', example: 'stepPause: 250' },
+  waitTime: {
+    about: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
+    example: 'waitTime: 10000',
+  },
+  conditionLook: {
+    about: 'How long an if, while or until condition looks before it counts as false (ms).',
+    example: 'conditionLook: 500',
+  },
+  autoScroll: {
+    about:
+      'Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered).',
+    example: 'autoScroll: false',
+  },
+  emptyEvery: {
+    about: 'What "every" does on an empty set: fail (the default), warn, or silent (batch 21).',
+    example: "emptyEvery: 'warn'",
+  },
+  checkGap: {
+    about: 'The gap between checks of a "wait until" or "repeat until|while" claim (ms).',
+    example: 'checkGap: 500',
+  },
+  'focus.normal': {
+    about:
+      'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
+    example: "focus: { normal: 'any' }",
+  },
+  'focus.chained': {
+    about: 'When the chained joiner drops focus: never (default), text, or any.',
+    example: "focus: { chained: 'text' }",
+  },
+  hooks: {
+    about:
+      'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
+    example: "hooks: { afterStep: { 'screenshot': { do: 'screenshot' } } }",
+  },
+  diagnosis: {
+    about:
+      "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
+    example: "diagnosis: 'light'",
+  },
+  audit: {
+    about:
+      'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+    example: "audit: { categories: ['accessibility'] }",
+  },
+  unresolved: {
+    about:
+      'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
+    example: "unresolved: 'error'",
+  },
+  comparison: {
+    about:
+      'The comparison modifier a comparison uses when it names none (lexicon row 3): normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own after the value: containing "x" ignoring case.',
+    example: "comparison: 'ignoring case'",
+  },
+  namedFallback: {
+    about:
+      'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
+    example: "namedFallback: 'error'",
+  },
+  publish: {
+    about:
+      'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
+    example: "publish: 'pages:acme/test-results'",
+  },
+  localDashboard: {
+    about:
+      'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+    example: 'localDashboard: true',
+  },
+  logDepth: {
+    about:
+      'How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep.',
+    example: "logDepth: 'deep'",
+  },
+  keepDeep: {
+    about:
+      'Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always.',
+    example: "keepDeep: 'always'",
+  },
+  signals: {
+    about:
+      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...); name: off switches one off here. Signals never change what a test does.",
+    example:
+      "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
+  },
+  signalScan: {
+    about:
+      '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
+    example: "signalScan: { passed: 'end', budgetMs: 5000 }",
+  },
+  visual: {
+    about:
+      'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
+    example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
+  },
+  reportPortal: {
+    about:
+      "Stream results live to ReportPortal (the official agent, @reportportal/agent-js-playwright, installed by the project): off (default) or { endpoint, project, apiKeySecret (the name of the secret holding the API key, default reportPortalApiKey; the key itself is never written in settings), launch (default: launchName), pictures: failure (default: the failure's picture, and the step before it when the two differ) | failureOnly | every | none, includeTestSteps (default true), and any other agent option (attributes, description, mode, rerun, rerunOf, ...) }. Each distinct picture is sent once per launch; a repeat is a line saying which step showed it first. One part at a time from the environment: PLAYBLOCKS_REPORT_PORTAL_ENDPOINT, ..._PROJECT, ..._PICTURES.",
+    example: "reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop' }",
+  },
+  launchName: {
+    about:
+      "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
+    example: "launchName: 'nightly'",
+  },
+  health: {
+    about:
+      'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
+    example: "health: { api: { url: 'https://api.example.com/health', status: 200 } }",
+  },
+  failureDiagnosis: {
+    about:
+      "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
+    example: 'failureDiagnosis: { budgetMs: 5000 }',
+  },
+  pictureReach: {
+    about:
+      "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
+    example: "pictureReach: 'window'",
+  },
+  names: {
+    about:
+      "Names inside attributes (id, name, title, href, src): { prefixes: [] (your own prefixes dropped from the front, such as cx; the general list px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi and the consonant-pair pattern (pxTable, czButton) are on the global built-in profile, each platform's own on its built-in profile), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.",
+    example: "names: { prefixes: ['cx'] }",
+  },
+  builtInProfiles: {
+    about:
+      'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
+    example: "builtInProfiles: { pega: 'on', bootstrap: 'off' }",
+  },
+  profile: {
+    about:
+      "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
+    example: "profile: 'Pega/Claims'",
+  },
+  secretFields: {
+    about:
+      "Hiding the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): { hide: false (default) | true, fields: [definitions] }. A definition is { usual: password | card | one-time code | named secret } (PlayBlocks' own, all four by default), or the project's { type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }; a block sets the list it wants (remove one by leaving it out). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+    example: 'secretFields: { hide: true }',
+  },
+  profileEvaluation: {
+    about:
+      "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
+    example: 'profileEvaluation: true',
+  },
+  services: {
+    about:
+      "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
+    example: "services: { tracker: { project: 'SHOP' } }",
+  },
+  completeCopy: {
+    about:
+      "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
+    example: "completeCopy: 'steps'",
+  },
+  desktopGuide: {
+    about:
+      'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
+    example: "desktopGuide: 'overlay'",
+  },
+  humanMode: {
+    about:
+      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
+    example: "humanMode: 'fallback'",
+  },
+  triggers: {
+    about:
+      'Triggers by name: { on: each phrase | each step | url change | page load | page change | every (seconds) | step time | test time (over: ms; onLimit: fail | end step; cleanup) | loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes).',
+    example: "triggers: { 'slow step': { on: 'step time', over: 30000, onLimit: 'fail' } }",
+  },
+  maskScreenshots: {
+    about:
+      'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
+    example: 'maskScreenshots: false',
+  },
+  maskShortValues: {
+    about:
+      'Also mask values shorter than 3 characters inside free text (logs, page text); off by default, since masking every "4" wrecks the logs.',
+    example: 'maskShortValues: true',
+  },
+  dialogWait: {
+    about:
+      'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
+    example: 'dialogWait: 5000',
+  },
+  liveCache: {
+    about:
+      'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
+    example: 'liveCache: 0',
+  },
+  intrusiveness: {
+    about:
+      'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites.',
+    example: "intrusiveness: { softFailure: 'quiet' }",
+  },
+  'intrusiveness.hardFailure': {
+    about: 'After a hard failure: live (default; anything, the test has stopped), copy, or quiet.',
+    example: "intrusiveness: { hardFailure: 'copy' }",
+  },
+  'intrusiveness.softFailure': {
+    about:
+      'After a soft failure (the test carries on): copy (default; the offline copy at that moment, never live) or quiet.',
+    example: "intrusiveness: { softFailure: 'quiet' }",
+  },
+  'intrusiveness.agents': {
+    about: 'The Workbench and agents: any (default, at their declared tier) or quiet.',
+    example: "intrusiveness: { agents: 'quiet' }",
+  },
+  'intrusiveness.never': {
+    about:
+      'Never intrusive: no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside.',
+    example: 'intrusiveness: { never: true }',
+  },
+  network: {
+    about:
+      'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
+    example: "network: { proxies: { office: { url: 'http://proxy.example.com:8080' } }, proxy: 'office' }",
+  },
+  visibility: {
+    about:
+      'Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read) }.',
+    example: 'visibility: { opacity: 0.1 }',
+  },
+  viewer: {
+    about:
+      'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
+    example: "viewer: 'steps'",
+  },
+  'network.proxy': {
+    about: 'The proxy entry used when nothing names one ("system" by default).',
+    example: "network: { proxy: 'office' }",
+  },
+  'network.certificate': {
+    about: 'The certificate entry used when nothing names one ("system" by default).',
+    example: "network: { certificate: 'company-root' }",
+  },
+  'network.strict': {
+    about: 'Only named entries: "system" is never used, even as a default.',
+    example: 'network: { strict: true }',
+  },
+  'network.downloadHost': {
+    about: 'A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST).',
+    example: "network: { downloadHost: 'https://mirror.example.com/playwright' }",
+  },
+  machines: {
+    about:
+      'Remote machines by name: { address, port (4460), fingerprint (the machine\'s certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page.',
+    example: "machines: { lab1: { address: 'lab1.example.com', tags: ['windows'] } }",
+  },
+  runOn: {
+    about:
+      'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here" or unset: this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
+    example: "runOn: 'Windows 11 with Edge'",
+  },
+  desktop: {
+    about:
+      "This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this.",
+    example: 'desktop: true',
+  },
+  desktopLease: {
+    about:
+      'The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto | force (take it over) | ignore (do not ask) }.',
+    example: 'desktopLease: { maxWait: 120000 }',
+  },
+  'desktopLease.expires': {
+    about: 'How long the desktop lease lasts without a desktop step (ms; 1 hour by default).',
+    example: 'desktopLease: { expires: 1800000 }',
+  },
+  'desktopLease.maxWait': {
+    about: 'How long a test waits for a desktop another run holds before it fails, naming the holder (ms).',
+    example: 'desktopLease: { maxWait: 120000 }',
+  },
+  'desktopLease.mode': {
+    about: 'auto (default), force (take the lease over from another run) or ignore (do not ask for it).',
+    example: "desktopLease: { mode: 'force' }",
+  },
+  priority: {
+    about:
+      "A number on a test's top block, inherited: among tests waiting for a machine's slot or desktop, higher starts first (0 by default; a test can also say test('...', { annotation: { type: 'priority', description: '5' } }, ...)).",
+    example: 'priority: 5',
+  },
+  exclusive: {
+    about: 'Take every slot of the machine for this test (nothing else runs there meanwhile).',
+    example: 'exclusive: true',
+  },
+  bench: {
+    about:
+      'Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.',
+    example: 'bench: { after: 5 }',
+  },
 };
 
 const marks = new WeakMap<Scope, SettingsPatch>();

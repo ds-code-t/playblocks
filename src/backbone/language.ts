@@ -52,7 +52,10 @@ export interface RoleDef {
 export interface KindDef {
   id: string;
   layer: Layer;
-  job: string;
+  /** What its words do. */
+  about: string;
+  /** A line that uses one of its words. */
+  example?: string;
   roles: RoleDef[];
   /** How the stem is found from the key: `unS` takes the `s` off its first word (`contains`). */
   stem?: 'key' | 'unS';
@@ -65,7 +68,8 @@ export interface TemplateDef {
   /** What the template builds. Several templates may build the same thing. */
   makes: string;
   pattern: string;
-  what: string;
+  /** What it builds, in a sentence. */
+  about: string;
   example?: string;
   /** Templates of one family are one pairing in several positions: a word fills them all, bound alike. */
   family?: string;
@@ -128,7 +132,10 @@ export interface WordDef {
   group?: string;
   /** Why a project may not redefine it. */
   fixed?: string;
-  note?: string;
+  /** What the word means, in a sentence or two. */
+  about?: string;
+  /** A line that uses it. */
+  example?: string;
 }
 
 export interface Definitions {

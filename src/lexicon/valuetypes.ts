@@ -21,7 +21,7 @@ export interface ValueTypeDef {
   /** The type it is a variant of (`loose-address` of `address`): shown in the editor, nothing more. */
   of?: string;
   /** One line on what it is. */
-  description?: string;
+  about?: string;
   /** Example values: shown in the editor, and each must be recognised (a test of the definition). */
   examples?: string[];
   /** A value of the type, made up (for test data). */
@@ -381,7 +381,7 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'number',
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
     check: isNumberText,
-    description: 'A number: digits, with a sign, a decimal point and thousands commas as written',
+    about: 'A number: digits, with a sign, a decimal point and thousands commas as written',
     examples: ['42', '-3.5', '1,234.50'],
     generate: () => String(Math.round(Math.random() * 100000) / 100),
   },
@@ -412,7 +412,7 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'date',
     pattern: String.raw`\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}`,
     check: isDateText,
-    description: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
+    about: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
     examples: ['2026-12-12', '12/10/2026'],
     generate: () =>
       new Date(
@@ -491,7 +491,7 @@ const BUILT_IN: ValueTypeDef[] = [
       const d = s.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
       return d.length === 10 && /^[2-9]\d{2}[2-9]/.test(d);
     },
-    description: 'A US phone number (ten digits; area code and exchange do not start with 0 or 1)',
+    about: 'A US phone number (ten digits; area code and exchange do not start with 0 or 1)',
     examples: ['(602) 555-0143', '+1 602 555 0143'],
     generate: () =>
       `(${pick(['602', '480', '212', '415', '312'])}) 555-${String(Math.floor(Math.random() * 9000) + 1000)}`,
@@ -504,7 +504,7 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'zip-code',
     pattern: String.raw`\b\d{5}(?:-\d{4})?\b`,
     check: zipExists,
-    description: 'A US ZIP code that exists (the US Census ZIP Code Tabulation Areas)',
+    about: 'A US ZIP code that exists (the US Census ZIP Code Tabulation Areas)',
     examples: ['85004', '10001-1234'],
     generate: () => zipIn(pick(Object.keys(CITIES))),
     parts: (t) => {
@@ -516,8 +516,7 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'address',
     pattern: String.raw`\b\d{1,6}\s+[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*(?:[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*)?[A-Za-z][A-Za-z .'-]*,\s*${STATE_WORD}\s+\d{5}(?:-\d{4})?\b`,
     check: addressHolds,
-    description:
-      'A US street address whose ZIP code exists and belongs to the state it names (the US Census list)',
+    about: 'A US street address whose ZIP code exists and belongs to the state it names (the US Census list)',
     examples: ['200 W Washington St, Phoenix, AZ 85003'],
     generate: () => {
       const st = pick(Object.keys(CITIES));
@@ -530,7 +529,7 @@ const BUILT_IN: ValueTypeDef[] = [
     of: 'address',
     pattern: String.raw`\b\d{1,6}\s+[^\n,]+(?:,\s*[^\n,]+){1,3}?,?\s+\d{5}(?:-\d{4})?\b`,
     flags: 'i',
-    description: 'Anything that looks like a US street address with a five-digit code; nothing is checked',
+    about: 'Anything that looks like a US street address with a five-digit code; nothing is checked',
     examples: ['12 Nowhere Rd, Springfield 99999'],
     parts: addressParts,
   },

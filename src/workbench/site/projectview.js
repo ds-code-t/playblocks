@@ -161,13 +161,13 @@
     const card = (t, depth) => {
       const sub = kids(t.name).map((k) => card(k, depth + 1));
       const shownKids = sub.filter((x) => x !== nothing);
-      if (!hit(t.name, t.description, t.pattern, t.from) && !shownKids.length) return nothing;
+      if (!hit(t.name, t.about, t.pattern, t.from) && !shownKids.length) return nothing;
       const on = view.pick?.what === 'type' && view.pick.name === t.name;
       return html`<li><button type="button" class="pv-card ${on ? 'on' : ''}" data-type=${t.name} @click=${() => pickType(t)}>
           <span class="pv-title"><b>${t.name}</b>${t.from !== 'PlayBlocks' ? html`<span class="pv-badge own">project</span>` : nothing}
             ${t.check ? html`<span class="pv-badge">check</span>` : nothing}${t.generates ? html`<span class="pv-badge">makes up</span>` : nothing}</span>
           <code class="pv-detail">/${t.pattern.length > 70 ? `${t.pattern.slice(0, 70)}…` : t.pattern}/${t.flags ?? ''}</code>
-          ${t.description ? html`<span class="pv-detail muted">${t.description}</span>` : nothing}
+          ${t.about ? html`<span class="pv-detail muted">${t.about}</span>` : nothing}
           ${t.examples?.length ? html`<span class="pv-detail">${t.examples.map((e) => html`<span class="pv-ex">${e}</span>`)}</span>` : nothing}
         </button>${shownKids.length ? html`<ul class="pv-variants">${shownKids}</ul>` : nothing}</li>`;
     };
@@ -264,7 +264,7 @@
       ...(fd.get('flags') ? { flags: String(fd.get('flags')) } : {}),
       ...(fd.get('mustMatch') ? { mustMatch: String(fd.get('mustMatch')) } : {}),
       ...(fd.get('of') ? { of: String(fd.get('of')) } : {}),
-      ...(fd.get('description') ? { description: String(fd.get('description')) } : {}),
+      ...(fd.get('about') ? { about: String(fd.get('about')) } : {}),
       examples: String(fd.get('examples') ?? '')
         .split('\n')
         .map((x) => x.trim())
@@ -373,7 +373,7 @@
       <label>Flags <input name="flags" .value=${t.flags ?? ''} class="mono" placeholder="i"></label>
       <label>Check (a regex the whole value must also match) <input name="mustMatch" .value=${t.mustMatch ?? ''} class="mono"></label>
       <label>A variant of <select name="of"><option value="">(none)</option>${parents.map((n) => html`<option ?selected=${t.of === n}>${n}</option>`)}</select></label>
-      <label>Description <input name="description" .value=${t.description ?? ''}></label>
+      <label>About <input name="about" .value=${t.about ?? ''}></label>
       <label>Examples (one per line; each must be recognised) <textarea name="examples" rows="3" .value=${(t.examples ?? []).join('\n')}></textarea></label>
       <p class="pv-actions"><button type="submit">Save</button>${t.name && own && !p.editing ? html`<button type="button" class="danger" @click=${() => removeType(t.name)}>Remove</button>` : nothing}
         ${p.editing && t.name ? html`<button type="button" @click=${() => pickType(view.types.find((x) => x.name === t.name))}>Cancel</button>` : nothing}</p>
@@ -381,7 +381,7 @@
     if (p.editing) return html`<h3>${t.name ? `Edit ${t.name}` : 'A new value type'}</h3>${err}${editor}`;
     const r = p.tried;
     return html`<h3>${t.name}${t.of ? html` <span class="muted">a variant of ${t.of}</span>` : nothing}</h3>
-      <p class="muted">${t.description ?? ''} Defined in ${t.from}.</p>${err}
+      <p class="muted">${t.about ?? ''} Defined in ${t.from}.</p>${err}
       <h4>Pattern</h4>${
         t.pattern.length > 160
           ? html`<details class="pv-long"><summary><code>/${t.pattern.slice(0, 120)}…/</code> show it all</summary><code class="pv-pattern">/${t.pattern}/${t.flags ?? ''}</code></details>`

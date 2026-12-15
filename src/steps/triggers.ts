@@ -44,6 +44,10 @@ export const TRIGGER_ON = [
 export type TriggerOn = (typeof TRIGGER_ON)[number];
 
 export interface TriggerItem extends HookItem {
+  /** What it is for. */
+  about?: string;
+  /** How it is set. */
+  example?: string;
   on: TriggerOn;
   /** every: how often, in seconds. */
   seconds?: number;
@@ -78,6 +82,8 @@ export const DEFAULT_TRIGGERS: Triggers = {
 };
 
 const KEYS = new Set([
+  'about',
+  'example',
   'on',
   'seconds',
   'once',

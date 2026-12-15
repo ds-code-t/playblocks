@@ -545,7 +545,7 @@ function profileValueTypeFiles(root: string): string[] {
 
 /**
  * A file's value types: valueTypes: { order-id: { pattern, flags,
- * mustMatch, of, description, examples } }, or a name and its pattern alone. A file in a profile
+ * mustMatch, of, about, examples } }, or a name and its pattern alone. A file in a profile
  * folder gives that profile's own (profiles/default: the project's).
  */
 async function defineValueTypesFrom(root: string, file: string, valueTypes: unknown): Promise<void> {
@@ -564,7 +564,7 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
         ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
         ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
         ...(typeof def.of === 'string' ? { of: def.of } : {}),
-        ...(typeof def.description === 'string' ? { description: def.description } : {}),
+        ...(typeof def.about === 'string' ? { about: def.about } : {}),
         ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
         from: file,
       },
@@ -615,7 +615,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
       }
     }
     // A project's own value types: valueTypes: { order-id: { pattern,
-    // flags, mustMatch, of, description, examples } }, or a name and its pattern alone.
+    // flags, mustMatch, of, about, examples } }, or a name and its pattern alone.
     await defineValueTypesFrom(root, e.file, v.valueTypes);
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {

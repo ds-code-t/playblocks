@@ -1,0 +1,427 @@
+// The registry of definitions, gathered: every entry of every kind (src/registry/definitions.ts),
+// read from where that kind is defined. Words, templates and word kinds come from the grammar in
+// force (the backbone's own, the project's grammar.json and each profile's); element types from the
+// catalog, the built-in profiles and the project's selector files; value types from their
+// definitions; settings, signals, triggers, services and secret fields from their tables and the
+// project's settings; operations from the operation registry. Nothing is copied: each call reads the
+// sources again.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
+import { catalog } from '../data/index.ts';
+import { CATALOG, PACKS } from '../describe/index.ts';
+import { SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
+import { valueTypeDef } from '../lexicon/index.ts';
+import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
+import { type DefEntry, type DefinedAt, kindId, type OpDef, opEntry } from '../registry/index.ts';
+import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
+import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
+import { masterSettings, SETTINGS_DEFS } from './settings.ts';
+import { settingsBlocks } from './settingsblocks.ts';
+import { DEFAULT_TRIGGERS, type TriggerItem } from './triggers.ts';
+
+const SHIPPED = 'PlayBlocks';
+const FILES = {
+  grammar: 'src/backbone/definitions.ts',
+  catalog: 'src/describe/catalog.ts',
+  packs: 'src/describe/packs.ts',
+  valueTypes: 'src/lexicon/valuetypes.ts',
+  settings: 'src/steps/settings.ts',
+  signals: 'src/records/signals.ts',
+  triggers: 'src/steps/triggers.ts',
+  services: 'src/steps/settingsblocks.ts',
+  secretFields: 'src/driver/secret.ts',
+};
+
+const posix = (p: string) => p.replaceAll('\\', '/');
+const lower = (s: string) => s.toLowerCase();
+const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
+
+/** What an element type says of itself: the catalog's own words, by its name in any case. */
+function typeText(key: string): { about?: string; example?: string } {
+  const c = CATALOG[lower(key)];
+  return c ? { about: c.about, example: c.example } : {};
+}
+
+/** A word's explanation: its own, or its element type's, or its value type's. */
+function explain(w: WordDef): { about: string; example: string } {
+  if (w.about || w.example || !['type', 'valuetype'].includes(w.kind))
+    return { about: w.about ?? '', example: w.example ?? '' };
+  if (w.kind === 'type') {
+    const t = typeText(w.key);
+    return { about: t.about ?? '', example: t.example ?? '' };
+  }
+  const v = valueTypeDef(w.key, []);
+  return { about: v?.about ?? '', example: v?.examples?.[0] ?? '' };
+}
+
+/** Where a shipped word is written: its element type or value type when it is one. */
+function shippedFile(w: WordDef): string {
+  if (w.kind === 'type' && CATALOG[lower(w.key)] && !w.about) return FILES.catalog;
+  if (w.kind === 'valuetype' && !w.about && valueTypeDef(w.key, [])?.about) return FILES.valueTypes;
+  return FILES.grammar;
+}
+
+/** Every profile folder by its name, nested ones as Pega/Claims. */
+export function profileFolders(cwd: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, at: string[]) => {
+    let names: string[];
+    try {
+      names = readdirSync(dir).sort();
+    } catch {
+      return;
+    }
+    for (const n of names) {
+      if (n.startsWith('.') || n === 'node_modules') continue;
+      const full = join(dir, n);
+      try {
+        if (!statSync(full).isDirectory()) continue;
+      } catch {
+        continue;
+      }
+      out.push([...at, n].join('/'));
+      if (at.length < 6) walk(full, [...at, n]);
+    }
+  };
+  walk(join(cwd, PROFILES_DIR), []);
+  return out;
+}
+
+/** The chain a profile stands in: the project's default profile, then each level down to it. */
+const chainTo = (name: string): string[] => {
+  const parts = name.split('/');
+  return [...new Set(['default', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))])];
+};
+
+class Book {
+  readonly entries = new Map<string, DefEntry>();
+  add(e: Omit<DefEntry, 'where'>, at: DefinedAt): void {
+    const id = `${e.kind}\u0000${e.key}`;
+    const had = this.entries.get(id);
+    if (had) {
+      if (!had.where.some((w) => w.from === at.from && w.file === at.file)) had.where.push(at);
+      if (!had.about && e.about) had.about = e.about;
+      if (!had.example && e.example) had.example = e.example;
+      return;
+    }
+    this.entries.set(id, { ...e, where: [at] });
+  }
+  removed(kind: string, key: string, label: string): void {
+    const e = this.entries.get(`${kind}\u0000${key}`);
+    if (e) e.removedIn = [...(e.removedIn ?? []), label];
+  }
+  list(): DefEntry[] {
+    return [...this.entries.values()].sort(
+      (a, b) => a.key.localeCompare(b.key) || a.kind.localeCompare(b.kind),
+    );
+  }
+}
+
+// ---------- the grammar ----------
+
+const wordEntry = (w: WordDef): Omit<DefEntry, 'where'> => ({
+  key: w.key,
+  kind: w.kind,
+  ...explain(w),
+  ...(w.group ? { group: w.group } : {}),
+});
+
+function grammarEntries(d: Definitions): {
+  words: Omit<DefEntry, 'where'>[];
+  templates: Omit<DefEntry, 'where'>[];
+  kinds: Omit<DefEntry, 'where'>[];
+} {
+  return {
+    words: d.words.map(wordEntry),
+    templates: d.templates.map((t) => ({
+      key: t.id,
+      kind: 'template',
+      about: t.about,
+      example: t.example ?? '',
+      ...(t.family ? { group: t.family } : {}),
+    })),
+    kinds: d.kinds.map((k) => ({ key: k.id, kind: 'word kind', about: k.about, example: k.example ?? '' })),
+  };
+}
+
+/** The file of the project that gives a word, template or kind the grammar has from the project. */
+function projectFileOf(cwd: string, e: Omit<DefEntry, 'where'>): string {
+  const inFile = (f: string) => {
+    try {
+      const j = JSON.parse(readFileSync(join(cwd, f), 'utf8')) as Record<
+        string,
+        { key?: string; id?: string }[]
+      >;
+      const list = e.kind === 'template' ? j.templates : e.kind === 'word kind' ? j.kinds : j.words;
+      return (list ?? []).some((x) => (x.key ?? x.id) === e.key);
+    } catch {
+      return false;
+    }
+  };
+  if (inFile(GRAMMAR_FILE)) return GRAMMAR_FILE;
+  const own = posix(join(PROFILES_DIR, 'default', GRAMMAR_FILE));
+  if (inFile(own)) return own;
+  if (e.kind === 'type') return selectorFileOf(cwd, e.key) ?? '';
+  if (e.kind === 'valuetype') {
+    const from = valueTypeDef(e.key, ['default'])?.from;
+    return from ? posix(relative(cwd, from)) : '';
+  }
+  return '';
+}
+
+/** The project's selector file that defines an element type (the categories of a *.selectors file). */
+function selectorFileOf(cwd: string, key: string): string | undefined {
+  let files: string[] = [];
+  try {
+    files = [...catalog(cwd).values()].filter((e) => e.kind === 'selectors').map((e) => e.file);
+  } catch {
+    return undefined;
+  }
+  for (const f of files) {
+    let text: string;
+    try {
+      text = readFileSync(f, 'utf8');
+    } catch {
+      continue;
+    }
+    const at = text.indexOf('categories:');
+    if (at < 0) continue;
+    const names = [...text.slice(at).matchAll(/^\s{2}['"]?([^'":\n]+?)['"]?\s*:/gm)].map((m) => lower(m[1]));
+    if (names.includes(lower(key))) return posix(relative(cwd, f));
+  }
+  return undefined;
+}
+
+// ---------- the other kinds ----------
+
+function signalEntry(key: string, s: SignalDef): Omit<DefEntry, 'where'> {
+  return {
+    key,
+    kind: 'signal',
+    about: s.about,
+    example: s.example ?? '',
+    ...(s.level ? { group: s.level } : {}),
+  };
+}
+
+function triggerEntry(key: string, t: TriggerItem): Omit<DefEntry, 'where'> {
+  return {
+    key,
+    kind: 'trigger',
+    about: t.about ?? '',
+    example: t.example ?? '',
+    ...(t.on ? { group: t.on } : {}),
+  };
+}
+
+/** A secret-field definition's name: the usual one it names, or what it looks for. */
+export function secretFieldKey(d: SecretFieldDef): string {
+  if (d.usual) return d.usual;
+  return (
+    [
+      d.type && `type ${d.type}`,
+      d.words?.length && `words ${d.words.join(', ')}`,
+      d.autocomplete?.length && `autocomplete ${d.autocomplete.join(', ')}`,
+    ]
+      .filter(Boolean)
+      .join('; ') || 'a field rule'
+  );
+}
+
+function secretEntry(d: SecretFieldDef): Omit<DefEntry, 'where'> {
+  return { key: secretFieldKey(d), kind: 'secret field', about: d.about ?? '', example: d.example ?? '' };
+}
+
+/** Settings a block sets on the project's master block and in each profile's settings block. */
+function projectSettings(cwd: string): { label: string; file: string; s: Record<string, unknown> }[] {
+  const out: { label: string; file: string; s: Record<string, unknown> }[] = [];
+  try {
+    out.push({
+      label: 'project',
+      file: 'pb_settings/master.ts',
+      s: masterSettings(cwd) as Record<string, unknown>,
+    });
+  } catch {}
+  for (const n of profileFolders(cwd))
+    try {
+      const s = profileSettings(cwd, n);
+      if (Object.keys(s).length)
+        out.push({ label: `profile ${n}`, file: posix(join(PROFILES_DIR, n, 'profile.ts')), s });
+    } catch {}
+  return out;
+}
+
+function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
+  for (const [key, d] of Object.entries(SETTINGS_DEFS))
+    book.add(
+      { key, kind: 'setting', about: d.about, example: d.example, group: key.split('.')[0] },
+      { from: SHIPPED, file: FILES.settings },
+    );
+  for (const [key, s] of Object.entries(DEFAULT_SIGNALS))
+    book.add(signalEntry(key, s), { from: SHIPPED, file: FILES.signals });
+  for (const [key, t] of Object.entries(DEFAULT_TRIGGERS))
+    if (t !== 'off') book.add(triggerEntry(key, t), { from: SHIPPED, file: FILES.triggers });
+  for (const d of SECRET_FIELD_DEFAULTS)
+    book.add(secretEntry(d), { from: SHIPPED, file: FILES.secretFields });
+  for (const p of projectSettings(cwd)) {
+    for (const [key, s] of Object.entries((p.s.signals ?? {}) as Record<string, SignalDef | 'off'>))
+      if (s === 'off') book.removed('signal', key, p.label);
+      else book.add(signalEntry(key, s), { from: p.label, file: p.file });
+    for (const [key, t] of Object.entries((p.s.triggers ?? {}) as Record<string, TriggerItem | 'off'>))
+      if (t === 'off') book.removed('trigger', key, p.label);
+      else book.add(triggerEntry(key, t), { from: p.label, file: p.file });
+    const sf = p.s.secretFields as { fields?: SecretFieldDef[] } | undefined;
+    for (const d of sf?.fields ?? []) if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
+  }
+  let blocks: ReturnType<typeof settingsBlocks> = [];
+  try {
+    blocks = settingsBlocks(cwd);
+  } catch {}
+  for (const b of blocks)
+    book.add(
+      { key: b.key, kind: 'service', about: b.help ?? '', example: b.example ?? '' },
+      b.builtIn
+        ? { from: SHIPPED, file: FILES.services }
+        : { from: 'project', file: posix(join('pb_settings', 'blocks', `${b.key}.yaml`)) },
+    );
+  for (const op of ops) book.add(opEntry(op), { from: SHIPPED });
+}
+
+// ---------- everything ----------
+
+export interface DefQuery {
+  /** The operations to list (the caller's registry); none: no operation entries. */
+  ops?: OpDef[];
+}
+
+/**
+ * Every entry defined anywhere in the project: PlayBlocks' own, the project's and every profile's,
+ * each with every place that defines it and the profiles that take it out.
+ */
+export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
+  const book = new Book();
+  const shipped = grammarEntries(DEFINITIONS);
+  const shippedWord = new Map(DEFINITIONS.words.map((w) => [`${w.kind}\u0000${w.key}`, w]));
+  for (const e of shipped.words) {
+    const w = shippedWord.get(`${e.kind}\u0000${e.key}`)!;
+    book.add(e, { from: SHIPPED, file: shippedFile(w) });
+  }
+  for (const e of [...shipped.templates, ...shipped.kinds])
+    book.add(e, { from: SHIPPED, file: FILES.grammar });
+  // The element types the built-in profiles redefine: the same type, the platform's way.
+  for (const [pack, p] of Object.entries(PACKS))
+    for (const t of Object.keys(p.types ?? {})) {
+      const key = title(t);
+      book.add({ key, kind: 'type', ...typeText(t) } as Omit<DefEntry, 'where'>, {
+        from: `profile ${pack} (built in)`,
+        file: FILES.packs,
+      });
+    }
+  const ids = (es: Omit<DefEntry, 'where'>[]) => new Set(es.map((e) => `${e.kind}\u0000${e.key}`));
+  const all = (d: Definitions) => {
+    const g = grammarEntries(d);
+    return [...g.words, ...g.templates, ...g.kinds];
+  };
+  const shippedAll = [...shipped.words, ...shipped.templates, ...shipped.kinds];
+  const layers: { label: string; chain: string[]; parent?: string[] }[] = [
+    { label: 'project', chain: ['default'] },
+    ...profileFolders(cwd)
+      .filter((n) => n !== 'default')
+      .map((n) => ({ label: `profile ${n}`, chain: chainTo(n), parent: chainTo(n).slice(0, -1) })),
+  ];
+  for (const l of layers) {
+    let now: Omit<DefEntry, 'where'>[];
+    let before: Omit<DefEntry, 'where'>[];
+    try {
+      now = all(stepDefinitions(cwd, l.chain));
+      before = l.parent ? all(stepDefinitions(cwd, l.parent)) : shippedAll;
+    } catch {
+      continue;
+    }
+    const had = ids(before);
+    const name = l.label.replace(/^profile /, '');
+    for (const e of now)
+      if (!had.has(`${e.kind}\u0000${e.key}`))
+        book.add(e, {
+          from: l.label,
+          file: l.parent ? posix(relative(cwd, profileGrammarFile(cwd, name))) : projectFileOf(cwd, e),
+        });
+    const after = ids(now);
+    for (const e of before) if (!after.has(`${e.kind}\u0000${e.key}`)) book.removed(e.kind, e.key, l.label);
+    // A profile folder's own element types (its *.selectors files).
+    if (l.parent) {
+      let folder: ReturnType<typeof readProfileFolder>;
+      try {
+        folder = readProfileFolder(cwd, name);
+      } catch {
+        folder = undefined;
+      }
+      for (const [t, { def, file }] of Object.entries(folder?.types ?? {}))
+        book.add(
+          { key: title(t), kind: 'type', about: def.about ?? '', example: def.example ?? '' },
+          { from: l.label, file },
+        );
+    }
+  }
+  otherKinds(cwd, book, q.ops ?? []);
+  return book.list();
+}
+
+/**
+ * Every entry in force for a profile (the setting's profile when none is named): each key once,
+ * with its innermost definition.
+ */
+export function definitionsHere(cwd: string, profile: string | undefined, q: DefQuery = {}): DefEntry[] {
+  const chain = profile ? chainTo(profile) : ['default'];
+  const anywhere = definitionsAnywhere(cwd, q);
+  const d = stepDefinitions(cwd, chain);
+  const inGrammar = new Set(
+    [...grammarEntries(d).words, ...grammarEntries(d).templates, ...grammarEntries(d).kinds].map(
+      (e) => `${e.kind}\u0000${e.key}`,
+    ),
+  );
+  const labels = new Set([
+    SHIPPED,
+    'project',
+    ...chain.filter((c) => c !== 'default').map((c) => `profile ${c}`),
+  ]);
+  const grammarKinds = new Set(['template', 'word kind', ...DEFINITIONS.kinds.map((k) => k.id)]);
+  const out: DefEntry[] = [];
+  for (const e of anywhere) {
+    const id = `${e.kind}\u0000${e.key}`;
+    if (grammarKinds.has(e.kind) && !inGrammar.has(id)) continue;
+    const where = e.where.filter((w) => labels.has(w.from));
+    if (!where.length) continue;
+    if (e.removedIn?.some((r) => labels.has(r)) && !grammarKinds.has(e.kind)) continue;
+    // The innermost definition in force.
+    const order = [SHIPPED, 'project', ...chain.filter((c) => c !== 'default').map((c) => `profile ${c}`)];
+    const inner = [...where].sort((a, b) => order.indexOf(b.from) - order.indexOf(a.from))[0];
+    const { removedIn: _gone, ...rest } = e;
+    out.push({ ...rest, where: [inner] });
+  }
+  return out;
+}
+
+/** Filter entries the way `grammar.words` does: by kind (an id or its people's name), source and text. */
+export function filterEntries(
+  entries: DefEntry[],
+  f: { kind?: string; from?: string; find?: string },
+): DefEntry[] {
+  let out = entries;
+  if (f.kind) {
+    const k = kindId(f.kind);
+    out = out.filter((e) => e.kind === k);
+  }
+  if (f.from) {
+    const want = lower(f.from);
+    out = out.filter((e) =>
+      e.where.some((w) => lower(w.from) === want || lower(w.from) === `profile ${want}`),
+    );
+  }
+  if (f.find) {
+    const t = lower(f.find);
+    out = out.filter((e) => lower(e.key).includes(t));
+  }
+  return out;
+}

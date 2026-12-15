@@ -114,6 +114,10 @@ export function variantList(v: Variants | undefined): Variant[] {
 }
 
 export interface Category {
+  /** What a person calls this kind of element, in a sentence. */
+  about?: string;
+  /** A step that names one. */
+  example?: string;
   /** ARIA roles that match. Empty means any role. */
   roles: string[];
   /**
