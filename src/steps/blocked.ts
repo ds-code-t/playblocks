@@ -24,12 +24,25 @@ export function dialogAnswerOf(
   }
 }
 
-/** For one test: the "page blocked" triggers in force answer its page dialogs. */
+/** The "page blocked" rows of the whenever blocks running now, innermost last. */
+const blockAnswers: { name: string; item: TriggerItem }[][] = [];
+
+/** A whenever block's "page blocked" rows answer while its steps run; the function it gives back ends that. */
+export function answerWhileBlock(list: { name: string; item: TriggerItem }[]): () => void {
+  const rows = list.filter((x) => x.item.on === 'page blocked');
+  blockAnswers.push(rows);
+  return () => {
+    const at = blockAnswers.lastIndexOf(rows);
+    if (at >= 0) blockAnswers.splice(at, 1);
+  };
+}
+
+/** For one test: the "page blocked" rows in force (the test's and the running blocks', innermost first) answer its page dialogs. */
 export function answerBlockedPages(inForce: { name: string; item: TriggerItem }[]): void {
-  const answers = inForce.filter((x) => x.item.on === 'page blocked');
+  const base = inForce.filter((x) => x.item.on === 'page blocked');
   const fired = new Set<string>();
   onPageBlocked((d) => {
-    for (const { name, item } of answers) {
+    for (const { name, item } of [...[...blockAnswers].reverse().flat(), ...base]) {
       if (item.once && fired.has(name)) continue;
       const a = dialogAnswerOf(item);
       if (!a) {

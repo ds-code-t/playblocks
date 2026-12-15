@@ -77,15 +77,15 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.getAttribute('[data-setting="stepPause"]', 'placeholder')) ?? '',
     /^20 \(container "Quiet part"\)$/,
   );
-  // Hooks (Phase 56): the default screenshot is listed, inherited, and switched off for this step.
+  // PlayBlocks' default whenever rows: the screenshot is listed, inherited on, and switched off for this step.
   assert.match(
-    (await page.textContent('[data-hook-moment="afterPhrase"] [data-hook="screenshot"]')) ?? '',
-    /screenshot[\s\S]*everywhere · passive[\s\S]*from default/,
+    (await page.textContent('[data-row="screenshot"]')) ?? '',
+    /screenshot[\s\S]*after each page interaction[\s\S]*inherit: on/,
   );
   // "Pin here": an inherited value is copied onto this step and is set here.
   await page.click('[data-pin="phrasePause"]');
   assert.equal(await page.inputValue('[data-setting="phrasePause"]'), '120');
-  await page.click('[data-hook-moment="afterPhrase"] [data-hook-off="screenshot"]');
+  await page.selectOption('[data-row-switch="screenshot"]', 'off');
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
   await page.click('#save');
@@ -95,10 +95,10 @@ test('the settings panel: project and block settings, inherited values and their
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out,
-    /await pb\('click the "Next" Button', \{ profile: \{ phrasePause: 120, hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
+    /await pb\('click the "Next" Button', \{ profile: \{ phrasePause: 120, whenever: \{ screenshot: 'off' \} \} \}\);/,
   );
-  // The block now carries the hook badge.
-  await page.waitForSelector('g.pb-hooked[data-hooks="afterPhrase"]', { state: 'attached' });
+  // The block now carries the whenever badge.
+  await page.waitForSelector('g.pb-switched[data-whenever="screenshot"]', { state: 'attached' });
   assert.match(out, /\}, \{ type: 'container', profile: \{ stepPause: 20 \} \}\);/);
 
   // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.

@@ -1993,7 +1993,7 @@ export const wbBlocks = defineOp({
 export const wbStyles = defineOp({
   name: 'wb.styles',
   summary:
-    'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, hooked, inherited, the value styles of pills); the block info shows the same entries',
+    'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills); the block info shows the same entries',
   tags: COLLAB_READ,
   params: { style: { type: 'string', pos: 0, desc: 'one style by its id' } },
   run(i: { style?: string }) {

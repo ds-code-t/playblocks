@@ -203,13 +203,10 @@ test('`end the test here` is refused: `end` would begin both a claim and a step 
       });
     }),
   );
-  assert.deepEqual(
-    withEnd.problems.map((p) => p.message),
-    [
-      'after "and" or "or", the word "end" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
-      'after "and" or "or", the word "ends" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
-    ],
-  );
+  assert.deepEqual(withEnd.problems.map((p) => p.message).sort(), [
+    'after "and" or "or", the word "end" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
+    'after "and" or "or", the word "ends" could begin Claim or Phrase: a joiner must know what it joins from the word after it',
+  ]);
 });
 
 test('one joiner in a list, and a group to mix them: items, states and claims alike', () => {

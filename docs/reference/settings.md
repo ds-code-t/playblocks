@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (66)
+## Setting (65)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -34,7 +34,6 @@ A setting on a block, inherited below it and overridden at any level.
 | `grammar` | Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root. | `grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }` |
 | `health` | Health checks by name: { check: network \| browsers \| versions \| machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test. | `health: { api: { url: 'https://api.example.com/health', status: 200 } }` |
 | `hideSecrets` | Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden. | `hideSecrets: true` |
-| `hooks` | Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action. | `hooks: { afterStep: { 'screenshot': { do: 'screenshot' } } }` |
 | `humanMode` | Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline). | `humanMode: 'fallback'` |
 | `intrusiveness` | How far diagnosis may touch the page: { hardFailure: live (default) \| copy \| quiet, softFailure: copy (default) \| quiet, agents: any (default) \| quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites. | `intrusiveness: { softFailure: 'quiet' }` |
 | `intrusiveness.agents` | The Workbench and agents: any (default, at their declared tier) or quiet. | `intrusiveness: { agents: 'quiet' }` |
@@ -68,12 +67,12 @@ A setting on a block, inherited below it and overridden at any level.
 | `signals` | Signals to flag, by name: { about, level: info \| warn \| error, on: { text: ['"Exact"', "'any case'", '/regex/'], image: { builtin \| file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does. | `signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['"Out of stock"'] } } }` |
 | `signalScan` | { passed: later (default; passed tests are scanned by `playblocks signals scan`) \| end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }. | `signalScan: { passed: 'end', budgetMs: 5000 }` |
 | `stepPause` | The pause between steps (ms). | `stepPause: 250` |
-| `triggers` | Triggers by name: { on: each phrase \| each step \| url change \| page load \| page change \| every (seconds) \| step time \| test time (over: ms; onLimit: fail \| end step; cleanup) \| loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes). | `triggers: { 'slow step': { on: 'step time', over: 30000, onLimit: 'fail' } }` |
 | `unresolved` | Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text). | `unresolved: 'error'` |
 | `viewer` | The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off. | `viewer: 'steps'` |
 | `visibility` | Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read) }. | `visibility: { opacity: 0.1 }` |
 | `visual` | Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported. | `visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }` |
 | `waitTime` | How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own. | `waitTime: 10000` |
+| `whenever` | Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, freeze page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings. | `whenever: { screenshot: 'off' }` |
 
 ## Signal (16)
 
@@ -98,13 +97,19 @@ Something to flag in a run: text, a picture or a log line. It never acts.
 | `try-again-later` | The page asked to try again later: a service was busy or down. | `The page shows "Service unavailable, try again later".` |
 | `warning-icon` | A warning triangle appeared on the screen. | `A yellow warning triangle appears in a banner.` |
 
-## Trigger (1)
+## Trigger (7)
 
 Something to do when a condition happens while steps run.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `loop limit` | Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. | `triggers: { 'loop limit': { on: 'loop', passes: 50, over: 60000, onLimit: 'fail' } }` |
+| `accessibility snapshot` | The page as a screen reader sees it, attached as text after each step. Off by default. | `whenever: { 'accessibility snapshot': 'on' }` |
+| `audit snapshot` | A Lighthouse snapshot of the page after each step, in the test's audit report. Workbench runs only; off by default. | `whenever: { 'audit snapshot': 'on' }` |
+| `freeze page` | A frozen copy of the page before each element action, for picture mode. On by default. | `whenever: { 'freeze page': 'off' }` |
+| `loop limit` | Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. On by default. | `whenever: { 'loop limit': 'off' }` |
+| `pause` | Stops after each step like a breakpoint until Continue. Workbench runs only; off by default. | `whenever: { pause: 'on' }` |
+| `screenshot` | A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default. | `whenever: { screenshot: 'off' }` |
+| `wait for loading` | Waits for loading to finish (the Loading element type) before each phrase. Off by default. | `whenever: { 'wait for loading': 'on' }` |
 
 ## Service (1)
 

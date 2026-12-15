@@ -18,7 +18,7 @@ const PAGE = `<!doctype html><body style="margin:0">
 const SPEC = `import { log, pb, profile, test } from 'playblocks';
 test('part pictures', async ({ page }) => {
   await page.setContent(${JSON.stringify(PAGE)});
-  profile({ hooks: { afterPhrase: { screenshot: 'off' } } });
+  profile({ whenever: { screenshot: 'off' } });
   await pb('take a screenshot of the "Total" Section as "The total"');
   await pb('take a screenshot of the "Total" Section reaching 10 pixels around it as "Total, wider"');
   await log('Save button', { screenshot: { of: 'the "Save" Button' } });

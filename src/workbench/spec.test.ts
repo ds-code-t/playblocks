@@ -319,7 +319,7 @@ test('s', async () => {
   await pb('click the "A" Button', { name: 'a', profile: { phrasePause: 200 } });
   await log('Quiet', async () => {
     await pb('click the "B" Button');
-  }, { type: 'container', profile: { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } } });
+  }, { type: 'container', profile: { whenever: { screenshot: 'off' }, focus: { normal: 'any' } } });
   await repeat({ times: 2, profile: { stepPause: 10 } }, async () => {
     await pb('click the "C" Button');
   });
@@ -336,7 +336,7 @@ test('s', async () => {
   assert.deepEqual(st.settings, { phrasePause: 200 });
   assert.deepEqual(
     [lg.type, lg.settings],
-    ['container', { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } }],
+    ['container', { whenever: { screenshot: 'off' }, focus: { normal: 'any' } }],
   );
   assert.deepEqual(rp.settings, { stepPause: 10 });
   st.settings = { phrasePause: 300, waitTime: 500 };
@@ -352,14 +352,14 @@ test('s', async () => {
   // A step without options gains them; removing the only setting removes the options.
   const one = parseSpec(`await pb('click the "A" Button');\n`);
   (one.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {
-    hooks: { beforePhrase: { 'freeze page': 'off' } },
+    whenever: { 'freeze page': 'off' },
   };
   assert.equal(
     emitSpec(one).trimStart(),
-    `await pb('click the "A" Button', { profile: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
+    `await pb('click the "A" Button', { profile: { whenever: { 'freeze page': 'off' } } });\n`,
   );
   const two = parseSpec(
-    `await pb('click the "A" Button', { profile: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
+    `await pb('click the "A" Button', { profile: { whenever: { 'freeze page': 'off' } } });\n`,
   );
   (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);

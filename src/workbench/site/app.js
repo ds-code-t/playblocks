@@ -1718,35 +1718,6 @@
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
   // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
-  const HOOK_LABELS = {
-    beforePhrase: 'Before each phrase',
-    afterPhrase: 'After each phrase',
-    beforeStep: 'Before each step',
-    afterStep: 'After each step',
-  };
-  /** Hooks merged by name, as the runner does: add, merge, off, inherit: false. */
-  function mergeHooksJs(into, p) {
-    if (!p) return into;
-    const out = { ...into };
-    for (const m of Object.keys(HOOK_LABELS)) {
-      const patch = p[m];
-      if (!patch) continue;
-      const base = patch.inherit === false ? {} : { ...(into[m] ?? {}) };
-      for (const [n, it] of Object.entries(patch)) {
-        if (n === 'inherit') continue;
-        if (it === 'off' || it === false) base[n] = 'off';
-        else base[n] = base[n] && base[n] !== 'off' ? { ...base[n], ...it } : { ...it };
-      }
-      out[m] = base;
-    }
-    return out;
-  }
-  const hookSummary = (it) =>
-    it === 'off'
-      ? 'off'
-      : `${it.step ? `step: ${it.step}` : it.run ? `run "${it.run}"` : it.do}${
-          it.when?.position && it.when.position !== 'any' ? `, ${it.when.position} phrase` : ''
-        }${it.when?.kinds?.length ? `, on ${it.when.kinds.join('/')}` : ''}${it.if ? `, if ${it.if}` : ''}`;
   const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
   function setPath(o, k, v) {
     const [a, b] = k.split('.');
@@ -1808,27 +1779,16 @@
     }
     const chain = [];
     for (let x = block?.getSurroundParent(); x; x = x.getSurroundParent()) chain.unshift(x);
-    // Hooks inherited by name, each with where it was last set.
-    let hooks = mergeHooksJs({}, info.defaults.hooks);
-    const hookFrom = {};
-    const noteHooks = (p, where) => {
-      for (const [m, items] of Object.entries(p ?? {}))
-        for (const n of Object.keys(items ?? {})) if (n !== 'inherit') hookFrom[`${m}.${n}`] = where;
-    };
-    noteHooks(info.defaults.hooks, 'default');
-    if (block) {
-      hooks = mergeHooksJs(hooks, info.project?.hooks);
-      noteHooks(info.project?.hooks, 'master');
-    }
-    for (const x of chain) {
-      const st = window.pbBlocks.getData(x).settings;
-      if (st?.hooks) {
-        hooks = mergeHooksJs(hooks, st.hooks);
-        noteHooks(st.hooks, blockTitle(x));
+    // The named whenever rows' switches inherited by name, each with where it was last set.
+    const sw = { ...(block ? (info.project?.whenever ?? {}) : {}) };
+    const swFrom = Object.fromEntries(Object.keys(sw).map((n) => [n, 'master']));
+    for (const x of chain)
+      for (const [n, v] of Object.entries(window.pbBlocks.getData(x).settings?.whenever ?? {})) {
+        sw[n] = v;
+        swFrom[n] = blockTitle(x);
       }
-    }
-    out.hooks = hooks;
-    from.hooks = hookFrom;
+    out.whenever = sw;
+    from.whenever = swFrom;
     for (const x of chain) {
       const st = window.pbBlocks.getData(x).settings;
       if (!st) continue;
@@ -1934,37 +1894,9 @@
                 : ''
             }</summary><table class="settings"><tbody>${rows.map(rowOf)}</tbody></table></details>`;
           },
-        )}${auditSection()}${hooksSection()}`,
+        )}${auditSection()}${wheneverSection()}`,
         $('#settings-body'),
       );
-    // Hooks: inherited items (faint, with where they come from, switch off here) and this level's own.
-    const catalog = info.hooks?.catalog ?? {};
-    const flags = (it) => {
-      if (it === 'off') return '';
-      const k = it.step || it.run ? { where: 'everywhere', effect: 'active' } : catalog[it.do];
-      return k
-        ? `${k.where === 'workbench' ? 'Workbench only' : 'everywhere'} · ${k.effect}`
-        : 'unknown item';
-    };
-    function setHook(m, n, v) {
-      own.hooks = { ...(own.hooks ?? {}) };
-      own.hooks[m] = { ...(own.hooks[m] ?? {}) };
-      if (v === undefined) delete own.hooks[m][n];
-      else own.hooks[m][n] = v;
-      if (!Object.keys(own.hooks[m]).length) delete own.hooks[m];
-      if (!Object.keys(own.hooks).length) delete own.hooks;
-      redraw();
-    }
-    function addHook(m) {
-      const n = prompt('Name for the new hook item (for example "shot" or "cart")');
-      if (!n) return;
-      const what = prompt(
-        `What it does: a built-in item (${Object.keys(catalog).join(', ')}), or a sentence to run as a step`,
-        'screenshot',
-      );
-      if (!what) return;
-      setHook(m, n, catalog[what] ? { do: what } : { step: what });
-    }
     // The audit toggle's submenu (Phase 58): which categories, and the snapshot at the block's end.
     function auditSection() {
       const a = own.audit;
@@ -1991,52 +1923,29 @@
       )}<label><input type="checkbox" data-audit-snapshot .checked=${snap} @change=${(e) => write(cats, e.target.checked)}> the page at the block's end</label>
         <p class="muted">Lighthouse watches this block from its start to its end, nested blocks included. Accessibility and SEO come from the page at the end. Workbench runs only; scores go to the run's report, never to steps.</p></div>`;
     }
-    function hooksSection() {
-      const inh = values.hooks ?? {};
-      const mineAll = own.hooks ?? {};
-      return html`<h4 class="hooks-title">Hooks</h4>${Object.entries(HOOK_LABELS).map(([m, label]) => {
-        const names = [...new Set([...Object.keys(inh[m] ?? {}), ...Object.keys(mineAll[m] ?? {})])].filter(
-          (n) => n !== 'inherit',
-        );
-        return html`<div class="hook-moment" data-hook-moment=${m}><b>${label}</b>
-          ${mineAll[m]?.inherit === false ? html`<span class="muted"> (nothing inherited)</span>` : ''}
-          <table class="settings"><tbody>${names.map((n) => {
-            const mine = mineAll[m]?.[n];
-            const it =
-              mine !== undefined
-                ? inh[m]?.[n] && mine !== 'off' && inh[m][n] !== 'off'
-                  ? { ...inh[m][n], ...mine }
-                  : mine
-                : inh[m]?.[n];
-            const position = it && it !== 'off' ? (it.when?.position ?? 'any') : 'any';
-            return html`<tr data-hook=${n}><th>${n}</th>
-              <td class=${mine === undefined ? 'muted' : ''}>${hookSummary(it)}
-                <span class="muted"> (${flags(it)})</span></td>
-              <td>${
-                it && it !== 'off'
-                  ? html`<select data-hook-position=${n} title="Which phrase of the sentence" @change=${(e) =>
-                      setHook(m, n, {
-                        ...(mine && mine !== 'off' ? mine : {}),
-                        when: { ...((mine && mine !== 'off' && mine.when) || {}), position: e.target.value },
-                      })}>${['any', 'first', 'last', 'only'].map(
-                      (o) =>
-                        html`<option value=${o} ?selected=${position === o}>${o === 'any' ? 'every phrase' : `${o} phrase`}</option>`,
-                    )}</select>`
-                  : ''
-              }</td>
-              <td class="muted">${mine === undefined ? `from ${from.hooks?.[`${m}.${n}`] ?? 'default'}` : 'set here'}</td>
-              <td>${
-                mine === undefined
-                  ? html`<button data-hook-off=${n} @click=${() => setHook(m, n, 'off')}>Off here</button>${
-                      block && inh[m]?.[n] && inh[m][n] !== 'off'
-                        ? html` <button class="pin" data-hook-pin=${n} title="Copy the inherited item onto this block: from then on it is defined here and no longer follows changes above" @click=${() => setHook(m, n, structuredClone(inh[m][n]))}>Pin here</button>`
-                        : ''
-                    }`
-                  : html`<button data-hook-reset=${n} @click=${() => setHook(m, n, undefined)}>${inh[m]?.[n] ? 'Inherit' : 'Remove'}</button>`
-              }</td></tr>`;
-          })}</tbody></table>
-          <button data-hook-add=${m} @click=${() => addHook(m)}>+ Add</button></div>`;
-      })}`;
+    // PlayBlocks' default whenever rows, switched by name: inherited (faint, with where), on or off here.
+    function wheneverSection() {
+      const rows = info.rows ?? {};
+      const mine = own.whenever ?? {};
+      const inh = values.whenever ?? {};
+      const setSwitch = (n, v) => {
+        own.whenever = { ...(own.whenever ?? {}) };
+        if (v) own.whenever[n] = v;
+        else delete own.whenever[n];
+        if (!Object.keys(own.whenever).length) delete own.whenever;
+        redraw();
+      };
+      return html`<h4 class="hooks-title">Whenever rows</h4><table class="settings"><tbody>${Object.entries(
+        rows,
+      ).map(([n, r]) => {
+        const now = inh[n] ?? r.default;
+        return html`<tr data-row=${n}><th>${n}</th><td class="muted">${r.about}</td>
+            <td><select data-row-switch=${n} @change=${(e) => setSwitch(n, e.target.value)}>
+              <option value="" ?selected=${mine[n] === undefined}>inherit: ${now}${inh[n] ? ` (from ${from.whenever?.[n] ?? 'above'})` : ''}</option>
+              <option value="on" ?selected=${mine[n] === 'on'}>on here</option>
+              <option value="off" ?selected=${mine[n] === 'off'}>off here</option>
+            </select></td></tr>`;
+      })}</tbody></table><p class="muted">Your own rows are whenever lines: whenever a phrase ends, take a screenshot as "after".</p>`;
     }
     redraw();
     $('#settings-dialog').showModal();
@@ -3971,7 +3880,9 @@
     try {
       const [pw] = await call('pwconfig.show');
       const [st] = await call('settings.show');
-      return { pw, st };
+      // The root profile's standalone whenever lines (its body), shown as blocks that hold their step.
+      const [r] = await call('profile.rows', {});
+      return { pw, st: { ...st, rows: r.rows } };
     } catch (e) {
       status(e.message, true);
       return undefined;
@@ -4010,22 +3921,18 @@
       input.connection.targetBlock()?.dispose(false);
       if (input.fieldRow.some((f) => f.name === 'NONE')) input.removeField('NONE');
       const settings = { ...(s.project ?? {}) };
-      chainInto(
-        input,
-        settingBlocks(ws, settings, s, {
+      chainInto(input, [
+        ...settingBlocks(ws, settings, s, {
           onSet: (k, v) =>
             later(`pb:${k}`, async () => {
               await call('settings.set', { key: k, value: JSON.stringify(v) });
               status(`${s.file}: ${k} = ${JSON.stringify(v)}`);
             }),
-          onStep: (k, entry, item) =>
-            later(`pb:${k}.${entry}`, async () => {
-              await call('settings.set', { key: k, entry, value: JSON.stringify(item) });
-              status(`${s.file}: ${k}.${entry} runs ${JSON.stringify(item.step ?? '')}`);
-            }),
         }),
-      );
-      if (!Object.keys(settings).length) input.appendField('(every setting has its default)', 'NONE');
+        ...rowBlocks(ws, s.rows ?? []),
+      ]);
+      if (!Object.keys(settings).length && !s.rows?.length)
+        input.appendField('(every setting has its default)', 'NONE');
       m.render();
     };
     showSettings(st);
@@ -4053,13 +3960,35 @@
       prev = b;
     }
   }
+  /**
+   * A profile's standalone whenever lines as blocks that hold their step: a hook on a moment, or a
+   * trigger. They are changed in the profile's file, where they are written.
+   */
+  function rowBlocks(ws, rows) {
+    const moments = ['step starts', 'step ends', 'phrase starts', 'phrase ends'];
+    return rows.map((r) => {
+      const b = ws.newBlock(moments.includes(r.on) ? 'pb_hook' : 'pb_trigger');
+      b.initSvg();
+      b.setFieldValue(r.name, 'NAME');
+      b.setFieldValue(` · ${r.on}`, 'WHEN');
+      const h = ws.newBlock('pb_heldstep');
+      h.initSvg();
+      h.setFieldValue(r.step, 'SENTENCE');
+      b.getInput('DO').connection.connect(h.previousConnection);
+      for (const x of [h, b]) {
+        x.setEditable(false);
+        x.render();
+      }
+      return b;
+    });
+  }
   /** What kind of field a setting takes: from the settings panel's rows (a list is a drop-down). */
   const settingKind = (k) => SETTING_ROWS.find((r) => r[0] === k)?.[2];
   /**
    * A profile's settings as blocks: one one-field block per plain setting (nested maps one level
    * down, focus.normal), and hooks and triggers as blocks that hold the step they run.
    */
-  function settingBlocks(ws, settings, st, { onSet, onStep, locked, copy } = {}) {
+  function settingBlocks(ws, settings, st, { onSet, locked, copy } = {}) {
     const out = [];
     const make = (type) => {
       const b = ws.newBlock(type);
@@ -4090,13 +4019,7 @@
           const when =
             it === 'off' ? 'off here' : moment ? moment : typeof it === 'object' ? `on ${it.on ?? ''}` : '';
           b.setFieldValue(` · ${when}`, 'WHEN');
-          if (it && typeof it === 'object' && (it.step !== undefined || !it.do))
-            held(
-              b,
-              it.step,
-              onStep && k === 'triggers' ? (x) => onStep(k, n, { ...it, step: x }) : undefined,
-            );
-          else if (it && typeof it === 'object') held(b, `(built in: ${it.do})`);
+          if (it && typeof it === 'object') held(b, it.do ? `(built in: ${it.do})` : it.step);
           if (locked) b.setEditable(false);
           b.render();
           out.push(b);
@@ -5178,7 +5101,7 @@
     const out = [];
     if (root?.classList.contains('pb-full')) out.push('full-mode');
     if (root?.classList.contains('pb-full-source')) out.push('full-mode-source');
-    if (root?.classList.contains('pb-hooked')) out.push('hooked');
+    if (root?.classList.contains('pb-switched')) out.push('switches whenever rows');
     const st = canvasSel.state();
     if (st.ids.includes(b.id)) out.push(st.by[b.id] === 'agent' ? 'selected-agent' : 'selected');
     if (st.anchor === b.id) out.push('anchor');
@@ -5305,18 +5228,18 @@
     clearTimeout(fullMarks);
     fullMarks = setTimeout(markFullMode, 120);
   });
-  // The hook badge (Phase 56): a block that sets or switches off hooks shows a mark and says so.
+  // The whenever badge: a block that switches named whenever rows shows a mark and says which.
   let hookMarks = 0;
   ws.addChangeListener(() => {
     clearTimeout(hookMarks);
     hookMarks = setTimeout(() => {
       for (const b of ws.getAllBlocks(false)) {
-        const h = window.pbBlocks.getData(b)?.settings?.hooks;
+        const h = window.pbBlocks.getData(b)?.settings?.whenever;
         const root = b.getSvgRoot?.();
         if (!root) continue;
-        root.classList.toggle('pb-hooked', !!h);
-        if (h) root.setAttribute('data-hooks', Object.keys(h).join(','));
-        else root.removeAttribute('data-hooks');
+        root.classList.toggle('pb-switched', !!h);
+        if (h) root.setAttribute('data-whenever', Object.keys(h).join(','));
+        else root.removeAttribute('data-whenever');
       }
     }, 100);
   });

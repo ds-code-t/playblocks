@@ -65,10 +65,10 @@ globalThis.pbStyleDictionary = {
       look: 'a thicker amber outline',
       help: 'This block sets full mode itself (its humanMode setting); the blocks inside inherit it.',
     },
-    hooked: {
-      label: 'Hooks set here',
-      look: 'a small hook badge',
-      help: 'This block sets or switches off hooks (before and after each phrase or step); open its settings to see them.',
+    'switches whenever rows': {
+      label: 'Whenever rows switched here',
+      look: 'a dashed amber edge',
+      help: "This block switches named whenever rows on or off for itself and what is inside it (PlayBlocks' screenshot after each page interaction, for one); open its settings to see which.",
     },
     selected: {
       label: 'Selected',

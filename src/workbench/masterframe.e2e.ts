@@ -75,7 +75,7 @@ test("PlayBlocks' defaults sit above the master block, locked and view only; cop
     'package.json': '{ "type": "module" }\n',
     'tests/m.spec.ts': SPEC,
     'profiles/default/profile.ts':
-      "export default profile({ triggers: { 'note loads': { on: 'page load', step: 'log \"loaded\"' } } });\n",
+      "import { pb, profile } from 'playblocks';\nexport default profile({}, async () => {\n  await pb('whenever the page loads, log \"loaded\"');\n});\n",
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -112,7 +112,7 @@ test("PlayBlocks' defaults sit above the master block, locked and view only; cop
     above: true,
     pause: 50,
     playwright: true,
-    trigger: ['note loads', 'log "loaded"'],
+    trigger: ['whenever the page loads, log "loaded"', 'log "loaded"'],
   });
   // Copy to change: the default lands on the root profile and shows as the master's own block.
   await page.evaluate(() => {

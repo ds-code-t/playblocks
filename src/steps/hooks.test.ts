@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { withScope } from '../data/index.ts';
 import { HOOK_CATALOG, type HookInfo, type HookKit, hookKind, runHooks, runKind } from './hooks.ts';
 import { profile } from './settings.ts';
+import { pb } from './run.ts';
 
 function kit(log: string[], over: Partial<HookKit> = {}): HookKit {
   return {
@@ -44,36 +45,27 @@ test('principle 17: every Workbench-only item is passive', () => {
   assert.throws(() => hookKind({ do: 'teleport' }), /no built-in hook item "teleport"/);
 });
 
-test('hooks: position, the defaults, a nested switch-off, and the order of after hooks', async () => {
+test("whenever rows on the moments: PlayBlocks' defaults, a block's own row, a switch-off by name, after rows innermost first", async () => {
   const log: string[] = [];
   await withScope('test', 't', async () => {
-    profile({
-      hooks: {
-        afterPhrase: {
-          last: { do: 'log', message: 'x', when: { position: 'last' } },
-          tail: { step: 'log "tail"', when: { position: 'last' } },
-        },
-      },
-    });
-    await runHooks('afterPhrase', at(1, 2), kit(log));
-    await runHooks('afterPhrase', at(2, 2), kit(log));
+    await pb('whenever a phrase ends, log "tail"');
+    await runHooks('afterPhrase', at(1, 1), kit(log));
     await withScope('step', 'quiet', async () => {
-      profile({ hooks: { afterPhrase: { screenshot: 'off', tail: 'off' } } });
+      profile({ whenever: { screenshot: 'off', 'whenever a phrase ends, log "tail"': 'off' } });
       await runHooks('afterPhrase', at(1, 1), kit(log));
     });
   });
-  // After hooks run innermost first: the later-set items before the default screenshot.
-  assert.deepEqual(log, ['shot after: p1', 'step log "tail"', 'shot after: p2']);
+  // After rows run innermost first: the block's own row before the default screenshot.
+  assert.deepEqual(log, ['step log "tail"', 'shot after: p1']);
 });
 
-test('hooks: Workbench-only items are skipped on plain runs; passive failures are noted, active ones thrown', async () => {
+test('whenever rows: Workbench-only defaults switched on are skipped on plain runs; passive failures are noted, active ones thrown', async () => {
   assert.equal(runKind(), 'plain');
   const log: string[] = [];
   await withScope('test', 't2', async () => {
-    profile({ hooks: { afterPhrase: { inherit: false, stop: { do: 'pause' } } } });
-    await runHooks('afterPhrase', at(1, 1), kit(log));
+    profile({ whenever: { pause: 'on' } });
+    await runHooks('afterStep', { moment: 'afterStep', kind: 'step', sentence: 's' }, kit(log));
     assert.deepEqual(log, []);
-    profile({ hooks: { afterPhrase: { inherit: false, shot: { do: 'screenshot' } } } });
     await runHooks(
       'afterPhrase',
       at(1, 1),
@@ -83,48 +75,52 @@ test('hooks: Workbench-only items are skipped on plain runs; passive failures ar
         },
       }),
     );
-    profile({ hooks: { afterPhrase: { inherit: false, act: { step: 'click the "X" Button' } } } });
-    await assert.rejects(
-      runHooks(
-        'afterPhrase',
-        at(1, 1),
-        kit(log, {
-          sentence: async () => {
-            throw new Error('not found');
-          },
-        }),
-      ),
-      /not found/,
-    );
+    await withScope('step', 'act', async () => {
+      profile({ whenever: { screenshot: 'off' } });
+      await pb('whenever a phrase ends, click the "X" Button');
+      await assert.rejects(
+        runHooks(
+          'afterPhrase',
+          at(1, 1),
+          kit(log, {
+            sentence: async () => {
+              throw new Error('not found');
+            },
+          }),
+        ),
+        /not found/,
+      );
+    });
   });
 });
 
-test('hooks: $HOOK in a condition, and a hook never triggers hooks', async () => {
-  const log: string[] = [];
+test('a whenever row never sets off another while it runs', async () => {
   await withScope('test', 't3', async () => {
-    profile({
-      hooks: {
-        afterStep: {
-          onFail: { step: 'log "failed"', if: '{{$HOOK.failed}}' },
-        },
-      },
-    });
+    profile({ whenever: { screenshot: 'off' } });
+    await pb('whenever a step ends, log "after"');
     const base: HookInfo = { moment: 'afterStep', kind: 'step', sentence: 's' };
-    await runHooks('afterStep', { ...base, failed: false, passed: true }, kit(log));
-    await runHooks('afterStep', { ...base, failed: true, passed: false }, kit(log));
-    assert.deepEqual(log, ['step log "failed"']);
-    // Inside a hook, hooks don't run again.
     const inner: string[] = [];
     await runHooks(
       'afterStep',
-      { ...base, failed: true },
+      base,
       kit(inner, {
         sentence: async () => {
-          await runHooks('afterStep', { ...base, failed: true }, kit(inner));
+          await runHooks('afterStep', base, kit(inner));
           inner.push('ran once');
         },
       }),
     );
     assert.deepEqual(inner, ['ran once']);
+  });
+});
+
+test('hooks and triggers are not settings: a whenever line is', () => {
+  withScope('test', 't4', () => {
+    assert.throws(
+      () => profile({ hooks: {} } as never),
+      /"hooks" .* is not a setting: what runs when something happens is a whenever line/,
+    );
+    assert.throws(() => profile({ triggers: {} } as never), /"triggers" .* is not a setting/);
+    assert.throws(() => profile({ whenever: { screenshot: 'maybe' } } as never), /'on' \| 'off'/);
   });
 });

@@ -381,6 +381,93 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'given "x" is the Row with a "red" Cell',
   },
   {
+    id: 'step.whenever',
+    // A whole sentence of its own: one trigger, its condition, then its one step.
+    makes: 'Sentence',
+    pattern: "'whenever' When:when ',' Step:step | 'whenever' When:when ',' Step:step WhenOpts:opts",
+    about:
+      'A whenever line is one trigger: when its condition happens, its one step runs, at the next safe point. Whenever lines stack and fuse into one block; the steps nested beneath it are where the triggers are watched. Options (once, spaced by …, delayed by …) follow the step.',
+    example: 'whenever the page loads, track "{{$uuid()}}" under "load"',
+  },
+  {
+    id: 'when.step',
+    makes: 'When',
+    pattern: "[stepstarts] 'a' 'step' 'starts' | [stepends] 'a' 'step' 'ends'",
+    about: 'Before or after each step inside the block.',
+    example: 'whenever a step ends, log "done"',
+  },
+  {
+    id: 'when.phrase',
+    makes: 'When',
+    pattern: "[phrasestarts] 'a' 'phrase' 'starts' | [phraseends] 'a' 'phrase' 'ends'",
+    about: 'Before or after each phrase (one action of a step) inside the block.',
+    example: 'whenever a phrase ends, take a screenshot as "after"',
+  },
+  {
+    id: 'when.page',
+    makes: 'When',
+    pattern:
+      "[pageloads] 'the' 'page' 'loads' | [pagechanges] 'the' 'page' 'changes' | [addresschanges] 'the' 'address' 'changes' | [pageblocked] 'the' 'page' 'is' 'blocked'",
+    about:
+      'The page loads a new document, its content changes, its address changes, or a dialog blocks it (a blocked page is answered at once, by the step: accept, dismiss or answer the Dialog).',
+    example: 'whenever the page is blocked, dismiss the Dialog',
+  },
+  {
+    id: 'when.every',
+    makes: 'When',
+    pattern: "'every' Span:span",
+    about: 'A timer: every so long while the steps inside run.',
+    example: 'whenever every 5 seconds, log "still here"',
+  },
+  {
+    id: 'when.signal',
+    makes: 'When',
+    pattern: "'the' TEXT:signal 'signal' 'shows'",
+    about:
+      'A signal (a text, a picture or a log line to flag) shows on the page, checked live after each step.',
+    example: 'whenever the "out-of-stock" signal shows, fail the test with "no stock"',
+  },
+  {
+    id: 'when.time',
+    makes: 'When',
+    pattern:
+      "[steptime] 'a' 'step' 'takes' 'over' Span:span | [testtime] 'the' 'test' 'takes' 'over' Span:span",
+    about:
+      'A watchdog, running alongside: a step (or the test) takes longer than this. It is stopped at the next phrase or loop pass, never half-acting, and the step runs: failing the test, or a cleanup after which the test goes on.',
+    example: 'whenever a step takes over 30 seconds, fail the test with "too slow"',
+  },
+  {
+    id: 'when.loop',
+    makes: 'When',
+    pattern:
+      "[passes] 'a' 'loop' 'runs' 'over' NUMBER:passes 'passes' | [time] 'a' 'loop' 'runs' 'over' Span:span",
+    about: 'A watchdog on loops: one loop runs more passes than this, or for longer than this.',
+    example: 'whenever a loop runs over 50 passes, fail the test with "the loop ran out"',
+  },
+  {
+    id: 'when.span',
+    makes: 'Span',
+    pattern: 'NUMBER:count Unit:unit | NUMBER:count Unit.many:unit',
+    about: 'How long, in a whenever line.',
+    example: 'whenever every 5 seconds, log "tick"',
+  },
+  {
+    id: 'when.opts',
+    makes: 'WhenOpts',
+    seq: true,
+    pattern: 'WhenOpt | WhenOpts WhenOpt',
+    about: "A whenever line's options, after its step.",
+    example: 'whenever the page loads, log "loaded" once',
+  },
+  {
+    id: 'when.opt',
+    makes: 'WhenOpt',
+    pattern: "[once] 'once' | [gap] 'spaced' 'by' Span:span | [delay] 'delayed' 'by' Span:span",
+    about:
+      'Fire at most once; leave at least this long between two firings; start watching only this long after the test starts.',
+    example: 'whenever the page changes, log "changed" spaced by 2 seconds',
+  },
+  {
     id: 'repeat',
     makes: 'Repeat',
     pattern: "NUMBER:count 'times'",
@@ -2559,6 +2646,10 @@ export const MARKS: [string, string][] = [
   [
     'given',
     'Starts a definition that belongs to the step after it: `given "x" is the Row with a "red" Cell`.',
+  ],
+  [
+    'whenever',
+    'Starts a trigger: its condition, a comma, and the one step it runs: `whenever the page loads, log "loaded"`.',
   ],
   ['else', 'Answers the nearest `if` before it that has no `else` yet.'],
   ['times', 'After a number: how many times.'],

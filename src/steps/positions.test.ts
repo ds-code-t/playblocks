@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { bindLine } from './bind.ts';
 import { dialogAnswerOf } from './blocked.ts';
 import { stepEngine } from './core.ts';
-import { checkTriggers } from './triggers.ts';
 
 const plan = (line: string) => bindLine(line, stepEngine()).actions as unknown as Record<string, unknown>[];
 const filterOf = (a: Record<string, unknown>) =>
@@ -44,9 +43,12 @@ test('a dialog step answers now; a Dialog has no position', () => {
     assert.throws(() => plan(line), /a Dialog has no position/, line);
 });
 
-test('a "page blocked" trigger answers with its one dialog phrase', () => {
-  checkTriggers({ yes: { on: 'page blocked', step: 'accept the Dialog' } }, 'test');
-  assert.throws(() => checkTriggers({ bad: { on: 'page blocked' } }, 'test'));
+test('a "page blocked" whenever row answers with its one dialog phrase', () => {
+  const row = plan('whenever the page is blocked, accept the Dialog')[0].whenever as {
+    on: string;
+    step: string;
+  };
+  assert.deepEqual([row.on, row.step], ['page blocked', 'accept the Dialog']);
   assert.deepEqual(dialogAnswerOf({ on: 'page blocked', step: 'accept the Dialog' } as never), {
     action: 'accept',
   });

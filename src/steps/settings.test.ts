@@ -11,6 +11,7 @@ import {
   launchRows,
   masterSettings,
   profile,
+  rowsInForce,
   settingEnvName,
   SETTINGS_DEFAULTS,
   settingsWithSources,
@@ -35,25 +36,19 @@ test('settings cascade: defaults, the master block, then each scope; the nearest
     writeMasterSettings({ phrasePause: 120, focus: { normal: 'any' } });
     assert.equal(masterSettings().phrasePause, 120);
     withScope('test', 't', () => {
-      profile({ hooks: { afterPhrase: { screenshot: 'off' } } });
+      profile({ whenever: { screenshot: 'off' } });
       withScope('step', 'inner', () => {
-        profile({
-          hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page', 'wait'] } } } },
-          stepPause: 10,
-        });
+        profile({ whenever: { screenshot: 'on' }, stepPause: 10 });
         const { settings: s, sources } = settingsWithSources();
-        assert.deepEqual(s.hooks.afterPhrase?.screenshot, {
-          do: 'screenshot',
-          when: { kinds: ['page', 'wait'] },
-        });
-        assert.equal(sources['hooks.afterPhrase.screenshot'], 'step "inner"');
+        assert.deepEqual(s.whenever, { screenshot: 'on' });
+        assert.equal(sources.whenever, 'step "inner"');
         assert.equal(s.focus.normal, 'any');
         assert.equal(sources['focus.normal'], 'master');
         assert.equal(s.focus.chained, SETTINGS_DEFAULTS.focus.chained);
         assert.equal(s.phrasePause, 120);
         assert.equal(sources.phrasePause, 'master');
       });
-      assert.equal(settingsWithSources().settings.hooks.afterPhrase?.screenshot, 'off');
+      assert.deepEqual(settingsWithSources().settings.whenever, { screenshot: 'off' });
     });
   });
 });
@@ -62,7 +57,7 @@ test('the master block is the root profile, profiles/default/profile.ts: plain v
   inProject(t, (dir) => {
     assert.equal(MASTER_FILE, 'profiles/default/profile.ts');
     assert.deepEqual(readMaster(dir), { header: {}, body: false });
-    writeMasterSettings({ phrasePause: 80, hooks: { afterPhrase: { screenshot: 'off' } } });
+    writeMasterSettings({ phrasePause: 80, whenever: { screenshot: 'off' } });
     const first = readFileSync(masterPath(dir), 'utf8');
     assert.match(first, /import \{ profile \} from 'playblocks';/);
     assert.match(first, /export default profile\(\{\n {2}phrasePause: 80,/);
@@ -201,36 +196,29 @@ test('the launch block: master, then PLAYBLOCKS_ variables, then the Workbench; 
   });
 });
 
-test('hooks merge by name: add, merge into an inherited item, switch off, start a moment empty', () => {
+test("whenever rows are switched by name: PlayBlocks' defaults on or off, a default that is off by default switched on", () => {
   const d = SETTINGS_DEFAULTS.hooks;
   assert.ok(d.afterPhrase?.screenshot && d.beforePhrase?.['freeze page']);
-  withScope('test', 'hooks', () => {
-    profile({ hooks: { afterStep: { cart: { step: 'log "cart"' } } } });
+  const names = (h: ReturnType<typeof rowsInForce>['hooks']) =>
+    Object.values(h)
+      .flatMap((m) => Object.keys(m ?? {}))
+      .sort();
+  withScope('test', 'rows', () => {
+    assert.deepEqual(names(rowsInForce(settingsWithSources().settings).hooks), ['freeze page', 'screenshot']);
+    assert.deepEqual(Object.keys(rowsInForce(settingsWithSources().settings).triggers), ['loop limit']);
+    profile({ whenever: { 'accessibility snapshot': 'on', 'freeze page': 'off', 'loop limit': 'off' } });
+    const r = rowsInForce(settingsWithSources().settings);
+    assert.deepEqual(names(r.hooks), ['accessibility snapshot', 'screenshot']);
+    assert.deepEqual(Object.keys(r.triggers), []);
     withScope('step', 'a', () => {
-      profile({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
-      const h = settingsWithSources().settings.hooks;
-      assert.deepEqual(h.afterPhrase?.screenshot, { do: 'screenshot', when: { position: 'last' } });
-      assert.deepEqual(h.afterStep?.cart, { step: 'log "cart"' });
-      assert.ok(h.beforePhrase?.['freeze page']);
-      withScope('step', 'b', () => {
-        profile({ hooks: { afterStep: { inherit: false }, beforePhrase: { 'freeze page': 'off' } } });
-        const g = settingsWithSources().settings.hooks;
-        assert.deepEqual(g.afterStep, {});
-        assert.equal(g.beforePhrase?.['freeze page'], 'off');
-      });
+      profile({ whenever: { 'freeze page': 'on' } });
+      assert.deepEqual(names(rowsInForce(settingsWithSources().settings).hooks), [
+        'accessibility snapshot',
+        'freeze page',
+        'screenshot',
+      ]);
     });
   });
-  assert.throws(
-    () => withScope('test', 'bad', () => profile({ hooks: { afterClick: {} } as never })),
-    /no hook moment "afterClick"/,
-  );
-  assert.throws(
-    () =>
-      withScope('test', 'bad2', () =>
-        profile({ hooks: { afterStep: { x: { doo: 'screenshot' } as never } } }),
-      ),
-    /unknown field "doo"/,
-  );
 });
 
 test('dialogWait is an ordinary setting: 3 s by default, set on a scope, a number of ms', () => {
@@ -330,5 +318,47 @@ test('intrusiveness and network: groups inherited one part at a time; never make
     // One part from the environment, for a run on a live site.
     const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_NEVER: 'true' });
     assert.deepEqual(env.patch.intrusiveness, { never: true });
+  });
+});
+
+test("a named profile's body runs where it is switched on: its standalone whenever lines reach there", async (t) => {
+  const dir = tempDir(t, 'pb-namedbody-');
+  const was = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(was));
+  const { addWheneverLine, profileRows } = await import('./master.ts');
+  const { pb } = await import('./run.ts');
+  const { parseSentence } = await import('./grammar.ts');
+  mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
+  writeFileSync(
+    join(dir, 'profiles', 'Pega', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({ stepPause: 5 });\n",
+  );
+  assert.equal(addWheneverLine(dir, 'Pega', 'whenever a step ends, log "pega"'), 'profiles/Pega/profile.ts');
+  const text = readFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'utf8');
+  assert.match(text, /import \{ pb, profile \} from 'playblocks';/);
+  assert.match(
+    text,
+    /export default profile\(\{ stepPause: 5 \}, async \(\) => \{\n {2}await pb\("whenever a step ends, log \\"pega\\""\);\n\}\);/,
+  );
+  assert.deepEqual(
+    profileRows(dir, 'Pega', (l) => parseSentence(l).actions[0]?.whenever).map(
+      (r) => (r as { step: string }).step,
+    ),
+    ['log "pega"'],
+  );
+  // A unit test has no installed package: the file imports PlayBlocks from its source here.
+  const { pathToFileURL } = await import('node:url');
+  writeFileSync(
+    join(dir, 'profiles', 'Pega', 'profile.ts'),
+    text.replace("'playblocks'", `'${pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href}'`),
+  );
+  await withScope('test', 'pega', async () => {
+    profile('Pega');
+    await pb('save "x" as "y"');
+    const names = Object.values(rowsInForce(settingsWithSources().settings).hooks).flatMap((m) =>
+      Object.keys(m ?? {}),
+    );
+    assert.ok(names.includes('whenever a step ends, log "pega"'), names.join(', '));
   });
 });

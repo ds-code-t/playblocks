@@ -89,7 +89,13 @@ export {
   setSettings,
   writeMasterSettings,
 } from './settings.ts';
-export { MASTER_FILE, type ProfileBlock, type ProfileBodyInput, runMasterBody } from './master.ts';
+export {
+  addWheneverLine,
+  MASTER_FILE,
+  type ProfileBlock,
+  type ProfileBodyInput,
+  runMasterBody,
+} from './master.ts';
 export {
   REPORTPORTAL_BLOCK,
   type SettingsBlockDef,

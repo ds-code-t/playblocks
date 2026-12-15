@@ -1158,8 +1158,8 @@ table.profiles td {
   border-color: var(--bad);
 }
 
-/* The hook badge (Phase 56): a block that sets hooks gets a dashed amber edge. */
-.pb-hooked > .blocklyPath {
+/* The whenever badge: a block that switches named whenever rows gets a dashed amber edge. */
+.pb-switched > .blocklyPath {
   stroke: #f2a93b;
   stroke-width: 2px;
   stroke-dasharray: 5 3;

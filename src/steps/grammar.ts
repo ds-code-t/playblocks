@@ -28,6 +28,7 @@ import {
 } from '../lexicon/index.ts';
 
 export type Verb =
+  | 'whenever'
   | 'navigate'
   | 'back'
   | 'forward'
@@ -115,6 +116,41 @@ export type CheckOp =
   | 'gte'
   | 'lt'
   | 'lte';
+
+/** What a whenever line watches for. */
+export type WheneverOn =
+  | 'step starts'
+  | 'step ends'
+  | 'phrase starts'
+  | 'phrase ends'
+  | 'page load'
+  | 'page change'
+  | 'url change'
+  | 'page blocked'
+  | 'every'
+  | 'signal'
+  | 'step time'
+  | 'test time'
+  | 'loop';
+
+/** One whenever line, as the grammar reads it. */
+export interface WheneverRow {
+  name: string;
+  on: WheneverOn;
+  /** The one step it runs, as written. */
+  step: string;
+  /** every: how often (ms); step time, test time, loop: the limit (ms). */
+  ms?: number;
+  /** loop: the most passes. */
+  passes?: number;
+  /** signal: the signal's name. */
+  signal?: string;
+  once?: boolean;
+  /** At least this long between two firings (ms). */
+  gap?: number;
+  /** Start watching this long after the test starts (ms). */
+  delay?: number;
+}
 
 export interface StepAction {
   verb: Verb;
@@ -316,6 +352,12 @@ export interface StepAction {
    * `target` is the element it finds then.
    */
   define?: { name: string; text: string; value?: string };
+  /**
+   * A whenever line: one trigger. Its condition, its one step as written (run each time it fires),
+   * its options, and its name (the line as written). It runs nothing when read: the block it fuses
+   * into watches it while its nested steps run.
+   */
+  whenever?: WheneverRow;
   /** save "x" mask as "k" (written after the value, 2026-12-12): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
@@ -1517,6 +1559,9 @@ export function writeAction(a: StepAction): string {
   }
   const body = ((): string => {
     switch (a.verb) {
+      // A whenever line is written as it was read.
+      case 'whenever':
+        return a.whenever?.name ?? '';
       case 'group':
         return (a.group ?? []).map((x) => writeAction(x)).join(', ');
       case 'screenshot':

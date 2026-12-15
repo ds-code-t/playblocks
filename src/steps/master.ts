@@ -9,10 +9,11 @@
 //   export default profile({ dialogWait: 3000 }, async ({ system }) => {
 //     if (system.os === 'windows') profile({ dialogWait: 5000 });
 //   });
-import { statSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  blockCall,
   getTestScope,
   getWorkerScope,
   readBlockFile,
@@ -98,17 +99,132 @@ let bodyCache: { file: string; mtime: number; block?: ProfileBlock } | undefined
 /** The root profile's body, run inside the test's master block scope (before the test's steps). */
 export async function runMasterBody(info: object, root = process.cwd()): Promise<void> {
   const m = readMaster(root);
-  if (!m.body || !m.file) return;
-  const mtime = statSync(m.file).mtimeMs;
-  if (bodyCache?.file !== m.file || bodyCache.mtime !== mtime) {
-    const mod = (await import(`${pathToFileURL(m.file).href}?v=${mtime}`)) as { default?: ProfileBlock };
-    bodyCache = { file: m.file, mtime, block: mod.default };
-  }
-  const body = bodyCache.block?.body;
-  if (!body) return;
   getTestScope(info as never);
   const scope = masterScopes.get(info);
   if (!scope) return;
-  const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
-  await runInScope(scope, () => body({ system: { os } }));
+  if (m.body && m.file) {
+    const mtime = statSync(m.file).mtimeMs;
+    if (bodyCache?.file !== m.file || bodyCache.mtime !== mtime) {
+      const mod = (await import(`${pathToFileURL(m.file).href}?v=${mtime}`)) as { default?: ProfileBlock };
+      bodyCache = { file: m.file, mtime, block: mod.default };
+    }
+    const body = bodyCache.block?.body;
+    if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
+  }
+  // The named profile the root profile switches on: its body runs in the master block too.
+  if (typeof m.header.profile === 'string' && m.header.profile) {
+    wantProfileBody(scope, m.header.profile);
+    await runProfileBodies(scope, root);
+  }
+}
+
+// ---------- a named profile's body ----------
+
+/** The named profile each block switched on whose body has not run yet. */
+const wanting = new WeakMap<Scope, string>();
+
+/** A block switched a named profile on: its body (and each level's above it) runs before its next step. */
+export function wantProfileBody(scope: Scope, name: string): void {
+  wanting.set(scope, name);
+}
+
+const osName = () =>
+  process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
+
+/** Run one named profile's body (profiles/<name>/profile.ts, its second argument) in a scope. */
+async function runNamedBody(scope: Scope, name: string, root: string): Promise<void> {
+  const rel = `profiles/${name}/profile.ts`;
+  const file = join(root, 'profiles', ...name.split('/'), 'profile.ts');
+  const b = readBlockFile(file, 'profile', rel);
+  if (!b || b.args < 2) return;
+  const mtime = statSync(file).mtimeMs;
+  const mod = (await import(`${pathToFileURL(file).href}?v=${mtime}`)) as { default?: ProfileBlock };
+  const body = mod.default?.body;
+  if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
+}
+
+/**
+ * The bodies of the named profiles switched on around here and not run yet, outermost block first,
+ * each level of a nested profile in turn (Pega, then Pega/Claims): where a profile is in force, its
+ * standalone whenever lines reach.
+ */
+export async function runProfileBodies(scope: Scope, root = process.cwd()): Promise<void> {
+  const due: [Scope, string][] = [];
+  for (let s: Scope | undefined = scope; s; s = s.parent) {
+    const n = wanting.get(s);
+    if (n === undefined) continue;
+    wanting.delete(s);
+    due.unshift([s, n]);
+  }
+  for (const [s, n] of due) {
+    const parts = n.split('/').filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) {
+      const level = parts.slice(0, i).join('/');
+      if (level.toLowerCase() !== 'default') await runNamedBody(s, level, root);
+    }
+  }
+}
+
+/**
+ * Add a whenever line to a profile's body (the root profile, default, unless named): a standalone
+ * whenever line there reaches wherever the profile is in force. A file with no body gains one; the
+ * rest of the file is kept as it is.
+ */
+export function addWheneverLine(root: string, profile: string, line: string): string {
+  const rel = `profiles/${profile}/profile.ts`;
+  const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
+  if (!readBlockFile(file, 'profile', rel)) writeBlockFile(file, 'profile', {}, '', rel);
+  const text = readFileSync(file, 'utf8');
+  const { args } = blockCall(text, rel, 'profile');
+  const call = `await pb(${JSON.stringify(line)});`;
+  const body = args[1] as { body?: { end?: number | null } } | undefined;
+  let next: string;
+  if (body?.body?.end != null) {
+    // Before the body's closing brace.
+    const at = body.body.end - 1;
+    next = `${text.slice(0, at).replace(/\s*$/, '')}\n  ${call}\n${text.slice(at)}`;
+  } else {
+    const head = args[0] as { end?: number | null } | undefined;
+    const at = head?.end ?? text.indexOf('profile(') + 'profile('.length;
+    next = `${text.slice(0, at)}, async () => {\n  ${call}\n}${text.slice(at)}`;
+  }
+  // The body calls pb: the import names it.
+  const imp = /import\s*\{([^}]*)\}\s*from\s*'playblocks';/.exec(next);
+  const names = (imp?.[1] ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!names.includes('pb')) {
+    const list = `import { ${[...names, 'pb'].sort().join(', ')} } from 'playblocks';`;
+    next = imp ? next.replace(imp[0], list) : `${list}\n${next}`;
+  }
+  writeFileSync(file, next);
+  return rel;
+}
+
+/** The whenever lines a profile's body holds (its standalone rows), each as the grammar reads it. */
+export function profileRows(root: string, profile: string, read: (line: string) => unknown): unknown[] {
+  const rel = `profiles/${profile}/profile.ts`;
+  const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
+  if (!readBlockFile(file, 'profile', rel)) return [];
+  const { args } = blockCall(readFileSync(file, 'utf8'), rel, 'profile');
+  const out: unknown[] = [];
+  const walk = (n: unknown): void => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) {
+      for (const x of n) walk(x);
+      return;
+    }
+    const node = n as { type?: string; callee?: { type?: string; name?: string }; arguments?: unknown[] };
+    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'pb') {
+      const first = node.arguments?.[0] as { type?: string; value?: string } | undefined;
+      if (first?.type === 'StringLiteral' && typeof first.value === 'string') {
+        const row = read(first.value);
+        if (row) out.push(row);
+      }
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'start' && k !== 'end') walk(v);
+  };
+  walk(args[1]);
+  return out;
 }

@@ -1,10 +1,3 @@
-// Settings that cascade: PlayBlocks' defaults, then the project's
-// global settings (playblocks.settings.yaml), then a test or flow, then any block with steps
-// nested under it, then a single step. The nearest setting wins, and a block further in can set it
-// back. A setting on a step applies to that step itself (its own phrases) and to everything nested
-// under it, the way values saved to a step are seen by its nested steps: settings ride on the same
-// scope chain.
-import { SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
 import { setCallNetwork } from '../calls/index.ts';
 import {
   callProxy,
@@ -26,9 +19,10 @@ import {
   type ProfileBodyInput,
   profileBlock,
   readMaster,
+  wantProfileBody,
   writeMasterHeader,
 } from './master.ts';
-import { checkTriggers, DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
+import { DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
 export type FocusRule = 'never' | 'text' | 'any';
@@ -60,9 +54,9 @@ export interface Settings {
   /** Whether each joiner drops focus between phrases, and when. */
   focus: { normal: FocusRule; chained: FocusRule };
   /**
-   * Hooks before and after each phrase and each step: named
-   * items per moment. The screenshot after each page interaction and the frozen page before each
-   * element action are two hooks on by default.
+   * What runs before and after each phrase and each step, by name per moment: the whenever rows on
+   * those conditions (PlayBlocks' default rows, and those of the whenever blocks in force). Never
+   * written as a setting: whenever lines fill it.
    */
   hooks: Hooks;
   /**
@@ -91,10 +85,15 @@ export interface Settings {
   /** Mask values shorter than 3 characters in free text too (off: masking every "4" wrecks logs). */
   maskShortValues: boolean;
   /**
-   * Triggers: named items that run when something happens
-   * (src/steps/triggers.ts). One built in: "loop limit", the repeat block's passes and time.
+   * The other whenever rows in force, by name (src/steps/triggers.ts): events, timers and watchdogs.
+   * One built in: "loop limit", the repeat block's passes and time. Never written as a setting.
    */
   triggers: Triggers;
+  /**
+   * Switching named whenever rows for a block: 'off' switches one off (a default such as
+   * screenshot, or a row from above), 'on' switches on a default that is off by default.
+   */
+  whenever: Record<string, 'on' | 'off'>;
   /**
    * Human mode: strict (default: a step that cannot see its element
    * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
@@ -367,22 +366,18 @@ export const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'after
 export type HookMoment = (typeof HOOK_MOMENTS)[number];
 
 /** One hook item: a built-in action (do), or a sentence to run (step, or run "<flow>"). */
+/** One whenever row on a moment: a step to run (a row's own), or one of PlayBlocks' built-in items. */
 export interface HookItem {
   do?: string;
   step?: string;
-  run?: string;
-  caption?: string;
-  message?: string;
-  ms?: number;
-  categories?: string[];
   when?: {
     position?: 'first' | 'last' | 'only' | 'any';
     verbs?: string[];
     kinds?: ('page' | 'element' | 'check' | 'wait')[];
     status?: 'passed' | 'failed';
   };
-  if?: string;
-  ifItFails?: 'stop' | 'soft' | 'ignore';
+  /** A default row that is off until a block switches it on (whenever: { name: 'on' }). */
+  off?: true;
 }
 
 /** One health check as a block attaches it (built-in by name, or the project's own). */
@@ -437,6 +432,44 @@ export type SettingsPatch = Partial<
   hooks?: HooksPatch;
 };
 
+/**
+ * PlayBlocks' default whenever rows, by name: what each is and how it reads as a whenever line.
+ * Their definitions are the default hooks and triggers below; a block switches one by its name.
+ */
+export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = {
+  screenshot: {
+    about:
+      'A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default.',
+    example: "whenever: { screenshot: 'off' }",
+  },
+  'freeze page': {
+    about: 'A frozen copy of the page before each element action, for picture mode. On by default.',
+    example: "whenever: { 'freeze page': 'off' }",
+  },
+  'loop limit': {
+    about:
+      'Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. On by default.',
+    example: "whenever: { 'loop limit': 'off' }",
+  },
+  'wait for loading': {
+    about: 'Waits for loading to finish (the Loading element type) before each phrase. Off by default.',
+    example: "whenever: { 'wait for loading': 'on' }",
+  },
+  'accessibility snapshot': {
+    about: 'The page as a screen reader sees it, attached as text after each step. Off by default.',
+    example: "whenever: { 'accessibility snapshot': 'on' }",
+  },
+  'audit snapshot': {
+    about:
+      "A Lighthouse snapshot of the page after each step, in the test's audit report. Workbench runs only; off by default.",
+    example: "whenever: { 'audit snapshot': 'on' }",
+  },
+  pause: {
+    about: 'Stops after each step like a breakpoint until Continue. Workbench runs only; off by default.',
+    example: "whenever: { pause: 'on' }",
+  },
+};
+
 export const SETTINGS_DEFAULTS: Settings = {
   phrasePause: 50,
   chainedPause: 0,
@@ -445,9 +478,18 @@ export const SETTINGS_DEFAULTS: Settings = {
   emptyEvery: 'fail',
   checkGap: 200,
   focus: { normal: 'text', chained: 'never' },
+  // PlayBlocks' default whenever rows on the moments, each named; the off ones are switched on by name.
   hooks: {
-    beforePhrase: { 'freeze page': { do: 'freeze page', when: { kinds: ['element'] } } },
+    beforePhrase: {
+      'freeze page': { do: 'freeze page', when: { kinds: ['element'] } },
+      'wait for loading': { do: 'wait for loading', off: true },
+    },
     afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
+    afterStep: {
+      'accessibility snapshot': { do: 'accessibility snapshot', off: true },
+      'audit snapshot': { do: 'audit snapshot', off: true },
+      pause: { do: 'pause', off: true },
+    },
   },
   diagnosis: 'off',
   audit: 'off',
@@ -456,6 +498,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskScreenshots: true,
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
+  whenever: {},
   humanMode: 'strict',
   desktopGuide: 'chat window',
   unresolved: 'warn',
@@ -545,10 +588,10 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about: 'When the chained joiner drops focus: never (default), text, or any.',
     example: "focus: { chained: 'text' }",
   },
-  hooks: {
+  whenever: {
     about:
-      'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
-    example: "hooks: { afterStep: { 'screenshot': { do: 'screenshot' } } }",
+      "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, freeze page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
+    example: "whenever: { screenshot: 'off' }",
   },
   diagnosis: {
     about:
@@ -690,11 +733,6 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
     example: "humanMode: 'fallback'",
-  },
-  triggers: {
-    about:
-      'Triggers by name: { on: each phrase | each step | url change | page load | page change | every (seconds) | step time | test time (over: ms; onLimit: fail | end step; cleanup) | loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes).',
-    example: "triggers: { 'slow step': { on: 'step time', over: 30000, onLimit: 'fail' } }",
   },
   maskScreenshots: {
     about:
@@ -1050,8 +1088,11 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
 }
 
+// What runs on a moment or an event is a whenever line, never a setting: hooks and triggers are
+// filled by whenever rows only.
+const ROWS = ['hooks', 'triggers'];
 const KEYS = new Set([
-  ...Object.keys(SETTINGS_DEFAULTS),
+  ...Object.keys(SETTINGS_DEFAULTS).filter((k) => !ROWS.includes(k)),
   'waitTime',
   'launchName',
   'runOn',
@@ -1075,6 +1116,15 @@ function check(p: unknown, where: string): SettingsPatch {
   if (p === null || typeof p !== 'object' || Array.isArray(p))
     throw new PbError('E_INPUT', `settings in ${where} must be a map`);
   for (const [k, v] of Object.entries(p)) {
+    if (ROWS.includes(k))
+      throw new PbError(
+        'E_INPUT',
+        `"${k}" in ${where} is not a setting: what runs when something happens is a whenever line`,
+        {
+          possibleCause:
+            "this may be because a hook or trigger is written as a setting: write a whenever line (whenever a phrase ends, take a screenshot), or switch a named one off with whenever: { screenshot: 'off' }",
+        },
+      );
     if (!KEYS.has(k))
       throw new PbError('E_INPUT', `unknown setting "${k}" in ${where}`, { candidates: [...KEYS] });
     if (
@@ -1115,8 +1165,15 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'boolean'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
-    if (k === 'hooks') checkHooks(v, where);
-    if (k === 'triggers') checkTriggers(v, where);
+    if (k === 'whenever') {
+      if (
+        v === null ||
+        typeof v !== 'object' ||
+        Array.isArray(v) ||
+        !Object.values(v).every((x) => x === 'on' || x === 'off')
+      )
+        throw new PbError('E_INPUT', `setting "whenever" in ${where} is { <row name>: 'on' | 'off' }`);
+    }
     if (k === 'desktopGuide' && v !== 'chat window' && v !== 'overlay')
       throw new PbError('E_INPUT', `setting "desktopGuide" in ${where} is chat window or overlay`);
     if (k === 'humanMode' && !['strict', 'fallback', 'full'].includes(v as string))
@@ -1393,35 +1450,6 @@ const HOOK_KEYS = new Set([
   'ifItFails',
 ]);
 
-function checkHooks(v: unknown, where: string): void {
-  if (v === null || typeof v !== 'object' || Array.isArray(v))
-    throw new PbError('E_INPUT', `setting "hooks" in ${where} is a map of moments`);
-  for (const [m, items] of Object.entries(v)) {
-    if (!(HOOK_MOMENTS as readonly string[]).includes(m))
-      throw new PbError('E_INPUT', `no hook moment "${m}" in ${where}`, { candidates: [...HOOK_MOMENTS] });
-    if (items === null || typeof items !== 'object' || Array.isArray(items))
-      throw new PbError('E_INPUT', `hooks.${m} in ${where} is a map of named items`);
-    for (const [name, it] of Object.entries(items)) {
-      if (name === 'inherit') {
-        if (typeof it !== 'boolean')
-          throw new PbError('E_INPUT', `hooks.${m}.inherit in ${where} is true or false`);
-        continue;
-      }
-      if (it === 'off') continue;
-      if (it === null || typeof it !== 'object' || Array.isArray(it))
-        throw new PbError('E_INPUT', `hook "${name}" in ${where} is a map (do, step, when, ...) or off`);
-      for (const k of Object.keys(it))
-        if (!HOOK_KEYS.has(k))
-          throw new PbError('E_INPUT', `hook "${name}" in ${where} has an unknown field "${k}"`, {
-            candidates: [...HOOK_KEYS],
-          });
-      const item = it as HookItem;
-      if (item.ifItFails && !['stop', 'soft', 'ignore'].includes(item.ifItFails))
-        throw new PbError('E_INPUT', `hook "${name}" in ${where}: ifItFails is stop, soft or ignore`);
-    }
-  }
-}
-
 /** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
 export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
   if (!p) return into;
@@ -1465,11 +1493,14 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     names,
     builtInProfiles,
     grammar,
+    whenever,
     ...rest
   } = p;
   return {
     ...into,
     ...rest,
+    // Named whenever rows are switched one at a time.
+    whenever: { ...(into.whenever ?? {}), ...((whenever as Settings['whenever'] | undefined) ?? {}) },
     // Each block's grammar is a layer on the ones outside it.
     grammar: [
       ...(into.grammar ?? []),
@@ -1568,8 +1599,34 @@ export function ownSettings(scope: Scope): SettingsPatch | undefined {
 
 /** Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. */
 export function setSettings(scope: Scope, patch: SettingsPatch): void {
+  putOnScope(scope, check(patch, 'a step'));
+}
+
+/** Put whenever rows on a scope: its hooks and triggers (the rows of a whenever block), checked by the grammar. */
+export function setRows(scope: Scope, rows: { hooks?: HooksPatch; triggers?: Triggers }): void {
+  putOnScope(scope, rows as SettingsPatch);
+}
+
+/** Take named whenever rows off a scope again (rows that fuse into the next whenever block). */
+export function takeRows(scope: Scope, names: string[]): void {
   const had = marks.get(scope);
-  const { hooks, ...rest } = check(patch, 'a step');
+  if (!had) return;
+  const next = { ...had } as SettingsPatch & { triggers?: Triggers };
+  if (next.triggers)
+    next.triggers = Object.fromEntries(Object.entries(next.triggers).filter(([n]) => !names.includes(n)));
+  if (next.hooks)
+    next.hooks = Object.fromEntries(
+      Object.entries(next.hooks).map(([m, items]) => [
+        m,
+        Object.fromEntries(Object.entries(items ?? {}).filter(([n]) => !names.includes(n))),
+      ]),
+    ) as HooksPatch;
+  marks.set(scope, next);
+}
+
+function putOnScope(scope: Scope, patch: SettingsPatch): void {
+  const had = marks.get(scope);
+  const { hooks, ...rest } = patch;
   const merged = merge({ ...(had as Settings) } as Settings, rest) as SettingsPatch;
   // Two patches on one scope: hooks patches combine by name, keeping "inherit: false".
   const hp: HooksPatch = { ...(had?.hooks ?? {}) };
@@ -1638,6 +1695,8 @@ export function blockProfile(p: string | Record<string, unknown>, where = 'a ste
 /** Put a block's own profile on a scope: everything inside it inherits it. */
 export function useProfile(scope: Scope, p: string | Record<string, unknown>, where = 'a step'): void {
   setSettings(scope, blockProfile(p, where));
+  // A named profile's body (its standalone whenever lines) runs in this block before its next step.
+  if (typeof p === 'string') wantProfileBody(scope, p.trim());
 }
 
 /**
@@ -1802,6 +1861,28 @@ export function launchRows(root = process.cwd()): {
   });
 }
 
+/**
+ * The whenever rows in force, with the switches applied: a row named 'off' is gone, a default that is
+ * off by default is in force only when switched on.
+ */
+export function rowsInForce(s: Settings): { hooks: Hooks; triggers: Triggers } {
+  const on = (name: string, item: unknown): boolean => {
+    if (item === 'off' || !item || typeof item !== 'object') return false;
+    const sw = s.whenever?.[name];
+    return sw === 'off' ? false : (item as { off?: true }).off ? sw === 'on' : true;
+  };
+  const hooks = Object.fromEntries(
+    Object.entries(s.hooks ?? {}).map(([m, items]) => [
+      m,
+      Object.fromEntries(Object.entries(items ?? {}).filter(([n, it]) => on(n, it))),
+    ]),
+  ) as Hooks;
+  const triggers = Object.fromEntries(
+    Object.entries(s.triggers ?? {}).filter(([n, it]) => on(n, it)),
+  ) as Triggers;
+  return { hooks, triggers };
+}
+
 /** The settings in force here. */
 export function currentSettings(scope?: Scope, driver?: 'browser' | 'windows'): Settings {
   return settingsWithSources(scope, driver).settings;
@@ -1837,7 +1918,7 @@ export function triggersInForce(scope: Scope = currentScope()): {
   for (const sc of chain)
     for (const n of Object.keys(marks.get(sc)?.triggers ?? {}))
       definedAt[n] = sc.name === MASTER_NAME ? undefined : sc;
-  return { triggers: currentSettings(scope).triggers, definedAt };
+  return { triggers: rowsInForce(currentSettings(scope)).triggers, definedAt };
 }
 
 /**

@@ -1,5 +1,4 @@
 import { networkDoctor } from '../config/index.ts';
-import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
@@ -33,7 +32,7 @@ import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
   launchRows,
   masterSettings,
-  HOOK_MOMENTS,
+  DEFAULT_ROWS,
   SETTINGS_DEFAULTS,
   RUN_WIDE,
   SETTINGS_DEFS,
@@ -249,8 +248,16 @@ export const settingsShowOp = defineOp({
         return [{ key: 'error', name: (e as Error).message, fields: {} }];
       }
     })(),
-    // Hooks (Phase 56): the moments and the built-in items, each with its two flags.
-    hooks: { moments: HOOK_MOMENTS, catalog: HOOK_CATALOG },
+    // PlayBlocks' default whenever rows: what each is and whether it is on by default.
+    rows: Object.fromEntries(
+      Object.entries(DEFAULT_ROWS).map(([n, r]) => {
+        const item = [
+          ...Object.values(SETTINGS_DEFAULTS.hooks).flatMap((m) => Object.entries(m ?? {})),
+          ...Object.entries(SETTINGS_DEFAULTS.triggers),
+        ].find(([k]) => k === n)?.[1] as { off?: true } | undefined;
+        return [n, { about: r.about, default: item?.off ? 'off' : 'on' }];
+      }),
+    ),
   }),
 });
 
@@ -792,6 +799,29 @@ function withSetting(
   return out;
 }
 
+export const profileRowsOp = defineOp({
+  name: 'profile.rows',
+  summary:
+    "The whenever lines a profile's body holds (default: the root profile): its standalone rows, which reach wherever the profile is in force, each as the grammar reads it",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    name: { type: 'string', pos: 0, default: 'default', desc: 'the profile (default: the root profile)' },
+  },
+  async run(i: { name?: string }, ctx) {
+    const { profileRows } = await import('./master.ts');
+    return {
+      profile: i.name ?? 'default',
+      rows: profileRows(ctx.cwd, i.name ?? 'default', (line) => {
+        try {
+          return parseSentence(line).actions[0]?.whenever;
+        } catch {
+          return undefined;
+        }
+      }),
+    };
+  },
+});
+
 export const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the settings of a settings block: the master block's (${MASTER_FILE}, its header; its body is kept) or, with --profile, a profile's (profiles/<name>/profile.ts; how the profile is made is kept). The whole map, as the panel shows it; or one setting with --key and --value, keeping the rest`,
@@ -1113,6 +1143,7 @@ export const ops: OpDef[] = [
   writeOp,
   settingsShowOp,
   settingsSetOp,
+  profileRowsOp,
   settingsNetworkOp,
   profileLearnOp,
   profileListOp,

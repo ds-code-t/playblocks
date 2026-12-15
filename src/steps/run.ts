@@ -53,7 +53,6 @@ import {
   namedElement,
   holdDefinitions,
   templateRootNames,
-  defines,
   scopeDefinition,
   runInScope,
 } from '../data/index.ts';
@@ -153,11 +152,15 @@ import {
   SETTINGS_DEFAULTS,
   type Settings,
   diagnosisMay,
+  type HooksPatch,
   type SettingsPatch,
-  setSettings,
+  setRows,
+  takeRows,
   useProfile,
   triggersInForce,
 } from './settings.ts';
+import { runProfileBodies } from './master.ts';
+import { answerWhileBlock } from './blocked.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
@@ -223,6 +226,8 @@ import {
   unwatchStep,
   watchLoads,
   watchStep as watchTriggers,
+  type TriggerItem,
+  type Triggers,
 } from './triggers.ts';
 import {
   failureSlot,
@@ -235,6 +240,7 @@ import {
   underTheHood,
   writeTarget,
   ONLY_IF_RULES,
+  type WheneverRow,
 } from './grammar.ts';
 import { allActions, readQuery } from './bind.ts';
 import {
@@ -4483,6 +4489,105 @@ function addFused(a: StepAction, sentence: string): undefined {
   return undefined;
 }
 
+/**
+ * Whenever lines: each is one trigger. A line with steps nested beneath it is a whenever block: its
+ * trigger and those of the whenever lines just above it (fused into the block) are watched only
+ * while those steps run. A line with nothing nested stands on its own scope (as in a profile's body,
+ * where it reaches wherever the profile is in force) until the next whenever line in the same scope
+ * takes it into its block.
+ */
+const pendingWhenever = new WeakMap<Scope, { name: string; rows: ReturnType<typeof rowsOf> }[]>();
+
+/** The hooks or trigger a whenever row puts in force. */
+function rowsOf(row: WheneverRow): { hooks?: HooksPatch; triggers?: Triggers } {
+  const moment = {
+    'step starts': 'beforeStep',
+    'step ends': 'afterStep',
+    'phrase starts': 'beforePhrase',
+    'phrase ends': 'afterPhrase',
+  }[row.on as string] as keyof HooksPatch | undefined;
+  if (moment) return { hooks: { [moment]: { [row.name]: { step: row.step } } } as HooksPatch };
+  const opts = {
+    ...(row.once ? { once: true } : {}),
+    ...(row.gap !== undefined ? { gap: row.gap } : {}),
+    ...(row.delay !== undefined ? { delay: row.delay } : {}),
+  };
+  const on = row.on as TriggerItem['on'];
+  // A watchdog stops what it watches, then its step runs: failing the test, or a cleanup.
+  if (on === 'step time' || on === 'test time' || on === 'loop')
+    return {
+      triggers: {
+        [row.name]: {
+          on,
+          ...(row.ms !== undefined ? { over: row.ms } : {}),
+          ...(row.passes !== undefined ? { passes: row.passes } : {}),
+          onLimit: 'end step',
+          cleanup: row.step,
+          ...opts,
+        },
+      },
+    };
+  return {
+    triggers: {
+      [row.name]: {
+        on,
+        step: row.step,
+        ...(row.on === 'every' && row.ms !== undefined ? { seconds: row.ms / 1000 } : {}),
+        ...(row.signal ? { signal: row.signal } : {}),
+        ...opts,
+      },
+    },
+  };
+}
+
+async function addWhenever(
+  row: WheneverRow,
+  sentence: string,
+  then?: (result: unknown) => unknown | Promise<unknown>,
+): Promise<unknown> {
+  recordEvent({ type: 'whenever', sentence, on: row.on });
+  const here = data.scope;
+  const rows = rowsOf(row);
+  if (!then) {
+    setRows(here, rows);
+    pendingWhenever.set(here, [...(pendingWhenever.get(here) ?? []), { name: row.name, rows }]);
+    return undefined;
+  }
+  const above = pendingWhenever.get(here) ?? [];
+  pendingWhenever.delete(here);
+  takeRows(
+    here,
+    above.map((a) => a.name),
+  );
+  const n = above.length + 1;
+  return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, async () => {
+    const block = data.scope;
+    const all = [...above.map((x) => x.rows), rows];
+    for (const a of all) setRows(block, a);
+    const placed = all.flatMap((a) =>
+      Object.entries(a.triggers ?? {}).flatMap(([name, item]) => (item === 'off' ? [] : [{ name, item }])),
+    );
+    // Its dialog answers and its test-time watchdogs run alongside the block's steps, and end with it.
+    const stopAnswering = answerWhileBlock(placed);
+    const dogs = placed.filter((x) => x.item.on === 'test time');
+    if (dogs.length) watchTriggers(block, dogs, info());
+    try {
+      return await then(undefined);
+    } catch (e) {
+      // A test-time watchdog of this block stopped it: its step runs as the cleanup, and the test goes on.
+      if (e instanceof TriggerStop && e.scope === block && e.item.cleanup) {
+        recordEvent({ type: 'trigger', name: e.trigger, on: e.item.on, stopped: true });
+        await pb(e.item.cleanup);
+        return undefined;
+      }
+      throw e;
+    } finally {
+      stopAnswering();
+      unwatchStep(block);
+    }
+  });
+}
+
 /** The given lines waiting for the next ordinary step in the current scope, taken once. */
 function takeFused(): Record<string, unknown> | undefined {
   const p = pendingFused.get(data.scope);
@@ -7110,6 +7215,8 @@ export async function pb(
   }
   await loadBlocks(process.cwd());
   await loadActorFiles(process.cwd());
+  // A named profile switched on around here runs its body first (its standalone whenever lines).
+  await runProfileBodies(data.scope);
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   // The profile in force before the sentence is read: its types are names the grammar knows;
@@ -7173,6 +7280,11 @@ export async function pb(
   const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
   // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
+  // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
+  if (plan.actions.length === 1 && plan.actions[0].whenever)
+    return addWhenever(plan.actions[0].whenever, sentence, then);
+  // Anything else between whenever lines ends their stack: those above stay on their own.
+  pendingWhenever.delete(data.scope);
   {
     const fused = takeFused();
     if (fused) opts = { ...opts, defines: { ...fused, ...(opts.defines ?? {}) } };

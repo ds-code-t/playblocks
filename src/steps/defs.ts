@@ -17,9 +17,8 @@ import { type DefEntry, type DefinedAt, kindId, type OpDef, opEntry } from '../r
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 import { MASTER_FILE, readMaster } from './master.ts';
-import { SETTINGS_DEFS } from './settings.ts';
+import { DEFAULT_ROWS, SETTINGS_DEFS } from './settings.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { DEFAULT_TRIGGERS, type TriggerItem } from './triggers.ts';
 
 const SHIPPED = 'PlayBlocks';
 const FILES = {
@@ -29,7 +28,6 @@ const FILES = {
   valueTypes: 'src/lexicon/valuetypes.ts',
   settings: 'src/steps/settings.ts',
   signals: 'src/records/signals.ts',
-  triggers: 'src/steps/triggers.ts',
   services: 'src/steps/settingsblocks.ts',
   secretFields: 'src/driver/secret.ts',
 };
@@ -206,16 +204,6 @@ function signalEntry(key: string, s: SignalDef): Omit<DefEntry, 'where'> {
   };
 }
 
-function triggerEntry(key: string, t: TriggerItem): Omit<DefEntry, 'where'> {
-  return {
-    key,
-    kind: 'trigger',
-    about: t.about ?? '',
-    example: t.example ?? '',
-    ...(t.on ? { group: t.on } : {}),
-  };
-}
-
 /** A secret-field definition's name: the usual one it names, or what it looks for. */
 export function secretFieldKey(d: SecretFieldDef): string {
   if (d.usual) return d.usual;
@@ -258,17 +246,18 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
     );
   for (const [key, s] of Object.entries(DEFAULT_SIGNALS))
     book.add(signalEntry(key, s), { from: SHIPPED, file: FILES.signals });
-  for (const [key, t] of Object.entries(DEFAULT_TRIGGERS))
-    if (t !== 'off') book.add(triggerEntry(key, t), { from: SHIPPED, file: FILES.triggers });
+  // PlayBlocks' default whenever rows, each by its name.
+  for (const [key, r] of Object.entries(DEFAULT_ROWS))
+    book.add(
+      { key, kind: 'trigger', about: r.about, example: r.example },
+      { from: SHIPPED, file: FILES.settings },
+    );
   for (const d of SECRET_FIELD_DEFAULTS)
     book.add(secretEntry(d), { from: SHIPPED, file: FILES.secretFields });
   for (const p of projectSettings(cwd)) {
     for (const [key, s] of Object.entries((p.s.signals ?? {}) as Record<string, SignalDef | 'off'>))
       if (s === 'off') book.removed('signal', key, p.label);
       else book.add(signalEntry(key, s), { from: p.label, file: p.file });
-    for (const [key, t] of Object.entries((p.s.triggers ?? {}) as Record<string, TriggerItem | 'off'>))
-      if (t === 'off') book.removed('trigger', key, p.label);
-      else book.add(triggerEntry(key, t), { from: p.label, file: p.file });
     const sf = p.s.secretFields;
     for (const d of Array.isArray(sf) ? (sf as SecretFieldDef[]) : [])
       if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });

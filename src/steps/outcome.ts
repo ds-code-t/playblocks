@@ -221,7 +221,7 @@ export interface LogOptions {
    * settings on; logs nothing itself unless done or failed are set), or a log at a level.
    */
   type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
-  /** The block's own profile, for every step inside: a map ({ phrasePause: 300, hooks: { afterPhrase: { screenshot: 'off' } } }) or a named profile ('Pega'). */
+  /** The block's own profile, for every step inside: a map ({ phrasePause: 300, whenever: { screenshot: 'off' } }) or a named profile ('Pega'). */
   profile?: string | SettingsPatch;
   /**
    * Take a screenshot captioned with the message when it starts (for the illustrated report). Or a

@@ -157,10 +157,10 @@ export const test = dataTest.extend<StepFixtures>({
       const testScope = getTestScope(info)!;
       {
         const { triggers, definedAt } = triggersInForce(testScope);
-        const placed = triggersHere(triggers, definedAt, testScope);
+        const placed = triggersHere(triggers, definedAt);
         triggerTestStart(info);
         answerBlockedPages(placed);
-        const dogs = triggersHere(triggers, definedAt, testScope).filter((x) => x.item.on === 'test time');
+        const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'test time');
         if (dogs.length) watchStep(testScope, dogs, info);
       }
       try {

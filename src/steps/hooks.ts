@@ -1,19 +1,20 @@
-// Hooks before and after each phrase and each step (Dan, 2026-12-03, locked at 21:24;
-//). A hook is a cascading setting like the waits: empty by
-// default except two built-in items (the screenshot after each page interaction, the frozen page
-// before each element action). Every item carries two flags (AGENTS.md principle 17):
+// What runs before and after each phrase and each step: the whenever rows on those moments (a
+// block's own rows, whenever a phrase ends, …), and PlayBlocks' default rows, each named and
+// switched on or off by name: the screenshot after each page interaction and the frozen page before
+// each element action (on), wait for loading, the accessibility snapshot, the audit snapshot and
+// pause (off). Every item carries two flags (AGENTS.md principle 17):
 //   where it can run: everywhere (plain Playwright) or Workbench only;
 //   whether it affects the test: passive (only watches) or active (part of the test).
 // Anything Workbench only is passive. On a plain run a Workbench-only item is skipped quietly and
-// noted once in the test's record. A passive item from a hook never fails a test (its failure is
-// noted); an active one fails like any step, unless its ifItFails says otherwise.
+// noted once in the test's record. A passive item never fails a test (its failure is noted); an
+// active one (a row's step) fails like any step, unless its own mode word softens it.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { defineBuiltIn, refreshReserved, resolve, truthy } from '../template/index.ts';
+import { defineBuiltIn } from '../template/index.ts';
 import { auditSnapshot } from './auditblock.ts';
-import { currentSettings, type HookItem, type HookMoment } from './settings.ts';
+import { currentSettings, type HookItem, type HookMoment, rowsInForce } from './settings.ts';
 
 /** "workbench" for every run the Workbench starts (sandbox or not); "plain" for everything else. */
 export function runKind(): 'workbench' | 'plain' {
@@ -45,13 +46,11 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
     effect: 'passive',
     summary: 'the page as a screen reader sees it, attached as text',
   },
-  log: { where: 'everywhere', effect: 'passive', summary: 'a log line (message, with {{ }} references)' },
   'wait for loading': {
     where: 'everywhere',
     effect: 'active',
     summary: 'wait for loading to finish (the Loading category)',
   },
-  wait: { where: 'everywhere', effect: 'active', summary: 'wait a number of ms (ms)' },
   'audit snapshot': {
     where: 'workbench',
     effect: 'passive',
@@ -67,8 +66,7 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
 
 /** The two flags of an item, whatever it is. */
 export function hookKind(item: HookItem): HookKind {
-  if (item.step || item.run)
-    return { where: 'everywhere', effect: 'active', summary: 'runs a sentence like any step' };
+  if (item.step) return { where: 'everywhere', effect: 'active', summary: 'runs a sentence like any step' };
   const k = item.do ? HOOK_CATALOG[item.do] : undefined;
   if (!k)
     throw new PbError('E_INPUT', `no built-in hook item "${item.do}"`, {
@@ -149,7 +147,7 @@ function noteOnce(ti: TestInfo | undefined, key: string, ev: Parameters<typeof r
 
 /** The items in force for a moment: before hooks in the order set, after hooks the other way round. */
 export function hookItems(moment: HookMoment): [string, HookItem][] {
-  const items = currentSettings().hooks[moment] ?? {};
+  const items = rowsInForce(currentSettings()).hooks[moment] ?? {};
   const list = Object.entries(items).filter((e): e is [string, HookItem] => e[1] !== 'off');
   return moment.startsWith('after') ? list.reverse() : list;
 }
@@ -174,10 +172,6 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
       continue;
     }
     await current.run({ ...info, moment }, async () => {
-      if (item.if !== undefined) {
-        if (/\$[A-Z]/.test(item.if)) await refreshReserved(item.if, 0);
-        if (!truthy(resolve(item.if))) return;
-      }
       try {
         await runItem(name, item, info, kit);
       } catch (e) {
@@ -198,9 +192,8 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
  * item), titled "trigger: <name>". Hooks and triggers share this machinery.
  */
 export async function runTriggerItem(name: string, item: HookItem, kit: HookKit): Promise<void> {
-  const how = item.ifItFails ?? 'stop';
-  if (item.step || item.run) {
-    await kit.sentence(item.step ?? `run "${item.run}"`, how, `trigger: ${name}`);
+  if (item.step) {
+    await kit.sentence(item.step, 'stop', `trigger: ${name}`);
     return;
   }
   await current.run({ moment: 'afterPhrase', kind: 'phrase' } as HookInfo, () =>
@@ -214,19 +207,14 @@ export async function runTriggerItem(name: string, item: HookItem, kit: HookKit)
 }
 
 async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKit): Promise<void> {
-  const how = item.ifItFails ?? 'stop';
-  if (item.step || item.run) {
-    const text = item.step ?? `run "${item.run}"`;
-    await kit.sentence(text, how, `${info.moment}: ${name}`);
+  if (item.step) {
+    await kit.sentence(item.step, 'stop', `${info.moment}: ${name}`);
     return;
   }
   const label = info.phrase ?? info.sentence ?? '';
   switch (item.do) {
     case 'screenshot': {
-      const caption = item.caption
-        ? `screenshot: ${String(resolve(item.caption))}`
-        : `${info.moment.startsWith('before') ? 'before' : 'after'}: ${label}`;
-      await kit.screenshot(caption);
+      await kit.screenshot(`${info.moment.startsWith('before') ? 'before' : 'after'}: ${label}`);
       return;
     }
     case 'freeze page':
@@ -238,18 +226,11 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
       await kit.ti.attach(`accessibility: ${label}`, { body: text, contentType: 'text/yaml' });
       return;
     }
-    case 'log':
-      recordEvent({ type: 'log', level: 'info', message: String(resolve(item.message ?? label)) });
-      return;
     case 'wait for loading':
-      await kit.sentence('wait for loading to finish', how, `${info.moment}: ${name}`);
-      return;
-    case 'wait':
-      if (kit.page && item.ms) await kit.page.waitForTimeout(item.ms);
+      await kit.sentence('wait for loading to finish', 'stop', `${info.moment}: ${name}`);
       return;
     case 'audit snapshot':
-      if (kit.page && kit.ti)
-        await auditSnapshot(kit.ti, kit.page, `${info.moment}: ${label}`, item.categories);
+      if (kit.page && kit.ti) await auditSnapshot(kit.ti, kit.page, `${info.moment}: ${label}`);
       return;
     case 'pause':
       await kit.pause();

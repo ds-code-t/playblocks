@@ -16,7 +16,7 @@ import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import { checkQuantifiedSlots, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { Phrase, Plan, StepAction } from './grammar.ts';
+import type { Phrase, Plan, StepAction, WheneverRow } from './grammar.ts';
 
 // ---------- the reading tree ----------
 
@@ -1961,7 +1961,55 @@ function bindStep(n: N, c: BindCtx): Built {
       };
     return { actions: [{ verb: 'get', ...element(o), define: { name, text } }] };
   }
+  if (id === 'step.whenever') return { actions: [{ verb: 'whenever', whenever: wheneverRow(n, c) }] };
   throw cannot(n, c.line, 'this step cannot be read');
+}
+
+/** A span of time in a whenever line (`5 seconds`), in ms. */
+const spanMs = (r: unknown): number | undefined =>
+  isNode(r as Reading) ? Number((r as N).count) * (UNIT_MS[str((r as N).unit) ?? ''] ?? 1) : undefined;
+
+/** What each when template (and its tag) watches for. */
+const WHEN_ON: Record<string, WheneverRow['on']> = {
+  stepstarts: 'step starts',
+  stepends: 'step ends',
+  phrasestarts: 'phrase starts',
+  phraseends: 'phrase ends',
+  pageloads: 'page load',
+  pagechanges: 'page change',
+  addresschanges: 'url change',
+  pageblocked: 'page blocked',
+  steptime: 'step time',
+  testtime: 'test time',
+};
+
+/** A whenever line as its row: the condition from the grammar's own template and tag, the step as written. */
+function wheneverRow(n: N, c: BindCtx): WheneverRow {
+  const w = n.when as N;
+  const step = n.step as Reading;
+  const text = isNode(step) ? c.line.slice(step.at, readingEnd(step) ?? c.line.length).trim() : String(step);
+  const wid = idOf(w);
+  const on: WheneverRow['on'] =
+    wid === 'when.every'
+      ? 'every'
+      : wid === 'when.signal'
+        ? 'signal'
+        : wid === 'when.loop'
+          ? 'loop'
+          : WHEN_ON[tagOf(w) ?? ''];
+  if (!on) throw cannot(w, c.line, 'this condition cannot be read');
+  const row: WheneverRow = { name: c.line.trim(), on, step: text };
+  const ms = spanMs(w.span);
+  if (ms !== undefined) row.ms = ms;
+  if (w.passes !== undefined) row.passes = Number(w.passes);
+  if (wid === 'when.signal') row.signal = textOf(w.signal as string);
+  for (const o of many(n.opts).filter(isNode)) {
+    const t = tagOf(o);
+    if (t === 'once') row.once = true;
+    if (t === 'gap') row.gap = spanMs(o.span);
+    if (t === 'delay') row.delay = spanMs(o.span);
+  }
+  return row;
 }
 
 /** Where a reading ends in its line: the furthest end of the node and every node inside it. */
@@ -2055,7 +2103,8 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     case 'steps':
     case 'step.act':
     case 'step.check':
-    case 'step.define': {
+    case 'step.define':
+    case 'step.whenever': {
       const items = id === 'steps' ? (n.items as Reading[]) : [n];
       const out: StepAction[] = [];
       let ifItFails: ChainOut['ifItFails'];

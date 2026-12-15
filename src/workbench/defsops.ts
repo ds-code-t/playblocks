@@ -11,7 +11,7 @@ import {
   PbError,
   type Registry,
 } from '../registry/index.ts';
-import { writeSecretField, writeSettingsBlock } from '../steps/index.ts';
+import { addWheneverLine, parseSentence, writeSecretField, writeSettingsBlock } from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -363,15 +363,13 @@ function routeOf(
   if (kind === 'setting') return { op: 'settings.set', input: { key, value: value.value, ...inProfile } };
   if (kind === 'signal')
     return { op: 'settings.set', input: { key: 'signals', entry: key, value, ...inProfile } };
-  if (kind === 'trigger')
-    return { op: 'settings.set', input: { key: 'triggers', entry: key, value, ...inProfile } };
   return undefined;
 }
 
 export const defsAdd = defineOp({
   name: 'defs.add',
   summary:
-    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings, signals and triggers to the settings block (settings.set), services and secret fields to the profile's own services and secretFields. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
+    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings and signals to the settings block (settings.set), services and secret fields to the profile's own services and secretFields, triggers as whenever lines in the profile's body. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
   example:
     'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
   tags: WRITE,
@@ -422,6 +420,19 @@ export const defsAdd = defineOp({
         via: 'profile services',
         file: writeSettingsBlock(ctx.cwd, i.key, value as never, at.profile),
       };
+    // A trigger is a whenever line: standalone in the profile's body, it reaches wherever the profile is in force.
+    if (kind === 'trigger') {
+      let row: unknown;
+      try {
+        row = parseSentence(i.key).actions[0]?.whenever;
+      } catch {}
+      if (!row)
+        throw new PbError('E_INPUT', `a trigger is a whenever line: ${i.key}`, {
+          possibleCause:
+            'the key may not read as one: whenever <condition>, <step> (whenever the page loads, log "loaded")',
+        });
+      return { ...where, via: 'profile body', file: addWheneverLine(ctx.cwd, at.profile, i.key) };
+    }
     if (kind === 'secret field')
       return { ...where, via: 'profile secretFields', file: writeSecretField(ctx.cwd, value, at.profile) };
     const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
