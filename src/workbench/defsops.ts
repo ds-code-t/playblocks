@@ -1,79 +1,64 @@
-// The Definitions tree (GUI plan W6, 4.4): one lazily read tree over the master block, the grammar
-// (locked law, read only), PlayBlocks' built-in profiles and the project's profiles, each profile's
-// groups and their entries with a provenance mark. It is a view over the ops that own each part
-// (profile.*, valuetypes.*, grammar.words, attention.rules): it reads them through the registry
-// and never writes, so what an agent reads here is exactly what the person's tree shows.
-import { PACKS } from '../describe/index.ts';
-import { defineOp, type OpContext, type OpDef, PbError, type Registry } from '../registry/index.ts';
+// The Definitions explorer: the registry of definitions as a tree. The profile hierarchy first
+// (PlayBlocks, the project, each profile folder nested inside it), then the kinds in force there,
+// then each entry, whatever file it lives in, with that file and its mark (locked, inherited, own,
+// overrides, removed). It reads `grammar.words` for each profile through the op registry and never
+// writes; `defs.add` adds a definition by routing it to the operation that owns its file.
+import {
+  type DefEntry,
+  defineOp,
+  type OpContext,
+  type OpDef,
+  PbError,
+  type Registry,
+} from '../registry/index.ts';
+import { writeSettingsBlock } from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
+const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
 
 /** One row of the tree. */
 export interface DefNode {
   name: string;
-  /** Its stable pointer, without the "defs:" prefix: Pega/Claims/types/Dropdown. */
+  /** Its stable pointer, without the "defs:" prefix: project/Pega/type/Dropdown. */
   pointer: string;
-  kind:
-    | 'master'
-    | 'grammar'
-    | 'category'
-    | 'word'
-    | 'builtins'
-    | 'builtin'
-    | 'profiles'
-    | 'profile'
-    | 'group'
-    | 'entry'
-    | 'new';
-  /** Provenance (4.4): locked, inherited, own, overrides, conditional, removed, repointed, clash. */
+  kind: 'profile' | 'group' | 'entry' | 'new';
+  /** A group's or an entry's kind of definition (verb, type, setting …). */
+  defKind?: string;
+  /** How the entry stands in this profile. */
   mark?: Mark;
-  /** Where it comes from (the layer), for inherited and locked rows. */
+  /** The layer that defines what is in force: PlayBlocks, project, profile Pega. */
   from?: string;
+  /** The file that defines it: in the project, or PlayBlocks' own source for what it ships. */
+  file?: string;
   detail?: string;
-  /** Group rows: "12 own · 3 overriding · +141 inherited". */
+  /** Group rows: own, overriding and inherited entries. */
   counts?: { own: number; overriding: number; inherited: number };
   expandable: boolean;
-  /** Not editable in the GUI yet: shipped law, or a word kind whose storage is not decided. */
+  /** Why it is not changed here. */
   readOnly?: string;
 }
-export type Mark =
-  | 'locked'
-  | 'inherited'
-  | 'own'
-  | 'overrides'
-  | 'conditional'
-  | 'removed'
-  | 'repointed'
-  | 'clash';
+export type Mark = 'locked' | 'inherited' | 'own' | 'overrides' | 'removed';
 
-const SECTIONS: [string, string][] = [
-  ['settings', 'Settings block'],
-  ['types', 'Element types'],
-  ['valuetypes', 'Value types'],
-  ['verbs', 'Verbs'],
-  ['words', 'Words and meanings'],
-  ['shortcuts', 'Shortcuts'],
-  ['programs', 'Programs'],
-  ['icons', 'Icons'],
-  ['services', 'Services'],
-  ['causes', 'Possible causes'],
-  ['secretFields', 'Secret fields'],
-];
-const LAW = 'the grammar is locked law, read only';
+const SHIPPED = 'PlayBlocks';
+const PROJECT = 'project';
+const LOCKED =
+  'shipped with PlayBlocks: adding it again in the project or a profile makes its own copy there';
 
-interface Effective {
-  section: string;
+interface Kind {
   key: string;
-  value: unknown;
-  from: string;
-  own: boolean;
-  entry?: { removed?: boolean; from?: string; when?: string };
-  layers: { from: string; value: unknown }[];
+  name?: string;
+  about: string;
+  layer?: string;
+}
+interface Words {
+  count: number;
+  kinds?: Kind[];
+  entries: DefEntry[];
 }
 
 function registryOf(ctx: OpContext): Registry {
   const r = ctx.services.registry as Registry | undefined;
-  if (!r) throw new PbError('E_STATE', 'the Definitions tree needs the op registry');
+  if (!r) throw new PbError('E_STATE', 'the Definitions explorer needs the op registry');
   return r;
 }
 async function read<T>(ctx: OpContext, op: string, input: Record<string, unknown> = {}): Promise<T> {
@@ -82,24 +67,18 @@ async function read<T>(ctx: OpContext, op: string, input: Record<string, unknown
     .run(input as never, ctx)) as T;
 }
 
-const builtIn = (from: string) =>
-  from === 'PlayBlocks' || from.startsWith('builtin:') || /^built-in/.test(from);
-/** The mark of one effective entry (4.4's table, in its order of strength). */
-export function markOf(e: Effective): Mark {
-  if (e.entry?.removed) return 'removed';
-  if (e.entry?.when) return 'conditional';
-  if (e.entry?.from) return 'repointed';
-  if (e.own) return e.layers.length > 1 ? 'overrides' : 'own';
-  return builtIn(e.from) ? 'locked' : 'inherited';
-}
+/** A kind in a pointer: its id with dashes for spaces (secret-field). */
+const slug = (kind: string) => kind.replaceAll(' ', '-');
+const shipped = (from: string) => from === SHIPPED || from.endsWith('(built in)');
+/** The label of a profile's layer in an entry's where: project, or "profile Pega/Claims". */
+const labelOf = (profile: string) => (profile === 'default' ? PROJECT : `profile ${profile}`);
 const preview = (v: unknown) => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
-  return s && s.length > 60 ? `${s.slice(0, 59)}…` : s;
+  return s && s.length > 80 ? `${s.slice(0, 79)}…` : s;
 };
 
-/** The profile names, nested by "/", as the project's folders hold them. */
+/** The project's profile folders (nested ones as Pega/Claims), its default profile left out: that is the project. */
 async function profileNames(ctx: OpContext): Promise<string[]> {
-  // profile.list names the top-level profiles; a nested profile (Pega/Claims) is a folder inside one.
   const list = await read<{ name: string }[]>(ctx, 'profile.list');
   const names = new Set(list.map((p) => p.name));
   type Node = { name: string; kind: string; children?: Node[] };
@@ -115,542 +94,172 @@ async function profileNames(ctx: OpContext): Promise<string[]> {
       }
   };
   walk(tree.find((n) => n.name === 'profiles' && n.kind === 'folder')?.children, '');
+  names.delete('default');
   return [...names].sort((a, b) => a.localeCompare(b));
 }
 
-async function children(ctx: OpContext, segs: string[], inherited: boolean): Promise<DefNode[]> {
-  const p = (...s: string[]) => [...segs, ...s].join('/');
-  if (!segs.length)
-    return [
-      { name: 'Master block (project settings)', pointer: 'master', kind: 'master', expandable: false },
-      {
-        name: 'Grammar (locked law, read only)',
-        pointer: 'grammar',
-        kind: 'grammar',
-        expandable: true,
-        readOnly: LAW,
-      },
-      {
-        name: 'PlayBlocks built-in profiles',
-        pointer: 'builtin',
-        kind: 'builtins',
-        mark: 'locked',
-        expandable: true,
-      },
-      { name: 'Project profiles', pointer: 'profiles', kind: 'profiles', expandable: true },
-      // The project's own definitions outside any profile (its root files): what categories.set and
-      // valuetypes.save write without --profile.
-      {
-        name: "The project's own (outside profiles)",
-        pointer: 'project',
-        kind: 'profiles',
-        expandable: true,
-      },
-    ];
-  const [top, ...rest] = segs;
-  if (top === 'grammar') {
-    const inv = await read<{
-      kinds: { key: string; layer?: string; about: string }[];
-      entries: { key: string; kind: string }[];
-    }>(ctx, 'grammar.words');
-    if (!rest.length)
-      return inv.kinds
-        .filter((c) => c.layer)
-        .map((c) => ({
-          name: c.key,
-          pointer: p(c.key),
-          kind: 'category',
-          mark: 'locked',
-          detail: `${c.layer} · ${inv.entries.filter((e) => e.kind === c.key).length} words`,
-          expandable: true,
-          readOnly: LAW,
-        }));
-    return inv.entries
-      .filter((e) => e.kind === rest[0])
-      .map((e) => ({
-        name: e.key,
-        pointer: p(e.key),
-        kind: 'word',
-        mark: 'locked',
-        detail: e.kind,
-        expandable: false,
-        readOnly: LAW,
-      }));
-  }
-  if (top === 'builtin') {
-    // profile.tree prints the shipped tree as indented lines; read its names and nesting.
-    const tr = await read<{ lines: string[] } | { lines: string[] }[]>(ctx, 'profile.tree');
-    const t = Array.isArray(tr) ? tr[0] : tr;
-    const rows = t.lines
-      .map((l) => /^( *)[*-] ([^:(]+?)(?:: (.*)| \((.*)\))?$/.exec(l))
-      .filter((m): m is RegExpExecArray => !!m)
-      .map((m) => ({ depth: m[1].length / 2, name: m[2].trim(), detail: (m[3] ?? m[4] ?? '').trim() }));
-    // A built-in profile's own entries: after its name, a group (types, prefixes, …).
-    const groupAt = rest.findIndex((x) => BUILTIN_GROUPS.includes(x));
-    if (groupAt > 0) return builtinEntries(ctx, rest.slice(0, groupAt), rest[groupAt], p);
-    // The path below "builtin" names a row by its ancestors; list that row's direct children.
-    let from = 0;
-    let depth = 0;
-    for (const seg of rest) {
-      const k = rows.findIndex((r, j) => j >= from && r.depth === depth && r.name === seg);
-      if (k < 0) throw new PbError('E_NOT_FOUND', `no built-in profile ${rest.join('/')}`);
-      from = k + 1;
-      depth++;
-    }
-    const out: DefNode[] = [];
-    for (let j = from; j < rows.length && rows[j].depth >= depth; j++) {
-      if (rows[j].depth !== depth) continue;
-      out.push({
-        name: rows[j].name,
-        pointer: p(rows[j].name),
-        kind: 'builtin',
-        mark: 'locked',
-        detail: rows[j].detail,
-        expandable: rows[j + 1]?.depth === depth + 1,
-        readOnly: 'shipped with PlayBlocks: copy an entry into a project profile to change it',
+/** A pointer read: the profile (PlayBlocks, default, or a folder name), then a kind and a key. */
+interface At {
+  profile: string;
+  kind?: string;
+  key?: string;
+}
+async function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): Promise<At | undefined> {
+  if (!segs.length) return undefined;
+  const kindOf = (s: string) => kinds.find((k) => slug(k.key) === s || k.key === s)?.key;
+  const tail = (rest: string[], profile: string): At => {
+    if (!rest.length) return { profile };
+    const kind = kindOf(rest[0]);
+    if (!kind)
+      throw new PbError('E_NOT_FOUND', `no kind ${rest[0]} in ${profile}`, {
+        candidates: kinds.map((k) => slug(k.key)),
       });
-    }
-    if (rest.length) out.push(...builtinGroups(rest.at(-1)!, p));
-    return out;
-  }
-  if (top === 'project') return projectChildren(ctx, rest, p);
-  if (top !== 'profiles') throw new PbError('E_NOT_FOUND', `no Definitions node ${segs.join('/')}`);
+    return { profile, kind, ...(rest.length > 1 ? { key: rest.slice(1).join('/') } : {}) };
+  };
+  if (segs[0] === SHIPPED) return tail(segs.slice(1), SHIPPED);
+  if (segs[0] !== PROJECT)
+    throw new PbError('E_NOT_FOUND', `no Definitions node ${segs.join('/')}`, {
+      candidates: [SHIPPED, PROJECT],
+    });
+  const rest = segs.slice(1);
   const names = await profileNames(ctx);
-  // A profile path is the longest prefix of rest that names a profile; what follows is group/entry.
+  // The profile is the longest run of segments that names a profile folder; a kind follows it.
   let k = rest.length;
   while (k > 0 && !names.includes(rest.slice(0, k).join('/'))) k--;
-  const profile = rest.slice(0, k).join('/');
-  const tail = rest.slice(k);
-  if (!tail.length) {
-    const nested = names.filter((n) => n.split('/').length === k + 1 && (!k || n.startsWith(`${profile}/`)));
-    const out: DefNode[] = nested.map((n) => ({
-      name: n.split('/').at(-1)!,
-      pointer: `profiles/${n}`,
-      kind: 'profile',
-      expandable: true,
-    }));
-    if (profile)
-      out.unshift(
-        ...SECTIONS.map(([id, name]) => ({
-          name,
-          pointer: p(id),
-          kind: 'group' as const,
-          expandable: id !== 'settings',
-        })),
-      );
-    if (!k && rest.length) throw new PbError('E_NOT_FOUND', `no profile ${rest.join('/')}`);
-    out.push({ name: '+ New profile…', pointer: p('+new'), kind: 'new', expandable: false });
-    return out;
+  return tail(rest.slice(k), k ? rest.slice(0, k).join('/') : 'default');
+}
+const pointerOf = (profile: string) =>
+  profile === SHIPPED ? SHIPPED : profile === 'default' ? PROJECT : `${PROJECT}/${profile}`;
+
+/** What is in force in a profile, each entry's where every layer of the chain, innermost first. */
+async function inForce(ctx: OpContext, profile: string): Promise<Words> {
+  if (profile === SHIPPED) {
+    const all = await read<Words>(ctx, 'grammar.words');
+    const entries = all.entries
+      .map((e) => ({ ...e, where: e.where.filter((w) => shipped(w.from)) }))
+      .filter((e) => e.where.length);
+    return { ...all, count: entries.length, entries };
   }
-  const [group, ...leaf] = tail;
-  if (group === 'valuetypes') {
-    // Value types follow the chain too: the profile's own, then the
-    // project's, then PlayBlocks'.
-    type V = { name: string; of?: string; from?: string; description?: string; profile?: string };
-    const vts = await read<V[]>(ctx, 'valuetypes.list', { profile });
-    const shipped = new Set(
-      (await read<V[]>(ctx, 'valuetypes.list', {})).filter((v) => v.from === 'PlayBlocks').map((v) => v.name),
-    );
-    const under = leaf.length ? leaf.at(-1) : undefined;
-    const markV = (v: V): { mark: Mark; from: string } =>
-      v.profile === profile
-        ? { mark: shipped.has(v.name) ? 'overrides' : 'own', from: profile }
-        : v.profile
-          ? { mark: 'inherited', from: v.profile }
-          : v.from === 'PlayBlocks'
-            ? { mark: 'locked', from: 'PlayBlocks' }
-            : profile === 'default'
-              ? { mark: 'own', from: 'the project' }
-              : { mark: 'inherited', from: 'the project' };
-    return vts
-      .filter((v) => (under ? v.of === under : !v.of || !vts.some((x) => x.name === v.of)))
-      .filter((v) => inherited || under || ['own', 'overrides'].includes(markV(v).mark))
-      .map((v) => ({
-        name: v.name,
-        pointer: p(v.name),
-        kind: 'entry' as const,
-        ...markV(v),
-        detail: v.description ? preview(v.description) : '',
-        expandable: vts.some((x) => x.of === v.name),
-      }));
-  }
-  if (group === 'words') {
-    // The profile's own words and meanings (profile.grammar), each layer of its chain read the same
-    // way; with inherited, every word of the grammar in force too, locked.
-    type G = {
-      chain: string[];
-      words: { key: string; kind: string }[];
-      remove: string[];
-      meanings: Record<string, unknown>;
-    };
-    const own = await read<G>(ctx, 'profile.grammar', { name: profile, action: 'show' });
-    const out: DefNode[] = [];
-    const removed = new Set(own.remove);
-    for (const w of own.words)
-      out.push({
-        name: w.key,
-        pointer: p(w.key),
-        kind: 'entry',
-        mark: removed.has(w.key) ? 'overrides' : 'own',
-        detail: `${w.kind} word`,
-        expandable: false,
-      });
-    for (const k of own.remove)
-      if (!own.words.some((w) => w.key === k))
-        out.push({
-          name: k,
-          pointer: p(k),
-          kind: 'entry',
-          mark: 'removed',
-          detail: 'taken out here',
-          expandable: false,
-        });
-    for (const [k, v] of Object.entries(own.meanings))
-      out.push({
-        name: k,
-        pointer: p(k),
-        kind: 'entry',
-        mark: 'overrides',
-        detail: `means ${preview(v)}`,
-        expandable: false,
-      });
-    for (const above of own.chain.filter((n) => n !== profile))
-      if (inherited) {
-        const up = await read<G>(ctx, 'profile.grammar', { name: above, action: 'show' }).catch(
-          () => undefined,
-        );
-        for (const w of up?.words ?? [])
-          if (!out.some((o) => o.name === w.key))
-            out.push({
-              name: w.key,
-              pointer: p(w.key),
-              kind: 'entry',
-              mark: 'inherited',
-              from: above,
-              detail: `${w.kind} word`,
-              expandable: false,
-            });
-        for (const [k, v] of Object.entries(up?.meanings ?? {}))
-          if (!out.some((o) => o.name === k))
-            out.push({
-              name: k,
-              pointer: p(k),
-              kind: 'entry',
-              mark: 'inherited',
-              from: above,
-              detail: `means ${preview(v)}`,
-              expandable: false,
-            });
-      }
-    if (inherited) {
-      const inv = await read<{
-        kinds: { key: string; layer?: string }[];
-        entries: { key: string; kind: string }[];
-      }>(ctx, 'grammar.words', { from: 'PlayBlocks' });
-      const wordKinds = new Set(inv.kinds.filter((k) => k.layer).map((k) => k.key));
-      for (const t of inv.entries.filter((e) => wordKinds.has(e.kind)).map((e) => e.key))
-        if (!out.some((o) => o.name === t))
-          out.push({
-            name: t,
-            pointer: p(t),
-            kind: 'word',
-            mark: 'locked',
-            from: 'PlayBlocks',
-            expandable: false,
-          });
-    }
-    return out;
-  }
-  if (!SECTIONS.some(([id]) => id === group))
-    throw new PbError('E_NOT_FOUND', `no group ${group} in a profile`);
-  const eff = await read<{ entries: Effective[] }>(ctx, 'profile.effective', {
-    name: profile,
-    section: group,
-  });
-  if (leaf.length) {
-    // An element type's children are its variants, nested as the definition nests them.
-    if (group !== 'types') return [];
-    const e = eff.entries.find((x) => x.key.toLowerCase() === leaf[0].toLowerCase());
-    if (!e) throw new PbError('E_NOT_FOUND', `no element type ${leaf[0]} in ${profile}`);
-    type V = { name?: string; find?: string; query?: string; ref?: string; usual?: string; variants?: V[] };
-    let vs = ((e.value as { variants?: V[] })?.variants ?? []) as V[];
-    const nameOf = (v: V, k: number) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
-    for (const seg of leaf.slice(1)) {
-      const v = vs.find((x, k) => nameOf(x, k).toLowerCase() === seg.toLowerCase());
-      if (!v) throw new PbError('E_NOT_FOUND', `no variant ${leaf.join('/')}`);
-      vs = v.variants ?? [];
-    }
-    return vs.map((v, k) => ({
-      name: nameOf(v, k),
-      pointer: p(nameOf(v, k)),
-      kind: 'entry' as const,
-      mark: markOf(e),
-      from: e.from,
-      detail: v.ref ? `uses ${v.ref}` : v.usual ? `the usual ${v.usual}` : preview(v.find ?? v.query ?? ''),
-      expandable: !!v.variants?.length,
-    }));
-  }
-  return eff.entries
-    .filter((e) => inherited || e.own || e.entry)
-    .map((e) => ({
-      name: e.key,
-      pointer: p(e.key),
-      kind: 'entry' as const,
-      mark: markOf(e),
-      from: e.from,
-      detail: preview(e.value),
-      expandable: group === 'types' && !!(e.value as { variants?: unknown[] })?.variants?.length,
-    }));
+  return read<Words>(ctx, 'grammar.words', { here: true, profile, layers: true });
 }
 
-type RawVariant = {
-  name?: string;
-  find?: string;
-  query?: string;
-  ref?: string;
-  usual?: string;
-  variants?: RawVariant[];
-};
-const variantName = (v: RawVariant, k: number) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
-
-/** The project's own element types and value types, from its root files. */
-async function projectChildren(
-  ctx: OpContext,
-  rest: string[],
-  p: (...s: string[]) => string,
-): Promise<DefNode[]> {
-  if (!rest.length)
-    return [
-      { name: 'Element types', pointer: p('types'), kind: 'group', expandable: true },
-      { name: 'Value types', pointer: p('valuetypes'), kind: 'group', expandable: true },
-    ];
-  const [group, ...leaf] = rest;
-  if (group === 'types') {
-    const own = (
-      await read<{ name: string; source: string; query?: string }[]>(ctx, 'categories.list')
-    ).filter((c) => c.source === 'project' || c.source === 'project copy');
-    if (!leaf.length) {
-      const out: DefNode[] = [];
-      for (const c of own) {
-        const d = await read<{ variants?: RawVariant[] }>(ctx, 'categories.show', { name: c.name });
-        out.push({
-          name: c.name,
-          pointer: p(c.name),
-          kind: 'entry',
-          mark: c.source === 'project copy' ? 'overrides' : 'own',
-          from: 'the project',
-          detail: preview(c.query ?? ''),
-          expandable: !!d.variants?.length,
-        });
-      }
-      return out;
-    }
-    const d = await read<{ variants?: RawVariant[] }>(ctx, 'categories.show', { name: leaf[0] });
-    let vs = d.variants ?? [];
-    for (const seg of leaf.slice(1)) {
-      const v = vs.find((x, k) => variantName(x, k).toLowerCase() === seg.toLowerCase());
-      if (!v) throw new PbError('E_NOT_FOUND', `no variant ${leaf.join('/')}`);
-      vs = v.variants ?? [];
-    }
-    return vs.map((v, k) => ({
-      name: variantName(v, k),
-      pointer: p(variantName(v, k)),
-      kind: 'entry' as const,
-      mark: 'own' as const,
-      from: 'the project',
-      detail: v.ref ? `uses ${v.ref}` : v.usual ? `the usual ${v.usual}` : preview(v.find ?? v.query ?? ''),
-      expandable: !!v.variants?.length,
-    }));
-  }
-  if (group === 'valuetypes') {
-    const vts = await read<{ name: string; from?: string; description?: string; profile?: string }[]>(
-      ctx,
-      'valuetypes.list',
-      {},
-    );
-    return vts
-      .filter((v) => v.from && v.from !== 'PlayBlocks' && !v.profile && !v.from.startsWith('profiles/'))
-      .map((v) => ({
-        name: v.name,
-        pointer: p(v.name),
-        kind: 'entry' as const,
-        mark: 'own' as const,
-        from: 'the project',
-        detail: v.description ? preview(v.description) : '',
-        expandable: false,
-      }));
-  }
-  throw new PbError('E_NOT_FOUND', `no group ${group} in the project's own definitions`);
+/** The mark of one entry in force in a profile. */
+export function markOf(e: DefEntry, profile: string): Mark {
+  if (profile === SHIPPED) return 'locked';
+  const inner = e.where[0];
+  if (inner?.from === labelOf(profile)) return e.where.length > 1 ? 'overrides' : 'own';
+  return !inner || shipped(inner.from) ? 'locked' : 'inherited';
 }
 
-const BUILTIN_GROUPS = ['types', 'prefixes', 'attributes', 'area'];
-const SHIPPED = 'shipped with PlayBlocks: copy an entry into a project profile to change it';
-
-/** The groups a built-in profile holds: the global profile the element catalog; a platform profile its own types, name prefixes, name attributes and main area. */
-function builtinGroups(name: string, p: (...s: string[]) => string): DefNode[] {
-  const pack = PACKS[name];
-  const g = (id: string, label: string, detail?: string): DefNode => ({
-    name: label,
-    pointer: p(id),
-    kind: 'group',
-    mark: 'locked',
-    ...(detail ? { detail } : {}),
-    expandable: true,
-    readOnly: SHIPPED,
-  });
-  if (name === 'global') return [g('types', 'Element types', 'the element catalog')];
-  if (!pack) return [];
-  const out: DefNode[] = [];
-  if (pack.types && Object.keys(pack.types).length)
-    out.push(g('types', 'Element types', `${Object.keys(pack.types).length}`));
-  if (pack.prefixes?.length) out.push(g('prefixes', 'Name prefixes', pack.prefixes.join(', ')));
-  if (pack.nameAttributes?.length)
-    out.push(g('attributes', 'Name attributes', pack.nameAttributes.join(', ')));
-  if (pack.mainArea) out.push(g('area', 'Main area', pack.mainArea));
-  return out;
-}
-
-async function builtinEntries(
-  ctx: OpContext,
-  path: string[],
-  group: string,
-  p: (...s: string[]) => string,
-): Promise<DefNode[]> {
-  const name = path.at(-1)!;
-  const leaf = (n: string, detail?: string): DefNode => ({
-    name: n,
-    pointer: p(n),
-    kind: 'entry',
-    mark: 'locked',
-    from: 'PlayBlocks',
-    ...(detail ? { detail: preview(detail) } : {}),
-    expandable: false,
-    readOnly: SHIPPED,
-  });
-  if (group === 'types' && name === 'global') {
-    const all = await read<{ name: string; source: string; query?: string }[]>(ctx, 'categories.list');
-    return all.filter((c) => c.source === 'built-in').map((c) => leaf(c.name, c.query));
-  }
-  const pack = PACKS[name];
-  if (!pack) throw new PbError('E_NOT_FOUND', `no built-in profile ${path.join('/')} with ${group}`);
-  if (group === 'types')
-    return Object.entries(pack.types ?? {}).map(([k, v]) => leaf(k, (v as { query?: string }).query ?? ''));
-  if (group === 'prefixes') return (pack.prefixes ?? []).map((x) => leaf(x));
-  if (group === 'attributes') return (pack.nameAttributes ?? []).map((x) => leaf(x));
-  return pack.mainArea ? [leaf('main area', pack.mainArea)] : [];
-}
-
-/** Where each built-in profile sits in the tree, by name (global/browser/pega). */
-async function builtinPaths(ctx: OpContext): Promise<Map<string, string>> {
-  const tr = await read<{ lines: string[] } | { lines: string[] }[]>(ctx, 'profile.tree');
-  const t = Array.isArray(tr) ? tr[0] : tr;
-  const stack: string[] = [];
-  const out = new Map<string, string>();
-  for (const l of t.lines) {
-    const m = /^( *)[*-] ([^:(]+?)(?:: .*| \(.*\))?$/.exec(l);
-    if (!m) continue;
-    const d = m[1].length / 2;
-    stack.length = d;
-    stack.push(m[2].trim());
-    out.set(m[2].trim(), stack.join('/'));
-  }
-  return out;
-}
-
-/** Counts on a group row: own, overriding, inherited. */
-async function groupCounts(ctx: OpContext, profile: string, group: string) {
-  const eff = await read<{ entries: Effective[] }>(ctx, 'profile.effective', {
-    name: profile,
-    section: group,
-  });
-  const marks = eff.entries.map(markOf);
+function entryNode(e: DefEntry, profile: string, base: string): DefNode {
+  const mark = markOf(e, profile);
+  const inner = e.where[0];
   return {
-    own: marks.filter((m) => m === 'own').length,
-    overriding: marks.filter((m) => m === 'overrides').length,
-    inherited: marks.filter((m) => m === 'inherited' || m === 'locked').length,
+    name: e.key,
+    pointer: `${base}/${e.key}`,
+    kind: 'entry',
+    defKind: e.kind,
+    mark,
+    ...(inner ? { from: inner.from } : {}),
+    ...(inner?.file ? { file: inner.file } : {}),
+    detail: preview(e.about) ?? '',
+    expandable: false,
+    ...(mark === 'locked' ? { readOnly: LOCKED } : {}),
   };
 }
 
-/** Every node whose name holds the text: grammar words, value types, profiles and their own entries. */
-async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNode[]> {
-  const q = text.toLowerCase();
-  const has = (s: string) => s.toLowerCase().includes(q);
-  const out: DefNode[] = [];
-  const inv = await read<{
-    kinds: { key: string; layer?: string }[];
-    entries: { key: string; kind: string }[];
-  }>(ctx, 'grammar.words', { find: text });
-  const wordKinds = new Set(inv.kinds.filter((k) => k.layer).map((k) => k.key));
-  for (const e of inv.entries)
-    if (has(e.key) && wordKinds.has(e.kind))
+async function children(ctx: OpContext, segs: string[], inherited: boolean): Promise<DefNode[]> {
+  if (!segs.length)
+    return [
+      {
+        name: 'PlayBlocks',
+        pointer: SHIPPED,
+        kind: 'profile',
+        mark: 'locked',
+        expandable: true,
+        readOnly: LOCKED,
+      },
+      { name: 'The project', pointer: PROJECT, kind: 'profile', expandable: true },
+    ];
+  const top = segs[0] === SHIPPED ? SHIPPED : 'default';
+  const words = await inForce(ctx, top);
+  const kinds = words.kinds ?? [];
+  const at = (await resolve(ctx, segs, kinds))!;
+  const here = at.profile === top ? words : await inForce(ctx, at.profile);
+  const base = pointerOf(at.profile);
+  if (at.key) return [];
+  // Entries the profile itself takes out, from where they are defined.
+  const removed = async (kind?: string) => {
+    if (at.profile === SHIPPED) return [];
+    const all = await read<Words>(ctx, 'grammar.words', kind ? { kind } : {});
+    return all.entries.filter((e) => e.removedIn?.includes(labelOf(at.profile)));
+  };
+  if (at.kind) {
+    const out = here.entries
+      .filter((e) => e.kind === at.kind)
+      .map((e) => entryNode(e, at.profile, `${base}/${slug(at.kind!)}`))
+      .filter((n) => inherited || n.mark === 'own' || n.mark === 'overrides' || at.profile === SHIPPED);
+    for (const e of await removed(at.kind))
       out.push({
         name: e.key,
-        pointer: `grammar/${e.kind}/${e.key}`,
-        kind: 'word',
-        mark: 'locked',
-        detail: e.kind,
-        expandable: false,
-        readOnly: LAW,
-      });
-  for (const v of await read<{ name: string; from?: string }[]>(ctx, 'valuetypes.list'))
-    if (has(v.name))
-      out.push({
-        name: v.name,
-        pointer: `profiles/default/valuetypes/${v.name}`,
+        pointer: `${base}/${slug(at.kind)}/${e.key}`,
         kind: 'entry',
-        mark: v.from === 'PlayBlocks' ? 'locked' : 'own',
-        detail: 'value type',
+        defKind: e.kind,
+        mark: 'removed',
+        from: labelOf(at.profile),
+        detail: 'taken out here',
         expandable: false,
       });
-  // Built-in profiles' entries: the global catalog and each platform profile's own types.
-  const paths = await builtinPaths(ctx);
-  for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
-    if (c.source === 'built-in' && has(c.name))
-      out.push({
-        name: c.name,
-        pointer: `builtin/${paths.get('global') ?? 'global'}/types/${c.name}`,
-        kind: 'entry',
-        mark: 'locked',
-        from: 'PlayBlocks',
-        detail: 'built-in element type',
-        expandable: false,
-      });
-  for (const [name, pack] of Object.entries(PACKS))
-    for (const t of Object.keys(pack.types ?? {}))
-      if (has(t) && paths.has(name))
-        out.push({
-          name: t,
-          pointer: `builtin/${paths.get(name)}/types/${t}`,
-          kind: 'entry',
-          mark: 'locked',
-          from: name,
-          detail: `element type of ${name}`,
-          expandable: false,
-        });
-  for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
-    if ((c.source === 'project' || c.source === 'project copy') && has(c.name))
-      out.push({
-        name: c.name,
-        pointer: `project/types/${c.name}`,
-        kind: 'entry',
-        mark: 'own',
-        detail: "the project's element type",
-        expandable: false,
-      });
-  for (const n of await profileNames(ctx)) {
-    if (has(n)) out.push({ name: n, pointer: `profiles/${n}`, kind: 'profile', expandable: true });
-    const eff = await read<{ entries: Effective[] }>(ctx, 'profile.effective', { name: n });
-    for (const e of eff.entries)
-      if ((e.own || e.entry) && has(e.key))
-        out.push({
-          name: e.key,
-          pointer: `profiles/${n}/${e.section}/${e.key}`,
-          kind: 'entry',
-          mark: markOf(e),
-          from: e.from,
-          detail: `${e.section} in ${n}`,
-          expandable: false,
-        });
+    return out;
+  }
+  // A profile: its kinds with counts, then the profiles inside it.
+  const gone = await removed();
+  const out: DefNode[] = [];
+  for (const k of kinds) {
+    const es = here.entries.filter((e) => e.kind === k.key);
+    if (!es.length && !gone.some((e) => e.kind === k.key)) continue;
+    const marks = es.map((e) => markOf(e, at.profile));
+    out.push({
+      name: k.name ?? k.key,
+      pointer: `${base}/${slug(k.key)}`,
+      kind: 'group',
+      defKind: k.key,
+      detail: k.about,
+      counts: {
+        own: marks.filter((m) => m === 'own').length,
+        overriding: marks.filter((m) => m === 'overrides').length,
+        inherited: marks.filter((m) => m === 'inherited' || m === 'locked').length,
+      },
+      expandable: true,
+      ...(at.profile === SHIPPED ? { mark: 'locked' as const, readOnly: LOCKED } : {}),
+    });
+  }
+  if (at.profile === SHIPPED) return out;
+  const names = await profileNames(ctx);
+  const depth = at.profile === 'default' ? 0 : at.profile.split('/').length;
+  for (const n of names)
+    if (n.split('/').length === depth + 1 && (depth === 0 || n.startsWith(`${at.profile}/`)))
+      out.push({ name: n.split('/').at(-1)!, pointer: `${PROJECT}/${n}`, kind: 'profile', expandable: true });
+  out.push({ name: '+ New profile…', pointer: `${base}/+new`, kind: 'new', expandable: false });
+  return out;
+}
+
+/** Every entry whose key holds the text, at the innermost place that defines it; and profiles by name. */
+async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNode[]> {
+  const q = text.toLowerCase();
+  const all = await read<Words>(ctx, 'grammar.words', { find: text });
+  const out: DefNode[] = [];
+  for (const n of await profileNames(ctx))
+    if (n.toLowerCase().includes(q))
+      out.push({ name: n, pointer: `${PROJECT}/${n}`, kind: 'profile', expandable: true });
+  for (const e of all.entries) {
+    const w = e.where.at(-1)!;
+    const profile = shipped(w.from)
+      ? SHIPPED
+      : w.from === PROJECT
+        ? 'default'
+        : w.from.replace(/^profile /, '');
+    out.push(entryNode({ ...e, where: [w] }, profile, `${pointerOf(profile)}/${slug(e.kind)}`));
   }
   return out.slice(0, limit);
 }
@@ -664,73 +273,66 @@ const parse = (at?: string) =>
 export const defsTree = defineOp({
   name: 'defs.tree',
   summary:
-    'The Definitions tree, one level at a time: the master block, the grammar (read only), built-in profiles, project profiles, their groups and entries, each with its provenance mark (own, overrides, inherited, locked, conditional, removed, re-pointed)',
+    'The Definitions explorer, one level at a time, from the registry of definitions (grammar.words for each profile): the profile hierarchy (PlayBlocks, the project, each profile folder nested), then the kinds in force there with counts, then each entry with the file that defines it and its mark (locked, inherited, own, overrides, removed)',
+  example: 'npx playblocks defs.tree project/Pega/verb --inherited',
   tags: READ,
   params: {
     at: {
       type: 'string',
       pos: 0,
-      desc: 'a pointer: profiles/Pega/types, grammar/action-verb, builtin/global (empty for the top)',
+      desc: 'a pointer: PlayBlocks, project, project/Pega, project/Pega/type, PlayBlocks/verb (empty for the top)',
     },
-    inherited: { type: 'boolean', desc: 'list inherited entries too (default: own and overriding only)' },
-    counts: { type: 'boolean', desc: "count each group's own, overriding and inherited entries (slower)" },
+    inherited: {
+      type: 'boolean',
+      desc: 'list inherited and built-in entries too (default: own, overriding and removed only)',
+    },
     find: {
       type: 'string',
-      desc: "instead of a level: every node whose name holds this text (words, value types, profiles, profiles' own entries)",
+      desc: 'instead of a level: every entry whose key holds this text, and profiles by name',
     },
   },
-  async run(i: { at?: string; inherited?: boolean; counts?: boolean; find?: string }, ctx) {
+  async run(i: { at?: string; inherited?: boolean; find?: string }, ctx) {
     if (i.find) return { find: i.find, nodes: await findDefs(ctx, i.find) };
     const segs = parse(i.at);
-    const nodes = await children(ctx, segs, !!i.inherited);
-    if (i.counts)
-      for (const n of nodes)
-        if (
-          n.kind === 'group' &&
-          // Counts are per profile; the project's own groups (project/types, Grok r2 Fix 6) have none.
-          n.pointer.startsWith('profiles/') &&
-          !['settings', 'valuetypes', 'words'].includes(n.pointer.split('/').at(-1)!)
-        ) {
-          const ps = n.pointer.split('/');
-          n.counts = await groupCounts(ctx, ps.slice(1, -1).join('/'), ps.at(-1)!);
-        }
-    return { at: segs.join('/'), nodes };
+    return { at: segs.join('/'), nodes: await children(ctx, segs, !!i.inherited) };
   },
 });
 
 export const defsUsage = defineOp({
   name: 'defs.usage',
   summary:
-    'What changing a profile entry at its source would reach: the profiles that inherit it without overriding it, and the tests and flows that run under them (at least)',
+    'What changing an entry where it is defined would reach: the project and the profiles where that definition is the one in force, and the tests that run under them (at least)',
   tags: READ,
   params: {
-    at: { type: 'string', required: true, pos: 0, desc: 'an entry pointer: profiles/Pega/types/Dropdown' },
+    at: { type: 'string', required: true, pos: 0, desc: 'an entry pointer: project/Pega/type/Thing' },
   },
   async run(i: { at: string }, ctx) {
     const segs = parse(i.at);
-    if (segs[0] !== 'profiles' || segs.length < 4)
+    const { kinds = [] } = await read<Words>(ctx, 'grammar.words');
+    const at = await resolve(ctx, segs, kinds);
+    if (!at?.kind || !at.key || at.profile === SHIPPED)
       throw new PbError(
         'E_INPUT',
-        `defs.usage needs an entry pointer (profiles/<profile>/<group>/<key>), not ${i.at}`,
+        `defs.usage needs an entry of the project or a profile (project/<profile>/<kind>/<key>), not ${i.at}`,
       );
-    const key = segs.at(-1)!.toLowerCase();
-    const section = segs.at(-2)!;
-    const owner = segs.slice(1, -2).join('/');
-    const names = await profileNames(ctx);
+    const owner = labelOf(at.profile);
     const reached: string[] = [];
-    for (const n of names) {
-      const eff = await read<{ chain: string[]; entries: Effective[] }>(ctx, 'profile.effective', {
-        name: n,
-        section,
+    for (const n of ['default', ...(await profileNames(ctx))]) {
+      if (at.profile !== 'default' && n !== at.profile && !n.startsWith(`${at.profile}/`)) continue;
+      const w = await read<Words>(ctx, 'grammar.words', {
+        here: true,
+        profile: n,
+        layers: true,
+        kind: at.kind,
       });
-      const e = eff.entries.find((x) => x.key.toLowerCase() === key);
-      if (e && e.from === owner && (n === owner || eff.chain.includes(owner))) reached.push(n);
+      const e = w.entries.find((x) => x.key.toLowerCase() === at.key!.toLowerCase());
+      if (e?.where[0]?.from === owner) reached.push(n === 'default' ? PROJECT : n);
     }
-    // Tests and flows: every spec runs under the project's profile setting; counted as "at least"
-    // because a step may choose its profile at run time.
+    // Tests: every spec runs under the project's profile setting; counted as "at least" because a
+    // step may choose its profile at run time.
     const specs = await read<string[]>(ctx, 'spec.list');
     return {
-      entry: `${owner}/${section}/${key}`,
+      entry: `${pointerOf(at.profile)}/${slug(at.kind)}/${at.key}`,
       profiles: reached,
       atLeast: { tests: reached.length ? specs.length : 0 },
       note: 'tests counted as at least: a step may choose its profile when it runs',
@@ -738,4 +340,98 @@ export const defsUsage = defineOp({
   },
 });
 
-export const defsOps: OpDef[] = [defsTree, defsUsage];
+/**
+ * Where each kind is added: the operation that owns its file, and the input it takes. Element types
+ * and value types are word kinds too, with files of their own, so they are routed first.
+ */
+function routeOf(
+  kind: string,
+  wordKinds: Set<string>,
+  profile: string,
+  key: string,
+  value: Record<string, unknown>,
+): { op: string; input: Record<string, unknown> } | undefined {
+  const inProfile = profile === 'default' ? {} : { profile };
+  if (kind === 'type') return { op: 'categories.set', input: { ...value, name: key, ...inProfile } };
+  if (kind === 'valuetype') return { op: 'valuetypes.save', input: { ...value, name: key, ...inProfile } };
+  if (wordKinds.has(kind))
+    return { op: 'profile.grammar', input: { name: profile, action: 'word', key, kind, value } };
+  if (kind === 'template')
+    return { op: 'profile.grammar', input: { name: profile, action: 'template', key, value } };
+  if (kind === 'word kind')
+    return { op: 'profile.grammar', input: { name: profile, action: 'kind', key, value } };
+  if (kind === 'setting') return { op: 'settings.set', input: { key, value: value.value, ...inProfile } };
+  if (kind === 'signal')
+    return { op: 'settings.set', input: { key: 'signals', entry: key, value, ...inProfile } };
+  if (kind === 'trigger')
+    return { op: 'settings.set', input: { key: 'triggers', entry: key, value, ...inProfile } };
+  if (kind === 'secret field')
+    return { op: 'settings.set', input: { key: 'secretFields.fields', append: true, value, ...inProfile } };
+  return undefined;
+}
+
+export const defsAdd = defineOp({
+  name: 'defs.add',
+  summary:
+    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings, signals, triggers and secret fields to the settings block (settings.set), services to the project's settings blocks. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
+  example:
+    'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
+  tags: WRITE,
+  params: {
+    at: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'the profile: project, or project/Pega (nested: project/Pega/Claims)',
+    },
+    kind: {
+      type: 'string',
+      required: true,
+      desc: 'its kind: a word kind (verb, state …), template, word kind, element type, value type, setting, signal, trigger, secret field, service',
+    },
+    key: {
+      type: 'string',
+      required: true,
+      desc: "its key: the word, the template's id, the type's name, the setting …",
+    },
+    value: {
+      type: 'json',
+      desc: "its definition as the owning operation takes it (a setting: { value }); a word's about and example belong in it",
+    },
+  },
+  async run(i: { at: string; kind: string; key: string; value?: Record<string, unknown> }, ctx) {
+    const all = await read<Words>(ctx, 'grammar.words');
+    const kinds = all.kinds ?? [];
+    const segs = parse(i.at);
+    const at = await resolve(ctx, segs, kinds);
+    if (!at || at.profile === SHIPPED || at.kind)
+      throw new PbError(
+        'E_INPUT',
+        `defs.add adds to the project or a profile (project, project/Pega), not ${i.at}`,
+      );
+    const wanted = i.kind.trim().toLowerCase().replaceAll('-', ' ');
+    const kind = kinds.find((k) => k.key === wanted || (k.name ?? '').toLowerCase() === wanted)?.key;
+    if (!kind)
+      throw new PbError('E_INPUT', `no kind ${i.kind}`, { candidates: kinds.map((k) => k.name ?? k.key) });
+    const value = (i.value ?? {}) as Record<string, unknown>;
+    if (typeof value !== 'object' || Array.isArray(value))
+      throw new PbError('E_INPUT', 'the --value of a definition is a map');
+    const where = { at: pointerOf(at.profile), kind, key: i.key };
+    if (kind === 'service') {
+      if (at.profile !== 'default')
+        throw new PbError(
+          'E_INPUT',
+          'a service is defined by the project (pb_settings/blocks/<key>.yaml), not by a profile',
+        );
+      return { ...where, via: 'settings blocks', file: writeSettingsBlock(ctx.cwd, i.key, value as never) };
+    }
+    const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
+    const route = routeOf(kind, wordKinds, at.profile, i.key, value);
+    if (!route)
+      throw new PbError('E_INPUT', `a ${kind} is PlayBlocks' own code: it is not added to a project`);
+    const r = (await read<Record<string, unknown>>(ctx, route.op, route.input)) ?? {};
+    return { ...where, via: route.op, ...(typeof r.file === 'string' ? { file: r.file } : {}) };
+  },
+});
+
+export const defsOps: OpDef[] = [defsTree, defsUsage, defsAdd];

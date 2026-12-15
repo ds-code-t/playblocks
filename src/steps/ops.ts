@@ -1,7 +1,7 @@
 import { networkDoctor } from '../config/index.ts';
 import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
@@ -451,33 +451,49 @@ function readProfileGrammar(file: string): Record<string, unknown> {
 export const profileGrammarOp = defineOp({
   name: 'profile.grammar',
   summary:
-    "A profile's own words and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it): show them, add or give again a word, take one out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
+    "A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
-    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (nested: Pega/Claims)' },
+    name: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: "the profile folder (nested: Pega/Claims); default for the project's own",
+    },
     action: {
       type: 'string',
       default: 'show',
-      enum: ['show', 'word', 'remove', 'restore', 'meaning', 'drop'],
-      desc: 'show; word (add or give again); remove (take a word out here); restore (undo word or remove); meaning (set); drop (a meaning)',
+      enum: ['show', 'word', 'template', 'kind', 'remove', 'restore', 'meaning', 'drop'],
+      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning)',
     },
-    key: { type: 'string', desc: 'the word key (word, remove, restore), or "<kind>:<word>" (meaning, drop)' },
+    key: {
+      type: 'string',
+      desc: 'the word key or the template or kind id (word, template, kind, remove, restore), or "<kind>:<word>" (meaning, drop)',
+    },
     kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
     value: {
       type: 'json',
-      desc: 'word: its definition (forms, aliases …); meaning: { like } | { soft } | { atLeast, atMost }',
+      desc: 'word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }',
     },
   },
   async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {
-    const { profileGrammarFile, stepEngine } = await import('./core.ts');
+    const { GRAMMAR_FILE, profileGrammarFile, stepEngine } = await import('./core.ts');
+    const project = i.name === 'default';
     const dir = join(ctx.cwd, 'profiles', ...i.name.split('/'));
-    if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${i.name} (profile.new makes one)`);
-    const file = profileGrammarFile(ctx.cwd, i.name);
+    if (!project && !existsSync(dir))
+      throw new PbError('E_NOT_FOUND', `no profile ${i.name} (profile.new makes one)`);
+    // The project's own grammar: grammar.json at its root, or its default profile's when only that is there.
+    const file =
+      project && (existsSync(join(ctx.cwd, GRAMMAR_FILE)) || !existsSync(profileGrammarFile(ctx.cwd, i.name)))
+        ? join(ctx.cwd, GRAMMAR_FILE)
+        : profileGrammarFile(ctx.cwd, i.name);
     const segs = i.name.split('/');
     const chain = [...new Set(['default', ...segs.map((_, k) => segs.slice(0, k + 1).join('/'))])];
     const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
     const g = readProfileGrammar(file) as {
       words?: { key: string; kind: string }[];
+      templates?: { id: string }[];
+      kinds?: { id: string }[];
       remove?: string[];
       meanings?: Record<string, unknown>;
     };
@@ -486,22 +502,33 @@ export const profileGrammarOp = defineOp({
       file: relative(ctx.cwd, file).split(sep).join('/'),
       chain,
       words: g.words ?? [],
+      templates: g.templates ?? [],
+      kinds: g.kinds ?? [],
       remove: g.remove ?? [],
       meanings: g.meanings ?? {},
     });
     if (i.action === 'show') return show();
     if (!i.key) throw new PbError('E_INPUT', `profile.grammar --action ${i.action} needs --key`);
     const key = i.key;
+    const map = (what: string) => {
+      const v = (i.value ?? {}) as Record<string, unknown>;
+      if (typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `a ${what}'s --value is a map`);
+      return v;
+    };
     if (i.action === 'word') {
       if (!i.kind)
         throw new PbError('E_INPUT', 'a word needs its --kind (grammar.lookup <kind> lists the kinds)');
-      const v = (i.value ?? {}) as Record<string, unknown>;
-      if (typeof v !== 'object' || Array.isArray(v))
-        throw new PbError('E_INPUT', "a word's --value is a map (forms, aliases …)");
-      g.words = [...(g.words ?? []).filter((w) => w.key !== key), { ...v, key, kind: i.kind }];
-    } else if (i.action === 'remove') g.remove = [...new Set([...(g.remove ?? []), key])];
+      g.words = [...(g.words ?? []).filter((w) => w.key !== key), { ...map('word'), key, kind: i.kind }];
+    } else if (i.action === 'template')
+      g.templates = [...(g.templates ?? []).filter((t) => t.id !== key), { ...map('template'), id: key }];
+    else if (i.action === 'kind')
+      g.kinds = [...(g.kinds ?? []).filter((t) => t.id !== key), { ...map('kind'), id: key }];
+    else if (i.action === 'remove') g.remove = [...new Set([...(g.remove ?? []), key])];
     else if (i.action === 'restore') {
       g.words = (g.words ?? []).filter((w) => w.key !== key);
+      g.templates = (g.templates ?? []).filter((t) => t.id !== key);
+      g.kinds = (g.kinds ?? []).filter((t) => t.id !== key);
       g.remove = (g.remove ?? []).filter((k) => k !== key);
     } else if (i.action === 'meaning') {
       if (!i.value || typeof i.value !== 'object' || Array.isArray(i.value))
@@ -514,9 +541,15 @@ export const profileGrammarOp = defineOp({
       const { [key]: _, ...rest } = g.meanings ?? {};
       g.meanings = rest;
     }
-    for (const k of ['words', 'remove'] as const) if (!(g[k] as unknown[] | undefined)?.length) delete g[k];
+    for (const k of ['words', 'templates', 'kinds', 'remove'] as const)
+      if (!(g[k] as unknown[] | undefined)?.length) delete g[k];
     if (g.meanings && !Object.keys(g.meanings).length) delete g.meanings;
-    writeFileSync(file, `${JSON.stringify(g, null, 2)}\n`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `${JSON.stringify(g, null, 2)}
+`,
+    );
     try {
       // The whole chain is proved (and its meanings made) before the change stands.
       stepEngine(ctx.cwd, chain);
@@ -730,13 +763,78 @@ export const reportCoverageOp = defineOp({
   },
 });
 
+/** A settings map with one value set at a dotted key (one entry of a map setting, or appended to a list). */
+function withSetting(
+  s: Record<string, unknown>,
+  key: string,
+  value: unknown,
+  how: { entry?: string; append?: boolean },
+): Record<string, unknown> {
+  const out = structuredClone(s);
+  const path = key.split('.');
+  let at = out;
+  for (const seg of path.slice(0, -1)) {
+    const next = at[seg];
+    at = (at[seg] = next && typeof next === 'object' && !Array.isArray(next) ? next : {}) as Record<
+      string,
+      unknown
+    >;
+  }
+  const last = path.at(-1)!;
+  if (how.entry !== undefined) {
+    const map = at[last];
+    at[last] = { ...(map && typeof map === 'object' && !Array.isArray(map) ? map : {}), [how.entry]: value };
+  } else if (how.append) at[last] = [...(Array.isArray(at[last]) ? (at[last] as unknown[]) : []), value];
+  else at[last] = value;
+  return out;
+}
+
 export const settingsSetOp = defineOp({
   name: 'settings.set',
-  summary: `Write the master block's settings (${MASTER_FILE}, its header; its body is kept); the whole map, as the panel shows it`,
+  summary: `Write the settings of a settings block: the master block's (${MASTER_FILE}, its header; its body is kept) or, with --profile, a profile's (profiles/<name>/profile.ts; how the profile is made is kept). The whole map, as the panel shows it; or one setting with --key and --value, keeping the rest`,
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: { settings: { type: 'json', required: true, pos: 0 } },
-  run: (i: { settings: SettingsPatch }, ctx) => {
-    const file = writeMasterSettings(i.settings, ctx.cwd);
+  params: {
+    settings: { type: 'json', pos: 0, desc: 'the whole map of settings' },
+    key: {
+      type: 'string',
+      desc: 'one setting instead, dotted for a nested one (focus.normal, secretFields.fields)',
+    },
+    entry: { type: 'string', desc: 'with --key: one entry of a map setting (a signal, a trigger)' },
+    append: { type: 'boolean', desc: 'with --key: add the value to the end of a list setting' },
+    value: { type: 'json', desc: 'with --key: its value' },
+    profile: {
+      type: 'string',
+      desc: "a profile folder (nested: Pega/Claims): its settings block; the master block's otherwise",
+    },
+  },
+  async run(
+    i: {
+      settings?: SettingsPatch;
+      key?: string;
+      entry?: string;
+      append?: boolean;
+      value?: unknown;
+      profile?: string;
+    },
+    ctx,
+  ) {
+    if (!i.settings && !i.key)
+      throw new PbError('E_INPUT', 'settings.set needs the settings map, or --key and --value');
+    const inProfile = !!i.profile && i.profile !== 'default';
+    const { profileSettings, writeProfileSettings } = await import('./profiles.ts');
+    const current = (): Record<string, unknown> => {
+      if (!inProfile) return masterSettings(ctx.cwd) as Record<string, unknown>;
+      const { includes: _i, ordered: _o, winners: _w, ...rest } = profileSettings(ctx.cwd, i.profile!);
+      return rest;
+    };
+    const next = (
+      i.key ? withSetting(current(), i.key, i.value, { entry: i.entry, append: i.append }) : i.settings
+    ) as Record<string, unknown>;
+    if (inProfile) {
+      const r = writeProfileSettings(ctx.cwd, i.profile!, next);
+      return { file: r.file, profile: i.profile, settings: r.settings };
+    }
+    const file = writeMasterSettings(next as SettingsPatch, ctx.cwd);
     return { file, project: masterSettings(ctx.cwd) };
   },
 });

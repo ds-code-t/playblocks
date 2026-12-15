@@ -132,7 +132,7 @@ test('the agent opens and closes a menu, closes a dialog, sets Follow the agent,
   await agent('wb.search', '--clear');
   assert.equal(await page.inputValue('#search'), '');
   await agent('categories.set', 'Picker', 'css=.pick');
-  await agent('wb.open', 'defs:project/types/picker');
+  await agent('wb.open', 'defs:project/type/picker');
   await page.waitForSelector('#def-editor:not([hidden])');
   // G9: the Data mode lists the data files' rows on the first call.
   const data = await agent('wb.explorer', '--mode', 'data');

@@ -5284,22 +5284,37 @@
     if (bs.length) ed.ws.centerOnBlock(bs[0].id);
     return { highlighted: bs.map(blockText) };
   }
-  /** wb.open defs:<pointer> opens that definition: an element type or a variant opens as blocks. */
+  /** wb.open defs:<pointer> opens that definition in Blockly, as a click on its row does: an element
+      type (or one of its variants, named after it) in its editor, any other entry as its block. */
   async function openDefinitionByPointer(pointer) {
-    await window.pbExplorer.drive({ reveal: pointer });
-    const li = await window.pbExplorer.rowAt(
-      pointer.startsWith('defs:') ? pointer : `defs:${pointer}`,
-      false,
-    );
-    // The row's own path: a type named in another case (defs:project/types/picker) opens Picker.
-    const p = li?.dataset?.path ? JSON.parse(li.dataset.path) : pointer.replace(/^defs:/, '').split('/');
+    const segs = pointer
+      .replace(/^defs:/, '')
+      .split('/')
+      .filter(Boolean);
+    let g = -1;
+    for (let k = segs.length - 2; k >= 1; k--)
+      if (segs[k] === 'type') {
+        g = k;
+        break;
+      }
+    const entry = g >= 0 ? segs.slice(0, g + 2) : segs;
+    let li;
+    try {
+      li = await window.pbExplorer.rowAt(`defs:${entry.join('/')}`, false);
+    } catch {}
+    // The row's own path: a type named in another case (defs:project/type/picker) opens Picker.
+    const p = li?.dataset?.path ? JSON.parse(li.dataset.path) : entry;
     const node = window.pbDefs?.nodes.get(p.join('/'));
-    const g = p.lastIndexOf('types');
-    if (g < 0 || g === p.length - 1) return { revealed: pointer };
-    const [type, ...path] = p.slice(g + 1);
-    const profile = p[0] === 'profiles' ? p.slice(1, g).join('/') : undefined;
-    const editable = !node || node.mark === 'own' || node.mark === 'overrides';
-    return { opened: await window.pbDefEditor.open(type, { path, profile, readOnly: !editable }) };
+    if (g < 0) {
+      if (!node || node.kind !== 'entry') return { revealed: pointer };
+      return { opened: await window.pbDefs.openEntry(node) };
+    }
+    const type = p[g + 1];
+    const profile = p[0] === 'project' && g > 1 ? p.slice(1, g).join('/') : undefined;
+    const editable = !!node && (node.mark === 'own' || node.mark === 'overrides');
+    return {
+      opened: await window.pbDefEditor.open(type, { path: segs.slice(g + 2), profile, readOnly: !editable }),
+    };
   }
   function showDashboard(query) {
     dashQuery = query;

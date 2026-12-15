@@ -93,7 +93,7 @@ test('the window ops hand the page exactly what was asked (wb.layout, wb.command
   ]);
 });
 
-test('defs.tree reads the Definitions tree with marks; defs.usage counts what an original reaches; profile.new makes a profile (W6)', async () => {
+test('defs.tree is the registry as profile > kind > entry, each entry with its file and mark; defs.add writes to the file of its kind; defs.usage counts what an entry reaches', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-defs-'));
   try {
     mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
@@ -101,53 +101,126 @@ test('defs.tree reads the Definitions tree with marks; defs.usage counts what an
       join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
       'categories:\n  Thing: css=.thing\n  Button: css=.act\n',
     );
+    type Node = {
+      name: string;
+      pointer: string;
+      kind: string;
+      mark?: string;
+      file?: string;
+      from?: string;
+      counts?: { own: number; overriding: number; inherited: number };
+    };
     const run = async (...a: string[]) => {
       const e = await main(a, { out: () => {}, cwd: dir, env: {} });
       assert.ok(e.ok, JSON.stringify(e));
-      return (e.items as Record<string, unknown>[])[0] as {
-        nodes: { name: string; pointer: string; mark?: string; readOnly?: string }[];
-      };
+      return (e.items as Record<string, unknown>[])[0] as { nodes: Node[]; file?: string; via?: string };
     };
     assert.deepEqual(
       (await run('defs.tree')).nodes.map((n) => n.pointer),
-      ['master', 'grammar', 'builtin', 'profiles', 'project'],
+      ['PlayBlocks', 'project'],
     );
-    const types = (await run('defs.tree', 'defs:profiles/Pega/types')).nodes;
+    // The project: its kinds with counts, then its profiles, then a way to make one.
+    const project = (await run('defs.tree', 'project')).nodes;
+    const typeGroup = project.find((n) => n.pointer === 'project/type');
+    assert.equal(typeGroup?.kind, 'group');
+    assert.ok(typeGroup.counts!.inherited > 10);
+    assert.ok(project.some((n) => n.pointer === 'project/Pega' && n.kind === 'profile'));
+    assert.equal(project.at(-1)?.kind, 'new');
+    // A profile's own and overriding entries, each with the file that defines it.
+    const types = (await run('defs.tree', 'defs:project/Pega/type')).nodes;
     assert.deepEqual(
-      types.map((n) => `${n.name} ${n.mark}`),
-      ['button overrides', 'thing own'],
+      types.map((n) => `${n.name} ${n.mark} ${n.file}`),
+      ['Button overrides profiles/Pega/types.selectors.yaml', 'Thing own profiles/Pega/types.selectors.yaml'],
       'own and overriding only, by default',
     );
-    assert.ok((await run('defs.tree', 'profiles/Pega/types', '--inherited')).nodes.length > types.length);
-    await run('profile.grammar', 'Pega', '--action', 'remove', '--key', 'near');
-    await run(
-      'profile.grammar',
-      'Pega',
-      '--action',
-      'meaning',
-      '--key',
-      'acting:verify',
-      '--value',
-      '{"soft":false}',
-    );
-    assert.deepEqual(
-      (await run('defs.tree', 'profiles/Pega/words')).nodes.map((n) => `${n.name} ${n.mark}`),
-      ['near removed', 'acting:verify overrides'],
-    );
+    const all = (await run('defs.tree', 'project/Pega/type', '--inherited')).nodes;
+    assert.ok(all.length > types.length);
     assert.ok(
-      (await run('defs.tree', 'grammar/verb')).nodes.some((n) => n.name === 'click' && n.mark === 'locked'),
+      all.some((n) => n.mark === 'locked' && n.from === 'PlayBlocks' && n.file === 'src/describe/catalog.ts'),
     );
+    // PlayBlocks' own entries are locked, with the source file that ships them.
+    const verbs = (await run('defs.tree', 'PlayBlocks/verb')).nodes;
     assert.ok(
-      (await run('defs.tree', '--find', 'thing')).nodes.some(
-        (n) => n.pointer === 'profiles/Pega/types/thing',
+      verbs.some(
+        (n) => n.name === 'click' && n.mark === 'locked' && n.file === 'src/backbone/definitions.ts',
       ),
+    );
+    // A word taken out shows where it is taken out.
+    await run('profile.grammar', 'Pega', '--action', 'remove', '--key', 'near');
+    assert.deepEqual(
+      (await run('defs.tree', 'project/Pega/relation')).nodes.map((n) => `${n.name} ${n.mark}`),
+      ['near removed'],
+    );
+    // Adding writes to the file of the kind, through the operation that owns it.
+    const added = await run(
+      'defs.add',
+      'project/Pega',
+      '--kind',
+      'state',
+      '--key',
+      'archived',
+      '--value',
+      '{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}',
+    );
+    assert.deepEqual([added.via, added.file], ['profile.grammar', 'profiles/Pega/grammar.json']);
+    assert.deepEqual(
+      (await run('defs.tree', 'project/Pega/state')).nodes.map((n) => `${n.name} ${n.mark} ${n.file}`),
+      ['archived own profiles/Pega/grammar.json'],
+    );
+    const vt = await run(
+      'defs.add',
+      'project',
+      '--kind',
+      'value type',
+      '--key',
+      'ticket',
+      '--value',
+      '{"pattern":"T-[0-9]+"}',
+    );
+    assert.deepEqual([vt.via, vt.file], ['valuetypes.save', 'valuetypes.selectors.yaml']);
+    const st = await run(
+      'defs.add',
+      'project/Pega',
+      '--kind',
+      'setting',
+      '--key',
+      'waitTime',
+      '--value',
+      '{"value":5000}',
+    );
+    assert.deepEqual([st.via, st.file], ['settings.set', 'profiles/Pega/profile.ts']);
+    assert.match(readFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'utf8'), /waitTime: 5000/);
+    const ty = await run(
+      'defs.add',
+      'project',
+      '--kind',
+      'element type',
+      '--key',
+      'Gizmo',
+      '--value',
+      '{"query":"css=.gizmo"}',
+    );
+    assert.equal(ty.via, 'categories.set');
+    assert.deepEqual(
+      (await run('defs.tree', 'project/type')).nodes.map((n) => `${n.name} ${n.mark} ${n.file}`),
+      ['Gizmo own categories.selectors.yaml'],
+    );
+    const refused = await main(['defs.add', 'PlayBlocks', '--kind', 'verb', '--key', 'zap'], {
+      out: () => {},
+      cwd: dir,
+      env: {},
+    });
+    assert.equal(refused.ok, false, 'PlayBlocks is read only');
+    // Finding names every entry whose key holds the text, where it is defined.
+    assert.ok(
+      (await run('defs.tree', '--find', 'thing')).nodes.some((n) => n.pointer === 'project/Pega/type/Thing'),
     );
     await run('profile.new', 'Pega/Claims');
     assert.ok(
-      (await run('defs.tree', 'profiles/Pega')).nodes.some((n) => n.pointer === 'profiles/Pega/Claims'),
+      (await run('defs.tree', 'project/Pega')).nodes.some((n) => n.pointer === 'project/Pega/Claims'),
     );
-    const usage = (await run('defs.usage', 'profiles/Pega/types/Thing')) as unknown as { profiles: string[] };
-    assert.ok(usage.profiles.includes('Pega'));
+    const usage = (await run('defs.usage', 'project/Pega/type/Thing')) as unknown as { profiles: string[] };
+    assert.deepEqual(usage.profiles, ['Pega', 'Pega/Claims']);
     const bad = await main(['profile.new', '../x'], { out: () => {}, cwd: dir, env: {} });
     assert.equal(bad.ok, false);
   } finally {
@@ -172,14 +245,14 @@ test('no empty sandboxed frame is made at load; picture.js makes each frame when
   assert.match(js, /FRAMES = new Set\(\['#pic-frame', '#run-saved', '#run-live'\]\)/);
 });
 
-test("an element type saved without a profile shows under the project's own definitions (Grok GUI finding 6)", async () => {
+test("an element type saved without a profile is the project's own, with its file; its variants open with it in its editor", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-defsproj-'));
   try {
     const run = async (...a: string[]) => {
       const e = await main(a, { out: () => {}, cwd: dir, env: {} });
       assert.ok(e.ok, JSON.stringify(e));
       return (e.items as Record<string, unknown>[])[0] as {
-        nodes: { name: string; pointer: string; mark?: string }[];
+        nodes: { name: string; pointer: string; mark?: string; file?: string; expandable?: boolean }[];
       };
     };
     await run(
@@ -188,26 +261,17 @@ test("an element type saved without a profile shows under the project's own defi
       '--variants',
       JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', find: 'css=.search-pick' }]),
     );
-    assert.ok((await run('defs.tree')).nodes.some((n) => n.pointer === 'project'));
+    const own = (await run('defs.tree', 'project/type')).nodes;
     assert.deepEqual(
-      (await run('defs.tree', 'project/types')).nodes.map((n) => `${n.name} ${n.mark}`),
-      ['picker own'],
+      own.map((n) => `${n.name} ${n.mark} ${n.file}`),
+      ['Picker own categories.selectors.yaml'],
     );
-    assert.deepEqual(
-      (await run('defs.tree', 'project/types/picker')).nodes.map((n) => n.name),
-      ['picker/searchable', 'searchable'],
-    );
+    assert.equal(own[0].expandable, false, 'an entry is a leaf: its variants are in its editor');
     assert.ok(
-      (await run('defs.tree', '--find', 'Picker')).nodes.some((n) => n.pointer === 'project/types/picker'),
+      (await run('defs.tree', '--find', 'Picker')).nodes.some((n) => n.pointer === 'project/type/Picker'),
     );
-    // Grok r2 (Fix 6 not done): the Workbench reads every level with --counts and --inherited; the
-    // project's own node failed there with 'no profile folder ""', so it never expanded.
-    for (const at of ['project', 'project/types', 'project/types/picker'])
-      assert.ok((await run('defs.tree', at, '--counts', '--inherited')).nodes.length, at);
-    assert.deepEqual(
-      (await run('defs.tree', 'project', '--counts')).nodes.map((n) => n.pointer),
-      ['project/types', 'project/valuetypes'],
-    );
+    for (const at of ['project', 'project/type', 'PlayBlocks', 'PlayBlocks/type'])
+      assert.ok((await run('defs.tree', at, '--inherited')).nodes.length, at);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

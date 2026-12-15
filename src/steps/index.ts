@@ -92,6 +92,7 @@ export {
   type SettingsField,
   serviceSettings,
   settingsBlocks,
+  writeSettingsBlock,
 } from './settingsblocks.ts';
 export { checkClip, type Clip, makeClip, readClip } from './clips.ts';
 export {

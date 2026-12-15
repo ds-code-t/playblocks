@@ -14,7 +14,7 @@ import {
   SURFACES,
 } from '../registry/index.ts';
 import { profileChain, stepDefinitions, stepEngine } from './core.ts';
-import { definitionsAnywhere, definitionsHere, filterEntries } from './defs.ts';
+import { definitionsAnywhere, definitionsHere, definitionsInForce, filterEntries } from './defs.ts';
 
 const READ = {
   input: ['control', 'human'],
@@ -204,10 +204,22 @@ export const grammarWords = defineOp({
       type: 'string',
       desc: "with --here: the profile (Pega/Claims); the project's default otherwise",
     },
+    layers: {
+      type: 'boolean',
+      desc: "with --here: each entry's where lists every layer of the chain that defines it, innermost (the one in force) first",
+    },
     plain: { type: 'boolean', desc: 'just the keys' },
   },
   async run(
-    i: { kind?: string; from?: string; find?: string; here?: boolean; profile?: string; plain?: boolean },
+    i: {
+      kind?: string;
+      from?: string;
+      find?: string;
+      here?: boolean;
+      profile?: string;
+      layers?: boolean;
+      plain?: boolean;
+    },
     ctx,
   ) {
     const c = ctx as OpContext;
@@ -216,9 +228,12 @@ export const grammarWords = defineOp({
     try {
       await (await import('./session.ts')).loadSelectorFiles(c.cwd);
     } catch {}
+    const here = i.profile || profileChain().slice(-1)[0];
     const all =
       i.here || i.profile
-        ? definitionsHere(c.cwd, i.profile || profileChain().slice(-1)[0], { ops })
+        ? i.layers
+          ? definitionsInForce(c.cwd, here, { ops }).map(({ entry, layers }) => ({ ...entry, where: layers }))
+          : definitionsHere(c.cwd, here, { ops })
         : definitionsAnywhere(c.cwd, { ops });
     const entries = filterEntries(all, i);
     if (i.plain) return { count: entries.length, keys: entries.map((e) => e.key) };

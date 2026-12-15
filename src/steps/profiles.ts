@@ -53,7 +53,7 @@ import { loadBlocksIn } from './blocks.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { currentSettings } from './settings.ts';
+import { checkSettings, currentSettings } from './settings.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -657,6 +657,27 @@ function writeSettings(cwd: string, name: string, s: Record<string, unknown>): s
   const f = join(dir, PROFILE_FILE);
   writeBlockFile(f, 'profile', s, PROFILE_INTRO, posix(relative(cwd, f)));
   return posix(relative(cwd, f));
+}
+
+/** The keys of a profile's settings block that say how the profile is made, not settings. */
+const PROFILE_KEYS = ['includes', 'ordered', 'winners'];
+
+/**
+ * Write the settings on a profile's settings block: the whole map of settings, as for the master
+ * block; how the profile is made (includes, ordered, winners) is kept.
+ */
+export function writeProfileSettings(
+  cwd: string,
+  name: string,
+  settings: Record<string, unknown>,
+): { file: string; settings: Record<string, unknown> } {
+  if (!dirOf(cwd, name))
+    throw new PbError('E_NOT_FOUND', `no profile folder "${name}"`, { candidates: profileNames(cwd) });
+  const was = profileSettings(cwd, name);
+  checkSettings(settings, `profiles/${name}/${PROFILE_FILE}`);
+  const kept = Object.fromEntries(Object.entries(was).filter(([k]) => PROFILE_KEYS.includes(k)));
+  const s = { ...kept, ...settings };
+  return { file: writeSettings(cwd, name, s), settings: s };
 }
 
 /** Settle a clash on the profile's settings block: a winner for one type, or the includes' order. */

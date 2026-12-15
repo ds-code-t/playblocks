@@ -414,7 +414,7 @@
       })),
     };
   }
-  /** A pointer names a row: "data:users/admin", "file:tests/shop.spec.ts", "defs:words/verbs",
+  /** A pointer names a row: "data:users/admin", "file:tests/shop.spec.ts", "defs:project/Pega/verb",
       or a plain "a/b" in the mode that shows. */
   function pointer(p) {
     const m = /^(data|file|files|defs|definitions):(.*)$/.exec(p);
@@ -471,5 +471,21 @@
     }
     return state();
   }
-  window.pbExplorer = { show, state, drive, revealData, row, treeKeys, collapse, childrenOf, rowAt };
+  /** Open a project file by its path segments (the Definitions explorer's jump to a file). */
+  async function openFileAt(path) {
+    await projectFiles();
+    return openFile(path);
+  }
+  window.pbExplorer = {
+    show,
+    state,
+    drive,
+    revealData,
+    row,
+    treeKeys,
+    collapse,
+    childrenOf,
+    rowAt,
+    openFile: openFileAt,
+  };
 })();

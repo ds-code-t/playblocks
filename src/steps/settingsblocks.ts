@@ -6,8 +6,8 @@
 // variable its definition names, and is masked everywhere. The project's own reporter or hook code
 // reads the merged values with serviceSettings('<key>'). The ReportPortal block is one such block,
 // shipped with PlayBlocks (its definition is built in; its values keep their own key, reportPortal).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { addSecret } from '../template/index.ts';
 import { currentSettings, onCheckServices } from './settings.ts';
@@ -91,6 +91,29 @@ export function settingsBlocks(cwd = process.cwd()): SettingsBlockDef[] {
     });
   }
   return out;
+}
+
+/** Define one of the project's own settings blocks: pb_settings/blocks/<key>.yaml, read back at once. */
+export function writeSettingsBlock(
+  cwd: string,
+  key: string,
+  def: { name?: string; help?: string; example?: string; fields: Record<string, SettingsField> },
+): string {
+  if (!/^[A-Za-z][\w-]*$/.test(key))
+    throw new PbError(
+      'E_INPUT',
+      `not a settings block key: ${key} (letters, digits, dashes and underscores)`,
+    );
+  if (!def.fields || typeof def.fields !== 'object' || Array.isArray(def.fields))
+    throw new PbError('E_INPUT', 'a settings block needs fields: { <name>: { type, help, default } }');
+  if (key === REPORTPORTAL_BLOCK.key)
+    throw new PbError('E_INPUT', `${key} is shipped with PlayBlocks; give the project's block its own key`);
+  const dir = join(cwd, SETTINGS_BLOCKS_DIR);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${key}.yaml`);
+  writeFileSync(file, YAML.stringify({ key, ...def }));
+  settingsBlocks(cwd);
+  return join(SETTINGS_BLOCKS_DIR, `${key}.yaml`).split(sep).join('/');
 }
 
 /** A secret field written as a value is refused: secrets live only in the environment. */

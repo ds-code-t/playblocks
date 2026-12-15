@@ -1,9 +1,12 @@
-/* The Definitions mode (GUI plan W6, 4.4, 5): the tree from defs.tree, with provenance marks that
-   carry a text label and a shape (never colour alone), a "Show inherited" toggle, and the
-   Inspector's Definitions tab for the selected entry: where it is defined, its value, and the
-   actions that change it (each the op that owns it: profile.entry). The first edit of something
-   that is not the profile's own stops and offers a copy into the profile being edited; editing the
-   original opens the defining node after a firm warning that names what it reaches (defs.usage). */
+/* The Definitions explorer: the registry of definitions as a tree from defs.tree. The profile
+   hierarchy (PlayBlocks, the project, each profile folder nested), then the kinds in force there,
+   then each entry, whatever file it lives in. Marks carry a text label and a shape (never colour
+   alone); "Show inherited entries" lists what the profile takes from above. The click rule is the
+   Explorer's everywhere: a click on a profile or a kind opens or closes it, a click on an entry opens
+   it in Blockly (an element type in its own editor, any other entry as its definition block) and
+   fills the Inspector's Definitions tab: where it is defined, a jump to that file, and the actions
+   that change it, each the operation that owns its file. Adding goes through defs.add, which writes
+   to the right file for the kind. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const call = (op, args) => window.pbApi.call(op, args);
@@ -13,14 +16,23 @@
     inherited: ['↑', 'inherited'],
     own: ['✎', 'own'],
     overrides: ['⇄', 'overrides'],
-    conditional: ['⏸', 'conditional'],
     removed: ['✕', 'removed here'],
-    repointed: ['⤴', 're-pointed'],
-    clash: ['⚠', 'clash'],
   };
   const tree = () => $('#explorer-defs');
   let showInherited = false;
   const nodes = new Map();
+  const SHIPPED = 'PlayBlocks';
+
+  /** The profile a pointer is in: PlayBlocks, default (the project), or a folder name; and the rest. */
+  function profileOf(n) {
+    const s = n.pointer.split('/');
+    if (s[0] === SHIPPED) return { profile: SHIPPED, rest: s.slice(1) };
+    if (n.kind === 'profile') return { profile: s.length > 1 ? s.slice(1).join('/') : 'default', rest: [] };
+    const tail = n.kind === 'entry' ? 2 : 1;
+    const p = s.slice(1, s.length - tail);
+    return { profile: p.length ? p.join('/') : 'default', rest: s.slice(s.length - tail) };
+  }
+  const profileName = (p) => (p === 'default' ? 'the project' : p);
 
   function rowOf(n, level) {
     nodes.set(n.pointer, n);
@@ -30,10 +42,12 @@
       expandable: n.expandable,
       path: n.pointer.split('/'),
       kind: n.kind,
-      title: `defs:${n.pointer}${n.from ? ` (from ${n.from})` : ''}${n.readOnly ? ` · ${n.readOnly}` : ''}`,
+      title: `defs:${n.pointer}${n.file ? ` · ${n.file}` : ''}${n.from ? ` (from ${n.from})` : ''}`,
       detail: n.counts
         ? `${n.counts.own} own · ${n.counts.overriding} overriding · +${n.counts.inherited} inherited`
-        : (n.detail ?? ''),
+        : n.kind === 'entry' && n.file
+          ? n.file
+          : (n.detail ?? ''),
     });
     if (n.mark) {
       const [shape, text] = MARK[n.mark];
@@ -47,7 +61,7 @@
     return li;
   }
   async function level(at) {
-    const [r] = await call('defs.tree', { at, inherited: showInherited, counts: true });
+    const [r] = await call('defs.tree', { at, inherited: showInherited });
     return r.nodes;
   }
   async function draw() {
@@ -92,36 +106,7 @@
     }
     li.setAttribute('aria-expanded', 'true');
   }
-  /** The profile a pointer is inside, and the entry's group and key. */
-  const GROUPS = [
-    'types',
-    'valuetypes',
-    'verbs',
-    'words',
-    'shortcuts',
-    'programs',
-    'icons',
-    'services',
-    'causes',
-    'secretFields',
-  ];
-  function partsOf(pointer) {
-    const s = pointer.split('/');
-    // The project's own (root files): project/types/Picker/searchable.
-    if (s[0] === 'project' && s.length >= 3)
-      return { profile: null, section: s[1], key: s[2], path: s.slice(3) };
-    if (s[0] !== 'profiles' || s.length < 4) return null;
-    // The group is the last group name before the entry: a variant (types/Dropdown/searchable) keeps its type as key.
-    let g = -1;
-    for (let k = s.length - 2; k >= 2; k--)
-      if (GROUPS.includes(s[k])) {
-        g = k;
-        break;
-      }
-    if (g < 0) return null;
-    return { profile: s.slice(1, g).join('/'), section: s[g], key: s[g + 1], path: s.slice(g + 2) };
-  }
-  /** A choice in place, in the Inspector's Definitions tab (Q27: never a modal). */
+  /** A choice in place, in the Inspector's Definitions tab (never a modal). */
   function ask(title, text, buttons) {
     window.pbShell?.setInspectorTab('defs');
     return window.pbInline.choose($('#defs-inspector'), title, text, buttons);
@@ -131,50 +116,198 @@
     window.pbShell?.setInspectorTab('defs');
     return window.pbInline.form($('#defs-inspector'), title, fields, submit);
   }
-  /** The first-edit dialog: copy into the profile being edited is the default. */
-  async function firstEdit(n) {
-    const p = partsOf(n.pointer);
-    if (n.mark === 'locked') {
-      const c = await ask(
-        'Built-in definition',
-        `${p.key} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are. The original ships with PlayBlocks and is not edited here.`,
-        [
-          ['copy', `Copy to ${p.profile} and edit`],
-          ['cancel', 'Cancel'],
-        ],
+  function actions(box, list) {
+    const acts = document.createElement('div');
+    acts.className = 'defs-actions';
+    for (const [label, fn] of list) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () =>
+        fn().then(
+          (changed) => changed !== false && draw(),
+          (err) => status(err.message, true),
+        ),
       );
-      return c === 'copy' ? copy(p) : false;
+      acts.append(b);
     }
-    const c = await ask(
-      'Inherited definition',
-      `${p.key} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are.`,
-      [
-        ['copy', `Copy to ${p.profile} and edit`],
-        ['original', 'Edit the original…'],
-        ['cancel', 'Cancel'],
-      ],
-    );
-    if (c === 'copy') return copy(p);
-    if (c !== 'original') return false;
-    const [u] = await call('defs.usage', { at: `profiles/${n.from}/${p.section}/${p.key}` });
-    const sure = await ask(
-      'Edit the original',
-      `This changes ${p.key} for ${u.profiles.length} profile${u.profiles.length === 1 ? '' : 's'} (${u.profiles.join(', ') || 'none'}) and may change at least ${u.atLeast.tests} test file${u.atLeast.tests === 1 ? '' : 's'} that run under them.`,
-      [
-        ['cancel', 'Cancel'],
-        ['go', 'Edit the original anyway', 'danger'],
-      ],
-    );
-    if (sure === 'go')
-      await window.pbExplorer.drive({ reveal: `defs:profiles/${n.from}/${p.section}/${p.key}` });
+    box.append(acts);
+  }
+  /** Kinds that are not words: their own files, never taken out of the grammar. */
+  const NOT_WORDS = [
+    'type',
+    'valuetype',
+    'template',
+    'word kind',
+    'setting',
+    'signal',
+    'trigger',
+    'service',
+    'secret field',
+    'operation',
+  ];
+  const shippedFrom = (from) => from === SHIPPED || / \(built in\)$/.test(from ?? '');
+  /** Jump to the file that defines an entry: the Files view beside it, the file open. */
+  async function jump(file) {
+    await window.pbExplorer.drive({ reveal: `file:${file}` });
+    await window.pbExplorer.openFile(file.split('/'));
     return false;
   }
-  async function copy(p) {
-    await call('profile.entry', { name: p.profile, section: p.section, key: p.key, action: 'copy' });
-    status(`Copied ${p.key} into ${p.profile}: it is now its own there`);
-    await draw();
-    await window.pbExplorer.drive({ reveal: `defs:profiles/${p.profile}/${p.section}/${p.key}` });
+  /** What a kind's definition holds, for the Add form. */
+  const SHAPE = {
+    type: '{"query":"css=.thing"} or {"usual":"button"}',
+    valuetype: '{"pattern":"T-[0-9]+","examples":["T-12"]}',
+    template: '{"pattern":"…","makes":"Step","about":"…","example":"…"}',
+    'word kind': '{"layer":"…","about":"…","example":"…"}',
+    setting: '{"value":5000}',
+    signal: '{"on":{"text":"Out of stock"},"about":"…"}',
+    trigger: '{"on":"page load","step":"…"}',
+    'secret field': '{"words":["pin"],"about":"…"}',
+    service: '{"help":"…","fields":{"url":{"type":"text"}}}',
+  };
+  async function add(n) {
+    const { profile } = profileOf(n);
+    const v = await askFor(`A new ${n.name} in ${profileName(profile)}`, [
+      { name: 'key', label: n.defKind === 'setting' ? 'Setting' : 'Key' },
+      {
+        name: 'value',
+        label: 'Definition',
+        value: '{}',
+        placeholder: SHAPE[n.defKind] ?? '{"about":"…","example":"…"}',
+      },
+    ]);
+    if (!v?.key) return false;
+    const [r] = await call('defs.add', {
+      at: profile === 'default' ? 'project' : `project/${profile}`,
+      kind: n.defKind,
+      key: v.key,
+      value: JSON.parse(v.value || '{}'),
+    });
+    status(`Added ${v.key} to ${profileName(profile)}${r.file ? ` (${r.file})` : ''}`);
     return true;
+  }
+  const grammar = (profile, action, key) =>
+    call('profile.grammar', { name: profile, action, key }).then(() =>
+      status(`${profileName(profile)}: ${action} ${key} (the grammar still reads every line one way)`),
+    );
+  /** The actions on one entry, each through the operation that owns its file. */
+  function entryActions(n, profile) {
+    const list = [];
+    if (profile === SHIPPED) return list;
+    const word = /grammar\.json$/.test(n.file ?? '') || n.mark === 'removed';
+    if (n.mark === 'removed') list.push(['Put it back', () => grammar(profile, 'restore', n.name)]);
+    else if ((n.mark === 'own' || n.mark === 'overrides') && word)
+      list.push(['Take back what is given here', () => grammar(profile, 'restore', n.name)]);
+    else if (n.mark === 'locked' || n.mark === 'inherited') {
+      if (!NOT_WORDS.includes(n.defKind) && profile !== 'default')
+        list.push([
+          `Take out in ${profileName(profile)}…`,
+          async () => {
+            const go = await ask(
+              'Take a word out',
+              `"${n.name}" will not be a word in ${profileName(profile)} and the profiles inside it. Lines that use it there stop reading. The grammar is checked first.`,
+              [
+                ['cancel', 'Cancel'],
+                ['go', 'Take it out'],
+              ],
+            );
+            if (go !== 'go') return false;
+            await grammar(profile, 'remove', n.name);
+          },
+        ]);
+    }
+    if (n.defKind === 'valuetype' && (n.mark === 'own' || n.mark === 'overrides'))
+      list.push([
+        n.mark === 'overrides' ? 'Reset to inherited' : 'Remove here',
+        () => call('valuetypes.remove', { name: n.name, ...(profile === 'default' ? {} : { profile }) }),
+      ]);
+    if (n.defKind === 'type' && profile !== 'default' && (n.mark === 'locked' || n.mark === 'inherited'))
+      list.push([
+        `Copy to ${profile} and edit`,
+        async () => {
+          await call('profile.entry', { name: profile, section: 'types', key: n.name, action: 'copy' });
+          status(`Copied ${n.name} into ${profile}: it is now its own there`);
+        },
+      ]);
+    if (n.defKind === 'type' && profile !== 'default' && n.mark === 'overrides')
+      list.push([
+        'Reset to inherited',
+        () => call('profile.entry', { name: profile, section: 'types', key: n.name, action: 'reset' }),
+      ]);
+    if (n.defKind === 'type' && profile !== 'default' && (n.mark === 'own' || n.mark === 'overrides')) {
+      const entry = (action, extra) =>
+        call('profile.entry', { name: profile, section: 'types', key: n.name, action, ...extra });
+      list.push([
+        'Only when…',
+        async () => {
+          const v = await askFor(`Keep ${n.name} only while this template is true`, [
+            { name: 'when', label: 'When', placeholder: '{{$INITIATOR.os = "windows"}}' },
+          ]);
+          if (!v?.when) return false;
+          await entry('conditional', { when: v.when });
+        },
+      ]);
+      list.push([
+        'Inherit from…',
+        async () => {
+          const v = await askFor(`Inherit ${n.name} from which layer?`, [
+            { name: 'from', label: 'Layer', placeholder: 'PlayBlocks, default or a profile above' },
+          ]);
+          if (!v?.from) return false;
+          await entry('repoint', { from: v.from });
+        },
+      ]);
+    }
+    return list;
+  }
+  /** A profile's meanings: what its words mean there (profile.grammar), each proved with the chain. */
+  async function inspectProfile(profile, box) {
+    const [g] = await call('profile.grammar', { name: profile });
+    const p = document.createElement('p');
+    p.textContent = `Its grammar file: ${g.file}. What words mean here:`;
+    const ul = document.createElement('ul');
+    ul.setAttribute('aria-label', 'Meanings');
+    for (const [k, v] of Object.entries(g.meanings)) {
+      const li = document.createElement('li');
+      li.textContent = `${k}: ${JSON.stringify(v)} `;
+      const drop = document.createElement('button');
+      drop.type = 'button';
+      drop.textContent = 'Drop';
+      drop.addEventListener('click', () =>
+        call('profile.grammar', { name: profile, action: 'drop', key: k })
+          .then(() => inspectProfile(profile, ((box.innerHTML = ''), box)))
+          .catch((err) => status(err.message, true)),
+      );
+      li.append(drop);
+      ul.append(li);
+    }
+    if (!ul.children.length) ul.innerHTML = '<li class="muted">None of its own</li>';
+    box.append(p, ul);
+    actions(box, [
+      [
+        'Set a meaning…',
+        async () => {
+          const v = await askFor(`A meaning in ${profileName(profile)}`, [
+            { name: 'key', label: 'Word', placeholder: 'acting:verify, quantifier:any, coupling:containing' },
+            {
+              name: 'value',
+              label: 'Means',
+              placeholder: '{"like":"<word>"}, {"soft":true} or {"atLeast":1}',
+            },
+          ]);
+          if (!v?.key || !v.value) return false;
+          await call('profile.grammar', {
+            name: profile,
+            action: 'meaning',
+            key: v.key,
+            value: JSON.parse(v.value),
+          });
+          status(
+            `${profileName(profile)}: ${v.key} means ${v.value} (the grammar still reads every line one way)`,
+          );
+        },
+      ],
+    ]);
   }
   /** The Inspector's Definitions tab for one node. */
   async function inspect(n) {
@@ -188,239 +321,63 @@
     where.className = 'muted';
     where.textContent = `defs:${n.pointer}${n.mark ? ` · ${MARK[n.mark][1]}` : ''}${n.from ? ` · from ${n.from}` : ''}`;
     box.append(h, where);
-    if (n.readOnly) {
-      const ro = document.createElement('p');
-      ro.textContent = `Read only: ${n.readOnly}.`;
-      box.append(ro);
+    if (n.detail && n.kind !== 'profile') {
+      const about = document.createElement('p');
+      about.textContent = n.detail;
+      box.append(about);
     }
-    if (n.kind === 'master') {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = 'Open the master block';
-      b.addEventListener('click', () => $('#master')?.click());
-      box.append(b);
+    const { profile } = profileOf(n);
+    if (n.kind === 'profile' && profile !== SHIPPED) return inspectProfile(profile, box);
+    if (n.kind === 'group') {
+      if (profile !== SHIPPED) actions(box, [[`Add a ${n.name}…`, () => add(n)]]);
       return;
     }
-    const p = partsOf(n.pointer);
-    if (p && p.profile === null) {
-      // The project's own type: edited in place as blocks, saved to the project's root file.
-      if (p.section === 'types') {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = 'Open as blocks';
-        btn.addEventListener('click', () =>
-          window.pbDefEditor
-            .open(p.key, { path: p.path, readOnly: false })
-            .catch((err) => status(err.message, true)),
-        );
-        box.append(btn);
-      }
-      return;
+    if (n.kind !== 'entry') return;
+    if (n.file) {
+      const f = document.createElement('p');
+      f.className = 'def-file';
+      f.textContent = `Defined in ${n.file}${shippedFrom(n.from) ? ' (ships with PlayBlocks, read only)' : ''}`;
+      box.append(f);
     }
-    if (p?.section === 'words') return inspectWord(n, p, box);
-    if (p?.section === 'valuetypes') return inspectValueType(n, p, box);
-    if (n.kind === 'group' && n.pointer.endsWith('/words')) return inspectWords(n, box);
-    if (!p || n.kind !== 'entry' || p.section === 'valuetypes') return;
-    const [eff] = await call('profile.effective', { name: p.profile, section: p.section });
-    const e = eff.entries.find((x) => x.key === p.key);
-    if (!e) return;
-    const chain = document.createElement('p');
-    chain.textContent = `Chain: ${eff.chain.join(' › ')}`;
-    const layers = document.createElement('ol');
-    layers.setAttribute('aria-label', 'Defined in, most specific first');
-    for (const l of e.layers) {
-      const li = document.createElement('li');
-      li.textContent = `${l.from}: ${JSON.stringify(l.value)}`;
-      layers.append(li);
-    }
-    const pre = document.createElement('pre');
-    pre.textContent = JSON.stringify(e.value, null, 2);
-    const acts = document.createElement('div');
-    acts.className = 'defs-actions';
-    const btn = (label, fn) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.addEventListener('click', () =>
-        fn().then(
-          () => draw(),
-          (err) => status(err.message, true),
-        ),
-      );
-      acts.append(b);
-    };
-    const entry = (action, extra = {}) =>
-      call('profile.entry', { name: p.profile, section: p.section, key: p.key, action, ...extra }).then(() =>
-        status(`${p.key}: ${action} in ${p.profile}`),
-      );
-    // An element type or one of its variants opens as blocks; a variant has its own editor.
-    if (p.section === 'types') {
-      const tail = n.pointer.split('/');
-      const i = tail.indexOf('types');
-      const [type, ...vpath] = tail.slice(i + 1);
-      const editable = e.own;
-      btn(editable ? 'Open as blocks' : 'View as blocks', () =>
-        window.pbDefEditor.open(type, { path: vpath, profile: p.profile, readOnly: !editable }),
-      );
-    }
-    if (!e.own) btn(`Edit (copy to ${p.profile})…`, () => firstEdit(n));
-    if (n.mark === 'overrides' || e.entry) btn('Reset to inherited', () => entry('reset'));
-    btn('Remove here', () => entry('delete'));
-    btn('Only when…', async () => {
-      const v = await askFor(`Keep ${p.key} only while this template is true`, [
-        { name: 'when', label: 'When', value: e.entry?.when ?? '' },
-      ]);
-      if (v?.when) await entry('conditional', { when: v.when });
-    });
-    if (e.layers.length > 1)
-      btn('Inherit from…', async () => {
-        const v = await askFor(`Inherit ${p.key} from which layer?`, [
-          { name: 'from', label: 'Layer', placeholder: e.layers.map((l) => l.from).join(', ') },
-        ]);
-        if (v?.from) await entry('repoint', { from: v.from });
+    const list = [];
+    if (n.file && !shippedFrom(n.from)) list.push([`Open ${n.file}`, () => jump(n.file)]);
+    list.push(...entryActions(n, profile));
+    actions(box, list);
+  }
+  /** Open an entry in Blockly: an element type in its editor, any other entry as its definition block. */
+  function openEntry(n) {
+    const { profile } = profileOf(n);
+    if (n.kind !== 'entry' || n.mark === 'removed') return;
+    if (n.defKind === 'type')
+      return window.pbDefEditor.open(n.name, {
+        profile: profile === 'default' || profile === SHIPPED ? undefined : profile,
+        readOnly: !(n.mark === 'own' || n.mark === 'overrides'),
       });
-    box.append(chain, layers, pre, acts);
-  }
-  // ---- Words and meanings (profile.grammar): every change is proved with the chain first ----
-  const grammar = (profile, action, extra = {}) =>
-    call('profile.grammar', { name: profile, action, ...extra }).then(() => {
-      status(
-        `${profile}: ${action}${extra.key ? ` ${extra.key}` : ''} (the grammar still reads every line one way)`,
-      );
-      return draw();
+    return window.pbDefEditor.openEntry({
+      key: n.name,
+      kind: n.defKind,
+      about: n.detail ?? '',
+      from: n.from ?? '',
+      file: n.file ?? '',
+      mark: n.mark ? MARK[n.mark][1] : '',
     });
-  function actions(box, list) {
-    const acts = document.createElement('div');
-    acts.className = 'defs-actions';
-    for (const [label, fn] of list) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.addEventListener('click', () => fn().catch((err) => status(err.message, true)));
-      acts.append(b);
-    }
-    box.append(acts);
-  }
-  function inspectWord(n, p, box) {
-    const meaning = p.key.includes(':');
-    const list = [];
-    if (n.mark === 'own' || n.mark === 'removed' || (n.mark === 'overrides' && !meaning))
-      list.push(['Put back as inherited', () => grammar(p.profile, 'restore', { key: p.key })]);
-    if (meaning && n.mark === 'overrides')
-      list.push(['Drop this meaning', () => grammar(p.profile, 'drop', { key: p.key })]);
-    if (!meaning && (n.mark === 'locked' || n.mark === 'inherited'))
-      list.push([
-        `Take out in ${p.profile}…`,
-        async () => {
-          const go = await ask(
-            'Take a word out',
-            `"${p.key}" will not be a word in ${p.profile} and the profiles inside it. Lines that use it there stop reading. The grammar is checked first.`,
-            [
-              ['cancel', 'Cancel'],
-              ['go', 'Take it out'],
-            ],
-          );
-          if (go === 'go') await grammar(p.profile, 'remove', { key: p.key });
-        },
-      ]);
-    if (meaning || n.mark === 'locked' || n.mark === 'inherited')
-      list.push(['Set its meaning here…', () => setMeaning(p.profile, meaning ? p.key : '')]);
-    actions(box, list);
-  }
-  async function setMeaning(profile, key) {
-    const v = await askFor(`A meaning in ${profile}`, [
-      {
-        name: 'key',
-        label: 'Word',
-        value: key,
-        placeholder: 'acting:verify, quantifier:any, coupling:containing',
-      },
-      { name: 'value', label: 'Means', placeholder: '{"like":"<word>"}, {"soft":true} or {"atLeast":1}' },
-    ]);
-    if (!v?.key || !v.value) return;
-    await grammar(profile, 'meaning', { key: v.key, value: JSON.parse(v.value) });
-  }
-  function inspectWords(n, box) {
-    const profile = n.pointer.split('/').slice(1, -1).join('/');
-    const p = document.createElement('p');
-    p.textContent = `Words ${profile} adds or takes out, and what words mean there. Each change is proved with the whole chain before it is saved (profiles/${profile}/grammar.json).`;
-    box.append(p);
-    actions(box, [
-      [
-        'Add a word…',
-        async () => {
-          const v = await askFor(`A new word in ${profile}`, [
-            { name: 'key', label: 'Word' },
-            { name: 'kind', label: 'Kind', placeholder: 'relation, state, adverb, quantifier …' },
-            { name: 'value', label: 'Definition', value: '{}', placeholder: 'forms, uses … as JSON' },
-          ]);
-          if (!v?.key || !v.kind) return;
-          await grammar(profile, 'word', { key: v.key, kind: v.kind, value: JSON.parse(v.value || '{}') });
-        },
-      ],
-      ['Set a meaning…', () => setMeaning(profile, '')],
-    ]);
-  }
-
-  async function inspectValueType(n, p, box) {
-    const all = await call('valuetypes.list', { profile: p.profile });
-    const v = all.find((x) => x.name === p.key);
-    if (!v) return;
-    const pre = document.createElement('pre');
-    pre.textContent = JSON.stringify(v, null, 2);
-    box.append(pre);
-    const save = (extra) =>
-      call('valuetypes.save', {
-        name: v.name,
-        pattern: v.pattern,
-        ...(v.flags ? { flags: v.flags } : {}),
-        ...(v.mustMatch ? { mustMatch: v.mustMatch } : {}),
-        ...(v.of ? { of: v.of } : {}),
-        ...(v.description ? { description: v.description } : {}),
-        ...(v.examples?.length ? { examples: v.examples } : {}),
-        profile: p.profile,
-        ...extra,
-      }).then(() => draw());
-    const list = [];
-    if (n.mark === 'own' || n.mark === 'overrides') {
-      list.push([
-        'Change its pattern…',
-        async () => {
-          const f = await askFor(`The pattern of ${v.name}`, [
-            { name: 'pattern', label: 'Regex', value: v.pattern },
-          ]);
-          if (f?.pattern) await save({ pattern: f.pattern });
-        },
-      ]);
-      list.push([
-        n.mark === 'overrides' ? 'Reset to inherited' : 'Remove here',
-        () => call('valuetypes.remove', { name: v.name, profile: p.profile }).then(() => draw()),
-      ]);
-    } else
-      list.push([
-        `Copy to ${p.profile} and edit`,
-        async () => {
-          const go = await ask(
-            'Value type',
-            `${v.name} comes from ${n.from}. Editing it here makes your own copy in ${p.profile}; ${n.from} and everything else stay as they are.`,
-            [
-              ['copy', `Copy to ${p.profile} and edit`],
-              ['cancel', 'Cancel'],
-            ],
-          );
-          if (go === 'copy') await save({});
-        },
-      ]);
-    actions(box, list);
   }
 
   async function open(li) {
     const n = nodes.get(JSON.parse(li.dataset.path).join('/'));
     if (!n) return;
     if (n.kind === 'new') {
+      const { profile } = profileOf({ ...n, kind: 'group' });
       const v = await askFor(
         'A new profile',
-        [{ name: 'name', label: 'Name', placeholder: 'Pega, or nested: Pega/Claims' }],
+        [
+          {
+            name: 'name',
+            label: 'Name',
+            placeholder: profile === 'default' ? 'Pega' : `${profile}/Claims`,
+            value: profile === 'default' ? '' : `${profile}/`,
+          },
+        ],
         'Make it',
       );
       const name = v?.name;
@@ -434,6 +391,7 @@
       else await expand(li);
     }
     await inspect(n);
+    await openEntry(n);
   }
   function wire() {
     const t = tree();
@@ -454,9 +412,9 @@
       file: n.pointer,
       label: n.name,
       path: n.pointer.split('/'),
-      preview: n.detail,
+      preview: n.file ?? n.detail,
     }));
   }
   wire();
-  window.pbDefs = { draw, expand, search, inspect, nodes };
+  window.pbDefs = { draw, expand, search, inspect, openEntry, nodes };
 })();

@@ -1933,6 +1933,22 @@ window.pbBlocks = (() => {
       this.setMovable(false);
     },
   };
+  // One entry of the registry of definitions, as the Definitions explorer opens it: read only, its
+  // file is where it changes.
+  B.Blocks.pb_defentry = {
+    init() {
+      this.setColour('#6b6f7b');
+      this.setTooltip('A definition: what it is and where it is defined. It changes in its file.');
+      this.appendDummyInput('T')
+        .appendField(new B.FieldLabel(''), 'KIND')
+        .appendField(new B.FieldLabel(''), 'KEY');
+      this.appendDummyInput('A').appendField('is').appendField(new B.FieldLabel(''), 'ABOUT');
+      this.appendDummyInput('W').appendField('defined in').appendField(new B.FieldLabel(''), 'WHERE');
+      this.appendDummyInput('M').appendField(new B.FieldLabel(''), 'MARK');
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+  };
   B.Blocks.pb_variant = {
     init() {
       this.setColour('#9a7a44');

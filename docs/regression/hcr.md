@@ -449,8 +449,8 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: the chip in the top bar says who drives within a second each time; P's Take works from the chip.
 
 **PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new (W2, W6)
-- Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `profile.new Pega` and `wb.explorer --reveal defs:profiles/Pega/types` (a fresh project has no `profiles/default` folder).
-- Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the Definitions mode shows the group.
+- Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `profile.new Pega` and `wb.explorer --reveal defs:project/Pega/type` (a fresh project has no `profiles/default` folder).
+- Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the Definitions explorer shows the kind.
 
 **PB-HCR-62 A question while Chat is collapsed (A + P)** — new (W1, W9)
 - Steps: P collapses Chat; A runs `ask "Which account?" --choices A,B`.
@@ -461,7 +461,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: the search box shows the query and the hits P sees match the reply; the first hit opens; `project.search checkout` returns the same order.
 
 **PB-HCR-64 First edit of an inherited definition (P, A)** — new (W6, Dan 2026-12-14 1:47 PM)
-- Steps: in Definitions ▸ Project profiles ▸ a profile ▸ Element types (Show inherited), P selects an inherited type, Edit (copy to the profile); A runs `defs.usage profiles/<above>/types/<type>`; P sets in Words and meanings `acting:verify` to `{"soft":false}` and takes out `near`.
+- Steps: in Definitions ▸ The project ▸ a profile ▸ type (Show inherited), P selects an inherited type, Copy to the profile and edit; A runs `defs.usage project/<above>/type/<type>`; on the profile's row P sets a meaning `acting:verify` to `{"soft":false}`, and under relation takes out `near`.
 - Pass: the copy shows ✎ own in the profile and the original is unchanged; the usage lists the profiles reached; `profiles/<name>/grammar.json` holds the meaning and the removal; a step with `near` does not read under that profile and still reads elsewhere; a change that would clash is refused with nothing written.
 
 

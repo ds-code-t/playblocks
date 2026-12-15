@@ -373,8 +373,29 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
  * with its innermost definition.
  */
 export function definitionsHere(cwd: string, profile: string | undefined, q: DefQuery = {}): DefEntry[] {
-  const chain = profile ? chainTo(profile) : ['default'];
-  const anywhere = definitionsAnywhere(cwd, q);
+  return definitionsInForce(cwd, profile, q).map(({ entry, inner }) => ({ ...entry, where: [inner] }));
+}
+
+/** One entry in force for a profile: its innermost definition and every layer of the chain that defines it. */
+export interface InForce {
+  entry: DefEntry;
+  /** The innermost definition in force. */
+  inner: DefinedAt;
+  /** Every place in the profile's chain that defines it, innermost first. */
+  layers: DefinedAt[];
+}
+
+/**
+ * Every entry in force for a profile (the project's default profile when none is named), each key
+ * once, with every layer of the chain that defines it.
+ */
+export function definitionsInForce(cwd: string, profile: string | undefined, q: DefQuery = {}): InForce[] {
+  return inForceOf(cwd, profile, definitionsAnywhere(cwd, q));
+}
+
+/** The same, over entries already gathered with definitionsAnywhere (one gathering for many profiles). */
+export function inForceOf(cwd: string, profile: string | undefined, anywhere: DefEntry[]): InForce[] {
+  const chain = profile && profile !== 'default' ? chainTo(profile) : ['default'];
   const d = stepDefinitions(cwd, chain);
   const inGrammar = new Set(
     [...grammarEntries(d).words, ...grammarEntries(d).templates, ...grammarEntries(d).kinds].map(
@@ -387,18 +408,21 @@ export function definitionsHere(cwd: string, profile: string | undefined, q: Def
     ...chain.filter((c) => c !== 'default').map((c) => `profile ${c}`),
   ]);
   const grammarKinds = new Set(['template', 'word kind', ...DEFINITIONS.kinds.map((k) => k.id)]);
-  const out: DefEntry[] = [];
+  const order = [SHIPPED, 'project', ...chain.filter((c) => c !== 'default').map((c) => `profile ${c}`)];
+  const out: InForce[] = [];
   for (const e of anywhere) {
     const id = `${e.kind}\u0000${e.key}`;
-    if (grammarKinds.has(e.kind) && !inGrammar.has(id)) continue;
+    // A word is in force when the grammar has it; an element type is a definition of its own (a
+    // name no word has still reads as a type), in force unless a layer of the chain takes it out.
+    const byGrammar = grammarKinds.has(e.kind) && e.kind !== 'type';
+    if (byGrammar && !inGrammar.has(id)) continue;
     const where = e.where.filter((w) => labels.has(w.from));
     if (!where.length) continue;
-    if (e.removedIn?.some((r) => labels.has(r)) && !grammarKinds.has(e.kind)) continue;
-    // The innermost definition in force.
-    const order = [SHIPPED, 'project', ...chain.filter((c) => c !== 'default').map((c) => `profile ${c}`)];
-    const inner = [...where].sort((a, b) => order.indexOf(b.from) - order.indexOf(a.from))[0];
+    if (e.removedIn?.some((r) => labels.has(r)) && !byGrammar) continue;
+    // Innermost first: the first is the definition in force.
+    const layers = [...where].sort((a, b) => order.indexOf(b.from) - order.indexOf(a.from));
     const { removedIn: _gone, ...rest } = e;
-    out.push({ ...rest, where: [inner] });
+    out.push({ entry: rest as DefEntry, inner: layers[0], layers });
   }
   return out;
 }

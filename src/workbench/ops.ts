@@ -1579,7 +1579,7 @@ export const paletteClear = defineOp({
 export const wbOpen = defineOp({
   name: 'wb.open',
   summary:
-    'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:profiles/Pega/types/Dropdown opens it as blocks, G6)',
+    'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:project/Pega/type/Dropdown opens it in Blockly, as a click on its row does)',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1826,7 +1826,10 @@ export const wbExplorer = defineOp({
   params: {
     mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'] },
     filter: { type: 'string', desc: 'text to narrow the tree' },
-    expand: { type: 'string', desc: 'a pointer to open: data:users/admin, file:tests, defs:words/verbs' },
+    expand: {
+      type: 'string',
+      desc: 'a pointer to open: data:users/admin, file:tests, defs:project/Pega/verb',
+    },
     collapse: { type: 'string', desc: 'a pointer to close' },
     reveal: { type: 'string', desc: 'a pointer to show and select' },
     refresh: { type: 'boolean', desc: 'read the mode again from the project' },

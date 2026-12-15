@@ -132,6 +132,39 @@
     return state();
   }
 
+  /** Any other entry of the registry as its definition block: what it is, its example and its file, read only. */
+  function openEntry(e) {
+    at = { entry: e, type: null, path: [], readOnly: true };
+    panel.hidden = false;
+    if (!ws)
+      ws = window.Blockly.inject('def-ws', {
+        theme: window.pbTheme,
+        readOnly: false,
+        zoom: { controls: true, startScale: 0.9 },
+        trashcan: false,
+      });
+    window.pbSelection?.attach(ws, 'definition');
+    ws.clear();
+    window.Blockly.svgResize(ws);
+    const b = ws.newBlock('pb_defentry');
+    b.setFieldValue(e.kind, 'KIND');
+    b.setFieldValue(e.key, 'KEY');
+    b.setFieldValue(e.about || '(no explanation)', 'ABOUT');
+    b.setFieldValue(e.file ? `${e.file} (${e.from})` : e.from, 'WHERE');
+    b.setFieldValue(e.mark, 'MARK');
+    b.initSvg();
+    b.render();
+    b.moveBy(16, 16);
+    ws.options.readOnly = true;
+    $('#def-title').textContent = `${e.kind} ${e.key}`;
+    $('#def-where').textContent = `read only here: change it in ${e.file || e.from}`;
+    $('#def-parent').hidden = true;
+    $('#def-save').disabled = true;
+    $('#def-note').textContent = '';
+    window.pbReportGui?.();
+    return state();
+  }
+
   async function save() {
     if (!at || at.readOnly) return;
     const d = at.def;
@@ -198,7 +231,8 @@
     }
   });
   function state() {
+    if (at?.entry) return { entry: at.entry.key, kind: at.entry.kind, readOnly: true };
     return at ? { type: at.type, path: at.path, profile: at.profile ?? null, readOnly: at.readOnly } : null;
   }
-  window.pbDefEditor = { open, openRef, save, close, state };
+  window.pbDefEditor = { open, openEntry, openRef, save, close, state };
 })();

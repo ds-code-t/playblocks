@@ -112,7 +112,7 @@ test('the selection ops hand the page what was asked (wb.select, wb.highlight, w
   assert.deepEqual(logged, [{ type: 'selection', data: { editor: 'canvas', count: 2 } }]);
 });
 
-test('defs.tree lists what built-in profiles hold and --find matches it (G7); wb.blocks finds the block that holds a verb (G8)', async () => {
+test("defs.tree lists PlayBlocks' own definitions with the file of each, and --find matches them; wb.blocks finds the block that holds a verb", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-g7-'));
   try {
     const run = async (...a: string[]) => {
@@ -120,15 +120,19 @@ test('defs.tree lists what built-in profiles hold and --find matches it (G7); wb
       assert.ok(e.ok, JSON.stringify(e));
       return (e.items as unknown[])[0] as Record<string, unknown>;
     };
-    const pointers = async (...a: string[]) =>
-      ((await run(...a)).nodes as { pointer: string }[]).map((n) => n.pointer);
-    assert.ok((await pointers('defs.tree', 'builtin/global')).includes('builtin/global/types'));
-    assert.ok((await pointers('defs.tree', 'builtin/global/types')).includes('builtin/global/types/button'));
-    assert.deepEqual(await pointers('defs.tree', 'builtin/global/browser/pega/types'), [
-      'builtin/global/browser/pega/types/field',
-      'builtin/global/browser/pega/types/section',
-    ]);
-    assert.ok((await pointers('defs.tree', '--find', 'button')).includes('builtin/global/types/button'));
+    const nodes = async (...a: string[]) =>
+      (await run(...a)).nodes as { pointer: string; from?: string; file?: string }[];
+    assert.ok((await nodes('defs.tree', 'PlayBlocks')).some((n) => n.pointer === 'PlayBlocks/type'));
+    const types = await nodes('defs.tree', 'PlayBlocks/type');
+    assert.ok(
+      types.some((n) => n.pointer === 'PlayBlocks/type/Button' && n.file === 'src/describe/catalog.ts'),
+    );
+    assert.ok(
+      (await nodes('defs.tree', 'PlayBlocks/verb')).some((n) => n.file === 'src/backbone/definitions.ts'),
+    );
+    assert.ok(
+      (await nodes('defs.tree', '--find', 'button')).some((n) => n.pointer === 'PlayBlocks/type/Button'),
+    );
     const blocks = await run('wb.blocks', 'click');
     const phrase = (blocks.blocks as { type: string; why?: string }[]).find((b) => b.type === 'pb_phrase');
     assert.match(String(phrase?.why), /"click" is a verb/);

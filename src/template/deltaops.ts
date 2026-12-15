@@ -56,7 +56,7 @@ export const deltaMake = defineOp({
 export const deltaStatusOp = defineOp({
   name: 'delta.status',
   summary:
-    'How a delta stands: the version it was made against, whether the original changed since, changes that no longer fit, required fields missing',
+    'How a delta stands: the version it was made against, whether the original changed since, changes that do not fit the original as it is now, required fields missing',
   tags: READ,
   params: { delta: { type: 'json', required: true, pos: 0 } },
   run(i: { delta: unknown }, ctx) {
@@ -68,7 +68,7 @@ export const deltaStatusOp = defineOp({
 export const deltaAdapt = defineOp({
   name: 'delta.adapt',
   summary:
-    'Adapt a delta to the original as it is now: drop changes that no longer fit and pin it to the new version',
+    'Adapt a delta to the original as it is now: drop changes that do not fit it and pin it to the new version',
   tags: READ,
   params: { delta: { type: 'json', required: true, pos: 0 } },
   run(i: { delta: unknown }, ctx) {
