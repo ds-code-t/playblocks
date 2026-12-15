@@ -340,15 +340,23 @@
         !!q && !li.textContent.toLowerCase().includes(q) && !(li.title || '').toLowerCase().includes(q);
   }
   $('#explorer-filter')?.addEventListener('input', filter);
-  const drawn = new Set();
+  // One drawing per mode at a time: a reveal that comes while the mode is still drawing waits for
+  // that drawing instead of finding no rows (Grok GUI finding 5).
+  const drawn = new Map();
   async function show(m, fresh = false) {
-    if (drawn.has(m) && !fresh) return filter();
-    drawn.add(m);
-    try {
+    if (drawn.has(m) && !fresh) {
+      await drawn.get(m);
+      return filter();
+    }
+    const drawing = (async () => {
       if (m === 'tests') await listFlows();
       else if (m === 'data') await drawData();
       else if (m === 'files') await drawFiles();
       else if (m === 'definitions') await window.pbDefs?.draw();
+    })();
+    drawn.set(m, drawing);
+    try {
+      await drawing;
     } catch (err) {
       drawn.delete(m);
       status(err.message, true);

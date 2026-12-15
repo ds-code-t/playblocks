@@ -448,7 +448,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: the chip in the top bar says who drives within a second each time; P's Take works from the chip.
 
 **PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new (W2, W6)
-- Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `wb.explorer --reveal defs:profiles/default/types`.
+- Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `profile.new Pega` and `wb.explorer --reveal defs:profiles/Pega/types` (a fresh project has no `profiles/default` folder).
 - Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the Definitions mode shows the group.
 
 **PB-HCR-62 A question while Chat is collapsed (A + P)** — new (W1, W9)
