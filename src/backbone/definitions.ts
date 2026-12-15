@@ -19,6 +19,7 @@ export const KINDS: KindDef[] = [
   // Structure: each word is a rule of the grammar by itself.
   {
     id: 'be',
+    example: 'ensure the "Save" Button is enabled',
     layer: 'structure',
     about: 'links a thing to what is claimed about it, and carries the tense',
     roles: [
@@ -28,6 +29,7 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'do',
+    example: 'ensure the Row does not contain "Ada"',
     layer: 'structure',
     about: 'carries `not` and the tense in front of a claim verb',
     roles: [
@@ -37,6 +39,7 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'reference',
+    example: 'click it',
     layer: 'structure',
     about: 'points back to a thing, or names the starting set',
     roles: [{ id: 'word', what: 'where a thing stands', make: 'key' }],
@@ -44,6 +47,7 @@ export const KINDS: KindDef[] = [
   // Grammar words: a small set that fills a slot the templates define; a project may add one.
   {
     id: 'mode',
+    example: 'verify the "Total" Text is "$40"',
     layer: 'grammar',
     about: 'says what happens to a step when it fails',
     roles: [
@@ -54,24 +58,28 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'actor',
+    example: 'I click the "Save" Button',
     layer: 'grammar',
     about: 'says who does the step',
     roles: [{ id: 'word', what: 'in front of the verb', make: 'key' }],
   },
   {
     id: 'condition',
+    example: 'if the "Accept" Button is visible, click it',
     layer: 'grammar',
     about: 'opens a branch: what follows runs depending on whether something holds',
     roles: [{ id: 'word', what: 'opens the condition', make: 'key' }],
   },
   {
     id: 'article',
+    example: 'click the "Save" Button',
     layer: 'grammar',
     about: 'the plain how-many: the one meant, or any one',
     roles: [{ id: 'word', what: 'in front of a noun', make: 'key' }],
   },
   {
     id: 'quantifier',
+    example: 'ensure every Checkbox is checked',
     layer: 'grammar',
     about: 'says how many of a set',
     roles: [
@@ -83,6 +91,7 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'order',
+    example: 'ensure at least 2 Rows contain "Ada"',
     layer: 'grammar',
     about: 'compares an amount with a number',
     roles: [
@@ -92,12 +101,14 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'position',
+    example: 'click the last Row',
     layer: 'grammar',
     about: 'picks by place in a set',
     roles: [{ id: 'word', what: 'in front of a noun', make: 'key' }],
   },
   {
     id: 'relation',
+    example: 'click the "Edit" Button in the "Address" Section',
     layer: 'grammar',
     about: 'relates what is on its left to what is on its right; `is` makes it a claim',
     roles: [
@@ -111,6 +122,7 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'claimverb',
+    example: 'ensure the "Basket" Section contains "Red Shoes"',
     layer: 'grammar',
     about: 'claims something about what is on its left, as a verb of its own',
     stem: 'unS',
@@ -124,36 +136,42 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'adverb',
+    example: 'ensure the "Name" Text loosely equals "ada lovelace"',
     layer: 'grammar',
     about: 'says how something is done or compared',
     roles: [{ id: 'word', what: 'right before a verb or a comparing word', make: 'key' }],
   },
   {
     id: 'saveoption',
+    example: 'save the "Token" Text to the run as "token"',
     layer: 'grammar',
     about: 'says where a saved value goes and how it is kept',
     roles: [{ id: 'word', what: 'after what `save` keeps, before its name', make: 'key' }],
   },
   {
     id: 'runoption',
+    example: 'run "Checkout" in the background',
     layer: 'grammar',
     about: 'says how a flow or a test is run',
     roles: [{ id: 'word', what: 'after what `run` runs', make: 'key' }],
   },
   {
     id: 'endoption',
+    example: 'pass the test anyway',
     layer: 'grammar',
     about: 'says how a step that ends the test or a flow ends it',
     roles: [{ id: 'word', what: 'after the verb that ends it, or its reason', make: 'key' }],
   },
   {
     id: 'trackoption',
+    example: 'track "{{orderId}}" under "order" that was created',
     layer: 'grammar',
     about: 'says what happened to a tracked value',
     roles: [{ id: 'word', what: 'at the end of a `track` step', make: 'key' }],
   },
   {
     id: 'unit',
+    example: 'wait for 2 seconds',
     layer: 'grammar',
     about: 'the unit of an amount of time',
     roles: [
@@ -164,6 +182,7 @@ export const KINDS: KindDef[] = [
   // Vocabulary: open sets every project adds to.
   {
     id: 'verb',
+    example: 'click the "Save" Button',
     layer: 'vocabulary',
     about: 'the step does something',
     roles: [
@@ -173,12 +192,14 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'state',
+    example: 'ensure the "Pay" Button is enabled',
     layer: 'vocabulary',
     about: 'says what a thing is like now',
     roles: [{ id: 'word', what: 'after `is`, or in front of a noun', make: 'key' }],
   },
   {
     id: 'valuetype',
+    example: 'ensure the "Name" Textbox value is "Ada"',
     layer: 'vocabulary',
     about: 'a kind of value: names a part of a thing, says what a value is, or converts it',
     roles: [
@@ -188,6 +209,7 @@ export const KINDS: KindDef[] = [
   },
   {
     id: 'type',
+    example: 'click the "Save" Button',
     layer: 'vocabulary',
     about: 'a kind of thing on the page, or in the data',
     roles: [
@@ -211,6 +233,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: "Sentences | Sentences '.'",
     about: 'A line is one sentence or several; a period ends each, and the last may go without.',
+    example: 'click the "Add" Button. ensure the Toast is visible',
   },
   {
     id: 'sentences',
@@ -226,6 +249,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Chain | Else',
     about: 'A sentence is a chain of pieces, or an `else` with what follows it.',
+    example: 'else click the "Cancel" Button',
   },
   {
     id: 'chain.steps',
@@ -233,6 +257,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Steps',
     about: 'The plain sentence: one step or several.',
+    example: 'click the "Add" Button, then click the "Save" Button',
   },
   {
     id: 'chain.block',
@@ -254,6 +279,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Scene',
     about: 'A sentence that starts with an opener or a condition.',
+    example: 'in the "Address" Section, click the "Edit" Button',
   },
   {
     id: 'chain.after',
@@ -301,12 +327,14 @@ export const TEMPLATES: TemplateDef[] = [
     pattern: "[comma] ',' | [colon] ':'",
     about:
       'After an opener: a comma reaches to the end of the sentence, a colon to the end of the line and the lines under it.',
+    example: 'in the Table: click the 1st Cell',
   },
   {
     id: 'mark.cond',
     makes: 'CondSep',
     pattern: "[then] 'then' | [comma] ',' | [colon] ':'",
     about: 'What ends a condition: `then`, a comma or a colon.',
+    example: 'if the "Accept" Button is visible then click it',
   },
 
   // ----- steps
@@ -324,6 +352,7 @@ export const TEMPLATES: TemplateDef[] = [
     pattern:
       "[comma] ',' | [semicolon] ';' | [arrow] '->' | [then] 'then' | [then] ',' 'then' | [join] ,?&~Phrase",
     about: 'Between two steps: a comma, a semicolon, an arrow, `then`, or `and` / `or` in front of a verb.',
+    example: 'click the "Add" Button; click the "Save" Button',
   },
   {
     id: 'step.act',
@@ -339,7 +368,7 @@ export const TEMPLATES: TemplateDef[] = [
     pattern:
       'Mode Checks:checks Naming? | Actor Mode Checks:checks Naming? | Actor Mode.s:mode Checks:checks Naming?',
     about:
-      'A step that checks: one check or several, and a name for what it found (held 2026-12-11 09:36). With an actor, the mode word follows it.',
+      'A step that checks: one check or several, and a name for what it found. With an actor, the mode word follows it.',
     example: 'ensure the Row is checked',
   },
   {
@@ -348,7 +377,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Sentence',
     pattern: "[next] TEXT:name 'is' Any:value ':>' | [prev] '<:' TEXT:name 'is' Any:value",
     about:
-      'A fused definition (Dan, 2026-12-14 4:40 PM; replaces `given`): gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
+      'A fused definition gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
     example: '"x" is the Row with a "red" Cell :>',
   },
   {
@@ -356,6 +385,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Repeat',
     pattern: "NUMBER:count 'times'",
     about: 'How many times the action is done.',
+    example: 'click the "Add" Button 3 times',
   },
   {
     id: 'actor.self',
@@ -438,8 +468,16 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'SaveOpt | SaveOpts SaveOpt',
     about: 'Save options, in a row.',
+    example: 'save the "Token" Text to the run kept secret as "token"',
   },
-  { id: 'saveopt.word', makes: 'SaveOpt', pass: true, pattern: 'Saveoption', about: 'One save option.' },
+  {
+    id: 'saveopt.word',
+    makes: 'SaveOpt',
+    pass: true,
+    pattern: 'Saveoption',
+    about: 'One save option.',
+    example: 'save the "Order" Text to the test as "order"',
+  },
   {
     id: 'saveopt.keep',
     makes: 'SaveOpt',
@@ -455,6 +493,7 @@ export const TEMPLATES: TemplateDef[] = [
     list: { join: 'Item', comma: 'never' },
     pattern: 'Setting',
     about: 'Settings joined by `and`.',
+    example: 'open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"',
   },
   {
     id: 'setting',
@@ -470,8 +509,16 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'RunOpt | RunList RunOpt',
     about: 'Run options, in a row.',
+    example: 'run "Checkout" passing the current context in the background',
   },
-  { id: 'runopt.word', makes: 'RunOpt', pass: true, pattern: 'Runoption', about: 'One run option.' },
+  {
+    id: 'runopt.word',
+    makes: 'RunOpt',
+    pass: true,
+    pattern: 'Runoption',
+    about: 'One run option.',
+    example: 'run "Clean up" when the test ends',
+  },
   {
     id: 'runopt.input',
     makes: 'RunOpt',
@@ -493,6 +540,7 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'CallOpt | CallOpts CallOpt',
     about: 'What a call is given, in a row.',
+    example: 'call the "Create order" Service passing "{{order}}"',
   },
   {
     id: 'callopt',
@@ -516,8 +564,16 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'EndOpt | EndOpts EndOpt',
     about: 'How a step that ends the test or a flow ends it, in a row.',
+    example: 'fail the test anyway without cleanup',
   },
-  { id: 'endopt.word', makes: 'EndOpt', pass: true, pattern: 'Endoption', about: 'One end option.' },
+  {
+    id: 'endopt.word',
+    makes: 'EndOpt',
+    pass: true,
+    pattern: 'Endoption',
+    about: 'One end option.',
+    example: 'pass the test anyway',
+  },
   {
     id: 'endopt.returning',
     makes: 'EndOpt',
@@ -659,6 +715,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Group | Pronoun | NounA',
     about: 'A noun a thing can be said to be.',
+    example: 'ensure the Active Element is the "Email" Textbox',
   },
   {
     id: 'same.one',
@@ -666,6 +723,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'SameN | Lit | Ref',
     about: 'What a thing can be said to be: one, bare.',
+    example: 'ensure the "Total" Text is "$40"',
   },
   {
     id: 'same',
@@ -673,6 +731,7 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     pattern: 'Same1:head | SameN:head Links:links',
     about: 'What a thing can be said to be, and what describes it.',
+    example: 'ensure the Active Element is the "Email" Textbox in the Dialog',
   },
   {
     id: 'sames',
@@ -680,6 +739,7 @@ export const TEMPLATES: TemplateDef[] = [
     list: { join: 'Item', comma: 'never' },
     pattern: 'Same',
     about: 'What a thing can be said to be: one or several, joined by `and` or by `or`.',
+    example: 'ensure the "Status" Text is "Open" or "Pending"',
   },
   {
     id: 'noun.a',
@@ -697,7 +757,14 @@ export const TEMPLATES: TemplateDef[] = [
     about: 'States joined by `and` or by `or`: one joiner in a list, and a group to mix them.',
     example: 'visible and (checked or enabled)',
   },
-  { id: 'state.one', makes: 'StateItem', pass: true, pattern: 'State', about: 'One state.' },
+  {
+    id: 'state.one',
+    makes: 'StateItem',
+    pass: true,
+    pattern: 'State',
+    about: 'One state.',
+    example: 'ensure the "Pay" Button is enabled',
+  },
   {
     id: 'state.group',
     makes: 'StateItem',
@@ -710,14 +777,22 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Is',
     pattern: '[now] Be.now:skip | [past] Be.past:skip',
     about: 'The linking word, in the present or the past.',
+    example: 'ensure the "Pay" Button was enabled',
   },
   {
     id: 'dont',
     makes: 'Dont',
     pattern: "[now] Do.now:skip 'not' | [past] Do.past:skip 'not'",
     about: '`not` in front of a claim verb, in the present or the past.',
+    example: 'ensure the Row does not contain "Ada"',
   },
-  { id: 'not', makes: 'Not', pattern: "'not'", about: 'Plain not.' },
+  {
+    id: 'not',
+    makes: 'Not',
+    pattern: "'not'",
+    about: 'Plain not.',
+    example: 'ensure the "Pay" Button is not enabled',
+  },
 
   // ----- the predicate families: one pairing, in every position it can stand
   {
@@ -856,6 +931,7 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'Link | Links Link',
     about: 'What follows a noun, in order.',
+    example: 'click the Checkbox in the Row containing "Ada"',
   },
   {
     id: 'link.next',
@@ -908,6 +984,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: '@NounT | @NounOf | Group | Pronoun',
     about: 'A thing named by a noun: it can be described.',
+    example: 'click the "Save" Button',
   },
   {
     id: 'thing.selector',
@@ -923,6 +1000,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'NounP | NounV | Group',
     about: 'A value named by a noun: it can be described.',
+    example: 'ensure the "Name" Textbox value is "Ada"',
   },
   {
     id: 'any.noun',
@@ -931,6 +1009,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: '@NounT | @NounOf | Group | Pronoun | @NounP | @NounV',
     about: 'A thing or a value named by a noun.',
+    example: 'ensure the "Basket" Section contains the "Red Shoes" Text',
   },
   {
     id: 'thing.one',
@@ -939,6 +1018,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: '@ThingN | Ref',
     about: 'One thing, bare.',
+    example: 'click {{saveButton}}',
   },
   {
     id: 'value.one',
@@ -946,6 +1026,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'ValueN | Lit | Ref | NounW',
     about: 'One value, bare.',
+    example: 'enter "Ada" into the "Name" Textbox',
   },
   {
     id: 'any.one',
@@ -954,6 +1035,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: '@AnyN | Lit | Ref | @NounW',
     about: 'One thing or value, bare.',
+    example: 'ensure "{{total}}" equals "$40"',
   },
   {
     id: 'text.one',
@@ -961,6 +1043,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Lit | Ref',
     about: 'One written value or stored value.',
+    example: 'run "{{flow}}"',
   },
   {
     id: 'thing',
@@ -969,6 +1052,7 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     pattern: '@Thing1:head | @ThingN:head Links:links',
     about: 'One thing and what describes it.',
+    example: 'click the Checkbox in the Row containing "Ada"',
   },
   {
     id: 'value',
@@ -976,6 +1060,7 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     pattern: 'Value1:head | ValueN:head Links:links',
     about: 'One value and what describes it.',
+    example: 'ensure the "Name" Textbox value contains "Ada"',
   },
   {
     id: 'any',
@@ -984,6 +1069,7 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     pattern: '@Any1:head | @AnyN:head Links:links',
     about: 'One thing or value and what describes it.',
+    example: 'ensure the "Basket" Section contains "Red Shoes"',
   },
   {
     id: 'things',
@@ -1000,6 +1086,7 @@ export const TEMPLATES: TemplateDef[] = [
     list: { join: 'Item', comma: 'never' },
     pattern: 'Value',
     about: 'Values joined by `and` or by `or`.',
+    example: 'select "Red" and "Blue" from the "Colours" Listbox',
   },
   {
     id: 'anys',
@@ -1008,6 +1095,7 @@ export const TEMPLATES: TemplateDef[] = [
     list: { join: 'Item', comma: 'never' },
     pattern: '@Any',
     about: 'Things or values joined by `and` or by `or`.',
+    example: 'ensure the Row contains "Ada" and "Lovelace"',
   },
   {
     id: 'texts',
@@ -1026,6 +1114,7 @@ export const TEMPLATES: TemplateDef[] = [
     pattern: 'Position? FrontStates:states? ValueType:kind? Name? TYPE:type PICK:pick? Within?',
     about:
       'What a noun is made of after its how-many: a place, states, the kind of value it holds, its name, its type, a pick by number, and a margin on its count.',
+    example: 'click the 2nd enabled "Edit" Button #1',
   },
   {
     id: 'within',
@@ -1101,6 +1190,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'NounT | Group | Ref | Pronoun',
     about: 'The set that `of` takes from.',
+    example: 'click all of the Rows containing "Ada"',
   },
   {
     id: 'of.quant',
@@ -1130,6 +1220,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Article',
     about: 'The plain how-many.',
+    example: 'click a Row containing "Ada"',
   },
   {
     id: 'det.quant',
@@ -1137,6 +1228,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'Quantifier',
     about: 'A how-many word, where something is asked: in a check or a filter.',
+    example: 'ensure every Checkbox is checked',
   },
   {
     id: 'det.quant.act',
@@ -1184,6 +1276,7 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'State | FrontStates State',
     about: 'States in front of a noun.',
+    example: 'click the 1st enabled visible Button',
   },
   {
     id: 'name',
@@ -1191,6 +1284,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'TEXT | PATTERN | VALUE | REF',
     about: 'The name of a thing, in front of its type.',
+    example: 'click the "Save" Button',
   },
   {
     id: 'parts',
@@ -1215,9 +1309,24 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'TEXT | VALUE | PATTERN',
     about: 'A value written out in quotes or slashes.',
+    example: 'enter "Ada" into the "Name" Textbox',
   },
-  { id: 'lit.plain', makes: 'Lit0', pass: true, pattern: 'Quoted | NUMBER', about: 'A value written out.' },
-  { id: 'lit', makes: 'Lit', pass: true, pattern: 'Lit0', about: 'A written value, as it is.' },
+  {
+    id: 'lit.plain',
+    makes: 'Lit0',
+    pass: true,
+    pattern: 'Quoted | NUMBER',
+    about: 'A value written out.',
+    example: 'scroll down by 600',
+  },
+  {
+    id: 'lit',
+    makes: 'Lit',
+    pass: true,
+    pattern: 'Lit0',
+    about: 'A written value, as it is.',
+    example: 'ensure the "Total" Text equals "$40"',
+  },
   {
     id: 'lit.within',
     makes: 'Lit',
@@ -1240,7 +1349,14 @@ export const TEMPLATES: TemplateDef[] = [
     about: 'An amount of time.',
     example: '30 seconds',
   },
-  { id: 'ref', makes: 'Ref', pass: true, pattern: 'REF', about: 'A stored value or thing.' },
+  {
+    id: 'ref',
+    makes: 'Ref',
+    pass: true,
+    pattern: 'REF',
+    about: 'A stored value or thing.',
+    example: 'enter "{{user.name}}" into the "Name" Textbox',
+  },
   {
     id: 'ref.typed',
     makes: 'Ref',
@@ -1253,6 +1369,9 @@ export const TEMPLATES: TemplateDef[] = [
 // ---------- words ----------
 
 const word = (kind: string, key: string, extra: Partial<WordDef> = {}): WordDef => ({ key, kind, ...extra });
+/** Several words made alike, each with its own explanation and example. */
+const explained = (table: Record<string, [string, string]>, make: (key: string) => WordDef): WordDef[] =>
+  Object.entries(table).map(([key, [about, example]]) => ({ ...make(key), about, example }));
 const many = (kind: string, keys: string, extra: Partial<WordDef> = {}): WordDef[] =>
   keys.split(', ').map((key) => word(kind, key, extra));
 /** In an action a thing is what is acted on: its how-many word is one an action takes. */
@@ -1287,6 +1406,9 @@ const FIXED_TYPES: Record<string, string> = {
 export const WORDS: WordDef[] = [
   // ----- structure
   word('be', 'is', {
+    about:
+      'Links a thing to what is claimed about it, and carries the tense; `are`, `was` and `were` are its other forms.',
+    example: 'ensure the "Save" Button is enabled',
     forms: { past: 'was' },
     aliases: [
       { text: 'are', role: 'now', tags: ['many'] },
@@ -1295,221 +1417,608 @@ export const WORDS: WordDef[] = [
     fixed: 'the linking word of every claim',
   }),
   word('do', 'does', {
+    about: 'Carries `not` and the tense in front of a claim verb.',
+    example: 'ensure the Row does not contain "Ada"',
     forms: { past: 'did' },
     aliases: [{ text: 'do', role: 'now', tags: ['many'] }],
     fixed: 'carries `not` for every claim verb',
   }),
   word('reference', 'it', {
+    about: 'Points back to the thing the lines above are about; `them` and `they` for several.',
+    example: 'click it',
     aliases: [
       { text: 'them', role: 'word', tags: ['many'] },
       { text: 'they', role: 'word', tags: ['many', 'subject'] },
     ],
     fixed: 'points back to the thing the lines above are about',
   }),
-  word('reference', 'anything', { fixed: 'names the starting set' }),
+  word('reference', 'anything', {
+    about: 'Names the starting set: whatever is there, before anything narrows it.',
+    example: 'ensure anything containing "Error" is hidden',
+    fixed: 'names the starting set',
+  }),
 
   // ----- grammar words
-  word('mode', 'ensure', { about: 'The default: a step with no mode word is an `ensure`.' }),
-  word('mode', 'verify', { forms: { cond: 'verified' } }),
-  word('mode', 'try', { forms: { cond: 'able to' } }),
-  word('actor', 'I', { uses: [{ template: 'actor.self' }] }),
-  word('actor', 'User', { uses: [{ template: 'actor.named' }] }),
-  word('condition', 'if', { uses: [{ template: 'cond.branch' }] }),
-  word('condition', 'until', { uses: [{ template: 'cond.loop' }] }),
-  word('article', 'the'),
-  word('article', 'a', { aliases: [{ text: 'an', role: 'word', tags: ['before a vowel'] }] }),
-  word('quantifier', 'every', { forms: { group: 'all', act: 'every', actof: 'all' } }),
-  word('quantifier', 'any', { forms: { group: 'any', act: 'any', actof: 'any' } }),
-  word('quantifier', 'some', {
-    forms: { group: 'some' },
-    about: 'Only where something is asked: `click some …` does not say which (held 2026-12-12 23:36).',
+  word('mode', 'ensure', {
+    about: 'The step must hold: when it fails, the test stops. A step with no mode word is an `ensure`.',
+    example: 'ensure the "Total" Text is "$40"',
   }),
-  word('quantifier', 'no', { forms: { group: 'none', act: 'no', actof: 'none' } }),
+  word('mode', 'verify', {
+    about: 'The step should hold: when it fails, the failure is noted and the test goes on.',
+    example: 'verify the "Total" Text is "$40"',
+    forms: { cond: 'verified' },
+  }),
+  word('mode', 'try', {
+    about: 'The step may fail: a failure is noted quietly and the test goes on.',
+    example: 'try click the "Accept cookies" Button',
+    forms: { cond: 'able to' },
+  }),
+  word('actor', 'I', {
+    about: 'The person running the test does the step.',
+    example: 'I click the "Save" Button',
+    uses: [{ template: 'actor.self' }],
+  }),
+  word('actor', 'User', {
+    about: 'A named user does the step: `User Ada clicks …`.',
+    example: 'User "Ada" clicks the "Save" Button',
+    uses: [{ template: 'actor.named' }],
+  }),
+  word('condition', 'if', {
+    about: 'What follows runs only when the claim holds.',
+    example: 'if the "Accept" Button is visible, click it',
+    uses: [{ template: 'cond.branch' }],
+  }),
+  word('condition', 'until', {
+    about: 'What follows runs again and again until the claim holds.',
+    example: 'until the "Next" Button is disabled, click it',
+    uses: [{ template: 'cond.loop' }],
+  }),
+  word('article', 'the', {
+    about: 'The one meant: exactly one must be found.',
+    example: 'click the "Save" Button',
+  }),
+  word('article', 'a', {
+    about: 'Any one: the first that fits; `an` before a vowel.',
+    example: 'click a Row containing "Ada"',
+    aliases: [{ text: 'an', role: 'word', tags: ['before a vowel'] }],
+  }),
+  word('quantifier', 'every', {
+    about: 'All of them: a check holds for each one, an action is done to each one.',
+    example: 'ensure every Checkbox is checked',
+    forms: { group: 'all', act: 'every', actof: 'all' },
+  }),
+  word('quantifier', 'any', {
+    about: 'Each one that exists, or none: an action is done to any there are.',
+    example: 'click any "Close" Button',
+    forms: { group: 'any', act: 'any', actof: 'any' },
+  }),
+  word('quantifier', 'some', {
+    about:
+      'At least one, where something is checked; an action does not take it, since it does not say which.',
+    example: 'ensure some Row contains "Ada"',
+    forms: { group: 'some' },
+  }),
+  word('quantifier', 'no', {
+    about: 'None of them: the check holds when not one fits.',
+    example: 'ensure no Error is displayed',
+    forms: { group: 'none', act: 'no', actof: 'none' },
+  }),
   word('order', 'greater than', {
+    about: 'More than a number or a value; `more than` in a how-many.',
+    example: 'ensure the "Total" Text is greater than 10',
     forms: { word: 'greater than', count: 'more than' },
     uses: [{ template: 'order' }],
     group: 'order',
   }),
   word('order', 'less than', {
+    about: 'Less than a number or a value; `fewer than` in a how-many.',
+    example: 'ensure the Rows count is less than 5',
     forms: { word: 'less than', count: 'fewer than' },
     uses: [{ template: 'order' }],
     group: 'order',
   }),
   word('order', 'at least', {
+    about: 'That number or more.',
+    example: 'ensure at least 2 Rows contain "Ada"',
     forms: { word: 'at least', count: 'at least' },
     uses: [{ template: 'order' }],
     group: 'order',
   }),
   word('order', 'at most', {
+    about: 'That number or fewer.',
+    example: 'ensure at most 3 Rows are checked',
     forms: { word: 'at most', count: 'at most' },
     uses: [{ template: 'order' }],
     group: 'order',
   }),
   word('order', 'exactly', {
+    about:
+      'Exactly that many, in a how-many only. As a claim it is `is` or `equals`; as a way of comparing it is `precisely`.',
+    example: 'ensure exactly 2 Rows contain "Ada"',
     forms: { count: 'exactly' },
     uses: [{ template: 'order.count' }, { template: 'order.of' }],
     group: 'order',
-    about: 'A how-many only. As a claim it is `is` or `equals`; as a way of comparing it is `precisely`.',
   }),
-  word('position', 'first'),
-  word('position', 'last'),
-  ...many('position', 'next, previous, new, other', {
-    about:
-      '`next` is the thing after `it` on the page, `previous` the one before it (`click the next Button`); for a Tab or a Browser, the one to the right or left of the current one. `new` is the tab or browser opened last; `other` the one that is not current.',
+  word('position', 'first', { about: 'The first one, in page order.', example: 'click the first Row' }),
+  word('position', 'last', { about: 'The last one, in page order.', example: 'click the last Row' }),
+  ...explained(
+    {
+      next: [
+        'The one after `it` on the page; for a Tab or a Browser, the one to the right of the current one.',
+        'click the next Button',
+      ],
+      previous: [
+        'The one before `it` on the page; for a Tab or a Browser, the one to the left of the current one.',
+        'click the previous Button',
+      ],
+      'new': ['The Tab or Browser opened last.', 'switch to the new Tab'],
+      other: ['The Tab or Browser that is not the current one.', 'switch to the other Tab'],
+    },
+    (k) => word('position', k),
+  ),
+  rel('in', 'Any', 'inclusion', {
+    about: 'Inside what it names.',
+    example: 'click the "Edit" Button in the "Address" Section',
   }),
-  rel('in', 'Any', 'inclusion'),
-  rel('of', 'Thing', 'inclusion'),
-  rel('from', 'Any', 'inclusion'),
+  rel('of', 'Thing', 'inclusion', {
+    about: 'Belonging to what it names: a part of it, or one of its members.',
+    example: 'ensure the Label of the "Email" Textbox is "Email"',
+  }),
+  rel('from', 'Any', 'inclusion', {
+    about: 'Taken out of what it names.',
+    example: 'select "Blue" from the "Colour" Dropdown',
+  }),
   rel('for', 'ActAny', 'inclusion', {
-    about: 'What follows is done for each: it takes the how-many words of an action (`for 3 Buttons:`).',
+    about: 'What follows is done for each one; it takes the how-many words of an action.',
+    example: 'for every Row containing "Ada":',
   }),
-  rel('near', 'Thing', 'place'),
-  rel('above', 'Thing', 'place'),
-  rel('below', 'Thing', 'place'),
-  rel('left of', 'Thing', 'place'),
-  rel('right of', 'Thing', 'place'),
+  rel('near', 'Thing', 'place', {
+    about: 'Close to what it names on the screen.',
+    example: 'click the Checkbox near the "Remember me" Text',
+  }),
+  rel('above', 'Thing', 'place', {
+    about: 'Higher on the screen than what it names.',
+    example: 'ensure the "Total" Text is above the "Pay" Button',
+  }),
+  rel('below', 'Thing', 'place', {
+    about: 'Lower on the screen than what it names.',
+    example: 'click the Link below the "Address" Heading',
+  }),
+  rel('left of', 'Thing', 'place', {
+    about: 'To the left of what it names on the screen.',
+    example: 'click the Checkbox left of the "Ada" Text',
+  }),
+  rel('right of', 'Thing', 'place', {
+    about: 'To the right of what it names on the screen.',
+    example: 'click the Button right of the "Ada" Text',
+  }),
   rel('before', 'Any', 'order', {
     about: 'Earlier in the order of what it compares: on the page for things, in the list for values.',
+    example: 'ensure the "Ada" Row is before the "Bo" Row',
   }),
   rel('after', 'Any', 'order', {
     about: 'Later in the order of what it compares: on the page for things, in the list for values.',
+    example: 'ensure the "Bo" Row is after the "Ada" Row',
   }),
-  word('relation', 'between', { uses: [{ template: 'span', accepts: { Obj: 'Any' } }], group: 'order' }),
-  claimVerb('contains', 'Any', 'inclusion'),
-  claimVerb('equals', 'Value', 'identity'),
-  claimVerb('starts with', 'Value', 'inclusion'),
-  claimVerb('ends with', 'Value', 'inclusion'),
-  claimVerb('overlaps', 'Thing', 'place'),
+  word('relation', 'between', {
+    about: 'Between two things or two values.',
+    example: 'ensure the "Total" Text is between 10 and 20',
+    uses: [{ template: 'span', accepts: { Obj: 'Any' } }],
+    group: 'order',
+  }),
+  claimVerb('contains', 'Any', 'inclusion', {
+    about: 'Holds the text or the thing it names; `containing` in a description.',
+    example: 'ensure the "Basket" Section contains "Red Shoes"',
+  }),
+  claimVerb('equals', 'Value', 'identity', {
+    about: 'Is the same value, compared as the value type says; `equaling` in a description.',
+    example: 'ensure the "Total" Text equals "$40"',
+  }),
+  claimVerb('starts with', 'Value', 'inclusion', {
+    about: 'Its text begins with the value; `starting with` in a description.',
+    example: 'ensure the "Order" Text starts with "R-"',
+  }),
+  claimVerb('ends with', 'Value', 'inclusion', {
+    about: 'Its text ends with the value; `ending with` in a description.',
+    example: 'ensure the "File" Text ends with ".pdf"',
+  }),
+  claimVerb('overlaps', 'Thing', 'place', {
+    about: 'Covers part of what it names on the screen.',
+    example: 'ensure the Toast overlaps the "Pay" Button',
+  }),
   claimVerb('with', 'Any', 'inclusion', {
+    about: 'Has what it names inside it: the filter is `with`, the claim is `has`.',
+    example: 'click the Row with a checked Checkbox',
     forms: { one: 'has', many: 'have', ing: 'with', past: 'had' },
-    about: 'The filter is `with`; the claim is `has`.',
   }),
-  word('claimverb', 'exists', { uses: [{ template: 'alone' }], group: 'presence' }),
-  ...many('adverb', 'loosely, precisely, literally, numerically', { group: 'comparing' }),
-  word('adverb', 'immediately', { group: 'timing' }),
-  ...many('adverb', 'horizontally, vertically, straight', {
-    group: 'path',
-    about: 'The path the mouse takes: `horizontally hover over …` moves along first, then down.',
+  word('claimverb', 'exists', {
+    about: 'Is there at all, shown or not.',
+    example: 'ensure the "Order" Heading exists',
+    uses: [{ template: 'alone' }],
+    group: 'presence',
   }),
-  ...many('saveoption', 'to the step, to the parent, to the test, to the run', { group: 'where' }),
-  ...many('endoption', 'anyway, without cleanup', {
-    about:
-      '`pass the test anyway` passes after soft failures; `without cleanup` skips the cleanup steps (locked 2026-12-03).',
-  }),
-  ...many('saveoption', 'kept whole, kept constant, kept secret, kept per writer, kept single', {
-    group: 'how',
-  }),
-  ...many(
-    'saveoption',
-    'keeping numbers only, keeping text only, keeping non-blank only, keeping non-null only, requiring numbers, requiring text, requiring non-blank, requiring non-null',
-    { group: 'rules' },
+  ...explained(
+    {
+      loosely: [
+        'Compares loosely: case and spacing are not counted.',
+        'ensure the "Name" Text loosely equals "ada lovelace"',
+      ],
+      precisely: [
+        'Compares exactly as written, nothing cleaned up.',
+        'ensure the "Code" Text precisely equals "A-1"',
+      ],
+      literally: [
+        'Takes the value as plain text: no template is filled and nothing is read as a pattern.',
+        'ensure the "Help" Text literally contains "{{name}}"',
+      ],
+      numerically: [
+        'Compares the numbers in the values, not their text.',
+        'ensure the "Total" Text numerically equals "40.00"',
+      ],
+    },
+    (k) => word('adverb', k, { group: 'comparing' }),
   ),
-  ...many(
-    'runoption',
-    'passing the current context, in the background, with its own settings, when the test ends',
+  word('adverb', 'immediately', {
+    about: 'Looks once, now, without waiting.',
+    example: 'immediately click the "Save" Button',
+    group: 'timing',
+  }),
+  ...explained(
+    {
+      horizontally: [
+        'The mouse moves along first, then up or down, to reach what it acts on.',
+        'horizontally hover over the "Settings" Menu Item',
+      ],
+      vertically: [
+        'The mouse moves up or down first, then along, to reach what it acts on.',
+        'vertically hover over the "Settings" Menu Item',
+      ],
+      straight: [
+        'The mouse moves in a straight line to what it acts on.',
+        'straight hover over the "Settings" Menu Item',
+      ],
+    },
+    (k) => word('adverb', k, { group: 'path' }),
   ),
-  ...many('trackoption', 'that was created, that was reused, that was modified, that was closed'),
-  ...many('unit', 'millisecond, second, minute, hour, day'),
+  ...explained(
+    {
+      'to the step': [
+        'The saved value lasts until the step ends.',
+        'save the "Total" Text to the step as "total"',
+      ],
+      'to the parent': [
+        "The saved value lasts until the step's parent ends.",
+        'save the "Total" Text to the parent as "total"',
+      ],
+      'to the test': [
+        'The saved value lasts until the test ends.',
+        'save the "Total" Text to the test as "total"',
+      ],
+      'to the run': [
+        'The saved value lasts for the whole run, across tests.',
+        'save the "Token" Text to the run as "token"',
+      ],
+    },
+    (k) => word('saveoption', k, { group: 'where' }),
+  ),
+  ...explained(
+    {
+      anyway: ['Ends with this outcome even after soft failures.', 'pass the test anyway'],
+      'without cleanup': ['Ends without running the cleanup steps.', 'fail the test without cleanup'],
+    },
+    (k) => word('endoption', k),
+  ),
+  ...explained(
+    {
+      'kept whole': [
+        'Saved as one value, a list not split into items.',
+        'save "{{orders}}" kept whole as "orders"',
+      ],
+      'kept constant': [
+        'Saved once: a later save under the name fails.',
+        'save "{{id}}" kept constant as "id"',
+      ],
+      'kept secret': [
+        'Saved masked: the value never shows in logs, records or pictures.',
+        'save "{{token}}" kept secret as "token"',
+      ],
+      'kept per writer': [
+        'Each writer keeps its own value under the name.',
+        'save "{{count}}" kept per writer as "count"',
+      ],
+      'kept single': [
+        'Only one value is kept under the name: a new save replaces it.',
+        'save "{{order}}" kept single as "order"',
+      ],
+    },
+    (k) => word('saveoption', k, { group: 'how' }),
+  ),
+  ...explained(
+    {
+      'keeping numbers only': [
+        'Saves only the values that are numbers and drops the rest.',
+        'save the Cells keeping numbers only as "amounts"',
+      ],
+      'keeping text only': [
+        'Saves only the values that are text and drops the rest.',
+        'save the Cells keeping text only as "names"',
+      ],
+      'keeping non-blank only': [
+        'Drops blank values before saving.',
+        'save the Cells keeping non-blank only as "names"',
+      ],
+      'keeping non-null only': [
+        'Drops empty values (nothing at all) before saving.',
+        'save the Cells keeping non-null only as "names"',
+      ],
+      'requiring numbers': [
+        'Fails unless every value is a number.',
+        'save the Cells requiring numbers as "amounts"',
+      ],
+      'requiring text': ['Fails unless every value is text.', 'save the Cells requiring text as "names"'],
+      'requiring non-blank': [
+        'Fails when a value is blank.',
+        'save the Cells requiring non-blank as "names"',
+      ],
+      'requiring non-null': [
+        'Fails when a value is empty (nothing at all).',
+        'save the Cells requiring non-null as "names"',
+      ],
+    },
+    (k) => word('saveoption', k, { group: 'rules' }),
+  ),
+  ...explained(
+    {
+      'passing the current context': [
+        'The flow may read what the calling step can read.',
+        'run "Checkout" passing the current context',
+      ],
+      'in the background': [
+        'The flow runs alongside the steps after it.',
+        'run "Watch prices" in the background',
+      ],
+      'with its own settings': [
+        "The flow runs with its own settings, not the caller's.",
+        'run "Checkout" with its own settings',
+      ],
+      'when the test ends': [
+        'The flow runs when the test ends, whatever happened.',
+        'run "Clean up" when the test ends',
+      ],
+    },
+    (k) => word('runoption', k),
+  ),
+  ...explained(
+    {
+      'that was created': [
+        'The tracked value is something the test made.',
+        'track "{{orderId}}" under "order" that was created',
+      ],
+      'that was reused': [
+        'The tracked value is something the test used that was there before.',
+        'track "{{userId}}" under "user" that was reused',
+      ],
+      'that was modified': [
+        'The tracked value is something the test changed.',
+        'track "{{orderId}}" under "order" that was modified',
+      ],
+      'that was closed': [
+        'The tracked value is something the test closed or removed.',
+        'track "{{orderId}}" under "order" that was closed',
+      ],
+    },
+    (k) => word('trackoption', k),
+  ),
+  ...explained(
+    {
+      millisecond: ['A thousandth of a second.', 'wait for 500 milliseconds'],
+      second: ['A second.', 'wait for 2 seconds'],
+      minute: ['A minute.', 'wait for 1 minute'],
+      hour: ['An hour.', 'advance the Clock by 2 hours'],
+      day: ['A day.', 'advance the Clock by 1 day'],
+    },
+    (k) => word('unit', k),
+  ),
 
   // ----- verbs
-  ...['click', 'double-click', 'right-click', 'hover over', 'press the mouse on'].map((k) =>
-    verb(k, [does('Thing')], 'input'),
+  ...explained(
+    {
+      click: ['Clicks it with the mouse, as a person does.', 'click the "Save" Button'],
+      'double-click': ['Clicks it twice quickly.', 'double-click the "Report" Row'],
+      'right-click': ['Clicks it with the right mouse button.', 'right-click the "Report" Row'],
+      'hover over': ['Moves the mouse over it and leaves it there.', 'hover over the "Account" Menu'],
+      'press the mouse on': [
+        'Presses the mouse button down on it and holds it.',
+        'press the mouse on the "Card" Drag Handle',
+      ],
+    },
+    (k) => verb(k, [does('Thing')], 'input'),
   ),
-  ...['close', 'expand', 'collapse', 'minimize', 'maximize', 'switch to', 'accept', 'dismiss'].map((k) =>
-    verb(k, [does('Thing')], 'outcome'),
+  ...explained(
+    {
+      close: ['Closes it, whatever closing takes for its type.', 'close the "Welcome" Dialog'],
+      expand: ['Opens it so what it holds shows.', 'expand the "Details" Expandable Section'],
+      collapse: ['Closes it so what it holds is hidden.', 'collapse the "Details" Expandable Section'],
+      minimize: ['Hides a window to the taskbar.', 'minimize the "Notepad" Window'],
+      maximize: ['Makes a window as big as the screen.', 'maximize the "Notepad" Window'],
+      'switch to': [
+        'Makes it the current one: a tab, a browser, a window, a frame.',
+        'switch to the new Tab',
+      ],
+      accept: ['Accepts a dialog, as its OK button does.', 'accept the Dialog'],
+      dismiss: ['Dismisses a dialog or a message, as its cancel or close does.', 'dismiss the Dialog'],
+    },
+    (k) => verb(k, [does('Thing')], 'outcome'),
   ),
   verb(
     'open',
     [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'OpenOpts' } }],
     'outcome',
     {
-      about:
-        'A Browser may be opened with settings: `open a new Browser having "Device" set to "iPhone 13" as "Phone"`.',
+      about: 'Opens it: an app, a browser, a page, a menu. A Browser may be opened with settings.',
+      example: 'open a new Browser having "Device" set to "iPhone 13" as "Phone"',
     },
   ),
   verb('clear', [does('Any')], 'outcome', {
-    about: 'A field, or a part of the Browser: `clear the Browser "token" cookie`.',
+    about: 'Empties it: a field, or a part of the Browser such as a cookie.',
+    example: 'clear the "Search" Textbox',
   }),
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
-    about: 'With no target it goes into the Active Element.',
+    about: 'Types a value into it; with no target, into the Active Element.',
+    example: 'enter "Ada" into the "Name" Textbox',
   }),
-  verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input'),
+  verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input', {
+    about: 'Pastes a value into it, as from the clipboard.',
+    example: 'paste "{{address}}" into the "Address" Textarea',
+  }),
   verb('press', [maybePuts('Text', 'on', 'Thing')], 'input', {
-    about:
-      'Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where.',
+    about: 'Presses keys by their names, optionally on something.',
+    example: 'press "Enter" on the "Search" Textbox',
   }),
-  ...['middle-click', 'shift-click', 'control-click', 'alt-click', 'meta-click'].map((k) =>
-    word('verb', k, { variantOf: 'click', group: 'input', about: 'A variant of `click`.' }),
+  ...explained(
+    {
+      'middle-click': ['Clicks it with the middle mouse button.', 'middle-click the "Docs" Link'],
+      'shift-click': ['Clicks it with Shift held.', 'shift-click the 3rd Row'],
+      'control-click': ['Clicks it with Control held.', 'control-click the 3rd Row'],
+      'alt-click': ['Clicks it with Alt held.', 'alt-click the "Docs" Link'],
+      'meta-click': ['Clicks it with the Meta key (Command, Windows) held.', 'meta-click the "Docs" Link'],
+    },
+    (k) => word('verb', k, { variantOf: 'click', group: 'input' }),
   ),
-  verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input'),
-  ...['scroll up', 'scroll down', 'scroll left', 'scroll right'].map((k) =>
-    verb(k, [maybePuts('-', 'by', 'Value')], 'input', {
-      about: '`scroll down by 600`: so many pixels; with no amount, one screen.',
-    }),
+  verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input', {
+    about: 'Scrolls until it is in view.',
+    example: 'scroll to the "Terms" Heading',
+  }),
+  ...explained(
+    {
+      'scroll up': ['Scrolls up by so many pixels, or one screen.', 'scroll up by 600'],
+      'scroll down': ['Scrolls down by so many pixels, or one screen.', 'scroll down by 600'],
+      'scroll left': ['Scrolls left by so many pixels, or one screen.', 'scroll left by 300'],
+      'scroll right': ['Scrolls right by so many pixels, or one screen.', 'scroll right by 300'],
+    },
+    (k) => verb(k, [maybePuts('-', 'by', 'Value')], 'input'),
   ),
   verb('drag', [puts('Thing', 'to', 'Thing'), puts('Thing', 'by', 'Value')], 'input', {
-    about: "`drag the Slider by '40, 0'`: an offset is a value read by its shape.",
+    about: 'Drags it to another thing, or by an offset read by its shape.',
+    example: 'drag the "Card" Drag Handle to the "Done" List',
   }),
-  verb('release the mouse', [maybePuts('-', 'on', 'Thing')], 'input'),
-  verb('move the mouse', [puts('-', 'to', 'Thing'), puts('-', 'by', 'Value')], 'input'),
+  verb('release the mouse', [maybePuts('-', 'on', 'Thing')], 'input', {
+    about: 'Lets go of the mouse button, optionally over something.',
+    example: 'release the mouse on the "Done" List',
+  }),
+  verb('move the mouse', [puts('-', 'to', 'Thing'), puts('-', 'by', 'Value')], 'input', {
+    about: 'Moves the mouse to a thing or by an offset, without clicking.',
+    example: 'move the mouse to the "Help" Icon',
+  }),
   verb('navigate to', [does('Any')], 'input', {
-    about: 'An address, or a named App or Page: `navigate to the "Kitchen" Page`.',
+    about: 'Goes to an address, or to a named App or Page.',
+    example: 'navigate to "https://shop.example.com"',
   }),
-  ...['go back', 'go forward', 'reload the page'].map((k) => verb(k, [does('-')], 'input')),
-  verb('set', [puts('Any', 'to', 'Value')], 'outcome'),
+  ...explained(
+    {
+      'go back': ["Goes back a page, as the browser's back button does.", 'go back'],
+      'go forward': ["Goes forward a page, as the browser's forward button does.", 'go forward'],
+      'reload the page': ['Loads the page again.', 'reload the page'],
+    },
+    (k) => verb(k, [does('-')], 'input'),
+  ),
+  verb('set', [puts('Any', 'to', 'Value')], 'outcome', {
+    about: 'Brings it to a value, however its type is set.',
+    example: 'set the "Volume" Slider to "80"',
+  }),
   verb('select', [puts('Text', 'from', 'Thing')], 'outcome', {
-    about: 'Takes written values only: `from` after a described thing would be a filter.',
+    about: 'Chooses a written value from a list or a dropdown.',
+    example: 'select "Blue" from the "Colour" Dropdown',
   }),
   verb('attach', [puts('Any', 'to', 'Thing')], 'outcome', {
-    about:
-      'A file by its name, or a new File made first: `attach a new "notes.txt" File containing "{{notes}}" to …`.',
+    about: 'Gives a file to a file upload: a file by its name, or a new File made first.',
+    example: 'attach "report.pdf" to the File Upload',
   }),
-  verb('wait for', [does('Any')], 'outcome'),
+  verb('wait for', [does('Any')], 'outcome', {
+    about: 'Waits until it is there, or until a time has passed.',
+    example: 'wait for the "Saved" Toast',
+  }),
   verb(
     'save',
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'SaveOpts' } }],
     'data',
     {
-      about:
-        'Keeps what it names. The name is the step\'s own `as "…"`, like any step\'s; with none, it is named after what it found (held 2026-12-13 02:05).',
+      about: 'Keeps what it names under a name, for later steps.',
+      example: 'save the "Order" Text as "order"',
     },
   ),
-  verb('get', [does('Any')], 'data'),
-  verb('insert', [puts('Value', 'into', 'Value')], 'data'),
-  verb('log', [does('Value')], 'flow', {
-    about: 'Logs at the info level; `trace`, `debug` and `warn` log at theirs.',
+  verb('get', [does('Any')], 'data', {
+    about: "Reads what it names; the step's result is the value.",
+    example: 'get the "Total" Text',
   }),
-  ...['trace', 'debug', 'warn'].map((k) =>
-    verb(k, [does('Value')], 'flow', { about: `Logs at the ${k} level.` }),
+  verb('insert', [puts('Value', 'into', 'Value')], 'data', {
+    about: 'Puts a value into a saved list or map.',
+    example: 'insert "{{item}}" into "{{basket}}"',
+  }),
+  verb('log', [does('Value')], 'flow', {
+    about: 'Writes a line to the run log at the info level.',
+    example: 'log "Order {{order}} placed"',
+  }),
+  ...explained(
+    {
+      trace: ['Writes a line to the run log at the trace level.', 'trace "{{response}}"'],
+      debug: ['Writes a line to the run log at the debug level.', 'debug "basket: {{basket}}"'],
+      warn: ['Writes a line to the run log at the warn level.', 'warn "slow search"'],
+    },
+    (k) => verb(k, [does('Value')], 'flow'),
   ),
   verb('fail the step', [puts('-', 'with', 'Value')], 'flow', {
+    about: 'Fails the step with a reason.',
+    example: 'fail the step with "no stock"',
     fixed: 'fails the step',
-    about: 'Logs at the error level, which fails the step.',
   }),
   verb('log in', [maybePuts('-', 'to', 'Thing')], 'flow', {
-    about: 'With no place named it logs in where the project says.',
+    about: "Logs in with the project's own login steps; with no place named, where the project says.",
+    example: 'log in to the "Shop" App',
   }),
   verb('run', [does('Text'), { template: 'action.options', accepts: { A: 'Text', O: 'RunOpts' } }], 'flow', {
-    about:
-      '`run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48); `passing "{{order}}"` gives it an input.',
+    about: 'Runs a flow or a test by its name, with an input, a profile or the current context.',
+    example: 'run "Checkout" passing "{{order}}"',
   }),
-  ...['run test', 'run flow'].map((k) =>
-    word('verb', k, {
-      variantOf: 'run',
-      group: 'flow',
-      about: 'The run step with the kind of thing said (held 2026-12-11 15:20).',
-    }),
+  ...explained(
+    {
+      'run test': ['Runs a test by its name.', 'run test "Checkout"'],
+      'run flow': ['Runs a flow by its name.', 'run flow "Checkout"'],
+    },
+    (k) => word('verb', k, { variantOf: 'run', group: 'flow' }),
   ),
-  ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow')),
-  verb('block requests to', [does('Text')], 'flow'),
-  verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
-    about:
-      '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets.',
+  ...explained(
+    {
+      'go offline': ['Cuts the page off from the network.', 'go offline'],
+      'go online': ['Gives the page its network back.', 'go online'],
+      'audit the page': ['Runs a Lighthouse audit of the page as it is.', 'audit the page'],
+    },
+    (k) => verb(k, [does('-')], 'flow'),
+  ),
+  verb('block requests to', [does('Text')], 'flow', {
+    about: "Makes the page's calls to an address fail.",
+    example: 'block requests to "/api/ads"',
   }),
-  verb('stop answering', [does('Text')], 'flow'),
-  verb('advance', [puts('Thing', 'by', 'Value')], 'flow', { about: '`advance the Clock by 2 minutes`.' }),
-  verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', { about: '`add a Passkey to the Browser`.' }),
-  verb('use', [does('ActThing')], 'flow', { about: '`use the "{{keys}}" Passkeys`.' }),
+  verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
+    about: "Answers the page's calls to an address with a value or a status, or answers a prompt.",
+    example: 'answer "/api/orders" with "{{orders}}"',
+  }),
+  verb('stop answering', [does('Text')], 'flow', {
+    about: "Stops answering the page's calls to an address.",
+    example: 'stop answering "/api/orders"',
+  }),
+  verb('advance', [puts('Thing', 'by', 'Value')], 'flow', {
+    about: 'Moves the Clock on by an amount of time.',
+    example: 'advance the Clock by 2 minutes',
+  }),
+  verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', {
+    about: 'Adds something to a thing, such as a Passkey to the Browser.',
+    example: 'add a Passkey to the Browser',
+  }),
+  verb('use', [does('ActThing')], 'flow', {
+    about: 'Uses something kept, such as saved Passkeys.',
+    example: 'use the "{{keys}}" Passkeys',
+  }),
   verb(
     'pass the test',
     [
@@ -1523,9 +2032,9 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
+      about: 'Ends the test here, passed: every later step is skipped. A reason goes after `with`.',
+      example: 'pass the test with "nothing to check today"',
       fixed: 'ends the run',
-      about:
-        "Ends the test here, passed: every later step is skipped. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1541,9 +2050,9 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
+      about: 'Ends the test here, failed softly: the run goes on to the next test.',
+      example: 'soft-fail the test with "stock data missing"',
       fixed: 'ends the run',
-      about:
-        "Ends the test here, failed softly: the run goes on to the next test. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1559,9 +2068,9 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
+      about: 'Ends this flow here, passed, and goes back to what ran it; outside a flow it ends the test.',
+      example: 'leave this flow',
       fixed: 'ends the run',
-      about:
-        "Ends this flow here, passed, and goes back to what ran it (outside a flow it ends the test). The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1577,9 +2086,9 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
+      about: 'Ends this flow here, failed.',
+      example: 'fail this flow with "no stock"',
       fixed: 'ends the run',
-      about:
-        "Ends this flow here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1595,9 +2104,9 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
+      about: 'Ends this flow here, failed softly.',
+      example: 'soft-fail this flow with "no stock"',
       fixed: 'ends the run',
-      about:
-        "Ends this flow here, failed softly. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
     },
   ),
   verb(
@@ -1612,14 +2121,22 @@ export const WORDS: WordDef[] = [
     ],
     'data',
     {
-      about: '`track "{{orderId}}" under "order" that was created`.',
+      about: 'Records a business entity the test touched, under a name, with what happened to it.',
+      example: 'track "{{orderId}}" under "order" that was created',
     },
   ),
-  verb('forget', [does('Text')], 'data'),
-  verb('pause', [maybePuts('Thing', 'at', 'Value')], 'flow', {
-    about: "`pause the Clock at '10:00'`.",
+  verb('forget', [does('Text')], 'data', {
+    about: 'Drops a saved value by its name.',
+    example: 'forget "order"',
   }),
-  verb('resume', [does('Thing')], 'flow', { about: '`resume the Clock`.' }),
+  verb('pause', [maybePuts('Thing', 'at', 'Value')], 'flow', {
+    about: 'Stops the Clock, optionally at a time.',
+    example: "pause the Clock at '10:00'",
+  }),
+  verb('resume', [does('Thing')], 'flow', {
+    about: 'Lets the Clock run again.',
+    example: 'resume the Clock',
+  }),
   verb(
     'fail the test',
     [
@@ -1632,52 +2149,57 @@ export const WORDS: WordDef[] = [
       },
     ],
     'flow',
-    {
-      fixed: 'ends the run',
-      about:
-        "Ends the test here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording).",
-    },
+    { about: 'Ends the test here, failed.', example: 'fail the test with "no stock"', fixed: 'ends the run' },
   ),
   verb(
     'leave',
     [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'EndOpts' } }],
     'flow',
     {
+      about: 'Ends a named block the step is inside, passed.',
+      example: 'leave the "Checkout" Step',
       fixed: 'ends the run',
-      about:
-        'Ends a named block the step is inside, passed: `leave the "Checkout" Step`; `fail the "Checkout" Step` ends it failed (a call of the grammar core, 2026-12-13).',
     },
   ),
-  ...['fail', 'soft-fail'].map((k) =>
-    verb(
-      k,
-      [
-        does('Thing'),
-        { template: 'action.options', accepts: { A: 'ActThing', O: 'EndOpts' } },
-        {
-          template: 'action.options.after',
-          accepts: { A: 'ActThing', B: 'Text', O: 'EndOpts' },
-          words: { link: 'because' },
-        },
-        puts('Thing', 'because', 'Text'),
+  ...explained(
+    {
+      fail: ['Ends a named block the step is inside, failed.', 'fail the "Checkout" Step because "no stock"'],
+      'soft-fail': [
+        'Ends a named block the step is inside, failed softly.',
+        'soft-fail the "Checkout" Step because "no stock"',
       ],
-      'flow',
-      {
-        fixed: 'ends the run',
-        about: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (\`with\` after a thing would read as a filter).`,
-      },
-    ),
+    },
+    (k) =>
+      verb(
+        k,
+        [
+          does('Thing'),
+          { template: 'action.options', accepts: { A: 'ActThing', O: 'EndOpts' } },
+          {
+            template: 'action.options.after',
+            accepts: { A: 'ActThing', B: 'Text', O: 'EndOpts' },
+            words: { link: 'because' },
+          },
+          puts('Thing', 'because', 'Text'),
+        ],
+        'flow',
+        { fixed: 'ends the run' },
+      ),
   ),
   verb(
     'call',
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'CallOpts' } }],
     'flow',
     {
-      about:
-        '`call the "Create order" Service`, or a stored function; it is given an input or the current context (`passing "{{order}}"`, `passing the current context`).',
+      about: 'Calls a service or a stored function, with an input or the current context.',
+      example: 'call the "Create order" Service passing "{{order}}"',
     },
   ),
-  verb('return', [does('Any')], 'flow', { fixed: 'ends a called step with what it names' }),
+  verb('return', [does('Any')], 'flow', {
+    about: 'Ends a called step and hands back what it names.',
+    example: 'return "{{order}}"',
+    fixed: 'ends a called step with what it names',
+  }),
   verb(
     'take a screenshot',
     [
@@ -1690,34 +2212,122 @@ export const WORDS: WordDef[] = [
     ],
     'flow',
     {
-      about: 'With a margin: `take a screenshot of the "Total" Section reaching 10 pixels around it`.',
+      about: 'Takes a picture of the page or of one thing on it.',
+      example: 'take a screenshot of the "Total" Section',
     },
   ),
 
   // ----- states
-  ...many('state', 'visible, displayed, invisible, hidden, present', { group: 'presence' }),
-  ...many(
-    'state',
-    'checked, unchecked, selected, unselected, enabled, disabled, expanded, collapsed, minimized, maximized, pressed, unpressed',
-    { group: 'control' },
+  ...explained(
+    {
+      visible: ['A person could see it now, in the viewport.', 'ensure the "Save" Button is visible'],
+      displayed: ['It is drawn on the page, in view or not.', 'ensure the "Footer" Text is displayed'],
+      invisible: ['A person could not see it now.', 'ensure the Loading is invisible'],
+      hidden: ['It is not drawn on the page.', 'ensure the "Details" Section is hidden'],
+      present: ['It is in the page, drawn or not.', 'ensure the "Token" Textbox is present'],
+    },
+    (k) => word('state', k, { group: 'presence' }),
   ),
-  ...many(
-    'state',
-    'required, optional, focused, editable, read-only, empty, filled, blank, invalid, valid, inert, interactive, busy, current',
-    { group: 'field' },
+  ...explained(
+    {
+      checked: ['Ticked or on.', 'ensure the "I agree" Checkbox is checked'],
+      unchecked: ['Not ticked, off.', 'ensure the "Newsletter" Checkbox is unchecked'],
+      selected: ['Chosen.', 'ensure the "Express" Option is selected'],
+      unselected: ['Not chosen.', 'ensure the "Standard" Option is unselected'],
+      enabled: ['A person can use it.', 'ensure the "Pay" Button is enabled'],
+      disabled: ['Greyed out: a person cannot use it.', 'ensure the "Pay" Button is disabled'],
+      expanded: ['Open, showing what it holds.', 'ensure the "Details" Expander is expanded'],
+      collapsed: ['Closed, hiding what it holds.', 'ensure the "Details" Expander is collapsed'],
+      minimized: ['A window hidden to the taskbar.', 'ensure the "Notepad" Window is minimized'],
+      maximized: ['A window as big as the screen.', 'ensure the "Notepad" Window is maximized'],
+      pressed: ['A toggle button pushed in.', 'ensure the "Bold" Button is pressed'],
+      unpressed: ['A toggle button not pushed in.', 'ensure the "Bold" Button is unpressed'],
+    },
+    (k) => word('state', k, { group: 'control' }),
   ),
-  ...many('state', 'true, false, truthy, falsy, resolved', { group: 'value' }),
-  ...many('state', 'running, finished, passed, failed', { group: 'step' }),
+  ...explained(
+    {
+      required: ['Must be filled in before the form is sent.', 'ensure the "Email" Textbox is required'],
+      optional: ['May be left empty.', 'ensure the "Phone" Textbox is optional'],
+      focused: ['Has the keyboard focus.', 'ensure the "Email" Textbox is focused'],
+      editable: ['Can be typed into.', 'ensure the "Name" Textbox is editable'],
+      'read-only': ['Shows a value that cannot be changed.', 'ensure the "Order" Textbox is read-only'],
+      empty: ['Has no value; for a value, an empty text.', 'ensure the "Search" Textbox is empty'],
+      filled: ['Has a value.', 'ensure the "Name" Textbox is filled'],
+      blank: ['Has nothing but spaces, or nothing at all.', 'ensure the "Notes" Textarea is blank'],
+      invalid: ['Marked wrong, as a field with an error is.', 'ensure the "Email" Textbox is invalid'],
+      valid: ['Not marked wrong.', 'ensure the "Email" Textbox is valid'],
+      inert: ['Shown but out of reach, as behind an open dialog.', 'ensure the "Main" Region is inert'],
+      interactive: [
+        'Within reach: nothing covers it or holds it inert.',
+        'ensure the "Pay" Button is interactive',
+      ],
+      busy: ['Marked as loading.', 'ensure the "Orders" Table is busy'],
+      current: [
+        'The current one of its set: the page, the step, the tab.',
+        'ensure the "Billing" Tab is current',
+      ],
+    },
+    (k) => word('state', k, { group: 'field' }),
+  ),
+  ...explained(
+    {
+      true: ['A value that is true.', 'ensure "{{done}}" is true'],
+      false: ['A value that is false.', 'ensure "{{done}}" is false'],
+      truthy: [
+        'A value that counts as true: not empty, not zero, not false.',
+        'ensure "{{token}}" is truthy',
+      ],
+      falsy: ['A value that counts as false: empty, zero or false.', 'ensure "{{error}}" is falsy'],
+      resolved: ['A value with every template filled.', 'ensure "Hi {{name}}" is resolved'],
+    },
+    (k) => word('state', k, { group: 'value' }),
+  ),
+  ...explained(
+    {
+      running: ['A step or a flow still running.', 'ensure the "Watch prices" Step is running'],
+      finished: ['A step or a flow that has ended.', 'ensure the "Watch prices" Step is finished'],
+      passed: ['A step or a test that ended passed.', 'ensure the "Login" Step is passed'],
+      failed: ['A step or a test that ended failed.', 'ensure the "Login" Step is failed'],
+    },
+    (k) => word('state', k, { group: 'step' }),
+  ),
   word('state', 'alike', {
+    about: 'A Clip or a Frozen Page is alike when the page looks as it did when it was taken.',
+    example: 'ensure the "Checkout" Clip is alike',
     group: 'picture',
-    about:
-      'A Clip or a Frozen Page is alike when the page looks as it did when it was kept: `ensure the "Checkout" Clip is alike`.',
   }),
 
   // ----- value types
-  ...many(
-    'valuetype',
-    'text, boolean, color, time, duration, regex, query, element, uuid, lowercase, uppercase, count, content, identifier, raw, mask, key, zip-code',
+  ...many('valuetype', 'color, time, uuid, count, zip-code'),
+
+  // ----- value types
+  ...explained(
+    {
+      text: ['The text a person sees in it.', 'save the "Total" Cell text as "total"'],
+      boolean: ['A value that is true or false.', 'ensure "{{done}}" boolean is true'],
+      duration: [
+        'An amount of time, in any of its units.',
+        'ensure the Step duration is less than 30 seconds',
+      ],
+      regex: ['A pattern written between slashes.', 'ensure the "Order" Text equals /R-\\d+/'],
+      query: ['The description that found it, as words.', 'log the "Save" Button query'],
+      element: ['The element itself, not its text.', 'save the "Total" Cell element as "cell"'],
+      lowercase: ['Its text in lowercase.', 'ensure the "Code" Text lowercase is "a-1"'],
+      uppercase: ['Its text in uppercase.', 'ensure the "Code" Text uppercase is "A-1"'],
+      content: ['Everything inside it as text, hidden parts included.', 'log the "Terms" Section content'],
+      identifier: [
+        'The name a page gives it in its markup (an id or a name).',
+        'log the "Email" Textbox identifier',
+      ],
+      raw: ['A value exactly as it came, nothing cleaned up.', 'log the "Notes" Textarea raw'],
+      mask: [
+        'A value masked: it never shows in logs, records or pictures.',
+        'save "{{token}}" mask as "token"',
+      ],
+      key: ['The key a value was saved under.', 'log the "order" key'],
+    },
+    (k) => word('valuetype', k),
   ),
   word('valuetype', 'number', {
     forms: { many: 'numbers' },
@@ -1728,6 +2338,8 @@ export const WORDS: WordDef[] = [
   }),
   word('valuetype', 'date', { forms: { many: 'dates' } }),
   word('valuetype', 'data', {
+    about: 'Stored data read by a query, as values.',
+    example: 'save the "users" data as "users"',
     aliases: [
       { text: 'json', role: 'one' },
       { text: 'yaml', role: 'one' },
@@ -1741,45 +2353,112 @@ export const WORDS: WordDef[] = [
     forms: { many: 'addresses' },
     aliases: [{ text: 'loose-address', role: 'one' }],
   }),
-  word('valuetype', 'label', { forms: { many: 'labels' } }),
-  word('valuetype', 'value', { forms: { many: 'values' } }),
-  word('valuetype', 'attribute', { forms: { many: 'attributes' } }),
-  word('valuetype', 'error', { forms: { many: 'errors' } }),
-  word('valuetype', 'warning', { forms: { many: 'warnings' } }),
-  word('valuetype', 'info'),
+  word('valuetype', 'label', {
+    about: 'The words that name it.',
+    example: 'ensure the "Email" Textbox label is "Email address"',
+    forms: { many: 'labels' },
+  }),
+  word('valuetype', 'value', {
+    about: 'The value it holds now, as a person sees it.',
+    example: 'ensure the "Name" Textbox value is "Ada"',
+    forms: { many: 'values' },
+  }),
+  word('valuetype', 'attribute', {
+    about: 'A value from its markup, by name; outside human mode.',
+    example: 'log the "Logo" Image "src" attribute',
+    forms: { many: 'attributes' },
+  }),
+  word('valuetype', 'error', {
+    about: 'The error it shows.',
+    example: 'ensure the "Email" Textbox error contains "required"',
+    forms: { many: 'errors' },
+  }),
+  word('valuetype', 'warning', {
+    about: 'The warning it shows.',
+    example: 'ensure the "Password" Textbox warning contains "weak"',
+    forms: { many: 'warnings' },
+  }),
+  word('valuetype', 'info', {
+    about: 'The hint it shows.',
+    example: 'ensure the "Password" Textbox info contains "8 characters"',
+  }),
   word('valuetype', 'status', {
+    about: 'An HTTP status.',
+    example: 'answer "/api/orders" with a "500" status',
     forms: { many: 'statuses' },
-    about: 'An HTTP status: `with a "500" status`.',
   }),
   word('valuetype', 'likeness', {
-    about: 'How alike, in percent: `ensure the "Checkout" Clip likeness is at least 80`.',
+    about: 'How alike, in percent.',
+    example: 'ensure the "Checkout" Clip likeness is at least 95',
   }),
   word('valuetype', 'setting', {
+    about: 'A setting of the Browser, by name.',
+    example: 'set the Browser "Screen size" setting to "390, 844"',
     forms: { many: 'settings' },
-    about: 'A setting of the Browser: `set the Browser "Screen size" setting to "375x812"`.',
   }),
-  word('valuetype', 'cookie', { forms: { many: 'cookies' } }),
+  word('valuetype', 'cookie', {
+    about: 'A cookie of the Browser, by name.',
+    example: 'clear the Browser "token" cookie',
+    forms: { many: 'cookies' },
+  }),
   word('valuetype', 'option', {
+    about: 'The options a Dropdown offers.',
+    example: 'ensure the "Colour" Dropdown options contain "Blue"',
     forms: { many: 'options' },
-    about:
-      'The options a Dropdown offers: `ensure the "Color" Dropdown options equal "Red" and "Blue"` (all of them, in any order), `… options contain "Red"`.',
   }),
-  ...many('valuetype', 'local-storage, session-storage'),
+  ...explained(
+    {
+      'local-storage': [
+        'A value the page keeps in its local storage, by name.',
+        'log the Browser "cart" local-storage',
+      ],
+      'session-storage': [
+        'A value the page keeps in its session storage, by name.',
+        'log the Browser "step" session-storage',
+      ],
+    },
+    (k) => word('valuetype', k),
+  ),
   word('valuetype', 'round', {
+    about: 'How many times a loop has gone round.',
+    example: 'log the Step round',
     forms: { many: 'rounds' },
-    about: 'How many times a loop has gone round: `the Step round`.',
   }),
-  word('valuetype', 'title', { about: 'The page title: `ensure the title is "Main"`.' }),
-  ...many('valuetype', 'resolve, unmask', {
-    about: '`resolve` and `unmask` take a tagged value back to its plain form.',
-  }),
+  word('valuetype', 'title', { about: 'The page title.', example: 'ensure the title is "Checkout"' }),
+  ...explained(
+    {
+      resolve: ['Takes a tagged value back to its plain form.', 'log "{{price}}" resolve'],
+      unmask: [
+        'Shows a masked value as it is, where it is used.',
+        'enter "{{token}}" unmask into the "Token" Textbox',
+      ],
+    },
+    (k) => word('valuetype', k),
+  ),
 
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
   // act on outside the page, and a few of a project's own for the examples
-  word('type', 'Match', { fixed: 'what a pattern or a value type finds in a text' }),
-  word('type', 'Data', { forms: { many: 'Data' }, fixed: 'what a query finds in stored data' }),
-  word('type', 'Root Context', { fixed: 'the context every step can name to get out of the current one' }),
-  word('type', 'Default Context', { fixed: 'the context a line starts in' }),
+  word('type', 'Match', {
+    about: 'What a pattern or a value type finds in a text.',
+    example: 'for every date Match in "{{email}}":',
+    fixed: 'what a pattern or a value type finds in a text',
+  }),
+  word('type', 'Data', {
+    about: 'What a query finds in stored data.',
+    example: 'for every Data in {{orders}}:',
+    forms: { many: 'Data' },
+    fixed: 'what a query finds in stored data',
+  }),
+  word('type', 'Root Context', {
+    about: 'The context every step can name to get out of the current one: the whole screen.',
+    example: 'in the Root Context, click the "Start" Button',
+    fixed: 'the context every step can name to get out of the current one',
+  }),
+  word('type', 'Default Context', {
+    about: 'The context a line starts in.',
+    example: 'in the Default Context, click the "Save" Button',
+    fixed: 'the context a line starts in',
+  }),
   ...CATALOG_TYPES.map((t) =>
     word('type', t.name, {
       forms: t.plural ? { many: t.plural } : undefined,
@@ -1791,24 +2470,71 @@ export const WORDS: WordDef[] = [
       group: 'catalog',
     }),
   ),
-  ...many('type', 'Parent, Child, Ancestor, Descendant', {
-    group: 'relative',
-    about:
-      'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`).',
-  }),
-  ...many(
-    'type',
-    'App, Browser, Page, Clock, Download, Request, Profile, Step, Service, File, Passkey, Clip, Frozen Page',
+  ...explained(
     {
-      group: 'outside the page',
-      about:
-        'Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog.',
+      Parent: ['The element that directly holds the one on its left.', 'click the Parent of the "Ada" Text'],
+      Child: ['An element directly inside the one on its left.', 'click the 1st Child of the "Menu" List'],
+      Ancestor: [
+        'Any element that holds the one on its left, however far up.',
+        'ensure an Ancestor of the "Ada" Text is a Row',
+      ],
+      Descendant: [
+        'Any element inside the one on its left, however deep.',
+        'ensure no Descendant of the "Menu" List is focused',
+      ],
     },
+    (k) => word('type', k, { group: 'relative' }),
   ),
-  ...many('type', 'Record, Header, Footer, Address, Price, Status', {
-    group: 'examples',
-    about: "A project's own type, here for the example sentences.",
-  }),
+  ...explained(
+    {
+      App: ['A desktop app or a named app of the project.', 'open the "Notepad" App'],
+      Browser: ['A browser, with its tabs, settings, cookies and storage.', 'open a new Browser'],
+      Page: ['A page of the browser, or a named page of the project.', 'navigate to the "Kitchen" Page'],
+      Clock: ["The page's clock, which a test may stop and move on.", 'advance the Clock by 2 minutes'],
+      Download: ['A file the browser downloaded.', 'wait for a Download'],
+      Request: ['A call the page made to a server.', 'wait for a Request containing "/api/orders"'],
+      Profile: ['A named profile of the project.', 'run "Checkout" using the "admin" Profile'],
+      Step: ['A named step of the test.', 'leave the "Checkout" Step'],
+      Service: ['A service call the project defines.', 'call the "Create order" Service'],
+      File: [
+        'A file, by its name.',
+        'attach a new "notes.txt" File containing "{{notes}}" to the File Upload',
+      ],
+      Passkey: ['A passkey of the browser.', 'add a Passkey to the Browser'],
+      Clip: [
+        'A picture of part of the page, kept to compare with later.',
+        'ensure the "Checkout" Clip is alike',
+      ],
+      'Frozen Page': [
+        'A copy of the page kept at a moment, to compare with later.',
+        'ensure the "Basket" Frozen Page is alike',
+      ],
+    },
+    (k) => word('type', k, { group: 'outside the page' }),
+  ),
+  ...explained(
+    {
+      Record: ["A project's own element type, used by the example sentences.", 'click the "Order" Record'],
+      Header: [
+        "A project's own element type, used by the example sentences.",
+        'ensure the Header contains "Shop"',
+      ],
+      Footer: [
+        "A project's own element type, used by the example sentences.",
+        'ensure the Footer contains "Contact"',
+      ],
+      Address: [
+        "A project's own element type, used by the example sentences.",
+        'ensure the Address contains "Main Street"',
+      ],
+      Price: ["A project's own element type, used by the example sentences.", 'ensure the Price is "$40"'],
+      Status: [
+        "A project's own element type, used by the example sentences.",
+        'ensure the Status is "Shipped"',
+      ],
+    },
+    (k) => word('type', k, { group: 'examples' }),
+  ),
 ];
 
 // ---------- the fixed words and marks: what each does (for lookup; the templates hold the rules) ----------

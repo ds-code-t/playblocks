@@ -42,6 +42,7 @@ export const REPORTPORTAL_BLOCK: SettingsBlockDef = {
   name: 'ReportPortal',
   builtIn: true,
   help: 'Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal.',
+  example: "reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop', launch: 'nightly' }",
   fields: {
     endpoint: { type: 'text', help: 'The server, for example https://rp.example.com/api/v1' },
     project: { type: 'text', help: 'The ReportPortal project' },

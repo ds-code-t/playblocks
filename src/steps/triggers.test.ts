@@ -30,7 +30,9 @@ test('triggers merge by name like hooks: add, merge into an inherited one, switc
     'loop limit': { on: 'loop', passes: 5 },
     mine: { on: 'each step', step: 'x' },
   });
-  assert.deepEqual(m['loop limit'], { on: 'loop', passes: 5, over: 600_000, onLimit: 'fail' });
+  const { about, example, ...rest } = m['loop limit'] as unknown as Record<string, unknown>;
+  assert.deepEqual(rest, { on: 'loop', passes: 5, over: 600_000, onLimit: 'fail' });
+  assert.ok(about && example, 'the shipped trigger keeps its explanation');
   assert.equal(mergeTriggers(m, { mine: 'off' }).mine, 'off');
 });
 

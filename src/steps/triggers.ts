@@ -78,7 +78,14 @@ export type Triggers = Record<string, TriggerItem | 'off'>;
 
 /** The built-in triggers, on the master block by default. */
 export const DEFAULT_TRIGGERS: Triggers = {
-  'loop limit': { on: 'loop', passes: 1000, over: 10 * 60_000, onLimit: 'fail' },
+  'loop limit': {
+    about: 'Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step.',
+    example: "triggers: { 'loop limit': { on: 'loop', passes: 50, over: 60000, onLimit: 'fail' } }",
+    on: 'loop',
+    passes: 1000,
+    over: 10 * 60_000,
+    onLimit: 'fail',
+  },
 };
 
 const KEYS = new Set([

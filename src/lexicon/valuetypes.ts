@@ -387,6 +387,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'float',
+    about: 'A number with a decimal point.',
     of: 'number',
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
     check: isNumberText,
@@ -394,6 +395,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'integer',
+    about: 'A whole number.',
     of: 'number',
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?![.\d])`,
     check: (s) => isNumberText(s) && Number.isInteger(Number(plainNumber(s))),
@@ -402,6 +404,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'count',
+    about: 'How many there are: a whole number from 0.',
     of: 'integer',
     pattern: String.raw`(?<![-+\d])\d+(?![.\d])`,
     check: (s) => /^\d+$/.test(s.trim()),
@@ -431,6 +434,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'time',
+    about: 'A time of day: hours and minutes, with seconds and AM or PM as written.',
     pattern: String.raw`\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?`,
     check: (s) => {
       const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s?([AaPp])?/.exec(s);
@@ -448,6 +452,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'color',
+    about: 'A colour written as hex, rgb() or hsl().',
     pattern: String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|(?:rgb|hsl)a?\([^)]*\)`,
     examples: ['#d32f2f', 'rgb(0, 128, 0)'],
     generate: () =>
@@ -457,6 +462,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'email',
+    about: 'An email address.',
     pattern: String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
     examples: ['ada@example.com'],
     generate: () => `user${Math.floor(Math.random() * 1e6)}@example.com`,
@@ -467,6 +473,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'url',
+    about: 'A web address.',
     pattern: String.raw`https?://[^\s"'<>]+[^\s"'<>.,;:!?)]`,
     examples: ['https://example.com/help'],
     generate: () => `https://example.com/${pick(['help', 'orders', 'account', 'cart'])}`,
@@ -535,6 +542,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'uuid',
+    about: 'A UUID: 32 hex digits in five groups.',
     pattern: String.raw`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`,
     examples: ['123e4567-e89b-12d3-a456-426614174000'],
     generate: () => crypto.randomUUID(),

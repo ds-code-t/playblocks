@@ -77,10 +77,26 @@ export interface SecretFieldDef {
 
 /** PlayBlocks' built-in definitions, referenced by default (together they are isSecretField's rule). */
 export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
-  { usual: 'password' },
-  { usual: 'card' },
-  { usual: 'one-time code' },
-  { usual: 'named secret' },
+  {
+    usual: 'password',
+    about: 'A password field: an input of type password, or one the page names as a password.',
+    example: 'The "Password" box of a sign-in form.',
+  },
+  {
+    usual: 'card',
+    about: 'A payment card field: the number, the expiry date or the security code.',
+    example: 'The "Card number" box of a checkout.',
+  },
+  {
+    usual: 'one-time code',
+    about: 'A one-time code field, such as a code sent by text message.',
+    example: 'The "Verification code" box after a sign-in.',
+  },
+  {
+    usual: 'named secret',
+    about: 'A field whose name, label or placeholder says it holds a secret: a token, an API key, a PIN.',
+    example: 'The "API key" box of a settings page.',
+  },
 ];
 
 /**

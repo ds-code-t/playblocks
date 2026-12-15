@@ -36,16 +36,19 @@ export type SignalMap = Record<string, SignalDef | 'off'>;
 /** PlayBlocks' universal signals (a built-in definition: referenced, copied to change). */
 export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
   'page-not-found': {
+    example: 'The page shows "Page not found".',
     about: 'The page said it was not found (404). A link or address is wrong, or the item was removed.',
     level: 'error',
     on: { text: ["'page not found'", "'404 not found'"] },
   },
   'server-error-page': {
+    example: 'The page shows "Internal Server Error".',
     about: 'The page showed a server error (500). Look at failed requests around this step.',
     level: 'error',
     on: { text: ["'internal server error'", "'500 internal'"] },
   },
   'something-went-wrong': {
+    example: 'The page shows "Something went wrong".',
     about:
       'The page showed a general error message. The app hit an error it did not explain; look at failed requests and page errors around this step first.',
     level: 'error',
@@ -54,61 +57,73 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
     },
   },
   'try-again-later': {
+    example: 'The page shows "Service unavailable, try again later".',
     about: 'The page asked to try again later: a service was busy or down.',
     level: 'warn',
     on: { text: ["'try again later'", "'service unavailable'"] },
   },
   'access-denied': {
+    example: 'The page shows "Access denied".',
     about: 'The page refused access. The user lacks a right, or a login did not take.',
     level: 'warn',
     on: { text: ["'access denied'", "'forbidden'", "'not authorized'", "'not authorised'"] },
   },
   'session-expired': {
+    example: 'The page shows "Your session expired, please sign in again".',
     about: 'The session ended: the user was logged out. A timeout or a login shared between tests.',
     level: 'warn',
     on: { text: ["'session expired'", "'you have been logged out'", "'please sign in again'"] },
   },
   'browser-error-page': {
+    example: 'Chrome shows "This site can\'t be reached" (ERR_CONNECTION_REFUSED).',
     about: 'The browser could not reach the site (its own error page). Network, proxy or address.',
     level: 'error',
     on: { text: ["'this site can’t be reached'", "'this site can't be reached'", '/ERR_[A-Z_]{4,}/'] },
   },
   'red-error-icon': {
+    example: 'A red circle with a white cross appears beside a field.',
     about: 'A red error icon (a circle with a cross) appeared on the screen.',
     level: 'warn',
     on: { image: { builtin: 'red-cross', likeness: 0.8 } },
   },
   'warning-icon': {
+    example: 'A yellow warning triangle appears in a banner.',
     about: 'A warning triangle appeared on the screen.',
     level: 'info',
     on: { image: { builtin: 'warning-triangle', likeness: 0.8 } },
   },
   'blank-screen': {
+    example: 'After a click the screen stays plain white.',
     about: 'The screen was blank (one colour almost everywhere) after the first step: the page did not draw.',
     level: 'warn',
     on: { blank: 0.98 },
   },
   'page-error': {
+    example: 'The page throws "TypeError: cart is undefined" and nothing catches it.',
     about: 'The page threw an error nobody caught (in its own scripts).',
     level: 'error',
     on: { log: { source: 'pageerror' } },
   },
   'console-error': {
+    example: 'The console shows "Failed to load resource".',
     about: "The page logged an error to the browser's console.",
     level: 'warn',
     on: { log: { source: 'console', level: 'error' } },
   },
   'server-5xx': {
+    example: 'POST /api/orders answers 503.',
     about: 'A request to the server failed with a 5xx status.',
     level: 'error',
     on: { log: { source: 'net', status: '>=500' } },
   },
   'client-4xx': {
+    example: 'GET /api/orders/42 answers 404.',
     about: 'A request was refused with a 4xx status (missing, not allowed, bad input).',
     level: 'info',
     on: { log: { source: 'net', status: '>=400' } },
   },
   certificate: {
+    example: 'The log says "unable to get local issuer certificate".',
     about:
       'A certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name).',
     level: 'error',
@@ -119,6 +134,7 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
     },
   },
   proxy: {
+    example: 'The log says "407 Proxy Authentication Required".',
     about: 'A proxy problem (unreachable, or it asked for a login).',
     level: 'error',
     on: {

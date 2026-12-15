@@ -32,36 +32,67 @@ const ICONISH =
 
 export const CATALOG: Record<string, Category> = {
   // ---- 1. Actions ----
-  button: { roles: ['button'], routes: OWN },
+  button: {
+    about: 'A control a person presses to do something, named by the words on it.',
+    example: 'click the "Save" Button',
+    roles: ['button'],
+    routes: OWN,
+  },
   'icon button': {
+    about: 'A button with no words on it, named by its label for screen readers or its icon.',
+    example: 'click the "Settings" Icon Button',
     roles: ['button'],
     wordless: true,
     hiddenNames: true,
     routes: ['on it', 'attributes', 'icon name'],
   },
   'submit button': {
+    about: 'The button that sends a form.',
+    example: 'click the Submit Button',
     roles: [],
     css: 'button[type="submit"], input[type="submit"], form button:not([type])',
     routes: OWN,
   },
-  link: { roles: ['link'], routes: OWN },
+  link: {
+    about: 'Text or a picture that goes to another page or place when clicked.',
+    example: 'click the "Forgot password" Link',
+    roles: ['link'],
+    routes: OWN,
+  },
   'menu item': {
+    about: 'One choice in a menu.',
+    example: 'click the "Rename" Menu Item',
     roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
     aliases: ['menuitem'],
     mousePath: 'horizontal',
     routes: OWN,
   },
-  tab: { roles: ['tab'], routes: OWN },
+  tab: {
+    about: 'One of a row of tabs; choosing it shows its panel.',
+    example: 'click the "Billing" Tab',
+    roles: ['tab'],
+    routes: OWN,
+  },
   // A close relative: found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
+    about: 'A control that is on or off: a checkbox, a switch or a pressed button.',
+    example: 'ensure the "Dark mode" Toggle is checked',
     defaultValue: 'checked',
     roles: [],
     variants: [{ usual: 'checkbox' }, { query: 'role=switch OR css=[aria-pressed]' }],
     routes: CONTROL,
   },
-  switch: { roles: ['switch'], routes: CONTROL, defaultValue: 'checked' },
+  switch: {
+    about: 'An on-off switch, checked when on.',
+    example: 'click the "Notifications" Switch',
+    roles: ['switch'],
+    routes: CONTROL,
+    defaultValue: 'checked',
+  },
   expander: {
+    about: 'A control that opens or closes a part of the page, often an arrow.',
+    example: 'click the "Details" Expander',
     roles: [],
     css: '[aria-expanded]:not([role="combobox"]):not(select):not(input), summary',
     aliases: ['expand icon', 'disclosure', 'collapse icon', 'expand button', 'collapse button'],
@@ -72,6 +103,8 @@ export const CATALOG: Record<string, Category> = {
   // ---- 2. Inputs and fields ----
   // A number field (spinbutton) is a text box to a person, too.
   textbox: {
+    about: 'A box a person types one line of text into, named by its label.',
+    example: 'enter "Ada" into the "Name" Textbox',
     defaultValue: 'value',
     content: 'value',
     roles: ['textbox', 'searchbox', 'spinbutton'],
@@ -80,22 +113,41 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   textarea: {
+    about: 'A box for several lines of text.',
+    example: 'enter "Ring twice" into the "Notes" Textarea',
     roles: [],
     css: 'textarea, [role="textbox"][aria-multiline="true"]',
     aliases: ['text area'],
     routes: CONTROL,
   },
-  spinbutton: { roles: ['spinbutton'], aliases: ['number field'], routes: CONTROL },
-  searchbox: { roles: ['searchbox'], aliases: ['search box'], plural: 'searchboxes', routes: CONTROL },
+  spinbutton: {
+    about: 'A number box with arrows to go up and down.',
+    example: 'enter "3" into the "Quantity" Spinbutton',
+    roles: ['spinbutton'],
+    aliases: ['number field'],
+    routes: CONTROL,
+  },
+  searchbox: {
+    about: 'A box for search words.',
+    example: 'enter "shoes" into the Searchbox',
+    roles: ['searchbox'],
+    aliases: ['search box'],
+    plural: 'searchboxes',
+    routes: CONTROL,
+  },
   // The Active Element: whatever has the keyboard focus now, read from the
   // browser, not by words. `enter "x"` with no target and no context enters into it.
   'active element': {
+    about: 'The one thing that has the keyboard focus now.',
+    example: 'ensure the Active Element is the "Email" Textbox',
     roles: [],
     css: ':focus',
     wordless: true,
     plural: 'active elements',
   },
   'password box': {
+    about: 'A box whose typed characters are hidden.',
+    example: 'enter "{{secret:password}}" into the Password Box',
     roles: [],
     css: 'input[type="password"]',
     aliases: ['password field'],
@@ -103,6 +155,8 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'date box': {
+    about: 'A box that takes a date, usually with a calendar.',
+    example: 'enter "2026-12-24" into the "Delivery" Date Box',
     roles: [],
     css: 'input[type="date"], input[type="datetime-local"], input[type="month"], input[type="week"], input[placeholder*="date" i], input[name*="date" i], input[id*="date" i], input[aria-label*="date" i]',
     aliases: ['date picker', 'date textbox', 'date field'],
@@ -110,12 +164,16 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'file upload': {
+    about: 'A place that takes a file: a file input or a drop zone.',
+    example: 'attach "report.pdf" to the File Upload',
     roles: [],
     css: 'input[type="file"], [class*="dropzone" i], [class*="drop-zone" i]',
     aliases: ['file input'],
     routes: CONTROL,
   },
   input: {
+    about: 'Any control a person fills in or sets: a box, a checkbox, a radio, a slider, a dropdown.',
+    example: 'ensure every Input in the Form is enabled',
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
     routes: CONTROL,
   },
@@ -124,6 +182,8 @@ export const CATALOG: Record<string, Category> = {
   // library builds the shape is a sub-definition inside the variant, matched by itself and never
   // named in steps. First match decides: multiselect, then editable, then searchable.
   dropdown: {
+    about: 'A control that opens a list to choose from, a native select or one an app draws.',
+    example: 'select "Blue" from the "Colour" Dropdown',
     defaultValue: 'value',
     content: 'value',
     roles: ['combobox', 'listbox'],
@@ -166,14 +226,32 @@ export const CATALOG: Record<string, Category> = {
       },
     ],
   },
-  combobox: { roles: ['combobox'], routes: CONTROL },
-  listbox: { roles: ['listbox'], routes: CONTROL },
+  combobox: {
+    about: 'A box that is typed into and offers a list to choose from.',
+    example: 'enter "Par" into the "City" Combobox',
+    roles: ['combobox'],
+    routes: CONTROL,
+  },
+  listbox: {
+    about: 'A list of options shown open, one or several chosen.',
+    example: 'select "Large" from the "Size" Listbox',
+    roles: ['listbox'],
+    routes: CONTROL,
+  },
   // An Option counts as displayed when a person could pick it: shown, or in a dropdown that is
   // shown and can be opened, and enabled.
-  option: { roles: ['option'], routes: OWN, states: { displayed: 'builtin:pickable' } },
+  option: {
+    about: 'One choice in a dropdown or a list.',
+    example: 'click the "Express" Option',
+    roles: ['option'],
+    routes: OWN,
+    states: { displayed: 'builtin:pickable' },
+  },
   // Whatever is chosen inside its context: the picked option, the chosen radio, the selected
   // rows or items, the open tab; a multi-select gives several.
   selection: {
+    about: 'The options chosen now, in any list.',
+    example: 'ensure the Selection contains "Large"',
     roles: [],
     query:
       'css=option:checked, [role="option"][aria-selected="true"], [role="tab"][aria-selected="true"], [role="row"][aria-selected="true"], [role="treeitem"][aria-selected="true"], [role="gridcell"][aria-selected="true"], input[type="radio"]:checked, [role="radio"][aria-checked="true"], [role="menuitemradio"][aria-checked="true"]',
@@ -184,6 +262,8 @@ export const CATALOG: Record<string, Category> = {
   // A dropdown's chosen value, without naming the dropdown: the picked option of a native
   // or ARIA list, or the field of a combobox that shows its value itself.
   'dropdown selection': {
+    about: 'The option chosen now in a dropdown.',
+    example: 'ensure the "Colour" Dropdown Selection is "Blue"',
     roles: [],
     query:
       'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list]',
@@ -191,73 +271,160 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
-  checkbox: { roles: ['checkbox'], routes: CONTROL, defaultValue: 'checked' },
-  radio: { roles: ['radio'], aliases: ['radio button'], routes: CONTROL, defaultValue: 'checked' },
-  slider: { roles: ['slider'], routes: CONTROL },
+  checkbox: {
+    about: 'A box that is ticked or not.',
+    example: 'click the "I agree" Checkbox',
+    roles: ['checkbox'],
+    routes: CONTROL,
+    defaultValue: 'checked',
+  },
+  radio: {
+    about: 'One of a group of choices of which only one is chosen.',
+    example: 'click the "Express" Radio',
+    roles: ['radio'],
+    aliases: ['radio button'],
+    routes: CONTROL,
+    defaultValue: 'checked',
+  },
+  slider: {
+    about: 'A handle dragged along a track to set a number.',
+    example: 'set the "Volume" Slider to "80"',
+    roles: ['slider'],
+    routes: CONTROL,
+  },
   // Field: a value named by its label, three shapes: a control by its label, a read-only
   // value beside its label (right on its line, else just below), or a table cell under its column
   // header. Column headers are never a read-only Field's label.
   field: {
+    about: 'A labelled value: a box to fill in, or a value shown read-only beside its label.',
+    example: 'ensure the "Email" Field is "ada@example.com"',
     roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'],
     routes: ['linked', 'shared box', 'value beside', 'column band'],
   },
   // ---- 3. Tables, grids and lists ----
-  table: { roles: ['table', 'grid', 'treegrid'], aliases: ['data grid'], routes: LINKED_NAME },
-  grid: { roles: ['grid', 'table', 'treegrid'], routes: LINKED_NAME },
+  table: {
+    about: 'Rows and columns of cells.',
+    example: 'ensure the "Orders" Table contains "Shipped"',
+    roles: ['table', 'grid', 'treegrid'],
+    aliases: ['data grid'],
+    routes: LINKED_NAME,
+  },
+  grid: {
+    about: 'A table a person moves around in and edits, cell by cell.',
+    example: 'click the Cell in the 2nd Row of the Grid',
+    roles: ['grid', 'table', 'treegrid'],
+    routes: LINKED_NAME,
+  },
   // A row is named by its label cell when a clue marks a label column (header cells, the row-header
   // role, an aria-label, numbering running down it, a style kept down the column and unlike the
   // rest), otherwise by its whole text ("containing" for part). Item 13, batch 5.
-  row: { roles: ['row'], routes: ['row label'], of: { cell: 'in' } },
+  row: {
+    about: 'One row of a table, named by the text in it.',
+    example: 'click the Checkbox in the Row containing "Ada"',
+    roles: ['row'],
+    routes: ['row label'],
+    of: { cell: 'in' },
+  },
   'header row': {
+    about: 'The row of column titles at the top of a table.',
+    example: 'ensure the Header Row contains "Total"',
     roles: [],
     css: 'thead tr, tr:has(> th:not([scope="row"])), [role="row"]:has(> [role="columnheader"])',
     routes: OWN,
   },
-  'column header': { roles: ['columnheader'], aliases: ['table header'], routes: OWN },
-  'row header': { roles: ['rowheader'], routes: OWN },
+  'column header': {
+    about: 'The title of one column.',
+    example: 'click the "Price" Column Header',
+    roles: ['columnheader'],
+    aliases: ['table header'],
+    routes: OWN,
+  },
+  'row header': {
+    about: 'The title of one row, in its first cell.',
+    example: 'ensure the "Q1" Row Header exists',
+    roles: ['rowheader'],
+    routes: OWN,
+  },
   // Cell is a value cell only: header cells are their own types. Named by its own text,
   // or by its column header's words (the column band), in a row given as context.
   // A Cell's identifier is its column header: `the "Price" Cell` is
   // the cell under Price, and the cell showing $5 is `the Cell containing "$5"`. With no header
   // above it, it answers to its own words (a call for this build; Dan's open question).
   cell: {
+    about: 'One cell of a table, named by its column and its text.',
+    example: 'ensure the "Total" Cell in the last Row is "$40"',
     roles: ['cell', 'gridcell'],
     routes: ['on it without a header', 'column band', 'row band'],
     of: { 'column header': 'builtin:header' },
   },
   // The value cells under one column header, named by the header's words.
   column: {
+    about: 'The cells of one column, named by its header.',
+    example: 'ensure every Cell of the "Status" Column is "Done"',
     roles: ['cell', 'gridcell'],
     routes: ['column band'],
     columnOnly: true,
     of: { 'column header': 'builtin:header' },
   },
   'header filter': {
+    about: 'A filter box or choice inside a column header.',
+    example: 'enter "Ada" into the "Name" Header Filter',
     roles: [],
     css: 'th input, th select, [role="columnheader"] input, [role="columnheader"] [role="combobox"], thead input, thead select, .ag-floating-filter input, [class*="column-filter" i], [class*="header-filter" i]',
     aliases: ['column filter'],
     routes: ['column band'],
   },
   'sort control': {
+    about: 'What sorts a table by a column.',
+    example: 'click the "Price" Sort Control',
     roles: [],
     css: '[aria-sort], th button[aria-label*="sort" i], [role="columnheader"] button[aria-label*="sort" i], [role="columnheader"] [class*="sort" i], th [class*="sort" i]',
     aliases: ['sort button'],
     routes: ['column band'],
   },
   pagination: {
+    about: 'The page numbers and next and previous controls of a long list.',
+    example: 'click the "Next" Link in the Pagination',
     roles: [],
     css: '[class*="pagination" i], [class*="pager" i], nav[aria-label*="pagination" i], nav[aria-label*="pages" i], mat-paginator, .ag-paging-panel',
     aliases: ['pager'],
     plural: 'paginations',
     routes: OWN,
   },
-  list: { roles: ['list'], routes: LINKED_NAME },
-  item: { roles: ['listitem', 'option', 'menuitem', 'treeitem'], routes: OWN },
-  'list item': { roles: ['listitem'], routes: OWN },
-  tree: { roles: ['tree'], routes: LINKED_NAME },
-  'tree item': { roles: ['treeitem'], routes: OWN },
+  list: {
+    about: 'A list of items.',
+    example: 'ensure the "Tasks" List contains "Buy milk"',
+    roles: ['list'],
+    routes: LINKED_NAME,
+  },
+  item: {
+    about: 'One item of a list, a menu, a tree or a listbox.',
+    example: 'click the "Milk" Item',
+    roles: ['listitem', 'option', 'menuitem', 'treeitem'],
+    routes: OWN,
+  },
+  'list item': {
+    about: 'One item of a list.',
+    example: 'ensure the 3rd List Item contains "Eggs"',
+    roles: ['listitem'],
+    routes: OWN,
+  },
+  tree: {
+    about: 'Nested items that open and close, like folders.',
+    example: 'expand the "Documents" Tree Item in the Tree',
+    roles: ['tree'],
+    routes: LINKED_NAME,
+  },
+  'tree item': {
+    about: 'One item of a tree.',
+    example: 'expand the "Documents" Tree Item',
+    roles: ['treeitem'],
+    routes: OWN,
+  },
   // ---- 4. Containers ----
   section: {
+    about: 'A named part of the page: a region, a form, a group, the navigation.',
+    example: 'in the "Shipping" Section, click the "Edit" Button',
     roles: [
       'region',
       'main',
@@ -272,52 +439,113 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   region: {
+    about: 'A landmark of the page: the main part, the banner, the navigation, the footer.',
+    example: 'ensure the "Main" Region contains "Welcome"',
     roles: ['region', 'main', 'navigation', 'banner', 'contentinfo', 'complementary', 'form', 'search'],
     routes: LINKED_NAME,
   },
   'expandable section': {
+    about: 'A part of the page that opens and closes under its header, as in an accordion.',
+    example: 'expand the "FAQ" Expandable Section',
     roles: [],
     css: 'details, .accordion-item, .accordion-collapse, mat-expansion-panel, .MuiAccordion-root, .ant-collapse-item, [role="region"][aria-labelledby]',
     aliases: ['accordion', 'collapsible'],
     routes: LINKED_NAME,
   },
   'expandable header': {
+    about: 'The header that opens and closes an expandable section.',
+    example: 'click the "Returns" Expandable Header',
     roles: [],
     css: 'summary, .accordion-header, .accordion-button, mat-expansion-panel-header, .MuiAccordionSummary-root, .ant-collapse-header, [aria-expanded][aria-controls]:not([role="combobox"])',
     aliases: ['accordion header'],
     routes: OWN,
   },
   card: {
+    about: "A box that groups one item's details, as in a list of products.",
+    example: 'in the Card containing "Red Shoes", click the "Add" Button',
     roles: [],
     css: '.card, mat-card, .mat-mdc-card, .mdc-card, .MuiCard-root, .ant-card, .slds-card, [class~="tile"], [class*="-card " i], [class$="-card" i]',
     aliases: ['tile'],
     routes: LINKED_NAME,
   },
-  tabpanel: { roles: ['tabpanel'], aliases: ['tab panel'], routes: LINKED_NAME },
+  tabpanel: {
+    about: 'The panel a tab shows.',
+    example: 'ensure the "Billing" Tabpanel contains "Invoices"',
+    roles: ['tabpanel'],
+    aliases: ['tab panel'],
+    routes: LINKED_NAME,
+  },
   dialog: {
+    about: 'A window over the page that asks or tells something; found wherever it opens.',
+    example: 'in the "Confirm" Dialog, click the "OK" Button',
     roles: ['dialog', 'alertdialog'],
     where: 'anywhere',
     aliases: ['modal', 'popup window'],
     routes: LINKED_NAME,
   },
   popup: {
+    about: 'Anything that pops up over the page: a dialog, a menu, a list or a tooltip.',
+    example: 'ensure the Popup contains "Saved"',
     roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'],
     where: 'anywhere',
     routes: LINKED_NAME,
   },
-  menu: { roles: ['menu', 'menubar'], routes: LINKED_NAME },
-  toolbar: { roles: ['toolbar'], routes: LINKED_NAME },
-  form: { roles: ['form'], routes: LINKED_NAME },
-  navigation: { roles: ['navigation'], routes: LINKED_NAME },
-  window: { roles: ['window', 'dialog'] },
-  pane: { roles: ['group', 'region'], routes: LINKED_NAME },
-  group: { roles: ['group'], routes: LINKED_NAME },
+  menu: {
+    about: 'A list of commands that opens from a button or sits in a bar.',
+    example: 'in the "File" Menu, click the "Open" Menu Item',
+    roles: ['menu', 'menubar'],
+    routes: LINKED_NAME,
+  },
+  toolbar: {
+    about: 'A row of controls for the part of the page it sits in.',
+    example: 'in the Toolbar, click the "Bold" Button',
+    roles: ['toolbar'],
+    routes: LINKED_NAME,
+  },
+  form: {
+    about: 'A set of fields sent together.',
+    example: 'in the "Sign up" Form, click the Submit Button',
+    roles: ['form'],
+    routes: LINKED_NAME,
+  },
+  navigation: {
+    about: 'The links that move around the site or the app.',
+    example: 'in the Navigation, click the "Orders" Link',
+    roles: ['navigation'],
+    routes: LINKED_NAME,
+  },
+  window: {
+    about: "A window: a desktop app's window, or a dialog drawn as one.",
+    example: 'maximize the "Notepad" Window',
+    roles: ['window', 'dialog'],
+  },
+  pane: {
+    about: 'A part of a window or a page with its own content, often beside another.',
+    example: 'in the "Preview" Pane, click the "Print" Button',
+    roles: ['group', 'region'],
+    routes: LINKED_NAME,
+  },
+  group: {
+    about: 'Controls grouped under one name, such as a set of radios.',
+    example: 'click the "Express" Radio in the "Delivery" Group',
+    roles: ['group'],
+    routes: LINKED_NAME,
+  },
   // A frame: by its title, name or id (cleaned), by the tab or heading that names it,
   // or by position.
-  frame: { roles: [], css: 'iframe, frame', aliases: ['iframe'], routes: ['linked name', 'attributes'] },
+  frame: {
+    about: 'A page inside the page (an iframe).',
+    example: 'in the "Payment" Frame, enter "4242" into the "Card" Textbox',
+    roles: [],
+    css: 'iframe, frame',
+    aliases: ['iframe'],
+    routes: ['linked name', 'attributes'],
+  },
   // ---- 5. Messages and status ----
   // Error, Warning and Info: ordinary element types; the old fixed looks are their default.
   error: {
+    about: 'An error message, such as one under a field that is wrong.',
+    example: 'ensure the Error near the "Email" Textbox contains "required"',
     roles: [],
     css: '[role="alert"], .error, .errors, .invalid-feedback, .field-error, .error-message, [class*="error" i], [class*="invalid" i]',
     aliases: ['error message', 'validation message'],
@@ -325,6 +553,8 @@ export const CATALOG: Record<string, Category> = {
     severity: 'error',
   },
   warning: {
+    about: 'A warning message.',
+    example: 'ensure the Warning contains "expires soon"',
     roles: [],
     css: '[class*="warning" i], [class*="warn" i]',
     aliases: ['warning message'],
@@ -332,6 +562,8 @@ export const CATALOG: Record<string, Category> = {
     severity: 'warning',
   },
   info: {
+    about: 'A hint or an information message.',
+    example: 'ensure the Info below the "Password" Textbox contains "8 characters"',
     roles: [],
     css: '[class*="info" i], .help, .hint, .help-text, [class*="hint" i], [role="status"]',
     aliases: ['info message'],
@@ -340,6 +572,8 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'error banner': {
+    about: 'A message across the page that says something failed.',
+    example: 'ensure the Error Banner contains "Payment declined"',
     roles: [],
     query: `(${MESSAGE}) AND severity=error`,
     aliases: ['error alert', 'error notification'],
@@ -347,6 +581,8 @@ export const CATALOG: Record<string, Category> = {
     severity: 'error',
   },
   'warning banner': {
+    about: 'A message across the page that warns.',
+    example: 'ensure the Warning Banner exists',
     roles: [],
     query: `(${MESSAGE}) AND severity=warning`,
     aliases: ['warning alert'],
@@ -354,6 +590,8 @@ export const CATALOG: Record<string, Category> = {
     severity: 'warning',
   },
   'info banner': {
+    about: 'A message across the page that informs.',
+    example: 'ensure the Info Banner contains "maintenance"',
     roles: [],
     query: `(${MESSAGE}) AND severity=info`,
     aliases: ['info alert', 'message bar'],
@@ -361,22 +599,40 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'success banner': {
+    about: 'A message across the page that says something worked.',
+    example: 'ensure the Success Banner contains "Saved"',
     roles: [],
     query: `(${MESSAGE}) AND severity=success`,
     aliases: ['success alert'],
     routes: OWN,
     severity: 'success',
   },
-  alert: { roles: ['alert', 'alertdialog'], where: 'anywhere', routes: OWN },
+  alert: {
+    about: 'A message the page announces at once, often urgent.',
+    example: 'ensure the Alert contains "Session ends in 1 minute"',
+    roles: ['alert', 'alertdialog'],
+    where: 'anywhere',
+    routes: OWN,
+  },
   toast: {
+    about: 'A short message that appears for a moment, usually in a corner.',
+    example: 'ensure the Toast contains "Copied"',
     roles: [],
     css: '[class*="toast" i], [class*="snackbar" i], [class*="snack-bar" i], mat-snack-bar-container, .MuiSnackbar-root, .ant-message-notice, .ant-notification-notice, [data-sonner-toast]',
     aliases: ['snackbar'],
     where: 'anywhere',
     routes: OWN,
   },
-  tooltip: { roles: ['tooltip'], where: 'anywhere', routes: ['on it', 'linked name'] },
+  tooltip: {
+    about: 'The small note that shows while the mouse is over something.',
+    example: 'hover over the "Info" Icon, then ensure the Tooltip contains "VAT included"',
+    roles: ['tooltip'],
+    where: 'anywhere',
+    routes: ['on it', 'linked name'],
+  },
   badge: {
+    about: 'A small label or count on something, such as a chip or a number on an icon.',
+    example: 'ensure the Badge in the "Cart" Button is "3"',
     roles: [],
     css: '[class*="badge" i], [class*="chip" i], [class~="pill"], [class*="-pill" i], [class~="tag"], [class*="-tag" i], [class~="label-pill"], mat-chip, .MuiChip-root, .ant-tag, .slds-badge',
     aliases: ['status badge', 'chip', 'pill', 'tag'],
@@ -385,6 +641,8 @@ export const CATALOG: Record<string, Category> = {
   // Loading's defaults: anything marked busy, progress bars, elements
   // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
   loading: {
+    about: 'What the page shows while it is busy: a spinner, a busy mark, a progress bar.',
+    example: 'wait for the Loading',
     roles: [],
     query:
       'css=[aria-busy="true"] OR role=progressbar OR css=[data-loading="true"] OR css=.spinner OR css=.loading',
@@ -393,11 +651,32 @@ export const CATALOG: Record<string, Category> = {
     // Loading defines its own "wait for": until it is gone.
     waitFor: 'gone',
   },
-  progressbar: { roles: ['progressbar'], aliases: ['progress bar'], routes: LINKED_NAME },
+  progressbar: {
+    about: 'A bar that shows how far something has got.',
+    example: 'ensure the Progressbar is "100"',
+    roles: ['progressbar'],
+    aliases: ['progress bar'],
+    routes: LINKED_NAME,
+  },
   // ---- 6. Pictures and icons ----
-  image: { roles: ['img'], aliases: ['picture'], routes: ['on it', 'icon name', 'attributes'] },
-  icon: { roles: [], query: ICONISH, hiddenNames: true, routes: ['on it', 'icon name', 'attributes'] },
+  image: {
+    about: 'A picture, named by its alternative text.',
+    example: 'ensure the "Logo" Image is displayed',
+    roles: ['img'],
+    aliases: ['picture'],
+    routes: ['on it', 'icon name', 'attributes'],
+  },
+  icon: {
+    about: 'A small picture that stands for something.',
+    example: 'click the "Help" Icon',
+    roles: [],
+    query: ICONISH,
+    hiddenNames: true,
+    routes: ['on it', 'icon name', 'attributes'],
+  },
   'error icon': {
+    about: 'An icon that shows an error, such as a red cross.',
+    example: 'ensure no Error Icon is displayed',
     roles: [],
     query: `(${ICONISH}) AND severity=error`,
     hiddenNames: true,
@@ -406,6 +685,8 @@ export const CATALOG: Record<string, Category> = {
     look: 'error',
   },
   'warning icon': {
+    about: 'An icon that shows a warning, such as a triangle.',
+    example: 'ensure the Warning Icon near the "Stock" Text exists',
     roles: [],
     query: `(${ICONISH}) AND severity=warning`,
     hiddenNames: true,
@@ -414,6 +695,8 @@ export const CATALOG: Record<string, Category> = {
     look: 'warning',
   },
   'info icon': {
+    about: 'An icon that shows information, such as an i in a circle.',
+    example: 'hover over the Info Icon',
     roles: [],
     query: `(${ICONISH}) AND severity=info`,
     hiddenNames: true,
@@ -422,6 +705,8 @@ export const CATALOG: Record<string, Category> = {
     look: 'info',
   },
   'success icon': {
+    about: 'An icon that shows success, such as a green tick.',
+    example: 'ensure the Success Icon is displayed',
     roles: [],
     query: `(${ICONISH}) AND severity=success`,
     hiddenNames: true,
@@ -429,75 +714,233 @@ export const CATALOG: Record<string, Category> = {
     severity: 'success',
     look: 'success',
   },
-  'help icon': { roles: [], query: ICONISH, hiddenNames: true, look: 'help', routes: LOOK },
+  'help icon': {
+    about: 'An icon that offers help, such as a question mark.',
+    example: 'click the Help Icon near the "Tax" Field',
+    roles: [],
+    query: ICONISH,
+    hiddenNames: true,
+    look: 'help',
+    routes: LOOK,
+  },
   avatar: {
+    about: "A person's picture or initials.",
+    example: 'click the Avatar',
     roles: [],
     css: '[class*="avatar" i], img[alt][class*="profile" i]',
     hiddenNames: true,
     routes: ['on it', 'attributes'],
   },
   // ---- 7. Text ----
-  heading: { roles: ['heading'], routes: OWN },
-  label: { roles: [], css: 'label', routes: OWN, defaultValue: 'text' },
-  text: { roles: [], textOnly: true },
+  heading: {
+    about: 'A title over a part of the page.',
+    example: 'ensure the "Your orders" Heading is displayed',
+    roles: ['heading'],
+    routes: OWN,
+  },
+  label: {
+    about: 'The words that name a control.',
+    example: 'ensure the Label of the "Email" Textbox is "Email address"',
+    roles: [],
+    css: 'label',
+    routes: OWN,
+    defaultValue: 'text',
+  },
+  text: {
+    about: 'Any words on the screen.',
+    example: 'ensure the "Order placed" Text is displayed',
+    roles: [],
+    textOnly: true,
+  },
   // `of` for belonging: a Label of any element is the label tied to it.
-  element: { roles: [], of: { label: 'builtin:label' } },
+  element: {
+    about: 'Anything at all: the type every thing has.',
+    example: 'ensure the Element containing "Total" is displayed',
+    roles: [],
+    of: { label: 'builtin:label' },
+  },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----
-  'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger']),
-  'more button': lookButton('more', [
-    'kebab',
-    'kebab button',
-    'three dots button',
-    'overflow button',
-    'ellipsis button',
-    'meatball button',
-  ]),
+  'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger'], {
+    about: 'The button with three lines that opens the menu.',
+    example: 'click the Hamburger Button',
+  }),
+  'more button': lookButton(
+    'more',
+    ['kebab', 'kebab button', 'three dots button', 'overflow button', 'ellipsis button', 'meatball button'],
+    {
+      about: 'The button with three dots that shows more actions.',
+      example: 'click the More Button in the Row containing "Ada"',
+    },
+  ),
   // Data elements, in the global profile: found inside a value (`the Data Row
   // containing "Ada" in {{users}}`), never on the page; the container defines its split.
-  'data table': { roles: [], css: 'pb-data-element', data: true, routes: [] },
-  'data row': { roles: [], css: 'pb-data-element', data: true, routes: [] },
-  'data cell': { roles: [], css: 'pb-data-element', data: true, routes: [] },
+  'data table': {
+    about: 'A table of data handed to the step, read like a table on the page.',
+    example: 'for every Data Row in the Data Table:',
+    roles: [],
+    css: 'pb-data-element',
+    data: true,
+    routes: [],
+  },
+  'data row': {
+    about: 'One row of data handed to the step.',
+    example: 'for every Data Row in {{orders}}:',
+    roles: [],
+    css: 'pb-data-element',
+    data: true,
+    routes: [],
+  },
+  'data cell': {
+    about: 'One value of a data row.',
+    example: 'ensure the "status" Data Cell of the 1st Data Row is "open"',
+    roles: [],
+    css: 'pb-data-element',
+    data: true,
+    routes: [],
+  },
   // The fallback for unknown type names: a type like any other,
   // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
-  'custom *': { roles: [], css: '$tag', routes: ['on it', 'linked', 'linked name'] },
+  'custom *': {
+    about: 'An element with a tag name of its own (a web component), named by that tag.',
+    example: 'click the Custom Date-Picker',
+    roles: [],
+    css: '$tag',
+    routes: ['on it', 'linked', 'linked name'],
+  },
   // Lexicon row 11: Close Button's clues are the drawn glyph, the word, an icon
   // library's class and a whole `x` class token on a real button; the close action looks for it.
-  'close button': lookButton('close', ['close icon', 'x button'], { lookTokens: ['x'] }),
+  'close button': lookButton('close', ['close icon', 'x button'], {
+    about: 'The button, often an X, that closes something.',
+    example: 'click the Close Button in the Dialog',
+    lookTokens: ['x'],
+  }),
   // Dismiss is its own type, said explicitly (no longer an alias of Close Button).
-  'dismiss button': lookButton('dismiss', ['dismiss icon']),
-  'back button': lookButton('back', []),
-  'add button': lookButton('add', ['plus button']),
-  'remove button': lookButton('remove', ['minus button']),
-  'edit button': lookButton('edit', ['pencil button', 'pencil']),
-  'delete button': lookButton('delete', ['trash button', 'bin button', 'trash']),
-  'search button': lookButton('search', ['magnifier']),
-  'filter button': lookButton('filter', ['funnel']),
-  'sort button': lookButton('sort', []),
-  'settings button': lookButton('settings', ['gear', 'cog', 'gear button']),
-  'refresh button': lookButton('refresh', ['reload button']),
-  'download button': lookButton('download', []),
-  'upload button': lookButton('upload', []),
-  'share button': lookButton('share', []),
-  'print button': lookButton('print', []),
-  'copy button': lookButton('copy', []),
-  'info button': lookButton('info', ['i icon']),
-  'help button': lookButton('help', ['question mark']),
-  'notifications button': lookButton('bell', ['bell']),
-  'user menu': lookButton('user', ['profile button']),
-  'home button': lookButton('home', []),
-  'calendar button': lookButton('calendar', ['date picker button']),
-  'show password button': lookButton('eye', ['eye button']),
-  'favourite button': lookButton('star', ['favorite button', 'star button']),
-  'like button': lookButton('heart', ['heart button']),
+  'dismiss button': lookButton('dismiss', ['dismiss icon'], {
+    about: 'The button that dismisses a message.',
+    example: 'click the Dismiss Button in the Toast',
+  }),
+  'back button': lookButton('back', [], {
+    about: 'The button that goes back, often an arrow to the left.',
+    example: 'click the Back Button',
+  }),
+  'add button': lookButton('add', ['plus button'], {
+    about: 'The button, often a plus, that adds something.',
+    example: 'click the Add Button in the "Tags" Section',
+  }),
+  'remove button': lookButton('remove', ['minus button'], {
+    about: 'The button, often a minus, that removes something.',
+    example: 'click the Remove Button in the Row containing "Ada"',
+  }),
+  'edit button': lookButton('edit', ['pencil button', 'pencil'], {
+    about: 'The button, often a pencil, that edits something.',
+    example: 'click the Edit Button in the "Address" Card',
+  }),
+  'delete button': lookButton('delete', ['trash button', 'bin button', 'trash'], {
+    about: 'The button, often a bin, that deletes something.',
+    example: 'click the Delete Button in the Row containing "Old"',
+  }),
+  'search button': lookButton('search', ['magnifier'], {
+    about: 'The button, often a magnifier, that searches.',
+    example: 'click the Search Button',
+  }),
+  'filter button': lookButton('filter', ['funnel'], {
+    about: 'The button, often a funnel, that filters.',
+    example: 'click the Filter Button',
+  }),
+  'sort button': lookButton('sort', [], {
+    about: 'The button that sorts.',
+    example: 'click the Sort Button',
+  }),
+  'settings button': lookButton('settings', ['gear', 'cog', 'gear button'], {
+    about: 'The button, often a gear, that opens settings.',
+    example: 'click the Settings Button',
+  }),
+  'refresh button': lookButton('refresh', ['reload button'], {
+    about: 'The button that reloads what is shown.',
+    example: 'click the Refresh Button',
+  }),
+  'download button': lookButton('download', [], {
+    about: 'The button that downloads a file.',
+    example: 'click the Download Button in the Row containing "Invoice"',
+  }),
+  'upload button': lookButton('upload', [], {
+    about: 'The button that uploads a file.',
+    example: 'click the Upload Button',
+  }),
+  'share button': lookButton('share', [], {
+    about: 'The button that shares something.',
+    example: 'click the Share Button',
+  }),
+  'print button': lookButton('print', [], {
+    about: 'The button that prints.',
+    example: 'click the Print Button',
+  }),
+  'copy button': lookButton('copy', [], {
+    about: 'The button that copies something.',
+    example: 'click the Copy Button near the "Code" Text',
+  }),
+  'info button': lookButton('info', ['i icon'], {
+    about: 'The button, often an i, that shows more information.',
+    example: 'click the Info Button',
+  }),
+  'help button': lookButton('help', ['question mark'], {
+    about: 'The button, often a question mark, that offers help.',
+    example: 'click the Help Button',
+  }),
+  'notifications button': lookButton('bell', ['bell'], {
+    about: 'The button, often a bell, that shows notifications.',
+    example: 'click the Notifications Button',
+  }),
+  'user menu': lookButton('user', ['profile button'], {
+    about: "The button with the person's picture or name that opens their menu.",
+    example: 'click the User Menu',
+  }),
+  'home button': lookButton('home', [], {
+    about: 'The button, often a house, that goes home.',
+    example: 'click the Home Button',
+  }),
+  'calendar button': lookButton('calendar', ['date picker button'], {
+    about: 'The button that opens a calendar to pick a date.',
+    example: 'click the Calendar Button near the "Delivery" Date Box',
+  }),
+  'show password button': lookButton('eye', ['eye button'], {
+    about: 'The button, often an eye, that shows a hidden password.',
+    example: 'click the Show Password Button',
+  }),
+  'favourite button': lookButton('star', ['favorite button', 'star button'], {
+    about: 'The button, often a star, that marks a favourite.',
+    example: 'click the Favourite Button in the Card containing "Red Shoes"',
+  }),
+  'like button': lookButton('heart', ['heart button'], {
+    about: 'The button, often a heart, that likes something.',
+    example: 'click the Like Button',
+  }),
   'drag handle': lookButton('drag', ['grip'], {
+    about: 'The grip that drags an item to a new place.',
+    example: 'drag the Drag Handle in the Row containing "Ada" to the 1st Row',
     roles: [],
     css: '[draggable="true"], [class*="drag" i], [class*="grip" i], [class*="handle" i], [aria-roledescription*="drag" i]',
   }),
-  'play button': lookButton('play', []),
-  'pause button': lookButton('pause', []),
-  'stop button': lookButton('stop', []),
-  'maximize button': lookButton('maximize', ['maximise button']),
-  'minimize button': lookButton('minimize', ['minimise button']),
+  'play button': lookButton('play', [], {
+    about: 'The button that plays.',
+    example: 'click the Play Button',
+  }),
+  'pause button': lookButton('pause', [], {
+    about: 'The button that pauses.',
+    example: 'click the Pause Button',
+  }),
+  'stop button': lookButton('stop', [], {
+    about: 'The button that stops.',
+    example: 'click the Stop Button',
+  }),
+  'maximize button': lookButton('maximize', ['maximise button'], {
+    about: 'The button that makes a window as big as the screen.',
+    example: 'click the Maximize Button',
+  }),
+  'minimize button': lookButton('minimize', ['minimise button'], {
+    about: 'The button that hides a window to the taskbar.',
+    example: 'click the Minimize Button',
+  }),
 };
 
 /**
