@@ -179,7 +179,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'grammar',
     summary:
-      'The grammar on paper: the word inventory and its check, and the backbone (prove it, look a word up, read a line, list the templates)',
+      'The grammar: prove it, look a word up, read a line, list the templates and words',
     ops: ['grammar'],
   },
   {

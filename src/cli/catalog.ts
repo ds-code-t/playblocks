@@ -21,7 +21,6 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   sandbox: () => import('../sandbox/index.ts'),
   search: () => import('../search/index.ts'),
   remote: () => import('../remote/index.ts'),
-  inventory: () => import('../inventory/index.ts'),
   backbone: () => import('../backbone/index.ts'),
 };
 
@@ -154,7 +153,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   demo: 'workbench',
   control: 'workbench',
   record: 'workbench',
-  grammar: ['inventory', 'backbone'],
+  grammar: ['backbone'],
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {

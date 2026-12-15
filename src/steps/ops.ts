@@ -42,6 +42,7 @@ import { MASTER_FILE } from './master.ts';
 import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
+import { grammarCardOps } from './grammarcard.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -996,6 +997,7 @@ export const clipListOp = defineOp({
 });
 
 export const ops: OpDef[] = [
+  ...grammarCardOps,
   clipMakeOp,
   clipListOp,
   screenPicture,

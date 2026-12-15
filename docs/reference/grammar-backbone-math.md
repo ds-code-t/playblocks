@@ -1,8 +1,6 @@
-# The grammar backbone: the math (2026-12-13)
+# The grammar: the math
 
-Written by chat `grammar-review-1213` on Dan's brief of 2026-12-13 13:24, and brought up to date the same day after his word to complete the work (15:45). The plan it follows is `docs/research/grammar-ground-up-plan.md`.
-
-**Status: a research result. Nothing here is locked, and nothing in the running project reads it.** The code is `src/backbone/`. Every kind, template, word and example reading is on the generated page `docs/reference/grammar-backbone.md`. The judgment calls and the questions for Dan are in `docs/review/grammar-backbone-2026-12-13.md`.
+How the grammar is proved: every line that can be written has at most one reading. The code is `src/backbone/`; every kind, template, word and example reading is on the generated page `docs/reference/grammar-backbone.md`; `npx playblocks grammar.words` lists every word defined anywhere in a project.
 
 ## 1. What is proved
 
@@ -301,19 +299,17 @@ Checked against the plan's principles:
 | 4. A variant may only be stricter | Checked on the definitions (section 3.6) and again by the proof. |
 | 5. No ambiguity, marks included | Commas, colons, periods, `then`, `that`, `than`, `to`, `of` are symbols of the same grammar and go through the same proof. |
 
-## 9. Built to be integrated later
+## 9. How the project uses it
 
-Nothing is integrated now: nothing in the running project reads the backbone, and the backbone reads nothing of the running project. What the core redesign would use:
+Every step is read by the backbone; the binder (`src/steps/bind.ts`) turns the one reading into the plan the runner runs. What the rest of the project uses:
 
 - **Definitions are data** (`Definitions`: kinds, templates, words). A project's are more entries of the same shape, in a file; `loadProject` gives an engine only when the whole set passes (section 6.1).
-- **`read(engine, line)`** returns the reading as a tree. Each node names its template and, where one fills it, the word's key. A behaviour would be looked up by those two, so grammar and behaviour stay apart.
+- **`read(engine, line)`** returns the reading as a tree. Each node names its template and, where one fills it, the word's key. A behaviour is looked up by those two, so grammar and behaviour stay apart.
 - **`scopes(reading)`** says what each step stands under (section 5.6): what a runner needs to know before it runs a step.
-- **`lookup`** and the reference page come from the same definitions, so menus in an editor can be made from them: a template's slots and what each accepts are what a block's inputs would be.
+- **`lookup`** and the reference page come from the same definitions, so the editor's menus are made from them: a template's slots and what each accepts are a block's inputs.
 - **Errors** say where a line stops, what could stand there, and the nearest lines that read (section 5.7).
 
-Two records are kept in step by tests, so that neither drifts before integration:
+One record is kept in step by a test:
 
-- **The word inventory** (`src/inventory/words.ts`, every decided word by category). `inventory.test.ts` checks that every category has its place in the backbone, that every form is carried (by a word of the right kind, or by a line that reads), written another way, or left out with its reason, and that every dropped word stays dropped. The table is on the generated page.
 - **The catalog of element types** (`src/describe/catalog.ts`). The backbone holds a copy of its names; `catalog.test.ts` fails when the two differ.
 
-What integration would still need is in the report under "not finished".

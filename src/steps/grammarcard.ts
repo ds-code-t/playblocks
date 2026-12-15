@@ -5,8 +5,9 @@
 // or run a step: steps are read only by the grammar engine.
 import { createHash } from 'node:crypto';
 import { defineOp, type OpContext } from '../registry/index.ts';
-import { profileChain, stepDefinitions } from '../steps/index.ts';
-import { DROPPED, ENTRIES } from './words.ts';
+import { DEFINITIONS } from '../backbone/index.ts';
+import { profileChain, stepDefinitions } from './core.ts';
+import { profileNames } from './profiles.ts';
 
 const READ = {
   input: ['control', 'human'],
@@ -129,21 +130,6 @@ export const grammarSuggest = defineOp({
       const n = Math.max(...names.map(hits));
       if (n) add(w.key, w.kind, 3 * n, 'its name or a form');
     }
-    // Retired spellings point to the word that replaced them (`double click` → `double-click`).
-    for (const x of DROPPED) {
-      if (!x.instead) continue;
-      const n = x.text.toLowerCase() === phrase ? 10 : hits(x.text) * 2;
-      if (!n) continue;
-      const head = x.instead.split(' ').find((t) => d.words.some((w) => w.key === t)) ?? x.instead;
-      const w = d.words.find((y) => y.key === head || y.key === x.instead);
-      add(w?.key ?? x.instead, w?.kind ?? 'phrase', n, `"${x.text}" is written "${x.instead}"`);
-    }
-    // What the inventory says a word is for (`wait` finds words whose note speaks of waiting).
-    for (const e of ENTRIES) {
-      const n = hits(`${e.note ?? ''} ${e.forms.map((f) => f.where).join(' ')}`);
-      const w = d.words.find((y) => y.key === e.key);
-      if (n && w) add(e.key, w.kind, n, 'what it is for');
-    }
     const ranked = [...score.values()].sort((a, b) => b.points - a.points || a.word.localeCompare(b.word));
     const words = ranked
       .slice(0, i.limit ?? 8)
@@ -158,4 +144,87 @@ export const grammarSuggest = defineOp({
   },
 });
 
-export const grammarCardOps = [grammarCard, grammarSuggest];
+/** One word as it stands in the project: what kind it is, and every place that defines or removes it. */
+export interface DefinedWord {
+  word: string;
+  kind: string;
+  /** Where it is defined: "PlayBlocks", "project", or "profile <name>". */
+  from: string[];
+  /** Profiles that remove it. */
+  removedIn?: string[];
+}
+
+/**
+ * Every word defined anywhere in the project, in one flat list: PlayBlocks' own, the project's
+ * grammar file, and every profile's. The one place to ask what words exist; nothing else keeps a list.
+ */
+export function definedWords(cwd: string): DefinedWord[] {
+  const id = (w: { key: string; kind: string }) => `${w.kind}\u0000${w.key}`;
+  const out = new Map<string, DefinedWord>();
+  const keysOf = (ws: { key: string; kind: string }[]) => new Set(ws.map(id));
+  const shipped = DEFINITIONS.words;
+  for (const w of shipped) out.set(id(w), { word: w.key, kind: w.kind, from: ['PlayBlocks'] });
+  const seen = (chain: string[]) => stepDefinitions(cwd, chain).words;
+  const chains: { label: string; chain: string[]; parent: string[] | undefined }[] = [
+    { label: 'project', chain: ['default'], parent: undefined },
+    ...profileNames(cwd)
+      .filter((n) => n !== 'default')
+      .map((n) => {
+        const parts = n.split('/');
+        const chain = ['default', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))];
+        return { label: `profile ${n}`, chain, parent: chain.slice(0, -1) };
+      }),
+  ];
+  for (const c of chains) {
+    const now = seen(c.chain);
+    const before = c.parent ? keysOf(seen(c.parent)) : keysOf(shipped);
+    for (const w of now)
+      if (!before.has(id(w))) {
+        const e = out.get(id(w)) ?? { word: w.key, kind: w.kind, from: [] };
+        e.from.push(c.label);
+        out.set(id(w), e);
+      }
+    const after = keysOf(now);
+    for (const k of before)
+      if (!after.has(k) && out.has(k)) {
+        const e = out.get(k)!;
+        e.removedIn = [...(e.removedIn ?? []), c.label];
+      }
+  }
+  return [...out.values()].sort((a, b) => a.word.localeCompare(b.word) || a.kind.localeCompare(b.kind));
+}
+
+export const grammarWords = defineOp({
+  name: 'grammar.words',
+  summary:
+    "Every word defined anywhere in the project, in one flat list: PlayBlocks' own, the project's grammar file and every profile's, each with its kind and where it is defined or removed. The one place to ask what words exist",
+  tags: READ,
+  params: {
+    kind: { type: 'string', desc: 'only words of this kind (verb, type, state, …)' },
+    from: { type: 'string', desc: 'only words defined here: PlayBlocks, project, or a profile name' },
+    find: { type: 'string', desc: 'only words containing this text' },
+    plain: { type: 'boolean', desc: 'just the words, one string each' },
+  },
+  run(i: { kind?: string; from?: string; find?: string; plain?: boolean }, ctx) {
+    const cwd = (ctx as OpContext).cwd;
+    let words = definedWords(cwd);
+    if (i.kind) words = words.filter((w) => w.kind === i.kind);
+    if (i.from) {
+      const f = i.from.toLowerCase();
+      words = words.filter((w) =>
+        w.from.some((x) => x.toLowerCase() === f || x.toLowerCase() === `profile ${f}`),
+      );
+    }
+    if (i.find) words = words.filter((w) => w.word.toLowerCase().includes(i.find!.toLowerCase()));
+    const kinds = stepDefinitions(cwd, ['default']).kinds.map((k) => ({
+      key: k.id,
+      layer: k.layer,
+      job: k.job,
+    }));
+    return i.plain
+      ? { count: words.length, words: words.map((w) => w.word) }
+      : { count: words.length, kinds, words };
+  },
+});
+
+export const grammarCardOps = [grammarCard, grammarSuggest, grammarWords];

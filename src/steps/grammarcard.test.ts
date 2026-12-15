@@ -27,3 +27,30 @@ test('grammar.suggest turns rough words into the exact words', async () => {
   const wait = (await run('grammar.suggest', 'I need to wait')).words as { word: string }[];
   assert.ok(wait.some((w) => w.word === 'wait for'));
 });
+
+test('grammar.words lists every word defined anywhere, with where it comes from and where it is removed', async (t) => {
+  const { freshProject } = await import('../../scripts/testkit.ts');
+  const dir = freshProject(t, { 'profiles/Shop/.keep': '' });
+  const at = async (...a: string[]) => {
+    const e = await main(a, { out: () => {}, cwd: dir, env: {} });
+    assert.ok(e.ok, JSON.stringify(e));
+    return (e.items as Record<string, unknown>[])[0] as {
+      count: number;
+      words: { word: string; kind: string; from: string[]; removedIn?: string[] }[] | string[];
+    };
+  };
+  await at('profile.grammar', 'Shop', '--action', 'word', '--key', 'nudge', '--kind', 'verb');
+  await at('profile.grammar', 'Shop', '--action', 'remove', '--key', 'near');
+  const all = (await at('grammar.words')).words as {
+    word: string;
+    kind: string;
+    from: string[];
+    removedIn?: string[];
+  }[];
+  assert.deepEqual(all.find((w) => w.word === 'click')?.from, ['PlayBlocks']);
+  assert.deepEqual(all.find((w) => w.word === 'nudge')?.from, ['profile Shop']);
+  assert.deepEqual(all.find((w) => w.word === 'near')?.removedIn, ['profile Shop']);
+  const mine = await at('grammar.words', '--from', 'Shop', '--plain');
+  assert.deepEqual(mine.words, ['nudge']);
+  assert.equal((await at('grammar.words', '--kind', 'verb', '--find', 'nudg')).count, 1);
+});

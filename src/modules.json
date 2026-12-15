@@ -37,7 +37,6 @@
       "search",
       "remote",
       "lexicon",
-      "inventory",
       "backbone"
     ]
   },
@@ -184,10 +183,6 @@
   "lexicon": {
     "side": "library",
     "deps": ["registry"]
-  },
-  "inventory": {
-    "side": "library",
-    "deps": ["registry", "lexicon", "steps"]
   },
   "backbone": {
     "side": "library",

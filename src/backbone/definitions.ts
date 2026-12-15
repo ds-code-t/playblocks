@@ -1731,7 +1731,7 @@ export const WORDS: WordDef[] = [
     note: 'How many times a loop has gone round: `the Step round`.',
   }),
   word('valuetype', 'title', { note: 'The page title: `ensure the title is "Main"`.' }),
-  ...many('valuetype', 'resolve, unmask', { note: 'Open in the word inventory: not settled as words yet.' }),
+  ...many('valuetype', 'resolve, unmask', { note: '`resolve` and `unmask` take a tagged value back to its plain form.' }),
 
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
   // act on outside the page, and a few of a project's own for the examples

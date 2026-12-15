@@ -1,7 +1,7 @@
 // The Definitions tree (GUI plan W6, 4.4): one lazily read tree over the master block, the grammar
 // (locked law, read only), PlayBlocks' built-in profiles and the project's profiles, each profile's
 // groups and their entries with a provenance mark. It is a view over the ops that own each part
-// (profile.*, valuetypes.*, grammar.inventory, attention.rules): it reads them through the registry
+// (profile.*, valuetypes.*, grammar.words, attention.rules): it reads them through the registry
 // and never writes, so what an agent reads here is exactly what the person's tree shows.
 import { PACKS } from '../describe/index.ts';
 import { defineOp, type OpContext, type OpDef, PbError, type Registry } from '../registry/index.ts';
@@ -150,27 +150,28 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
   const [top, ...rest] = segs;
   if (top === 'grammar') {
     const inv = await read<{
-      categories: { key: string; layer: string; job: string }[];
-      entries: { key: string; category: string; status: string }[];
-    }>(ctx, 'grammar.inventory');
+      kinds: { key: string; layer: string; job: string }[];
+      words: { word: string; kind: string }[];
+    }>(ctx, 'grammar.words');
     if (!rest.length)
-      return inv.categories.map((c) => ({
+      return inv.kinds.map((c) => ({
         name: c.key,
         pointer: p(c.key),
         kind: 'category',
         mark: 'locked',
-        detail: `${c.layer} · ${inv.entries.filter((e) => e.category === c.key).length} words`,
+        detail: `${c.layer} · ${inv.words.filter((e) => e.kind === c.key).length} words`,
         expandable: true,
         readOnly: LAW,
       }));
-    return inv.entries
-      .filter((e) => e.category === rest[0])
+    return inv.words
+      .filter((e) => e.kind === rest[0])
+      .map((e) => ({ ...e, key: e.word }))
       .map((e) => ({
         name: e.key,
         pointer: p(e.key),
         kind: 'word',
         mark: 'locked',
-        detail: e.status,
+        detail: e.kind,
         expandable: false,
         readOnly: LAW,
       }));
@@ -571,18 +572,15 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
   const q = text.toLowerCase();
   const has = (s: string) => s.toLowerCase().includes(q);
   const out: DefNode[] = [];
-  const inv = await read<{ entries: { key: string; category: string; status: string }[] }>(
-    ctx,
-    'grammar.inventory',
-  );
-  for (const e of inv.entries)
-    if (has(e.key))
+  const inv = await read<{ words: { word: string; kind: string }[] }>(ctx, 'grammar.words', { find: text });
+  for (const e of inv.words)
+    if (has(e.word))
       out.push({
-        name: e.key,
-        pointer: `grammar/${e.category}/${e.key}`,
+        name: e.word,
+        pointer: `grammar/${e.kind}/${e.word}`,
         kind: 'word',
         mark: 'locked',
-        detail: e.category,
+        detail: e.kind,
         expandable: false,
         readOnly: LAW,
       });

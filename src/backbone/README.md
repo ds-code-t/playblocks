@@ -37,11 +37,10 @@ npm run backbone                        # after changing a shipped definition: p
 | `examples.ts`      | The example sentences, and the sentences that must be refused.                                                                                      |
 | `prove.ts`         | The proof run, its hash, and the kept proof (`proof.json`).                                                                                         |
 | `lookup.ts`        | The lookup.                                                                                                                                         |
-| `inventory-map.ts` | How the word inventory (`src/inventory`) is carried here, and how each older step form is sorted. Data; `inventory.test.ts` checks every line.      |
 | `report.ts`        | The generated page.                                                                                                                                 |
 | `ops.ts`           | The five commands.                                                                                                                                  |
 
-Tests: `backbone.test.ts` (the proof, clashes, variants, attach, lookup, commands), `rules.test.ts` (how-many words, groups, names, `save`), `scope.test.ts`, `hints.test.ts`, `project.test.ts`, `inventory.test.ts`, `catalog.test.ts`.
+Tests: `backbone.test.ts` (the proof, clashes, variants, attach, lookup, commands), `rules.test.ts` (how-many words, groups, names, `save`), `scope.test.ts`, `hints.test.ts`, `project.test.ts`, `catalog.test.ts`.
 
 ## A project's own definitions
 
