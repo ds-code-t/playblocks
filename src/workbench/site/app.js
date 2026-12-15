@@ -192,7 +192,11 @@
   function editPill(block) {
     const st = P.parse(block.text_);
     if (st.kind === 'ref' && !st.wraps) st.wraps = [];
-    const dlg = $('#pill-dialog');
+    // The pill editor is a magnifier, not a dialog (Dan, voice, about 3:40 PM: "a dialog demands a
+    // commit action; a magnifier just shows more"): the pill grows in place on the canvas to show its
+    // kind and value; every change applies to the block at once, one undo step for the whole visit
+    // (Ctrl+Z), and clicking elsewhere or Esc shrinks it back.
+    const mag = $('#pill-magnifier');
     const ref = () => st.kind === 'ref';
     let treePath = [];
     let filePath = '';
@@ -205,7 +209,7 @@
     // Overlapping refreshes: a slow lookup must not redraw over a later edit. That redraw
     // replaced the layer checkbox while it was being clicked (pills, concurrency 8).
     let syncGen = 0;
-    const sync = async (reload) => {
+    let sync = async (reload) => {
       const gen = ++syncGen;
       const fresh = () => gen === syncGen;
       // Reaching into a named step: its fields from the schema and past runs (no AI).
@@ -268,7 +272,7 @@
       const changes = P.changes(st);
       draw(
         html`
-          <label>Kind <select id="pill-kind" @change=${(e) => {
+          <select id="pill-kind" aria-label="Kind" @change=${(e) => {
             const k = e.target.value;
             const v = st.value ?? st.base ?? '';
             for (const x of Object.keys(st)) delete st[x];
@@ -299,7 +303,7 @@
               ['reserved', 'reserved object ($SYSTEM, $BROWSER, ...)'],
               ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
             ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
-          </select></label>
+          </select>
           <span class="info" title=${KIND_HELP[st.kind] || ''}>ⓘ</span>
           ${
             st.kind === 'value'
@@ -348,11 +352,11 @@
           ${
             ['plain', 'live', 'value', 'mixed'].includes(st.kind) &&
             !(st.kind === 'value' && (st.type === 'list' || st.type === 'null'))
-              ? html`<label>Value <input id="pill-value" spellcheck="false" .value=${live(String(st.value ?? ''))}
+              ? html`<input id="pill-value" aria-label="Value" spellcheck="false" .value=${live(String(st.value ?? ''))}
                 @input=${(e) => {
                   st.value = e.target.value;
                   sync();
-                }}></label>`
+                }}>`
               : ''
           }
           ${
@@ -600,12 +604,68 @@
         $('#pill-body'),
       );
     };
-    sync(true);
-    dlg.returnValue = '';
-    dlg.showModal();
-    dlg.onclose = () => {
-      if (dlg.returnValue === 'ok') block.setPill_(P.write(st));
+    // Each change goes straight into the block, as one undoable event group for the whole visit.
+    const group = Blockly.utils.idGenerator.genUid();
+    let applied = block.text_;
+    const apply = () => {
+      const text = P.write(st);
+      if (text === applied || block.isDisposed?.()) return;
+      const before = Blockly.Events.BlockChange.getExtraBlockState_(block);
+      block.setPill_(text);
+      applied = text;
+      Blockly.Events.setGroup(group);
+      Blockly.Events.fire(
+        new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
+          block,
+          'mutation',
+          null,
+          before,
+          Blockly.Events.BlockChange.getExtraBlockState_(block),
+        ),
+      );
+      Blockly.Events.setGroup(false);
     };
+    const syncAndApply = sync;
+    sync = async (reload) => {
+      await syncAndApply(reload);
+      apply();
+    };
+    // Grown from the pill itself, where it is on the canvas.
+    const place = () => {
+      const r = block.getSvgRoot().getBoundingClientRect();
+      mag.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - 380))}px`;
+      mag.style.top = `${Math.max(4, r.top - 4)}px`;
+      mag.style.minWidth = `${Math.max(r.width, 260)}px`;
+    };
+    const close = () => {
+      if (mag.hidden) return;
+      mag.hidden = true;
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', esc, true);
+      window.pbPillOpen = null;
+      ws.getParentSvg()?.focus?.();
+    };
+    const outside = (e) => {
+      if (mag.contains(e.target)) return;
+      close();
+    };
+    const esc = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
+    };
+    window.pbPillOpen?.close();
+    mag.dataset.block = block.id;
+    mag.hidden = false;
+    place();
+    window.pbPillOpen = { close, block };
+    setTimeout(() => {
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('keydown', esc, true);
+    }, 0);
+    syncAndApply(true);
+    $('#pill-kind')?.focus();
   }
   /**
    * The data a key points to (decision 51): always opens locked. Unlocking warns that every test

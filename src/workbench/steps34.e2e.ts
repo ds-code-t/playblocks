@@ -167,11 +167,18 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
     page,
     `const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); window.pbEditPill(g.getInputTargetBlock('R0_FROM'));`,
   );
-  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
   await page.selectOption('#pill-kind', 'expr');
   await page.fill('#pill-value', 'price * qty');
   await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent === '{{(price * qty)}}');
-  await page.click('#pill-dialog button[value="cancel"]');
+  // No Cancel: Esc shrinks the pill, and Ctrl+Z takes the whole visit back in one step.
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pill-magnifier[hidden]', { state: 'attached' });
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); return !String(g.getInputTargetBlock('R0_FROM').text_).includes('price * qty'); })()`,
+  );
 
   // A new log container and table block from the toolbox write the package's forms.
   await run(

@@ -79,7 +79,8 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
 
   // The editor: pick a kind, walk the data tree, change the layers, add defaults and a position.
   await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_VAL'));`);
-  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
   assert.equal(await page.inputValue('#pill-kind'), 'ref');
   await page.locator('#pill-tree .crumbs button').first().click();
   await page.locator('#pill-tree ul.tree button', { hasText: 'users' }).click();
@@ -105,8 +106,9 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent!.includes('$default('));
   const written = await page.textContent('#pill-text');
   assert.equal(written, '{{run,test,steps,data:$default(users.admin.role, "nobody")}}');
-  await page.click('#pill-ok');
-  await page.waitForSelector('#pill-dialog:not([open])', { state: 'attached' });
+  // No OK: the change is already in the block; Esc shrinks the pill back.
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pill-magnifier[hidden]', { state: 'attached' });
   await page.waitForTimeout(100);
   const marked = (await blocks(
     page,
@@ -122,18 +124,21 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
 
   // A value pill: the kind dropdown's value types write the literal forms.
   await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_TXT'));`);
-  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
   assert.equal(await page.inputValue('#pill-kind'), 'plain');
   await page.selectOption('#pill-kind', 'live');
   await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent === '[[Name]]');
-  await page.click('#pill-ok');
-  await page.waitForSelector('#pill-dialog:not([open])', { state: 'attached' });
+  // No OK: the change is already in the block; Esc shrinks the pill back.
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pill-magnifier[hidden]', { state: 'attached' });
   await page.waitForTimeout(100);
   await save(page, dir, 'into the "[[Name]]" Textbox');
 
   // The file selector: search, pick a file, click into it.
   await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_VAL'));`);
-  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
   await page.selectOption('#pill-kind', 'file');
   await page.fill('#pill-file-q', 'ORDER');
   await page.locator('#pill-file button.file', { hasText: 'order-items.json' }).click();
@@ -142,7 +147,10 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   await page.waitForFunction(
     () => document.querySelector('#pill-text')!.textContent === '{{file:order-items.json#first.sku}}',
   );
-  await page.click('#pill-dialog button[value="cancel"]');
+  // No Cancel: Esc shrinks the pill, and Ctrl+Z takes the whole visit back in one step.
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pill-magnifier[hidden]', { state: 'attached' });
+  await page.keyboard.press('Control+z');
 
   // Red on bad syntax, with the reason; an operator in a path asks for parentheses; a hyphen is a name.
   await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{users[}}');`);

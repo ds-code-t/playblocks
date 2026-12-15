@@ -872,3 +872,38 @@ header#topbar > * {
   font-family: monospace;
   resize: none;
 }
+
+/* The pill magnifier (Dan, voice, about 3:40 PM): the pill grown in place, no dialog, no buttons. */
+.pill-magnifier {
+  position: fixed;
+  z-index: 90;
+  max-width: min(560px, 92vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0.4rem 0.5rem;
+  border-radius: 12px;
+  border: 2px solid var(--accent, #6aa0ff);
+  background: var(--surface, #1d222b);
+  box-shadow: var(--shadow, 0 4px 16px #0006);
+  transform-origin: top left;
+  animation: pb-grow 0.12s ease-out;
+}
+.pill-magnifier select,
+.pill-magnifier input {
+  margin: 0.15rem 0.2rem;
+}
+@keyframes pb-grow {
+  from {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-magnifier {
+    animation: none;
+  }
+}
