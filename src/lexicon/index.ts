@@ -1,4 +1,4 @@
-// The step grammar's core (docs/research/lexicon.md; batches 15 and 17 to 28): word forms, the word
+// The step grammar's core: word forms, the word
 // list, the Queries parser and writer, the evaluator over any source, and the sentence-level forms
 // (loops, waits, `it` reach, the normaliser). Parsing never resolves anything (principle 23); the
 // evaluator takes a small adapter (principle 21), so it is tested with plain trees.

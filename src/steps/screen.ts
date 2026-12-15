@@ -1,4 +1,4 @@
-// Screen blocks (Phase 53; docs/research/screen-blocks.md): steps written against a picture of the
+// Screen blocks (Phase 53): steps written against a picture of the
 // page. screen(name, fn, { look }) is a container whose name points at screens/<name>/: the page's
 // picture (screen.png) and, for each element a step inside acts on, what it was (elements.json).
 // The steps stay the truth: they run as always. The picture adds checks:

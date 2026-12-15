@@ -1,8 +1,7 @@
 // PlayBlocks' own definitions for the grammar backbone: its kinds, its templates and its words,
-// written exactly the way a project would write one (docs/research/grammar-ground-up-plan.md,
-// section 3). Nothing here is special to the engine: change a line and the proof reruns.
+// written exactly the way a project would write one (// section 3). Nothing here is special to the engine: change a line and the proof reruns.
 //
-// How to read it: docs/research/grammar-backbone-math.md. What each word and template is:
+// How to read it:. What each word and template is:
 // `npx playblocks grammar.lookup <word>`.
 import {
   type Definitions,

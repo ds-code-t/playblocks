@@ -1,5 +1,5 @@
-// Definition maps for the words of the grammar (lexicon rows 3, 7 and 8; docs/research/everything-a-
-// filter.md section 14; AGENTS.md principle 22): every keyword is a definition with a shipped default
+// Definition maps for the words of the grammar (lexicon rows 3, 7 and 8;
+// AGENTS.md principle 22): every keyword is a definition with a shipped default
 // that a type, a variant or a profile can override, with no exceptions. Kinds:
 //
 // - comparison modifiers: small flows returning true or false, chosen per comparison (`containing

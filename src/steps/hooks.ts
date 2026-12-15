@@ -1,5 +1,5 @@
 // Hooks before and after each phrase and each step (Dan, 2026-12-03, locked at 21:24;
-// docs/proposals/diagnosis-hooks-audit.md). A hook is a cascading setting like the waits: empty by
+//). A hook is a cascading setting like the waits: empty by
 // default except two built-in items (the screenshot after each page interaction, the frozen page
 // before each element action). Every item carries two flags (AGENTS.md principle 17):
 //   where it can run: everywhere (plain Playwright) or Workbench only;

@@ -1,5 +1,5 @@
 // The default element-type catalog (batch 5, G108; Dan, voice, 2026-12-07 02:00, locked; research
-// `docs/research/element-type-catalog.md`). Shipped whole; a project overrides, removes or resets any
+//). Shipped whole; a project overrides, removes or resets any
 // type. Each type is data: what it is (roles, a CSS selector or a query), its other names and its
 // declared plural, its name routes in order (how quoted words reach it, words first: see
 // `ROUTES` in categories.ts), and its settings (states, hidden-name rule, mouse path, where it

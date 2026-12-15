@@ -1,5 +1,5 @@
 // Built-in profiles, formerly platform packs (batch 5, G112; renamed in batch 11, G146; Dan, voice, 2026-12-07 01:00 to 02:00, locked; research
-// `docs/research/icon-libraries-and-platforms.md`). A pack is an ordinary set of type definitions,
+//). A pack is an ordinary set of type definitions,
 // name prefixes, name attributes and icon names for one platform, built on the catalog by
 // reference. It is switched on by markers the page shows (any two of its markers, counted once per
 // page), logged, and pinnable on or off on the master block (setting platformPacks). A pack is a
@@ -217,7 +217,7 @@ export const PACKS: Record<string, PlatformPack> = {
       'column header': plus('column header', '.dx-header-row > td'),
     },
   },
-  // Batch 11 (G145, G144; research `docs/research/platform-element-patterns.md` section 1).
+  // Batch 11 (G145, G144).
   wordpress: {
     label: 'WordPress (wp-admin and the block editor)',
     mainArea: 'css=iframe[name="editor-canvas"]',

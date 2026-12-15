@@ -1,6 +1,6 @@
 // The template language: the one locked layer of the grammar backbone, with the proof (lr.ts).
 // Everything below it is a definition: kinds, templates and words, PlayBlocks' own included
-// (docs/research/grammar-ground-up-plan.md, principles 1 to 5).
+//.
 //
 //   kind      a category of words: the forms each of its words has, and what each must be able to make
 //   template  what may stand next to what, in what order: a pairing of kinds, never of words

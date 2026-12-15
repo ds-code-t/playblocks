@@ -1,5 +1,5 @@
 // The coverage report (batch 5, item 14, G117; Dan, 2026-12-07 01:03 to 02:00, locked; research
-// docs/research/coverage-reports.md and coverage-report-agent-instructions.md). A consumer project's
+// and coverage-report-agent-instructions.md). A consumer project's
 // agent makes it (the guide page "coverage-report", then `playblocks report coverage`): this gathers
 // the structured part from the profile builder's catalog maps (profiles/<App>/catalog-map.ts, a block),
 // the profiles' own definitions and the snapshots the maps were made from, scrubs every app word

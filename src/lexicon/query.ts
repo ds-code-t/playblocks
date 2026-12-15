@@ -1,4 +1,4 @@
-// The Queries grammar (docs/research/lexicon.md, batches 17 to 27; gaps G166 to G176): a description
+// The Queries grammar: a description
 // read into a tree, written back in the form each position calls for. Nothing here touches a page or
 // resolves a template (AGENTS.md principle 23): it parses only. The evaluator (evaluate.ts) runs the
 // tree over any source through a small adapter (principle 21).

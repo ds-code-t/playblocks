@@ -1222,7 +1222,7 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
 
 /**
  * Unfilled templates (Dan, 2026-12-05 02:03 to 02:09, locked; design from
- * docs/research/unfilled-templates-grok.md): a missing reference inside text stays as written, and
+ *): a missing reference inside text stays as written, and
  * each one is noted here, from the parse, never by scanning the result for braces, so double
  * braces that arrive inside a value (JSON, Angular, Handlebars, page text) are never mistaken for
  * templates. Steps read the list right after resolving, where the value leaves PlayBlocks.

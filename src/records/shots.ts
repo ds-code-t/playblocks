@@ -1,5 +1,5 @@
 // Screenshots kept light (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design in
-// docs/research/ai-efficient-logs-deep-research.md, section 7). Pictures identical as a person
+//, section 7). Pictures identical as a person
 // sees them are stored and sent once; every step has a visual-change score against the step
 // before (the share of the screen that changed, shown as it is: no "big" cut-off and no noise
 // drop by default, after Grok's measurements, session A, 2026-12-06: both hid changes a person

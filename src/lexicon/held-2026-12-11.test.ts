@@ -1,6 +1,6 @@
 // The sentences held on 2026-12-11, read by the application's own grammar (Dan, 2026-12-11 20:58:
 // "prioritize integrating everything we decided into the core of PlayBlocks"). Each line is one
-// sentence the sandbox prints (sandbox/grammar/checks/locked.mjs holds the same list). A sentence
+// sentence. A sentence
 // the core does not read yet is marked todo with the slice that will build it, so nothing held is
 // left unbuilt silently; take the mark off when its slice lands. Nothing here is locked. The whole
 // sentences are in src/steps/held-2026-12-11.test.ts (the step reader lives there).

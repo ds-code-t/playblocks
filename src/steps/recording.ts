@@ -1,5 +1,5 @@
 // The failure recording (Dan, 2026-12-03, locked at 21:24; Phase 57;
-// docs/proposals/diagnosis-hooks-audit.md). While a test runs, a rolling recording keeps only its
+//). While a test runs, a rolling recording keeps only its
 // most recent stretch; when the test fails, that stretch is saved into its diagnosis. Off
 // everywhere by default (setting `diagnosis`, or PLAYBLOCKS_DIAGNOSIS for a whole run).
 //

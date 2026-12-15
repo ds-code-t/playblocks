@@ -2,7 +2,7 @@
 // shipped definitions (the proof run reads every one), and each refused sentence must stay refused.
 // A sentence with `was` replaces a wording locked before the backbone: the old wording does not
 // read, `why` says what it would have cost, and `ask` is its question in the report
-// (docs/review/grammar-backbone-2026-12-13.md).
+//.
 
 export interface Example {
   text: string;

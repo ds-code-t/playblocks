@@ -1,4 +1,4 @@
-// The forms built in the night of 2026-12-12 (docs/review/build-2026-12-12-night.md): the outcome
+// The forms built in the night of 2026-12-12: the outcome
 // verbs and their states, where comparing a part, a pattern in front of a type, a pattern's matches,
 // a value type's matches, the Rows count, starts with and ends with on what an element shows.
 import { expect } from '@playwright/test';

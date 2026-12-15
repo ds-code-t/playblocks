@@ -1,4 +1,4 @@
-// Closed shadow roots, through DevTools (Dan, voice, 2026-12-04 16:55; docs/research/obscured-contexts.md).
+// Closed shadow roots, through DevTools (Dan, voice, 2026-12-04 16:55).
 // Our in-page capture cannot see inside a closed shadow root, nor stitch a frame that sits in one.
 // DevTools can: it lists every shadow root (closed ones too, nested and declarative, and those in
 // same-process frames), and resolves each into a JavaScript object. We hand each closed root to

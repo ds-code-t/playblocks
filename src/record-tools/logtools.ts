@@ -1,5 +1,5 @@
 // The tools agents read run logs with (Dan, voice, 2026-12-06 11:52 to 12:17, locked: layered logs
-// with reusable query tools; design from docs/research/ai-efficient-logs-deep-research.md and
+// with reusable query tools; design and
 // Grok's measured sessions, 2026-12-06). Every reply is short lines that end in pointers, with its
 // size and the exact next call as its last lines. The ladder is the tool order: runs.summary, then
 // log.tree or log.find or search.text, then log.get, then log.deep and shots.get.

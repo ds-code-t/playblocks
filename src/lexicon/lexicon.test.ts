@@ -322,7 +322,7 @@ describe('the claim slot (batch 24, judgment call 4)', () => {
   });
 });
 
-// ---------- the worked examples (docs/research/quantifiers-worked-examples.md) ----------
+// ---------- the worked examples ----------
 
 describe('quantifiers: the worked table', () => {
   const rows = (states: (string | undefined)[]) =>

@@ -44,7 +44,7 @@ test('G149: the shared element list on the grid zoo, the design-system page and 
   assert.match(table, /\| \*\*right\*\* \| 14\/14 \| 14\/14 \| 0\/14 \|/);
 });
 
-// The steps no page structure answers yet (each a finding in docs/review/build-2026-12-09-pages.md):
+// The steps no page structure answers yet (each a finding):
 // an icon glyph in front of a button's words, a post built from scrambled classes, an icon-only send.
 const EVERYDAY_MISSES: Record<string, string[]> = {
   popups: ['click the "Chat with us" Button'],

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { EVERYDAY_DIR, PLATFORMS_DIR, pagesIn, stepsFor } from './platform-coverage.ts';
 
 // Generic names (Dan's rule: nothing company-specific in names or coverage reports); each page
-// imitates one platform's structure and markers, listed in docs/review/build-2026-12-09-pages.md.
+// imitates one platform's structure and markers.
 const PLATFORMS = [
   'automation-ids',
   'blog-admin',

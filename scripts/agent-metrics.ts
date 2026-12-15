@@ -1,6 +1,5 @@
 // Agent metrics: what an agent pays, in time and reply size, for the calls it makes most, on a local
-// page and in the Workbench. The same rows as the Windows runs in docs/review/agent-control-retest-2026-12-14.md
-// (section 4 to 6) and docs/review/gui-test-2026-12-14-r2.md (wb.snap and other metrics), so the
+// page and in the Workbench, the same rows as the Windows runs, so the
 // numbers can be compared. Targeted, not a regression run. Run after `npm run build`:
 //   node scripts/agent-metrics.ts [--json out.json]
 // Bytes are the JSON envelope an agent reads; tokens are bytes / 4.

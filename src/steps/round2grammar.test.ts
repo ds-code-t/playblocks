@@ -1,4 +1,4 @@
-// The step parser's forms built in the second round of 2026-12-09 (docs/review/build-2026-12-09-round2-engine.md).
+// The step parser's forms built in the second round of 2026-12-09.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseLegacy } from './grammar.ts';

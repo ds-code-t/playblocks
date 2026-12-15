@@ -1,5 +1,5 @@
 // Layered logs (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design from
-// docs/research/ai-efficient-logs-deep-research.md, which supersedes the first note where they
+//, which supersedes the first note where they
 // differ). One timeline per test attempt: every source writes entries into the same stream, with
 // short keys, a parent (the block, step or phrase it happened in), the step's index, a template id
 // for its message and folded repeats. Pure functions: the reporter writes the files.

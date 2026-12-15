@@ -1,4 +1,4 @@
-// The word list of the step grammar (docs/research/lexicon.md, sections 2 to 6): every query word with
+// The word list of the step grammar: every query word with
 // its kind, its filter form and its claim forms (batch 20: one word, its forms filled in). Every word
 // is a definition with a shipped default (AGENTS.md principle 22): a project adds or overrides words
 // with defineWord(), checked for clashes with words already there.

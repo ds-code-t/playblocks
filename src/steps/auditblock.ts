@@ -1,4 +1,4 @@
-// The audit toggle (Dan, 2026-12-03, locked at 21:24; Phase 58; docs/proposals/diagnosis-hooks-audit.md).
+// The audit toggle (Dan, 2026-12-03, locked at 21:24; Phase 58).
 // The cascading setting `audit` runs a Lighthouse timespan from the start of the block that switches
 // it on to its end, covering the block's own steps and everything nested in it. Every moment of the
 // test belongs to the innermost block that set `audit`: a nested block that switches it off, or on

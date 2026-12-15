@@ -1,5 +1,5 @@
 // What the reporter writes beside each record when an attempt ends (Dan, voice, 2026-12-06 11:52
-// to 12:17, locked; built from docs/research/ai-efficient-logs-deep-research.md, section 12):
+// to 12:17, locked;, section 12):
 // the entry timeline (log.jsonl and, where depth was raised and kept, deep.jsonl.gz), the
 // pictures stored once with change scores, the signal scan with the failure back-scan, the
 // analysis against earlier passes, the summary (L1) and the index rows. Passive: it reads what the

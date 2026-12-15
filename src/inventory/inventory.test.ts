@@ -136,9 +136,9 @@ test('the operations: grammar.inventory looks a word or a layer up, grammar.chec
   assert.equal(counts['dropped-but-live'], 0);
 });
 
-test('the page docs/review/word-inventory.md is up to date (npm run inventory)', () => {
+test('the page docs/reference/word-inventory.md is up to date (npm run inventory)', () => {
   const page = readFileSync(
-    join(import.meta.dirname, '..', '..', 'docs', 'review', 'word-inventory.md'),
+    join(import.meta.dirname, '..', '..', 'docs', 'reference', 'word-inventory.md'),
     'utf8',
   );
   assert.equal(page, inventoryReport(codeWords()).markdown);

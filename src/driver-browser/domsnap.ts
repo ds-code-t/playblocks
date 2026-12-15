@@ -6,7 +6,7 @@
 //
 // Nothing here runs in the page or writes into it: hit tests come from paint order and boxes,
 // hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools.
-// Huge pages keep the walker (cheaper there, docs/research/composite-deep-research.md); the
+// Huge pages keep the walker (cheaper there); the
 // driver picks (src/driver-browser/driver.ts, `snapshot`).
 import type { CDPSession } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';

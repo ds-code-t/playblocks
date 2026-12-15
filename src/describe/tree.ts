@@ -7,7 +7,7 @@
 //
 // Each node is a definition block like any profile: name prefixes, the consonant-pair prefix pattern,
 // attributes that hold names (under-the-hood naming lives only in definitions, section 14 of
-// docs/research/everything-a-filter.md), the unknown-type fallback switch, and types of its own. A
+//), the unknown-type fallback switch, and types of its own. A
 // more specific node wins; lists join along the branch unless a node says `replace: true`.
 // This is the core: plain data and lookups, no pages and no files (principle 21).
 import type { Category } from './categories.ts';

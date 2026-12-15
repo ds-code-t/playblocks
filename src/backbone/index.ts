@@ -1,4 +1,4 @@
-// The grammar backbone (asked by Dan, 2026-12-13; docs/research/grammar-ground-up-plan.md): a
+// The grammar backbone (asked by Dan, 2026-12-13): a
 // template language, a proof that every line has at most one reading, and a lookup of every word,
 // form and template. Standalone: nothing in the running project reads it, and it reads nothing of
 // the running project. Built so that the core redesign can be put on top of it.

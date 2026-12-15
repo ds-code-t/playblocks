@@ -1,13 +1,13 @@
 // The word inventory (asked by Dan, voice, 2026-12-13 02:33 to 02:34): every reserved word of the
 // grammar that has a meaning, each in exactly one category, with its written forms by position, its
 // similar words and its opposite, and where it was decided. It records the decisions (docs/design.md,
-// docs/research/grammar-changes-log.md); it does not drive the reader. The check (check.ts) flags what
+//); it does not drive the reader. The check (check.ts) flags what
 // breaks the pattern, so that adding a word is adding a line to a category that already exists.
 //
 // Kept by hand from the record; a change to the grammar changes this file in the same commit.
 // Status: locked (Dan approved), held (Dan agreed, not locked), open (asked, not settled).
 //
-// Reviewed 2026-12-13 by chat grammar-review-1213 (docs/review/grammar-review-2026-12-13.md). A line
+// Reviewed 2026-12-13 by chat grammar-review-1213. A line
 // marked `review: 'J…'` was changed by one of that review's judgment calls and waits for Dan's yes;
 // `review: 'F…'` brings the line in step with a decision already in the record. Take the mark off
 // once Dan has gone through the call.

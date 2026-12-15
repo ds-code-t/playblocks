@@ -1,7 +1,7 @@
 // Runs a Queries tree over any source (AGENTS.md principle 21: the core takes generic inputs; thin
 // adapters know the sources). The page adapter lives in the steps module; the tests use a plain tree.
 //
-// The rules it follows (docs/research/lexicon.md; docs/research/quantifiers-worked-examples.md):
+// The rules it follows:
 // - every query word is a filter; finding nothing is an empty set, never a failure on its own;
 // - front states filter first, then `#n` picks, then the filters after the type, then an ordinal,
 //   a range or every Nth picks from what is left (counting restarts in the set it is given);
