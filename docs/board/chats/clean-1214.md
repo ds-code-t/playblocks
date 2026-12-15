@@ -1,0 +1,10 @@
+# Chat "clean-1214"
+
+status: active
+purpose: Canvas cleanup: no file header on canvas, block info instead of the info icon, no modal confirmations, query parts not draggable
+started: 2026-12-15T00:15:00Z
+last seen: 2026-12-15T00:15:00Z
+inbox mark: 2026-12-15T00:15:00Z
+
+## Log
+- 2026-12-15T00:15:00Z started: Canvas cleanup: no file header on canvas, block info instead of the info icon, no modal confirmations, query parts not draggable
