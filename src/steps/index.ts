@@ -226,6 +226,7 @@ export {
   profileGrammarFile,
   stepDefinitions,
   stepEngine,
+  withBlockGrammar,
   wordFormsOf,
   useGrammar,
 } from './core.ts';

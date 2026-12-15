@@ -1550,3 +1550,47 @@ export function blockLabel(b: Block): string {
     }
   }
 }
+
+/** A step of a spec in document order, with the grammar the blocks around it give (outermost first). */
+export interface StepInScope {
+  sentence: string;
+  grammar: Record<string, unknown>[];
+}
+
+/** The grammar part of a profile written as code: `profile({ grammar: { ... } })` as a statement. */
+function grammarOfStatement(code: string): Record<string, unknown> | undefined {
+  const m = /^\s*(?:await\s+)?profile\(\s*(\{[\s\S]*\})\s*\)\s*;?\s*$/.exec(code);
+  if (!m) return undefined;
+  try {
+    const v = fromLiteral(parseExpression(m[1]) as unknown as Lit) as { grammar?: unknown };
+    return v?.grammar && typeof v.grammar === 'object' ? (v.grammar as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every step of a spec in document order, each with the grammar layers of the blocks around it: a
+ * block's own unnamed profile (`profile: { grammar }` in its options) and a `profile({ grammar })`
+ * statement earlier in the same body. The spec check reads each step with them.
+ */
+export function stepsInScope(model: SpecModel): StepInScope[] {
+  const out: StepInScope[] = [];
+  const walk = (blocks: Block[], outer: Record<string, unknown>[]) => {
+    let here = outer;
+    for (const b of blocks) {
+      if (b.kind === 'code') {
+        const g = grammarOfStatement(b.code);
+        if (g) here = [...here, g];
+        continue;
+      }
+      const own = (b as { settings?: { grammar?: Record<string, unknown> } }).settings?.grammar;
+      const inner = own ? [...here, own] : here;
+      if (b.kind === 'step') out.push({ sentence: b.sentence, grammar: inner });
+      const c = b as { body?: Block[]; else?: Block[]; question?: Block[] };
+      for (const list of [c.question, c.body, c.else]) if (list) walk(list, inner);
+    }
+  };
+  walk(model.blocks, []);
+  return out;
+}

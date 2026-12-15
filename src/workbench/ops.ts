@@ -17,7 +17,7 @@ import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
-import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
+import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel, stepsInScope } from './spec.ts';
 import {
   blocksDir,
   checkFile,
@@ -32,6 +32,7 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
+  withBlockGrammar,
   RECORD_BASE,
   type StepAction,
   VERB_RESULT,
@@ -422,16 +423,29 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
   const known = projectFunctions(cwd);
   const lines = text.split('\n');
   const re = /\bpb(?:\.test)?\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
+  // Each step is read with the grammar the blocks around it give (a block's own unnamed profile),
+  // matched to the lines in document order.
+  const scoped = new Map<string, Record<string, unknown>[][]>();
+  try {
+    for (const s of stepsInScope(parseSpec(text))) {
+      const q = scoped.get(s.sentence) ?? [];
+      q.push(s.grammar);
+      scoped.set(s.sentence, q);
+    }
+  } catch {}
   lines.forEach((l, n) => {
     for (const m of l.matchAll(re)) {
       const sentence = m[2].replace(/\\(.)/g, '$1');
+      const grammar = scoped.get(sentence)?.shift() ?? [];
       // A dynamic step's shape is known only when it runs: its grammar is not checked here.
       if (/dynamic:\s*true/.test(l.slice(m.index))) continue;
       try {
-        parseSentence(
-          /^\s*pb\.test/.test(l.slice(m.index)) && !/^(ensure|verify)\b/i.test(sentence)
-            ? `ensure ${sentence}`
-            : sentence,
+        withBlockGrammar(grammar as never, () =>
+          parseSentence(
+            /^\s*pb\.test/.test(l.slice(m.index)) && !/^(ensure|verify)\b/i.test(sentence)
+              ? `ensure ${sentence}`
+              : sentence,
+          ),
         );
       } catch (e) {
         out.push({

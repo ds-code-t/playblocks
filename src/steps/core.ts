@@ -186,8 +186,36 @@ useWordForms((key) => forms.get(key));
 
 const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
 
+/** Words a check reads with in place of the settings in force (the spec check walks a file's blocks). */
+let readingWith: ProjectDefinitions[] | undefined;
+
+/** Run fn reading steps with these block grammar layers (outermost first), as the blocks around a step give them. */
+export function withBlockGrammar<T>(layers: ProjectDefinitions[], fn: () => T): T {
+  const was = readingWith;
+  readingWith = layers;
+  try {
+    return fn();
+  } finally {
+    readingWith = was;
+  }
+}
+
+/** The words the blocks around this point change: each block's unnamed profile's grammar, outermost first. */
+export function blockGrammar(): ProjectDefinitions[] {
+  if (readingWith) return readingWith;
+  try {
+    return (currentSettings().grammar ?? []) as ProjectDefinitions[];
+  } catch {
+    return [];
+  }
+}
+
 /** The engine every step of this project is read with. */
-export function stepEngine(cwd: string = process.cwd(), chain: string[] = profileChain()): Engine {
+export function stepEngine(
+  cwd: string = process.cwd(),
+  chain: string[] = profileChain(),
+  blocks: ProjectDefinitions[] = blockGrammar(),
+): Engine {
   const project = given ?? projectFile(cwd) ?? {};
   const shipped = new Set(
     DEFINITIONS.words
@@ -224,7 +252,7 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
     : chain
         .map((name) => ({ name, defs: readDefs(profileGrammarFile(cwd, name)) }))
         .filter((l): l is { name: string; defs: ProjectDefinitions } => !!l.defs);
-  const key = JSON.stringify([types.map((t) => t.key), project, layers]);
+  const key = JSON.stringify([types.map((t) => t.key), project, layers, blocks]);
   let e = built.get(key);
   if (!e) {
     let merged = withProject(DEFINITIONS, { ...project, words: [...(project.words ?? []), ...types] });
@@ -245,13 +273,26 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
           },
         );
     }
+    // A block's unnamed profile that changes words is a layer like any profile's, proved the same way.
+    for (const [k, b] of blocks.entries()) {
+      merged = withProject(merged.defs, b);
+      if (merged.problems.length)
+        throw new PbError(
+          'E_CONFIG',
+          `a block's own profile's grammar does not load: ${merged.problems[0].message}`,
+          {
+            possibleCause: `this may be because the grammar of the profile on a block (layer ${k + 1} from the outside) changes a word it may not, or one already given above it`,
+            candidates: merged.problems.slice(1, 6).map((p) => p.message),
+          },
+        );
+    }
     const base = engineFor(merged.defs);
     if (base.problems.length)
       throw new PbError(
         'E_CONFIG',
         `the project's grammar does not pass the proof: ${base.problems[0].message}`,
         {
-          possibleCause: `this may be because a word or template in ${GRAMMAR_FILE}${layers.length ? ` or in the grammar of the profiles ${layers.map((l) => l.name).join(', ')}` : ''} or a type of the project clashes with another (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
+          possibleCause: `this may be because a word or template in ${GRAMMAR_FILE}${layers.length ? ` or in the grammar of the profiles ${layers.map((l) => l.name).join(', ')}` : ''}${blocks.length ? " or in a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
           candidates: base.problems.slice(1, 6).map((p) => p.message),
         },
       );

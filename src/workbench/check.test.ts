@@ -115,3 +115,43 @@ test('the spec list is in natural order: 2 before 10 (R8-19e)', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("check reads each step with the grammar of the blocks around it: a block's own profile that changes words is proved like any profile", async (t) => {
+  const cwd = tempDir(t, 'pb-blockgrammar-');
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  const archived =
+    "{ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] } }";
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    [
+      "import { test, pb, log, profile } from 'playblocks';",
+      "test('t', async () => {",
+      "  await log('Archive', async () => {",
+      `    await pb('ensure the "Case" Row is archived');`,
+      `  }, { type: 'container', profile: ${archived} });`,
+      `  await pb('ensure the "Case" Row is archived');`,
+      '});',
+      "test('u', async () => {",
+      `  profile(${archived});`,
+      `  await pb('ensure the "Case" Row is archived');`,
+      '});',
+      "test('v', async () => {",
+      "  profile({ grammar: { words: [{ key: 'click', kind: 'state' }] } });",
+      `  await pb('click the "Save" Button');`,
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const r = await main(['check'], { out: () => {}, cwd, env: {} });
+  const problems = (r.items as { line: number; problem: string }[]).map(
+    (p) => `${p.line} ${p.problem.slice(0, 60)}`,
+  );
+  // Inside the block and after the statement it reads; outside the block it does not; the clash is refused.
+  assert.equal(problems.length, 2, JSON.stringify(problems));
+  assert.match(problems[0], /^6 custom step/);
+  assert.match(problems[1], /^14 custom step/);
+  assert.match(
+    (r.items as { problem: string }[])[1].problem,
+    /a block's own profile's grammar does not load: "click" is already a word/,
+  );
+});

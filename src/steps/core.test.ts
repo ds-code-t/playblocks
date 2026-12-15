@@ -153,3 +153,22 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
     'ensure "5" is greater than (4 and 3 and 1)',
   );
 });
+
+test("a block's own profile that changes words: its steps read with them, proved first; outside it they do not", async () => {
+  const { withScope } = await import('../data/index.ts');
+  const { parseSentence } = await import('./grammar.ts');
+  const { profile } = await import('./settings.ts');
+  const line = 'ensure the "Case" Row is archived';
+  withScope('test', 'archive', () => {
+    profile({ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] } });
+    assert.equal(parseSentence(line).actions[0]?.expect, 'archived');
+  });
+  assert.throws(() => parseSentence(line), /"archived" is not a known word/);
+  withScope('test', 'clash', () => {
+    profile({ grammar: { words: [{ key: 'click', kind: 'state' }] } });
+    assert.throws(
+      () => parseSentence('click the "Save" Button'),
+      /block's own profile's grammar does not load/,
+    );
+  });
+});

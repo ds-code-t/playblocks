@@ -177,6 +177,11 @@ export interface Settings {
    */
   hideSecrets: boolean;
   /**
+   * Words the blocks around a step change: each block's unnamed profile's grammar (the shape of a
+   * grammar.json: words, remove, meanings, templates, kinds), outermost first, proved with the chain.
+   */
+  grammar: Record<string, unknown>[];
+  /**
    * The values of the project's own services: one map per service, by its key, inherited field by
    * field like every setting. What a service is (its fields) is defined in a profile's services;
    * secrets never live here (they come from the environment).
@@ -471,6 +476,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   profile: '',
   profileEvaluation: false,
   hideSecrets: false,
+  grammar: [],
   serviceValues: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
@@ -649,6 +655,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
     example: "profile: 'Pega/Claims'",
+  },
+  grammar: {
+    about:
+      "Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root.",
+    example: "grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }",
   },
   hideSecrets: {
     about:
@@ -1018,13 +1029,22 @@ export function splitProfile(header: Record<string, unknown>): {
   return { settings, parts };
 }
 
+/** A profile file's words live in its grammar.json; only a block's unnamed profile carries them inline. */
+function refuseGrammar(p: Record<string, unknown>, where: string, file: string): void {
+  if ('grammar' in p)
+    throw new PbError('E_INPUT', `${where}: a profile file's words live in ${file}, not in grammar:`);
+}
+
 /** The root profile's settings, checked (the master block's header without how the profile is made). */
 export function masterSettings(root = process.cwd()): SettingsPatch {
-  return check(splitProfile(readMaster(root).header).settings, MASTER_FILE);
+  const { settings } = splitProfile(readMaster(root).header);
+  refuseGrammar(settings, MASTER_FILE, 'grammar.json at the project root');
+  return check(settings, MASTER_FILE);
 }
 
 /** Write the root profile's settings (the Workbench's settings panel), keeping how it is made. */
 export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()): string {
+  refuseGrammar(patch as Record<string, unknown>, MASTER_FILE, 'grammar.json at the project root');
   check(patch, MASTER_FILE);
   const { parts } = splitProfile(readMaster(root).header);
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
@@ -1228,6 +1248,16 @@ function check(p: unknown, where: string): SettingsPatch {
         !Object.values(v as object).every((x) => ['auto', 'on', 'off'].includes(x as string))
       )
         throw new PbError('E_INPUT', `setting "${k}" in ${where} is { <profile>: auto | on | off }`);
+    }
+    if (k === 'grammar') {
+      const parts = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused', 'meanings'];
+      if (
+        v === null ||
+        typeof v !== 'object' ||
+        Array.isArray(v) ||
+        !Object.keys(v).every((x) => parts.includes(x))
+      )
+        throw new PbError('E_INPUT', `setting "grammar" in ${where} is a grammar: { ${parts.join(', ')} }`);
     }
     if (k === 'hideSecrets' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "hideSecrets" in ${where} is true or false`);
@@ -1434,11 +1464,21 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     serviceValues,
     names,
     builtInProfiles,
+    grammar,
     ...rest
   } = p;
   return {
     ...into,
     ...rest,
+    // Each block's grammar is a layer on the ones outside it.
+    grammar: [
+      ...(into.grammar ?? []),
+      ...(grammar === undefined
+        ? []
+        : Array.isArray(grammar)
+          ? (grammar as Record<string, unknown>[])
+          : [grammar as unknown as Record<string, unknown>]),
+    ],
     // A service's values are inherited field by field.
     serviceValues: Object.fromEntries(
       [...new Set([...Object.keys(into.serviceValues ?? {}), ...Object.keys(serviceValues ?? {})])].map(
@@ -1646,6 +1686,7 @@ export function namedProfileSettings(root: string, name: string): SettingsPatch 
       `${rel}: a named profile does not switch another one on; it nests inside it (profiles/<outer>/<inner>)`,
     );
   refuseRunWide(settings, rel);
+  refuseGrammar(settings, rel, `profiles/${name}/grammar.json`);
   return check(settings, rel);
 }
 
