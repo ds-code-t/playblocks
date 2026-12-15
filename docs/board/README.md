@@ -1,6 +1,6 @@
 # The board: several chats working on PlayBlocks at once
 
-Dan, 2026-12-06: several Claude chats in this Project may work at the same time (one building, one planning, one following up open items). They coordinate through this board on `main`, so none overwrites, duplicates or contradicts another's work. Use `scripts/board.mjs` for every board action: it fetches first, writes, and pushes at once, retrying after a rebase, and it never overwrites another chat's claim.
+Dan, 2026-12-06: several Claude chats in this Project may work at the same time (one building, one planning, one following up open items). They coordinate through this board on `main`, so none overwrites, duplicates or contradicts another's work. Use `scripts/board.mjs` for every board action: it fetches main, writes the board in a private copy of main of its own (`.git/pb-board`), and pushes at once. It never rebases, merges, stashes or commits anything in your checkout; when main moved meanwhile it pushes nothing and says to run the command again. It never overwrites another chat's claim.
 
 ## Words
 
@@ -47,4 +47,4 @@ A chat that starts a background builder claims the work in its own name and tell
 
 ## Why the repo
 
-A push to `main` lands whole or is refused when it is not built on the latest `main`; that refusal is the lock behind every claim. Each message is its own file and each chat writes only its own chat file, so concurrent writes never touch the same lines. Project docs are replaced whole on each write with no version check, so they are not used. Claude's Project memory checks a version on every write; it may mirror `docs/open-items.md` for quick reads, but the repo wins when they differ.
+A push to `main` lands whole or is refused when it is not built on the latest `main`; that refusal is the lock behind every claim (the command then pushes nothing, and running it again shows who holds the claim). Each message is its own file and each chat writes only its own chat file, so concurrent writes never touch the same lines. Project docs are replaced whole on each write with no version check, so they are not used. Claude's Project memory checks a version on every write; it may mirror `docs/open-items.md` for quick reads, but the repo wins when they differ.

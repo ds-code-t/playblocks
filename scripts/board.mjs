@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // The board (docs/board/README.md): several chats working on PlayBlocks at once.
-// Every command fetches main first and pushes what it writes at once, so the board on main is
-// always current. A push refused because main moved is retried after a rebase; a claim that
-// another chat made first is never overwritten. No dependencies: Node and git only.
+// Every command reads and writes the board in a private copy of main of its own (a git worktree
+// kept in .git/pb-board), never in your checkout: it never rebases, merges, stashes, resets or
+// commits anything of yours. It fetches main, writes there, and pushes the board files at once.
+// When main moved in the meantime, nothing is pushed and the command says to run it again (the
+// next run starts from the new main); a claim another chat made first is never overwritten.
+// No dependencies: Node and git only.
 //
 //   node scripts/board.mjs start <chat> "<what this chat is for>"
 //   node scripts/board.mjs status [<chat>]          who is active, what is claimed, new messages
@@ -14,9 +17,15 @@
 //   node scripts/board.mjs end <chat> ["<summary>"]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
-const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const HERE = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const COMMON = resolve(
+  HERE,
+  execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: HERE, encoding: 'utf8' }).trim(),
+);
+/** The board's own copy of main: a worktree only this script uses. */
+const ROOT = join(COMMON, 'pb-board');
 const BOARD = join(ROOT, 'docs', 'board');
 const CHATS = join(BOARD, 'chats');
 const CLAIMS = join(BOARD, 'claims');
@@ -39,46 +48,34 @@ function fail(msg) {
   process.exit(1);
 }
 
+/** The board's copy set to the latest main (made on first use). Your checkout is not touched. */
 function pull() {
-  git('fetch', '--quiet', 'origin', 'main');
-  git('rebase', '--quiet', '--autostash', 'origin/main');
+  execFileSync('git', ['fetch', '--quiet', 'origin', 'main'], {
+    cwd: HERE,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (!existsSync(join(ROOT, '.git')))
+    execFileSync('git', ['worktree', 'add', '--quiet', '--detach', ROOT, 'origin/main'], {
+      cwd: HERE,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  // The copy holds only what this script wrote: it follows main exactly.
+  git('checkout', '--quiet', '--detach', '--force', 'origin/main');
+  git('clean', '--quiet', '-fd', '--', 'docs/board');
+  for (const d of [CHATS, CLAIMS, MESSAGES]) mkdirSync(d, { recursive: true });
 }
 
-/** Commit only the given board paths and push, rebasing and retrying when main moved. */
-function push(paths, message, check) {
+/** Commit only the given board paths and push once; when main moved, push nothing and say so. */
+function push(paths, message) {
   git('add', '--', ...paths);
   const staged = git('diff', '--cached', '--name-only', '--', ...paths).trim();
   if (!staged) return;
   git('commit', '--quiet', '-m', `${message}\n\nBoard update (scripts/board.mjs).`, '--', ...paths);
-  for (let i = 0; i < 5; i++) {
-    try {
-      git('push', '--quiet', 'origin', 'HEAD:main');
-      return;
-    } catch {
-      git('fetch', '--quiet', 'origin', 'main');
-      try {
-        git('rebase', '--quiet', '--autostash', 'origin/main');
-      } catch {
-        // Our commit and main changed the same board file (two chats claimed the same item at
-        // once): undo our commit, take main's version, and see who holds it.
-        git('rebase', '--abort');
-        git('reset', '--quiet', '--soft', 'HEAD~1');
-        git('reset', '--quiet', '--', ...paths);
-        for (const p of paths) {
-          try {
-            git('checkout', 'origin/main', '--', p);
-          } catch {
-            // not on main: ours only
-          }
-        }
-        pull();
-        if (check) check();
-        fail('main changed the same board file at the same moment; run the command again');
-      }
-      if (check) check();
-    }
+  try {
+    git('push', '--quiet', 'origin', 'HEAD:main');
+  } catch {
+    fail('main moved while this was written, so nothing was pushed; run the command again');
   }
-  fail('could not push after five tries; run `git status`, then the command again');
 }
 
 const field = (text, name) => (new RegExp(`^${name}: (.*)$`, 'm').exec(text) ?? [])[1];
@@ -105,7 +102,6 @@ function touch(chat, line) {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-for (const d of [CHATS, CLAIMS, MESSAGES]) mkdirSync(d, { recursive: true });
 
 switch (cmd) {
   case 'start': {
@@ -147,7 +143,7 @@ switch (cmd) {
     mine();
     writeFileSync(p, `chat: ${chat}\nsince: ${now()}\ntouches: ${args[2] ?? ''}\n`);
     const c = touch(chat, `claimed ${item}`);
-    push([p, c], `Board: ${chat} claims ${item}`, mine);
+    push([p, c], `Board: ${chat} claims ${item}`);
     console.log(`claimed ${item}`);
     break;
   }
