@@ -3,7 +3,7 @@
 status: active
 purpose: Drive the overnight Claude build of docs/plan.md; Dan's judgement calls
 started: 2026-12-15T11:17:11Z
-last seen: 2026-12-15T16:23:45Z
+last seen: 2026-12-15T16:23:49Z
 inbox mark: 2026-12-15T11:17:11Z
 
 ## Log
@@ -68,3 +68,4 @@ inbox mark: 2026-12-15T11:17:11Z
 - 2026-12-15T15:50:04Z Phase 3 and 6 verified; 1215b on Phase 4 (stops after it); 1215d on Windows dialog fix + TestApp compile cache; Phases 5 and 7 wait for TPHS (Claude Code CLI not installed there)
 - 2026-12-15T16:01:32Z watching 1215b (phase 4) and 1215d (dialog fix, compile cache)
 - 2026-12-15T16:17:57Z Phase 4 verified; watching 1215d (exe file-listing proof, release)
+- 2026-12-15T16:23:49Z watching 1215e Phase 5 on TPHS
