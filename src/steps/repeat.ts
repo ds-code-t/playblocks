@@ -11,6 +11,7 @@ import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
+import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from './settings.ts';
 import { currentScope, setLoopPass, useRow } from '../data/index.ts';
 
@@ -81,12 +82,25 @@ async function holds(c: RepeatCondition): Promise<boolean> {
   return pb.test(t, { timeout: currentSettings().conditionLook });
 }
 
-function slotText(o: RepeatOptions): string {
+/** Whether the grammar reads a description as saying its own how-many (`every '**.id' Data`, `2 Rows`). */
+async function saysHowMany(text: string): Promise<boolean> {
+  try {
+    const { stepEngine } = await import('./core.ts');
+    const q = readQuery(text, stepEngine());
+    return q.kind === 'thing' && (!!q.quant || !!q.count);
+  } catch {
+    return false;
+  }
+}
+
+async function slotText(o: RepeatOptions): Promise<string> {
   const c = o.while ?? o.until;
   const over = o.forEvery ?? o.forAny;
   const what =
     over !== undefined
-      ? `for ${o.forEvery !== undefined ? 'every' : 'any'} ${typeof over === 'string' ? over : 'item of the list'}`
+      ? typeof over === 'string' && (await saysHowMany(over))
+        ? `for ${over}`
+        : `for ${o.forEvery !== undefined ? 'every' : 'any'} ${typeof over === 'string' ? over : 'item of the list'}`
       : o.forEveryRow !== undefined
         ? `for every row${typeof o.forEveryRow === 'string' ? ` of ${o.forEveryRow}` : ''}`
         : o.times !== undefined
@@ -106,7 +120,7 @@ export async function repeat(
 ): Promise<number> {
   const o: RepeatOptions = typeof slot === 'object' ? slot : { times: slot };
   if (o.skip) {
-    await step(`${o.title ?? slotText(o)}`, () => 0, { skip: true });
+    await step(`${o.title ?? (await slotText(o))}`, () => 0, { skip: true });
     return 0;
   }
   const kinds = [
@@ -144,11 +158,9 @@ export async function repeat(
         (x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip),
       );
     if (o.forEvery !== undefined && !list.items.length)
-      throw new PbError(
-        'E_NOT_FOUND',
-        `repeat for every ${typeof over === 'string' ? over : 'item of the list'}: there is nothing to repeat for`,
-        { possibleCause: 'this may be because forEvery needs at least one (forAny allows none)' },
-      );
+      throw new PbError('E_NOT_FOUND', `${await slotText(o)}: there is nothing to repeat for`, {
+        possibleCause: 'this may be because forEvery needs at least one (forAny allows none)',
+      });
   }
   if (kinds !== 1)
     throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, until, or forEveryRow', {
@@ -181,7 +193,7 @@ export async function repeat(
     (e): e is [string, TriggerItem] => e[0] !== 'loop limit' && e[1] !== 'off' && e[1].on === 'loop',
   );
   const counter = o.counter ?? 'pass';
-  const title = o.title ?? slotText(o);
+  const title = o.title ?? (await slotText(o));
   // The slot: a number is decremented each time it is reached, and the loop ends at zero. At the
   // top it is checked before the decrement (2 runs twice, 0 never); at the bottom after it (2 runs
   // twice, 0 once).

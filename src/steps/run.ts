@@ -242,7 +242,7 @@ import {
   ONLY_IF_RULES,
   type WheneverRow,
 } from './grammar.ts';
-import { allActions, readQuery } from './bind.ts';
+import { allActions, readQuery, readsDataValues } from './bind.ts';
 import {
   convert,
   coreOverrides,
@@ -1664,13 +1664,13 @@ export async function itemsOf(
     if (v !== null && v !== undefined) return { items: toList(v) };
   }
   // Elements: the description read by the grammar, found by the evaluator, each held as its own
-  // element.
+  // element. Values read out of data are the runner's get, as the grammar binds `get`.
   let q: LexOperand | undefined;
   try {
     const { stepEngine } = await import('./core.ts');
     q = readQuery(src, stepEngine());
   } catch {}
-  const lexed = q ? await lexItems(q, ctxIn) : undefined;
+  const lexed = q && !readsDataValues(q) ? await lexItems(q, ctxIn) : undefined;
   if (lexed) return lexed;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];

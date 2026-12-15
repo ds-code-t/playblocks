@@ -1603,6 +1603,12 @@ function applySaveOption(out: StepAction, o: Reading, v: VerbInput): void {
     else (how.rules ??= []).push(r);
   }
 }
+/**
+ * Whether a description reads values out of data (`every '**.id' Data in "{{response}}"`): the
+ * runner's own get, never a set of elements. The one rule for `get`, `save` and a `for` opener.
+ */
+export const readsDataValues = (o: Operand): o is Thing => o.kind === 'thing' && o.type === 'Data';
+
 defineBinder('get', (v) => {
   const a = need(v.a, v, 'what it gets');
   const o = operand(a, v.ctx);
@@ -1617,7 +1623,7 @@ defineBinder('get', (v) => {
       return { verb: 'get', get: { items: [{ match: o.extra.text, pattern: o.extra.text }], from } };
     return { verb: 'get', get: { items: [{ match: o.extra.text }], from } };
   }
-  if (o.kind === 'thing' && o.type === 'Data') return dataGet(o, undefined);
+  if (readsDataValues(o)) return dataGet(o, undefined);
   const d = describeThing(o);
   if (d) return { verb: 'get', get: { items: [], from: { target: d } } };
   return { verb: 'get', lex: { text: '', query: o } };
@@ -2296,7 +2302,8 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
         ...(name ? { as: name } : {}),
         ...(colon ? { colon: true } : {}),
       },
-      lex: { text: '', query: what },
+      // Values read out of data are the runner's get (as `get` binds them), not a set of elements.
+      ...(readsDataValues(what) ? {} : { lex: { text: '', query: what } }),
     };
   }
   // A context: what follows is looked for in what it names.
