@@ -3,7 +3,7 @@
 status: active
 purpose: GUI test round 4 (retest of the round-3 fixes, Windows Chrome)
 started: 2026-12-15T01:57:31Z
-last seen: 2026-12-15T01:57:31Z
+last seen: 2026-12-15T01:57:33Z
 inbox mark: 2026-12-15T01:57:31Z
 
 ## Log
@@ -51,3 +51,4 @@ inbox mark: 2026-12-15T01:57:31Z
 - 2026-12-15T01:40:46Z released grok-gui-test-r3-2026-12-14: Report pushed (5c856bcf)
 - 2026-12-15T01:40:48Z ended: GUI test round 3 done; report docs/review/gui-test-2026-12-14-r3.md
 - 2026-12-15T01:57:31Z started: GUI test round 4 (retest of the round-3 fixes, Windows Chrome)
+- 2026-12-15T01:57:33Z claimed grok-gui-test-r4-2026-12-14
