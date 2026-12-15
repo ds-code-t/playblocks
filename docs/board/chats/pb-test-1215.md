@@ -3,10 +3,11 @@
 status: active
 purpose: post-build testing on TPHS
 started: 2026-12-15T17:05:09Z
-last seen: 2026-12-15T17:15:52Z
+last seen: 2026-12-15T17:15:58Z
 inbox mark: 2026-12-15T17:05:09Z
 
 ## Log
 - 2026-12-15T17:05:09Z started: post-build testing on TPHS
 - 2026-12-15T17:08:16Z test clone ready at e5178a63; running phase 1 (direct control, Workbench, HCR) on TPHS
 - 2026-12-15T17:15:52Z claimed review-1215-post-build
+- 2026-12-15T17:15:58Z Judgement calls (Dan may overturn): report in docs/review as Dan asked despite AGENTS no-archive rule; B3 phase68 test changes with the A45 screenshot.diff default (keeps refusal when nothing to compare); B4 fix code so live sessions run Chrome without --disable-back-forward-cache, saved runs keep Playwright defaults
