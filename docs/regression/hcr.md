@@ -471,6 +471,19 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 **PB-HCR-66 Multi-select, shared and set by the agent (P, A)** — new (W10; Dan t222u)
 - Steps: P clicks one block, Shift+clicks another, Ctrl+clicks a third. A runs `wb.state`, then `wb.select "#4" --add` and `wb.highlight --blocks "#2"`. P clicks a block. A runs `events.wait --types selection`.
 - Pass: Shift+click selects the range from the anchor in file order (nested blocks inside included) and Ctrl+click toggles; every selected block has the same strong outline and the anchor is labelled; A's read matches what P sees (`picked` lists the same blocks); P sees "selected by agent" on A's block and a dashed "highlighted by agent" outline that does not change the selection; the status line counts the selection; A gets P's change as a `selection` event.
+
+**PB-HCR-71 The built-in tutorial without an agent (P)** — new (W14, Dan t220u)
+- Steps: with no agent connected, P opens Help ▸ Tutorial: build your first test and follows it: the top bar, the Explorer modes, opening the scratch area, the canvas tabs and views, placing a typed step, writing `click the "Save" Button`, trying it on an open page, the Inspector tabs. P checks `git status` in the project.
+- Pass: each step is a card beside its outlined target (no popup); a step that asks P to do something waits and goes on once P has done it; the cards name and explain Tests, Data, Files, Definitions, the canvas tabs, Steps and Picture, and the five Inspector tabs; the project's tests are unchanged and `git status` is clean.
+
+**PB-HCR-72 An agent triggers a predefined tutorial (A, P)** — new (W14)
+- Steps: A runs `tutorial.list`, then `tutorial.start workbench`; P follows two steps; A runs `tutorial.state`, `tutorial.next` on a step that waits for P, then `tutorial.start block:pb_loop` (a block's mini tutorial); P also opens one with right-click ▸ Show me how. A looks for an op to change a tutorial's content.
+- Pass: the tutorials run as shipped; `tutorial.state` shows the step P is on and that it waits for P; `tutorial.next` is refused while the step waits; every block kind has a mini tutorial; no op writes a tutorial (`tutorial.*` are list, start, state, next, back, stop).
+
+**PB-HCR-73 The scratch work area (P, A)** — new (W14; Q23 as A-call)
+- Steps: P opens Help ▸ Scratch area, places a typed step, writes a click, presses Try on the page with a session open, then reloads the Workbench and opens the scratch area again; A runs `scratch.state`; P presses Clear.
+- Pass: the area is marked "not saved", sits below the canvas tabs and is separate from the project's tests; the step runs on the page; after the reload the blocks are still there; A's read lists the same blocks and sentences P sees; after Clear it is empty; nothing was ever written under the project (`git status` clean).
+
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
 Dan plays P. Run in a normal (non-elevated) PowerShell in a scratch folder. The Workbench is the hub as in Setup step 2 (no fixture server needed for W01 to W04). Notepad is Windows 11 Notepad unless noted. These are the pending verifications in `docs/plan.md` (Phases 8, 12, and 20).
