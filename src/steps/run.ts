@@ -276,10 +276,10 @@ export type { StepMode };
 
 export interface PbOptions {
   /**
-   * A `given` block (batch 17, G166; `where` until 2026-12-12): definitions for this step and its nested steps, worked out
+   * The step's own definitions (batch 17, G166; written in a spec as fused definitions, 2026-12-14): for this step and its nested steps, worked out
    * only when used ({{A}}); a value is itself, a function decides each time (data's cache helpers).
    */
-  given?: Record<string, unknown>;
+  defines?: Record<string, unknown>;
   page?: Page;
   mode?: StepMode;
   /** Per-action timeout in ms. */
@@ -7322,7 +7322,7 @@ export async function pb(
           kind: opts.kind,
           tags: opts.tags,
           endName: opts.name,
-          ...(opts.given ? { given: opts.given } : {}),
+          ...(opts.defines ? { defines: opts.defines } : {}),
         },
       ),
     );

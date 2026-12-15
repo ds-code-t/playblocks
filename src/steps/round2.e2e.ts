@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { given, withScope } from '../data/index.ts';
+import { defines, withScope } from '../data/index.ts';
 import { runSentence } from './run.ts';
 
 async function open(html: string): Promise<{ browser: Browser; page: Page }> {
@@ -23,7 +23,7 @@ test('an async given entry (a subflow) is worked out before the phrase that read
   t.after(() => browser.close());
   let calls = 0;
   await withScope('step', 'async where', async () => {
-    given({
+    defines({
       orderId: async () => {
         calls++;
         await new Promise((r) => setTimeout(r, 20));

@@ -35,7 +35,8 @@ export const CATEGORY_HOW: Record<string, string> = {
   joiner:
     'The joiners of the definitions (`and`, `or`), each read together with the class of the word after it.',
   negation: 'The fixed word `not` of the templates `not` and `dont`.',
-  naming: 'Fixed words of the templates `naming` (`as`) and `step.given` (`given`).',
+  naming:
+    'Fixed words of the template `naming` (`as`); the fused-definition marks `:>` and `<:` of `step.define`.',
   mark: 'Fixed words and marks of the chain, step and link templates.',
   delimiter: 'Lexemes: a written text, value, pattern or reference is one word to the grammar.',
   member: 'The lexeme MEMBER: a dot and a name or number right after a reference.',
@@ -100,7 +101,8 @@ export const CARRIED: Carried[] = [
   { form: 'does not', line: 'ensure the Row does not contain "Dan"' },
   { form: 'do not', line: 'ensure the Rows do not contain "Dan"' },
   { form: 'as', line: 'click the Row as "r"' },
-  { form: 'given', line: 'given "x" is the Row with a "red" Cell' },
+  { form: ':>', line: '"x" is the Row with a "red" Cell :>' },
+  { form: '<:', line: '<: "x" is the Row with a "red" Cell' },
   // marks
   { form: ',', line: 'in the Table, click the Cell.' },
   { form: ':', line: 'in the Table: click the Cell.' },

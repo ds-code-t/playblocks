@@ -42,3 +42,35 @@ test('spec.scope gives what is in force at a block, each setting with its layer'
   const narrow = await run('spec.scope', FILE, '--line', '27', '--key', 'pause');
   assert.ok((narrow.settings as { key: string }[]).every((r) => r.key.toLowerCase().includes('pause')));
 });
+
+test('spec.scope lists the definitions fused to a step: `… :>` before it, `<: …` after it', async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'pb-fused-'));
+  try {
+    mkdirSync(join(dir, 'tests'));
+    writeFileSync(
+      join(dir, 'tests', 'f.spec.ts'),
+      [
+        "import { pb, test } from 'playblocks';",
+        "test('fused', async () => {",
+        '  await pb(\'"row" is the Row with a "red" Cell :>\');',
+        "  await pb('click {{row}}');",
+        '  await pb(\'<: "total" is {{price}}\');',
+        '});',
+        '',
+      ].join('\n'),
+    );
+    const e = await main(['spec.scope', 'tests/f.spec.ts', '1/1'], { out: () => {}, cwd: dir, env: {} });
+    assert.ok(e.ok, JSON.stringify(e));
+    const s = (e.items as { label: string; definitions: { name: string; text: string }[] }[])[0];
+    assert.equal(s.label, 'click {{row}}');
+    assert.deepEqual(
+      s.definitions.map((d) => `${d.name} = ${d.text}`),
+      ['row = the Row with a "red" Cell', 'total = {{price}}'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

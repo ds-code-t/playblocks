@@ -242,8 +242,8 @@ export const CATEGORIES: Category[] = [
     layer: 'structure',
     job: 'gives a value or a thing a name',
     reason:
-      '`as` only names (2026-12-12 02:38); `given` names a definition before the step that uses it (13:45 to 14:22)',
-    position: '`as` after what it names; `given` at the start of its own line',
+      '`as` only names (2026-12-12 02:38); a fused definition (`:>`, `<:`) names a thing for the step it belongs to (2026-12-14 16:40, replacing `given`)',
+    position: '`as` after what it names; `:>` at the end of a definition, `<:` at its start',
     review: 'F5',
   },
   {
@@ -1348,13 +1348,20 @@ export const ENTRIES: Entry[] = [
     note: 'the name is written to the step’s map and lasts for the step and the steps nested under it (2026-12-11 09:36); it is not an opener, so the mark after it belongs to the opener before it',
   },
   {
-    key: 'given',
+    key: 'fuse next',
     category: 'naming',
-    forms: [f('given', 'starts its own line before the step it serves: `given "x" is the Row …`')],
+    forms: [f(':>', 'ends a definition that belongs to the step after it: `"x" is the Row … :>`')],
     status: L,
-    source: '2026-12-12 01:45; 13:45 to 14:22',
-    note: 'names a definition worked out only when used; the `is` after the name is its own slot word. How the name is written is open: the lock’s example has it bare (`given x is …`); every other name that is given is in double quotes (review call J15)',
-    review: 'J15',
+    source: '2026-12-14 16:40 (Dan, voice; replaces `given`)',
+    note: 'a fused definition names a thing or a value for the step it belongs to; it runs nothing by itself',
+  },
+  {
+    key: 'fuse previous',
+    category: 'naming',
+    forms: [f('<:', 'starts a definition that belongs to the step before it: `<: "x" is the Row …`')],
+    status: L,
+    source: '2026-12-14 16:40 (Dan, voice; replaces `given`)',
+    note: 'the other direction of `:>`',
   },
 
   // ---- marks
@@ -1773,6 +1780,7 @@ export const DROPPED: Dropped[] = [
   { text: 'is in error', instead: 'is invalid', source: '2026-12-12 15:34' },
   { text: 'is filled', instead: 'has a value', source: '2026-12-12 15:34' },
   { text: 'whose', instead: '', source: '2026-12-12 15:34' },
+  { text: 'given', instead: '"x" is … :>', source: '2026-12-14 16:40' },
   { text: 'which', instead: 'that', source: '2026-12-12 night build' },
   { text: 'under', instead: 'below', source: '2026-12-12 02:17' },
   { text: 'within (as a place)', instead: 'in', source: '2026-12-12 02:16' },
@@ -1901,10 +1909,6 @@ export const OPEN: { topic: string; source: string; proposal?: string }[] = [
     source: '2026-12-13 02:30',
     proposal:
       'a thing and a part word, with no possessive: `the Step duration`, `the Step pass`; `Step` a shipped type found by its own query, like `Active Element`',
-  },
-  {
-    topic: 'the name on a `given` line: bare (`given x is …`), or in double quotes like every name given',
-    source: '2026-12-12 13:45 to 14:22; review call J15',
   },
   {
     topic:

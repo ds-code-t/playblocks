@@ -144,7 +144,7 @@ export {
   utilities,
   writeBlockFile,
 } from './blockfile.ts';
-// Definitions with their own caching, and given blocks (batch 17, G166; `where` until 2026-12-12).
+// Definitions with their own caching, and a step's own definitions (batch 17, G166; fused definitions, 2026-12-14).
 export {
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
@@ -174,7 +174,7 @@ export {
   templateRootNames,
   undefineValue,
   useDefinition,
-  given,
+  defines,
 } from './definitions.ts';
 // Named and saved elements (batch 21, G170).
 export {

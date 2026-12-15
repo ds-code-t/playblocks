@@ -268,7 +268,7 @@ interface ScopeRow {
 export const specScope = defineOp({
   name: 'spec.scope',
   summary:
-    'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the definitions given to the step (given lines before it); --run adds what the last run resolved there, each value with its layer',
+    'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the definitions fused to it (`… :>` before, `<: …` after); --run adds what the last run resolved there, each value with its layer',
   tags: READ,
   params: {
     file: { type: 'string', required: true, pos: 0, desc: 'the spec or flow file' },
@@ -317,20 +317,31 @@ export const specScope = defineOp({
     let settings = [...rows.values()];
     if (i.changed) settings = settings.filter((r) => r.from !== 'default');
     if (i.key) settings = settings.filter((r) => r.key.toLowerCase().includes(i.key!.toLowerCase()));
-    // Definitions given to a step: the definition lines just before it at the same level, and
-    // those given to each enclosing block, outermost first (lazy: shown as written).
+    // Definitions fused to a block (Dan, 2026-12-14 4:40 PM): lines ending in `:>` just before it at
+    // the same level, and lines starting with `<:` just after it; for each enclosing block too,
+    // outermost first (lazy: shown as written).
     const defs: { name: string; text: string; for: string }[] = [];
     const parentsOf = (k: number) =>
       k === 0 ? specAt(ctx.cwd, i.file, '').blocks : kidsOf(path[k - 1]).map((c) => c.b);
+    const NEXT = /^"([^"]+)"\s+is\s+(.+?)\s*:>$/;
+    const PREV = /^<:\s*"([^"]+)"\s+is\s+(.+)$/;
     path.forEach((b, k) => {
       const sibs = parentsOf(k);
       const me = sibs.indexOf(b);
+      const at = segs.slice(0, k + 1).join('/');
       for (let j = me - 1; j >= 0; j--) {
         const s = sibs[j];
         if (s.kind === 'code') continue;
-        const m = s.kind === 'step' ? /^given\s+"([^"]+)"\s+is\s+(.+)$/.exec(s.sentence.trim()) : null;
+        const m = s.kind === 'step' ? NEXT.exec(s.sentence.trim()) : null;
         if (!m) break;
-        defs.unshift({ name: m[1], text: m[2], for: segs.slice(0, k + 1).join('/') });
+        defs.push({ name: m[1], text: m[2], for: at });
+      }
+      for (let j = me + 1; j < sibs.length; j++) {
+        const s = sibs[j];
+        if (s.kind === 'code') continue;
+        const m = s.kind === 'step' ? PREV.exec(s.sentence.trim()) : null;
+        if (!m) break;
+        defs.push({ name: m[1], text: m[2], for: at });
       }
     });
     const { profileChain } = await import('../steps/index.ts');

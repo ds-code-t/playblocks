@@ -1926,8 +1926,9 @@ function bindStep(n: N, c: BindCtx): Built {
     if (isNode(n.naming)) out[out.length - 1].nameAs = { name: textOf(n.naming.name as string) };
     return { actions: out, ...(mode === 'try' ? { ifItFails: 'ignore' } : {}) };
   }
-  if (id === 'step.given') {
-    // `given "x" is <thing>`: what it names is found and named for the steps that follow (J15).
+  if (id === 'step.define') {
+    // A fused definition (`"x" is <thing> :>`, `<: "x" is <thing>`; Dan, 2026-12-14 4:40 PM, replacing
+    // `given`): what it names is found and named for the steps that follow.
     const o = operand(n.value as Reading, c);
     return { actions: [{ verb: 'get', ...element(o), nameAs: { name: textOf(n.name as string) } }] };
   }
@@ -2008,7 +2009,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     case 'steps':
     case 'step.act':
     case 'step.check':
-    case 'step.given': {
+    case 'step.define': {
       const items = id === 'steps' ? (n.items as Reading[]) : [n];
       const out: StepAction[] = [];
       let ifItFails: ChainOut['ifItFails'];

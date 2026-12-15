@@ -259,7 +259,8 @@ export const EXAMPLES: Example[] = [
       '`at least` and `at most` also count things in front of a noun, so a bare ordering word after a noun would be one spelling with two jobs; all four take `that is`.',
       3,
     ],
-    'given "x" is the Row with a "red" Cell',
+    '"x" is the Row with a "red" Cell :>',
+    '<: "x" is the Row with a "red" Cell',
   ]),
   ...g('where a filter belongs', [
     'click the Row in the Table or above the Footer',
