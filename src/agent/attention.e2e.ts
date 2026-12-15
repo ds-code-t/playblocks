@@ -139,9 +139,8 @@ test('a crash is flagged', { timeout: 90_000 }, async (t) => {
   await until(/crashed/);
 });
 
-// Playwright launches Chrome with --disable-back-forward-cache. If Chrome then sends no
-// Page.backForwardCacheNotUsed, this fails: that is the finding (the flag is dead under
-// Playwright), recorded in the report, and the assertion is not weakened.
+// A live session runs Chrome with its back-forward cache on (Playwright's default switch is left
+// out), so Chrome sends Page.backForwardCacheNotUsed with the no-store page's own reason.
 test('a history navigation that misses the back-forward cache is flagged', { timeout: 90_000 }, async (t) => {
   const { cli, until } = await live(t, 'pb-attn-bfcache-');
   assert.ok((await cli('eval', `() => { location.href = '/b'; }`, '--mode', 'full')).ok);

@@ -208,9 +208,14 @@ export class SessionManager {
     const debugPort = o.debugPort ? await freePort() : undefined;
     // The port is opt-in, loopback, and random. Playwright's own profile is temporary and
     // goes away when this browser closes. This never attaches to a Chrome that is already open.
+    // A live session for agents keeps Chrome's back-forward cache, as a person's Chrome has it:
+    // with Playwright's default switch every history navigation misses it only because it is off,
+    // and the page's own reason never shows (the attention rule). Saved test runs keep
+    // Playwright's defaults.
     const browser = await chromium.launch({
       headless: !o.headed,
       channel,
+      ignoreDefaultArgs: ['--disable-back-forward-cache'],
       ...(debugPort
         ? { args: [`--remote-debugging-port=${debugPort}`, '--remote-debugging-address=127.0.0.1'] }
         : {}),
@@ -231,6 +236,7 @@ export class SessionManager {
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
       ...(o.dense ? { bodyCap: BODY_CAP_DENSE } : {}),
       ...(o.frameBytes ? { frameBytes: o.frameBytes } : {}),
+      backForwardCache: true,
     });
     await s.watch.attach(page);
     this.#wire(s, page);

@@ -61,6 +61,12 @@ export interface WatchOptions {
   page?: boolean;
   /** Characters kept from each WebSocket or EventSource frame. */
   frameBytes?: number;
+  /**
+   * The browser runs with its back-forward cache on, so a history navigation that missed it is
+   * a row with Chrome's reason (default false: Playwright's launch turns the cache off, and every
+   * such navigation would only say so).
+   */
+  backForwardCache?: boolean;
   /** Where a response body is written, named by its content hash. The row never carries the body. */
   bodyDir?: string;
   /** Bytes kept from one response body (default 256 KB). Dense mode raises it. */
@@ -371,6 +377,7 @@ export class Watch {
   #maxKb: number;
   #kinds?: Set<WatchKind>;
   #frameBytes: number;
+  #backForwardCache: boolean;
   #armed = new Set<CrSession>();
   #recent = new Map<string, number>();
   #waiters = new Set<Waiter>();
@@ -386,6 +393,7 @@ export class Watch {
     this.#maxKb = o.maxKb ?? 8192;
     this.#kinds = o.kinds ? new Set(o.kinds) : undefined;
     this.#frameBytes = frameBytes(o.frameBytes);
+    this.#backForwardCache = o.backForwardCache === true;
     this.#bodyDir = o.bodyDir;
     this.#bodyCap = o.bodyCap && o.bodyCap > 0 ? o.bodyCap : BODY_CAP;
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
@@ -832,11 +840,16 @@ export class Watch {
           this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
         ),
       );
-      cdp.on('Page.backForwardCacheNotUsed', (e) => {
-        const ev = e as { notRestoredExplanations?: { reason?: string }[] };
-        const reason = ev.notRestoredExplanations?.[0]?.reason ?? 'not restored';
-        this.push({ kind: 'log', sub: 'bfcache', level: 'warn', text: cap(reason) });
-      });
+      // A history navigation that missed the back-forward cache: a Page event, sent only to a
+      // session that enabled the Page domain, and only where the browser has the cache on.
+      if (this.#backForwardCache) {
+        await cdp.send('Page.enable').catch(() => {});
+        cdp.on('Page.backForwardCacheNotUsed', (e) => {
+          const ev = e as { notRestoredExplanations?: { reason?: string }[] };
+          const reason = ev.notRestoredExplanations?.[0]?.reason ?? 'not restored';
+          this.push({ kind: 'log', sub: 'bfcache', level: 'warn', text: cap(reason) });
+        });
+      }
       cdp.on('Network.eventSourceMessageReceived', (e) => {
         this.push({
           kind: 'net',
