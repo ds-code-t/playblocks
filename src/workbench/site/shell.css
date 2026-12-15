@@ -439,6 +439,29 @@ body.resizing iframe {
   padding: 0.2rem 0.5rem;
   color: var(--muted);
 }
+/* One test per work area (Dan, 8:18 PM): the file's tests, one at a time on the canvas. */
+#test-bar {
+  display: flex;
+  gap: 0.1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.85em;
+}
+#test-bar[hidden] {
+  display: none;
+}
+#test-bar [role="tab"] {
+  border: 0;
+  background: none;
+  padding: 0.15rem 0.5rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#test-bar [role="tab"][aria-selected="true"] {
+  border-bottom: 2px solid var(--accent, #3b82f6);
+  font-weight: 600;
+}
 #tabs [role="tab"] {
   display: inline-flex;
   align-items: center;

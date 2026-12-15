@@ -1618,8 +1618,15 @@ export const wbOpen = defineOp({
     'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:profiles/Pega/types/Dropdown opens it as blocks, G6)',
   tags: COLLAB,
   host: 'session',
-  params: { file: { type: 'string', required: true, pos: 0 } },
-  run: (i: { file: string }, ctx) => collabOf(ctx).gui({ action: 'open', file: i.file }),
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    test: {
+      type: 'string',
+      desc: 'the test to show (its title, its label "group › title", or #n); "setup" for what the file holds outside its tests. The work area holds one test at a time; default the first',
+    },
+  },
+  run: (i: { file: string; test?: string }, ctx) =>
+    collabOf(ctx).gui({ action: 'open', file: i.file, ...(i.test ? { test: i.test } : {}) }),
 });
 
 export const wbView = defineOp({

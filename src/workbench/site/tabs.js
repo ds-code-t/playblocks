@@ -68,7 +68,9 @@
       t.baseline = fresh;
       const held = t.held;
       t.held = undefined;
-      await window.pbBlocks.load(ws(), held);
+      // The held edits are the whole file; the work area shows its current test of them.
+      if (app().loadFull) await app().loadFull(held);
+      else await window.pbBlocks.load(ws(), held);
       t.dirty = true;
     } else {
       t.baseline = fresh;

@@ -31,7 +31,7 @@ test('p', async ({ page }) => {
 `;
 
 const run = (page: Page, fn: string) => page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
-const tops = `ws.getTopBlocks(true).find((t) => t.type === 'pb_test')`;
+const tops = `ws.getAllBlocks(true).find((t) => t.type === 'pb_test')`;
 const steps = `(() => { const out = []; for (let b = ${tops}.getInputTargetBlock('BODY'); b; b = b.getNextBlock()) out.push(b); return out; })()`;
 
 test('the run block, and steps nested under a step', async (t) => {
@@ -119,24 +119,28 @@ test('disabling: skip: true and test.skip open faded, and the switch saves back'
   await page.waitForSelector('body[data-ready]');
   await page.click('[data-file="d.spec.ts"]');
   await page.waitForSelector('body[data-opened="d.spec.ts"]');
-  const state = await run(
+  // One test per work area (Dan, 2026-12-14 8:18 PM): each test is opened from the test bar.
+  const testBlock = `ws.getAllBlocks(true).find((x) => x.type === 'pb_test')`;
+  const offOn = (await run(page, `return ${testBlock}.isEnabled();`)) as boolean;
+  await page.evaluate(() => (window as any).pbSwitchTest('on'));
+  const state = (await run(
     page,
-    `const tests = ws.getTopBlocks(true).filter((x) => x.type === 'pb_test');
-     const on = tests[1];
+    `const on = ${testBlock};
      const [click, rep] = [on.getInputTargetBlock('BODY'), on.getInputTargetBlock('BODY').getNextBlock()];
-     return [tests[0].isEnabled(), on.isEnabled(), click.isEnabled(), rep.isEnabled()];`,
-  );
-  assert.deepEqual(state, [false, true, false, true]);
+     return [on.isEnabled(), click.isEnabled(), rep.isEnabled()];`,
+  )) as boolean[];
+  assert.deepEqual([offOn, ...state], [false, true, false, true]);
   // Switch them round: the first test on, the click on, the repeat off.
+  const set = `const set = (b, off) => (b.setDisabledReason ? b.setDisabledReason(off, 'MANUALLY_DISABLED') : b.setEnabled(!off));`;
   await run(
     page,
-    `const tests = ws.getTopBlocks(true).filter((x) => x.type === 'pb_test');
-     const on = tests[1];
-     const click = on.getInputTargetBlock('BODY');
+    `${set}
+     const click = ${testBlock}.getInputTargetBlock('BODY');
      const rep = click.getNextBlock();
-     const set = (b, off) => (b.setDisabledReason ? b.setDisabledReason(off, 'MANUALLY_DISABLED') : b.setEnabled(!off));
-     set(tests[0], false); set(click, false); set(rep, true);`,
+     set(click, false); set(rep, true);`,
   );
+  await page.evaluate(() => (window as any).pbSwitchTest('off'));
+  await run(page, `${set} set(${testBlock}, false);`);
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'd.spec.ts'), 'utf8');

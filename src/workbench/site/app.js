@@ -2171,9 +2171,21 @@
       }
       return { rows, from: 'this file', block: own };
     }
-    // A keyed table written at the top of the file, outside any test (a code block).
-    for (const x of ws?.getAllBlocks(false) ?? []) {
-      const raw = window.pbBlocks.getData(x).raw ?? '';
+    // A keyed table written at the top of the file, outside any test (a code block). The work area
+    // holds one test (Dan, 8:18 PM), so the file's other parts are read from its whole model too.
+    const outside = [];
+    const walk = (list) => {
+      for (const b of list ?? []) {
+        if (b.kind === 'code') outside.push(b.raw ?? b.code ?? '');
+        if (b.kind === 'describe') walk(b.body);
+      }
+    };
+    if (ws === window.pbWorkspace) walk(state.full?.blocks);
+    const raws = [
+      ...(ws?.getAllBlocks(false) ?? []).map((x) => window.pbBlocks.getData(x).raw ?? ''),
+      ...outside,
+    ];
+    for (const raw of raws) {
       const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const m = new RegExp(`table\\((\\[\\[[\\s\\S]*?\\]\\])\\s*,\\s*\\{[^}]*key:\\s*['"]${esc}['"]`).exec(
         raw,
@@ -3228,16 +3240,111 @@
     );
   }
   window.pbOpenSpec = (file) => open(file);
-  async function open(file, quiet = false) {
+  // ---- one test per work area (Dan, 2026-12-14 8:18 PM) ----
+  // The file's whole model stays in memory (state.full); the canvas holds one view of it: one test
+  // inside its groups, or the file's setup with each test as one locked line (testview.js).
+  const TV = window.pbTestView;
+  const viewName = () => (state.test === TV.SETUP ? TV.SETUP : state.test?.label);
+  const viewKey = () => (state.file ? `${state.file}#${viewName() ?? ''}` : '');
+  function pickTest(model, name) {
+    const t = TV.pick(model, name);
+    if (t === null) {
+      const list = TV.tests(model).map((x) => x.label);
+      throw new Error(
+        `no test "${name}" in ${state.file}; its tests: ${list.join(', ') || '(none)'}, or "setup"`,
+      );
+    }
+    return t;
+  }
+  /** Draw the current view of state.full on the canvas. */
+  async function showView() {
+    const m = state.full;
+    if (state.test === TV.SETUP) {
+      await window.pbBlocks.load(ws, m);
+      // The file's setup: each test is one locked line here; open it from the test bar to edit it.
+      Blockly.Events.disable();
+      try {
+        for (const b of ws.getAllBlocks(false))
+          if (b.type === 'pb_test') {
+            b.setCollapsed(true);
+            b.setMovable(false);
+            b.setDeletable(false);
+            b.setEditable(false);
+          }
+      } finally {
+        Blockly.Events.enable();
+      }
+    } else await window.pbBlocks.load(ws, TV.view(m, state.test.path));
+    await frameMaster();
+    drawTestBar();
+  }
+  /** The whole file as it stands now, with the canvas's edits put in at the test's place. */
+  function fullModel() {
+    const saved = window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
+    if (!state.full || state.test === TV.SETUP || !state.test) return saved;
+    return { ...TV.merge(state.full, state.test.path, saved.blocks), trailer: state.trailer };
+  }
+  /** Another test of the open file (or its setup): the canvas's edits stay in the file's model. */
+  async function switchTest(name) {
+    if (!state.file) throw new Error('no file is open');
+    state.full = fullModel();
+    window.pbSelection.keepFor(viewKey());
+    state.test = pickTest(state.full, name);
+    await showView();
+    window.pbSelection.restoreFor(viewKey());
+    await Blockly.renderManagement?.finishQueuedRenders?.();
+    status(`${state.file}: ${state.test === TV.SETUP ? 'the file setup' : state.test.label}`);
+    window.pbReportGui?.();
+    return { file: state.file, test: viewName() };
+  }
+  window.pbSwitchTest = switchTest;
+  /** A file's whole model from elsewhere (a tab's kept edits): shown at the same test. */
+  async function loadFull(model) {
+    const name = viewName();
+    state.full = model;
+    state.test = TV.pick(model, name) ?? TV.pick(model);
+    await showView();
+  }
+  function drawTestBar() {
+    const bar = $('#test-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    const list = state.full ? TV.tests(state.full) : [];
+    bar.hidden = !state.file;
+    const add = (label, name, title) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.test = name;
+      b.textContent = label;
+      b.title = title;
+      b.setAttribute('aria-selected', String(viewName() === name));
+      bar.append(b);
+    };
+    for (const t of list) add(t.label, t.label, `Open the test "${t.label}" in the work area`);
+    add(
+      'File setup',
+      TV.SETUP,
+      'What the file holds outside its tests: hooks, code and groups (each test is one locked line)',
+    );
+  }
+  $('#test-bar')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-test]');
+    if (b) switchTest(b.dataset.test).catch((err) => status(err.message, true));
+  });
+
+  async function open(file, quiet = false, testName = undefined) {
     const [model] = await call('spec.open', { file });
     // Another file replaces the canvas: the open tab keeps its unsaved edits (W2), nothing is lost.
     const kept = state.file && state.file !== file ? window.pbTabs?.holdActive() : false;
     // The selection stays with its tab across a switch (W10): kept by position, put back on return.
-    window.pbSelection.keepFor(state.file);
+    window.pbSelection.keepFor(viewKey());
+    const again = state.file === file ? viewName() : undefined;
     state.file = file;
     state.trailer = model.trailer;
-    await window.pbBlocks.load(ws, model);
-    await frameMaster();
+    state.full = model;
+    state.test = pickTest(model, testName ?? again);
+    await showView();
     $('#file-name').textContent = file;
     for (const id of ['#save', '#code', '#run', '#log', '#split']) $(id).disabled = false;
     state.split = undefined;
@@ -3251,16 +3358,20 @@
     refreshValueStyles();
     document.body.dataset.opened = file;
     await window.pbTabs?.opened(file);
-    window.pbSelection.restoreFor(file);
+    window.pbSelection.restoreFor(viewKey());
     // Blockly draws blocks in a queue: open is done only once they are drawn, so an agent's next
     // call (wb.select, wb.snap) finds the blocks where the person sees them (Grok r3, wbsnap:47).
     await Blockly.renderManagement?.finishQueuedRenders?.();
     window.dispatchEvent(new CustomEvent('pb-opened', { detail: { file } }));
     if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
     window.pbReportGui?.();
-    return { file, ...(kept ? { kept: 'the tab you left has unsaved edits, kept in its tab' } : {}) };
+    return {
+      file,
+      test: viewName(),
+      ...(kept ? { kept: 'the tab you left has unsaved edits, kept in its tab' } : {}),
+    };
   }
-  const currentModel = () => window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
+  const currentModel = () => fullModel();
   async function save() {
     const split = state.split;
     const [r] = await call('spec.save', { file: state.file, model: currentModel() });
@@ -3270,7 +3381,7 @@
         file: split.file,
         model: window.pbBlocks.save(ws, split.trailer, split.file),
       });
-    await open(state.file, true);
+    await open(state.file, true, viewName());
     if (split) await openSplit(split.file);
     status(
       r.changed || r2?.changed ? `Saved ${state.file}${split ? ` and ${split.file}` : ''}` : 'No changes',
@@ -3575,6 +3686,10 @@
         workbench: true,
         ...(rows ? { rows } : {}),
         ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
+        // The work area holds one test (Dan, 8:18 PM): Run runs that test; the file setup runs the file.
+        ...(state.test && state.test !== TV.SETUP
+          ? { grep: `(^| )${state.test.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` }
+          : {}),
         ...scope,
       });
       status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
@@ -4992,6 +5107,9 @@
         search: window.pbSearch?.state() ?? null,
         definition: window.pbDefEditor?.state() ?? null,
         master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
+        // One test per work area (Dan, 8:18 PM): the test the canvas holds, and the file's tests.
+        test: state.file ? (viewName() ?? null) : null,
+        tests: state.full ? TV.tests(state.full).map((t) => t.label) : [],
         menu: window.pbShell?.openMenuName() ?? null,
         dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || 'unnamed'),
         follow: window.pbCues?.follow() ?? false,
@@ -5188,6 +5306,9 @@
         'agent',
       );
     const last = bs.at(-1);
+    // Blockly's own selection follows the last block too, so what the Inspector and wb.state show
+    // as the selected step is the one the agent picked (gui38: it stayed null after W10).
+    if (ed.ws === ws && !e.clear) Blockly.common?.setSelected?.(last);
     ed.ws.centerOnBlock(last.id);
     for (const b of bs) flash(b);
     return {
@@ -5253,7 +5374,9 @@
         // An agent never discards the person's edits: the tab they leave keeps them (W2, 9.3).
         result = String(e.file).startsWith('defs:')
           ? await openDefinitionByPointer(e.file)
-          : await open(e.file);
+          : String(e.file) === state.file && e.test
+            ? await switchTest(e.test)
+            : await open(e.file, false, e.test);
       } else if (e.action === 'view') {
         if (!state.file && e.mode !== 'blocks') throw new Error('no spec is open: wb.open <file> first');
         await setView(e.mode, e.run);
@@ -5400,6 +5523,8 @@
     })
     .catch((e) => status(e.message, true));
   window.pbApp = {
+    loadFull,
+    switchTest,
     state,
     status,
     open,

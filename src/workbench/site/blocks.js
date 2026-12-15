@@ -2245,8 +2245,19 @@ window.pbBlocks = (() => {
             Object.keys(g).every((k) => k === 'verb' || k === 'group') &&
             g.group[0]?.verb === 'if' &&
             g.group.every((x) => x.verb !== 'group');
-          const actions = plain ? g.group : phrase.actions;
-          const joins = plain ? g.group.slice(1).map(() => ', ') : (phrase.raw?.joins ?? []);
+          // A model that carries unsaved edits (a tab's kept edits, or another test of the file
+          // the person switched away from) loads its edited rows; the saved ones stay the
+          // original, so saving writes the edit.
+          const edits =
+            Array.isArray(phrase.edited) && JSON.stringify(phrase.edited) !== JSON.stringify(phrase.actions)
+              ? phrase.edited
+              : null;
+          const actions = edits ?? (plain ? g.group : phrase.actions);
+          const joins = edits
+            ? (phrase.joins ?? phrase.raw?.joins ?? [])
+            : plain
+              ? g.group.slice(1).map(() => ', ')
+              : (phrase.raw?.joins ?? []);
           b.loadExtraState({ actions, joins });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;

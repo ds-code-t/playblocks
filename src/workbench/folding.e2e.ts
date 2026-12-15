@@ -30,7 +30,7 @@ test('p', async ({ page }) => {
 
 const run = (page: Page, fn: string) =>
   page.evaluate(`(() => { const ws = window.pbWorkspace; const B = window.pbBlocks; ${fn} })()`);
-const steps = `(() => { const out = []; for (let b = ws.getTopBlocks(true).find((t) => t.type === 'pb_test').getInputTargetBlock('BODY'); b; b = b.getNextBlock()) out.push(b); return out; })()`;
+const steps = `(() => { const out = []; for (let b = ws.getAllBlocks(true).find((t) => t.type === 'pb_test').getInputTargetBlock('BODY'); b; b = b.getNextBlock()) out.push(b); return out; })()`;
 
 test('a run of steps dropped on a pill folds into it, and unfolds again', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });

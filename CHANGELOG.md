@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **One test per work area** (Dan, 8:18 PM, locked; A78 to A80): the canvas holds one test of the file, a test bar switches between its tests and "File setup", `wb.open --test` and `wb.state` `test`/`tests` for agents, edits survive a switch and Save writes the whole file. Run runs the current test. Also: a model carrying unsaved edits loads its edited rows (a tab's kept edits were dropped before), file-level tables are found from the whole file, `wb.select` selects in Blockly too, and five older e2e tests now find tests inside the master block.
 - **From the agent metrics** (`docs/review/metrics-2026-12-14-evening.md`): a deep `wb.snap` without `--max` is cut to about 50 KB and says what it left out (was 314 KB on a 240-step file); `snap` replies carry their `id` for `snap.diff --since`; `wb.state` lists the markable names only with `--markable`; the `sessions` and `running` operation groups are split (new groups `window`, `collab`, `setup`, `profiles`), each group now under 7 KB.
 - **Agent metrics script** (`npm run metrics:agent`, `scripts/agent-metrics.ts`): discovery sizes, page-session calls, a realistic task in three styles and the Workbench reads, as one table. First run and findings: `docs/review/metrics-2026-12-14-evening.md`.
 - **Targeted browser tests run by the building agent** (Dan, 7:28 PM): AGENTS.md says to build and run the e2e files a change touches before pushing. The first local run fixed the snapshot test's query and a moment after building a query when a part could still be dragged out.

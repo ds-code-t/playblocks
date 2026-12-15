@@ -1840,6 +1840,15 @@ Dan: "The grammar and inheritance scope is central to everything. The GUI should
 - **A definition may use another definition's find rule** (`ref: dropdown/searchable` in a variant): only the find rule, never the rest of the definition; the contract between a variant and its type is unchanged (accepted wherever the type is, maps to it).
 - **Checked like the grammar.** Saving a type follows every reference of every type in force; a reference that leads back to itself, or names a type or variant that is not there, is refused and nothing stays written (`checkCategories`, in `categories.set`).
 
+## One test per work area (Dan, 2026-12-14 8:18 PM MST, locked: "Only the current test should be in one work area anyway, even if there are more tests in same file")
+
+- The canvas holds one test of the open file, inside the groups (`test.describe`) on its path. A test bar under the file tabs lists the file's tests by label (`group › title`) and "File setup"; it switches the work area. `wb.open <file> --test <title | label | #n | setup>` does the same for an agent, and `wb.state` reports `test` and `tests`.
+- The file's whole model stays in the page. Switching tests puts the canvas's edits into it first, so nothing is lost; saving writes the whole file, and parts not touched are written byte for byte.
+- "File setup" shows what the file holds outside its tests (hooks, code, groups), with each test as one collapsed, locked line; a test is edited in its own view.
+- Run runs the test in the work area (the file setup runs the file). Play, selection and the trail work inside the test.
+- Opening a large file draws one test, not all of them (the agent metrics' slow open, F1).
+- A file opened beside another (split view) still shows all of its blocks.
+
 ## Locked in the review of the GUI plan (Dan, voice, 2026-12-14: held about 4:00 to 4:43 PM MST, locked 4:44 PM: "trigger the implementation of the build now … to do it completely")
 
 Recorded by chat `review-1214`; locked by Dan's go-ahead to build them. the plan `docs/proposals/workbench-gui-plan-2026-12-14.md` (section 14) maps them onto its questions.
