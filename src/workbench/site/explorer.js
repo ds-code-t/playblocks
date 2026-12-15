@@ -282,32 +282,47 @@
     const n = nodeAt(path);
     if (!n) return;
     if (n.kind === 'test' || n.kind === 'flow' || n.kind === 'call') return app().open(n.path);
-    // Any other file: its text in a small editor; tests and flows have their own.
+    // Any other file: its text in a panel over the canvas, like a definition (Q27: never a modal);
+    // tests and flows open as blocks.
     const [f] = await call('project.file', { path: n.path });
-    const d = document.createElement('dialog');
-    d.className = 'wide';
-    d.innerHTML =
-      '<form method="dialog"><h3></h3><textarea rows="20" style="width:min(80vw,900px)"></textarea><p class="warn" hidden></p><menu><button value="cancel">Close</button><button value="save">Save</button></menu></form>';
-    d.querySelector('h3').textContent = n.path;
-    d.querySelector('textarea').value = f.text;
-    d.querySelector('textarea').setAttribute('aria-label', n.path);
-    if (f.error) {
-      d.querySelector('.warn').hidden = false;
-      d.querySelector('.warn').textContent = f.error;
+    let panel = $('#file-editor');
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = 'file-editor';
+      panel.className = 'side-editor';
+      panel.setAttribute('aria-label', 'File editor');
+      panel.innerHTML =
+        '<header class="def-head"><strong></strong><span class="spacer"></span><span class="muted" role="status"></span><button type="button" data-act="save">Save</button><button type="button" data-act="close">Close</button></header><p class="warn" hidden></p><textarea spellcheck="false"></textarea>';
+      $('main')?.append(panel);
     }
-    document.body.append(d);
-    d.addEventListener('close', async () => {
-      const text = d.querySelector('textarea').value;
-      d.remove();
-      if (d.returnValue !== 'save' || text === f.text) return;
+    panel.hidden = false;
+    const ta = panel.querySelector('textarea');
+    panel.querySelector('strong').textContent = n.path;
+    ta.value = f.text;
+    ta.setAttribute('aria-label', n.path);
+    const warn = panel.querySelector('.warn');
+    warn.hidden = !f.error;
+    warn.textContent = f.error ?? '';
+    const note = panel.querySelector('[role=status]');
+    note.textContent = '';
+    panel.onclick = async (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'close') panel.hidden = true;
+      if (act !== 'save' || ta.value === f.text) return;
       try {
-        await call('project.save', { path: n.path, text });
+        await call('project.save', { path: n.path, text: ta.value });
+        f.text = ta.value;
+        note.textContent = 'Saved';
         status(`Saved ${n.path}`);
       } catch (err) {
+        note.textContent = err.message;
         status(err.message, true);
       }
-    });
-    d.showModal();
+    };
+    panel.onkeydown = (e) => {
+      if (e.key === 'Escape') panel.hidden = true;
+    };
+    ta.focus();
   }
   function openFiles(li, viaKey) {
     if (li.dataset.kind !== 'folder') return openFile(pathOf(li)).catch((err) => status(err.message, true));

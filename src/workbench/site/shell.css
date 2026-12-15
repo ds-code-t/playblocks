@@ -832,3 +832,43 @@ header#topbar > * {
   flex-wrap: wrap;
   min-width: 0;
 }
+
+/* In-place choices (Q27: never a modal) and the file editor panel */
+.inline-bar {
+  border: 1px solid var(--accent, #6aa0ff);
+  border-radius: 4px;
+  padding: 0.4em 0.6em;
+  margin: 0.3em 0;
+  background: var(--surface, #1b2029);
+}
+.inline-bar p {
+  margin: 0.2em 0;
+}
+.inline-bar .inline-actions,
+.inline-bar form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  align-items: center;
+}
+.inline-bar label {
+  display: flex;
+  gap: 0.3em;
+  align-items: center;
+}
+#file-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #151920);
+}
+#file-editor[hidden] {
+  display: none;
+}
+#file-editor textarea {
+  flex: 1;
+  font-family: monospace;
+  resize: none;
+}

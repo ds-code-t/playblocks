@@ -94,20 +94,19 @@
       }, 250);
     });
   }
+  /** The unsaved-edit choice, in place under the tab bar (Q27: never a modal); Cancel has the focus. */
   function ask(file) {
-    // A small dialog, focus on the safe choice; Esc cancels.
-    return new Promise((resolve) => {
-      const d = document.createElement('dialog');
-      d.innerHTML =
-        '<form method="dialog"><h3>Unsaved edits</h3><p></p><menu><button value="cancel" autofocus>Cancel</button><button value="discard">Discard</button><button value="save">Save</button></menu></form>';
-      d.querySelector('p').textContent = `${file} has unsaved edits.`;
-      document.body.append(d);
-      d.addEventListener('close', () => {
-        resolve(d.returnValue || 'cancel');
-        d.remove();
-      });
-      d.showModal();
-    });
+    let host = $('#tab-guard');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'tab-guard';
+      $('#tabs')?.after(host);
+    }
+    return window.pbInline.choose(host, 'Unsaved edits', `${file} has unsaved edits.`, [
+      ['cancel', 'Cancel'],
+      ['discard', 'Discard'],
+      ['save', 'Save'],
+    ]);
   }
   async function close(file, byAgent = false) {
     const t = find(file);

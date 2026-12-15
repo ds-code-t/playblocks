@@ -121,27 +121,15 @@
     if (g < 0) return null;
     return { profile: s.slice(1, g).join('/'), section: s[g], key: s[g + 1], path: s.slice(g + 2) };
   }
+  /** A choice in place, in the Inspector's Definitions tab (Q27: never a modal). */
   function ask(title, text, buttons) {
-    return new Promise((resolve) => {
-      const d = document.createElement('dialog');
-      d.innerHTML = '<form method="dialog"><h3></h3><p></p><menu></menu></form>';
-      d.querySelector('h3').textContent = title;
-      d.querySelector('p').textContent = text;
-      for (const [value, label, cls] of buttons) {
-        const b = document.createElement('button');
-        b.value = value;
-        b.textContent = label;
-        if (cls) b.className = cls;
-        d.querySelector('menu').append(b);
-      }
-      document.body.append(d);
-      d.addEventListener('close', () => {
-        resolve(d.returnValue || 'cancel');
-        d.remove();
-      });
-      d.showModal();
-      d.querySelector('menu button').focus();
-    });
+    window.pbShell?.setInspectorTab('defs');
+    return window.pbInline.choose($('#defs-inspector'), title, text, buttons);
+  }
+  /** A small form in place, in the same tab; null when cancelled. */
+  function askFor(title, fields, submit) {
+    window.pbShell?.setInspectorTab('defs');
+    return window.pbInline.form($('#defs-inspector'), title, fields, submit);
   }
   /** The first-edit dialog (section 5): copy into the profile being edited is the default. */
   async function firstEdit(n) {
@@ -279,13 +267,17 @@
     if (n.mark === 'overrides' || e.entry) btn('Reset to inherited', () => entry('reset'));
     btn('Remove here', () => entry('delete'));
     btn('Only when…', async () => {
-      const when = prompt(`Keep ${p.key} only while this template is true:`, e.entry?.when ?? '');
-      if (when) await entry('conditional', { when });
+      const v = await askFor(`Keep ${p.key} only while this template is true`, [
+        { name: 'when', label: 'When', value: e.entry?.when ?? '' },
+      ]);
+      if (v?.when) await entry('conditional', { when: v.when });
     });
     if (e.layers.length > 1)
       btn('Inherit from…', async () => {
-        const from = prompt(`Inherit ${p.key} from which layer? (${e.layers.map((l) => l.from).join(', ')})`);
-        if (from) await entry('repoint', { from });
+        const v = await askFor(`Inherit ${p.key} from which layer?`, [
+          { name: 'from', label: 'Layer', placeholder: e.layers.map((l) => l.from).join(', ') },
+        ]);
+        if (v?.from) await entry('repoint', { from: v.from });
       });
     box.append(chain, layers, pre, acts);
   }
@@ -336,17 +328,17 @@
     actions(box, list);
   }
   async function setMeaning(profile, key) {
-    const k =
-      key ||
-      prompt(
-        'Which word? "<kind>:<word>", e.g. acting:verify, quantifier:any, coupling:containing, modifier:normal',
-      );
-    if (!k) return;
-    const v = prompt(
-      `What "${k}" means in ${profile}: {"like":"<word>"}, {"soft":true} (acting) or {"atLeast":1} (quantifier)`,
-    );
-    if (!v) return;
-    await grammar(profile, 'meaning', { key: k, value: JSON.parse(v) });
+    const v = await askFor(`A meaning in ${profile}`, [
+      {
+        name: 'key',
+        label: 'Word',
+        value: key,
+        placeholder: 'acting:verify, quantifier:any, coupling:containing',
+      },
+      { name: 'value', label: 'Means', placeholder: '{"like":"<word>"}, {"soft":true} or {"atLeast":1}' },
+    ]);
+    if (!v?.key || !v.value) return;
+    await grammar(profile, 'meaning', { key: v.key, value: JSON.parse(v.value) });
   }
   function inspectWords(n, box) {
     const profile = n.pointer.split('/').slice(1, -1).join('/');
@@ -357,12 +349,13 @@
       [
         'Add a word…',
         async () => {
-          const key = prompt('The new word:');
-          if (!key) return;
-          const kind = prompt('Its kind (relation, state, adverb, quantifier …; grammar.lookup lists them):');
-          if (!kind) return;
-          const v = prompt('Its definition as JSON (forms, uses …), or leave empty:', '{}');
-          await grammar(profile, 'word', { key, kind, value: JSON.parse(v || '{}') });
+          const v = await askFor(`A new word in ${profile}`, [
+            { name: 'key', label: 'Word' },
+            { name: 'kind', label: 'Kind', placeholder: 'relation, state, adverb, quantifier …' },
+            { name: 'value', label: 'Definition', value: '{}', placeholder: 'forms, uses … as JSON' },
+          ]);
+          if (!v?.key || !v.kind) return;
+          await grammar(profile, 'word', { key: v.key, kind: v.kind, value: JSON.parse(v.value || '{}') });
         },
       ],
       ['Set a meaning…', () => setMeaning(profile, '')],
@@ -393,8 +386,10 @@
       list.push([
         'Change its pattern…',
         async () => {
-          const pattern = prompt(`The regex a ${v.name} is found by:`, v.pattern);
-          if (pattern) await save({ pattern });
+          const f = await askFor(`The pattern of ${v.name}`, [
+            { name: 'pattern', label: 'Regex', value: v.pattern },
+          ]);
+          if (f?.pattern) await save({ pattern: f.pattern });
         },
       ]);
       list.push([
@@ -423,7 +418,12 @@
     const n = nodes.get(JSON.parse(li.dataset.path).join('/'));
     if (!n) return;
     if (n.kind === 'new') {
-      const name = prompt('Name of the new profile (nested: Pega/Claims):');
+      const v = await askFor(
+        'A new profile',
+        [{ name: 'name', label: 'Name', placeholder: 'Pega, or nested: Pega/Claims' }],
+        'Make it',
+      );
+      const name = v?.name;
       if (!name) return;
       await call('profile.new', { name });
       status(`Made the profile ${name}`);
