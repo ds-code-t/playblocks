@@ -3584,6 +3584,17 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
     e.message = `${e.message}\nDid you mean ${close.join(' or ')}? Nothing on the page is named "${t.text}".`;
 }
 
+/** The desktop app a phrase with no context of its own acts in: the sentence's app, else the focused one. */
+function appInFocus(ctx: RunCtx): App | undefined {
+  return ctx.app ?? (ctx.pinnedFocus === undefined ? focusedApp(ctx.ti) : undefined);
+}
+
+/** Whether a phrase runs in a desktop app (runAction's rule): named with `in`, or an app is in focus. */
+function runsInApp(a: StepAction, ctx: RunCtx): boolean {
+  if (a.inApp) return true;
+  return !a.inBrowser && !!appInFocus(ctx) && actsInApp(a);
+}
+
 /** Verbs a phrase can do inside a desktop app (anything else goes to the browser, or is an error). */
 function actsInApp(a: StepAction): boolean {
   switch (a.verb) {
@@ -4361,9 +4372,10 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       (after.verb === 'download' || (after.verb === 'network' && after.net === 'await'))
     )
       armed.set(after, armWait(after, ctx));
-    // "click X and accept the Dialog": arm the handler before the click.
+    // "click X and accept the Dialog" on a page: arm the page's handler before the click. In a
+    // desktop app the dialog is a window in the app's tree, and the dialog phrase answers it there.
     const next = actions[i + 1];
-    if (next?.verb === 'dialog' && a.verb !== 'dialog') {
+    if (next?.verb === 'dialog' && a.verb !== 'dialog' && !runsInApp(a, ctx)) {
       await pageForActor(next.actor ? next : a, ctx);
       if (ctx.session)
         ctx.session.armed = {
@@ -5941,7 +5953,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   {
-    const app = ctx.app ?? (ctx.pinnedFocus === undefined ? focusedApp(ctx.ti) : undefined);
+    const app = appInFocus(ctx);
     if (app && actsInApp(a)) {
       if (ctx.app !== app || !ctx.appState) {
         ctx.app = app;
