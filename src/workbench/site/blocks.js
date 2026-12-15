@@ -1963,11 +1963,33 @@ window.pbBlocks = (() => {
       this.setTooltip(
         "The master block: Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
       );
-      this.appendDummyInput('T').appendField('Master block');
+      // In the main canvas it frames the open test (Dan, t223u: no dialog, no separate workspace): a
+      // slim header line by default; the caret opens the Playwright slot and the settings in place.
+      const caret = (open) =>
+        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="#fff"/></svg>`)}`;
+      this.caret_ = caret;
+      this.appendDummyInput('T')
+        .appendField(
+          new B.FieldImage(caret(false), 12, 12, 'open or close the master settings', () =>
+            this.toggleSlim_?.(),
+          ),
+          'CARET',
+        )
+        .appendField('Master block')
+        .appendField(new B.FieldLabel(''), 'SUMMARY');
       this.appendStatementInput('PW').setCheck('pwconfig').appendField('Playwright');
       this.appendDummyInput('SETTINGS_HEAD').appendField('PlayBlocks settings');
-      this.appendStatementInput('BODY').setCheck([]).appendField('every test and flow');
+      this.appendStatementInput('BODY').setCheck(null).appendField('every test and flow');
       this.setDeletable(false);
+    },
+    /** Slim: the header line and the body only; open: the Playwright slot and every setting too. */
+    setSlim_(slim) {
+      this.slim_ = slim;
+      for (const inp of this.inputList)
+        if (inp.name === 'PW' || inp.name === 'SETTINGS_HEAD' || inp.name.startsWith('S_'))
+          inp.setVisible(!slim);
+      this.getField('CARET')?.setValue(this.caret_(!slim));
+      if (this.rendered) this.render();
     },
     /** One row per master setting: a field for a plain value, its text otherwise. */
     showSettings_(settings, help, onSet) {
@@ -2663,7 +2685,21 @@ window.pbBlocks = (() => {
       .filter((t) => !t.outputConnection)
       .filter((t) => file === undefined || (getData(t).file ?? null) === file);
     const header = ws.pbHeaders?.get(file ?? null) ?? [];
-    return { blocks: [...header, ...tops.flatMap((t) => listFrom(t))], trailer };
+    // The master block frames the open file in the canvas; it is never part of the file (its edits go
+    // to pb_settings/master.ts and playwright.config.ts as they are made): the file is its body.
+    return {
+      blocks: [
+        ...header,
+        ...tops.flatMap((t) =>
+          t.type === 'pb_master'
+            ? listFrom(t.getInputTargetBlock('BODY'))
+            : t.type === 'pb_pwconfig'
+              ? []
+              : listFrom(t),
+        ),
+      ],
+      trailer,
+    };
   }
 
   // ---- data pills (data-model decisions 11 and 15) ----

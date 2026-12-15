@@ -106,14 +106,13 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
   await page.click('#run-target button[title="flows/shop.ts > Buy a shirt"]');
   await page.waitForFunction(() => (window as any).__run.getFieldValue('NAME') === 'Buy a shirt');
 
-  // The master block: Playwright's config fixed in its top slot; a field rewrites the file in place.
+  // The master block: the outermost block of the main canvas, framing the open file (Dan, t223u:
+  // no dialog, no separate workspace); Playwright's config in its top slot, a field rewrites the file.
   await clickMoved(page, '#master');
-  await page.waitForSelector('#master-dialog[open]');
-  const master = `const mws = Blockly.getMainWorkspace() === ws ? null : null; const w = Blockly.Workspace.getAll().find((x) => x.getTopBlocks(false).some((b) => b.type === 'pb_master'));`;
+  assert.equal(await page.isVisible('#master-dialog'), false, 'no dialog opens');
+  const master = `const w = pbWorkspace; if (Blockly.Workspace.getAll().filter((x) => x.getTopBlocks(false).some((b) => b.type === 'pb_master')).length !== 1) throw new Error('one master block, in the main canvas');`;
   await page.waitForFunction(() =>
-    (window as any).Blockly.Workspace.getAll().some((x: any) =>
-      x.getTopBlocks(false).some((b: any) => b.type === 'pb_master'),
-    ),
+    (window as any).pbWorkspace.getTopBlocks(false).some((b: any) => b.type === 'pb_master' && !b.slim_),
   );
   const shape = await run(
     page,
@@ -121,6 +120,12 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
      return [c.type, c.isMovable(), c.isDeletable(), c.getFieldValue('PV_workers'), c.getFieldValue('PV_use.headless')];`,
   );
   assert.deepEqual(shape, ['pb_pwconfig', false, false, 2, 'TRUE']);
+  // The file's own blocks are the master block's body, and saving the file never writes the frame.
+  const framed = await run(
+    page,
+    `${master} const m = w.getTopBlocks(false).find((b) => b.type === 'pb_master'); return [!!m.getInputTargetBlock('BODY'), m.isMovable(), m.isDeletable(), pbApp.currentModel().blocks.some((b) => b.kind === 'master')];`,
+  );
+  assert.deepEqual(framed, [true, false, false, false]);
   await run(
     page,
     `${master} const c = w.getTopBlocks(false).find((b) => b.type === 'pb_master').getInputTargetBlock('PW'); c.getField('PV_workers').setValue(6);`,

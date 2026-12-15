@@ -3161,6 +3161,7 @@
     state.file = file;
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
+    await frameMaster();
     $('#file-name').textContent = file;
     for (const id of ['#save', '#code', '#run', '#log', '#split']) $(id).disabled = false;
     state.split = undefined;
@@ -3725,7 +3726,6 @@
 
   // ---- the master block (Dan, voice, 2026-12-04 16:33 to 16:39): E-shaped, Playwright's config on
   // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----
-  let mws;
   /**
    * The master block with the Playwright slot and the settings rows, into a workspace: the same
    * block for the dialog and for the frame above the canvas (W5, Dan 2:16 PM: a real Blockly block
@@ -3774,23 +3774,72 @@
   }
   window.pbFillMaster = fillMaster;
 
+  /**
+   * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM; Q25 yes): the
+   * outermost block, slim by default, with the file's blocks in its body. It is never saved with the
+   * file (blocks.js save takes its body); its fields write pb_settings/master.ts and
+   * playwright.config.ts as they change, as the master dialog did, which it replaces.
+   */
+  async function frameMaster() {
+    Blockly.Events.disable();
+    let r;
+    try {
+      r = await fillMaster(ws, (v, p) => {
+        $('#master-code').hidden = false;
+        $('#master-code').textContent =
+          `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
+      });
+      if (!r.m) return;
+      const m = r.m;
+      m.setMovable(false);
+      m.setDeletable(false);
+      m.toggleSlim_ = () => {
+        m.setSlim_(!m.slim_);
+        if (!m.slim_) showMasterPanel();
+      };
+      const set = Object.keys(r.st.project ?? {});
+      const profile = r.st.project?.profile;
+      m.setFieldValue(
+        ` · ${set.length ? `${set.length} set` : 'all defaults'}${profile ? ` · profile ${profile}` : ''}`,
+        'SUMMARY',
+      );
+      m.setSlim_(true);
+      const body = m.getInput('BODY').connection;
+      let last = null;
+      for (const t of ws.getTopBlocks(true)) {
+        if (t === m || t.type === 'pb_pwconfig' || t.outputConnection || !t.previousConnection) continue;
+        if (window.pbBlocks.getData(t).file) continue; // a split file's blocks stay beside it
+        (last ? last.nextConnection : body).connect(t.previousConnection);
+        last = t;
+        while (last.getNextBlock()) last = last.getNextBlock();
+      }
+      m.moveTo?.(new Blockly.utils.Coordinate(16, 16));
+      state.master = r;
+    } finally {
+      Blockly.Events.enable();
+    }
+    ws.clearUndo();
+  }
+
+  /** Settings ▸ Master block: open the master block in place and its Playwright options beside it. */
   async function openMaster() {
-    const dlg = $('#master-dialog');
-    dlg.showModal();
-    if (!mws)
-      mws = Blockly.inject('master-ws', { theme: window.pbTheme, zoom: { controls: true, startScale: 0.9 } });
-    mws.clear();
-    Blockly.svgResize(mws);
-    const { m, pw, st } = await fillMaster(mws, (v, p) => {
-      $('#master-code').hidden = false;
-      $('#master-code').textContent =
-        `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
-    });
-    if (!m) return;
-    m.moveBy(20, 20);
-    $('#master-note').textContent = pw.file
-      ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st.file}.`
-      : 'No playwright.config.ts in this project.'; // Every Playwright option of the installed version (Dan, 2026-12-06, batch 4, G97).
+    const m = state.master?.m;
+    if (!m || m.isDisposed?.()) {
+      status('The master block frames an open test: open a test first', true);
+      return;
+    }
+    m.setSlim_(false);
+    m.select?.();
+    ws.scrollCenter?.();
+    showMasterPanel();
+  }
+  async function showMasterPanel() {
+    const { pw, st } = state.master ?? {};
+    window.pbShell?.reveal('#master-panel');
+    $('#master-panel').hidden = false;
+    $('#master-note').textContent = pw?.file
+      ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st?.file}.`
+      : 'No playwright.config.ts in this project.';
     const drawAll = async () => {
       const [all] = await call('pwconfig.options');
       $('#pw-all-count').textContent = `${all.count}, Playwright ${all.version ?? '?'}`;
@@ -3834,7 +3883,7 @@
         $('#pw-all-list'),
       );
     };
-    if (pw.file) drawAll().catch((e) => status(e.message, true));
+    if (pw?.file) await drawAll().catch((e) => status(e.message, true));
   }
   $('#master').addEventListener('click', () => openMaster().catch((e) => status(e.message, true)));
   window.pbOpenMaster = openMaster;
@@ -4759,6 +4808,7 @@
         explorer: window.pbExplorer?.state() ?? null,
         search: window.pbSearch?.state() ?? null,
         definition: window.pbDefEditor?.state() ?? null,
+        master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
       },
     }).catch(() => {});
   window.pbShell?.onChange(() => reportGui());
