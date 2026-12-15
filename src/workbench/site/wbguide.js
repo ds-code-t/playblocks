@@ -152,9 +152,13 @@
   function blockNamed(kind, id) {
     if (kind === 'palette') return paletteBlock(id);
     if (!['block', 'pill', 'position', 'defs-block'].includes(kind)) return undefined;
-    let [bid, editor] = id.split('@');
-    if (kind === 'defs-block') editor = 'definition';
     const eds = window.pbSelection?.editors;
+    // `@<editor>` names an editor only when one has that name: a Blockly id may hold an @ itself.
+    const at = id.lastIndexOf('@');
+    const named = at >= 0 && eds?.has(id.slice(at + 1));
+    const bid = named ? id.slice(0, at) : id;
+    let editor = named ? id.slice(at + 1) : undefined;
+    if (kind === 'defs-block') editor = 'definition';
     const spaces = editor
       ? [eds?.get(editor)?.ws].filter(Boolean)
       : [...(eds?.values() ?? [])].map((e) => e.ws);
