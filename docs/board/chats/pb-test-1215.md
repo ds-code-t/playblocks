@@ -3,7 +3,7 @@
 status: active
 purpose: post-build testing on TPHS
 started: 2026-12-15T17:05:09Z
-last seen: 2026-12-15T17:54:57Z
+last seen: 2026-12-15T18:08:34Z
 inbox mark: 2026-12-15T17:35:18Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-15T17:35:18Z
 - 2026-12-15T17:38:27Z B1-B5 fixes verified on main and retested on TPHS (HCR 6/6, touched e2e 20/20); full Windows+Chrome regression running
 - 2026-12-15T17:54:17Z regression run: 2 stale e2e assertions + e2e host/temp leaks found; starting Claude fix-1215b
 - 2026-12-15T17:54:57Z Judgement calls: B7/B8 tests change with their features; B9 e2e-windows-chrome.mjs also runs check-leaks
+- 2026-12-15T18:08:34Z B7/B8 fixes verified on main; waiting on fix-1215b B9
