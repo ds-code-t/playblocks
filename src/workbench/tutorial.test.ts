@@ -17,6 +17,17 @@ test('every block kind in the block catalog has its own mini tutorial; ids are u
   const all = tutorials();
   const ids = all.map((t) => t.id);
   assert.equal(new Set(ids).size, ids.length, 'tutorial ids are unique');
+  // The blocks the window makes itself (never in the toolbox) have their own too (Grok r2, HCR 72).
+  for (const type of ['pb_master', 'pb_pwconfig', 'pb_typedef', 'pb_variant']) {
+    const t = all.find((x) => x.id === `block:${type}`);
+    assert.ok(t, `a tutorial for ${type}`);
+    assert.equal(t.block, type);
+    assert.match(site('blocks.js'), new RegExp(`B\\.Blocks\\.${type} =`), `${type} is a real block`);
+    for (const s of t.steps) {
+      const id = s.target?.match(/^#([\w-]+)$/)?.[1];
+      assert.ok(id && html.includes(`id="${id}"`), `${type}: ${s.target} is in the window`);
+    }
+  }
   for (const b of blockCatalog().blocks) {
     const t = all.find((x) => x.id === `block:${b.type}`);
     assert.ok(t, `a tutorial for ${b.type}`);
@@ -159,7 +170,13 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
     const run = (name: string, input: Record<string, unknown> = {}) =>
       reg.get(name)!.run(input as never, ctx as never);
     const listed = (await run('tutorial.list', { kind: 'block' })) as { id: string; count: number }[];
-    assert.equal(listed.length, blockCatalog().blocks.length);
+    // One per block kind in the toolbox, and one per block the window makes itself (Grok r2, HCR 72).
+    assert.equal(listed.length, blockCatalog().blocks.length + 4);
+    for (const type of ['pb_master', 'pb_pwconfig', 'pb_typedef', 'pb_variant'])
+      assert.ok(
+        listed.some((t) => t.id === `block:${type}`),
+        type,
+      );
     await run('tutorial.start', { id: 'workbench' });
     await run('tutorial.start', { id: 'block:pb_phrase', step: 2 });
     await run('tutorial.state');
@@ -213,4 +230,57 @@ test("Grok r2 (HCR 71): the tutorial card stacks above Blockly's toolbox and fly
   assert.ok(card > 70, `card ${card} above the toolbox (70)`);
   assert.ok(card > playbar, `card ${card} above the play bar (${playbar})`);
   assert.ok(card < topbar, `card ${card} below the top bar's menus (${topbar})`);
+});
+
+test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a pill opens its step\'s), and in the canvas menu for the one selected block', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { window, document } = parseHTML('<html><body></body></html>');
+  const items = new Map<string, Record<string, (...a: unknown[]) => unknown> & { scopeType: string }>();
+  const started: string[] = [];
+  const mk = (type: string, parent: unknown = null) => ({ type, getParent: () => parent });
+  const step = mk('pb_step');
+  const pill = mk('pb_pill_unknown_kind', step);
+  const master = mk('pb_master');
+  const loose = mk('nothing_here');
+  let selected: string[] = [];
+  const ws = { getBlockById: (id: string) => ({ S: step, P: pill, M: master })[id] ?? null };
+  Object.assign(window, {
+    Blockly: {
+      ContextMenuRegistry: {
+        ScopeType: { BLOCK: 'block', WORKSPACE: 'workspace' },
+        registry: {
+          getItem: (id: string) => items.get(id) ?? null,
+          register: (i: { id: string; scopeType: string }) => items.set(i.id, i as never),
+        },
+      },
+    },
+    pbSelection: { editors: new Map([['canvas', { ws, sel: { state: () => ({ ids: selected }) } }]]) },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    innerWidth: 1000,
+    innerHeight: 800,
+    setTimeout: () => 0,
+    setInterval: () => 0,
+    clearInterval: () => {},
+  });
+  const ctx = Object.assign(Object.create(window), { window, document, globalThis: window });
+  for (const f of ['blockcatalog.js', 'tutorials.js', 'tutorial.js']) runInNewContext(site(f), ctx);
+  const tut = (window as unknown as { pbTutorial: { tutorialFor(b: unknown): string | null } }).pbTutorial;
+  (window as unknown as { pbTutorial: { start: unknown } }).pbTutorial.start = (id: string) =>
+    started.push(id);
+  const onBlock = items.get('pb-tutorial')!;
+  assert.equal(onBlock.scopeType, 'block');
+  assert.equal(onBlock.displayText, 'Show me how');
+  assert.equal(onBlock.preconditionFn({ block: step }), 'enabled');
+  assert.equal(onBlock.preconditionFn({ block: master }), 'enabled', 'the master block has its own');
+  assert.equal(tut.tutorialFor(pill), 'block:pb_step', "a part inside a step opens the step's tutorial");
+  assert.equal(onBlock.preconditionFn({ block: loose }), 'hidden');
+  // The canvas menu offers it for the one selected block, and hides it otherwise.
+  const onCanvas = items.get('pb-tutorial-selected')!;
+  assert.equal(onCanvas.scopeType, 'workspace');
+  assert.equal(onCanvas.preconditionFn({}), 'hidden');
+  selected = ['M'];
+  assert.equal(onCanvas.preconditionFn({}), 'enabled');
+  assert.match(String((onCanvas.displayText as () => string)()), /^Show me how: Master block$/);
+  selected = ['S', 'M'];
+  assert.equal(onCanvas.preconditionFn({}), 'hidden', 'only for one selected block');
 });

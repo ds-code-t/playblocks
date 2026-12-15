@@ -118,10 +118,101 @@
     ],
   };
 
-  function all() {
-    return [WORKBENCH, ...catalog().blocks.map(blockTutorial)];
+  /**
+   * The blocks the window makes itself, never dragged from the toolbox (Grok r2, HCR 72): the
+   * master block that frames the open file, its Playwright options, and an element type with its
+   * variants in the definition editor. Their mini tutorials point at where they are.
+   */
+  const MADE = [
+    {
+      type: 'pb_master',
+      name: 'Master block',
+      steps: [
+        [
+          'The master block',
+          "Every open file sits inside one master block at the top of the canvas. Its header holds PlayBlocks' settings and Playwright's options; every test and flow inside it inherits them. It is never saved into the file itself.",
+          '#blockly',
+        ],
+        [
+          'Open and close it',
+          'Click the small arrow on the master block to open its settings in place, and again to fold them away. A setting changed there changes it for every test in the file.',
+          '#blockly',
+        ],
+        [
+          'Its options list',
+          'The full list of Playwright options for every test is in the Inspector: "Block info" shows it while the master block is open.',
+          '#itab-info',
+        ],
+      ],
+    },
+    {
+      type: 'pb_pwconfig',
+      name: 'Playwright options',
+      steps: [
+        [
+          'Playwright options',
+          'Inside the master block, the Playwright options are read once before any test runs: the browser, the base address, timeouts. They are constants for the whole run.',
+          '#blockly',
+        ],
+        [
+          'Change one',
+          "Open the master block, change a value in its options row, and save: the project's settings file changes the same way. Tests read the new value on their next run.",
+          '#blockly',
+        ],
+      ],
+    },
+    {
+      type: 'pb_typedef',
+      name: 'Element type',
+      steps: [
+        [
+          'An element type',
+          'An element type says how to find one kind of element on a page (a Button, a Picker). It lives in a profile, or in the project itself, and every step that names the type uses it.',
+          '#explorer-modes',
+        ],
+        [
+          'Open one as blocks',
+          'In the Explorer\'s "Definitions" mode, open a profile\'s types and pick "Open as blocks" on one: it opens in its own editor as one block, with how it is found and what it keeps.',
+          '#explorer-modes',
+        ],
+        [
+          'Copy before you change',
+          'A type that comes from another profile or from PlayBlocks is copied into the profile you are editing first; the original stays as it is.',
+          '#itab-defs',
+        ],
+      ],
+    },
+    {
+      type: 'pb_variant',
+      name: 'Variant',
+      steps: [
+        [
+          'A variant',
+          'A variant is another way the same kind of element can look: a Picker that is a dropdown on one screen and a list on another. Variants nest inside their element type.',
+          '#explorer-modes',
+        ],
+        [
+          'Add one',
+          'In an element type opened as blocks, drag a variant into "its variants". Choose "found by" with its own rule, or "uses the find rule of" another type\'s variant to share it.',
+          '#itab-defs',
+        ],
+      ],
+    },
+  ];
+  function madeTutorial(m) {
+    return {
+      id: `block:${m.type}`,
+      kind: 'block',
+      block: m.type,
+      title: `How the "${m.name}" block works`,
+      steps: m.steps.map(([title, text, target]) => ({ title, text, target })),
+    };
   }
-  const api = { all, get: (id) => all().find((t) => t.id === id), TRY };
+
+  function all() {
+    return [WORKBENCH, ...catalog().blocks.map(blockTutorial), ...MADE.map(madeTutorial)];
+  }
+  const api = { all, get: (id) => all().find((t) => t.id === id), TRY, MADE: MADE.map((m) => m.type) };
   globalThis.pbTutorials = api;
   if (typeof window !== 'undefined') window.pbTutorials = api;
 })();

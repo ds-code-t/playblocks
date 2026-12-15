@@ -191,16 +191,47 @@
   $('#tutorial-stop').addEventListener('click', () => (run ? stop() : (card.hidden = true)));
   window.addEventListener('resize', () => run && place($(tut().steps[run.step].target)));
 
-  // "Show me how" on any block: its own mini tutorial.
-  const reg = window.Blockly?.ContextMenuRegistry?.registry;
+  /**
+   * The mini tutorial for a block: its own kind's, else the nearest block around it that has one
+   * (a pill or a query part inside a step opens the step's), so every block offers one.
+   */
+  function tutorialFor(block) {
+    for (let b = block; b; b = b.getParent?.()) {
+      const id = `block:${b.type}`;
+      if (window.pbTutorials.get(id)) return id;
+    }
+    return null;
+  }
+  /** The one block the person has selected, for the canvas's own menu. */
+  const selectedBlock = () => {
+    const ed = window.pbSelection?.editors?.get('canvas');
+    const ids = ed?.sel?.state?.().ids ?? [];
+    return ids.length === 1 ? ed.ws.getBlockById(ids[0]) : null;
+  };
+  // "Show me how" on any block (Grok r2, HCR 72): its own mini tutorial. Also in the canvas's own
+  // menu while one block is selected, so a right-click just beside a block still offers it.
+  const CM = window.Blockly?.ContextMenuRegistry;
+  const reg = CM?.registry;
   if (reg && !reg.getItem('pb-tutorial'))
     reg.register({
       id: 'pb-tutorial',
-      scopeType: window.Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+      scopeType: CM.ScopeType.BLOCK,
       displayText: 'Show me how',
-      preconditionFn: (scope) => (window.pbTutorials.get(`block:${scope.block.type}`) ? 'enabled' : 'hidden'),
-      callback: (scope) => start(`block:${scope.block.type}`),
-      weight: 90,
+      preconditionFn: (scope) => (tutorialFor(scope.block ?? scope.focusedNode) ? 'enabled' : 'hidden'),
+      callback: (scope) => start(tutorialFor(scope.block ?? scope.focusedNode)),
+      weight: -1,
+    });
+  if (reg && !reg.getItem('pb-tutorial-selected'))
+    reg.register({
+      id: 'pb-tutorial-selected',
+      scopeType: CM.ScopeType.WORKSPACE,
+      displayText: () => {
+        const b = selectedBlock();
+        return `Show me how: ${window.pbTutorials.get(tutorialFor(b))?.title.replace(/^How the "|" block works$/g, '') ?? ''}`;
+      },
+      preconditionFn: () => (tutorialFor(selectedBlock()) ? 'enabled' : 'hidden'),
+      callback: () => start(tutorialFor(selectedBlock())),
+      weight: -1,
     });
 
   async function drive(e) {
@@ -214,5 +245,5 @@
   // A tutorial the person was in when the page reloaded picks up where it was.
   const was = read().current;
   if (was?.id) setTimeout(() => window.pbTutorials.get(was.id) && start(was.id, was.step), 500);
-  window.pbTutorial = { start, next, back, stop, state, drive };
+  window.pbTutorial = { start, next, back, stop, state, drive, tutorialFor };
 })();
