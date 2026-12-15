@@ -1,7 +1,8 @@
 // Attention rules as definitions, on a live Chrome session. One test per behaviour, so one failure
 // cannot hide another (G-5): a certificate failure is the `cert` rule (narrower than
 // failed-request) with a project's reason from attention.json; a step that opens a confirm replies
-// with the blocking state and `dialog` answers it; a crash is flagged; and a history navigation
+// with the blocking state and `dialog` answers it; a dialog already open is answered by a separate
+// `accept the Dialog` step; a crash is flagged; and a history navigation
 // that misses the back-forward cache is flagged. Chrome only. Mixed content has no local e2e:
 // Chrome treats 127.0.0.1 and localhost as trustworthy, so no local page loads mixed content (the
 // rule is covered by attention.test.ts).
@@ -106,6 +107,26 @@ test('a step that opens a confirm replies at once with the blocking state; dialo
   // The rest of the sentence did not run after the answer.
   const title = await cli('eval', '() => document.title', '--mode', 'full');
   assert.equal((title.items?.[0] as { value?: string } | undefined)?.value, '/a');
+});
+
+test('a dialog already open is answered by a separate step', { timeout: 90_000 }, async (t) => {
+  const { cli } = await live(t, 'pb-attn-opendialog-');
+  const asked = await cli('step', 'click the "Ask" Button', '--timeout', '8000');
+  assert.ok(asked.ok, JSON.stringify(asked.err));
+  const blocked = await cli('snap');
+  assert.equal((blocked.items?.[0] as { blocked?: string } | undefined)?.blocked, 'dialog');
+  const t0 = Date.now();
+  const answered = await cli('step', 'accept the Dialog', '--timeout', '5000');
+  assert.ok(answered.ok, JSON.stringify(answered.err));
+  // Answered at once, not after waiting for a dialog that opens later.
+  assert.ok(Date.now() - t0 < 4000, `the answer took ${Date.now() - t0} ms`);
+  assert.match(JSON.stringify(answered.items), /accepted confirm/);
+  const free = await cli('snap');
+  assert.ok(free.ok, JSON.stringify(free.err));
+  assert.equal((free.items?.[0] as { blocked?: string } | undefined)?.blocked, undefined);
+  assert.ok((await cli('step', 'click the "Undo" Button')).ok);
+  const title = await cli('eval', '() => document.title', '--mode', 'full');
+  assert.equal((title.items?.[0] as { value?: string } | undefined)?.value, 'after');
 });
 
 test('a crash is flagged', { timeout: 90_000 }, async (t) => {

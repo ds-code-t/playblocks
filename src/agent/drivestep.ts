@@ -105,6 +105,14 @@ async function runWithReceipt(
     set armed(v) {
       base.armed = v;
     },
+    // The dialog open before the sentence ran, answered by the host: the runner's dialog phrase
+    // sees it here and does not wait for another one.
+    get answeredEarly() {
+      return base.answeredEarly;
+    },
+    set answeredEarly(v) {
+      base.answeredEarly = v;
+    },
   };
   const run = runOnHost(host, sentence, opts);
   let timer: ReturnType<typeof setInterval> | undefined;
