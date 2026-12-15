@@ -1,8 +1,17 @@
-// The whenever rows' triggers: merged by name, and reach decides where they apply.
+// The whenever rows' triggers: merged by name, watchdogs, and every as a timer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scope } from '../data/index.ts';
-import { DEFAULT_TRIGGERS, mergeTriggers, stopIfTold, unwatchStep, watchStep } from './triggers.ts';
+import {
+  DEFAULT_TRIGGERS,
+  fireTriggersAt,
+  mergeTriggers,
+  stopIfTold,
+  triggerTestEnd,
+  triggerTestStart,
+  unwatchStep,
+  watchStep,
+} from './triggers.ts';
 
 test('triggers merge by name: add, merge into an inherited one, switch off', () => {
   const m = mergeTriggers(DEFAULT_TRIGGERS, {
@@ -22,4 +31,20 @@ test('a watchdog stops at the next boundary', async () => {
   assert.throws(() => stopIfTold(inner), /took too long: the "dog" trigger/);
   unwatchStep(step);
   stopIfTold(inner);
+});
+
+test('every is a timer: due on time, acted on at the next safe point, and stopped when the test ends', async () => {
+  const ti = {} as never;
+  triggerTestStart(ti);
+  const fired: string[] = [];
+  const kit = { ti, fire: async (name: string) => void fired.push(name) };
+  const list = [{ name: 'tick', item: { on: 'every' as const, seconds: 0.05, step: 'log "tick"' } }];
+  await fireTriggersAt('step', list, kit);
+  assert.deepEqual(fired, [], 'not due yet at the first look');
+  await new Promise((r) => setTimeout(r, 120));
+  await fireTriggersAt('step', list, kit);
+  assert.deepEqual(fired, ['tick'], 'the timer made it due; the safe point acted on it');
+  await fireTriggersAt('step', list, kit);
+  assert.deepEqual(fired, ['tick'], 'acted on once until the timer is due again');
+  triggerTestEnd(ti);
 });

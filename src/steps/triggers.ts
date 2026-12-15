@@ -85,6 +85,11 @@ export function mergeTriggers(into: Triggers, p: Triggers | undefined): Triggers
 interface State {
   fired: number;
   lastAt: number;
+  /** every: the timer that marks it due, and whether it is due now. */
+  timer?: ReturnType<typeof setInterval>;
+  due?: boolean;
+  /** The page loads counted when it last looked (noticed at once, acted on at a safe point). */
+  loads?: number;
   url?: string;
   doc?: number;
   print?: string;
@@ -99,6 +104,12 @@ const watched = new WeakSet<Page>();
 export function triggerTestStart(ti: TestInfo): void {
   started.set(ti, Date.now());
   states.set(ti, new Map());
+}
+
+/** A test ended: its timers stop. */
+export function triggerTestEnd(ti: TestInfo): void {
+  for (const s of states.get(ti)?.values() ?? []) if (s.timer) clearInterval(s.timer);
+  states.delete(ti);
 }
 
 // What the page was when the current phrase began: a trigger first checked at the end of
@@ -130,12 +141,22 @@ export async function notePhraseStart(
   });
 }
 
-/** Count page loads on a page (cheap: one listener). */
+/**
+ * Notice a page's events at once (cheap: two listeners): each load is counted and each load and
+ * navigation of its main frame is logged when it happens; a whenever row acts at the next safe point.
+ */
 export function watchLoads(page: Page | undefined): void {
   if (!page || watched.has(page)) return;
   watched.add(page);
   loadCounts.set(page, 0);
-  page.on('load', () => loadCounts.set(page, (loadCounts.get(page) ?? 0) + 1));
+  page.on('load', () => {
+    loadCounts.set(page, (loadCounts.get(page) ?? 0) + 1);
+    recordEvent({ type: 'deep', kind: 'noticed', msg: `page load: ${page.url()}` });
+  });
+  page.on('framenavigated', (f) => {
+    if (f !== page.mainFrame()) return;
+    recordEvent({ type: 'deep', kind: 'noticed', msg: `address: ${f.url()}` });
+  });
 }
 
 /** A trigger in force, with the scope its whenever block put it on. */
@@ -180,7 +201,18 @@ export async function fireTriggersAt(
     let s = st.get(name);
     if (!s) {
       const base = phraseStart.get(ti);
-      s = { fired: 0, lastAt: 0, ...(base ? { doc: base.doc, url: base.url } : {}) };
+      s = {
+        fired: 0,
+        lastAt: 0,
+        ...(base ? { doc: base.doc, url: base.url } : {}),
+        ...(kit.page ? { loads: loadCounts.get(kit.page) ?? 0 } : {}),
+      };
+      // every is a timer: it marks the row due on time; the row acts at the next safe point.
+      if (item.on === 'every' && item.seconds) {
+        const mine = s;
+        mine.timer = setInterval(() => (mine.due = true), item.seconds * 1000);
+        mine.timer.unref?.();
+      }
       st.set(name, s);
     }
     const now = Date.now();
@@ -189,17 +221,23 @@ export async function fireTriggersAt(
     let holds = false;
     switch (item.on) {
       case 'url change': {
+        // Noticed at once (each main-frame navigation is logged when it happens); here the address
+        // is read: a navigation that came back to the same address is no change.
         const url = kit.page && !kit.page.isClosed() ? kit.page.url() : undefined;
         holds = s.url !== undefined && url !== s.url;
         s.url = url;
         break;
       }
       case 'page load': {
-        // A new document since the last look is a load (its time origin is new). Read from the
-        // page, not from Playwright's load event, which can arrive after the navigation returns.
+        // Noticed at once (the load event), and read from the page too: Playwright's event can
+        // arrive after the navigation returns, while a new document (its time origin) is there at once.
         const d = await docOf(kit.page);
-        holds = s.doc !== undefined && d !== undefined && d !== s.doc;
+        const loads = kit.page ? (loadCounts.get(kit.page) ?? 0) : 0;
+        holds =
+          (s.doc !== undefined && d !== undefined && d !== s.doc) ||
+          (d === undefined && s.loads !== undefined && loads > s.loads);
         if (d !== undefined) s.doc = d;
+        s.loads = loads;
         break;
       }
       case 'page change': {
@@ -209,7 +247,8 @@ export async function fireTriggersAt(
         break;
       }
       case 'every':
-        holds = now - (s.lastAt || t0) >= (item.seconds ?? 0) * 1000;
+        holds = !!s.due;
+        s.due = false;
         break;
       case 'signal': {
         if (point !== 'step' || !item.signal || !kit.page || kit.page.isClosed()) break;

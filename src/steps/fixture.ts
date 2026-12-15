@@ -33,7 +33,14 @@ import { runMasterBody } from './master.ts';
 import { releaseTestLocks } from './lock.ts';
 import { currentSettings, triggersInForce } from './settings.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
-import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
+import {
+  triggerTestEnd,
+  triggerTestStart,
+  triggersHere,
+  unwatchStep,
+  watchLoads,
+  watchStep,
+} from './triggers.ts';
 import { answerBlockedPages } from './blocked.ts';
 
 export interface StepFixtures {
@@ -167,6 +174,7 @@ export const test = dataTest.extend<StepFixtures>({
         await use(undefined);
       } finally {
         unwatchStep(testScope);
+        triggerTestEnd(info);
       }
       // Background runs finish (and report a lost failure) before the browsers close.
       try {
