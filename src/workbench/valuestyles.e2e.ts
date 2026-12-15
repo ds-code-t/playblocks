@@ -59,7 +59,7 @@ test('pills are styled by where their value comes from', async (t) => {
     /^fixed: 🔒 "Time zone"$/,
     /^constant: ◇ env$/,
     /^external: ↗ users\.ada\.email$/,
-    /^run-constant: ◆ SYSTEM › user$/,
+    /^run-constant: ◆ INITIATOR › user$/,
     /^live: ∿ BROWSER › tab\.title$/,
   ])
     assert.ok(
