@@ -18,6 +18,10 @@
     "side": "library",
     "deps": []
   },
+  "win-helper": {
+    "side": "library",
+    "deps": ["registry"]
+  },
   "cli": {
     "side": "workbench",
     "deps": [
@@ -42,7 +46,7 @@
   },
   "config": {
     "side": "library",
-    "deps": ["registry", "records", "template"]
+    "deps": ["registry", "records", "template", "win-helper"]
   },
   "data": {
     "side": "library",
@@ -104,7 +108,7 @@
   },
   "driver-windows": {
     "side": "library",
-    "deps": ["registry", "driver", "driver-browser", "snapshot"]
+    "deps": ["registry", "driver", "driver-browser", "snapshot", "win-helper"]
   },
   "driver-mac": {
     "side": "library",
@@ -174,7 +178,7 @@
   },
   "remote": {
     "side": "library",
-    "deps": ["registry", "driver-windows", "driver-mac", "driver-linux", "config"]
+    "deps": ["registry", "driver-windows", "driver-mac", "driver-linux", "config", "win-helper"]
   },
   "sandbox": {
     "side": "workbench",

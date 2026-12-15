@@ -1,12 +1,12 @@
 // The proxy map's "system" entry: the operating
 // system's own proxy settings, read from where the system keeps them. On Windows: the Internet
 // Options panel (the user's settings: a proxy server, its bypass list, or an automatic proxy
-// script, PAC) and then WinHTTP (the machine's own, `netsh winhttp`). macOS: later.
+// script, PAC) and then WinHTTP (the machine's own), both read by the Windows helper. macOS: later.
 // Linux keeps a machine-wide proxy in the standard variables (/etc/environment), so "system" reads
 // those there and says so. The "environment" entry is always this process's standard variables.
 // Neither entry takes precedence over the other: each is chosen by name.
-import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
+import { helperOnce } from '../win-helper/index.ts';
 
 export interface SystemProxy {
   /** Where the settings came from, in words for the log. */
@@ -23,29 +23,17 @@ export interface SystemProxy {
   unknown?: string;
 }
 
-/** The Internet Options settings, from `reg query "HKCU\...\Internet Settings"`. */
-export function parseInternetSettings(out: string): {
+/**
+ * The proxy settings as Windows keeps them, read by the Windows helper: the user's Internet
+ * Options (on or off, a server, its bypass list, an automatic proxy script) and WinHTTP's own.
+ */
+export interface WindowsProxy {
   enabled: boolean;
   server?: string;
   override?: string;
   pac?: string;
-} {
-  const val = (name: string) => new RegExp(`^\\s*${name}\\s+REG_\\w+\\s+(.*)$`, 'mi').exec(out)?.[1]?.trim();
-  const en = val('ProxyEnable');
-  return {
-    enabled: !!en && /^(0x)?0*1$/i.test(en),
-    ...(val('ProxyServer') ? { server: val('ProxyServer') } : {}),
-    ...(val('ProxyOverride') ? { override: val('ProxyOverride') } : {}),
-    ...(val('AutoConfigURL') ? { pac: val('AutoConfigURL') } : {}),
-  };
-}
-
-/** WinHTTP's proxy, from `netsh winhttp show proxy`. */
-export function parseWinHttp(out: string): { server?: string; bypass?: string } {
-  if (/Direct access/i.test(out)) return {};
-  const server = /Proxy Server\(s\)\s*:\s*(.+)$/im.exec(out)?.[1]?.trim();
-  const bypass = /Bypass List\s*:\s*(.+)$/im.exec(out)?.[1]?.trim();
-  return { ...(server ? { server } : {}), ...(bypass && !/\(none\)/i.test(bypass) ? { bypass } : {}) };
+  winhttpServer?: string;
+  winhttpBypass?: string;
 }
 
 /** "http=a:80;https=b:443" or "a:8080": the proxy for one scheme. */
@@ -65,31 +53,22 @@ let cached: SystemProxy | undefined;
 export function readSystemProxy(
   opts: {
     platform?: NodeJS.Platform;
-    run?: (cmd: string, args: string[]) => string;
+    /** Where Windows' settings come from (the Windows helper; tests give their own). */
+    read?: () => WindowsProxy;
     env?: NodeJS.ProcessEnv;
     fresh?: boolean;
   } = {},
 ): SystemProxy {
-  const own = !opts.run && (!opts.env || opts.env === process.env);
+  const own = !opts.read && (!opts.env || opts.env === process.env);
   if (cached && own && !opts.fresh) return cached;
   const platform = opts.platform ?? process.platform;
   const env = opts.env ?? process.env;
-  const run =
-    opts.run ??
-    ((cmd: string, args: string[]) =>
-      execFileSync(cmd, args, {
-        encoding: 'utf8',
-        timeout: 3000,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }));
+  const read = opts.read ?? (() => helperOnce<WindowsProxy>('proxy', {}, { timeoutMs: 5000 }));
   let out: SystemProxy;
   if (platform === 'win32') {
     out = { source: 'Windows: direct (no proxy set in Internet Options or WinHTTP)' };
     try {
-      const io = parseInternetSettings(
-        run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings']),
-      );
+      const io = read();
       const bypass = io.override
         ?.split(/;/)
         .map((x) => x.trim())
@@ -109,16 +88,15 @@ export function readSystemProxy(
           ...(bypass ? { bypass } : {}),
         };
       } else {
-        const wh = parseWinHttp(run('netsh', ['winhttp', 'show', 'proxy']));
-        if (wh.server) {
-          const l = serverList(wh.server);
+        if (io.winhttpServer) {
+          const l = serverList(io.winhttpServer);
           out = {
-            source: `Windows WinHTTP: ${wh.server}`,
+            source: `Windows WinHTTP: ${io.winhttpServer}`,
             ...(l.all ? { server: l.all } : {}),
             ...(Object.keys(l.byScheme).length ? { byScheme: l.byScheme } : {}),
-            ...(wh.bypass
+            ...(io.winhttpBypass
               ? {
-                  bypass: wh.bypass
+                  bypass: io.winhttpBypass
                     .split(/[;,]/)
                     .map((x) => x.trim())
                     .filter(Boolean),

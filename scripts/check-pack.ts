@@ -1,7 +1,7 @@
 // Package check: what consumers install holds no test-only file and imports no test-only code.
 // Test apps (winapp/*.cs and the programs built from them), tests, fixtures, examples/ and
 // scripts/ stay in this repository. Rules:
-//  1. `npm pack --dry-run` lists no .exe, .cs, *.test.*, *.e2e.*, fixtures/, examples/ or
+//  1. `npm pack --dry-run` lists no .exe (but the Windows helper, dist/win-helper/playblocks-win.exe), .cs, *.test.*, *.e2e.*, fixtures/, examples/ or
 //     scripts/ file.
 //  2. No file the build compiles (tsconfig.build.json), and no file in dist/ when it is built,
 //     imports scripts/ (the test kit), a test, an e2e test or examples/.
@@ -15,6 +15,8 @@ const REPO = resolve(import.meta.dirname, '..');
 /** A packed file that is test-only, or undefined. */
 export function testOnlyFile(path: string): string | undefined {
   const p = path.split(sep).join('/');
+  // The one program that ships: the Windows helper, built from src/win-helper/PlayBlocksWin.cs.
+  if (p === 'dist/win-helper/playblocks-win.exe') return undefined;
   if (/\.(exe|cs)$/i.test(p)) return 'a test app or its source';
   if (/\.(test|e2e)\.[cm]?[jt]s$/.test(p) || /\.(test|e2e)\.d\.[cm]?ts$/.test(p)) return 'a test';
   if (/(^|\/)fixtures\//.test(p)) return 'a test fixture';

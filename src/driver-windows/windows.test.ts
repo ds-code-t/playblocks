@@ -19,7 +19,11 @@ import {
   uiaToMarkup,
   WindowsDriver,
 } from './index.ts';
-import { PowerShellUiaBackend, SCRIPT, uiaHelperArgs, uiaScriptPath, uiaSpawnOptions } from './powershell.ts';
+import { asciiJson, helperSpawnOptions } from '../win-helper/index.ts';
+import { overlaySpec, WinHelperBackend } from './winbackend.ts';
+
+/** The Windows helper's source (src/win-helper/PlayBlocksWin.cs). */
+const SOURCE = readFileSync(join(import.meta.dirname, '..', 'win-helper', 'PlayBlocksWin.cs'), 'utf8');
 
 const fx = (n: string) => join(import.meta.dirname, 'fixtures', n);
 const states = (n: string) => (JSON.parse(readFileSync(fx(n), 'utf8')) as { states: UiaNode[] }).states;
@@ -84,8 +88,8 @@ test('a label named "Status" shows its own caption as its text (Casita retest)',
   });
   const status = snap.node(queryOne(snap, 'the "Status" Text').ref);
   assert.equal(status.text, 'Saved Ada');
-  assert.match(SCRIPT, /WM_GETTEXT|0x000D/);
-  assert.match(SCRIPT, /explorer\.exe' -ArgumentList \$a\.app/);
+  assert.match(SOURCE, /WM_GETTEXT|0x000D/);
+  assert.match(SOURCE, /psi\.FileName = "explorer\.exe"; psi\.Arguments = app;/);
 });
 
 test('a message box (#32770) in the app is a dialog; the app window itself never is (Casita retest 2)', () => {
@@ -224,25 +228,22 @@ test('the same agent operations work on a desktop session (recorded Notepad)', a
   assert.equal(b.calls.at(-1)?.fn, 'close');
 });
 
-test('the PowerShell helper runs the script over stdio pipes without a console window', () => {
-  assert.deepEqual(uiaSpawnOptions(), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-  assert.deepEqual(uiaHelperArgs('uia.ps1').slice(-2), ['-File', 'uia.ps1']);
-  assert.ok(uiaHelperArgs('uia.ps1').includes('-NonInteractive'));
-});
-
-test('the helper script has no two variables that differ only in case (PowerShell treats them as one)', () => {
-  const seen = new Map<string, string>();
-  for (const [, name] of SCRIPT.replace(/#.*$/gm, '').matchAll(/\$([A-Za-z_]\w*)/g)) {
-    const other = seen.get(name.toLowerCase());
-    assert.ok(!other || other === name, `$${other} and $${name} are the same PowerShell variable`);
-    seen.set(name.toLowerCase(), name);
-  }
-});
-
-test('the helper script lives in one fixed per-user folder, named by its content', () => {
-  const p = uiaScriptPath({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' });
-  assert.match(p.replaceAll('\\', '/'), /AppData\/Local\/playblocks\/uia\/uia-[0-9a-f]{12}\.ps1$/);
-  assert.equal(p, uiaScriptPath({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' }));
+test('the Windows helper is its own program: started directly, over stdio pipes, without a console window', async () => {
+  assert.deepEqual(helperSpawnOptions(), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const started: { cmd: string; args: string[] }[] = [];
+  const b = new WinHelperBackend({
+    platform: 'win32',
+    file: 'C:\\pb\\playblocks-win.exe',
+    spawn: (cmd, args) => {
+      started.push({ cmd, args });
+      return new FakeHelper() as unknown as ChildProcessWithoutNullStreams;
+    },
+  });
+  await b.attach({ window: 'Untitled' });
+  assert.deepEqual(started, [{ cmd: 'C:\\pb\\playblocks-win.exe', args: [] }]);
+  // No script host, no compiler at run time.
+  const code = SOURCE.replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /powershell|csc\.exe|CSharpCodeProvider|CompileAssembly/i);
 });
 
 /** A field that loses keys and Shift the way a busy Notepad did, for the checked typing. */
@@ -447,7 +448,6 @@ test('stopping a session closes a window it launched, and leaves a window it att
 });
 
 test('requests to the helper are plain ASCII: other characters go as \\u escapes', async () => {
-  const { asciiJson } = await import('./powershell.ts');
   const j = asciiJson({ text: 'café 中文 😀' });
   assert.ok(/^[\x20-\x7e]*$/.test(j), j);
   assert.deepEqual(JSON.parse(j), { text: 'café 中文 😀' });
@@ -487,8 +487,9 @@ class FakeHelper extends EventEmitter {
 
 function fakeBackend(opts: { timeout?: number } = {}) {
   const helpers: FakeHelper[] = [];
-  const b = new PowerShellUiaBackend({
+  const b = new WinHelperBackend({
     platform: 'win32',
+    file: 'playblocks-win.exe',
     spawn: () => {
       const h = new FakeHelper();
       helpers.push(h);
@@ -520,18 +521,29 @@ test('the desktop helper: after it dies an attached session is dead, and input n
 });
 
 test('the desktop helper: a spawn failure is a PbError, not an uncaught exception', async () => {
-  const b = new PowerShellUiaBackend({
-    platform: 'win32',
-    spawn: () => {
-      const h = new FakeHelper();
-      setImmediate(() =>
-        h.emit('error', Object.assign(new Error('spawn powershell.exe ENOENT'), { code: 'ENOENT' })),
-      );
-      h.stuck.add('attach');
-      return h as unknown as ChildProcessWithoutNullStreams;
-    },
-  });
-  await assert.rejects(b.attach({ app: 'notepad.exe' }), (e: PbError) => e.code === 'E_UNSUPPORTED');
+  const failing = (code: string) =>
+    new WinHelperBackend({
+      platform: 'win32',
+      file: 'playblocks-win.exe',
+      spawn: () => {
+        const h = new FakeHelper();
+        setImmediate(() =>
+          h.emit('error', Object.assign(new Error(`spawn playblocks-win.exe ${code}`), { code })),
+        );
+        h.stuck.add('attach');
+        return h as unknown as ChildProcessWithoutNullStreams;
+      },
+    });
+  await assert.rejects(
+    failing('ENOENT').attach({ app: 'notepad.exe' }),
+    (e: PbError) => e.code === 'E_UNSUPPORTED' && /helper is missing/.test(e.message),
+  );
+  // A security policy refusing the program says so and names where to allow it.
+  await assert.rejects(
+    failing('EACCES').attach({ app: 'notepad.exe' }),
+    (e: PbError) =>
+      e.code === 'E_UNSUPPORTED' && /did not let/.test(e.message) && /AppLocker/.test(e.possibleCause ?? ''),
+  );
 });
 
 test('the desktop helper: stopping leaves an attached window open and ends even a stuck helper', async () => {
@@ -549,8 +561,9 @@ test('the desktop helper: stopping leaves an attached window open and ends even 
 test('round 6: stopping a dead session still closes the window it launched (by its process)', async () => {
   const closed: number[] = [];
   const helpers: FakeHelper[] = [];
-  const b = new PowerShellUiaBackend({
+  const b = new WinHelperBackend({
     platform: 'win32',
+    file: 'playblocks-win.exe',
     spawn: () => {
       const h = new FakeHelper();
       helpers.push(h);
@@ -571,24 +584,26 @@ test('round 6: stopping a dead session still closes the window it launched (by i
   await c.b.close('1.2');
 });
 
-test('the helper script: Unicode packets go one at a time, and paste keeps every clipboard format', () => {
-  assert.match(SCRIPT, /WaitForInputIdle/);
+test('the helper: Unicode packets go one at a time, and paste keeps every clipboard format', () => {
+  assert.match(SOURCE, /WaitForInputIdle/);
   assert.match(
-    SCRIPT,
+    SOURCE,
     /Send\(list, 2, 0\);\s*Idle\(proc, 250\)/,
     'one UTF-16 unit per packet, then wait for the app',
   );
-  assert.match(SCRIPT, /GetFormats\(\$false\)/, 'every clipboard format is kept, not only text');
-  assert.match(SCRIPT, /'pasteDone' \{ PasteDone \}/);
+  assert.match(SOURCE, /GetFormats\(false\)/, 'every clipboard format is kept, not only text');
+  assert.match(SOURCE, /case "pasteDone": PasteDone\(\);/);
   assert.doesNotMatch(
-    SCRIPT,
-    /function Paste[\s\S]{0,400}Start-Sleep -Milliseconds 300/,
+    SOURCE,
+    /static void Paste\([\s\S]{0,400}Thread\.Sleep\(300\)/,
     'no fixed pause before the clipboard comes back',
   );
+  // The clipboard and SendKeys need a single-threaded apartment, as PowerShell's console had.
+  assert.match(SOURCE, /\[STAThread\]\s*static int Main/);
 });
 
 test('a drag reaches a window on any monitor: its points are scaled to the whole virtual desktop', () => {
-  const part = SCRIPT.slice(SCRIPT.indexOf('public static void DragGesture'), SCRIPT.indexOf('OpenProcess'));
+  const part = SOURCE.slice(SOURCE.indexOf('public static void DragGesture'), SOURCE.indexOf('OpenProcess'));
   // SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN.
   assert.match(part, /GetSystemMetrics\(76\), vy = GetSystemMetrics\(77\), vw = GetSystemMetrics\(78\)/);
   // MOUSEEVENTF_MOVE | MOUSEEVENTF_VIRTUALDESK | MOUSEEVENTF_ABSOLUTE: without VIRTUALDESK Windows
@@ -596,27 +611,28 @@ test('a drag reaches a window on any monitor: its points are scaled to the whole
   assert.match(part, /uint f = 0xC001;/);
 });
 
-test('the helper script: JSON depth covers the tree depth, and input is refused without a window', () => {
-  const tree = Number(/\$depth -lt (\d+)/.exec(SCRIPT)![1]);
-  const json = Number(/ConvertTo-Json -Depth (\d+)/.exec(SCRIPT)![1]);
+test('the helper: JSON depth covers the tree depth, and input is refused without a window', () => {
+  const tree = Number(/if \(depth < (\d+)\)/.exec(SOURCE)![1]);
+  const json = Number(/RecursionLimit = (\d+)/.exec(SOURCE)![1]);
   assert.ok(2 * tree + 2 <= json, `tree depth ${tree} needs JSON depth ${2 * tree + 2}, has ${json}`);
-  assert.match(SCRIPT, /function Front \{\s*Need/);
+  assert.match(SOURCE, /static void Front\(\) \{\s*Need\(\);/);
   assert.match(
-    SCRIPT,
-    /IsIconic\(\$RootH\)\) \{ \[PbInput\]::ShowWindow\(\$RootH, 9\)[\s\S]{0,400}PidOf\(\[PbInput\]::GetForegroundWindow\(\)\) -eq \$RootPid/,
+    SOURCE,
+    /IsIconic\(RootH\)\) \{ Input\.ShowWindow\(RootH, 9\)[\s\S]{0,400}PidOf\(Input\.GetForegroundWindow\(\)\) == RootPid/,
     'a minimized window is restored before the same-process check',
   );
-  assert.match(SCRIPT, /function Hit\(\$x, \$y\) \{\s*Need/);
+  assert.match(SOURCE, /static void Hit\(int x, int y\) \{\s*Need\(\);/);
   assert.match(
-    SCRIPT,
+    SOURCE,
     /public static void DragGesture\(/,
     'a drag injects the press, the move and the release together',
   );
   for (const cmd of ['click', 'move', 'wheel', 'keys', 'text', 'tap', 'paste']) {
-    const body = new RegExp(`'${cmd}' \\{([^\\n]*)`).exec(SCRIPT)?.[1] ?? '';
-    const next = SCRIPT.slice(SCRIPT.indexOf(`'${cmd}' {`), SCRIPT.indexOf(`'${cmd}' {`) + 200);
-    assert.ok(
-      /Front/.test(body) || /Front/.test(next),
+    const at = SOURCE.indexOf(`case "${cmd}":`);
+    assert.ok(at > 0, `the helper answers ${cmd}`);
+    assert.match(
+      SOURCE.slice(at, at + 200),
+      /Front\(\)/,
       `${cmd} goes through Front (which refuses without a window)`,
     );
   }
@@ -768,20 +784,20 @@ test('a document with children keeps its own text as its value (children after i
   assert.ok(snap.nodes.some((n) => n.name === 'Horizontal Scroll Bar'));
 });
 
-test('the helper script: one front method (j2), a safe main window, a Store app already in front', () => {
-  // Item 8, locked 2026-12-06: own zero-distance mouse move, then SetForegroundWindow, then a check.
-  assert.match(SCRIPT, /i\.u\.mi\.dwFlags = 0x0001;\s*SendInput\(1, new INPUT\[\] \{ i \}/);
-  // The earlier tiers stay only as the fallback when j2's check fails.
+test('the helper: one front method (j2), a safe main window, a Store app already in front', () => {
+  // Own zero-distance mouse move, then SetForegroundWindow, then a check.
+  assert.match(SOURCE, /i\.u\.mi\.dwFlags = 0x0001;\s*SendInput\(1, new INPUT\[\] \{ i \}/);
+  // The earlier tiers stay only as the fallback when that check fails.
   assert.match(
-    SCRIPT,
-    /foreach \(\$tier in 1, 2, 2, 3\) \{ if \(\[PbInput\]::FrontTier\(\$RootH, \$tier\)\)/,
+    SOURCE,
+    /foreach \(int tier in new int\[\] \{ 1, 2, 2, 3 \}\) \{ if \(Input\.FrontTier\(RootH, tier\)\)/,
   );
-  assert.match(SCRIPT, /if \(\[PbInput\]::Front\(\$RootH\)\) \{ return \}/);
-  assert.match(SCRIPT, /window class \$\(\[PbInput\]::ClassOf\(\$fg\)\)/);
-  assert.match(SCRIPT, /the keyboard focus is in another program/);
-  assert.match(SCRIPT, /public static IntPtr MainWindow\(System\.Diagnostics\.Process p\)/);
-  assert.doesNotMatch(SCRIPT, /FromHandle\(\$p\.MainWindowHandle\)/);
-  assert.match(SCRIPT, /ClassName -eq 'ApplicationFrameWindow'/);
+  assert.match(SOURCE, /if \(Input\.Front\(RootH\)\) return;/);
+  assert.match(SOURCE, /window class \{2\}\) has it/);
+  assert.match(SOURCE, /the keyboard focus is in another program/);
+  assert.match(SOURCE, /public static IntPtr MainWindow\(Process p\)/);
+  assert.doesNotMatch(SOURCE, /FromHandle\(p\.MainWindowHandle\)/);
+  assert.match(SOURCE, /Same\(w\.Current\.ClassName, "ApplicationFrameWindow"\)/);
 });
 
 test('a Windows Forms grid: Custom rows and cells read as rows and cells named by their value (Casita retest 2)', () => {
@@ -897,7 +913,6 @@ test('G154: the overlay lines items up with elements, measured from the window; 
 });
 
 test('G154: the helper gets the shapes as tab-separated lines; an empty list closes the overlay', async () => {
-  const { overlaySpec } = await import('./powershell.ts');
   assert.equal(
     overlaySpec([
       { kind: 'label', box: [10.4, 20, 30, 40], text: 'a\tb\nc' },
@@ -914,30 +929,27 @@ test('G154: the helper gets the shapes as tab-separated lines; an empty list clo
 });
 
 test('G154: the overlay window lets clicks through, stays on top, never takes the focus and follows the app', () => {
-  const part = SCRIPT.slice(
-    SCRIPT.indexOf('public class PbOverlayForm'),
-    SCRIPT.indexOf('$OverlayOk = $false'),
-  );
+  const part = SOURCE.slice(SOURCE.indexOf('class OverlayForm'), SOURCE.indexOf('static class Overlay {'));
   // WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
   assert.match(part, /cp\.ExStyle \|= 0x80000 \| 0x20 \| 0x8 \| 0x8000000 \| 0x80/);
   assert.match(part, /ShowWithoutActivation \{ get \{ return true; \} \}/);
   assert.match(part, /m\.Msg == 0x21\) \{ m\.Result = \(IntPtr\)3/, 'WM_MOUSEACTIVATE: MA_NOACTIVATE');
   assert.match(part, /m\.Msg == 0x84\) \{ m\.Result = \(IntPtr\)\(-1\)/, 'WM_NCHITTEST: HTTRANSPARENT');
-  assert.match(part, /TransparencyKey = Key/);
+  assert.match(part, /TransparencyKey = KeyColour/);
   assert.match(part, /timer\.Interval = 100/);
   assert.match(part, /IsIconic\(Target\)/, 'hidden while the app is minimized');
-  // The C# is compiled by Windows PowerShell 5.1 (C# 5): no interpolated strings or $ at all.
-  assert.ok(!part.includes('$'), 'no $ in the C# (the here-string would expand it)');
-  assert.match(SCRIPT, /'overlay' \{/);
-  assert.match(SCRIPT, /'close' \{/);
+  // Windows' own compiler is C# 5: no interpolated strings anywhere in the helper.
+  assert.ok(!/\$"/.test(SOURCE), 'no interpolated strings (C# 6)');
+  assert.match(SOURCE, /case "overlay":/);
+  assert.match(SOURCE, /case "close": \{/);
   assert.match(
-    SCRIPT,
-    /\$pn -eq \$script:ExpectProc/,
+    SOURCE,
+    /Same\(pn, ExpectProc\)/,
     'close refuses a window that is not the program this session launched',
   );
   assert.match(
-    SCRIPT,
-    /\$w\.Current\.Name -and \(ProcName \$w\.Current\.ProcessId\) -eq 'ApplicationFrameHost'\) \{ \$fresh = \$w \}/,
+    SOURCE,
+    /!string\.IsNullOrEmpty\(wname\) && Same\(pn, "ApplicationFrameHost"\)\) fresh = w;/,
     'a Store app frame can be the new window; another program cannot',
   );
 });

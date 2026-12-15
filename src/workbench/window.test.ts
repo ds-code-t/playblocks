@@ -10,6 +10,17 @@ test('app windows use the installed Chrome or Edge with --app and their own prof
   assert.equal(c?.cmd, '/edge');
   assert.deepEqual(c?.args.slice(0, 2), ['--app=http://127.0.0.1:1/?t=x', '--user-data-dir=/p/app']);
   assert.equal(appWindowCommand('u', '/p', [{ channel: 'chromium', path: '/c' }]), undefined);
-  assert.deepEqual(tabCommand('u', 'win32'), { cmd: 'cmd', args: ['/c', 'start', '', 'u'] });
+  // A tab on Windows: the installed browser started directly, else Explorer; never the command prompt.
+  assert.deepEqual(
+    tabCommand('u', 'win32', () => [{ channel: 'chrome', path: 'C:\\chrome.exe' }]),
+    {
+      cmd: 'C:\\chrome.exe',
+      args: ['u'],
+    },
+  );
+  assert.deepEqual(
+    tabCommand('u', 'win32', () => []),
+    { cmd: 'explorer.exe', args: ['u'] },
+  );
   assert.deepEqual(tabCommand('u', 'linux'), { cmd: 'xdg-open', args: ['u'] });
 });

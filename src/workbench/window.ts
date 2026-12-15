@@ -20,9 +20,20 @@ export function appWindowCommand(
   };
 }
 
-/** The command that opens `url` in the person's default browser, in a tab. */
-export function tabCommand(url: string, platform = process.platform): { cmd: string; args: string[] } {
-  if (platform === 'win32') return { cmd: 'cmd', args: ['/c', 'start', '', url] };
+/**
+ * The command that opens `url` in a tab of the person's browser. On Windows: the installed Chrome or
+ * Edge started directly, else Explorer, which hands the address to the default browser (no
+ * command prompt is started).
+ */
+export function tabCommand(
+  url: string,
+  platform = process.platform,
+  browsers: () => FoundBrowser[] = detectBrowsers,
+): { cmd: string; args: string[] } {
+  if (platform === 'win32') {
+    const b = browsers().find((x) => x.channel === 'chrome' || x.channel === 'msedge');
+    return b ? { cmd: b.path, args: [url] } : { cmd: 'explorer.exe', args: [url] };
+  }
   return { cmd: platform === 'darwin' ? 'open' : 'xdg-open', args: [url] };
 }
 

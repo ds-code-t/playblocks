@@ -57,5 +57,12 @@ export {
   withFileLock,
 } from './machines.ts';
 export { playblocksVersion, playwrightVersion, versionMismatch } from './version.ts';
-export { type InstallOptions, installerPs1, installerSh } from './install.ts';
+export {
+  type InstallDeps,
+  type InstallOptions,
+  type InstallPlan,
+  installMachine,
+  serveArgs,
+  winQuote,
+} from './install.ts';
 export { ops } from './ops.ts';

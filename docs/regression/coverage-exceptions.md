@@ -6,3 +6,4 @@ Features the coverage map (`coverage.md`, Phase 62) may list with no test, each 
 
 | feature | kind | reason |
 |---|---|---|
+| `machines.run` | op | A whole run needs a real machine server cloning a real repository with a token: attended (the machine side is covered by `src/remote/wholerun.test.ts`, the run map by its own tests). |

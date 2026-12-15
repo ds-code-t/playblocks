@@ -1,9 +1,10 @@
 // The initiator's commands for remote machines (design part 7): the
 // machines list (kept in the master block's `machines` setting), each machine's state for the
 // Machines page (reachable, version, queue, lease, paused, benched, failure stats), pausing
-// centrally, benching and putting back, which machine a requirement would get, the desktop scan,
-// and the answers to a machine's run map requests (`answerMap`, for whole-run mode).
+// centrally, benching and putting back, which machine a requirement would get, whole-run mode
+// (`machines.run`, with the answers to the machine's run map requests), and the desktop scan.
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -325,6 +326,68 @@ export function answerMap(
   throw new PbError('E_INPUT', `unknown map operation ${op}`);
 }
 
+/** The repository from the git remote (owner/repo). */
+function repoOf(cwd: string): string {
+  try {
+    const url = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' }).trim();
+    const m = /[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(url);
+    if (m) return m[1];
+  } catch {}
+  throw new PbError('E_INPUT', 'which repository? give --repo owner/repo');
+}
+
+export const machinesRun = defineOp({
+  name: 'machines.run',
+  summary:
+    "Whole-run mode: the machine checks out a branch or commit of this repository (cloned once, then only updated), installs it and runs its tests there, as the test user; this computer holds the run map and gets each test's records as it ends. The machine must allow it (machine.serve --whole-run)",
+  tags: { ...WRITE, on: ['cli'] },
+  params: {
+    machine: { type: 'string', required: true, pos: 0, desc: 'its name in the list' },
+    ref: { type: 'string', default: 'main', desc: 'branch or commit' },
+    repo: { type: 'string', desc: 'owner/repo (default: the git remote)' },
+    grep: { type: 'string', desc: 'only tests whose title matches' },
+  },
+  async run(i: { machine: string; ref: string; repo?: string; grep?: string }, ctx) {
+    const repo = i.repo ?? repoOf(ctx.cwd);
+    const run = `whole-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`;
+    const c = client(i.machine, ctx.cwd);
+    (c.o as { run: string }).run = run;
+    await c.connect();
+    const locks = new Map<string, { token: string; at: number }>();
+    let served = 0;
+    let st: { state: string; step: string; code?: number; error?: string; tail?: string[] };
+    try {
+      st = await c.call('run.start', { repo, ref: i.ref, run, ...(i.grep ? { grep: i.grep } : {}) });
+      let stopped = false;
+      process.once('SIGINT', () => {
+        stopped = true;
+      });
+      // Hold the run map for it: answer the machine's requests until the run ends.
+      while (!stopped && (st.state === 'preparing' || st.state === 'running')) {
+        const got = await c
+          .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
+            'map.serve',
+            { run, ms: 10_000 },
+            40_000,
+          )
+          .catch(() => ({ requests: [] }));
+        for (const req of got.requests) {
+          served++;
+          try {
+            await c.call('map.answer', { id: req.id, result: answerMap(req, locks) });
+          } catch (e) {
+            await c.call('map.answer', { id: req.id, error: (e as Error).message }).catch(() => undefined);
+          }
+        }
+        st = await c.call('run.status', { run });
+      }
+    } finally {
+      await c.close();
+    }
+    return { repo, ref: i.ref, machine: i.machine, run, ...st, mapRequests: served };
+  },
+});
+
 export const desktopScanOp = defineOp({
   name: 'desktop.scan',
   summary:
@@ -344,6 +407,7 @@ export const machinesOps: OpDef[] = [
   machinesRemove,
   ...controlOps,
   machinesPick,
+  machinesRun,
   desktopScanOp,
 ];
 

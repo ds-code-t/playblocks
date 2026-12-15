@@ -7,7 +7,7 @@ import { viewerHtml } from '../snapshot/index.ts';
 import type { WindowInfo } from './backend.ts';
 import { REPLACED_NOTE, scaleFacts } from './driver.ts';
 import { RecordedUiaBackend, type UiaNode, WindowsDriver } from './index.ts';
-import { SCRIPT } from './powershell.ts';
+const SOURCE = readFileSync(join(import.meta.dirname, '..', 'win-helper', 'PlayBlocksWin.cs'), 'utf8');
 
 const notepad = (
   JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'notepad.uia.json'), 'utf8')) as {
@@ -175,9 +175,9 @@ test('boxes past the screen edge are marked off screen in the viewer', async () 
 });
 
 test('the helper has the window commands: main window, window facts, PrintWindow with full content', () => {
-  assert.match(SCRIPT, /'mainwindow'/);
-  assert.match(SCRIPT, /'windowinfo'/);
-  assert.match(SCRIPT, /'windowshot'/);
-  assert.match(SCRIPT, /PrintWindow\(h, dc, 2\)/);
-  assert.match(SCRIPT, /SetThreadDpiAwarenessContext\(\(IntPtr\)\(-4\)\)/);
+  assert.match(SOURCE, /case "mainwindow":/);
+  assert.match(SOURCE, /case "windowinfo":/);
+  assert.match(SOURCE, /case "windowshot":/);
+  assert.match(SOURCE, /PrintWindow\(h, dc, 2\)/);
+  assert.match(SOURCE, /SetThreadDpiAwarenessContext\(\(IntPtr\)\(-4\)\)/);
 });

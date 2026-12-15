@@ -81,7 +81,7 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 
 ReportPortal: install `@reportportal/agent-js-playwright` (optional), keep the API key in a secret, and set `reportPortal: { endpoint, project }` in the root profile, `profiles/default/profile.ts`; results stream live with each test's steps.
 
-Remote machines: run `npx playblocks machine.serve --allow 10.20.0.0/16 --org acme` on each machine (or `machine.install` for an installer that starts it at logon), list them on the Workbench's Machines page (or `machines.add vdi-07 --address 10.20.0.7`), and set `runOn: 'Windows 11 with Edge'` in the root profile, `profiles/default/profile.ts`: browsers and apps run there, the script stays here.
+Remote machines: run `npx playblocks machine.serve --allow 10.20.0.0/16 --org acme` on each machine (or `npx playblocks machine.install` there, which installs it for the user and starts it at each logon), list them on the Workbench's Machines page (or `machines.add vdi-07 --address 10.20.0.7`), and set `runOn: 'Windows 11 with Edge'` in the root profile, `profiles/default/profile.ts`: browsers and apps run there, the script stays here.
 
 Each module has its own README under `src/<module>/`.
 

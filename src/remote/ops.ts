@@ -6,7 +6,7 @@ import { request } from 'node:https';
 import { join } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { fingerprintOf } from './cert.ts';
-import { installerPs1, installerSh } from './install.ts';
+import { installMachine, realInstallDeps } from './install.ts';
 import { DEFAULT_RELAY_PORT, startRelay } from './relay.ts';
 import { DEFAULT_MACHINE_PORT, machineStateDir, setLocalPause, startMachineServer } from './server.ts';
 import { playblocksVersion } from './version.ts';
@@ -59,6 +59,11 @@ export const machineServe = defineOp({
     cert: { type: 'string', desc: "the organisation's certificate (PEM file); default a self-signed one" },
     key: { type: 'string', desc: 'its private key (PEM file)' },
     stateDir: { type: 'string' },
+    wholeRun: {
+      type: 'boolean',
+      desc: "let initiators run whole test runs here: a branch or commit of the organisation's repositories, checked out and run on this machine (off by default)",
+    },
+    keepDays: { type: 'number', default: 7, desc: 'whole-run checkouts unused this many days are deleted' },
   },
   async run(i: {
     port: number;
@@ -81,6 +86,8 @@ export const machineServe = defineOp({
     cert?: string;
     key?: string;
     stateDir?: string;
+    wholeRun?: boolean;
+    keepDays: number;
   }) {
     if (i.port === 4444)
       throw new PbError('E_INPUT', "port 4444 is Selenium Grid's; the machine server takes its own port", {
@@ -108,6 +115,7 @@ export const machineServe = defineOp({
         : {}),
       ...(i.cert && i.key ? { tls: { cert: i.cert, key: i.key } } : {}),
       ...(i.stateDir ? { stateDir: i.stateDir } : {}),
+      ...(i.wholeRun ? { wholeRun: { keepDays: i.keepDays } } : {}),
       ...(i.relay
         ? { relay: { address: i.relay, key: process.env[i.relayKeyVar] ?? '' }, relayOnly: !!i.relayOnly }
         : {}),
@@ -243,43 +251,40 @@ export const machineRelay = defineOp({
 export const machineInstall = defineOp({
   name: 'machine.install',
   summary:
-    'Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac): PlayBlocks and the machine server, started at logon as the test user',
+    "Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server and start the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do",
   tags,
   params: {
     allow: { type: 'strings', required: true },
     org: { type: 'string', required: true },
     team: { type: 'string' },
-    name: { type: 'string' },
+    name: { type: 'string', desc: 'the machine name (default: the host name)' },
     port: { type: 'number', default: DEFAULT_MACHINE_PORT },
     slots: { type: 'number' },
     tags: { type: 'strings' },
     grid: { type: 'string' },
     relay: { type: 'string' },
+    wholeRun: { type: 'boolean', desc: 'let initiators run whole test runs here (off by default)' },
+    autostart: { type: 'boolean', default: true, desc: 'start the server at each logon' },
     version: { type: 'string', desc: 'PlayBlocks version (default: this one)' },
-    out: { type: 'string', default: 'machine-setup' },
+    plan: { type: 'boolean', desc: 'only say what it would do' },
   },
-  run(
-    i: {
-      allow: string[];
-      org: string;
-      team?: string;
-      name?: string;
-      port: number;
-      slots?: number;
-      tags?: string[];
-      grid?: string;
-      relay?: string;
-      version?: string;
-      out: string;
-    },
-    ctx,
-  ) {
+  run(i: {
+    allow: string[];
+    org: string;
+    team?: string;
+    name?: string;
+    port: number;
+    slots?: number;
+    tags?: string[];
+    grid?: string;
+    relay?: string;
+    wholeRun?: boolean;
+    autostart: boolean;
+    version?: string;
+    plan?: boolean;
+  }) {
     const o = { ...i, version: i.version ?? playblocksVersion() };
-    const dir = join(ctx.cwd, i.out);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'install-machine.ps1'), installerPs1(o));
-    writeFileSync(join(dir, 'install-machine.sh'), installerSh(o), { mode: 0o755 });
-    return { files: [`${i.out}/install-machine.ps1`, `${i.out}/install-machine.sh`], version: o.version };
+    return { ...installMachine(o, realInstallDeps(), !!i.plan), version: o.version, planned: !!i.plan };
   },
 });
 

@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { hostname, networkInterfaces, platform, release, userInfo } from 'node:os';
+import { helperOnce } from '../win-helper/index.ts';
 
 export interface Screen {
   width: number;
@@ -71,16 +72,23 @@ function sessionOf(env = process.env): HostFacts['session'] {
 async function screensOf(): Promise<Screen[]> {
   const p = platform();
   if (p === 'win32') {
-    const ps =
-      "Add-Type -AssemblyName System.Windows.Forms; $d=(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop\\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI; if(-not $d){$d=96}; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { '{0} {1} {2} {3} {4} {5}' -f $_.Bounds.Width,$_.Bounds.Height,$_.Bounds.X,$_.Bounds.Y,[int]$_.Primary,$d }";
-    const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps]);
-    return out
-      .split(/\r?\n/)
-      .filter((l) => /^\d/.test(l))
-      .map((l) => {
-        const [w, h, x, y, pr, dpi] = l.trim().split(/\s+/).map(Number);
-        return { width: w, height: h, x, y, primary: pr === 1, scale: dpi / 96 };
-      });
+    // The Windows helper: every screen's bounds, the primary one, and the user's scaling.
+    try {
+      const list =
+        helperOnce<{ width: number; height: number; x: number; y: number; primary: boolean; dpi: number }[]>(
+          'screens',
+        );
+      return list.map((s) => ({
+        width: s.width,
+        height: s.height,
+        x: s.x,
+        y: s.y,
+        primary: s.primary,
+        scale: s.dpi / 96,
+      }));
+    } catch {
+      return [];
+    }
   }
   if (p === 'linux' && process.env.DISPLAY) {
     const out = await run('xrandr', ['--current']);
