@@ -3,7 +3,7 @@
 status: active
 purpose: Build docs/plan.md from the first unfinished item through Phase 7
 started: 2026-12-15T11:11:30Z
-last seen: 2026-12-15T11:31:13Z
+last seen: 2026-12-15T11:57:50Z
 inbox mark: 2026-12-15T11:17:16Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-15T11:17:16Z
 - 2026-12-15T11:23:34Z phase 2: defs.tree rebuilt on grammar.words --here --layers, defs.add routes by kind; GUI explorer rewritten; updating e2e
 - 2026-12-15T11:31:08Z released plan-phase-2-explorer: pushed 0e765b01: defs.tree from grammar.words per profile, defs.add, explorer GUI
 - 2026-12-15T11:31:13Z claimed plan-phase-3-settings-profiles
+- 2026-12-15T11:57:50Z phase 3 C1 pushed (root profile file, profile() both positions); next: named profile settings, run-wide keys
