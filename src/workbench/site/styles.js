@@ -70,10 +70,25 @@ globalThis.pbStyleDictionary = {
       look: 'a small hook badge',
       help: 'This block sets or switches off hooks (before and after each phrase or step); open its settings to see them.',
     },
-    picked: {
-      label: 'Picked',
-      look: 'a blue dashed outline',
-      help: 'You picked this block (shift-click, several at once): agents see the picked blocks, so "what is going on here" or "test this block" refers to them.',
+    selected: {
+      label: 'Selected',
+      look: 'a strong blue outline, the same on every selected block, and a "selected by you" or "selected by agent" label',
+      help: 'This block is in the shared selection (click one, Shift+click a range, Ctrl+click to add or take one out). It stays selected when you click elsewhere in the Workbench; agents see the same selection, so "these blocks" means them.',
+    },
+    anchor: {
+      label: 'Selection anchor',
+      look: 'a thicker outline and the label "anchor"',
+      help: 'The block a Shift+click range starts from: the last block clicked without Shift.',
+    },
+    'selected-agent': {
+      label: 'Selected by the agent',
+      look: 'the selected outline with a double line and the label "selected by agent"',
+      help: 'The agent put this block in the shared selection (wb.select).',
+    },
+    highlighted: {
+      label: 'Highlighted by the agent',
+      look: 'a dashed purple outline labelled "highlighted by agent"',
+      help: 'The agent is pointing at this block (wb.highlight); the selection is unchanged.',
     },
     inherited: {
       label: 'Inherited',

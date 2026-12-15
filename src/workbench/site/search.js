@@ -110,8 +110,17 @@
   const KINDS = { tests: 'test', flows: 'flow', data: 'data', files: 'file' };
   async function drive(e) {
     if (e.scopes) scopes = e.scopes;
+    if (e.clear) e.q = '';
     if (e.q !== undefined) {
       box.value = e.q;
+      // G2: as typing does: ">" lists commands (the palette listens to input), "" clears the box.
+      if (e.q.startsWith('>')) {
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        return {
+          query: box.value,
+          commands: [...out.querySelectorAll('[role=option]')].map((o) => o.textContent.trim()),
+        };
+      }
       await find(e.q);
     }
     if (e.open) return { opened: await pick(e.open - 1) };

@@ -3218,6 +3218,8 @@
     const [model] = await call('spec.open', { file });
     // Another file replaces the canvas: the open tab keeps its unsaved edits (W2), nothing is lost.
     const kept = state.file && state.file !== file ? window.pbTabs?.holdActive() : false;
+    // The selection stays with its tab across a switch (W10): kept by position, put back on return.
+    window.pbSelection.keepFor(state.file);
     state.file = file;
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
@@ -3235,6 +3237,7 @@
     refreshValueStyles();
     document.body.dataset.opened = file;
     await window.pbTabs?.opened(file);
+    window.pbSelection.restoreFor(file);
     window.dispatchEvent(new CustomEvent('pb-opened', { detail: { file } }));
     if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
     window.pbReportGui?.();
@@ -4833,10 +4836,9 @@
       .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
       .join(' ');
   };
-  // Picked blocks (Dan, voice, 2026-12-04 17:10, locked): shift-click picks several; agents see them.
-  const picked = new Set();
-  let shiftDown = false;
-  window.addEventListener('pointerdown', (e) => (shiftDown = e.shiftKey), true);
+  // The shared selection (W10; Dan t222u: Ctrl+click toggles, Shift+click a range; the picked blocks
+  // of 2026-12-04 are this one selection now). selection.js keeps it apart from Blockly's focus.
+  const canvasSel = window.pbSelection.attach(ws, 'canvas');
   /** The style dictionary's block styles a block shows now (agents read the same ids). */
   const stylesOf = (b) => {
     const root = b.getSvgRoot?.();
@@ -4844,23 +4846,31 @@
     if (root?.classList.contains('pb-full')) out.push('full-mode');
     if (root?.classList.contains('pb-full-source')) out.push('full-mode-source');
     if (root?.classList.contains('pb-hooked')) out.push('hooked');
-    if (picked.has(b.id)) out.push('picked');
+    const st = canvasSel.state();
+    if (st.ids.includes(b.id)) out.push(st.by[b.id] === 'agent' ? 'selected-agent' : 'selected');
+    if (st.anchor === b.id) out.push('anchor');
+    if (st.highlights.includes(b.id)) out.push('highlighted');
     if (window.pbBlocks.getData(b)?.skip || b.isEnabled?.() === false) out.push('disabled');
     return out;
   };
   window.pbStylesOf = stylesOf;
-  const reportGui = () =>
+  // A change the person made (selection) is also an event the agent can wait for (events.wait).
+  const reportGui = (event) =>
     call('wb.report', {
+      ...(event ? { event } : {}),
       state: {
         file: state.file || null,
         view: viewNow(),
         run: logView.launch || null,
         selected: selectedStep() ? blockText(selectedStep()) : null,
         selectedStyles: selectedStep() ? stylesOf(selectedStep()) : [],
-        picked: [...picked]
-          .map((id) => ws.getBlockById(id))
+        // One shared selection (W10): `picked` keeps its name for existing readers.
+        picked: canvasSel
+          .state()
+          .ids.map((id) => ws.getBlockById(id))
           .filter(Boolean)
           .map((b) => ({ block: blockText(b), styles: stylesOf(b) })),
+        selection: window.pbSelection.state(blockText),
         dashboard: dashQuery,
         // The window's own layout (W1): panels, sizes, Explorer mode, Inspector tab, theme.
         layout: window.pbShell?.state() ?? null,
@@ -4869,18 +4879,14 @@
         search: window.pbSearch?.state() ?? null,
         definition: window.pbDefEditor?.state() ?? null,
         master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
+        menu: window.pbShell?.openMenuName() ?? null,
+        dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || 'unnamed'),
+        follow: window.pbCues?.follow() ?? false,
       },
     }).catch(() => {});
   window.pbShell?.onChange(() => reportGui());
   window.pbReportGui = reportGui;
   ws.addChangeListener((e) => {
-    if (e.type === Blockly.Events.CLICK && e.blockId && shiftDown) {
-      const b = ws.getBlockById(e.blockId);
-      if (picked.has(e.blockId)) picked.delete(e.blockId);
-      else picked.add(e.blockId);
-      b?.getSvgRoot?.().classList.toggle('pb-picked', picked.has(e.blockId));
-      reportGui();
-    }
     if (e.type === Blockly.Events.SELECTED) reportGui();
   });
   // Full mode shows (Dan, voice, 2026-12-04 17:05, locked): every block running in full mode has an
@@ -4974,23 +4980,80 @@
     for (let i = 0; i < 3 && logView.mode !== want; i++) await logView.toggle();
     if (want !== 'off') await logView.refresh();
   }
-  function selectBlock(spec) {
-    const steps = ws.getAllBlocks(true).filter((b) => !b.outputConnection);
+  /** A block by its text (exact, then contained) or by number (#3: the third step), in an editor. */
+  function findBlock(spec, w = ws) {
+    const steps = w.getAllBlocks(true).filter((b) => !b.outputConnection);
     const nth = /^#(\d+)$/.exec(spec.trim());
     const phraseSteps = steps.filter((b) => ['pb_phrase', 'pb_step', 'pb_run'].includes(b.type));
     const b = nth
-      ? phraseSteps[Number(nth[1]) - 1]
+      ? (phraseSteps.length ? phraseSteps : steps)[Number(nth[1]) - 1]
       : (steps.find((x) => blockText(x) === spec) ??
         steps.find((x) => blockText(x).toLowerCase().includes(spec.toLowerCase())));
     if (!b) throw new Error(`no block says "${spec}"`);
-    if (Blockly.common?.setSelected) Blockly.common.setSelected(b);
-    else b.select?.();
-    ws.centerOnBlock(b.id);
+    return b;
+  }
+  function flash(b) {
     const svg = b.getSvgRoot();
     svg.classList.remove('pb-flash');
     void svg.getBBox();
     svg.classList.add('pb-flash');
-    return { block: blockText(b), type: b.type };
+  }
+  /**
+   * wb.select: one block (as before: select, scroll, flash), or the shared selection set, added to,
+   * toggled, a range from the anchor, or cleared (W10), in the canvas or the definition editor.
+   */
+  function selectBlock(e) {
+    const ed = window.pbSelection.editors.get(e.editor || 'canvas');
+    if (!ed) throw new Error(`no ${e.editor} editor is open`);
+    const sel = ed.sel;
+    if (e.clear) return sel.clear('agent');
+    const specs = e.blocks?.length ? e.blocks : e.block ? [e.block] : [];
+    if (!specs.length) return sel.state();
+    const bs = specs.map((s) => findBlock(s, ed.ws));
+    if (e.range) {
+      const from = sel.state().anchor ?? bs[0].id;
+      sel.range(from, bs.at(-1).id, 'agent', true);
+    } else if (e.toggle) for (const b of bs) sel.toggle(b.id, 'agent');
+    else if (e.add)
+      sel.add(
+        bs.map((b) => b.id),
+        'agent',
+      );
+    else
+      sel.set(
+        bs.map((b) => b.id),
+        'agent',
+      );
+    const last = bs.at(-1);
+    ed.ws.centerOnBlock(last.id);
+    for (const b of bs) flash(b);
+    return {
+      block: blockText(last),
+      type: last.type,
+      selected: sel.state().ids.map((id) => blockText(ed.ws.getBlockById(id))),
+    };
+  }
+  /** wb.highlight: the agent points at blocks without changing the selection. */
+  function highlightBlocks(e) {
+    const ed = window.pbSelection.editors.get(e.editor || 'canvas');
+    if (!ed) throw new Error(`no ${e.editor} editor is open`);
+    if (e.clear) return ed.sel.highlight([]);
+    const bs = (e.blocks ?? []).map((s) => findBlock(s, ed.ws));
+    ed.sel.highlight(bs.map((b) => b.id));
+    if (bs.length) ed.ws.centerOnBlock(bs[0].id);
+    return { highlighted: bs.map(blockText) };
+  }
+  /** wb.open defs:<pointer> opens that definition: an element type or a variant opens as blocks. */
+  async function openDefinitionByPointer(pointer) {
+    await window.pbExplorer.drive({ reveal: pointer });
+    const p = pointer.replace(/^defs:/, '').split('/');
+    const node = window.pbDefs?.nodes.get(p.join('/'));
+    const g = p.lastIndexOf('types');
+    if (g < 0 || g === p.length - 1) return { revealed: pointer };
+    const [type, ...path] = p.slice(g + 1);
+    const profile = p[0] === 'profiles' ? p.slice(1, g).join('/') : undefined;
+    const editable = !node || node.mark === 'own' || node.mark === 'overrides';
+    return { opened: await window.pbDefEditor.open(type, { path, profile, readOnly: !editable }) };
   }
   function showDashboard(query) {
     dashQuery = query;
@@ -5020,13 +5083,33 @@
       let result = {};
       if (e.action === 'open') {
         // An agent never discards the person's edits: the tab they leave keeps them (W2, 9.3).
-        result = await open(e.file);
+        result = String(e.file).startsWith('defs:')
+          ? await openDefinitionByPointer(e.file)
+          : await open(e.file);
       } else if (e.action === 'view') {
         if (!state.file && e.mode !== 'blocks') throw new Error('no spec is open: wb.open <file> first');
         await setView(e.mode, e.run);
         result = { view: viewNow() };
-      } else if (e.action === 'select') result = selectBlock(e.block);
-      else if (e.action === 'dashboard') {
+      } else if (e.action === 'select') result = selectBlock(e);
+      else if (e.action === 'highlight') result = highlightBlocks(e);
+      else if (e.action === 'menu') {
+        // G1: open a menu and keep it open to show it (until the person clicks elsewhere), or close it.
+        result = e.close ? window.pbShell.closeMenu() : window.pbShell.openMenu(e.open);
+      } else if (e.action === 'dialog') {
+        // G4: close an open dialog by its id (or every one).
+        const open = [...document.querySelectorAll('dialog[open]')];
+        const hit = e.close === 'all' ? open : open.filter((d) => d.id === e.close);
+        if (!hit.length)
+          throw new Error(
+            `no open dialog ${e.close} (open: ${open.map((d) => d.id || 'unnamed').join(', ') || 'none'})`,
+          );
+        for (const d of hit) d.close();
+        result = { closed: hit.map((d) => d.id || 'unnamed') };
+      } else if (e.action === 'blocks') {
+        // G6: add a whole block by its kind, after the selected step (as the block menu does).
+        window.pbBlockMenu.add(e.add);
+        result = { added: e.add };
+      } else if (e.action === 'dashboard') {
         if (e.close) $('#dash-close').click();
         else result = showDashboard(e.query || {});
       } else if (e.action === 'query') {
@@ -5036,7 +5119,12 @@
       } else if (e.action === 'layout') {
         // wb.layout: read or arrange the window (W1). Reset first, then the patch.
         if (e.reset) window.pbShell.reset();
-        result = e.patch ? window.pbShell.set(e.patch) : window.pbShell.state();
+        // G5: "Follow the agent" (browser storage) is part of the layout an agent reads and sets.
+        if (e.follow !== undefined) window.pbCues?.setFollow(!!e.follow);
+        result = {
+          ...(e.patch ? window.pbShell.set(e.patch) : window.pbShell.state()),
+          follow: window.pbCues?.follow() ?? false,
+        };
       } else if (e.action === 'command') {
         // wb.command: list the command registry, or run one command.
         result = e.command ? window.pbShell.run(e.command) : { commands: window.pbShell.commands() };

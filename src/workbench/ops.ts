@@ -1557,7 +1557,8 @@ export const paletteClear = defineOp({
 
 export const wbOpen = defineOp({
   name: 'wb.open',
-  summary: 'Open a spec (or flow) in the Workbench window, as blocks',
+  summary:
+    'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:profiles/Pega/types/Dropdown opens it as blocks, G6)',
   tags: COLLAB,
   host: 'session',
   params: { file: { type: 'string', required: true, pos: 0 } },
@@ -1581,11 +1582,110 @@ export const wbView = defineOp({
 export const wbSelect = defineOp({
   name: 'wb.select',
   summary:
-    'Select a block in the Workbench, scroll to it and make it flash (by its text, or the nth step: #3)',
+    'The shared block selection (W10): select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent"',
   tags: COLLAB,
   host: 'session',
-  params: { block: { type: 'string', required: true, pos: 0 } },
-  run: (i: { block: string }, ctx) => collabOf(ctx).gui({ action: 'select', block: i.block }),
+  params: {
+    block: { type: 'string', pos: 0, desc: 'a block: its text or #n' },
+    blocks: { type: 'strings', desc: 'several blocks at once' },
+    add: { type: 'boolean', desc: 'add to the selection instead of replacing it' },
+    toggle: { type: 'boolean', desc: 'take each out if selected, else put it in' },
+    range: { type: 'boolean', desc: 'every block from the anchor to this one, in file order' },
+    clear: { type: 'boolean', desc: 'select nothing' },
+    editor: {
+      type: 'string',
+      enum: ['canvas', 'definition'],
+      desc: 'which Blockly editor (default the canvas)',
+    },
+  },
+  run: (
+    i: {
+      block?: string;
+      blocks?: string[];
+      add?: boolean;
+      toggle?: boolean;
+      range?: boolean;
+      clear?: boolean;
+      editor?: string;
+    },
+    ctx,
+  ) => {
+    if (!i.block && !i.blocks?.length && !i.clear)
+      throw new PbError('E_INPUT', 'wb.select needs a block, --blocks or --clear');
+    return collabOf(ctx).gui({
+      action: 'select',
+      ...(i.block ? { block: i.block } : {}),
+      ...(i.blocks ? { blocks: i.blocks } : {}),
+      ...(i.add ? { add: true } : {}),
+      ...(i.toggle ? { toggle: true } : {}),
+      ...(i.range ? { range: true } : {}),
+      ...(i.clear ? { clear: true } : {}),
+      ...(i.editor ? { editor: i.editor } : {}),
+    });
+  },
+});
+
+export const wbHighlight = defineOp({
+  name: 'wb.highlight',
+  summary:
+    'Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    blocks: { type: 'strings', pos: 0, desc: 'the blocks: their text or #n' },
+    clear: { type: 'boolean' },
+    editor: { type: 'string', enum: ['canvas', 'definition'] },
+  },
+  run: (i: { blocks?: string[]; clear?: boolean; editor?: string }, ctx) =>
+    collabOf(ctx).gui({
+      action: 'highlight',
+      blocks: i.blocks ?? [],
+      ...(i.clear ? { clear: true } : {}),
+      ...(i.editor ? { editor: i.editor } : {}),
+    }),
+});
+
+export const wbMenu = defineOp({
+  name: 'wb.menu',
+  summary:
+    'Open a top-bar menu (file, view, run, settings) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    open: { type: 'string', pos: 0, enum: ['file', 'view', 'run', 'settings'] },
+    close: { type: 'boolean' },
+  },
+  run: (i: { open?: string; close?: boolean }, ctx) => {
+    if (!i.open && !i.close) throw new PbError('E_INPUT', 'wb.menu needs a menu to open or --close');
+    return collabOf(ctx).gui({ action: 'menu', ...(i.close ? { close: true } : { open: i.open }) });
+  },
+});
+
+export const wbDialog = defineOp({
+  name: 'wb.dialog',
+  summary:
+    'Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs',
+  tags: COLLAB,
+  host: 'session',
+  params: { close: { type: 'string', required: true, pos: 0, desc: 'the dialog id, or all' } },
+  run: (i: { close: string }, ctx) => collabOf(ctx).gui({ action: 'dialog', close: i.close }),
+});
+
+export const wbAdd = defineOp({
+  name: 'wb.add',
+  summary:
+    'Add a whole block to the open canvas by its kind (wb.blocks lists them), after the selected step or in view (G6)',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    type: { type: 'string', required: true, pos: 0, desc: 'a block kind such as pb_phrase or pb_if' },
+  },
+  run(i: { type: string }, ctx) {
+    const known = blockCatalog().blocks.map((b) => b.type);
+    if (!known.includes(i.type))
+      throw new PbError('E_INPUT', `no block kind ${i.type}`, { candidates: known });
+    return collabOf(ctx).gui({ action: 'blocks', add: i.type });
+  },
 });
 
 export const wbDashboard = defineOp({
@@ -1642,6 +1742,7 @@ export const wbLayout = defineOp({
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
     density: { type: 'string', enum: ['comfortable', 'compact'] },
     reset: { type: 'boolean', desc: 'restore the default layout first' },
+    follow: { type: 'boolean', desc: '"Follow the agent": open a collapsed panel the agent works in (G5)' },
   },
   run(
     i: {
@@ -1653,6 +1754,7 @@ export const wbLayout = defineOp({
       theme?: string;
       density?: string;
       reset?: boolean;
+      follow?: boolean;
     },
     ctx,
   ) {
@@ -1666,6 +1768,7 @@ export const wbLayout = defineOp({
       action: 'layout',
       ...(Object.keys(patch).length ? { patch } : {}),
       ...(i.reset ? { reset: true } : {}),
+      ...(i.follow !== undefined ? { follow: i.follow } : {}),
     });
   },
 });
@@ -1711,13 +1814,15 @@ export const wbSearch = defineOp({
   tags: COLLAB,
   host: 'session',
   params: {
-    q: { type: 'string', pos: 0, desc: 'the text to find, any case' },
+    q: { type: 'string', pos: 0, desc: 'the text to find, any case; ">" lists commands, as typing it does' },
     scopes: { type: 'strings', desc: 'only these: tests,flows,data,definitions,files' },
     open: { type: 'number', desc: 'open the nth result (1-based)' },
+    clear: { type: 'boolean', desc: 'empty the search box' },
   },
-  run: (i: { q?: string; scopes?: string[]; open?: number }, ctx) =>
+  run: (i: { q?: string; scopes?: string[]; open?: number; clear?: boolean }, ctx) =>
     collabOf(ctx).gui({
       action: 'search',
+      ...(i.clear ? { clear: true } : {}),
       ...(i.q !== undefined ? { q: i.q } : {}),
       ...(i.scopes ? { scopes: i.scopes } : {}),
       ...(i.open ? { open: i.open } : {}),
@@ -1745,7 +1850,7 @@ export const wbTab = defineOp({
 export const wbState = defineOp({
   name: 'wb.state',
   summary:
-    'What the Workbench window shows now: the file, the view, the selected block, the dashboard, the layout, the open tabs, the Explorer and the search box',
+    'What the Workbench window shows now: the file, the view, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
   tags: COLLAB_READ,
   host: 'session',
   params: {},
@@ -1780,15 +1885,49 @@ export const wbBlocks = defineOp({
   summary:
     'The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them',
   tags: COLLAB_READ,
-  params: { q: { type: 'string', pos: 0, desc: 'words to narrow the list' } },
-  run(i: { q?: string }) {
+  params: {
+    q: {
+      type: 'string',
+      pos: 0,
+      desc: 'words to narrow the list (a verb or another word of a step finds the block that holds it)',
+    },
+  },
+  async run(i: { q?: string }, ctx) {
     const c = blockCatalog();
     const q = (i.q ?? '').toLowerCase().trim();
     const hit = (b: { type: string; name: string; help: string }) =>
       !q || `${b.name} ${b.type} ${b.help}`.toLowerCase().includes(q);
-    return c.groups
-      .map((g) => ({ group: g.name, blocks: c.blocks.filter((b) => b.group === g.id && hit(b)) }))
+    const groups: {
+      group: string;
+      blocks: ({ type: string; name: string; help: string } & { why?: string })[];
+    }[] = c.groups
+      .map((g) => ({
+        group: g.name,
+        blocks: c.blocks.filter((b) => b.group === g.id && hit(b)).map((b) => ({ ...b })),
+      }))
       .filter((g) => g.blocks.length);
+    // G8: a word of a step (`click`, `visible`, `near`) is written in a sentence step: say which block
+    // holds it, from the grammar's own words (grammar.suggest), never a second word list.
+    const reg = ctx.services.registry as
+      | { has(n: string): boolean; get(n: string): { run(i: never, c: unknown): unknown } }
+      | undefined;
+    if (q && reg?.has('grammar.suggest')) {
+      const s = (await Promise.resolve(
+        reg.get('grammar.suggest').run({ text: q, limit: 3 } as never, ctx),
+      ).catch(() => undefined)) as { words?: { word: string; kind: string; why: string }[] } | undefined;
+      const w = s?.words?.find((x) => /the word itself|its name or a form/.test(x.why) && x.kind !== 'type');
+      const phrase = c.blocks.find((b) => b.type === 'pb_phrase');
+      if (w && phrase) {
+        const why = `"${w.word}" is a ${w.kind === 'verb' ? 'verb' : `${w.kind} word`} of the grammar: write it in a sentence step`;
+        const g = groups.find((x) => x.blocks.some((b) => b.type === 'pb_phrase'));
+        if (g) for (const b of g.blocks) if (b.type === 'pb_phrase') Object.assign(b, { why });
+        if (!g) {
+          const name = c.groups.find((x) => x.id === phrase.group)?.name ?? 'Steps';
+          groups.unshift({ group: name, blocks: [{ ...phrase, why }] });
+        }
+      }
+    }
+    return groups;
   },
 });
 
@@ -1820,9 +1959,18 @@ export const wbReport = defineOp({
   summary: 'The Workbench window reports what it shows (used by the window itself)',
   tags: COLLAB,
   host: 'session',
-  params: { state: { type: 'json', required: true } },
-  run(i: { state: Record<string, unknown> }, ctx) {
-    collabOf(ctx).guiState = i.state;
+  params: {
+    state: { type: 'json', required: true },
+    event: { type: 'json', desc: 'a change the person made (a selection), told to waiting agents' },
+  },
+  run(i: { state: Record<string, unknown>; event?: { type?: string } & Record<string, unknown> }, ctx) {
+    const c = collabOf(ctx);
+    c.guiState = i.state;
+    // The person changed the selection (W10): an event the agent can wait for (events.wait).
+    if (i.event?.type) {
+      const { type, ...data } = i.event;
+      c.log(String(type), data);
+    }
     return { ok: true };
   },
 });
@@ -2624,6 +2772,10 @@ export const ops: OpDef[] = [
   wbOpen,
   wbView,
   wbSelect,
+  wbHighlight,
+  wbMenu,
+  wbDialog,
+  wbAdd,
   wbDashboard,
   wbQuery,
   wbLayout,

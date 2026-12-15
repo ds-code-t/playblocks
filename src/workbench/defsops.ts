@@ -3,6 +3,7 @@
 // groups and their entries with a provenance mark. It is a view over the ops that own each part
 // (profile.*, valuetypes.*, grammar.inventory, attention.rules): it reads them through the registry
 // and never writes, so what an agent reads here is exactly what the person's tree shows.
+import { PACKS } from '../describe/index.ts';
 import { defineOp, type OpContext, type OpDef, PbError, type Registry } from '../registry/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -182,6 +183,9 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
       .map((l) => /^( *)[*-] ([^:(]+?)(?:: (.*)| \((.*)\))?$/.exec(l))
       .filter((m): m is RegExpExecArray => !!m)
       .map((m) => ({ depth: m[1].length / 2, name: m[2].trim(), detail: (m[3] ?? m[4] ?? '').trim() }));
+    // A built-in profile's own entries (G7): after its name, a group (types, prefixes, …).
+    const groupAt = rest.findIndex((x) => BUILTIN_GROUPS.includes(x));
+    if (groupAt > 0) return builtinEntries(ctx, rest.slice(0, groupAt), rest[groupAt], p);
     // The path below "builtin" names a row by its ancestors; list that row's direct children.
     let from = 0;
     let depth = 0;
@@ -204,6 +208,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
         readOnly: 'shipped with PlayBlocks: copy an entry into a project profile to change it',
       });
     }
+    if (rest.length) out.push(...builtinGroups(rest.at(-1)!, p));
     return out;
   }
   if (top === 'project') return projectChildren(ctx, rest, p);
@@ -473,6 +478,80 @@ async function projectChildren(
   throw new PbError('E_NOT_FOUND', `no group ${group} in the project's own definitions`);
 }
 
+const BUILTIN_GROUPS = ['types', 'prefixes', 'attributes', 'area'];
+const SHIPPED = 'shipped with PlayBlocks: copy an entry into a project profile to change it';
+
+/** The groups a built-in profile holds (G7): the global profile the element catalog; a platform profile its own types, name prefixes, name attributes and main area. */
+function builtinGroups(name: string, p: (...s: string[]) => string): DefNode[] {
+  const pack = PACKS[name];
+  const g = (id: string, label: string, detail?: string): DefNode => ({
+    name: label,
+    pointer: p(id),
+    kind: 'group',
+    mark: 'locked',
+    ...(detail ? { detail } : {}),
+    expandable: true,
+    readOnly: SHIPPED,
+  });
+  if (name === 'global') return [g('types', 'Element types', 'the element catalog')];
+  if (!pack) return [];
+  const out: DefNode[] = [];
+  if (pack.types && Object.keys(pack.types).length)
+    out.push(g('types', 'Element types', `${Object.keys(pack.types).length}`));
+  if (pack.prefixes?.length) out.push(g('prefixes', 'Name prefixes', pack.prefixes.join(', ')));
+  if (pack.nameAttributes?.length)
+    out.push(g('attributes', 'Name attributes', pack.nameAttributes.join(', ')));
+  if (pack.mainArea) out.push(g('area', 'Main area', pack.mainArea));
+  return out;
+}
+
+async function builtinEntries(
+  ctx: OpContext,
+  path: string[],
+  group: string,
+  p: (...s: string[]) => string,
+): Promise<DefNode[]> {
+  const name = path.at(-1)!;
+  const leaf = (n: string, detail?: string): DefNode => ({
+    name: n,
+    pointer: p(n),
+    kind: 'entry',
+    mark: 'locked',
+    from: 'PlayBlocks',
+    ...(detail ? { detail: preview(detail) } : {}),
+    expandable: false,
+    readOnly: SHIPPED,
+  });
+  if (group === 'types' && name === 'global') {
+    const all = await read<{ name: string; source: string; query?: string }[]>(ctx, 'categories.list');
+    return all.filter((c) => c.source === 'built-in').map((c) => leaf(c.name, c.query));
+  }
+  const pack = PACKS[name];
+  if (!pack) throw new PbError('E_NOT_FOUND', `no built-in profile ${path.join('/')} with ${group}`);
+  if (group === 'types')
+    return Object.entries(pack.types ?? {}).map(([k, v]) => leaf(k, (v as { query?: string }).query ?? ''));
+  if (group === 'prefixes') return (pack.prefixes ?? []).map((x) => leaf(x));
+  if (group === 'attributes') return (pack.nameAttributes ?? []).map((x) => leaf(x));
+  return pack.mainArea ? [leaf('main area', pack.mainArea)] : [];
+}
+
+/** Where each built-in profile sits in the tree, by name (global/browser/pega). */
+async function builtinPaths(ctx: OpContext): Promise<Map<string, string>> {
+  const tr = await read<{ lines: string[] } | { lines: string[] }[]>(ctx, 'profile.tree');
+  const t = Array.isArray(tr) ? tr[0] : tr;
+  const stack: string[] = [];
+  const out = new Map<string, string>();
+  for (const l of t.lines) {
+    const m = /^( *)[*-] ([^:(]+?)(?:: .*| \(.*\))?$/.exec(l);
+    if (!m) continue;
+    const d = m[1].length / 2;
+    stack.length = d;
+    stack.push(m[2].trim());
+    out.set(m[2].trim(), stack.join('/'));
+  }
+  return out;
+}
+
 /** Counts on a group row: own, overriding, inherited. */
 async function groupCounts(ctx: OpContext, profile: string, group: string) {
   const eff = await read<{ entries: Effective[] }>(ctx, 'profile.effective', {
@@ -517,6 +596,31 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
         detail: 'value type',
         expandable: false,
       });
+  // Built-in profiles' entries (G7): the global catalog and each platform profile's own types.
+  const paths = await builtinPaths(ctx);
+  for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
+    if (c.source === 'built-in' && has(c.name))
+      out.push({
+        name: c.name,
+        pointer: `builtin/${paths.get('global') ?? 'global'}/types/${c.name}`,
+        kind: 'entry',
+        mark: 'locked',
+        from: 'PlayBlocks',
+        detail: 'built-in element type',
+        expandable: false,
+      });
+  for (const [name, pack] of Object.entries(PACKS))
+    for (const t of Object.keys(pack.types ?? {}))
+      if (has(t) && paths.has(name))
+        out.push({
+          name: t,
+          pointer: `builtin/${paths.get(name)}/types/${t}`,
+          kind: 'entry',
+          mark: 'locked',
+          from: name,
+          detail: `element type of ${name}`,
+          expandable: false,
+        });
   for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
     if ((c.source === 'project' || c.source === 'project copy') && has(c.name))
       out.push({

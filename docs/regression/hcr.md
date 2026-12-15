@@ -463,6 +463,14 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Steps: in Definitions ▸ Project profiles ▸ a profile ▸ Element types (Show inherited), P selects an inherited type, Edit (copy to the profile); A runs `defs.usage profiles/<above>/types/<type>`; P sets in Words and meanings `acting:verify` to `{"soft":false}` and takes out `near`.
 - Pass: the copy shows ✎ own in the profile and the original is unchanged; the usage lists the profiles reached; `profiles/<name>/grammar.json` holds the meaning and the removal; a step with `near` no longer reads under that profile and still reads elsewhere; a change that would clash is refused with nothing written.
 
+
+**PB-HCR-65 Block selection persists (P, A)** — new (W10)
+- Steps: P selects a block, clicks into the Explorer, then the chat, then outside the browser window, and returns; P switches to another tab and back.
+- Pass: the block stays drawn as selected each time, labelled "selected by you"; `wb.state` still reports it under `selection.canvas`.
+
+**PB-HCR-66 Multi-select, shared and set by the agent (P, A)** — new (W10; Dan t222u)
+- Steps: P clicks one block, Shift+clicks another, Ctrl+clicks a third. A runs `wb.state`, then `wb.select "#4" --add` and `wb.highlight --blocks "#2"`. P clicks a block. A runs `events.wait --types selection`.
+- Pass: Shift+click selects the range from the anchor in file order (nested blocks inside included) and Ctrl+click toggles; every selected block has the same strong outline and the anchor is labelled; A's read matches what P sees (`picked` lists the same blocks); P sees "selected by agent" on A's block and a dashed "highlighted by agent" outline that does not change the selection; the status line counts the selection; A gets P's change as a `selection` event.
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
 Dan plays P. Run in a normal (non-elevated) PowerShell in a scratch folder. The Workbench is the hub as in Setup step 2 (no fixture server needed for W01 to W04). Notepad is Windows 11 Notepad unless noted. These are the pending verifications in `docs/plan.md` (Phases 8, 12, and 20).

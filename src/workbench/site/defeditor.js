@@ -91,6 +91,7 @@
         zoom: { controls: true, startScale: 0.9 },
         trashcan: false,
       });
+    window.pbSelection?.attach(ws, 'definition');
     ws.clear();
     window.Blockly.svgResize(ws);
     let root;

@@ -55,4 +55,15 @@
   });
   $('#statusbar')?.append(box);
   window.pbAgentCue = cue;
+  // G5: an agent reads and sets "Follow the agent" (wb.layout --follow), as the checkbox does.
+  window.pbCues = {
+    follow: () => follow,
+    setFollow(on) {
+      follow = on;
+      box.querySelector('input').checked = on;
+      try {
+        localStorage.setItem(KEY, on ? '1' : '0');
+      } catch {}
+    },
+  };
 })();

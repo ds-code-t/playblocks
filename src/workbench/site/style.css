@@ -1207,10 +1207,36 @@ g.pb-full-source > .blocklyPath {
   stroke: #e0a03a;
   stroke-width: 4px;
 }
-g.pb-picked > .blocklyPath {
-  stroke: #4a90e2;
-  stroke-width: 2px;
-  stroke-dasharray: 6 3;
+/* The shared selection (W10): every selected block the same strong outline (P15), the anchor a dot,
+   the agent's selection a double line, the agent's highlight dashed purple; each also has a label
+   (data-pb-sel), so colour is never the only cue. */
+g.pb-selected > .blocklyPath {
+  stroke: #2f7de1;
+  stroke-width: 3px;
+}
+g.pb-selected.pb-sel-agent > .blocklyPath {
+  stroke-width: 5px;
+  paint-order: stroke;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 1.5px #2f7de1);
+}
+g.pb-anchor > .blocklyPath {
+  stroke-width: 4px;
+}
+g.pb-highlight > .blocklyPath {
+  stroke: #a35bd6;
+  stroke-width: 3px;
+  stroke-dasharray: 7 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  g.pb-highlight > .blocklyPath {
+    animation: pb-hl 1.2s ease-in-out 2;
+  }
+}
+@keyframes pb-hl {
+  50% {
+    stroke-opacity: 0.4;
+  }
 }
 
 /* Memory while paused: the value maps, editable where not masked. */

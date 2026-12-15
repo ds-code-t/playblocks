@@ -487,6 +487,19 @@
     setInspectorTab,
     commands: () =>
       commands().map((c) => ({ id: c.id, title: c.title, menu: c.menu, op: c.op, shortcut: shortcutOf(c) })),
+    // G1: an agent opens a menu to show it, and it stays open until closed or the person clicks away.
+    openMenu: (name) => {
+      const m = document.querySelector(`#menubar .menu[data-menu="${name}"]`);
+      if (!m) throw new Error(`no menu ${name} (file, view, run, settings)`);
+      openMenu(m);
+      return { menu: name };
+    },
+    closeMenu: () => {
+      closeMenus();
+      return { menu: null };
+    },
+    openMenuName: () =>
+      document.querySelector('#menubar .menu:has(.menu-list:not([hidden]))')?.dataset.menu ?? null,
     onChange: (f) => listeners.push(f),
   };
 })();
