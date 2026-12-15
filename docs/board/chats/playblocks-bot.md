@@ -1,9 +1,9 @@
 # Chat "playblocks-bot"
 
-status: active
+status: ended
 purpose: GUI test round 4 (retest of the round-3 fixes, Windows Chrome)
 started: 2026-12-15T01:57:31Z
-last seen: 2026-12-15T02:03:20Z
+last seen: 2026-12-15T02:03:23Z
 inbox mark: 2026-12-15T01:57:31Z
 
 ## Log
@@ -53,3 +53,4 @@ inbox mark: 2026-12-15T01:57:31Z
 - 2026-12-15T01:57:31Z started: GUI test round 4 (retest of the round-3 fixes, Windows Chrome)
 - 2026-12-15T01:57:33Z claimed grok-gui-test-r4-2026-12-14
 - 2026-12-15T02:03:20Z released grok-gui-test-r4-2026-12-14: Report pushed
+- 2026-12-15T02:03:23Z ended: GUI test round 4 done
