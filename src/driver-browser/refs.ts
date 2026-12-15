@@ -84,18 +84,32 @@ async function tree(cdp: CDPSession): Promise<CdpNode> {
   return root;
 }
 
+/**
+ * Backend node ids are numbered per renderer process: a frame from another origin runs in its own
+ * process and repeats the top page's ids. Each ref belongs to the process of the frame its prefix
+ * names (`f3n12`); a ref with no such prefix to the top page's.
+ */
+function ownFrame(ref: string, outOfProcess: Map<string, Frame>, main: Frame): Frame {
+  const f = outOfProcess.get(/^(f\d+)n\d+$/.exec(ref)?.[1] ?? '');
+  return f && f !== main ? f : main;
+}
+
 /** The ref a DOMSnapshot capture gave the element a handle points at, if it was captured. */
 export async function refOf(
   page: Page,
   handle: ElementHandle,
   backend: Map<string, number>,
+  outOfProcess: Map<string, Frame> = new Map(),
 ): Promise<string | undefined> {
   const path = await pathOf(handle);
   const cdp = await page.context().newCDPSession(page);
   try {
     const n = walk(await tree(cdp), path);
     if (!n) return undefined;
-    for (const [ref, id] of backend) if (id === n.backendNodeId) return ref;
+    // Only refs of the top page's process share its ids.
+    for (const [ref, id] of backend)
+      if (id === n.backendNodeId && ownFrame(ref, outOfProcess, page.mainFrame()) === page.mainFrame())
+        return ref;
     return undefined;
   } finally {
     await cdp.detach().catch(() => {});
@@ -107,9 +121,32 @@ export async function refOf(
  * after a walker capture. One call per frame; closed shadow roots through the map DevTools hands
  * over. Workbench and agents only: it writes a ref map into the page's window.
  */
-export async function publishRefs(page: Page, backend: Map<string, number>): Promise<number> {
+export async function publishRefs(
+  page: Page,
+  backend: Map<string, number>,
+  outOfProcess: Map<string, Frame> = new Map(),
+): Promise<number> {
   await exposeClosedRoots(page).catch(() => 0);
-  const cdp = await page.context().newCDPSession(page);
+  // Each process's refs are read in its own session: ids repeat across processes.
+  const main = page.mainFrame();
+  const byRoot = new Map<Frame, Map<string, number>>([[main, new Map()]]);
+  for (const [ref, id] of backend) {
+    const root = ownFrame(ref, outOfProcess, main);
+    let m = byRoot.get(root);
+    if (!m) byRoot.set(root, (m = new Map()));
+    m.set(ref, id);
+  }
+  let n = 0;
+  for (const [root, refs] of byRoot) n += await publishIn(page, root, refs).catch(() => 0);
+  return n;
+}
+
+/** Publish the refs of one process, read from the document of its root frame. */
+async function publishIn(page: Page, root: Frame, backend: Map<string, number>): Promise<number> {
+  const isMain = root === page.mainFrame();
+  // Paths below are from root's document; frameAt takes paths from the top.
+  const base: Step[] = isMain ? [] : [...(await pathOf(await root.frameElement())), 'f'];
+  const cdp = await page.context().newCDPSession(isMain ? page : root);
   let paths: Map<number, Step[]>;
   try {
     paths = pathsOf(await tree(cdp));
@@ -134,7 +171,7 @@ export async function publishRefs(page: Page, backend: Map<string, number>): Pro
   let n = 0;
   for (const [key, g] of byFrame) {
     const prefix = JSON.parse(key) as Step[];
-    const frame = await frameAt(page, prefix);
+    const frame = prefix.length ? await frameAt(page, [...base, ...prefix]) : root;
     if (!frame) continue;
     n += (await frame
       .evaluate(

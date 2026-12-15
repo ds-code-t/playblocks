@@ -567,7 +567,7 @@ export class BrowserDriver implements Driver {
    * walker capture, or by its path through DevTools after a DOMSnapshot one (nothing written).
    */
   async refOf(handle: ElementHandle): Promise<string | undefined> {
-    if (this.#backend) return refOf(this.page, handle, this.#backend).catch(() => undefined);
+    if (this.#backend) return refOf(this.page, handle, this.#backend, this.#frames).catch(() => undefined);
     return handle
       .evaluate((e, key) => (window as any)[Symbol.for(key)]?.byEl.get(e) as string | undefined, REFS)
       .catch(() => undefined);
@@ -578,7 +578,7 @@ export class BrowserDriver implements Driver {
    * overlay, pointing, recording), as a walker capture leaves them. Workbench and agents only.
    */
   async publishRefs(): Promise<number> {
-    return this.#backend ? publishRefs(this.page, this.#backend) : 0;
+    return this.#backend ? publishRefs(this.page, this.#backend, this.#frames) : 0;
   }
 
   async act(ref: string, a: Action): Promise<void> {
