@@ -212,6 +212,16 @@ export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey
 // G175: a spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, type SpecStep, specSteps, unsureFormProblems } from './specnest.ts';
 export { bareIt, checkItReach, handsDownSubject } from './itreach.ts';
+// A line cut into the pieces the Workbench's blocks show, from the grammar's reading.
+export {
+  type LinePieces,
+  lineText,
+  type PhrasePiece,
+  type Piece,
+  type QueryPiece,
+  readPieces,
+  textOf,
+} from '../backbone/index.ts';
 // The grammar core: every line read by the grammar backbone and bound to the plan; the
 // plan written back as a line of the grammar.
 export {

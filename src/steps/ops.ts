@@ -21,8 +21,8 @@ import {
   typeDefinition,
   type Variant,
 } from '../describe/index.ts';
-import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
-import { compareWords, pathWords, writeLine as writeSentence } from './write.ts';
+import { parseSentence, phraseTable, schema } from './grammar.ts';
+import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
@@ -211,22 +211,6 @@ function grammarWords(cwd: string): Record<string, string[]> {
   for (const k of Object.keys(out)) out[k].sort();
   return out;
 }
-
-export const writeOp = defineOp({
-  name: 'phrases.write',
-  summary: 'Write step actions back as a sentence (unchanged phrases keep their original text)',
-  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  params: {
-    actions: { type: 'json', required: true },
-    raw: { type: 'json' },
-    original: { type: 'json' },
-  },
-  run(i: { actions: StepAction[]; raw?: { phrases: string[]; joins: string[] }; original?: StepAction[] }) {
-    const sentence = writeSentence(i.actions, i.raw, i.original);
-    parseSentence(sentence); // never hand back a sentence the grammar does not read
-    return sentence;
-  },
-});
 
 export const settingsShowOp = defineOp({
   name: 'settings.show',
@@ -1157,7 +1141,6 @@ export const ops: OpDef[] = [
   phrasesOp,
   schemaOp,
   hintsOp,
-  writeOp,
   settingsShowOp,
   settingsSetOp,
   profileRowsOp,

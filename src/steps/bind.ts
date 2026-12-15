@@ -2503,13 +2503,16 @@ export function bindLine(line: string, engine: Engine): Plan {
   // A colon opens a block for the step before it: only a phrase that finds something, a context,
   // a loop or a wrapper can hold one (the older reader's rule, kept).
   const last = allActions(actions).at(-1);
+  let colonGuard = false;
   if (colon && last?.endsColon && !last.nameAs) {
     if (last.verb === 'run')
       throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
-    if (!['context', 'repeat', 'group', 'if', 'elseif', 'else'].includes(last.verb))
+    // On a line with an inline if, the colon stretches the condition over the nested steps.
+    if (allActions(actions).some((a) => a.verb === 'if')) colonGuard = true;
+    else if (!['context', 'repeat', 'group', 'if', 'elseif', 'else'].includes(last.verb))
       throw new PbError('E_INPUT', `"${line.trim()}" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
@@ -2533,6 +2536,7 @@ export function bindLine(line: string, engine: Engine): Plan {
     phrases,
     raw: { phrases: [typed], joins: [] },
     ...(colon ? { colon: true } : {}),
+    ...(colonGuard ? { colonGuard: true } : {}),
     ...(ifItFails ? { ifItFails } : {}),
   };
 }

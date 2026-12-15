@@ -75,6 +75,8 @@ export interface DriverRunOptions {
   text?: (v: string) => string;
   /** Where a "save ... as" phrase keeps its value. */
   save?: (name: string, value: string, a: StepAction) => void;
+  /** Where a "log ..." phrase's message goes (the step's reply lists them). */
+  log?: (message: string) => void;
   state?: DriverState;
 }
 
@@ -706,7 +708,57 @@ export async function runOnDriver(
       msg: `${said}: it is ${state === 'gone' ? 'closed' : state}`,
     });
   };
+  // Inline ifs, as a test run reads them: the if covers the rest of the line, split by else if and
+  // else; phrases before it always run.
+  let inIf = false;
+  let active = true;
+  let taken = false;
+  const holds = async (c: StepAction): Promise<boolean> => {
+    const cond = c.cond as StepAction | undefined;
+    if (!cond) return false;
+    try {
+      await check({ ...cond, timeout: 0 } as StepAction);
+      return true;
+    } catch (e) {
+      if (
+        (e as PbError).code === 'E_ASSERT' ||
+        (e as PbError).code === 'E_TIMEOUT' ||
+        (e as PbError).code === 'E_NOT_FOUND'
+      )
+        return false;
+      throw e;
+    }
+  };
   for (const [i, a] of actions.entries()) {
+    if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
+      if (a.verb === 'if') {
+        inIf = true;
+        active = await holds(a);
+      } else if (a.verb === 'elseif') active = !taken && (await holds(a));
+      else active = !taken;
+      taken ||= active;
+      recordEvent({ type: 'condition', text: a.verb, holds: active });
+      done.push(`${a.verb}:${active ? 'held' : 'not held'}`);
+      continue;
+    }
+    if (inIf && !active) {
+      done.push(`skipped ${a.verb}`);
+      continue;
+    }
+    // A group (what an opener or a condition covers) runs its own phrases in order.
+    if (a.verb === 'group') {
+      const r = await runOnDriver(h, a.group ?? [], { ...opts, state: st });
+      done.push(...r.done);
+      Object.assign(saved, r.saved);
+      continue;
+    }
+    if (a.verb === 'log') {
+      const msg = T(a.value);
+      recordEvent({ type: 'log', level: (a.level as 'info') ?? 'info', msg });
+      opts.log?.(msg);
+      done.push(`log: ${msg}`);
+      continue;
+    }
     // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
     // click opens is answered the moment it opens (as a test run does).
     const after = actions[i + 1];

@@ -37,6 +37,17 @@ export {
   withProject,
 } from './project.ts';
 export { type Answer, type Hit, indexOf, lookup } from './lookup.ts';
+export {
+  type LinePieces,
+  lineText,
+  type PhraseKind,
+  type PhrasePiece,
+  type Piece,
+  piecesOf,
+  type QueryPiece,
+  readPieces,
+  textOf,
+} from './pieces.ts';
 export { buildTables, type Conflict, parse, type Production, type Tables } from './lr.ts';
 export { ops } from './ops.ts';
 export {

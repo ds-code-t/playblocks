@@ -519,6 +519,11 @@ export interface Plan {
    * found is the element context of the steps nested under it.
    */
   colon?: boolean;
+  /**
+   * The colon ends a line whose last phrase an inline if guards (`if X then save Y:`): the nested
+   * steps stand under the same condition, so they run only when that phrase ran (Dan, 2026-12-15).
+   */
+  colonGuard?: boolean;
   phrases: Phrase[];
   /** Each phrase as typed, and the joiner typed before each phrase after the first. */
   raw: { phrases: string[]; joins: string[] };

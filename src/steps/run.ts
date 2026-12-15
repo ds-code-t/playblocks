@@ -1791,6 +1791,8 @@ export async function forEachItem(
 
 export interface RunCtx {
   page: Page;
+  /** The last phrase of the line was skipped by an inline if that did not hold. */
+  skippedLast?: boolean;
   mode: StepMode;
   timeout?: number;
   caller: Scope;
@@ -4263,7 +4265,11 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       recordEvent({ type: 'condition', text: writeAction(a), holds: active });
       continue;
     }
-    if (inIf && !active) continue;
+    if (inIf && !active) {
+      ctx.skippedLast = true;
+      continue;
+    }
+    ctx.skippedLast = false;
     // The grammar core: a group runs what an opener, a condition or a sentence covers;
     // its context ends with it. A mode word with a colon guards the group.
     if (a.verb === 'group') {
@@ -4273,6 +4279,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         const g = await guarded(a.wrap.ifItFails, run);
         result = a.wrap.ifItFails === 'ignore' ? g.ok : g.value;
       } else result = await run();
+      ctx.skippedLast = inner.skippedLast;
       if (a.wrap?.as) data.set(a.wrap.as, result);
       // What the group changed beyond its own context (a tab switched to, an app) stays.
       ctx.page = inner.page;
@@ -7465,7 +7472,8 @@ export async function pb(
             // A condition ending with a colon (`if X:`, `else if X:`, `else:`): the nested steps run
             // only on its branch; the line after a taken branch skips its else.
             const branch = then && plan.colon ? lastAction?.verb : undefined;
-            let skipNested = false;
+            // A colon after a phrase an inline if guards: the nested steps run when that phrase did.
+            let skipNested = !!(plan.colonGuard && ctx.skippedLast);
             if (branch === 'if' || branch === 'elseif' || branch === 'else') {
               const parentScope = data.scope.parent ?? data.scope;
               const before = ifTaken.get(parentScope);
