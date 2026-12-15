@@ -98,7 +98,7 @@ What exists, by module (each has a README in `src/<module>/`): `registry` and `c
 
 Working rules for this repository:
 
-- Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, and unit tests (`node:test`, run straight from TypeScript source).
+- Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, the package check (`scripts/check-pack.ts`: nothing test-only is packed or imported by shipped code), and unit tests (`node:test`, run straight from TypeScript source).
 - Every module lives in `src/<module>/` with `index.ts` (its only public interface), `README.md`, and `*.test.ts` files. `src/modules.json` declares each module's side (`library` or `workbench`) and the modules it may import. Import other modules only through their `index.ts`, with `.ts` extensions.
 - `npm run test:e2e` runs end-to-end tests (`src/**/*.e2e.ts`) that launch real browsers through the installed Chrome.
 - Run the e2e files a change touches yourself before pushing, as targeted tests (Dan, 2026-12-14 7:28 PM: "you can test anything you want as a targeted test"; no full regression, which is not duplicated). E2e tests use the built package, so run `npm run build` first: `node --test --test-concurrency=1 src/<module>/<name>.e2e.ts`. Where Chrome is not installed, Playwright's Chromium is used. A Windows Chrome run by the test agent remains the final check.

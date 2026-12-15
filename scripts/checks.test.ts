@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { checkBoundaries } from './check-boundaries.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
+import { testOnlyFile, testOnlyImports } from './check-pack.ts';
 
 const fx = join(import.meta.dirname, 'fixtures');
 
@@ -43,4 +44,46 @@ test('license check ignores dev-only packages and fails on copyleft', () => {
     join(fx, 'license-bad'),
   ]);
   assert.equal(r.status, 1);
+});
+
+test('package check: test apps, tests, fixtures, examples and scripts are never shipped', () => {
+  for (const p of [
+    'dist/x/TestApp.exe',
+    'examples/consumer/winapp/TestApp.cs',
+    'dist/steps/run.test.js',
+    'dist/steps/appdialog.e2e.d.ts',
+    'dist/driver-windows/fixtures/notepad.uia.json',
+    'examples/consumer/README.md',
+    'scripts/testkit.ts',
+  ])
+    assert.ok(testOnlyFile(p), p);
+  for (const p of [
+    'dist/steps/run.js',
+    'dist/steps/run.d.ts',
+    'guide/README.md',
+    'README.md',
+    'package.json',
+  ])
+    assert.equal(testOnlyFile(p), undefined, p);
+});
+
+test('package check: a shipped file importing the test kit, a test or the demo is reported', () => {
+  const repo = join('r');
+  const file = join(repo, 'src', 'steps', 'apps.ts');
+  const text = [
+    "import { freshProject } from '../../scripts/testkit.ts';",
+    "import { x } from './run.test.ts';",
+    "const y = await import('./appdialog.e2e.ts');",
+    "import '../../examples/consumer/setup.ts';",
+    "import { run } from './run.ts';",
+    "import { PbError } from '../registry/index.ts';",
+    "import { test } from '@playwright/test';",
+    '// a comment naming examples/consumer and scripts/testkit.ts is not an import',
+  ].join('\n');
+  assert.deepEqual(testOnlyImports(file, text, repo), [
+    '../../scripts/testkit.ts',
+    './run.test.ts',
+    './appdialog.e2e.ts',
+    '../../examples/consumer/setup.ts',
+  ]);
 });
