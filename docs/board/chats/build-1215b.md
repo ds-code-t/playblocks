@@ -1,9 +1,9 @@
 # Chat "build-1215b"
 
-status: active
+status: ended
 purpose: Build docs/plan.md from the first unfinished item through Phase 7
 started: 2026-12-15T11:11:30Z
-last seen: 2026-12-15T16:16:52Z
+last seen: 2026-12-15T16:16:55Z
 inbox mark: 2026-12-15T15:49:41Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-15T15:49:41Z
 - 2026-12-15T15:35:52Z released plan-phase-3-settings-profiles: pushed: root profile, profile() both positions, named settings, run-wide, defs in profiles, block grammar proof, defaults block
 - 2026-12-15T15:35:55Z claimed plan-phase-4-given-whenever
 - 2026-12-15T16:16:49Z released plan-phase-4-given-whenever: pushed: given lines (cea97e7f), whenever lines with hooks/triggers out of settings (0065dc35), timing (1aeda43f), the Workbench whenever block (982ba957)
+- 2026-12-15T16:16:55Z ended: Phases 2, 3 and 4 pushed; Phase 5 and 7 moved to another machine by Dan's scope change
