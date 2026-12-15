@@ -1,13 +1,12 @@
 // Real Windows apps as contexts (Phase 61): Notepad and Calculator as they come with Windows,
-// branching on the Windows version, and a small Windows Forms app (winapp/TestApp.cs) for the
-// control types they lack. Runs only on Windows; the CI's Windows machine runs it unattended.
+// branching on the Windows version, and a small Windows Forms app for the control types they lack
+// (winapp/TestApp.cs, built by PlayBlocks' test kit into the program data/apps/test-app.yaml
+// names). Runs only on Windows; the CI's Windows machine runs it unattended.
 //
 // The CI runner has no interactive desktop (PLAYBLOCKS_NO_DESKTOP=1): typed text does not show up
 // in the controls there, so the checks that need it run only on a real desktop.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
 import { version } from 'node:os';
-import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { pb, registerCategory, test } from 'playblocks';
 
@@ -18,24 +17,6 @@ const server = /server/i.test(version());
 // Desktop tests are slower than page tests; opening an app has its own 15 s deadline inside this.
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
 test.skip(!windows, 'these are Windows apps; tests/47-linux-apps.spec.ts is the Linux twin');
-
-test.beforeAll(() => {
-  // Compile the test app with PowerShell's Add-Type: no SDK, only the .NET Framework in Windows.
-  const out = join(process.cwd(), '.playblocks', 'apps', 'TestApp.exe');
-  if (existsSync(out)) return;
-  mkdirSync(join(out, '..'), { recursive: true });
-  const src = join(process.cwd(), 'winapp', 'TestApp.cs');
-  const r = spawnSync(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-Command',
-      `Add-Type -Path '${src}' -OutputAssembly '${out}' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing`,
-    ],
-    { encoding: 'utf8' },
-  );
-  if (r.status !== 0) throw new Error(`the test app did not compile: ${r.stderr || r.stdout}`);
-});
 
 /** Whether a Notepad window is open already: it belongs to someone and may hold unsaved tabs. */
 function notepadOpen(): boolean {

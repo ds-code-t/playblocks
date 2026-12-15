@@ -3,6 +3,7 @@
 import {
   readFileSync,
   cpSync,
+  renameSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -15,6 +16,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -137,7 +140,82 @@ export function freshProject(t: Cleanup, files: Record<string, string>): string 
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+  // A project with Windows Forms apps for its tests (winapp/<Name>.cs) gets their builds.
+  if (Object.keys(files).some((n) => /^winapp\/[^/]+\.cs$/.test(n))) buildTestApps(dir);
   return dir;
+}
+
+/** What every test app is compiled as: a Windows Forms app. Part of each build's hash. */
+const TEST_APP_COMPILE =
+  '-OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing';
+
+/**
+ * The one folder per user where test apps are built: `%LOCALAPPDATA%\playblocks\test-apps`, shared
+ * by every test project and run. A project's `data/apps/` definition names its program there
+ * directly: `program: '{{env:LOCALAPPDATA}}/playblocks/test-apps/TestApp.exe'`.
+ */
+export function testAppsDir(env: NodeJS.ProcessEnv = process.env): string {
+  if (!env.LOCALAPPDATA) throw new Error('test apps are built under %LOCALAPPDATA%, which is not set');
+  return join(env.LOCALAPPDATA, 'playblocks', 'test-apps');
+}
+
+/**
+ * Build a test project's Windows Forms apps (`winapp/<Name>.cs`) into the one shared folder
+ * (`testAppsDir`), where tests launch them directly: each app is exactly one file per machine,
+ * `<Name>.exe`, and nothing is copied or linked into the project. An app is compiled with
+ * PowerShell's Add-Type (no SDK, only the .NET Framework in Windows) only when the program is
+ * missing or its source changed (the hash in `<Name>.exe.sha256` beside it); otherwise the program
+ * is not touched, so a security product scans each build once. Test apps are never part of the
+ * package: this file and `examples/` are not shipped (scripts/check-pack.ts). Only on Windows;
+ * elsewhere nothing is built.
+ */
+export function buildTestApps(dir: string): string[] {
+  const src = join(dir, 'winapp');
+  if (process.platform !== 'win32' || !existsSync(src)) return [];
+  const out = testAppsDir();
+  mkdirSync(out, { recursive: true });
+  const built: string[] = [];
+  for (const file of readdirSync(src)
+    .filter((f) => f.endsWith('.cs'))
+    .sort()) {
+    const name = file.slice(0, -3);
+    const hash = createHash('sha256')
+      .update(`${TEST_APP_COMPILE}\n`)
+      .update(readFileSync(join(src, file), 'utf8'))
+      .digest('hex');
+    const exe = join(out, `${name}.exe`);
+    const stamp = `${exe}.sha256`;
+    const same = existsSync(exe) && existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === hash;
+    if (!same) {
+      // Built under a temporary name and moved into place, so a run never launches a half-written program.
+      const part = join(out, `${name}.${process.pid}.part.exe`);
+      const quote = (p: string) => `'${p.replace(/'/g, "''")}'`;
+      const r = spawnSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-Command',
+          `Add-Type -Path ${quote(join(src, file))} -OutputAssembly ${quote(part)} ${TEST_APP_COMPILE}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      );
+      if (r.status !== 0) {
+        rmSync(part, { force: true });
+        throw new Error(`the test app ${file} did not compile: ${r.stderr || r.stdout}`);
+      }
+      try {
+        renameSync(part, exe);
+      } catch (e) {
+        rmSync(part, { force: true });
+        throw new Error(
+          `${exe} could not be replaced (is ${name} still running? close it): ${(e as Error).message}`,
+        );
+      }
+      writeFileSync(stamp, `${hash}\n`);
+    }
+    built.push(exe);
+  }
+  return built;
 }
 
 /** A folder's text files by relative path (with /), leaving out dependencies, results and dot files. */

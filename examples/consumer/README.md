@@ -29,6 +29,7 @@ project's own steps and functions in `blocks/`.
 ```sh
 npm install
 npx playwright install chromium
+node ../../scripts/test-apps.ts   # Windows: builds winapp/TestApp.cs when it changes, into %LOCALAPPDATA%\playblocks\test-apps
 npx playblocks test
 ```
 

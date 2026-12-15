@@ -1,6 +1,7 @@
 // A small Windows Forms app with the control types Notepad and Calculator lack, so desktop steps
-// are tested on every Windows machine, CI included (desktop-coverage-trials decision 3). It is
-// compiled on the spot by tests/45-windows-apps.spec.ts with PowerShell's Add-Type (no SDK needed).
+// are tested on every Windows machine, CI included. PlayBlocks' test kit (scripts/testkit.ts,
+// buildTestApps) compiles it with PowerShell's Add-Type (no SDK needed) only when it changes, and
+// otherwise reuses the build; it is never part of the package.
 using System;
 using System.Drawing;
 using System.Windows.Forms;
