@@ -326,6 +326,13 @@ export interface StepAction {
    * their own `as`.
    */
   nameAs?: { name: string; whole?: boolean };
+  /**
+   * A fused definition (G219; Dan, 2026-12-14, locked): `"x" is <thing> :>` (next) or `<: "x" is
+   * <thing>` (prev). It runs nothing: the runner adds it to a step's own definitions, worked out when
+   * a step uses `{{x}}`. `text` is the thing as written; `value` is set for a value; otherwise
+   * `target` is the element it finds then.
+   */
+  define?: { name: string; dir: 'next' | 'prev'; text: string; value?: string };
   /** save "x" mask as "k" (batch 16, G165; written after the value, 2026-12-12): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */

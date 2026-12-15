@@ -2204,6 +2204,10 @@ window.pbBlocks = (() => {
       elseTail: m.elseTail,
       mod: m.mod,
       exported: m.exported,
+      // Fused definitions (G219): the `:>` lines above this step and the `<:` lines below it, kept
+      // whole and written back as their own lines on save.
+      ...(m.fusedTop ? { fusedTop: m.fusedTop } : {}),
+      ...(m.fusedBottom ? { fusedBottom: m.fusedBottom } : {}),
     };
     switch (m.kind) {
       case 'test':
@@ -2340,6 +2344,7 @@ window.pbBlocks = (() => {
     if (extra.table) showTable(b);
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
+    showFused(b, extra);
     if (m.body && m.kind === 'step') {
       // Steps nested under a step (Dan, 2026-12-03, locked): the step opens into an L.
       if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
@@ -2457,9 +2462,30 @@ window.pbBlocks = (() => {
   }
   const disabledOf = (b) => (b.isEnabled ? !b.isEnabled() : false);
 
+  /**
+   * A step's fused definitions (G219) drawn as part of it: a thick top for each `:>` line, a thick
+   * bottom for each `<:` line, each a row with the marker "defines x" and the line as written.
+   */
+  function showFused(b, d) {
+    const rows = window.pbFused?.rows(d.fusedTop, d.fusedBottom) ?? [];
+    if (!rows.length) return;
+    const first = b.inputList[0]?.name;
+    rows.forEach((r, i) => {
+      const name = `FUSED_${r.where}_${i}`;
+      b.appendDummyInput(name).appendField(
+        new B.FieldLabelSerializable(
+          `${r.where === 'top' ? '▼' : '▲'} defines ${r.name}: ${r.sentence}`,
+          `pb-fused pb-fused-${r.where}`,
+        ),
+        `${name}_LABEL`,
+      );
+      if (r.where === 'top' && first) b.moveInputBefore(name, first);
+    });
+  }
+
   function connectList(ws, conn, list) {
     let c = conn;
-    for (const m of list) {
+    for (const m of window.pbFused ? window.pbFused.fold(list) : list) {
       const child = toBlockly(ws, m);
       c.connect(child.previousConnection);
       c = child.nextConnection;
@@ -2468,7 +2494,13 @@ window.pbBlocks = (() => {
 
   function listFrom(first) {
     const out = [];
-    for (let b = first; b; b = b.getNextBlock()) out.push(toModel(b));
+    for (let b = first; b; b = b.getNextBlock()) {
+      const d = getData(b);
+      // A step's fused definitions go back as their own lines in place (G219).
+      out.push(
+        ...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop, d.fusedBottom) : [toModel(b)]),
+      );
+    }
     return out;
   }
 
@@ -2663,7 +2695,7 @@ window.pbBlocks = (() => {
     // The file header (imports, comments) is not a block (m30): kept aside, put back on save.
     const { header, body } = window.pbHeader.split(model.blocks);
     (ws.pbHeaders ??= new Map()).set(opts.file ?? null, header);
-    const tops = body.map((m) => toBlockly(ws, m));
+    const tops = (window.pbFused ? window.pbFused.fold(body) : body).map((m) => toBlockly(ws, m));
     if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();

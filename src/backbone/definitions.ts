@@ -341,7 +341,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'step.define',
     // A whole sentence of its own: it never joins other steps with `and`, `,` or `then`.
     makes: 'Sentence',
-    pattern: "TEXT:name 'is' Any:value ':>' | '<:' TEXT:name 'is' Any:value",
+    pattern: "[next] TEXT:name 'is' Any:value ':>' | [prev] '<:' TEXT:name 'is' Any:value",
     what: 'A fused definition (Dan, 2026-12-14 4:40 PM; replaces `given`): gives a name to a thing or a value. Ending in `:>` it belongs to the step after it; starting with `<:`, to the step before it. It runs nothing by itself.',
     example: '"x" is the Row with a "red" Cell :>',
   },

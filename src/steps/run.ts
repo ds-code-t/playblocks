@@ -53,6 +53,9 @@ import {
   namedElement,
   holdDefinitions,
   templateRootNames,
+  defines,
+  scopeDefinition,
+  runInScope,
 } from '../data/index.ts';
 import {
   activeVariants,
@@ -3783,6 +3786,7 @@ function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const names = phraseStrings(a).flatMap(templateRootNames);
+  if (names.length) await workOutFused(names, ctx);
   const release = names.length ? await holdDefinitions(names) : undefined;
   try {
     return await runPhraseHeld(a, ctx, run);
@@ -4434,6 +4438,82 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
  * the step is read from the filled text, so a bare {{x}} can stand for a word (`click {{which}}
  * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
  */
+/**
+ * Fused definitions (G219; Dan, 2026-12-14, locked: "A fused definition adds one key to that step's
+ * own step map, worked out lazily when something uses it"). `"x" is <thing> :>` runs nothing: it
+ * waits here, per scope, for the next ordinary step in the same scope, which takes it into its own
+ * definitions (its `defines`); several chain onto that one step. `<: "x" is <thing>` belongs to the
+ * step before it, which has already run, so it joins its scope's definitions for the steps after it
+ * and never runs by itself (judgment call A69).
+ */
+const pendingFused = new WeakMap<Scope, Record<string, unknown>>();
+/** A fused definition of a thing: the find it does when a step first uses its name. */
+const fusedFinds = new WeakMap<object, { name: string; action: StepAction }>();
+/** Fused element definitions being worked out now (a find that names itself does not loop). */
+const fusedWorking = new Set<string>();
+
+/** The definition a fused line makes: a value given back when used, or a thing found when used. */
+function fusedDefinition(a: StepAction): unknown {
+  const d = a.define!;
+  if (d.value !== undefined) {
+    const value = d.value;
+    return () => {
+      recordEvent({ type: 'definition', name: d.name, worked: true });
+      return value;
+    };
+  }
+  const fn = () => {
+    throw new PbError('E_INPUT', `"${d.name}" names a thing, found when a step uses {{${d.name}}}`, {
+      possibleCause:
+        'this may be because the name was read outside a step (a thing is found by the step that uses it)',
+    });
+  };
+  fusedFinds.set(fn, { name: d.name, action: { ...a, define: undefined } });
+  return fn;
+}
+
+/** A fused line (`:>` or `<:`): it runs nothing, it adds a definition (G219). */
+function addFused(a: StepAction, sentence: string): undefined {
+  const d = a.define!;
+  recordEvent({ type: 'definition', sentence, name: d.name, dir: d.dir });
+  const def = { [d.name]: fusedDefinition(a) };
+  if (d.dir === 'prev') defines(def, data.scope);
+  else pendingFused.set(data.scope, { ...(pendingFused.get(data.scope) ?? {}), ...def });
+  return undefined;
+}
+
+/** The fused definitions waiting for the next ordinary step in the current scope, taken once. */
+function takeFused(): Record<string, unknown> | undefined {
+  const p = pendingFused.get(data.scope);
+  if (p) pendingFused.delete(data.scope);
+  return p;
+}
+
+/**
+ * Work out the fused thing definitions a phrase names, before it runs: each is found then, through
+ * the normal find path, and named in the scope that holds the definition, so the step and its
+ * nested steps read it as any named element from then on.
+ */
+async function workOutFused(names: string[], ctx: RunCtx): Promise<void> {
+  for (const n of new Set(names)) {
+    for (let s: Scope | undefined = data.scope; s; s = s.parent) {
+      if (s.values.has(n)) break;
+      const def = scopeDefinition(s, n);
+      if (!def) continue;
+      const f = fusedFinds.get(def.fn);
+      if (!f || fusedWorking.has(n)) break;
+      fusedWorking.add(n);
+      try {
+        await runInScope(s, () => runActions([{ ...f.action, nameAs: { name: n } }], ctx));
+        recordEvent({ type: 'definition', name: n, worked: true });
+      } finally {
+        fusedWorking.delete(n);
+      }
+      break;
+    }
+  }
+}
+
 function readStep(sentence: string): ReturnType<typeof parseSentence> {
   try {
     return parseSentence(sentence);
@@ -7060,9 +7140,10 @@ export async function pb(
 ): Promise<unknown> {
   // Steps nested under a step (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }).
   // They run after the sentence, inside its step and scope; its result is "it" and {{$RETURN}}.
-  const opts: PbOptions = typeof optsOrThen === 'function' ? {} : optsOrThen;
+  let opts: PbOptions = typeof optsOrThen === 'function' ? {} : optsOrThen;
   const then = typeof optsOrThen === 'function' ? optsOrThen : maybeThen;
   if (opts.skip) {
+    takeFused(); // a disabled step's fused definitions go with it
     // Disabled (Dan, 2026-12-03, locked): kept in the code, skipped, and reported as skipped.
     recordEvent({ type: 'skipped', sentence, disabled: true });
     if (opts.name) finishStep(opts.name, { $status: 'skipped' });
@@ -7121,6 +7202,7 @@ export async function pb(
   }
   // After a hard failure inside walk(), the following steps are skipped, and listed as skipped.
   if (skipping()) {
+    takeFused();
     recordEvent({ type: 'skipped', sentence });
     if (opts.name) finishStep(opts.name, { $status: 'skipped' });
     return undefined;
@@ -7130,6 +7212,12 @@ export async function pb(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
+  // A fused definition runs nothing (G219); the next ordinary step takes the waiting ones.
+  if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
+  {
+    const fused = takeFused();
+    if (fused) opts = { ...opts, defines: { ...fused, ...(opts.defines ?? {}) } };
+  }
   // A failure-mode word that only showed once the templates were filled (a raw phrase, held
   // 2026-12-11 09:56: the dynamic step above, or bare templates filled by readStep) counts now.
   if (plan.ifItFails) {

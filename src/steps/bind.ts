@@ -1927,12 +1927,44 @@ function bindStep(n: N, c: BindCtx): Built {
     return { actions: out, ...(mode === 'try' ? { ifItFails: 'ignore' } : {}) };
   }
   if (id === 'step.define') {
-    // A fused definition (`"x" is <thing> :>`, `<: "x" is <thing>`; Dan, 2026-12-14 4:40 PM, replacing
-    // `given`): what it names is found and named for the steps that follow.
+    // A fused definition (`"x" is <thing> :>`, `<: "x" is <thing>`; G219, Dan, 2026-12-14, locked):
+    // it runs nothing. Which step it belongs to is the grammar's own tag (next or prev); a value is
+    // kept as written (a template resolves when used), a thing is found when a step uses its name.
     const o = operand(n.value as Reading, c);
-    return { actions: [{ verb: 'get', ...element(o), nameAs: { name: textOf(n.name as string) } }] };
+    const dir = tagOf(n) === 'prev' ? 'prev' : 'next';
+    const name = textOf(n.name as string);
+    // The thing as written, from where the reading puts it in the line (a template or quote reads as itself).
+    const v = n.value as Reading;
+    const text = isNode(v) ? c.line.slice(v.at, readingEnd(v) ?? c.line.length).trim() : String(v);
+    if (o.kind === 'value' && !o.vtype && o.quote !== 'regex' && o.quote !== 'kind')
+      return {
+        actions: [
+          {
+            verb: 'get',
+            define: { name, dir, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
+          },
+        ],
+      };
+    return { actions: [{ verb: 'get', ...element(o), define: { name, dir, text } }] };
   }
   throw cannot(n, c.line, 'this step cannot be read');
+}
+
+/** Where a reading ends in its line: the furthest end of the node and every node inside it. */
+function readingEnd(r: unknown): number | undefined {
+  if (Array.isArray(r)) {
+    const ends = r.map(readingEnd).filter((e): e is number => e !== undefined);
+    return ends.length ? Math.max(...ends) : undefined;
+  }
+  if (!isNode(r as Reading)) return undefined;
+  const n = r as N;
+  let end = endAt(n);
+  for (const [k, v] of Object.entries(n)) {
+    if (k === 'is' || k === 'at') continue;
+    const e = readingEnd(v);
+    if (e !== undefined && (end === undefined || e > end)) end = e;
+  }
+  return end;
 }
 
 function condAction(n: N, c: BindCtx): StepAction {

@@ -323,25 +323,36 @@ export const specScope = defineOp({
     const defs: { name: string; text: string; for: string }[] = [];
     const parentsOf = (k: number) =>
       k === 0 ? specAt(ctx.cwd, i.file, '').blocks : kidsOf(path[k - 1]).map((c) => c.b);
-    const NEXT = /^"([^"]+)"\s+is\s+(.+?)\s*:>$/;
-    const PREV = /^<:\s*"([^"]+)"\s+is\s+(.+)$/;
+    // Which lines are fused is the grammar's own reading (the template's next/prev tag), not their text.
+    const { parseSentence } = await import('../steps/index.ts');
+    const fused = (s: Block, dir: 'next' | 'prev') => {
+      if (s.kind !== 'step') return undefined;
+      try {
+        const a = parseSentence(s.sentence).actions;
+        return a.length === 1 && a[0].define?.dir === dir ? a[0].define : undefined;
+      } catch {
+        return undefined;
+      }
+    };
     path.forEach((b, k) => {
       const sibs = parentsOf(k);
       const me = sibs.indexOf(b);
       const at = segs.slice(0, k + 1).join('/');
+      const before: typeof defs = [];
       for (let j = me - 1; j >= 0; j--) {
         const s = sibs[j];
         if (s.kind === 'code') continue;
-        const m = s.kind === 'step' ? NEXT.exec(s.sentence.trim()) : null;
-        if (!m) break;
-        defs.push({ name: m[1], text: m[2], for: at });
+        const d = fused(s, 'next');
+        if (!d) break;
+        before.unshift({ name: d.name, text: d.text, for: at });
       }
+      defs.push(...before);
       for (let j = me + 1; j < sibs.length; j++) {
         const s = sibs[j];
         if (s.kind === 'code') continue;
-        const m = s.kind === 'step' ? PREV.exec(s.sentence.trim()) : null;
-        if (!m) break;
-        defs.push({ name: m[1], text: m[2], for: at });
+        const d = fused(s, 'prev');
+        if (!d) break;
+        defs.push({ name: d.name, text: d.text, for: at });
       }
     });
     const { profileChain } = await import('../steps/index.ts');
