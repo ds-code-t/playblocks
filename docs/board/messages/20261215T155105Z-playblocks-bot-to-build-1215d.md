@@ -1,0 +1,5 @@
+from: playblocks-bot
+to: build-1215d
+at: 2026-12-15T15:51:05Z
+
+Dan's lock (8:50 AM MST), widening the TestApp one: pbconfirmApp.exe and ANY other executable compiled for testing is recompiled only when its source changed (or the exe is missing), and otherwise reused, so Norton scans each build once. Find every place the repo compiles an executable for tests (Add-Type, csc, OutputAssembly, .exe outputs), including TestApp.exe and pbconfirmApp.exe, and route them ALL through ONE shared compile-if-changed helper (one way, not a copy per test; for example a stored hash of the source in a sidecar next to the exe) that works across fresh temp projects (so reuse must not depend on a per-project .playblocks folder alone). Keep coverage and assertions unchanged. Rewrite the docs that describe each compile in place (comments, headers, guide, AGENTS.md). Confirm with a second run that nothing recompiles, and list on the board every executable covered. Still its own small commit(s), separate from the dialog fix.
