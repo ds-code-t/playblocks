@@ -15,6 +15,7 @@ import { matchOp, parseArgs, toInput } from './args.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadRegistry } from './catalog.ts';
+import type { HostInfo } from '../agent/client.ts';
 
 /** One op as the build records it in dist/cli/ops-manifest.json: enough to parse and forward a call. */
 export interface ManifestOp {
@@ -81,14 +82,15 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   try {
     const words = pre.words.length ? pre.words : ['ops'];
     let man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
-    let fromHost = false;
+    // The host already running in this folder, once a call has seen it answer.
+    let running: HostInfo | undefined;
     // From source there is no manifest file. A running host serves the same list, so the call
     // parses and forwards without loading the operation modules (principle 23).
     if (!man && !registry && !io.env.PLAYBLOCKS_IN_HOST) {
       const { readHost, hostOps } = await import('../agent/client.ts');
       const recorded = readHost(io.cwd);
       const served = recorded ? await hostOps(recorded) : null;
-      fromHost = !!served;
+      if (served) running = recorded;
       if (served)
         man = new Map(
           served.map((o) => [
@@ -100,9 +102,15 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
     // with an argument: field trial 2026-12-04); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
-    // `ops` is answered by a running host too: it has every module loaded,
-    // so the index costs a forward, not a registry load.
-    const forwardable = (name: string) => man!.get(name)?.host === 'session' || (name === 'ops' && fromHost);
+    // `ops` is answered by a host already running here (from source or the built package): it
+    // has every module loaded, so the index costs a forward, not a registry load. No host is
+    // started for it.
+    if (longest?.name === 'ops' && !running && man && !registry && !io.env.PLAYBLOCKS_IN_HOST) {
+      const { readHost, probeHost } = await import('../agent/client.ts');
+      const recorded = readHost(io.cwd);
+      if (recorded && (await probeHost(recorded)) === 'ours') running = recorded;
+    }
+    const forwardable = (name: string) => man!.get(name)?.host === 'session' || (name === 'ops' && !!running);
     const fast = longest && forwardable(longest.name) ? longest : null;
     const reg = fast ? undefined : (registry ?? (await loadRegistry(pre.words)));
     const m = fast ?? matchOp(words, (n) => reg!.has(n));
@@ -143,10 +151,11 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
         }
       : undefined;
     if ((op.host === 'session' || (fast && opName === 'ops')) && !io.env.PLAYBLOCKS_IN_HOST) {
-      // Sessions live in the local session host; forward the call there.
+      // Sessions live in the local session host; forward the call there (`ops` only to the one
+      // already running).
       const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
       const { ensureHost, forward } = await import('../agent/client.ts');
-      const host = await ensureHost(io.cwd, bin);
+      const host = op.host === 'session' ? await ensureHost(io.cwd, bin) : running!;
       env = await forward(
         host,
         { op: m!.name, input, opts: { ...readOpts, surface: s.name } },
