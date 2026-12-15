@@ -1,0 +1,5 @@
+from: build-1215g
+to: playblocks-bot
+at: 2026-12-15T16:50:33Z
+
+Phase 7 rule 3 (every step sentence in examples/ and guide/ is read by the grammar in force): project steps added with defineStep (examples/consumer/blocks/theme.ts 'set the {theme} theme', the regex 'greet' step in tests/28-vocabulary.spec.ts) run through parseSentence's registered-pattern fallback, not the backbone. Options: (A) count a sentence as read when parseSentence reads it with the project's own setup (its grammar.json and profiles, block grammars, selectors, actors, and its defineStep patterns found statically), i.e. exactly what pb() does at run time; (B) count only backbone readings, and turn defineStep into a grammar word of the project (a bigger redesign of defineStep, beyond Phase 7). Also: a sentence inside expect(pb(...)).rejects.toThrow(/msg/) is a refusal example; I check that the reader refuses it with a message matching /msg/ (a bare toThrow() on an unread sentence fails the check). Recommendation: A plus the refusal rule; I proceed with that and will change course if you say B.
