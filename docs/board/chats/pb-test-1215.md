@@ -3,7 +3,7 @@
 status: active
 purpose: post-build testing on TPHS
 started: 2026-12-15T17:05:09Z
-last seen: 2026-12-15T18:27:11Z
+last seen: 2026-12-15T18:45:08Z
 inbox mark: 2026-12-15T18:16:45Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-15T18:16:45Z
 - 2026-12-15T18:08:34Z B7/B8 fixes verified on main; waiting on fix-1215b B9
 - 2026-12-15T18:19:09Z B7-B9 verified on main; full Windows+Chrome regression rerun started 11:19 MST
 - 2026-12-15T18:27:11Z second full run: B10 (OS-dependent operations.md), B6/B11 pill e2e flakes; fix-1215c started
+- 2026-12-15T18:45:08Z released review-1215-post-build: report docs/review/2026-12-15-post-build-tphs.md complete; B1-B11 fixed and verified
