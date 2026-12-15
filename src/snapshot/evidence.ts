@@ -1,4 +1,4 @@
-// The evidence view (K1, K6): for one node,
+// The evidence view: for one node,
 // every source's claim per field, the facts its level was worked out from, the level with its
 // reason, and what could not be checked ("can't tell yet"). Read by failure explanations, agents
 // and the Workbench; computed on request, never stored.
@@ -68,7 +68,7 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
       unknown.push('whether something covers it: the hit test was cut by the budget');
     else if (a(ATTR.hit) === null) unknown.push('whether something covers it: no hit test here');
     if (!snap.file.screenshot && !snap.file.sources?.some((r) => r.name === 'pixels')) {
-      // Which source would settle it here, from the source contract (K3).
+      // Which source would settle it here, from the source contract.
       const by = pickSources(['pixels'], { surface: snap.file.kind }).use[0]?.name;
       unknown.push(
         `whether it is drawn: no screenshot in this capture${by ? ` (the ${by} source can tell)` : ''}`,

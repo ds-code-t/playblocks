@@ -237,7 +237,7 @@ const PAGE_SCRIPT = `(() => {
     const mods = ['Control', 'Shift', 'Alt', 'Meta'].filter((m) => e.getModifierState(m));
     send({ kind: 'input', sub: 'key', key: [...mods, e.key].join('+'), target: name(e.target) });
   }, true);
-  // The input track (Dan, 2026-12-06 18:37, batch 3, G91): the pointer's path with its times, as
+  // The input track: the pointer's path with its times, as
   // trusted input of any kind (PlayBlocks', plain Playwright's, a person's): moves sampled at most
   // 20 a second and sent in batches, presses, releases and the wheel at once.
   let path = [], pathTimer = null, lastMove = 0;
@@ -259,7 +259,7 @@ const PAGE_SCRIPT = `(() => {
     if (!e.isTrusted) return;
     send({ kind: 'input', sub: 'wheel', x: Math.round(e.clientX), y: Math.round(e.clientY), dx: Math.round(e.deltaX), dy: Math.round(e.deltaY) });
   }, { capture: true, passive: true });
-  // Something notable appeared (batch 3, G90): a dialog, an alert, a toast, a menu, a tooltip,
+  // Something notable appeared: a dialog, an alert, a toast, a menu, a tooltip,
   // anything floating on top. The Node side takes its picture and composite at once.
   const NOTABLE = new Set(['dialog', 'alertdialog', 'alert', 'status', 'tooltip', 'menu', 'listbox']);
   const notable = (el) => {
@@ -302,7 +302,7 @@ type Waiter = (row: WatchRow) => void;
 
 /** One page's (or one session's) event stream. */
 /**
- * A fetch or XHR request's body, for agents and for "Make a service call" (Dan, 2026-12-03):
+ * A fetch or XHR request's body, for agents and for "Make a service call":
  * at most 4 KB, and in JSON any field whose name looks secret is masked.
  */
 let masker: (text: string) => string = (s) => s;
@@ -930,7 +930,7 @@ export interface WatchQuery {
   /** Only the person's own input (and chat answers recorded as input rows). */
   human?: boolean;
   /**
-   * Keep the agent's own input rows (by: agent). Left out by default (Dan, 2026-12-14 2:10 PM): the
+   * Keep the agent's own input rows (by: agent). Left out by default: the
    * agent knows what it did, and one press is four rows.
    */
   agent?: boolean;

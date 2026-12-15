@@ -1,4 +1,4 @@
-// What each step stands under, by the rule of the record (2026-12-12 20:57): a comma reaches to
+// What each step stands under, by the rule of the record: a comma reaches to
 // the end of its sentence, a colon to the end of the line and the lines under it; a period ends a
 // sentence, its comma openers and its conditions; `else` turns the nearest `if` that has none.
 import assert from 'node:assert/strict';
@@ -100,7 +100,7 @@ test('an opener or a condition may stand after a step; an opener remembers what 
     '- | then Cell',
     '- | else Cell',
   ]);
-  // The record's own line (2026-12-12 20:57): the colon belongs to the opener right before it, and
+  // The record's own line: the colon belongs to the opener right before it, and
   // the Row is found in the Table.
   const line = 'in the Table, verify the "Total" Text exists, in the Row:';
   assert.deepEqual(under(line), { steps: ['Table | -'], down: 'Table+Row | -' });

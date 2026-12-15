@@ -142,7 +142,7 @@ export function failureText(
   if (got) parts.push(got.trim().replace(/\s+/g, ' '));
   const mean = lines.find((l) => /^Did you mean /.test(l.trim()));
   if (mean) parts.push(mean.trim());
-  // The failure's possible cause (CS 60; Grok's Casita retest, round 3): kept like "Did you mean".
+  // The failure's possible cause: kept like "Did you mean".
   const cause = lines.find((l) => /^Possible cause: /.test(l.trim()));
   if (cause) parts.push(cause.trim());
   // Nothing matched the description: say so plainly.
@@ -224,7 +224,7 @@ export function loadError(
     .split('\n')[0]
     .trim();
   const said: string[] = [];
-  // A web server that did not start: what it printed says why (round 10, R10-3).
+  // A web server that did not start: what it printed says why.
   if (/webServer/.test(first))
     said.push(
       ...output
@@ -234,7 +234,7 @@ export function loadError(
         .filter((l) => /^\[WebServer\]/.test(l) && l.replace(/^\[WebServer\]/, '').trim())
         .slice(-3),
     );
-  // Spec files given that are not there (round 10 suggestion).
+  // Spec files given that are not there.
   if (/No tests found/i.test(first)) {
     const gone = files.filter((x) => !existsSync(isAbsolute(x) ? x : join(cwd, x)));
     if (gone.length) said.push(`not found: ${gone.join(', ')}`);

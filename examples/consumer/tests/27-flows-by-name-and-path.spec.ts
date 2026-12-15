@@ -1,4 +1,4 @@
-// Finding what a run step runs (Dan, 2026-12-03, locked): a plain name looks in the flows folder
+// Finding what a run step runs: a plain name looks in the flows folder
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
 // and "passing the current context" hands the enclosing step's values (a repeat's row) to the call.
 import { expect } from '@playwright/test';
@@ -74,7 +74,7 @@ test('a disabled step is skipped, with everything nested under it', async () => 
   expect(ran).toBe(false);
 });
 
-// The named step as an entity (Dan, 2026-12-03, locked): status, runs from 1, result, worked and
+// The named step as an entity: status, runs from 1, result, worked and
 // error, the same shape whether the step is a sentence, a group or a flow.
 test("a named step's record: status, runs, result, worked and error", async () => {
   await pb('save "1" as "x"', { name: 'Saver' });

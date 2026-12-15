@@ -1,4 +1,4 @@
-// Data elements (lexicon row 16, batch 17, held 2026-12-08): Data Table (a list of maps), Data Row
+// Data elements: Data Table (a list of maps), Data Row
 // (one map, keyed by the headers), Data Cell (one value of a row, named by its header). They live in
 // the global profile beside the element types and answer the same query words: `the Data Row
 // containing "Ada" in {{users}}`, `the "Price" Data Cell of the Data Row #2 in {{orders}}`. The whole
@@ -170,7 +170,7 @@ export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
       if (isData(n)) return key(n.type) === key(type);
       return inner.isType ? inner.isType(n, type) : false;
     },
-    // has a value (held 2026-12-11 15:08, 2026-12-12 03:06): the page's own rule; a data element's
+    // has a value: the page's own rule; a data element's
     // value is unset, null or empty text when it has none.
     async hasValue(n) {
       if (isData(n)) return !(n.value === undefined || n.value === null || n.value === '');

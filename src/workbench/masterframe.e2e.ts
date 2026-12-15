@@ -1,4 +1,4 @@
-// The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM; Q25 yes): the file's
+// The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the file's
 // blocks are its body, it is slim by default, and an untouched file saves byte for byte without it.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';

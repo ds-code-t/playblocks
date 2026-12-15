@@ -1,4 +1,4 @@
-// The locked grammar on a real page (batches 17 to 28, G166 to G177): in-chain quantifiers, counts,
+// The locked grammar on a real page: in-chain quantifiers, counts,
 // picks, ranges, every Nth, per-member ordinals, the claim slot, loops, waits and no-action.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -41,12 +41,12 @@ test('the locked grammar on a page: checks', async (t) => {
   t.after(() => browser.close());
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });
   const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), Error, s);
-  // In-chain quantifiers (batch 25): the Row with every Checkbox checked is the first one.
+  // In-chain quantifiers: the Row with every Checkbox checked is the first one.
   await ok('ensure the Row has no Checkbox that is not checked');
   await ok('ensure every Row with a Checkbox that is checked has exactly 2 Checkboxes');
   await ok('ensure the Row has no Checkbox that is checked');
   await fails('ensure every Row with no Checkbox that is not checked contains "zz"');
-  // Counts after the filters (batch 26).
+  // Counts after the filters.
   await ok('ensure the Row has exactly 1 checked Checkbox');
   await ok('ensure the Row with at least 2 checked Checkboxes');
   await fails('ensure the Row with more than 2 checked Checkboxes');
@@ -74,7 +74,7 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   const { browser, page } = await open();
   t.after(() => browser.close());
   const run = (s: string) => runSentence(page, s, { timeout: 2000 });
-  // An ordinal inside a quantifier works per member (batch 26).
+  // An ordinal inside a quantifier works per member.
   // (uncheck is dropped, 2026-12-12: a click flips each box, so the third Row's box is now ticked.)
   await run('click the 1st Checkbox in every Row');
   assert.deepEqual(
@@ -92,10 +92,10 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   await run('ensure the "Add" Button is {{neg}} visible');
   data.set('neg', 'not');
   await assert.rejects(runSentence(page, 'ensure the "Add" Button is {{neg}} visible', { timeout: 300 }));
-  // no with an action does nothing (batch 28; `do not` is dropped, 2026-12-12).
+  // no with an action does nothing (`do not` is dropped, 2026-12-12).
   await run('click no Button');
   assert.equal(await logOf(page), '');
-  // any with an action on nothing does nothing; every fails (batch 22).
+  // any with an action on nothing does nothing; every fails.
   await run('click any Dialog');
   await assert.rejects(
     runSentence(page, 'click every Dialog', { timeout: 300 }),
@@ -137,7 +137,7 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   });
   await run('for every Button containing "a", click it');
   assert.equal(await logOf(page), 'Save;');
-  // as "name": the member is a named element (description, trusted key, snapshot; batch 21).
+  // as "name": the member is a named element (description, trusted key, snapshot).
   await run('for every Button containing "a" as "btn", click it');
   assert.equal(namedElement('btn')?.description, 'Button containing "a"');
   // A named element as a target: by identity (.live) or by its description again (.query).
@@ -166,13 +166,13 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the only 3 checked Checkboxes are checked');
   await fails('ensure the only 6 Checkboxes are checked');
   await fails('ensure the only 2 checked Checkboxes are checked');
-  // A how-many word in front of a list (held 10:54): how many of the items hold.
+  // A how-many word in front of a list: how many of the items hold.
   await ok('ensure the "Add" Button contains none of ("Save" and "Delete")');
   await fails('ensure the "Add" Button contains none of ("Add" and "Delete")');
   await ok('ensure the "Save" Button contains exactly 1 of ("Save" and "Add")');
   await fails('ensure the "Save" Button contains exactly 2 of ("Save" and "Add")');
   await ok('ensure the "Save" Button contains at least 1 of ("Save" and "Add" and "Delete")');
-  // is (held 10:06, 10:49): with a value; is the (the same element); is a as a filter.
+  // is: with a value; is the (the same element); is a as a filter.
   await ok('ensure the "Add" Button is "Add"');
   await fails('ensure the "Add" Button is "Save"');
   await ok('ensure the Button containing "Save" is the 2nd Button');
@@ -180,7 +180,7 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the Button containing "Save" is not the 1st Button');
   await ok('ensure the Button containing "Save" is a Button');
   await fails('ensure the Button containing "Save" is a Checkbox');
-  // with the identifier is the long form of the text in front of a type (held 23:27).
+  // with the identifier is the long form of the text in front of a type.
   await ok('ensure the Button with an identifier equaling "Save" is visible');
   await fails('ensure the Button with an identifier equaling "Nope" is visible');
   await ok('ensure the 2nd Button is the Button with an identifier equaling "Save"');
@@ -224,7 +224,7 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('ensure the 3rd Button is a Button');
   await fails('ensure the 3rd Button is a number');
   await page.evaluate(() => document.querySelector('button:last-of-type')?.remove());
-  // A unit after a number (held 09:30): the units of a duration are its variants.
+  // A unit after a number: the units of a duration are its variants.
   await page.evaluate(() => {
     const b = document.createElement('button');
     b.textContent = '90 minutes';
@@ -273,7 +273,7 @@ test('the failure-mode slot on a page (held 2026-12-11 09:44): verify and try be
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Save;');
 });
 
-// What a comparison word reads (held 2026-12-11 17:35): what the element holds. A field is called
+// What a comparison word reads: what the element holds. A field is called
 // one thing (its label) and holds another (what is typed in it, the option chosen).
 const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
 <label>Email <input value="ada@example.com"></label>
@@ -349,7 +349,7 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure exactly 2 /Name|Email/ Textboxes are visible');
   await ok('ensure the "Name" Textbox label equals "Name"');
   await ok('ensure the "Size" Dropdown label equals "Size"');
-  // has a value (held 15:08; Dan, 23:33: an empty Textbox does not have a value).
+  // has a value (Dan, 23:33: an empty Textbox does not have a value).
   await ok('ensure the "Name" Textbox has a value');
   await ok('clear the "Notes" Textbox');
   await ok('ensure the "Notes" Textbox has no value');
@@ -364,7 +364,7 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure the "Agree" Checkbox has a value');
   await ok('ensure the "Box with a field" Region has a value');
   await ok('ensure the "Empty box" Region has no value');
-  // A sideways table: a Cell is called by its row header (locked 2026-12-12 01:45).
+  // A sideways table: a Cell is called by its row header.
   await ok('ensure the "Weight" Cell is "3 kg"');
   await ok('ensure the "Colour" Cell in the "Facts" Table contains "Red"');
   // On a plain element what it holds is its text, as before.
@@ -374,7 +374,7 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure exactly 0 Cells containing "Amount" are visible');
   await ok('ensure exactly 1 Row with a Cell containing "App" is visible');
   await ok('ensure the Cell equaling "12" is visible');
-  // A Cell is called by its column header (held 23:29): its own words are what it holds.
+  // A Cell is called by its column header: its own words are what it holds.
   await no('ensure the "Apple" Cell is visible');
   await ok('ensure the Cell containing "Apple" is visible');
   await ok('ensure the "Amount" Cell in the Row containing "Bread" equals "12"');

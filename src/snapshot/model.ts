@@ -23,28 +23,28 @@ export interface SnapshotFile {
   };
   /** Screenshot file next to the snapshot, if any. */
   screenshot?: string;
-  /** Where the snapshot was taken from (composite rebuild C2); absent in older snapshots. */
+  /** Where the snapshot was taken from; absent in older snapshots. */
   frame?: FrameOfReference;
   /** Nested frames: each iframe's content box inside the top viewport (offset, then scale). */
   frames?: NestedFrame[];
-  /** What each source did in this capture (C3): the first built the tree. */
+  /** What each source did in this capture: the first built the tree. */
   sources?: SourceReport[];
   /**
-   * The definitions layer (Dan, 2026-12-06 00:44, locked): what the project wrote on top of the
+   * The definitions layer: what the project wrote on top of the
    * facts (overrides), kept apart from them; a Snapshot reads it on top when it is built.
    */
   layer?: { overrides?: Override[] };
   /** The visibility cut-offs the levels were worked out with (setting "visibility"); defaults when absent. */
   thresholds?: Partial<Thresholds>;
   /**
-   * A focused mini composite (batch 10, G131): the element or region it focuses on, its box within
+   * A focused mini composite: the element or region it focuses on, its box within
    * the parent composite, the parent's file; its nodes keep the parent's refs, order and boxes.
    */
   focus?: { ref?: string; box: Box; parent?: string; nodes: number; of: number };
 }
 
 /**
- * Visibility cut-offs (Dan, voice, 2026-12-05 22:15, locked): one inherited setting group.
+ * Visibility cut-offs: one inherited setting group.
  * opacity: multiplied down the tree, under this is transparent; size: a box under this (px) has
  * no size; sliver: a strip under this (px) at the screen edge is off screen; ink: text contrast
  * under this has no ink.
@@ -54,14 +54,14 @@ export interface Thresholds {
   size: number;
   sliver: number;
   ink: number;
-  /** Text drawn smaller than this (px, after zoom and scaling) cannot be read: hidden (W25). */
+  /** Text drawn smaller than this (px, after zoom and scaling) cannot be read: hidden. */
   text: number;
 }
 
 export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05, text: 4 };
 
 /**
- * The frame of reference of a capture (Dan, 2026-12-05, locked). Boxes are in CSS pixels relative
+ * The frame of reference of a capture. Boxes are in CSS pixels relative
  * to the viewport (page) or in window pixels (desktop); this says how that space sits in the
  * world, so pictures, frames and screens map onto it without guessing.
  */
@@ -132,9 +132,9 @@ export interface SNode {
   parent?: string;
   depth: number;
   order: number;
-  /** Provenance (C3): the source that added this node, when not the tree's own. */
+  /** Provenance: the source that added this node, when not the tree's own. */
   src?: string;
-  /** Every source's claim per field, when more than the tree spoke (K1). */
+  /** Every source's claim per field, when more than the tree spoke. */
   claims?: Record<string, Claim[]>;
   /** Fields won by a source other than the tree's: field to source. */
   from?: Record<string, string>;

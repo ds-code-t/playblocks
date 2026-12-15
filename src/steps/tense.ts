@@ -1,4 +1,4 @@
-// Tense on checks (Dan, voice, 2026-12-04 12:53 to 13:06, locked), as one option beside negation:
+// Tense on checks, as one option beside negation:
 //   present  is visible, is "x"                     (now, as before)
 //   past     was visible, was "x"                   (at some moment since the last block; it may
 //                                                    still be so now)
@@ -32,7 +32,7 @@ export interface ChangeEntry {
 /**
  * Runs in the page: keep a capped log of what appeared, changed or went away.
  *
- * Kept private (R12-1, R13-2): the log lives in this closure, not on the page's window. The one
+ * Kept private: the log lives in this closure, not on the page's window. The one
  * way in is a reader under a random name of this process's (nothing a page can guess, take first
  * or wrap: it cannot be redefined), which hands the log over only with this process's token, as
  * text made with the JSON builtin captured when this script first ran (before any page script).
@@ -42,7 +42,7 @@ export interface ChangeEntry {
  */
 export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
   // Labels found from the labels' side: Chromium's element.labels walks the whole document the
-  // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+  // first time it is read for each element, 20 s for 20,000 buttons.
   const labelsOf = (e: Element): HTMLLabelElement[] => {
     const r = e.getRootNode() as Document | ShadowRoot;
     const all =
@@ -141,7 +141,7 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
     if (now && was === undefined) add({ ...entry, kind: 'appear' });
     else if (now && was !== sig) {
       // Typing changes a field once per key: typing on into the same field within a second is one
-      // entry (the latest), so a typed word is not twenty entries and the cap lasts (R12-1). A
+      // entry (the latest), so a typed word is not twenty entries and the cap lasts. A
       // value that does not carry on from the last one (cleared, replaced) is its own entry.
       const last = log[log.length - 1];
       const typingOn =
@@ -220,7 +220,7 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
 }
 
 const installed = new WeakSet<Page>();
-// This process's key and token for the change log's reader (R12-1).
+// This process's key and token for the change log's reader.
 const LOG = {
   key: `playblocks.changes.${randomBytes(6).toString('hex')}`,
   token: randomBytes(16).toString('hex'),
@@ -262,7 +262,7 @@ export async function changesSince(page: Page, since: number): Promise<ChangeEnt
 }
 
 /**
- * PlayBlocks typed a known secret into this field (R13-2): the change log treats it as a secret
+ * PlayBlocks typed a known secret into this field: the change log treats it as a secret
  * field from now on, and redacts what it already kept of it.
  */
 export async function markSecretField(page: Page | undefined, el: ElementHandle | null): Promise<void> {

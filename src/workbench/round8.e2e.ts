@@ -1,4 +1,4 @@
-// The overlay and the Workbench after round 8's findings (R8-3, R8-6, R8-9 to R8-13, R8-19b):
+// The overlay and the Workbench after round 8's findings:
 // one panel in the top frame only, the shield holding back text that arrives without keys,
 // docking from Picture-in-Picture, comment cards that let clicks through and say what they cover,
 // placements on shadow and frame elements, the panel kept on screen, open questions and
@@ -305,7 +305,7 @@ test('questions and placements across reloads and pages; recording from the pane
       list.every((p: { lost?: boolean }) => !p.lost),
       JSON.stringify(list),
     );
-    // Placing on a button in a shadow root and on one in a frame, through the agent's tool (R8-13).
+    // Placing on a button in a shadow root and on one in a frame, through the agent's tool.
     const placed = (await ok(
       agent(
         'guide',

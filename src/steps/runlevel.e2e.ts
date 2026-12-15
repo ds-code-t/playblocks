@@ -1,4 +1,4 @@
-// The run as a whole (Dan, voice, 2026-12-06 12:29 to 13:06, locked; batch 2): the launch name on
+// The run as a whole: the launch name on
 // everything, health checks at start, launch and end with the run summary, the ledger written by
 // a step and by a failing flow, asked by a later run, and a dead run closed by the next one.
 import assert from 'node:assert/strict';

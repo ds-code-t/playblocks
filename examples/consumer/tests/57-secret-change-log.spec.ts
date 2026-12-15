@@ -1,4 +1,4 @@
-// The change log behind past checks keeps no secrets, and the page cannot read it (R12-1, R13-2).
+// The change log behind past checks keeps no secrets, and the page cannot read it.
 // These tests take Playwright's own page, so PlayBlocks acts in it and a page script can be added.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
@@ -32,7 +32,7 @@ test('a secret field keeps no past values, and the log is not on the page (R12-1
   expect(found).toBe(false);
 });
 
-// A page script that runs before the page's own and tries every way in a page script has (R14-1):
+// A page script that runs before the page's own and tries every way in a page script has:
 // every own property of the window, enumerable or not, named by a string or a symbol; each
 // function that is not built in is called with a guess, redefined and deleted; JSON.stringify and
 // JSON.parse are watched. What it gets is kept on the window for the test to read.

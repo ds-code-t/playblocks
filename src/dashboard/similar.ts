@@ -1,4 +1,4 @@
-// "Have we seen a screen like this before?" (Dan, 2026-12-06 17:50 to 18:08, batch 3, G83 and G84):
+// "Have we seen a screen like this before?":
 // the dashboard's index keeps every step picture's perceptual hash and colour fingerprint and each
 // page's style fingerprint, across the history. Agents ask in one call and get plain words back; the
 // hashes themselves are never printed. Coarse on purpose: it finds similar screens and the same app

@@ -52,7 +52,7 @@ export interface Workbench {
 }
 
 export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
-  // Opening the Workbench is one of the clean-up triggers (G122).
+  // Opening the Workbench is one of the clean-up triggers.
   try {
     const { cleanUp, localResults } = await import('../records/index.ts');
     cleanUp(o.cwd, localResults(o.cwd), 'workbench');

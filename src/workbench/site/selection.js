@@ -1,4 +1,4 @@
-/* The shared block selection (GUI plan W10; Dan, t219u, t222u and m35; Q17): one set of selected
+/* The shared block selection (GUI plan W10; Dan, t219u, t222u and m35): one set of selected
    blocks per Blockly editor that the person and the agent both see and both change. It is the
    Workbench's own state, apart from Blockly's focus, so it stays drawn when focus moves to another
    panel or out of the window, and after a re-render or a tab switch. Click selects one, Shift+click
@@ -264,7 +264,7 @@
   }
 
   /** Every selected block id in every editor: the model itself, never the drawn outline, so a
-   * read right after a select (wb.snap after wb.open and wb.select) sees it (Grok r3). */
+   * read right after a select (wb.snap after wb.open and wb.select) sees it. */
   const ids = () => [...editors.values()].flatMap((e) => e.sel.state().ids);
   window.pbSelection = {
     createSelection,

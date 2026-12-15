@@ -42,7 +42,7 @@ test('failures explain themselves with the composite (Grok, part 3)', async (t) 
     /The composite: n\d+ \(button \\"Covered\\"\) is covered by n\d+ \(div\): a person would wait for it to go/,
   );
   assert.match(msg('element in a closed tab'), /a person would first click the \\"Two\\" Tab/);
-  // The possible cause reaches the run record and the test runner's own output (CS 60).
+  // The possible cause reaches the run record and the test runner's own output.
   assert.match(
     msg('element in a closed tab'),
     /Possible cause: the test may not click the \\"Two\\" Tab first.*reveal: \{ select: true \} would let steps do it on their own/,
@@ -66,7 +66,7 @@ test('failures explain themselves with the composite (Grok, part 3)', async (t) 
     assert.ok(!text.includes('hunter22') && !text.includes('parent-secret'), `clear-text password in ${f}`);
   }
   assert.ok(existsSync(join(recs.get('element under a cover')!.dir, 'diagnosis', 'copy.html')));
-  // Hiding secret-looking fields is off by default (CS 57, G120): the copy keeps what was typed.
+  // Hiding secret-looking fields is off by default: the copy keeps what was typed.
   const kept = readFileSync(
     join(recs.get('secret-looking fields kept by default')!.dir, 'diagnosis', 'copy.html'),
     'utf8',

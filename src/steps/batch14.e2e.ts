@@ -24,7 +24,7 @@ test('G158: a typed value still holding {{...}} goes on, is flagged, and a later
   await runSentence(page, 'enter "{{customer.id}}" into the "Id" Textbox', { timeout: 2000 });
   assert.equal(await page.locator('#id').inputValue(), '{{customer.id}}');
   assert.match(String(flagsNow()[0]?.detail), /the value typed still held \{\{customer\.id\}\}/);
-  // An unclosed {{ on one line is plain text, never flagged (G157).
+  // An unclosed {{ on one line is plain text, never flagged.
   clearLooseFlags();
   await runSentence(page, 'enter "a {{b" into the "Id" Textbox', { timeout: 2000 });
   assert.equal(flagsNow().length, 0);

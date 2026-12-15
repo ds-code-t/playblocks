@@ -36,7 +36,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     hintKinds().map((k) => k.id),
     ['does-not-read', 'repeat-without-count', 'plural-means-two', 'unknown-key', 'spelling', 'it-reach'],
   );
-  // A step that does not read says why (R12-8).
+  // A step that does not read says why.
   const bad = hintsFor(['click the Button..']);
   assert.equal(bad[0]?.id, 'does-not-read');
   // The agents' tools return the same hints.

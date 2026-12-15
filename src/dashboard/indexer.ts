@@ -139,11 +139,11 @@ function insertLaunch(
     l.counts?.flaky ?? 0,
     nul(l.rerunOf),
     source,
-    // Versions (Dan, voice, 2026-12-04 14:00): so the dashboard can show when an error started.
+    // Versions: so the dashboard can show when an error started.
     nul(l.versions?.node),
     nul(l.versions?.playwright),
     nul(l.versions?.playblocks),
-    // The launch name and who started it (2026-12-06): filters for the dashboard and the admin page.
+    // The launch name and who started it: filters for the dashboard and the admin page.
     nul((l as { name?: string }).name),
     nul((l as { initiator?: { host?: string } }).initiator?.host),
     nul((l as { initiator?: { user?: string } }).initiator?.user),
@@ -171,7 +171,7 @@ function insertLaunch(
   const SC = db.prepare('INSERT INTO scores VALUES (?,?,?,?)');
   const SS = db.prepare('INSERT INTO states VALUES (?,?,?)');
   for (const r of runs) {
-    // Signal hits and the failure signature (2026-12-06), from the files beside the record.
+    // Signal hits and the failure signature, from the files beside the record.
     const rd = join(resultsDir, r.id);
     for (const line of readText(join(rd, 'signals.jsonl')).split('\n')) {
       if (!line.trim()) continue;
@@ -189,7 +189,7 @@ function insertLaunch(
         );
       } catch {}
     }
-    // The picture library across the history (batch 3, G83 and G84): each step picture's perceptual
+    // The picture library across the history: each step picture's perceptual
     // hash and colour fingerprint, worked out where it was taken; the page's style fingerprint.
     for (const line of readText(join(rd, 'log.jsonl')).split('\n')) {
       if (!line.includes('"ph"')) continue;
@@ -309,8 +309,8 @@ function insertLaunch(
       A.run(r.id, i, a.name, nul(a.file), a.type);
     });
     for (const t of r.tags ?? []) T.run(r.id, t);
-    // Columns derived from the record's own events (A6): each phrase's counter change (A23), each
-    // audit's category scores (A31), and the state digest at the test's start and end (principle 15).
+    // Columns derived from the record's own events: each phrase's counter change, each
+    // audit's category scores, and the state digest at the test's start and end (principle 15).
     let phraseIdx = 0;
     for (const ev of r.events) {
       if (ev.type === 'phrase') {

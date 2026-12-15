@@ -1,4 +1,4 @@
-// The consonant-pair prefix pattern (B10-1, lexicon row 10), held on the global built-in profile.
+// The consonant-pair prefix pattern, held on the global built-in profile.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONSONANT_PREFIX } from '../describe/index.ts';

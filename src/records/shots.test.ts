@@ -1,4 +1,4 @@
-// Step pictures as locked on 2026-12-06 (batch 3): exact repeats are the only "no change"; a tiny
+// Step pictures as locked on 2026-12-06: exact repeats are the only "no change"; a tiny
 // change gets a tiny share; areas that change by themselves still count, said apart; score only keeps
 // no picture; scoring off keeps pictures without scores.
 import assert from 'node:assert/strict';

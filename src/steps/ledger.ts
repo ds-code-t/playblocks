@@ -1,4 +1,4 @@
-// The ledger (Dan, voice, 2026-12-06 12:29 to 13:06, locked; batch 2, item 7): a light, global,
+// The ledger: a light, global,
 // persistent store that tests may read and write. The dashboard stays a passive record no test
 // reads; the ledger is what a test asks ("has the account service failed in the last hour?").
 //
@@ -162,7 +162,7 @@ export function ledgerAll(root = process.cwd()): LedgerEntry[] {
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** Using the ledger is one of the clean-up triggers (G122): once per process. */
+/** Using the ledger is one of the clean-up triggers: once per process. */
 function ledgerCleanUp(root: string): void {
   try {
     cleanUp(root, localResults(root), 'ledger');

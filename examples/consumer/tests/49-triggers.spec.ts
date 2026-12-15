@@ -1,4 +1,4 @@
-// Triggers (Dan, 2026-12-04, locked): flows that run when something happens. One cheap condition
+// Triggers: flows that run when something happens. One cheap condition
 // first; limits (once, a gap, a delay); watchdogs that run alongside a step and stop it cleanly; the
 // loop limit is a built-in trigger on the master block. Tracked values go to the run's tracked map.
 import { expect } from '@playwright/test';
@@ -12,7 +12,7 @@ test('a page-load trigger fires where the page loaded; once means once', async (
     },
   });
   const before = trackedValues('load').length;
-  // Each load counts, the first included (R12-2): 1, 2, 3.
+  // Each load counts, the first included: 1, 2, 3.
   const seen: number[] = [];
   for (let i = 0; i < 3; i++) {
     await pb('navigate to the "Kitchen" Page');

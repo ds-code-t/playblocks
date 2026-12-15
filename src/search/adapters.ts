@@ -2,7 +2,7 @@
 // becomes a generic input with a pointer per item. A run's log, deep log, what was on screen and
 // OCR text become a sequence; a composite snapshot becomes a tree; a picture becomes an image.
 //
-// Unified search for agents (Dan, voice, 2026-12-06 14:44): one search core, three tiers, over
+// Unified search for agents: one search core, three tiers, over
 // every kind of data PlayBlocks keeps: composite snapshots (the universal form; a live page is
 // searched through its snapshot), logs and deep logs, and screenshots (by the text a person saw at
 // that step, and OCR where an engine exists; never pixels in tier 1).

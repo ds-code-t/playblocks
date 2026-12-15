@@ -49,7 +49,7 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const found = await cli('find', 'the "Deep" Button');
     assert.match(String(found.items![0]), /~scroll page/);
     const ref = String(found.items![0]).split(' ')[0];
-    // The evidence view on the live page: the level, and why a hidden element is hidden (K6).
+    // The evidence view on the live page: the level, and why a hidden element is hidden.
     const ev = await cli('evidence', ref, '--mode', 'full');
     assert.ok(ev.ok, JSON.stringify(ev.err));
     assert.equal((ev.items![0] as { level: string }).level, 'reachable');
@@ -222,7 +222,7 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
     for (const n of ['eval', 'cdp', 'network', 'logs', 'records_rerun', 'call'])
       assert.ok(!names.includes(n), n);
     for (const n of ['open', 'snap', 'find', 'act', 'reveal']) assert.ok(names.includes(n), n);
-    // A known tool outside the human tier says so (round 8, R8-14; it used to say "unknown tool").
+    // A known tool outside the human tier says so (it used to say "unknown tool").
     assert.equal((await h.tool('eval', { js: '1' })).err?.code, 'E_TIER');
     assert.equal((await h.tool('no_such_tool', {})).err?.code, 'E_UNKNOWN_OP');
     assert.ok((await h.tool('open', { url })).ok);

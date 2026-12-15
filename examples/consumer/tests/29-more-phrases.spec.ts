@@ -58,7 +58,7 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   expect(await pb.test('the "Details" Button is visible')).toBe(true);
   expect(data.get('price')).toBe('$12.50');
   // A picture operand: found on a snapshot and screenshot, then clicked through an ordinary locator.
-  // A query belongs in a type's definition (2026-12-13 01:01): the Red Button is defined by it.
+  // A query belongs in a type's definition: the Red Button is defined by it.
   registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>60%' });
   await pb('click the Red Button');
   await pb('ensure the "red clicked" Text is visible');

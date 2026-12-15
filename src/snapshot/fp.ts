@@ -1,4 +1,4 @@
-// A stable name for an element (A9): role, name, the path of tags, and the test id when there is one.
+// A stable name for an element: role, name, the path of tags, and the test id when there is one.
 // The per-snapshot ref stays as it is. The same element on the next snapshot hashes the same.
 import { createHash } from 'node:crypto';
 import type { SNode } from './model.ts';

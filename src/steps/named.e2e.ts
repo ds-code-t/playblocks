@@ -1,4 +1,4 @@
-// Batch 21 (G170): a named element keeps its description, trusted key and snapshot; {{order}} gives
+// Batch 21: a named element keeps its description, trusted key and snapshot; {{order}} gives
 // its type's default value; .live finds it by identity wherever it moved, .query re-runs its
 // description; one falls back to the other with a warning (the namedFallback setting).
 import assert from 'node:assert/strict';

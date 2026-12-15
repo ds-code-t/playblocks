@@ -1,4 +1,4 @@
-// True and false (Dan, 2026-12-03, locked): ifs written inside a sentence, with else if and
+// True and false: ifs written inside a sentence, with else if and
 // else; the false-values rule as the default wherever a value is read as true or false; and a
 // value that carries its own rule ($truthy, $hasValue, $hasNoValue, $asWritten).
 import { expect } from '@playwright/test';
@@ -55,7 +55,7 @@ test('values read by the false-values rule, or by their own rule', async () => {
 });
 
 test('a broken condition is an error, not false', async () => {
-  // An unknown capitalised type name goes to Custom * since 2026-12-09 (lexicon row 9); a lowercase
+  // An unknown capitalised type name goes to Custom * since 2026-12-09; a lowercase
   // one is still unknown, and the condition is an error.
   await expect(pb('if the "Cookie" banner thing is visible, click it')).rejects.toThrow(
     /"banner" is not a known word/,

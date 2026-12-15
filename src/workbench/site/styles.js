@@ -1,4 +1,4 @@
-// The style dictionary (Dan, voice, 2026-12-04 17:10, locked): every visual style in the blocks has
+// The style dictionary: every visual style in the blocks has
 // one entry with its meaning. The Workbench's block info shows it, and agents read the same entry
 // (wb.styles, and the styles of the selected and picked blocks in wb.state), so both always explain
 // a style the same way. The server runs this same file in a sandbox to read it.

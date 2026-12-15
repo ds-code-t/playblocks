@@ -1,4 +1,4 @@
-// Signals (Dan, voice, 2026-12-06 11:52 to 12:17, locked): one registry of things to flag,
+// Signals: one registry of things to flag,
 // matched as on-screen text, on-screen pictures (a picture or a crop), or under-the-hood log
 // matches (an error code, class or message, at any level). PlayBlocks ships universal defaults; a
 // project adds or removes signals through blocks, with the usual inheritance (setting `signals`).

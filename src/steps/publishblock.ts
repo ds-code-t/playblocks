@@ -1,4 +1,4 @@
-// The publish block (Dan, voice, 2026-12-05 10:20 to 10:28, locked): a setting that sits at the
+// The publish block: a setting that sits at the
 // start of what it covers and acts when that finishes. On a step, a block or a flow, at that
 // block's end; on a test, at the test's end; on the master or launch block, at the end of the run.
 // The worker only notes the request in the test's record; the reporter, which writes the record,

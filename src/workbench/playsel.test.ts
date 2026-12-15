@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-// Grok r3 (items 1 and 2): a selection plays its own steps and what is nested in them, never the
+// Grok r3: a selection plays its own steps and what is nested in them, never the
 // steps that only follow; one step shows Play from here alone.
 type B = { id: string; s: string; inputList: unknown[]; getNextBlock(): B | undefined };
 function load() {

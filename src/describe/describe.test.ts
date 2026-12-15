@@ -39,13 +39,13 @@ test('context phrases', () => {
 test('categories: plural, multi-word, custom, unknown', () => {
   assert.deepEqual(getCategory('Buttons')?.roles, ['button']);
   assert.equal(parseDescription('the "Go" Menu item').category, 'Menu item');
-  // Type names are case-sensitive and capitalised (batch 18, G167): lowercase is refused.
+  // Type names are case-sensitive and capitalised: lowercase is refused.
   assert.throws(() => parseDescription('the "Go" menu item'), /is lowercase/);
-  // An underscore counts as a space (batch 15, G161).
+  // An underscore counts as a space.
   assert.equal(parseDescription('the "Go" Menu_item').category, 'Menu_item');
   registerCategory('Card', { roles: [], css: '.card' });
   assert.equal(parseDescription('the "Plan" Card').category, 'Card');
-  // An unknown type name goes to the Custom * fallback (lexicon row 9); switched off, it is refused.
+  // An unknown type name goes to the Custom * fallback; switched off, it is refused.
   assert.equal(parseDescription('the "x" Gizmo').custom, true);
   setTreeNode('global', { unknownTypes: 'off' });
   try {
@@ -189,7 +189,7 @@ test('descriptions: contains as a relation, states as filters after the type', a
   assert.equal(r.context[0].target.ordinal, 1);
   assert.equal(r.context[0].target.text, 'Ann');
   assert.equal(formatDescription(r), 'the Row containing the 1st "Ann" Cell');
-  // with the text, named, which and where "…" are not words of the grammar (2026-12-12).
+  // with the text, named, which and where "…" are not words of the grammar.
   for (const s of [
     'the Cell with' + ' the text "Ann"',
     'the Button named' + ' "Save"',
@@ -221,7 +221,7 @@ test('quantities in descriptions read and write back by their grammar', async ()
     [parseDescription('Buttons').plural, parseDescription('the Button').plural],
     [true, undefined],
   );
-  // exactly is for numbers only (held 2026-12-12): not a case switch before text.
+  // exactly is for numbers only: not a case switch before text.
   assert.throws(() => parseDescription('exactly "Save" Button'));
 });
 

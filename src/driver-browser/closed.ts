@@ -1,4 +1,4 @@
-// Closed shadow roots, through DevTools (Dan, voice, 2026-12-04 16:55).
+// Closed shadow roots, through DevTools.
 // Our in-page capture cannot see inside a closed shadow root, nor stitch a frame that sits in one.
 // DevTools can: it lists every shadow root (closed ones too, nested and declarative, and those in
 // same-process frames), and resolves each into a JavaScript object. We hand each closed root to
@@ -66,7 +66,7 @@ const sessions = new WeakMap<Page, CDPSession | null>();
  * Returns how many were handed over; 0 outside Chromium.
  */
 export async function exposeClosedRoots(page: Page): Promise<number> {
-  // Never a reason for a step to stall (R12-6): DevTools that does not answer in time (a page busy
+  // Never a reason for a step to stall: DevTools that does not answer in time (a page busy
   // navigating, a dialog open) counts as nothing found this time.
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<number>((r) => {

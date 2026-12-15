@@ -12,7 +12,7 @@ export function useRunStore(fn: (k: string) => unknown): void {
 export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
 
 /**
- * A value map entry (Dan, voice, 2026-12-04 14:52 to 15:06, locked): beside each saved value, its
+ * A value map entry: beside each saved value, its
  * fixed id, when it was saved, where it was saved from (the step or flow), for the run map the test
  * that saved it last, and its attributes (masked in logs, masked in screenshots, masked in any case,
  * remembered; more as they come).
@@ -38,13 +38,13 @@ export function nextValueId(): string {
 
 /** Set by context.ts: the step or flow a save is made from, and the current test's title. */
 let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
-// Where a value was saved from is a sentence, which may hold a secret typed into it (R12-7): the
+// Where a value was saved from is a sentence, which may hold a secret typed into it: the
 // template module hands in its masking, which data cannot import.
 let maskFrom: (s: string) => string = (s) => s;
 export function useFromMask(fn: (s: string) => string): void {
   maskFrom = fn;
 }
-// A saved value's masked spans keep only their key (batch 16, G164): the template module hands in
+// A saved value's masked spans keep only their key: the template module hands in
 // its sealing, which data cannot import.
 let sealSaved: (v: unknown, inTest: boolean) => unknown = (v) => v;
 /** `inTest`: the value is saved inside a test; false means it is saved for the worker or the run. */
@@ -77,7 +77,7 @@ export class Scope {
   /** The value map's entries: one per name, beside its value. */
   readonly meta = new Map<string, ValueMeta>();
   /**
-   * Where settings, hooks and triggers come from when that is not the parent (2026-12-04, locked):
+   * Where settings, hooks and triggers come from when that is not the parent:
    * a flow run with "bring my settings" (on by default) takes its caller's, while its values stay
    * sealed (its parent is the master block, not the caller).
    */
@@ -112,7 +112,7 @@ export class Scope {
 
   /** Set a value in this scope. */
   set(key: string, value: unknown): void {
-    // Keys are trimmed when saved (batch 9, D5 8).
+    // Keys are trimmed when saved.
     key = key.trim();
     if (this.#readonly) {
       throw new PbError('E_STATE', `${this.kind} values are read-only here`, {

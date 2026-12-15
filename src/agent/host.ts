@@ -43,7 +43,7 @@ type Res = import('node:http').ServerResponse;
 /** A route group served by the hub under a path prefix, such as the dashboard under /dashboard/. */
 /**
  * A generated page asking for an op it did not declare: the same envelope as every other refusal
- * (msg, fix, retry; round 8, R8-15).
+ * (msg, fix, retry).
  */
 export function pageRefusal(op: string): Envelope {
   return {
@@ -187,7 +187,7 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
         }
         const r = JSON.parse(await body(req)) as InvokeRequest;
         // Generated pages act as the person in human mode, whatever they ask for, and only call
-        // the ops they declared when they were published (C4).
+        // the ops they declared when they were published.
         if (page) {
           r.opts = { ...r.opts, surface: 'gui-human' };
           if (!page.ops.includes(r.op)) {

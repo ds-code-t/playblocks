@@ -8,7 +8,7 @@ import { writeLaunch } from './fakerecords.ts';
 import { buildIndex } from './indexer.ts';
 import { parseSearch, searchWhere } from './search.ts';
 
-// One search, two engines (Dan, 2026-12-04 14:23): every query here runs on node:sqlite (the CLI
+// One search, two engines: every query here runs on node:sqlite (the CLI
 // and MCP) and on sql.js (the page), and both must find the same runs.
 test('every search gives the same runs on node:sqlite and on sql.js', async (t) => {
   const dir = tempDir(t, 'pb-search1-');

@@ -1,4 +1,4 @@
-// The full accessibility tree for a failure record (A28): read by DevTools from outside the page,
+// The full accessibility tree for a failure record: read by DevTools from outside the page,
 // roles and names only, capped. Chromium only; another browser writes none.
 import type { Page } from '@playwright/test';
 

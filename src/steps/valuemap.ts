@@ -1,4 +1,4 @@
-// The value map (Dan, voice, 2026-12-04 14:52 to 15:06, locked): one map for the run and one for the
+// The value map: one map for the run and one for the
 // current test. Each entry has its fixed id, its value, when it was saved, where it was saved from,
 // for the run map which test saved it last, and its attributes. Masked values stay masked here.
 import {
@@ -11,7 +11,7 @@ import {
 } from '../data/index.ts';
 import { maskDeep, maskText } from '../template/index.ts';
 
-// A sentence a value was saved from shows with its secrets masked, as logs do (R12-7).
+// A sentence a value was saved from shows with its secrets masked, as logs do.
 useFromMask(maskText);
 
 export interface ValueEntry extends ValueMeta {

@@ -1,4 +1,4 @@
-// Built-in profiles (formerly platform packs; batch 5, G112; batch 11, G145, G146) switched on by
+// Built-in profiles (formerly platform packs) switched on by
 // what each frame shows: once per page address, every profile's markers are counted in every
 // frame (a few class, id and tag lookups, read only, inside shadow roots too), the setting
 // builtInProfiles pins them on or off, and the profiles switched on put their types in force and
@@ -30,7 +30,7 @@ export function packAttrs(): string[] {
   return [...new Set(inForce.flatMap((k) => PACKS[k]?.nameAttributes ?? []))];
 }
 
-/** The built-in profiles switched on per frame, as the run log names them (G145). */
+/** The built-in profiles switched on per frame, as the run log names them. */
 let perFrame: { frame: string; on: string[] }[] = [];
 
 /** The built-in profiles switched on in each frame of the page last checked. */
@@ -40,7 +40,7 @@ export function profilesPerFrame(): { frame: string; on: string[] }[] {
 
 /**
  * Check every frame's markers once per address and put the matching built-in profiles in force
- * (batch 11, G145): each frame switches on what its own markers call for, counted inside shadow
+ *: each frame switches on what its own markers call for, counted inside shadow
  * roots too; the types of every profile on in any frame are in force; a profile that ships a Main
  * Area has it on. The run log names the profiles switched on per frame.
  */

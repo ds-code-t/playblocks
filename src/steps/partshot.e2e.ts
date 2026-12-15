@@ -1,6 +1,6 @@
-// Pictures of part of the screen (Dan, 2026-12-06, batch 3, G86): one element, cut from the whole
+// Pictures of part of the screen: one element, cut from the whole
 // page so nothing scrolls, attached as an extra picture: never a step picture, never compared step to
-// step, and taken even when step pictures are off. A single test's export carries its pictures (G82).
+// step, and taken even when step pictures are off. A single test's export carries its pictures.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,7 +56,7 @@ test('a picture of one element, with room around it, from a sentence and from a 
   };
   assert.deepEqual(size(shots[0]!.file), [200, 80]);
   assert.deepEqual(size(shots[1]!.file), [220, 100]);
-  // A single test's export carries the pictures it points at (G82).
+  // A single test's export carries the pictures it points at.
   const ex = await main(['records', 'export', record.id], { out: () => {}, cwd: dir, env: {} });
   assert.ok(ex.ok, JSON.stringify(ex.err));
 });

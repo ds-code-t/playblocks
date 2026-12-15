@@ -1,4 +1,4 @@
-// Batches 10 and 11, the restarted build (2026-12-08): G132 (reference icons from eight libraries),
+// Batches 10 and 11, the restarted build: G132 (reference icons from eight libraries),
 // G141 (pseudo-elements read as drawn content), G144 (colour decides severity once identified).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

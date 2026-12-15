@@ -1,4 +1,4 @@
-// Batch 17 (G166): the four template forms; batch 16 and 21 value types (raw, mask, key); the save
+// Batch 17: the four template forms; batch 16 and 21 value types (raw, mask, key); the save
 // check never resolving.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

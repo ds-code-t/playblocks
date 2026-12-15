@@ -1,4 +1,4 @@
-// Locks (2026-12-04): one pool per key; slots, weight, a gap between entries, and a longer gap
+// Locks: one pool per key; slots, weight, a gap between entries, and a longer gap
 // under heavy use. Holders that stop beating their heart free their slots.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
@@ -87,7 +87,7 @@ test('R12: the gap between entries, told to the block; an unreadable last entry 
   await assert.rejects(acquire({ key: 'unreadable', gap: 50, maxWait: 300 }), (e: Error) =>
     e.message.includes(join(dir, 'last')),
   );
-  // Content that is not a time is no entry (R13-1): replaced on the next entry, never a block.
+  // Content that is not a time is no entry: replaced on the next entry, never a block.
   for (const bad of ['', 'abc', '0']) {
     const k = `bad-${bad || 'empty'}`;
     mkdirSync(poolDir(k), { recursive: true });

@@ -1,4 +1,4 @@
-// The embedded web graft (composite rebuild C11): a desktop app's own page, captured through its
+// The embedded web graft: a desktop app's own page, captured through its
 // DevTools port, replaces the accessibility tree's view of it. Here the "app" is Chrome with a
 // DevTools port and the desktop tree is recorded, so the graft runs on any machine with Chrome.
 import assert from 'node:assert/strict';

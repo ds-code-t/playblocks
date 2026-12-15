@@ -43,7 +43,7 @@ export async function findInClosed(
   if (!n && !canvas) return undefined;
   const { pageCapture } = await import('./capture.ts');
   const { Snapshot, query } = await import('../snapshot/index.ts');
-  // The page's composite capture for this moment (C4), shared with picture queries and page data.
+  // The page's composite capture for this moment, shared with picture queries and page data.
   const { file, driver } = await pageCapture(page);
   const snap = new Snapshot(file);
   const closedRefs = new Set(

@@ -19,7 +19,7 @@ export interface CouplingWord {
   word: string;
   /**
    * verb: has its own claim verb (contains); prep: claims with is (is near); with: claims with has.
-   * Decided by the word's kind, never a guess (batch 20).
+   * Decided by the word's kind, never a guess.
    */
   kind: 'verb' | 'prep' | 'with';
   /** The filter form inside a set (containing, near, with). */
@@ -32,7 +32,7 @@ export interface CouplingWord {
   takes: 'value' | 'thing' | 'either';
   /**
    * Its forms were guessed by the rules (a word the dictionary does not know) and not given in the
-   * definition (batch 20, G169): the save check marks it unsure until the definition stores them.
+   * definition: the save check marks it unsure until the definition stores them.
    */
   unsure?: boolean;
   /** Extra typed forms read as this word (the -s and base forms, older spellings). */
@@ -71,7 +71,7 @@ const BUILT_IN_COUPLING: CouplingWord[] = [
   prep('at most', 'value', 'none'),
 ];
 
-/** States: one-parameter filters (section 2), `empty` and `blank` for values too (batch 24). */
+/** States: one-parameter filters, `empty` and `blank` for values too. */
 const BUILT_IN_STATES = [
   'visible',
   'displayed',
@@ -93,8 +93,8 @@ const BUILT_IN_STATES = [
   'red',
   'green',
   'blue',
-  // open/closed and gone dropped (held 2026-12-12): open/close are verbs whose outcomes are
-  // visible/hidden; minimized/maximized are states (held 02:27).
+  // open/closed and gone dropped: open/close are verbs whose outcomes are
+  // visible/hidden; minimized/maximized are states.
   'minimized',
   'maximized',
 ];
@@ -107,14 +107,14 @@ export const QUANTIFIERS = ['every', 'some', 'any', 'no'] as const;
 export type Quantifier = (typeof QUANTIFIERS)[number];
 
 /**
- * The count words before a number (batch 18): exactly is the default, never written. `the only`
- * (held 2026-12-11 16:14) says there are exactly that many; with no number it is one.
+ * The count words before a number: exactly is the default, never written. `the only`
+ *  says there are exactly that many; with no number it is one.
  */
 export const COUNT_WORDS = ['exactly', 'more than', 'fewer than', 'at least', 'at most', 'the only'] as const;
 export type CountWord = (typeof COUNT_WORDS)[number];
 
 /**
- * The units of a duration, in milliseconds (held 2026-12-11 09:30): a unit that says how a value is
+ * The units of a duration, in milliseconds: a unit that says how a value is
  * written is a variant of its type, so `2 hours` is a duration written in hours. One row per unit;
  * the singular is read too (1 hour).
  */
@@ -147,7 +147,7 @@ export function durationUnit(word: string): number | undefined {
   )[w];
 }
 
-/** Value types (lowercase, section 4; batch 18 adds value and label; batch 21 key; batch 28 times). */
+/** Value types (lowercase, section 4; batch 18 adds value and label). */
 const BUILT_IN_VALUE_TYPES = [
   'number',
   'integer',
@@ -168,7 +168,7 @@ const BUILT_IN_VALUE_TYPES = [
   'key',
   'times',
   'matches',
-  // Value types with a pattern and a check (held 2026-12-12 02:51 to 02:56; valuetypes.ts).
+  // Value types with a pattern and a check (valuetypes.ts).
   'time',
   'email',
   'url',
@@ -177,7 +177,7 @@ const BUILT_IN_VALUE_TYPES = [
   'address',
   'loose-address',
   'uuid',
-  // The tagged literals as value types (batch 16, G165): the data builder's; listed so the grammar
+  // The tagged literals as value types: the data builder's; listed so the grammar
   // reads them and never flags them as unknown.
   'raw',
   'mask',
@@ -228,7 +228,7 @@ export function resetWords(): void {
 const defined: Parameters<typeof defineWord>[0][] = [];
 
 /**
- * The project's own words as their definitions plus what was worked out (G169; round 2 finding 6):
+ * The project's own words as their definitions plus what was worked out:
  * the Workbench hands these to the lexicon in the browser with defineWord, so typed text, the spell
  * check and autocomplete know them too.
  */
@@ -315,7 +315,7 @@ export function defineWord(
     | {
         kind: 'coupling';
         word: string;
-        /** Forms worked out once and stored in the definition (G169): they are used as given. */
+        /** Forms worked out once and stored in the definition: they are used as given. */
         forms?: { s?: string; ing?: string };
         verb?: boolean;
         takes?: CouplingWord['takes'];
@@ -341,7 +341,7 @@ export function defineWord(
     def.verb === false
       ? prep(w, def.takes ?? 'thing', def.whole ?? 'none')
       : { ...verbWord(f!.base, def.takes ?? 'thing', def.whole ?? 'none') };
-  // Stored forms win over the rules; forms left to the rules for an unknown word are unsure (G169).
+  // Stored forms win over the rules; forms left to the rules for an unknown word are unsure.
   if (f && def.forms) {
     const ing = def.forms.ing ?? cw.filter;
     const s = def.forms.s ?? cw.claim[0];
@@ -357,7 +357,7 @@ export function defineWord(
   return cw;
 }
 
-/** The project's words whose forms are guesses not yet stored in their definitions (G169). */
+/** The project's words whose forms are guesses not yet stored in their definitions. */
 export function unsureWords(): CouplingWord[] {
   return [...coupling.values()].filter((c) => c.unsure);
 }

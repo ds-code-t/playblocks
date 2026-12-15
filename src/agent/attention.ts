@@ -1,4 +1,4 @@
-// Breadcrumbs (A2). A reply may carry a few pointers to what happened since the last call.
+// Breadcrumbs. A reply may carry a few pointers to what happened since the last call.
 // The rules are definitions (principle 22): shipped defaults that a project's attention.json
 // overrides, removes or adds to, checked so that a row never meets two rules of the same reach.
 import { existsSync, readFileSync } from 'node:fs';

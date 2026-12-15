@@ -108,7 +108,7 @@ export function toInput(
   const tail = Object.entries(params).find(([, p]) => p.rest && p.type === 'strings');
   const free = positional.filter(([k]) => !flags.has(k) && k !== tail?.[0]);
   if (tail) {
-    // A list that takes the trailing words (round 8, R8-17): each positional is one word, the rest
+    // A list that takes the trailing words: each positional is one word, the rest
     // go to the list, after any given with the flag (R9-10: --files and words are both kept).
     const words = rest.slice(free.length);
     for (let i = 0; i < Math.min(free.length, rest.length); i++) input[free[i][0]] = rest[i];

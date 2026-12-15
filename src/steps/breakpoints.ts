@@ -1,4 +1,4 @@
-// Breakpoints (Dan, 2026-12-03, locked): a Workbench run stops before a marked step, with the page
+// Breakpoints: a Workbench run stops before a marked step, with the page
 // open, until the person chooses Continue, Step (the next step) or Stop. Breakpoints belong to
 // Workbench runs only: they come in PLAYBLOCKS_BREAKPOINTS and are never written in a test file,
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
@@ -56,7 +56,7 @@ export async function maybePause(
   const cwd = process.cwd();
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
   rmSync(resumeFile(cwd), { force: true });
-  // Memory while paused (Dan, voice, 2026-12-04 16:40, locked): the value maps go with where the run
+  // Memory while paused: the value maps go with where the run
   // stopped, masked values masked, so the Workbench shows them as a tree.
   let values: unknown;
   try {
@@ -111,7 +111,7 @@ export async function maybePause(
 }
 
 // ---- Play from a block, play a selection, pause and stop from outside, the execution trail ----
-// (Dan, voice, 2026-12-14 about 4:05 to 4:20 PM, locked 4:44 PM: Q19 and the playhead.) Like
+//  Like
 // breakpoints, all of it comes from the Workbench for its own runs (PLAYBLOCKS_SCOPE and files in
 // .playblocks/) and is never written in a test file, so a plain run never sees it.
 
@@ -154,7 +154,7 @@ export function scopeVerdict(sentence: string): 'run' | 'skip' | 'end' {
   return ranInScope(sentence);
 }
 
-/** Where a scoped run notes each step it played, so `test` can say when none did (Grok r3). */
+/** Where a scoped run notes each step it played, so `test` can say when none did. */
 export const scopeRanFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'scope-ran.log');
 function ranInScope(sentence: string): 'run' {
   try {

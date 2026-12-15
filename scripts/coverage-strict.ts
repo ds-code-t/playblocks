@@ -1,4 +1,4 @@
-// The strict full-coverage regression (Dan, voice, 17:35, locked): run only on request
+// The strict full-coverage regression: run only on request
 // (`npm run regression:coverage`), never in `npm run check` or CI. It fails listing every feature
 // that has no test in the demo project or none through the Workbench.
 import { coverageMap, strictGaps } from '../src/cli/coverage.ts';

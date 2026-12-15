@@ -113,7 +113,7 @@ export async function loadActorFiles(root: string): Promise<void> {
 }
 
 /**
- * Users are ordinary data (Dan, 2026-12-02): `User Alice` reads users.alice from the data tree
+ * Users are ordinary data: `User Alice` reads users.alice from the data tree
  * (data/users/alice.yaml, or an alice entry in data/users.yaml). Their names are registered so
  * sentences can name them; their fields are read when they are named.
  */
@@ -372,7 +372,7 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
   else if (pick.index !== undefined) s = all[pick.index - 1];
   else if (pick.which === 'new') s = all.at(-1);
   else if (pick.which === 'next' || pick.which === 'previous') {
-    // A position from the browser in use (Dan, 2026-12-14 9:38 PM): the one opened after it, or before.
+    // A position from the browser in use: the one opened after it, or before.
     const at = st.focus ? all.indexOf(st.focus) : -1;
     s = all[pick.which === 'next' ? at + 1 : at - 1];
     if (at < 0 || !s)
@@ -432,7 +432,7 @@ export async function closeBrowser(info: TestInfo | undefined): Promise<Session 
 // ---------- users ----------
 
 /**
- * Who is current, by level (Dan, 2026-12-02, call 6): naming a user marks the group the sentence
+ * Who is current, by level: naming a user marks the group the sentence
  * runs in, so it holds for the rest of that group and the groups nested in it. When the group
  * ends its mark goes with it, and the user of the level above is current again, without any step
  * naming it. A later group at the same depth is a different group: it starts from its parent.
@@ -544,7 +544,7 @@ function profileValueTypeFiles(root: string): string[] {
 }
 
 /**
- * A file's value types (held 2026-12-12 02:51 to 02:56): valueTypes: { order-id: { pattern, flags,
+ * A file's value types: valueTypes: { order-id: { pattern, flags,
  * mustMatch, of, description, examples } }, or a name and its pattern alone. A file in a profile
  * folder gives that profile's own (profiles/default: the project's).
  */
@@ -590,7 +590,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
-  // Overrides for bad trees (C12): `overrides:` in any selectors file, laid on every snapshot.
+  // Overrides for bad trees: `overrides:` in any selectors file, laid on every snapshot.
   const { setOverrides } = await import('../snapshot/index.ts');
   const overrides: import('../snapshot/index.ts').Override[] = [];
   for (const file of profileTypes) {
@@ -614,7 +614,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         overrides.push({ ...(o as object), file: e.file } as import('../snapshot/index.ts').Override);
       }
     }
-    // A project's own value types (held 2026-12-12 02:51 to 02:56): valueTypes: { order-id: { pattern,
+    // A project's own value types: valueTypes: { order-id: { pattern,
     // flags, mustMatch, of, description, examples } }, or a name and its pattern alone.
     await defineValueTypesFrom(root, e.file, v.valueTypes);
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
@@ -624,14 +624,14 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
     }
-    // A category is a query, or a definition block as data (batch 5, G106/G107): { query, where,
+    // A category is a query, or a definition block as data: { query, where,
     // aliases, plural, variants (references `usual: <built-in>` and queries, with when, unless and
     // keep), routes, words (a query per comparison word, $words standing for the quoted words),
     // states, hiddenNames, mousePath, look, fingerprints, copied }, or `removed` to take a built-in
-    // type out of this project. extends, also and only are gone (CS 36): the error shows the
+    // type out of this project. extends, also and only are gone: the error shows the
     // reference that replaces them.
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
-      // What a type name may hold (locked 2026-12-12 01:45), for names a project writes.
+      // What a type name may hold, for names a project writes.
       const { builtinCategory, checkTypeName } = await import('../describe/index.ts');
       try {
         if (!builtinCategory(name)) checkTypeName(name);
@@ -679,8 +679,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'copied',
         'severity',
         'wordless',
-        // Round 2 of 2026-12-09: confirmed word forms (G169), belonging (G167), the look tokens (row 11),
-        // what wait for means (batch 28) and the default value (batch 21) are slots a file may set.
+        // Round 2 of 2026-12-09: confirmed word forms, belonging, the look tokens (row 11),
+        // what wait for means and the default value are slots a file may set.
         'formsConfirmed',
         'of',
         'lookTokens',

@@ -32,7 +32,7 @@ test('key expressions: sequences, chords, holds and nested holds', () => {
   assert.throws(() => parseKeys('Ctlr+A'), /unknown key "Ctlr"/);
 });
 
-// Keys by system (Dan, voice, 2026-12-04 17:15 to 17:20, locked).
+// Keys by system.
 test('Control is Control everywhere; shortcuts and the key block pick the keys for the system', async () => {
   const { resolveKeys, shortcutList, defineShortcut, currentSystem } = await import('../driver/index.ts');
   const { keysToPress } = await import('./run.ts');

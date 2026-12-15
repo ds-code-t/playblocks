@@ -1,4 +1,4 @@
-// The complete offline copy (G37, locked; K7): a copy of a live page built only from outside,
+// The complete offline copy: a copy of a live page built only from outside,
 // through DevTools, so the page cannot see it being made. It holds every frame (cross-origin ones
 // through their own DevTools session), every shadow root (closed ones too, written as open
 // declarative shadow DOM), the test's state (typed values, ticks, choices, scroll positions as
@@ -14,7 +14,7 @@ export interface CopyOptions {
   /** A container with more children than this is copied as plain markup, not walked (default 500). */
   cut?: number;
   /**
-   * Which fields' values are hidden as secret-looking (batch 7, G120): definitions, or false for
+   * Which fields' values are hidden as secret-looking: definitions, or false for
    * none. Unset: PlayBlocks' built-in rule (agents and the Workbench). A test's failure files pass
    * the setting secretFields.
    */
@@ -31,7 +31,7 @@ export interface CopyResult {
   cuts: number;
   /** Why there is no copy, or what is incomplete. */
   note?: string;
-  /** The browser that drew the page (call 13). */
+  /** The browser that drew the page. */
   browser?: { engine: string; version: string; viewport?: { width: number; height: number } };
 }
 
@@ -52,7 +52,7 @@ export function copyBrowser(html: string): {
 }
 
 /**
- * Open a complete copy in a page of the same engine (call 13): the engine that drew it when it is
+ * Open a complete copy in a page of the same engine: the engine that drew it when it is
  * available, else the closest one, with the difference said. The copy has no scripts; its viewport
  * is the one it was drawn at unless another is asked for.
  */
@@ -321,7 +321,7 @@ export async function completeCopy(page: Page, opts: CopyOptions = {}): Promise<
     const m = (await main.send('Page.getLayoutMetrics')) as {
       cssVisualViewport: { pageX: number; pageY: number; clientWidth?: number; clientHeight?: number };
     };
-    // The browser and version that drew the page, and its viewport (call 13): the copy reopens in
+    // The browser and version that drew the page, and its viewport: the copy reopens in
     // the same engine, and elsewhere in the closest match with the difference flagged.
     const browser = ctx.browser();
     const engine = browser?.browserType().name() ?? 'chromium';

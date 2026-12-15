@@ -1,4 +1,4 @@
-// Field suggestions (Dan, 2026-12-03, locked at 15:37): the schema's base fields, what the
+// Field suggestions: the schema's base fields, what the
 // step's action returns, and fields seen in past runs with a sample. Records are only read.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

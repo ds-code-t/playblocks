@@ -1,4 +1,4 @@
-// Keys by system (Dan, voice, 2026-12-04 17:15 to 17:20, locked). "Control" is the real Control key
+// Keys by system. "Control" is the real Control key
 // on every system. A key block has a slot for each system and presses the one for the system it
 // runs on; the built-in shortcuts (Select all, Copy, Paste …) are made from that block, so opening
 // one shows exactly which keys it presses, and a project makes its own the same way.
@@ -56,7 +56,7 @@ export function shortcutList(): Shortcut[] {
   return [...table.values()].sort((a, b) => Number(b.builtIn) - Number(a.builtIn));
 }
 
-/** Shortcut names from the profiles in force (batch 11, G142): above the project's and the built-ins. */
+/** Shortcut names from the profiles in force: above the project's and the built-ins. */
 const fromProfiles = new Map<string, Shortcut>();
 
 /** Put the profiles' shortcut names in force, replacing the set before. */

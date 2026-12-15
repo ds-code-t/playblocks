@@ -199,7 +199,7 @@ function writeEditedSteps(model: SpecModel): void {
       try {
         readStep(sentence, reach);
       } catch (e) {
-        // A type chosen through Custom * (batch 17, row 9) is saved as written: it reads through
+        // A type chosen through Custom * is saved as written: it reads through
         // the unknown-type fallback where a profile turns it on, and is flagged until defined.
         if (!/unknown element category/.test((e as Error).message)) throw e;
       }
@@ -258,7 +258,7 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
     )
       out.push(relative(root, p).replaceAll(sep, '/'));
   }
-  // Natural order: tests/2-x before tests/10-x (round 8, R8-19e).
+  // Natural order: tests/2-x before tests/10-x.
   return out.sort(naturalCompare);
 }
 
@@ -442,7 +442,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
       for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: n + 1, problem: p, sentence });
     }
   });
-  // `it` over the file's real nesting (batch 26, G175): under a subjectless header it is an error.
+  // `it` over the file's real nesting: under a subjectless header it is an error.
   out.push(...itReachProblems(text));
   return out.sort((a, b) => a.line - b.line);
 }
@@ -461,7 +461,7 @@ export const checkOp = defineOp({
       ...files.flatMap((f) =>
         checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
       ),
-      // Word forms still guessed in the project's definitions (batch 20, G169): unsure until confirmed.
+      // Word forms still guessed in the project's definitions: unsure until confirmed.
       ...(i.file ? [] : unsureFormProblems().map((p) => ({ file: 'definitions', line: 0, ...p }))),
     ];
   },
@@ -663,7 +663,7 @@ export const runsLog = defineOp({
           saves: ev
             .filter((e) => e.type === 'save')
             .map((e) => ({ step: e.step, at: e.at, key: e.key, value: e.value, to: e.to })),
-          // Triggers that fired (2026-12-04): shown where they fired, never replayed.
+          // Triggers that fired: shown where they fired, never replayed.
           triggers: ev
             .filter((e) => e.type === 'trigger')
             .map((e) => ({
@@ -715,7 +715,7 @@ export const runsAttachment = defineOp({
 });
 
 /**
- * The flipbook block's data (Dan, 2026-12-06 18:48, batch 3, G94): a run's timeline, frame by frame,
+ * The flipbook block's data: a run's timeline, frame by frame,
  * with the marks (changes, what appeared, input) and the pointer, for the Workbench player.
  */
 export const runsFlip = defineOp({
@@ -738,7 +738,7 @@ export const runsFlip = defineOp({
   },
 });
 
-// ---------- the launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked) ----------
+// ---------- the launch block ----------
 // It replaces the personal preferences file (.playblocks/prefs.json): the person's own choices are
 // the launch block's Workbench layer, kept while the Workbench runs and never saved to a file.
 
@@ -782,7 +782,7 @@ export const launchSet = defineOp({
   },
 });
 
-// ---------- field suggestions (Dan, 2026-12-03, locked at 15:37): schema, then past runs ----------
+// ---------- field suggestions: schema, then past runs ----------
 
 /** Every path in a value, with a short sample (lists by their first item). */
 function pathsOf(v: unknown, at = '', out: { path: string; sample: string }[] = [], depth = 0): typeof out {
@@ -882,7 +882,7 @@ export const fieldsSuggest = defineOp({
   },
 });
 
-// ---------- reserved objects (Dan, 2026-12-03, locked) ----------
+// ---------- reserved objects ----------
 
 const BUILT_IN_RESERVED = [
   {
@@ -969,7 +969,7 @@ export const reservedList = defineOp({
   },
 });
 
-// ---------- picture mode (Dan, 2026-12-03, locked): the frozen page of each step ----------
+// ---------- picture mode: the frozen page of each step ----------
 
 /** frozen/<spec without its extension>/ for a spec file in the project. */
 function specFrozenDir(cwd: string, file: string): string {
@@ -1198,7 +1198,7 @@ export const flowsMap = defineOp({
 });
 
 /**
- * Flows that run as tests (Dan, 2026-12-03, locked): write the spec file that imports every flows
+ * Flows that run as tests: write the spec file that imports every flows
  * file and calls flowTests(). It lives in tests/ when the project has that folder, else at the root.
  */
 export const flowsTests = defineOp({
@@ -1225,7 +1225,7 @@ export const makeValues = defineOp({
   run: (i: { sentences: string[] }) => stepValues(i.sentences),
 });
 
-/** Make steps into a flow or a test, or a seen request into a service call (Dan, 2026-12-03, locked). */
+/** Make steps into a flow or a test, or a seen request into a service call. */
 export const makeInto = defineOp({
   name: 'make.into',
   summary:
@@ -1285,7 +1285,7 @@ export const makeRequests = defineOp({
   },
 });
 
-/** Where a Workbench run is paused at a breakpoint (Dan, 2026-12-03, locked), or null. */
+/** Where a Workbench run is paused at a breakpoint, or null. */
 export const pauseState = defineOp({
   name: 'pause.state',
   summary: 'Where the running test is paused at a breakpoint, or null',
@@ -1321,7 +1321,7 @@ export const pauseRequest = defineOp({
   },
 });
 
-/** The execution trail of a Workbench run: the step running now and the two before it (m35). */
+/** The execution trail of a Workbench run: the step running now and the two before it. */
 export const runTrail = defineOp({
   name: 'trail.state',
   summary:
@@ -1369,7 +1369,7 @@ export const pauseResume = defineOp({
 });
 
 /**
- * Memory while paused, for agents (Dan, voice, 2026-12-04 16:42, locked): small reads of named keys,
+ * Memory while paused, for agents: small reads of named keys,
  * masked, never a full dump. Without keys: the names and ids only.
  */
 export const pauseValues = defineOp({
@@ -1429,7 +1429,7 @@ async function sessionWithOverlay(
   const c = collabOf(ctx);
   const s = m.get(id);
   // Placements, walkthroughs, pointing, demonstrations and recording draw in the page. A desktop
-  // session draws placements in its overlay window when it guides that way (G154); otherwise the
+  // session draws placements in its overlay window when it guides that way; otherwise the
   // chat window guides the person there.
   if (!s.page) {
     if (opts.desktop && s.kind === 'desktop' && c.desktopMode(s) === 'overlay' && s.driver.overlay)
@@ -1478,7 +1478,7 @@ export const chatSend = defineOp({
       const s = m.get(i.session);
       if (s.page) await c.attach(s);
     }
-    // A generated page may only attach files from the project (C4); agents may attach any file.
+    // A generated page may only attach files from the project; agents may attach any file.
     const file = i.file
       ? ctx.services.page
         ? safePath(ctx.cwd, i.file)
@@ -2007,7 +2007,7 @@ export const wbReport = defineOp({
   run(i: { state: Record<string, unknown>; event?: { type?: string } & Record<string, unknown> }, ctx) {
     const c = collabOf(ctx);
     c.guiState = i.state;
-    // The person changed the selection (W10): an event the agent can wait for (events.wait).
+    // The person changed the selection: an event the agent can wait for (events.wait).
     if (i.event?.type) {
       const { type, ...data } = i.event;
       c.log(String(type), data);
@@ -2311,7 +2311,7 @@ export const guideList = defineOp({
     try {
       const { s, c } = await sessionWithOverlay(ctx, i.session);
       const seen = await c.report(s);
-      // A placement made on another page is away: kept, not drawn here (R9-4).
+      // A placement made on another page is away: kept, not drawn here.
       onPage = c.placementsFor(s).map((p) => {
         const { id: _id, ...view } = seen[p.id] ?? {};
         if (p.away) return { id: p.id, kind: p.kind, ref: p.ref, away: true };
@@ -2704,7 +2704,7 @@ export const codeSave = defineOp({
 });
 
 /**
- * The element types as a family (batch 15, G161): each type with the types it builds on (its
+ * The element types as a family: each type with the types it builds on (its
  * references to other types) and the types that build on it, for the Workbench's second dropdown
  * beside a chosen type, and whether a plural form is a guess (batch 20: shown greyed and unsure).
  */
@@ -2741,7 +2741,7 @@ export const typesFamily = defineOp({
         buildsOn: builds.get(name) ?? [],
         variants: [...builds].filter(([, on]) => on.includes(name)).map(([n]) => n),
         plural,
-        // A plural the dictionary does not know and nobody wrote down is a guess (batch 20).
+        // A plural the dictionary does not know and nobody wrote down is a guess.
         ...(d.source !== 'built-in' &&
         dict.unsure &&
         dict.word.toLowerCase() === plural.toLowerCase() &&
@@ -2753,7 +2753,7 @@ export const typesFamily = defineOp({
   },
 });
 
-/** The types whose word forms a person confirmed (batch 20), from the project's selectors file. */
+/** The types whose word forms a person confirmed, from the project's selectors file. */
 function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<string, string> } {
   const file = join(cwd, 'categories.selectors.yaml');
   const confirmed = new Set<string>();

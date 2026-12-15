@@ -1,4 +1,4 @@
-// The platform test pages and the everyday kinds of page (batch 11, G149, G150): the shared steps
+// The platform test pages and the everyday kinds of page: the shared steps
 // run on a few pages here (the whole table: node scripts/platform-coverage.ts --everyday --write,
 // docs/regression/platform-coverage.md). A page that loses steps it passed shows here first.
 import assert from 'node:assert/strict';

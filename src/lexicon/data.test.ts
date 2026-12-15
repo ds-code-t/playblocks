@@ -1,4 +1,4 @@
-// Data elements (lexicon row 16): Data Table, Data Row, Data Cell, the split defined by the whole,
+// Data elements: Data Table, Data Row, Data Cell, the split defined by the whole,
 // `of`, and data turning into its value where text is expected.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

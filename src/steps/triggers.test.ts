@@ -1,4 +1,4 @@
-// Triggers (2026-12-04): checked like hooks, merged by name, and reach decides where they apply.
+// Triggers: checked like hooks, merged by name, and reach decides where they apply.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scope } from '../data/index.ts';

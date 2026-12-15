@@ -1,4 +1,4 @@
-// Repeat over any list in the Workbench (Dan, 2026-12-03, locked): "for every" / "for any" with a
+// Repeat over any list in the Workbench: "for every" / "for any" with a
 // "use as context" tick, the current-item and loop-count pills, and a named table shown read-only
 // under a "for every row of" repeat, with a local copy on request.
 import assert from 'node:assert/strict';

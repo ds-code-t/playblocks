@@ -1,4 +1,4 @@
-// The grammar a project's steps are read with (the grammar core, 2026-12-13): the shipped
+// The grammar a project's steps are read with: the shipped
 // definitions of the backbone, the element types the project has (the catalog, its profiles and its
 // own types, from src/describe), and the project's own kinds, templates and words in `grammar.json`
 // at the project's root, then the same file in each profile of the chain in force (Dan, 2026-12-14
@@ -172,7 +172,7 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
   for (const k of patternNames(cwd))
     if (!words.has(k) && !own.has(k)) types.push({ key: k, kind: 'valuetype' });
   // So are the project's own value types (valuetypes.selectors.yaml) and those of the profiles in
-  // force (profiles/<name>/valuetypes.selectors.yaml): a value type is a word (Grok GUI finding 3).
+  // force (profiles/<name>/valuetypes.selectors.yaml): a value type is a word.
   // Only those defined in a file (shipped value types are words already, some as forms of others).
   const spelled = new Set(
     DEFINITIONS.words.flatMap((w) => [

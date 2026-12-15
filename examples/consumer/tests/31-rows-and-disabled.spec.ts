@@ -1,4 +1,4 @@
-// Rows switched off and disabled steps (Dan, 2026-12-03, locked): a row stays in its table, marked
+// Rows switched off and disabled steps: a row stays in its table, marked
 // off; row tests list it as skipped and repeats pass it by. Rows to run: PLAYBLOCKS_ROWS="1 3"
 // (or playblocks test --rows "1 3") keeps only those rows of every table-driven test.
 import { expect } from '@playwright/test';

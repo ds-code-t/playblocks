@@ -207,7 +207,7 @@ export function logTimings(label: string, t0: number, report?: string, budgetS?:
 }
 
 /**
- * Where each run's own bookkeeping went (round 10, R10-4): for each launch under a project folder,
+ * Where each run's own bookkeeping went: for each launch under a project folder,
  * the runner's Git and library time, and for each nested run (a test called by path), its start,
  * first-test, setup, test and after-test time.
  */
@@ -263,7 +263,7 @@ export function freePort(): Promise<number> {
 }
 
 /**
- * A failed nested test, readable from a CI log (R12-6): its errors, the step that failed or was
+ * A failed nested test, readable from a CI log: its errors, the step that failed or was
  * running last with every phrase's time, the last events, and where the trace is.
  */
 export function failureReport(
@@ -279,7 +279,7 @@ export function failureReport(
   dir: string,
 ): string {
   const steps = [...(r.steps ?? [])].sort((a, b) => a.start - b.start);
-  // A timeout lands in a step that never failed on its own: mark the longest one (R13-4).
+  // A timeout lands in a step that never failed on its own: mark the longest one.
   const timedOut = /timed ?out/i.test(r.status) || JSON.stringify(r.errors).includes('Test timeout');
   const longest = timedOut
     ? steps.reduce<(typeof steps)[number] | undefined>((m, x) => (!m || x.ms > m.ms ? x : m), undefined)
@@ -306,7 +306,7 @@ export function failureReport(
   return lines.join('\n');
 }
 
-/** Every desktop app opened in a results folder: "app opened: Notepad, a new window of notepad, 165 ms" (R14-3). */
+/** Every desktop app opened in a results folder: "app opened: Notepad, a new window of notepad, 165 ms". */
 export function appOpenTimes(results: string): string[] {
   const out: string[] = [];
   if (!existsSync(results)) return out;

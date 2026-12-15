@@ -1,4 +1,4 @@
-/* Autocomplete and spell check for typed steps (batch 20, G169): from the word list in force (the
+/* Autocomplete and spell check for typed steps: from the word list in force (the
    lexicon's words, the element types with their plurals, the verbs and actors), never from a
    general dictionary. Quoted values, slots, templates, patterns and numbers are never checked.
    Plain browser script; the unit tests load it in Node. */

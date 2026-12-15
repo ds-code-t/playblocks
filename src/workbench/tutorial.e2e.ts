@@ -1,4 +1,4 @@
-// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u; P17 names): the Workbench
+// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u): the Workbench
 // tutorial runs with no agent, one step at a time, waiting for the person; it names the Explorer
 // modes, the canvas tabs and the Inspector tabs; every block has a mini tutorial; the scratch area
 // is kept in the browser across a reload and nothing is written under the project. No modal.

@@ -1,4 +1,4 @@
-// Investigation 6 (2026-12-11): the two stores in the template module that had no owner and no
+// Investigation 6: the two stores in the template module that had no owner and no
 // release. A masked text belongs to the test that masked it; the compiled-expression cache is bounded.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

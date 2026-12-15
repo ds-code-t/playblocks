@@ -194,7 +194,7 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
 }
 
 /**
- * A trigger's action (2026-12-04): the same items as a hook's (a sentence, a flow, a built-in
+ * A trigger's action: the same items as a hook's (a sentence, a flow, a built-in
  * item), titled "trigger: <name>". Hooks and triggers share this machinery.
  */
 export async function runTriggerItem(name: string, item: HookItem, kit: HookKit): Promise<void> {

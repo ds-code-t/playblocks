@@ -1,4 +1,4 @@
-/* Steps in the locked grammar as editable rows (batches 19 to 28; judgment call 9 of 2026-12-09).
+/* Steps in the locked grammar as editable rows.
 
    The rows use the lexicon module itself (window.pbLex, served by libserve.ts): its claim splitter
    (popClaim, pushClaim), its word forms (formFor, writeClaim) and its writer (writeOperand), never
@@ -136,7 +136,7 @@
       const out = [];
       for (const s of L.stateWords()) out.push(`s:${s}`);
       for (const w of L.couplingWords()) out.push(`c:${w.word}`);
-      // has a value, and the parts compared with where (locked 2026-12-12 01:45).
+      // has a value, and the parts compared with where.
       out.push('v');
       for (const part of ['identifier', 'label', 'text', 'value'])
         for (const w of ['is', 'contain', 'start with', 'end with']) out.push(`p:${part}:${w}`);
@@ -149,7 +149,7 @@
       return L.writeCheck(check);
     }
 
-    /** Add a piece (batch 24): the claim goes back into the set, the new piece takes the slot. */
+    /** Add a piece: the claim goes back into the set, the new piece takes the slot. */
     function addPiece(check, key) {
       const subject = check.claim && check.claim.kind !== 'exists' ? L.pushClaim(check) : check.subject;
       return { subject, claim: pieceOf(key), popped: 'filter' };
@@ -298,7 +298,7 @@
     ['no', 'no'],
     ['–', ''],
   ];
-  // A position's ends (batch 27): first and last are choices, then counted from either end.
+  // A position's ends: first and last are choices, then counted from either end.
   const ENDS = () => [
     ['first', 'first'],
     ...Array.from({ length: 19 }, (_, k) => [ORD(k + 2), String(k + 2)]),
@@ -417,7 +417,7 @@
     const leadVal = lead.quant ?? (lead.article === 'the' || lead.position ? 'the' : '');
     row.appendField(new B.FieldDropdown(leads, watch), `${p}_LLEAD`);
     block.setFieldValue(leads.some((l) => l[1] === leadVal) ? leadVal : leads[0][1], `${p}_LLEAD`);
-    // The position pill (batch 27): number, end, optional `to` end; every + a number is every Nth.
+    // The position pill: number, end, optional `to` end; every + a number is every Nth.
     const pos = M.posOf(lead);
     const ends = () => {
       const all = ENDS();
@@ -487,7 +487,7 @@
     return { plural };
   }
 
-  /** The claim slot (batch 24): yellow, its words agreeing with the subject. */
+  /** The claim slot: yellow, its words agreeing with the subject. */
   function claimFields(block, row, p, check, plural) {
     const B = Blockly;
     const M = api.model(window.pbLex);
@@ -547,7 +547,7 @@
     };
   }
 
-  /** The no-action label (batch 28): short, flagged, with the quiet hint as its tooltip. */
+  /** The no-action label: short, flagged, with the quiet hint as its tooltip. */
   function noActionLabel(row, a, p) {
     if (!a?.noAction) return;
     const f = new Blockly.FieldLabelSerializable('no action', 'pb-noaction');

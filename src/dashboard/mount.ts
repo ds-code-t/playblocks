@@ -71,7 +71,7 @@ export function dashboardMount(o: DashboardMountOptions) {
   return {
     prefix: '/dashboard/',
     async handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-      // A run's trace opens directly when the hub serves the dashboard (Dan, 2026-12-04 14:24).
+      // A run's trace opens directly when the hub serves the dashboard.
       // A record keeps its trace's path from the record's folder; only a .zip inside the project
       // (the results folder's parent) is opened.
       if (req.method === 'POST' && url.pathname === '/dashboard/open-trace') {

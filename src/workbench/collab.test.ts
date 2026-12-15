@@ -1,4 +1,4 @@
-// What the person reads when a live step fails (round 8, R8-19d).
+// What the person reads when a live step fails.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PbError } from '../registry/index.ts';

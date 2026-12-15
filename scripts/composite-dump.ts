@@ -63,7 +63,7 @@ async function desktop(app: string, name: string): Promise<void> {
     const ms = Math.round(performance.now() - t);
     const file = join(out, `desktop-${name}.uia.json`);
     const { bulk, providers } = tree as { bulk?: string; providers?: string };
-    // OCR, best effort: how many words the system reads in the window (C10).
+    // OCR, best effort: how many words the system reads in the window.
     let ocr: string | number | undefined;
     const rect = (tree as { rect?: [number, number, number, number] }).rect;
     const reader = (backend as { ocr?: (r: [number, number, number, number]) => Promise<unknown[]> }).ocr;

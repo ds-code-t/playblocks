@@ -21,7 +21,7 @@ test('paths and indexes', () => {
   assert.equal(r('{{orders[0].id}}'), 'A1');
   assert.equal(r('{{orders[-1].id}}'), 'C3');
   assert.equal(r('Hi {{customer.name}}!'), 'Hi Ava!');
-  // Only a real template counts (batch 9): whitespace just inside a brace, or a line break inside,
+  // Only a real template counts: whitespace just inside a brace, or a line break inside,
   // is plain text; spaces in the middle are fine.
   assert.equal(r('Hi {{ customer.name }}!'), 'Hi {{ customer.name }}!');
   assert.equal(r('Hi {{customer.name }}!'), 'Hi {{customer.name }}!');
@@ -55,7 +55,7 @@ test("functions: PlayBlocks' own $ functions and JSONata's; the old pipes are an
 
 test("nothing found is null (the pill's default); $required makes it fail", () => {
   assert.equal(r('{{custmer.name}}'), null);
-  // Inside text it stays as written, to be filled later (2026-12-05), and is noted as unfilled.
+  // Inside text it stays as written, to be filled later, and is noted as unfilled.
   assert.equal(r('Hello {{custmer.name}}!'), 'Hello {{custmer.name}}!');
   assert.throws(
     () => r('{{$required(custmer.name)}}'),
@@ -70,7 +70,7 @@ test("nothing found is null (the pill's default); $required makes it fail", () =
 test('escapes', () => {
   assert.equal(r('\\{{customer.name}}'), '{{customer.name}}');
   assert.deepEqual(scan('a\\{{b'), [{ kind: 'text', text: 'a{{b' }]);
-  // An unclosed {{ on one line is plain text, not an error (B9-1, batch 14, G157).
+  // An unclosed {{ on one line is plain text, not an error.
   assert.equal(r('{{customer.name'), '{{customer.name');
   assert.equal(r('a {{b and {{customer.name}}'), 'a {{b and Ava');
   assert.deepEqual(scan('{{x'), [{ kind: 'text', text: '{{x' }]);

@@ -1,4 +1,4 @@
-// Running in the background (Dan, 2026-12-03, locked): any run (a flow, a step, a service call)
+// Running in the background: any run (a flow, a step, a service call)
 // can start and let the test move straight on. Every step record carries a live status as
 // ordinary values ($status: running, passed, failed, soft-failed; $runs: how many times it ran),
 // so waits, whiles, repeats and ifs can use them ("wait until the "Upload" step has finished").

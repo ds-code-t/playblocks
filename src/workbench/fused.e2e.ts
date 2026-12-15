@@ -1,4 +1,4 @@
-// G219 (Dan, 2026-12-14, locked): a fused definition is not a block of its own. `:>` lines show as
+// G219: a fused definition is not a block of its own. `:>` lines show as
 // a thick top of the next step block and `<:` lines as a thick bottom of the step before, each a row
 // marked "defines x"; an untouched file saves byte for byte with them back as their own lines.
 import assert from 'node:assert/strict';

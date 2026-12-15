@@ -101,7 +101,7 @@ test('records pin keeps a launch from pruning; records clean uses the utilities 
   assert.ok(existsSync(join(results, id, 'pinned')));
   await cli('records', 'pin', id, '--off');
   assert.ok(!existsSync(join(results, id, 'pinned')));
-  // The utilities block's defaults (G122): 3 days and 2GB; records clean runs them now.
+  // The utilities block's defaults: 3 days and 2GB; records clean runs them now.
   const { readUtilities } = await import('../records/index.ts');
   assert.deepEqual(readUtilities(cwd).cleanUp, {
     days: 3,

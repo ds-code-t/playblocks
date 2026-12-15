@@ -112,7 +112,7 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr hkl);
   [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
   // Windows drops input to a window of a higher integrity level (an app run as administrator)
-  // and SendInput then reports that nothing was sent (C10): say so instead of reporting ok.
+  // and SendInput then reports that nothing was sent: say so instead of reporting ok.
   static void Send(System.Collections.Generic.List<INPUT> list, int batch, int gap) {
     int size = Marshal.SizeOf(typeof(INPUT));
     for (int k = 0; k < list.Count; k += batch) {
@@ -176,8 +176,8 @@ public static class PbInput {
   // has no plain key for (CJK, emoji, AltGr or dead-key characters) goes as Unicode packets.
   // Windows keeps the character of a packet in one place per app until the app reads it, so two
   // packets in the queue at once both read as the second one. A busy app read "abc def ghi" as
-  // "abc iiiiiii" (round 1), and the two halves of an emoji as two low halves, which no Backspace
-  // fixes (round 6). So each UTF-16 unit goes as its own packet, and before and after each one the
+  // "abc iiiiiii", and the two halves of an emoji as two low halves, which no Backspace
+  // fixes. So each UTF-16 unit goes as its own packet, and before and after each one the
   // helper waits until the app has taken in what was sent (WaitForInputIdle), with a short pause
   // as a floor. Shift is pressed and released on its own with pauses around the key, because an
   // app that is behind may read the Shift state when it gets to the key, not when the key was
@@ -1082,7 +1082,7 @@ export type HelperSpawn = (
   opts: SpawnOptionsWithoutStdio,
 ) => ChildProcessWithoutNullStreams;
 
-/** Per-command time limits in ms (C2): long enough for a slow app, short enough not to hang a session. */
+/** Per-command time limits in ms: long enough for a slow app, short enough not to hang a session. */
 export function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number {
   if (cmd === 'attach' || cmd === 'tree') return 120_000;
   if (cmd === 'ocr' || cmd === 'ocrfile') return 60_000;
@@ -1098,10 +1098,10 @@ export class PowerShellUiaBackend implements UiaBackend {
   #spawn: HelperSpawn;
   #platform: string;
   #timeout: typeof requestTimeout;
-  /** Set once a window is attached: a helper that dies after that cannot carry on (C1). */
+  /** Set once a window is attached: a helper that dies after that cannot carry on. */
   #attached = false;
   #dead?: PbError;
-  /** The attached window's process, to close a launched window when the helper is gone (R6-3). */
+  /** The attached window's process, to close a launched window when the helper is gone. */
   #pid?: number;
   #closePid: (pid: number) => void;
 
@@ -1132,7 +1132,7 @@ export class PowerShellUiaBackend implements UiaBackend {
     this.#waiting.clear();
   }
 
-  /** The helper is gone: every waiting call fails, and an attached session is dead (C1, C7). */
+  /** The helper is gone: every waiting call fails, and an attached session is dead. */
   #lost(e: PbError, proc: ChildProcessWithoutNullStreams): void {
     if (this.#proc !== proc) return;
     this.#proc = undefined;
@@ -1192,7 +1192,7 @@ export class PowerShellUiaBackend implements UiaBackend {
     const id = ++this.#id;
     return new Promise<T>((res, rej) => {
       // A UI Automation call that never returns (a modal owned by another thread) would hang
-      // every later call: kill the helper and fail them all with the command's name (C2).
+      // every later call: kill the helper and fail them all with the command's name.
       const timer = setTimeout(
         () => {
           this.#lost(
@@ -1258,7 +1258,7 @@ export class PowerShellUiaBackend implements UiaBackend {
   async resize(root: string, width: number, height: number) {
     await this.request('resize', { root, width, height });
   }
-  /** Words read from the screen by Windows' own OCR, best effort (composite rebuild C10). */
+  /** Words read from the screen by Windows' own OCR, best effort. */
   async ocr(r: [number, number, number, number]): Promise<OcrWord[]> {
     return this.request<OcrWord[]>('ocr', { x: r[0], y: r[1], w: r[2], h: r[3] });
   }
@@ -1298,7 +1298,7 @@ export class PowerShellUiaBackend implements UiaBackend {
       await this.request('pasteDone', {}).catch(() => {});
     }
   }
-  /** Close the window only when the session launched it (C3); always end the helper, killing a stuck one. */
+  /** Close the window only when the session launched it; always end the helper, killing a stuck one. */
   /** Stop a helper that never attached to a window (a one-shot picture read). */
   end(): void {
     const proc = this.#proc;
@@ -1312,7 +1312,7 @@ export class PowerShellUiaBackend implements UiaBackend {
       const timer = new Promise((r) => setTimeout(r, 5000).unref?.());
       await Promise.race([this.request('close', { root }).catch(() => {}), timer]);
     } else if (opts.launched && this.#pid && (this.#dead || !proc)) {
-      // The helper is gone (R6-3): close the window the session launched through its process.
+      // The helper is gone: close the window the session launched through its process.
       try {
         this.#closePid(this.#pid);
       } catch {

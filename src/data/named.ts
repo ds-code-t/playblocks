@@ -1,4 +1,4 @@
-// Named and saved elements (batch 21, G170; Dan, voice, 2026-12-08 21:27 to 22:06, locked 22:06).
+// Named and saved elements.
 //
 // Saving or naming an element (`for every Row as "order":`, a save of an element) stores three things
 // together: the description it was found by, its trusted key (identity, batch 14), and a snapshot of
@@ -7,7 +7,7 @@
 // its text); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
 // same element by identity, wherever it moved; `{{order.query}}` re-runs the original description.
 // If one cannot be found it falls back to the other with a warning (configurable), never silently.
-// The names `.live` and `.query` go in as they are; Dan revisits them after this build (23:04).
+// The names `.live` and `.query` go in as they are; Dan revisits them after this build.
 import { PbError } from '../registry/index.ts';
 import { currentScope } from './context.ts';
 import type { Scope } from './scope.ts';
@@ -45,7 +45,7 @@ export function useTypeDefaultValue(fn: (type: string) => DefaultValueRule | und
   typeRule = fn;
 }
 
-// PlayBlocks' built-in types (G170): the type definitions carry `defaultValue` too (describe's
+// PlayBlocks' built-in types: the type definitions carry `defaultValue` too (describe's
 // catalog); these back them up where the describe module is not loaded.
 for (const t of ['textbox', 'text box', 'dropdown', 'select', 'combobox', 'slider'])
   registerDefaultValue(t, 'value');
@@ -69,7 +69,7 @@ export class NamedElement {
   readonly name: string;
   readonly type: string;
   readonly description: string;
-  /** The trusted key (batch 14 identity): opaque here, given and used by the steps module. */
+  /** The trusted key: opaque here, given and used by the steps module. */
   readonly key: unknown;
   readonly snapshot: ElementSnapshot;
 

@@ -60,7 +60,7 @@ export interface Placement {
   /** The page it was placed on (origin and path, R10-2): drawn only there, found again there after a reload. */
   url?: string;
   /**
-   * The page's document when it was placed (R9-4): a same-document navigation (pushState, a
+   * The page's document when it was placed: a same-document navigation (pushState, a
    * query or hash change by script) keeps it, a new document does not.
    */
   gen?: number;
@@ -84,7 +84,7 @@ export function shortError(e: Error): string {
 
 /**
  * Which page an address is, for placements: its origin and path. The query and hash are left out
- * (round 10, R10-2): a reload after pushState('?tab=3'), or coming back with another query, is the
+ *: a reload after pushState('?tab=3'), or coming back with another query, is the
  * same page, whatever was pushed to the overlay in between. Another path is another page.
  */
 export const pageKey = (u: string): string => {
@@ -181,7 +181,7 @@ export function describeAction(
 ): RecordedStep {
   const cat = ROLE_CATEGORY[n.role];
   let target: string | undefined;
-  // Human mode names only what a person sees (Dan, 2026-12-06): when the element's name is one only
+  // Human mode names only what a person sees: when the element's name is one only
   // a screen reader hears, record the words it shows, or else its place among its kind.
   const shownAttr = n.el?.getAttribute?.('data-pb-shown');
   const shownParts = shownAttr ? shownAttr.split(' | ').filter(Boolean) : [];
@@ -227,7 +227,7 @@ export function describeAction(
         sentence: target && `select ${q(value ?? '')} from ${target}`,
         code: `await ${loc}.selectOption({ label: ${q(value ?? '')} });`,
       };
-    // check and uncheck are not verbs (held 2026-12-12 02:27): the box was clicked.
+    // check and uncheck are not verbs: the box was clicked.
     case 'check':
       return { sentence: target && `click ${target}`, code: `await ${loc}.check();` };
     case 'uncheck':
@@ -308,7 +308,7 @@ export class Collab extends EventEmitter {
   #recQueue: Promise<void> = Promise.resolve();
   /** The agent's input in progress: what a frame records meanwhile is the agent's own. */
   #agentActing = 0;
-  /** Each page's document, counted: a new one on every main-frame load of a new document (R9-4). */
+  /** Each page's document, counted: a new one on every main-frame load of a new document. */
   readonly #gen = new WeakMap<object, number>();
   /** The page's current document number. */
   docGen(s: Session): number {
@@ -363,7 +363,7 @@ export class Collab extends EventEmitter {
     // not marked as the agent's, so the page reports it as the person's, and it is never refused.
     sessions.wrapInput = async (s, fn) => {
       if (invokeActor() === 'person') return fn();
-      // Every frame carries the mark: a frame from another origin cannot read the top page's (R9-3).
+      // Every frame carries the mark: a frame from another origin cannot read the top page's.
       const mark = async (on: boolean) => {
         if (!s.page || s.page.isClosed()) return;
         await Promise.all(
@@ -599,7 +599,7 @@ export class Collab extends EventEmitter {
           placements: this.placementsFor(t),
         })
         .catch(() => {});
-      // Questions still open come back after a reload or a navigation (round 8, R8-9).
+      // Questions still open come back after a reload or a navigation.
       for (const q of this.questions.values()) {
         const { resolve: _r, reject: _j, timer: _t, ...question } = q;
         await t.page
@@ -609,7 +609,7 @@ export class Collab extends EventEmitter {
     }
   }
 
-  /** Who drives, to the page's child frames, whose shield holds the person's input there (R9-2). */
+  /** Who drives, to the page's child frames, whose shield holds the person's input there. */
   async toFrames(s: Session, only?: Frame): Promise<void> {
     if (!s.page || s.page.isClosed()) return;
     const main = s.page.mainFrame();
@@ -625,9 +625,9 @@ export class Collab extends EventEmitter {
 
   /**
    * The placements as one page shows them. One made in this document stays, wherever script moved
-   * the address since (pushState, a new query; R9-4). One made in an earlier document is away when
+   * the address since (pushState, a new query). One made in an earlier document is away when
    * the page now has another path than where it was placed: never drawn on a page that only looks
-   * the same (R8-9). On its own path again it is found by its identity (reanchor).
+   * the same. On its own path again it is found by its identity (reanchor).
    */
   placementsFor(s: Session): (Placement & { away?: boolean })[] {
     const here = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : '';
@@ -663,7 +663,7 @@ export class Collab extends EventEmitter {
     }
   }
 
-  // ---- desktop guiding (batch 13, G154) ----
+  // ---- desktop guiding ----
 
   /** The way each desktop session guides the person, when an agent chose one (guide.mode). */
   readonly desktopModes = new Map<string, 'chat window' | 'overlay'>();
@@ -726,7 +726,7 @@ export class Collab extends EventEmitter {
   async say(from: 'agent' | 'person', text: string, file?: string): Promise<Message> {
     const m: Message = { id: this.id('m'), from, text, at: Date.now(), read: false };
     if (file) {
-      // Attachments travel inline to every page and subscriber, so they are kept small (C13).
+      // Attachments travel inline to every page and subscriber, so they are kept small.
       const size = statSync(file).size;
       if (size > ATTACHMENT_LIMIT)
         throw new PbError(
@@ -917,7 +917,7 @@ export class Collab extends EventEmitter {
     if (!hit) return;
     // The name the element had when the person acted: the snapshot is taken after the page's own
     // handler ran, and a button that renames itself ("Save" to "Saved") would be recorded by its
-    // new name (R9-7).
+    // new name.
     if (hint?.name && hit.node.name !== hint.name && hit.node.role === hint.role)
       // The words it showed when clicked are the ones a person read: no shown-name check after it changed.
       hit = { snap: hit.snap, node: { ...hit.node, name: hint.name, el: undefined as unknown as Element } };
@@ -938,7 +938,7 @@ export class Collab extends EventEmitter {
   async fromPage(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
     switch (msg.type) {
       case 'ready':
-        // A child frame's recorder and shield: it only needs to know who drives (R9-2).
+        // A child frame's recorder and shield: it only needs to know who drives.
         if (frame) await this.toFrames(s, frame);
         else await this.push(s);
         break;
@@ -1030,7 +1030,7 @@ export class Collab extends EventEmitter {
         break;
       }
       case 'rec-start':
-        // The panel's Record button starts afresh, as the agent's record start does (R8-12).
+        // The panel's Record button starts afresh, as the agent's record start does.
         this.startRecording();
         await this.push();
         break;
@@ -1042,7 +1042,7 @@ export class Collab extends EventEmitter {
         // A child frame's recorder always sends; it counts only while recording.
         if (!this.recording) break;
         // In a frame from another origin the agent's mark may not be read in time: what a frame
-        // sends while the agent acts is the agent's own (R9-3).
+        // sends while the agent acts is the agent's own.
         if (frame && this.#agentActing > 0) break;
         // One recorded action at a time, in the order the page sent them.
         const run = this.#recQueue.then(() => this.#record(s, msg, frame));
@@ -1053,7 +1053,7 @@ export class Collab extends EventEmitter {
       case 'live': {
         const out = this.live
           ? await this.live(s, String(msg.sentence)).catch((e: Error) => {
-              // The person reads the reason; Playwright's call log goes to the log (R8-19d).
+              // The person reads the reason; Playwright's call log goes to the log.
               this.log('live-error', { sentence: msg.sentence, error: e.message });
               return `failed: ${shortError(e)}`;
             })

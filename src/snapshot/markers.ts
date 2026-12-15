@@ -1,5 +1,5 @@
 /**
- * Error, warning and info markers attached to an element (Dan, 2026-12-06 01:47, call 19).
+ * Error, warning and info markers attached to an element.
  * A marker is linked to the element (aria-errormessage, aria-describedby) or placed next to it
  * (its siblings and its field's container, up to two levels up), and is visible. An element type
  * named Error, Warning or Info sets how a marker looks; these are the defaults.

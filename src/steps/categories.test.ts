@@ -1,4 +1,4 @@
-// Element types as definition blocks (batch 5, G106 to G108): the project's own copy of a built-in
+// Element types as definition blocks: the project's own copy of a built-in
 // type keeps its short history, a type built on another places the built-in reference, a built-in
 // type can be removed and reset.
 import assert from 'node:assert/strict';

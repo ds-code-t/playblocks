@@ -1,4 +1,4 @@
-// Apps as folders (Dan, voice, 2026-12-04 14:00 to 14:18, locked). An app is a folder, apps/<Name>/:
+// Apps as folders. An app is a folder, apps/<Name>/:
 // its flows (log in, navigate, read the version, log out …) and its data. Data is typed in as values
 // (any .yaml or .json file in the folder) or worked out when it runs by a flow named "values" (the
 // address and user for the current environment, say), with side effects allowed. Both are reached

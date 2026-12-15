@@ -1,4 +1,4 @@
-// Word forms from a dictionary (batch 20, G169; judgment call 6 of 2026-12-09): a compact list of
+// Word forms from a dictionary: a compact list of
 // the irregular English forms and PlayBlocks' own words, looked up exactly, with the usual rules
 // only for a word missing from it. A guess is marked unsure, so the save check can flag it until the
 // definition confirms it. The forms are meant to be stored in a definition once saved, so runs never

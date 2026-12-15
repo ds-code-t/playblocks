@@ -15,7 +15,7 @@ const windows = process.platform === 'win32';
 const desktop = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
 const server = /server/i.test(version());
 
-// Desktop tests are slower than page tests; opening an app has its own 15 s deadline inside this (R13-3).
+// Desktop tests are slower than page tests; opening an app has its own 15 s deadline inside this.
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
 test.skip(!windows, 'these are Windows apps; tests/47-linux-apps.spec.ts is the Linux twin');
 
@@ -53,7 +53,7 @@ function notepadOpen(): boolean {
 
 test('Notepad: open it, find its menu, read $APP, close it', async () => {
   // This test needs a Notepad window of its own. Windows 11 Notepad puts a new start into a window
-  // that is already open, which the test must never touch, focus or close (G207): skip, and say why.
+  // that is already open, which the test must never touch, focus or close: skip, and say why.
   test.skip(notepadOpen(), 'a Notepad window is already open: this test opens and closes its own (G207)');
   await pb('open the "Notepad" App');
   await pb('ensure "{{$APP.program}}" is "notepad.exe", then ensure "{{$APP.launched}}" is "true"');
@@ -62,7 +62,7 @@ test('Notepad: open it, find its menu, read $APP, close it', async () => {
     // Windows 11's Notepad has tabs and a "Text editor" and brings back the last session's
     // unsaved tabs. The test works in a tab of its own and cleans up only that tab: it opens a
     // new tab, types, checks the tab holds exactly what it typed (so it is ours), then closes
-    // that tab without saving. Tabs that were already there are left alone (Dan, 2026-12-05).
+    // that tab without saving. Tabs that were already there are left alone.
     await pb('press "Control+N"');
     await pb('enter "hello from PlayBlocks"');
     await pb('ensure the "Text editor" Textbox is "hello from PlayBlocks"');
@@ -101,7 +101,7 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('click the "Delete" Button, then accept the Dialog');
     await pb('ensure the "Status" Text is "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
-    // A query belongs in a type's definition (2026-12-13 01:01): the Red Button is defined by it.
+    // A query belongs in a type's definition: the Red Button is defined by it.
     registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
     await pb('click the Red Button, then ensure the "Status" Text is "Danger clicked"');
     // G153: ordinals count the drawn boxes in reading order, not the app's tree order.

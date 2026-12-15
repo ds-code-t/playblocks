@@ -1,4 +1,4 @@
-// `if <step>` and `if able to <step>` (held, Dan, voice, 2026-12-12 03:18 to 03:20): a bare step runs
+// `if <step>` and `if able to <step>`: a bare step runs
 // for real and its result is the condition (its returned value, else true); `if able to` catches a
 // failure and gives false.
 import assert from 'node:assert/strict';

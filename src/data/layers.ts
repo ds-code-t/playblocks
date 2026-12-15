@@ -85,7 +85,7 @@ export function finishStep(
   }
   const list = stepLists(true)[0];
   const rec = { ...(list.get(name) ?? {}), ...values };
-  // Block timings (Dan, 2026-12-05 02:15, locked): when it started and ended are fixed once set;
+  // Block timings: when it started and ended are fixed once set;
   // how long it took and how long since it ended are worked out when read.
   for (const k of ['$took', '$since']) delete (rec as Record<string, unknown>)[k];
   if (typeof rec.$startedAt === 'number') {

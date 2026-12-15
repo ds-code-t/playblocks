@@ -1,4 +1,4 @@
-// The Workbench window's composite snapshot (GUI plan 8.9; Dan, 2026-12-14): what the person sees,
+// The Workbench window's composite snapshot (GUI plan 8.9): what the person sees,
 // in tagged parts, lean by default, with a change counter read first. Also measures its size and
 // time against the wb.state baseline (Q32: budgets are set from this run).
 import assert from 'node:assert/strict';

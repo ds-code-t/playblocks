@@ -1,4 +1,4 @@
-// Diagnosis intrusiveness (Dan, voice, 2026-12-06 00:22, locked): after a soft failure the test
+// Diagnosis intrusiveness: after a soft failure the test
 // carries on and the page is copied as it was then (digging happens on the copy, never live); with
 // "never intrusive" only what is read from outside is kept, and nothing is marked in the page.
 import assert from 'node:assert/strict';
@@ -83,7 +83,7 @@ test('hidden here', async ({ page }) => {
     .find((f) => f.endsWith('diagnosis.md'))!;
   const text = readFileSync(join(dir, 'test-results', md), 'utf8');
   assert.match(text, /at other sizes, on the copy: .*visible at 768x1024, 390x844/);
-  // The viewer (call 12): the picture with the boxes, a still page.
+  // The viewer: the picture with the boxes, a still page.
   const viewer = readFileSync(
     join(dir, 'test-results', md.replace(/diagnosis\.md$/, ''), 'diagnosis', 'viewer.html'),
     'utf8',

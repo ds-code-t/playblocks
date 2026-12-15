@@ -1,4 +1,4 @@
-// What a test is made of, for agents (Dan, voice, 2026-12-14 4:34 PM, locked 4:44 PM): the block
+// What a test is made of, for agents: the block
 // structure of a test or flow before it runs, one level at a time like log.tree, and everything in
 // force at one block with the layer each value came from, as keys.explain does for one reference.
 // Each block carries the same key the run log uses for a step (file:line:hash), so an agent goes
@@ -317,7 +317,7 @@ export const specScope = defineOp({
     let settings = [...rows.values()];
     if (i.changed) settings = settings.filter((r) => r.from !== 'default');
     if (i.key) settings = settings.filter((r) => r.key.toLowerCase().includes(i.key!.toLowerCase()));
-    // Definitions fused to a block (Dan, 2026-12-14 4:40 PM): lines ending in `:>` just before it at
+    // Definitions fused to a block: lines ending in `:>` just before it at
     // the same level, and lines starting with `<:` just after it; for each enclosing block too,
     // outermost first (lazy: shown as written).
     const defs: { name: string; text: string; for: string }[] = [];

@@ -1,4 +1,4 @@
-// Switch pills (Dan, 2026-12-05 02:01, locked): a true-or-false value drawn as a toggle and flipped
+// Switch pills: a true-or-false value drawn as a toggle and flipped
 // by clicking; the sentence keeps the ordinary value {{true}} or {{false}}.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -9,7 +9,7 @@ export type Part =
 
 /**
  * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template counts
- * (batch 9, D5 8, 9, 12; Dan, 2026-12-07 02:55): `{{` and `}}` with no whitespace just inside either
+ * (batch 9, D5 8, 9, 12): `{{` and `}}` with no whitespace just inside either
  * brace and no line break inside. Anything else (`{{ price }}`, a pairing spread over lines in a
  * document) is plain text. Spaces in the middle stay allowed (`{{price * 2}}`).
  */

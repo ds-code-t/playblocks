@@ -1,4 +1,4 @@
-/* The pill model (Dan, 2026-12-02): one value slot's text <-> the parts the pill editor shows.
+/* The pill model: one value slot's text <-> the parts the pill editor shows.
    Plain browser script, no dependencies; the Workbench loads it before blocks.js, and the unit
    tests import it in Node. Every form it writes is ordinary template text:
 
@@ -150,7 +150,7 @@
   }
 
   /**
-   * A true-or-false pill carries its own rule (Dan, 2026-12-03, locked): the outermost wrapper.
+   * A true-or-false pill carries its own rule: the outermost wrapper.
    * truthy is "is true" (the false-values rule), asWritten is plain JavaScript.
    */
   const TRUTH = ['truthy', 'hasValue', 'hasNoValue', 'asWritten'];
@@ -165,7 +165,7 @@
     };
     let a = call('jsonText');
     if (a?.length === 1) {
-      // "As JSON text" (Dan, 2026-12-03, locked): the outermost wrapper.
+      // "As JSON text": the outermost wrapper.
       out.asJson = true;
       s = a[0].trim();
     }
@@ -201,7 +201,7 @@
     const live = /^\[\[([\s\S]*)\]\]$/.exec(t);
     if (live && !live[1].includes(']]')) return { kind: 'live', value: live[1] };
     const tm = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
-    // Only a real template counts (batch 9): no whitespace just inside a brace, no line break inside.
+    // Only a real template counts: no whitespace just inside a brace, no line break inside.
     if (!tm || closingBraces(t.trim()) !== t.trim().length - 2 || /^\s|\s$|[\r\n]/.test(tm[1]))
       return t.includes('{{') || t.includes('[[') ? { kind: 'mixed', value: t } : { kind: 'plain', value: t };
     const out = {
@@ -214,10 +214,10 @@
       ifEmpty: undefined,
     };
     let core = tm[1].trim();
-    // The repeat's special pills (Dan, 2026-12-03, locked): the current item and the loop count.
+    // The repeat's special pills: the current item and the loop count.
     const loop = /^\$(current|loop)((?:\.[\s\S]*)?)$/.exec(core);
     if (loop) return { kind: loop[1], path: loop[2].replace(/^\./, '') };
-    // Reserved objects (Dan, 2026-12-03, locked): $INITIATOR, $BROWSERS, $BROWSER and a project's own.
+    // Reserved objects: $INITIATOR, $BROWSERS, $BROWSER and a project's own.
     const reserved = /^\$([A-Z][A-Z0-9_]*)((?:[.[][\s\S]*)?)$/.exec(core);
     if (reserved) return { kind: 'reserved', name: reserved[1], path: reserved[2].replace(/^\./, '') };
     const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
@@ -383,7 +383,7 @@
 
   /** Colour family and short label for a pill. */
   /**
-   * Tagged literals in a text (batch 16, G164): `[~raw: …~]`, `[~mask: …~]` and the like, closed by as
+   * Tagged literals in a text: `[~raw: …~]`, `[~mask: …~]` and the like, closed by as
    * many tildes as opened them. Same reading as the template module's taggedSpans.
    */
   function taggedSpans(src) {
@@ -432,7 +432,7 @@
 
   function look(text) {
     const short = (s) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
-    // A tagged literal is a small pill labelled with its tag (G164).
+    // A tagged literal is a small pill labelled with its tag.
     const spans = typeof text === 'string' && text.includes('[~') ? taggedSpans(text.trim()) : [];
     if (spans.length === 1 && spans[0].start === 0 && spans[0].end === text.trim().length) {
       const family = spans[0].tag === 'raw' || spans[0].tag === 'mask' ? spans[0].tag : 'tagged';
@@ -561,7 +561,7 @@
   }
 
   /**
-   * The value-style dictionary (Dan, 2026-12-03, voice): how a pill shows where its value comes
+   * The value-style dictionary: how a pill shows where its value comes
    * from and whether it can change, on top of its colour (its type). One place, so every surface
    * draws them the same way; the legend in the Workbench lists them.
    */

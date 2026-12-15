@@ -1,4 +1,4 @@
-// Picture queries on a high-density, scrolled page (composite rebuild C2): before the frame of
+// Picture queries on a high-density, scrolled page: before the frame of
 // reference, the full-page picture was in device pixels and the crop landed on the wrong area.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

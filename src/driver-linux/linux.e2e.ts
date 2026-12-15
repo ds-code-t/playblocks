@@ -33,7 +33,7 @@ test('desktop', async () => {
   await pb('ensure "{{$APP.program}}" is "gedit", then ensure "{{$APP.title}}" contains "gedit"');
   await pb('enter "hello from PlayBlocks"');
   await pb('ensure the 1st Textbox is "hello from PlayBlocks"');
-  // Characters off the keyboard map, several in a row (round 8, R8-1).
+  // Characters off the keyboard map, several in a row.
   await pb('press "Control+A", then press "Delete"');
   await pb('enter "Grüße — naïve café 👍"');
   await pb('ensure the 1st Textbox is "Grüße — naïve café 👍"');
@@ -76,7 +76,7 @@ test('Linux: a desktop session through the CLI (snap, find, step)', { skip: why 
     assert.ok(shot.ok || shot.err?.code === 'E_UNKNOWN_OP', JSON.stringify(shot.err));
   } finally {
     await cli('session', 'stop', '--all');
-    // The host the CLI started for the session goes too (round 8, R8-8).
+    // The host the CLI started for the session goes too.
     await cli('host', 'stop');
   }
 });

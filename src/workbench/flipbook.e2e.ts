@@ -1,4 +1,4 @@
-// The flipbook block (Dan, 2026-12-06 18:48, batch 3, G94): a test's last run frame by frame in the
+// The flipbook block: a test's last run frame by frame in the
 // Workbench, each frame labelled with its step; a Raw switch; a step inserted after the step a frame
 // belongs to lands in the editor as an ordinary step.
 import assert from 'node:assert/strict';

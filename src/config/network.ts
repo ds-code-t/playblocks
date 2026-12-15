@@ -1,4 +1,4 @@
-// Proxies and certificates (Dan, voice, 2026-12-05 23:55 to 2026-12-06 00:12, locked).
+// Proxies and certificates.
 //
 // Named maps, referenced by name: a proxy map and a certificate map, plus a no-proxy list, client
 // certificates and a browser download host. Each map's default entry is "system": the machine's own

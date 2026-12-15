@@ -132,7 +132,7 @@ export {
   type TextFormat,
   xmlValue,
 } from './patchtext.ts';
-// Settings blocks saved as TypeScript block files (G155): profile, utilities, catalog map, master.
+// Settings blocks saved as TypeScript block files: profile, utilities, catalog map, master.
 export {
   blockCall,
   catalogMap,
@@ -144,7 +144,7 @@ export {
   utilities,
   writeBlockFile,
 } from './blockfile.ts';
-// Definitions with their own caching, and a step's own definitions (batch 17, G166; fused definitions, 2026-12-14).
+// Definitions with their own caching, and a step's own definitions (fused definitions, 2026-12-14).
 export {
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
@@ -176,7 +176,7 @@ export {
   useDefinition,
   defines,
 } from './definitions.ts';
-// Named and saved elements (batch 21, G170).
+// Named and saved elements.
 export {
   type DefaultValueRule,
   defaultValueFor,

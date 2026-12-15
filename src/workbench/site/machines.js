@@ -109,7 +109,7 @@
       say(e.message);
     }
   });
-  // Screen sharing for troubleshooting (Dan, 2026-12-06 21:00, batch 4, G102): view only, one
+  // Screen sharing for troubleshooting: view only, one
   // frame a second, ended by Stop, by closing, or by the machine's time limit.
   let watching;
   async function watch(name) {

@@ -1,4 +1,4 @@
-// A dependency loaded on its first use, not when PlayBlocks is imported (round 10, R10-4). A
+// A dependency loaded on its first use, not when PlayBlocks is imported. A
 // project's playwright.config.ts imports "playblocks" for defineConfig, and every Playwright start,
 // a nested run's included, loaded the whole package with it: about 860 files, 200 of them the
 // HTML parser and the YAML library that only some steps need. On Windows each file read costs far

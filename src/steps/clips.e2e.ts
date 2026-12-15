@@ -1,6 +1,6 @@
-// Clips (Dan, 2026-12-06 18:49, batch 3, G93): a stretch of a run kept as plain data in clips/, then
+// Clips: a stretch of a run kept as plain data in clips/, then
 // checked in a later test by structure and picture; a changed page is told apart, in parts. With
-// completeCopy: 'steps', each step keeps the complete copy too (batch 4). The step written in the
+// completeCopy: 'steps', each step keeps the complete copy too. The step written in the
 // consumer test below: pb('ensure the "Checkout" Clip likeness is at least 85').
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

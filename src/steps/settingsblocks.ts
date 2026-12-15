@@ -1,4 +1,4 @@
-// Settings blocks of a project's own (Dan, 2026-12-06 20:50, batch 4, G99). A project defines a
+// Settings blocks of a project's own. A project defines a
 // settings block for any service it uses (its own reporting tool, say) as plain data in
 // pb_settings/blocks/<key>.yaml: fields with a type, a description, a default, and whether a field is
 // secret. Values are ordinary inherited settings (`services: { <key>: { ... } }`) set on the master
@@ -34,7 +34,7 @@ export interface SettingsBlockDef {
 
 export const SETTINGS_BLOCKS_DIR = join('pb_settings', 'blocks');
 
-/** The ReportPortal block, as a definition like any other (built in). */
+/** The ReportPortal block, as a definition like any other. */
 export const REPORTPORTAL_BLOCK: SettingsBlockDef = {
   key: 'reportPortal',
   name: 'ReportPortal',

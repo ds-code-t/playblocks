@@ -8,7 +8,7 @@ import { resetValueTypes, valueTypeDef } from '../lexicon/index.ts';
 import { stepEngine } from './core.ts';
 import { loadSelectorFiles } from './session.ts';
 
-// Grok GUI finding 3 (2026-12-14): a profile's own value types were never loaded (the catalog leaves
+// Grok GUI finding 3: a profile's own value types were never loaded (the catalog leaves
 // profile folders alone), and a project's value types were not words of the grammar.
 const dir = mkdtempSync(join(tmpdir(), 'pb-vtfiles-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

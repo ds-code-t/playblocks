@@ -1,4 +1,4 @@
-// The grammar at a glance, for agents (Dan, voice, 2026-12-14 4:41 to 4:43 PM, locked 4:44 PM):
+// The grammar at a glance, for agents:
 // grammar.card is the whole language in a few KB, read once and kept by its version code;
 // grammar.suggest turns rough words into the exact words and sentence shapes that fit. Both are
 // lookup aids built from the grammar in force (shipped, project and profile words). They never read

@@ -1,4 +1,4 @@
-// How much a picture covers (batch 4, G101): with no desktop (a headless run) a wider reach falls
+// How much a picture covers: with no desktop (a headless run) a wider reach falls
 // back to the page and says so once in the log; the setting is checked like every other.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

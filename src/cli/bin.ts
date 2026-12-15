@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The command. It loads the CLI on demand so that a project without @playwright/test gets an
-// E_CONFIG envelope with the install line, not a Node stack trace (round 9, R9-9).
+// E_CONFIG envelope with the install line, not a Node stack trace.
 import { missingPlaywright } from '../registry/index.ts';
 
 // Node's notice that SQLite is experimental went to stderr on every dashboard call (field trial

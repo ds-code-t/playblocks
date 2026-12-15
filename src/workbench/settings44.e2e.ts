@@ -38,7 +38,7 @@ test('the settings panel: project and block settings, inherited values and their
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
-    // A settings block of the project's own (batch 4, G99).
+    // A settings block of the project's own.
     'pb_settings/blocks/myReporter.yaml':
       'name: My reporter\nfields:\n  endpoint: { type: text, help: Where results go }\n  token: { type: text, secret: true }\n',
   });
@@ -82,7 +82,7 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('[data-hook-moment="afterPhrase"] [data-hook="screenshot"]')) ?? '',
     /screenshot[\s\S]*everywhere · passive[\s\S]*from default/,
   );
-  // "Pin here" (2026-12-04, locked): an inherited value is copied onto this step and is set here.
+  // "Pin here": an inherited value is copied onto this step and is set here.
   await page.click('[data-pin="phrasePause"]');
   assert.equal(await page.inputValue('[data-setting="phrasePause"]'), '120');
   await page.click('[data-hook-moment="afterPhrase"] [data-hook-off="screenshot"]');
@@ -102,7 +102,7 @@ test('the settings panel: project and block settings, inherited values and their
   // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');
-  // Settings are grouped (Dan, 2026-12-06 00:22): a group says when it holds a change made here.
+  // Settings are grouped: a group says when it holds a change made here.
   assert.match(
     (await page.textContent('details[data-group="Joiners and pauses"] > summary')) ?? '',
     /1 changed here/,
@@ -111,7 +111,7 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('details[data-group="Reveal"] > summary')) ?? '',
     /changed here/,
   );
-  // Auto-opening turned on shows a warning on the settings block (batch 8, CS 54/55).
+  // Auto-opening turned on shows a warning on the settings block.
   await page.$eval('details[data-group="Reveal"]', (d) => ((d as HTMLDetailsElement).open = true));
   assert.equal(await page.locator('[data-warn="reveal.expand"]').count(), 0);
   await page.selectOption('[data-setting="reveal.expand"]', 'on');
@@ -124,7 +124,7 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('details[data-group="My reporter"]')) ?? '',
     /token \(secret: from PLAYBLOCKS_MY_REPORTER_TOKEN\)[\s\S]*never written in a file/,
   );
-  // Each setting shows its plain label, its name in code and its description (batch 3, G87).
+  // Each setting shows its plain label, its name in code and its description.
   const logRow =
     (await page.textContent(
       'details[data-group="Logs and pictures"] tr:has([data-setting="logDepth"]) th',

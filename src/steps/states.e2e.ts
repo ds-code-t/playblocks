@@ -1,4 +1,4 @@
-// Element states as checks and filters (Dan, 2026-12-05 22:16 to 22:29, locked): the new states
+// Element states as checks and filters: the new states
 // work like "is checked", an element type can say how it shows one, and the snapshot agrees.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

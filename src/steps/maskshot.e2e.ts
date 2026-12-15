@@ -1,4 +1,4 @@
-// Masking in screenshots (2026-12-04): masked values are blanked in the page's text, in field
+// Masking in screenshots: masked values are blanked in the page's text, in field
 // values, inside open shadow roots and in frames, only for the instant of the shot.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';

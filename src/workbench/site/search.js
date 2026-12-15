@@ -16,7 +16,7 @@
     hits = query.trim()
       ? await window.pbApi.call('project.search', { query, limit: 40, ...(kind ? { kind } : {}) })
       : [];
-    // Definitions (words, element types, value types) come from the Definitions tree (W6).
+    // Definitions (words, element types, value types) come from the Definitions tree.
     if (query.trim() && (!scopes || scopes.includes('definitions')) && window.pbDefs)
       hits = [...hits, ...(await window.pbDefs.search(query))];
     draw();

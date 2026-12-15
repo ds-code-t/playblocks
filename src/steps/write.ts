@@ -1,4 +1,4 @@
-// Writing a plan back as a line of the grammar (the grammar core, 2026-12-13). The Workbench writes
+// Writing a plan back as a line of the grammar. The Workbench writes
 // its blocks with it, and `grammar.migrate` writes older lines with it. Every line it writes is a
 // line the grammar reads: the tests read each one back.
 //
@@ -245,11 +245,11 @@ const counted = (line: string): string =>
       .replace(/\b(has|have|with|without) (\d+) (?=\S|$)/g, '$1 exactly $2 '),
   );
 
-/** The held adverbs for the older quote styles (C22): `'x'` is loosely, `` `x` `` literally. */
+/** The held adverbs for the older quote styles: `'x'` is loosely, `` `x` `` literally. */
 const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', exact: 'literally' };
 
 /**
- * The compare menu, built from what the binder reads (A43): one row per value the runner stores,
+ * The compare menu, built from what the binder reads: one row per value the runner stores,
  * labelled with the adverb the writer emits for it first, then every other adverb that binds to
  * the same value (`literally / precisely`). `(no adverb)` is the plain comparison. One stored value
  * is one row, so a block reopens on the row it was saved from.
@@ -280,7 +280,7 @@ const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
 };
 
 function writeStep0(given: StepAction): string {
-  // A value compared with an adverb (C22). A margin stays on the same comparison (C62).
+  // A value compared with an adverb. A margin stays on the same comparison.
   if (given.verb === 'assert' && given.expect === 'compare' && given.compare && given.subject !== undefined) {
     const adv = ADVERB[given.compare];
     const w = given.op ? OP_WORD[given.op] : undefined;
@@ -633,7 +633,7 @@ function condText(a: StepAction): string {
   }[truth];
 }
 
-/** `wait up to …`, `… or 20 seconds`: the limit as a claim joined by `or` (held 02:28). */
+/** `wait up to …`, `… or 20 seconds`: the limit as a claim joined by `or`. */
 function untilLimited(claim: string, ms: number): string {
   return `until ${claimText(claim)}, or the Step duration is greater than ${duration(ms)} then wait for 1 second`;
 }
@@ -648,7 +648,7 @@ function notOf(claim: string): string {
 }
 
 /** The older writer's words for a thing, where the grammar writes them another way. */
-/** A comparison modifier is an adverb before the verb (held 13:00 and 00:40): `literally`, `loosely`. */
+/** A comparison modifier is an adverb before the verb: `literally`, `loosely`. */
 function adverbs(s: string): string {
   const VAL = String.raw`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/(?:[^/\\]|\\.)+\/`;
   const ADV: Record<string, string> = { 'as written': 'literally', 'ignoring case': 'loosely' };
@@ -683,7 +683,7 @@ function modern(s: string): string {
   return adverbs(
     relatives(
       s
-        // So many of a list of values (held 2026-12-11 10:54) goes in parentheses, joined by `and`:
+        // So many of a list of values goes in parentheses, joined by `and`:
         // `none of ("Save" and "Delete")`; a plain number is `exactly`.
         .replace(
           /\b((?:none|any|all|exactly|at least|at most|more than|fewer than) (?:\d+ )?|\d+ )of ((?:"(?:[^"\\]|\\.)*"\s+)+"(?:[^"\\]|\\.)*")/g,
@@ -797,7 +797,7 @@ function writeGet(a: StepAction): string {
   if ('match' in x) thing = x.pattern !== undefined ? `every /${x.pattern}/ Match` : `every ${x.match} Match`;
   else if ('property' in x) thing = `every '**.${x.property}' Data`;
   else thing = `every '${x.query}' Data`;
-  // `get` fetches without saving (held 02:08); a name keeps it: save.
+  // `get` fetches without saving; a name keeps it: save.
   const verb = name ? 'save' : 'get';
   return `${verb} ${thing} in ${from}${name ? ` as ${quote(name)}` : ''}`;
 }

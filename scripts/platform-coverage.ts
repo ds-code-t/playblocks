@@ -1,4 +1,4 @@
-// The platform and everyday test pages' coverage table (batch 11, G149 and G150). The platform pages
+// The platform and everyday test pages' coverage table. The platform pages
 // (scripts/fixtures/platforms/<platform>/index.html) all carry one element and state list
 // (scripts/fixtures/platforms/steps.json); the everyday pages (scripts/fixtures/everyday/<kind>/)
 // carry their own steps (steps.json beside each page). Each step runs with PlayBlocks' own steps

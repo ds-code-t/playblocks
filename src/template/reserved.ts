@@ -1,4 +1,4 @@
-// Reserved objects (Dan, 2026-12-03, locked at 15:49): JSONata variables in capitals, read with the
+// Reserved objects: JSONata variables in capitals, read with the
 // normal syntax and never clashing with data. `{{$INITIATOR.os.version}}` is a constant, worked out
 // once at the start of the run and the same in every worker. `{{$BROWSERS}}` and `{{$BROWSER}}` are
 // live: worked out again when read, with a short cache (the liveCache setting, 250 ms by default).

@@ -72,9 +72,9 @@ export const testRun = defineOp({
     ctx,
   ) {
     const { rows, breakpoints, baseUrl, workbench, from, only, ...rest } = i;
-    // Every run the Workbench starts is a Workbench run (Dan, 2026-12-03); a plain CLI or CI run is not.
+    // Every run the Workbench starts is a Workbench run; a plain CLI or CI run is not.
     const wb = workbench ?? (ctx.surface === 'gui' || ctx.surface === 'gui-human');
-    // A Workbench run's launch block ends with the person's own choices (2026-12-04, locked); what
+    // A Workbench run's launch block ends with the person's own choices; what
     // the call gives itself still wins.
     const own = wb ? workbenchLaunch(ctx.cwd) : {};
     const base = baseUrl ?? own.baseUrl;
@@ -197,7 +197,7 @@ export const suiteList = defineOp({
   },
 });
 
-/** What a Playwright project sets, for the Workbench's panel (Dan, 2026-12-03, locked). */
+/** What a Playwright project sets, for the Workbench's panel. */
 export const projectsList = defineOp({
   name: 'projects.list',
   summary:

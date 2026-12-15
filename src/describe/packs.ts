@@ -36,12 +36,12 @@ export interface PlatformPack {
   /** Type definitions, each built on the catalog by reference. */
   types?: Record<string, Partial<Category>>;
   /**
-   * Status icon shapes the platform ships (batch 11, G144): path data (whitespace removed) to the
+   * Status icon shapes the platform ships: path data (whitespace removed) to the
    * severity it shows, so a message's icon tells its severity without a capture per app.
    */
   severityShapes?: Record<string, 'error' | 'warning' | 'info' | 'success'>;
   /**
-   * The Main Area this platform ships (batch 11, G145): a query whose first shown match is every
+   * The Main Area this platform ships: a query whose first shown match is every
    * step's default context while the profile is on (a frame means its inside).
    */
   mainArea?: string;
@@ -217,7 +217,7 @@ export const PACKS: Record<string, PlatformPack> = {
       'column header': plus('column header', '.dx-header-row > td'),
     },
   },
-  // Batch 11 (G145, G144).
+  // Batch 11.
   wordpress: {
     label: 'WordPress (wp-admin and the block editor)',
     mainArea: 'css=iframe[name="editor-canvas"]',
@@ -346,14 +346,14 @@ export function packsOn(
     const pin = pins[k] ?? 'auto';
     if (pin !== 'auto') return pin === 'on';
     const seen = Object.keys(counts[k] ?? {});
-    // A weak marker needs a second clue that is the platform's own (G145).
+    // A weak marker needs a second clue that is the platform's own.
     const strong = seen.filter((n) => !PACKS[k].markers.find((m) => m.name === n)?.weak);
     if (!strong.length) return false;
     return seen.length >= Math.max(PACKS[k].need ?? 2, seen.length > strong.length ? 2 : 1);
   });
 }
 
-/** Every built-in profile's status icon shapes (G144), for the severity rule. */
+/** Every built-in profile's status icon shapes, for the severity rule. */
 export const SEVERITY_SHAPES: Record<string, 'error' | 'warning' | 'info' | 'success'> = Object.assign(
   {},
   ...Object.values(PACKS).map((p) => p.severityShapes ?? {}),

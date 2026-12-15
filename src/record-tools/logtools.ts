@@ -1253,7 +1253,7 @@ export const visualCompare = defineOp({
 });
 
 /**
- * Rough isolation first (Dan, 2026-12-06 18:28, batch 3, G89): troubleshoot like a plumber, ruling
+ * Rough isolation first: troubleshoot like a plumber, ruling
  * out what is unrelated before looking closely. Keeps a window round each anchor (a shortcut or any
  * search), drops what went as in the last pass and the noise, and says what it cut and why, so the
  * cut can be widened again. Nothing is deleted: it is a view.

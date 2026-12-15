@@ -1,5 +1,5 @@
 // Running in the background with live step status, and the tests of the ordered suite
-// (data/suites/ordered.yaml), which read the suite map (Dan, 2026-12-03, locked).
+// (data/suites/ordered.yaml), which read the suite map.
 import { expect } from '@playwright/test';
 import { data, flow, inBackground, pb, repeat, resolve, test, waitFor } from 'playblocks';
 

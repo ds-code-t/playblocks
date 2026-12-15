@@ -1,4 +1,4 @@
-// Finding what a run step runs (Dan, 2026-12-03, locked). A plain name looks in the flows folder
+// Finding what a run step runs. A plain name looks in the flows folder
 // (flows/ by default, or PLAYBLOCKS_FLOWS_DIR), the way service calls live in calls/. A full path
 // reaches any flow or test anywhere in the project: "flows/checkout.ts > Checkout" runs that flow
 // inside the calling test; "tests/pay.spec.ts > Pay by card" runs that test as its own separate run
@@ -65,7 +65,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
       possibleCause:
         'this may be because the path is not read from the project folder (run "flows/checkout.ts > Checkout")',
     });
-  // A call definition kept as data: the one run block runs it like a flow (2026-12-04, locked).
+  // A call definition kept as data: the one run block runs it like a flow.
   if (/\.(ya?ml|json)$/.test(abs)) {
     const text = readFileSync(abs, 'utf8');
     const def = (abs.endsWith('.json') ? JSON.parse(text) : (await import('yaml')).parse(text)) as Record<
@@ -129,7 +129,7 @@ export function testNamed(title: string, cwd = process.cwd()): { kind: 'test'; f
 let nestedN = 0;
 
 /**
- * Run one test as its own separate run (Dan, 2026-12-03, locked), with the given values as run
+ * Run one test as its own separate run, with the given values as run
  * values, and wait for it. Gives back { status, saved }: its status and what it saved at test level.
  */
 export async function runTestByPath(

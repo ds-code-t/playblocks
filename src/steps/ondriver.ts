@@ -29,7 +29,7 @@ import {
 import { currentSettings } from './settings.ts';
 import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
 
-/** The attributes an identity may rest on here: the usual ones, with the profile's trust (G119). */
+/** The attributes an identity may rest on here: the usual ones, with the profile's trust. */
 const IDENTITY_KEYS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
 const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
@@ -195,7 +195,7 @@ export function targetQuery(
     const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
-  // On a desktop the ordinal counts the drawn boxes in reading order (G153), so it is kept apart
+  // On a desktop the ordinal counts the drawn boxes in reading order, so it is kept apart
   // and picked from every match; on a page the query's own order stays.
   if (readingOrder && t.ordinal !== undefined && !t.every)
     return { q: formatDescription({ ...t, ordinal: undefined, every: false }), ordinal: t.ordinal };
@@ -258,9 +258,9 @@ export async function locateOn(
     const match = queryOne(snap, target, { mode });
     return { snap, node: snap.node(match.ref) };
   } catch (e) {
-    // A reduced tree (C3, C6): look at the window's pixels before failing, and say what they show.
+    // A reduced tree: look at the window's pixels before failing, and say what they show.
     if ((e as PbError).code !== 'E_NOT_FOUND' || !snap.reduced) throw e;
-    // A reduced tree tries OCR first (Dan, 2026-12-05, locked): words read from the window become
+    // A reduced tree tries OCR first: words read from the window become
     // nodes of their own, found as in human mode and acted on by position.
     const viaOcr = await ocrFallback(h, snap, target, mode).catch((x: Error) => x);
     if (viaOcr && !(viaOcr instanceof Error)) return viaOcr;
@@ -326,7 +326,7 @@ export async function revealOn(
         possibleCause: `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would allow it)`,
       });
     }
-    // Each time a step opens something by itself, the run log says so (batch 8, CS 54/55); a
+    // Each time a step opens something by itself, the run log says so; a
     // failure below says what it tried ("still not visible after: ...").
     const opens = steps.filter((x) => x.action !== 'scroll');
     if (opens.length)
@@ -513,7 +513,7 @@ export async function runOnDriver(
     const q = desc(a);
     if (a.target && !('it' in a.target) && a.target.every) {
       // The set is picked once; each element is found again by its identity before its turn, so a
-      // window that redraws as it goes acts on each original element once (Dan, 2026-12-05 22:40).
+      // window that redraws as it goes acts on each original element once.
       let first = await h.snap();
       let nodes = await matchAll(first, q);
       for (const end = Date.now() + timeout; !nodes.length && Date.now() < end; ) {
@@ -525,7 +525,7 @@ export async function runOnDriver(
         throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
           possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
         });
-      // A drag moves each element itself, and a movable type's elements may move (G159): a new
+      // A drag moves each element itself, and a movable type's elements may move: a new
       // container key does not make them other elements.
       const movable =
         a.verb === 'drag' ||
@@ -708,13 +708,13 @@ export async function runOnDriver(
   };
   for (const [i, a] of actions.entries()) {
     // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
-    // click opens is answered the moment it opens (Dan, 2026-12-14 9:40 PM; as a test run does).
+    // click opens is answered the moment it opens (as a test run does).
     const after = actions[i + 1];
     if (after?.verb === 'dialog' && a.verb !== 'dialog' && h.kind !== 'desktop') {
       h.armed = { action: after.dialog!, text: after.value !== undefined ? T(after.value) : undefined };
       (after as { preArmed?: boolean }).preArmed = true;
     }
-    // Named under the hood (call 19): allowed in human mode, and noted in the run log.
+    // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
@@ -849,7 +849,7 @@ export async function runOnDriver(
               text: T(a.value),
               category: 'Window',
               // "close the 1st \"Calculator\" Window" parses the ordinal as index.
-              // Dropping it matches every window of that name (C67).
+              // Dropping it matches every window of that name.
               ...(a.index !== undefined ? { ordinal: a.index } : {}),
             } as Description,
           });
@@ -867,7 +867,7 @@ export async function runOnDriver(
       case 'dialog':
         // A browser's own dialogs: a saved test's page handler answers them (pb()). On a live session
         // the answer is armed on the host, and the agent's step answers the next page dialog the
-        // moment it opens (Grok report proposal 1). An open dialog is answered with `dialog`.
+        // moment it opens. An open dialog is answered with `dialog`.
         if (h.kind !== 'desktop') {
           // The dialog open now (answered by the host before the sentence ran), the one the phrase
           // before opened (armed before it), or one that opens within the step's wait.
@@ -1132,7 +1132,7 @@ export async function runOnDriver(
 }
 
 /**
- * The input track on a desktop (Dan, 2026-12-06 18:37, batch 3, G91): each input PlayBlocks sends to
+ * The input track on a desktop: each input PlayBlocks sends to
  * an app, with its time and, for an element, the middle of its box. Typed text is counted, never
  * kept. On a page the watch stream records trusted input of every kind instead.
  */

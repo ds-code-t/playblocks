@@ -1,4 +1,4 @@
-// Flags on a test's steps, and the conditions a test ran under (batch 14, G158 and G160). A flag
+// Flags on a test's steps, and the conditions a test ran under. A flag
 // is a warning that does not stop the test: the step goes on, the run log has a warning line, the
 // step's record carries the flag, and a later failure in the same test names the flagged step as a
 // possible cause (the possible-cause registry's conditions, src/steps/causes.ts). Tags are kept the
@@ -79,7 +79,7 @@ export function clearLooseFlags(): void {
 }
 
 /**
- * The `unresolved` setting (batch 14, G158): what a used value that still holds a `{{...}}`
+ * The `unresolved` setting: what a used value that still holds a `{{...}}`
  * reference does. `warn` (the default: a warning in the run log, the step flagged, and a later
  * failure names it), `error` (the step fails at once), or `off` (sent as written; a block that
  * means to send a reference turns it off for itself). `allow` is read as `off` (older blocks).

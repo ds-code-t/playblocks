@@ -1,4 +1,4 @@
-// Pictures of part of the screen (Dan, 2026-12-06, batch 3, G86): the phrase reads and writes back.
+// Pictures of part of the screen: the phrase reads and writes back.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';

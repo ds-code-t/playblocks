@@ -93,7 +93,7 @@
       pics.set(i + 1, im);
     }
   }
-  // The raw switch (Dan, 2026-12-06 18:38, batch 3, G95): the untouched picture, nothing drawn on it.
+  // The raw switch: the untouched picture, nothing drawn on it.
   $('raw').addEventListener('change', () => $('stage').classList.toggle('raw', $('raw').checked));
   $('head').addEventListener('input', () => show(Number($('head').value)));
   $('bar').addEventListener('click', (e) => e.target.dataset.i && show(Number(e.target.dataset.i)));

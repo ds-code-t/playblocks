@@ -1,4 +1,4 @@
-// Apps as folders and the one run block (Dan, voice, 2026-12-04 14:00 to 14:18, locked): an app's
+// Apps as folders and the one run block: an app's
 // values (typed in, or worked out by its values flow) are reached by its name; logging in runs its
 // own flow; a call kept as data runs like a flow.
 import { expect } from '@playwright/test';

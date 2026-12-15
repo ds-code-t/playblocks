@@ -245,9 +245,9 @@ export function spread(img: Image): number {
 }
 
 /**
- * Do the pixels agree with what the tree says is there (composite rebuild C6)? "blank" when a node
+ * Do the pixels agree with what the tree says is there? "blank" when a node
  * that claims text or a name shows one flat colour (nothing drawn: a locked desktop, a window not
- * painted yet), "agree" otherwise. Text against text needs OCR, a plugin (C10).
+ * painted yet), "agree" otherwise. Text against text needs OCR, a plugin.
  */
 export function pixelsAgree(img: Image, claimsText: boolean): { verdict: 'agree' | 'blank'; spread: number } {
   const s = Math.round(spread(img) * 10) / 10;

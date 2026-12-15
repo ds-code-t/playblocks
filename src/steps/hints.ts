@@ -1,4 +1,4 @@
-// The general hint system (Dan, voice, 2026-12-04 13:25): a hint is a rule with a condition on a
+// The general hint system: a hint is a rule with a condition on a
 // block, a sentence or a setting, a short message, and optionally a fix applied with one click.
 // Hints live in one registry, like block info, so later ones are added the same way. The
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
@@ -67,7 +67,7 @@ export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
 const cap = (w: string) => w.replace(/\b\w/g, (x) => x.toUpperCase());
 const pluralOf = (word: string) => cap(categoryWord(word)?.pluralWord ?? suggestPlural(word));
 
-// A sentence that does not read gets a hint saying why (R12-8), so no hint is never silent.
+// A sentence that does not read gets a hint saying why, so no hint is never silent.
 defineHint({
   id: 'does-not-read',
   about: 'a step the grammar cannot read',
@@ -106,7 +106,7 @@ defineHint({
   },
 });
 
-// A plural means two or more, as in plain English (15:59): say "any" when one is enough.
+// A plural means two or more, as in plain English: say "any" when one is enough.
 defineHint({
   id: 'plural-means-two',
   about: 'a plain plural, which needs at least two',
@@ -168,16 +168,16 @@ defineHint({
   },
 });
 
-// ---------- the locked grammar (batches 17 to 28) ----------
+// ---------- the locked grammar ----------
 
-// Spell check from the same word list (batch 20): an unknown type name is flagged with the closest
+// Spell check from the same word list: an unknown type name is flagged with the closest
 // known one; quoted values and template slots are never checked.
 defineHint({
   id: 'spelling',
   about: 'an unknown type name, with the closest known one',
   check(steps, i) {
     const s = steps[i];
-    // A name the Custom * fallback took (lexicon row 9) is flagged too, so a typo never passes.
+    // A name the Custom * fallback took is flagged too, so a typo never passes.
     const custom = s.actions
       .flatMap((a) => [a.target, a.to])
       .find((t) => t && !('it' in t) && (t as { custom?: boolean }).custom) as
@@ -203,7 +203,7 @@ defineHint({
   },
 });
 
-// `it` reaches the step it is nested in only through a colon with a subject (batch 26): under a
+// `it` reaches the step it is nested in only through a colon with a subject: under a
 // subjectless header (repeat 3 times:) it has nothing to point at, a save-time error.
 defineHint({
   id: 'it-reach',

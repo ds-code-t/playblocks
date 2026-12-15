@@ -123,7 +123,7 @@ function partsIn(d: Date, zone = 'UTC') {
 
 /**
  * Format a time: tokens yyyy, yy, MMMM is not used; MMM (Jan), MM, M, dd, d, EEE (Mon), HH, H,
- * hh, h, a (AM/PM), mm, ss, SSS, XXX (offset), and 'quoted text'. "iso" gives ISO text with the
+ * hh, h, a, mm, ss, SSS, XXX (offset), and 'quoted text'. "iso" gives ISO text with the
  * zone's offset; "epoch" gives milliseconds.
  */
 export function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | number {

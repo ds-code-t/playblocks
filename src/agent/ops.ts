@@ -306,7 +306,7 @@ export const snap = defineOp({
     let sn = full;
     let focusFile: string | undefined;
     if (i.focus) {
-      // The focus mode (G131): a mini composite of one element or region, linked to this snapshot.
+      // The focus mode: a mini composite of one element or region, linked to this snapshot.
       const box = /^[\d.\s-]+(,[\d.\s-]+){3}$/.test(i.focus) ? parseBox(i.focus) : undefined;
       const f = focusOf(full, {
         ...(box ? { box } : { ref: i.focus }),
@@ -344,7 +344,7 @@ export const snap = defineOp({
       );
       lines = lines.filter((l) => [...refs].some((ref) => l.startsWith(`${ref} `)));
     }
-    // A parked or maximized window is not in the ordinary outline (C69). One line names it.
+    // A parked or maximized window is not in the ordinary outline. One line names it.
     const mark = windowLine(sn);
     if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
     if (i.since) {
@@ -352,7 +352,7 @@ export const snap = defineOp({
       const diff = diffOutlines(earlier, lines.join('\n'), i.max ?? 50);
       lines = diff.lines.length ? diff.lines : ['no changes'];
     }
-    // A view by query (Dan, voice, 11:32 AM MST): the part under one element, or only some roles.
+    // A view by query: the part under one element, or only some roles.
     if (i.under) {
       const root = i.under.startsWith('fp:')
         ? sn.nodes.find((n) => `fp:${nodeFp(sn, n)}` === i.under)
@@ -380,7 +380,7 @@ export const snap = defineOp({
   },
 });
 
-/** A session snapshot id (s1-3), a pointer (snap:s1-3 or snap:s1-3/n12), or a file path. */
+/** A session snapshot id, a pointer (snap:s1-3 or snap:s1-3/n12), or a file path. */
 function snapshotPath(cwd: string, id: string): string {
   if (existsSync(resolve(cwd, id))) return resolve(cwd, id);
   const key = id.replace(/^snap:/, '').split('/')[0] ?? id;
@@ -534,7 +534,7 @@ export const evidenceAgent = defineOp({
   },
 });
 
-// Other sizes and devices for agents (Dan, voice, 2026-12-06 01:47, call 14, locked): free resizing
+// Other sizes and devices for agents: free resizing
 // to any width and height, device modes, and the page's own list of variants read from outside.
 const DEVICE_MODES: Record<string, string | Record<string, unknown>> = {
   desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
@@ -730,7 +730,7 @@ export const screenshot = defineOp({
   name: 'screenshot',
   summary:
     'Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it)',
-  // It writes a file (C11).
+  // It writes a file.
   tags: HUMAN_WRITE,
   host: 'session',
   params: {
@@ -842,7 +842,7 @@ export const screenshotDiff = defineOp({
   async run(i: { a?: string; b?: string; box?: string; session?: string }, ctx) {
     const live = (v?: string) => !v || v === 'now';
     const m = sessionsOf(ctx);
-    // With no stored picture named, the session's last screenshot is the other side (proposal 11).
+    // With no stored picture named, the session's last screenshot is the other side.
     if (live(i.a) && live(i.b)) {
       const last = m.get(i.session).lastScreen;
       if (!last)
@@ -1284,7 +1284,7 @@ export const watch = defineOp({
       ? r.rows.filter((row) => matchesView(viewSentence(sessionsOf(ctx).get(i.session), i.view!), row))
       : r.rows;
     if (i.iso || !rows.length) return { rows, next: r.next };
-    // Compact times (Grok report proposal 10): one ISO time for the first row, then ms after it.
+    // Compact times: one ISO time for the first row, then ms after it.
     const t0 = Date.parse(String(rows[0].at));
     if (Number.isNaN(t0)) return { rows, next: r.next };
     const compact = rows.map(({ at, ...rest }) => ({ dt: Date.parse(String(at)) - t0, ...rest }));

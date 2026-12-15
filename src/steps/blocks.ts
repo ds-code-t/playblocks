@@ -1,4 +1,4 @@
-// Project functions and the blocks folder (Dan, 2026-12-02). A project adds a function with
+// Project functions and the blocks folder. A project adds a function with
 // defineFunction: a name, typed parameters with help, and a body that returns the value. It is then
 // $name(...) inside {{ }}. The call itself is the marker (as defineStep is for steps), so plain
 // utilities are never picked up. Custom steps and functions live in blocks/ by default (the

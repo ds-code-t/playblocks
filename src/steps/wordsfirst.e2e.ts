@@ -1,4 +1,4 @@
-// The words-first locator in steps on a live page (batch 5, G105, G108 to G111, G113, G114), in
+// The words-first locator in steps on a live page, in
 // Chromium and Firefox: the research cases (scripts/fixtures/proglocator/cases.html), each with one
 // right answer, found through the ordinary step machinery; then the catalog's new types, linked
 // names, names in attributes, look-named buttons, rows by a label column and the predicate words.
@@ -77,7 +77,7 @@ for (const which of ['chromium', 'firefox'] as const) {
       if (got !== want) wrong.push(`${d}: got ${got}, want ${want}`);
     }
     assert.deepEqual(wrong, []);
-    // A Field is also a table cell under its column header (batch 5): the Bob row's Amount.
+    // A Field is also a table cell under its column header: the Bob row's Amount.
     assert.equal(
       await page
         .locator('#tbl tbody tr')
@@ -233,7 +233,7 @@ test('profiles: a profile in force by the setting, its type branching by the mat
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Blue</li>
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Red</li>
     </ul>`);
-  // Not in force: no Picker type. Since round 2 of 2026-12-09 (lexicon row 9) an unknown name goes to
+  // Not in force: no Picker type. Since round 2 of 2026-12-09 an unknown name goes to
   // Custom * (the <picker> tag), which finds nothing here, so the step fails by timing out.
   await assert.rejects(
     runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),

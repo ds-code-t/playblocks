@@ -1,4 +1,4 @@
-// Settings that cascade (Dan, 2026-12-03, locked): PlayBlocks' defaults, then the project's
+// Settings that cascade: PlayBlocks' defaults, then the project's
 // global settings (playblocks.settings.yaml), then a test or flow, then any block with steps
 // nested under it, then a single step. The nearest setting wins, and a block further in can set it
 // back. A setting on a step applies to that step itself (its own phrases) and to everything nested
@@ -42,27 +42,27 @@ export interface Settings {
    */
   autoScroll?: boolean;
   /**
-   * `every` on an empty set (batch 21, G170): fail (the default), warn, or silent. `any` is always
+   * `every` on an empty set: fail (the default), warn, or silent. `any` is always
    * silent and `no` is true on an empty set.
    */
   emptyEvery: 'fail' | 'warn' | 'silent';
-  /** The gap between checks of a `wait until` or a `repeat until|while` claim, in ms (batch 28). */
+  /** The gap between checks of a `wait until` or a `repeat until|while` claim, in ms. */
   checkGap: number;
   /** Whether each joiner drops focus between phrases, and when. */
   focus: { normal: FocusRule; chained: FocusRule };
   /**
-   * Hooks before and after each phrase and each step (Dan, 2026-12-03, locked at 21:24): named
+   * Hooks before and after each phrase and each step: named
    * items per moment. The screenshot after each page interaction and the frozen page before each
    * element action are two hooks on by default.
    */
   hooks: Hooks;
   /**
-   * The failure recording (Dan, 2026-12-03, locked at 21:24; Phase 57): a rolling recording kept
+   * The failure recording (Phase 57): a rolling recording kept
    * while a test runs and saved into the diagnosis when it fails. Off everywhere by default.
    */
   diagnosis: DiagnosisLevel | DiagnosisSetting;
   /**
-   * The audit toggle (Dan, 2026-12-03, locked at 21:24; Phase 58): a Lighthouse timespan from the
+   * The audit toggle (Phase 58): a Lighthouse timespan from the
    * start of the block that switches it on to its end, covering everything nested; a nested block
    * can switch it off or start its own. Workbench runs only: nothing at all on plain runs.
    */
@@ -75,31 +75,31 @@ export interface Settings {
    */
   dialogWait: number;
   /**
-   * Masking in screenshots (2026-12-04): masked values are blanked on the page for the instant of
+   * Masking in screenshots: masked values are blanked on the page for the instant of
    * each screenshot. On by default; text masking (logs, records) is always on.
    */
   maskScreenshots: boolean;
   /** Mask values shorter than 3 characters in free text too (off: masking every "4" wrecks logs). */
   maskShortValues: boolean;
   /**
-   * Triggers (Dan, voice, 2026-12-04, locked): named items that run when something happens
+   * Triggers: named items that run when something happens
    * (src/steps/triggers.ts). One built in: "loop limit", the repeat block's passes and time.
    */
   triggers: Triggers;
   /**
-   * Human mode (Dan, voice, 2026-12-04, locked): strict (default: a step that cannot see its element
+   * Human mode: strict (default: a step that cannot see its element
    * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
    */
   humanMode: 'strict' | 'fallback' | 'full';
   /**
-   * How the Workbench guides a person on a desktop app (batch 13, G154, Dan, 2026-12-07 17:00):
+   * How the Workbench guides a person on a desktop app:
    * `chat window` (default: the separate chat window) or `overlay` (highlights, arrows, labels and
    * question cards drawn over the app in a see-through window that never takes its focus). An agent
    * may choose per session (`guide.mode`).
    */
   desktopGuide: 'chat window' | 'overlay';
   /**
-   * Templates still unfilled where a value is used (batch 14, G158): warn (default: a warning and a
+   * Templates still unfilled where a value is used: warn (default: a warning and a
    * flag on the step, named by a later failure), error (the step fails), or off (sent as written;
    * `allow` is read as off).
    */
@@ -109,44 +109,44 @@ export interface Settings {
    * G170): warn (default: the step is flagged and the run log says so), error, or silent.
    */
   namedFallback: 'warn' | 'error' | 'silent';
-  /** The comparison modifier where a comparison names none (lexicon row 3): normal by default. */
+  /** The comparison modifier where a comparison names none: normal by default. */
   comparison: string;
   /**
-   * The publish block (Dan, voice, 2026-12-05 10:20 to 10:27, locked): when the block that sets it
+   * The publish block: when the block that sets it
    * finishes (the run, for the master or launch block), its results are added to the target: a
    * GitHub Pages repository or a folder. Off by default; there is never a default target.
    */
   publish: PublishSetting;
   /**
-   * The local dashboard (Dan, voice, 10:28): a launch-block setting, on in the Workbench's layer;
+   * The local dashboard: a launch-block setting, on in the Workbench's layer;
    * a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. At the run's end the local
    * dashboard is rebuilt from the run records.
    */
   localDashboard: boolean;
   /**
-   * Explaining a failure with the complete copy (Dan, 2026-12-05, locked; G38): when a test fails,
+   * Explaining a failure with the complete copy: when a test fails,
    * the complete offline copy of the page and the composite at that moment go into its diagnosis.
    * On by default with a time budget: 'on' (3 s), 'off', or { budgetMs, cut }.
    */
   failureDiagnosis: 'on' | 'off' | { budgetMs?: number; cut?: number };
   /**
    * When the complete copy (the heavy level of capture: the page itself, reloadable) is kept besides
-   * a failure (Dan, 2026-12-06, batch 4): 'failure' (default; what failure diagnosis does), 'steps'
+   * a failure: 'failure' (default; what failure diagnosis does), 'steps'
    * (with every step picture too), 'never'. Inherited like every setting, so it can be forced on
    * one step, a block, a test or the master block.
    */
   completeCopy: 'failure' | 'steps' | 'never';
-  /** How much a step picture covers (batch 4, G101): the page, the browser window, or every screen. */
+  /** How much a step picture covers: the page, the browser window, or every screen. */
   pictureReach: 'page' | 'window' | 'screen';
   /**
-   * Names inside attributes (batch 5, G111): the platform prefixes dropped from the front of a name
+   * Names inside attributes: the platform prefixes dropped from the front of a name
    * (px, py, pz, and a project's own) and the noise words dropped anywhere (btn, icon, ...), when
    * an id, name, title, href or src names an element; and whether the picture match against the
    * reference icons runs as the last resort for buttons named by their look (G109, on).
    */
   names: { prefixes: string[]; noise: string[]; iconPictures: boolean };
   /**
-   * Built-in profiles (batch 5, G112; called packs until batch 11, G146): switched on per frame by
+   * Built-in profiles (called packs until batch 11, G146): switched on per frame by
    * what the frame shows (auto), or pinned on or off by name: { pega: 'on', salesforce: 'off' }.
    */
   builtInProfiles: Record<string, 'auto' | 'on' | 'off'>;
@@ -156,32 +156,32 @@ export interface Settings {
    */
   profile: string;
   /**
-   * The evaluation setting for vetting a new profile (batch 6, CS 46, G119): every identity
+   * The evaluation setting for vetting a new profile: every identity
    * fallback (found again by text, labels or position, not a trusted attribute) is a warning the
    * dashboard lists for review, not only an info line.
    */
   profileEvaluation: boolean;
   /**
-   * Hiding secret-looking fields in the files written about a failure (batch 7, CS 57, G120): off
+   * Hiding secret-looking fields in the files written about a failure: off
    * by default; `fields` are the definitions of which fields count, as blocks like element types
    * (PlayBlocks' built-ins referenced with usual, removed, replaced or added to). Values explicitly
    * marked secret (data, the value map) are always hidden, whatever this says.
    */
   secretFields: { hide: boolean; fields: SecretFieldDef[] };
   /**
-   * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
+   * Settings blocks of the project's own: one map per block,
    * by its key, inherited field by field like every setting. Definitions live as plain data in
    * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
    */
   services: Record<string, Record<string, unknown>>;
   /**
-   * The run's name (Dan, voice, 2026-12-06 13:06, locked; as in ReportPortal): set on the master
+   * The run's name (as in ReportPortal): set on the master
    * block, recorded on the launch, every run record, the ledger and the dashboard. Default: the
    * project's folder name.
    */
   launchName?: string;
   /**
-   * Health checks (Dan, voice, 2026-12-06 13:06, locked): named items from one registry, attached
+   * Health checks: named items from one registry, attached
    * at any level. On the master block they run at start, after the launch settings, and at the end;
    * below it, before the block's first step. Each passes, warns or stops the run.
    */
@@ -195,7 +195,7 @@ export interface Settings {
   /** Deep entries kept onFailure (default: only when the test or the step that raised depth failed) or always. */
   keepDeep: 'onFailure' | 'always';
   /**
-   * Signals (Dan, voice, 2026-12-06 11:52, locked): things to flag in a run, by name. PlayBlocks'
+   * Signals: things to flag in a run, by name. PlayBlocks'
    * universal ones are on; a block adds its own or switches one off ({ 'client-4xx': 'off' }).
    */
   signals: Record<string, SignalDef | 'off'>;
@@ -204,38 +204,38 @@ export interface Settings {
   /** Screenshots compared step by step: { bigChange, ignore: [[x, y, w, h]], ... }. */
   visual: Partial<VisualSettings>;
   /**
-   * The ReportPortal block (Dan, 2026-12-06, locked): results stream live to a ReportPortal server
+   * The ReportPortal block: results stream live to a ReportPortal server
    * through its official Playwright agent. Off by default; inherited like any setting.
    */
   reportPortal: 'off' | ReportPortalSetting;
   /**
-   * The composite recipe for each step's capture (K5): light, step (default), big-page, agent or
+   * The composite recipe for each step's capture: light, step (default), big-page, agent or
    * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
    */
   composite: RecipeSetting;
   /**
-   * What a step may do on its own to reach its target (Dan, voice, 2026-12-05 22:14, locked): one
+   * What a step may do on its own to reach its target: one
    * switch per kind of reveal. Scrolling is on (a person scrolls without thinking); expanding,
    * opening, selecting a tab, hovering, dismissing a cover and resizing the window are off (the
    * test says them). When a needed reveal is off, the step fails and names what would show it.
    */
   reveal: RevealPermissions;
-  /** Visibility cut-offs (Dan, 2026-12-05 22:15, locked): opacity, size, sliver, ink. */
+  /** Visibility cut-offs: opacity, size, sliver, ink. */
   visibility: Thresholds;
   /**
-   * How far diagnosis may touch the page (Dan, voice, 2026-12-06 00:22, locked): after a hard
+   * How far diagnosis may touch the page: after a hard
    * failure it may go live and deep; after a soft failure only the offline copy is used; the
    * Workbench and agents at their declared tier; and one switch, never, turns it all off.
    */
   intrusiveness: Intrusiveness;
   /**
-   * The viewer in reports (Dan, voice, 2026-12-06 01:47, call 12): the screenshot with the captured
+   * The viewer in reports: the screenshot with the captured
    * tree drawn over it. failures (default): kept with every failure; steps: also after each page
    * interaction; off.
    */
   viewer: 'failures' | 'steps' | 'off';
   /**
-   * Proxies and certificates (Dan, voice, 2026-12-06 00:05, locked): named maps, referenced by name
+   * Proxies and certificates: named maps, referenced by name
    * by an app, a browser or a service call. Each map's default entry is "system" (the machine's own).
    */
   network: NetworkSettings;
@@ -454,7 +454,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   completeCopy: 'failure',
   pictureReach: 'page',
   names: {
-    // The general list is on the global built-in profile now (lexicon row 10); this is the project's own.
+    // The general list is on the global built-in profile now; this is the project's own.
     prefixes: [],
     noise: ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'],
     iconPictures: true,
@@ -609,7 +609,7 @@ export const SETTINGS_HELP: Record<string, string> = {
 const marks = new WeakMap<Scope, SettingsPatch>();
 
 /**
- * The launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked): it always sits between the
+ * The launch block: it always sits between the
  * master block and every test and is never saved to any file. Each run fills it from outside:
  * PLAYBLOCKS_ variables (`PLAYBLOCKS_DIAGNOSIS=full`, `PLAYBLOCKS_DIALOG_WAIT=5000`; maps such as
  * hooks or focus as JSON), then, in the Workbench, the person's own choices (passed to the run as
@@ -695,7 +695,7 @@ const OTHER_ENV = new Set(
     'OVERRIDE PUBLISH_TO PUBLISH_TOKEN PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED SANDBOX ' +
     'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET ' +
     'RUN_PREPARED INITIATOR MACHINE QUIET_SUMMARY FLOWS_DIR HEALTH_VERBOSE ENV ' +
-    // Remote machines (2026-12-06).
+    // Remote machines.
     'INITIATOR_NAME INITIATOR_FACTS MACHINE_LOCAL MACHINE_NAME MACHINE_PORT MACHINE_DIR MACHINES_STATE KNOWN_MACHINES RUN_ID RUN_MAP RUN_MAP_KEY RUN_MAP_FP RUN_MAP_RUN RELAY_KEY GITHUB_TOKEN GITHUB_API VERSION_OVERRIDE'
   )
     .split(' ')
@@ -717,7 +717,7 @@ const distance = (a: string, b: string): number => {
 };
 
 /**
- * PLAYBLOCKS_ variables PlayBlocks does not know (R12-9): a typo would otherwise be ignored without
+ * PLAYBLOCKS_ variables PlayBlocks does not know: a typo would otherwise be ignored without
  * a word. Each comes back with the closest known name, when one is close.
  */
 export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string; didYouMean?: string }[] {

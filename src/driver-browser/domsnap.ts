@@ -1,4 +1,4 @@
-// The browser snapshot's base on ordinary pages (Dan, voice, 2026-12-06 12:24, locked; open item 3):
+// The browser snapshot's base on ordinary pages (open item 3):
 // DevTools' DOMSnapshot, read from outside the page. One call gives the flat tree (open and closed
 // shadow roots, slots resolved), every same-process frame, layout boxes, paint order, computed
 // styles and live form values. This file turns that reply into the same canonical markup the
@@ -66,7 +66,7 @@ interface DsDoc {
     offsetRects?: number[][];
     scrollRects?: number[][];
     clientRects?: number[][];
-    /** Each layout object's text, pseudo-elements' drawn content included (G141). */
+    /** Each layout object's text, pseudo-elements' drawn content included. */
     text?: number[];
   };
   scrollOffsetX?: number;
@@ -105,7 +105,7 @@ export interface DomSnapResult {
   html: string;
   count: number;
   skippedHits: number;
-  /** Controls nothing in the markup names, for the accessibility tree to name (C8). */
+  /** Controls nothing in the markup names, for the accessibility tree to name. */
   noName: string[];
   /** Ref to DevTools' backend node id: how a ref is acted on later. */
   backend: Map<string, number>;
@@ -199,14 +199,14 @@ interface Nd {
   backend: number;
   shadow?: string;
   pseudo: boolean;
-  /** before, after or marker (G141). */
+  /** before, after or marker. */
   pseudoKind?: string;
   /** The text its layout objects draw (pseudo-elements: their content, counters and attr() filled in). */
   ltext?: string;
   style?: Record<StyleName, string>;
   /** Box in this document's viewport, CSS pixels. */
   box?: Box;
-  /** Its box with its pseudo-elements' boxes taken in, where they reach outside it (G141). */
+  /** Its box with its pseudo-elements' boxes taken in, where they reach outside it. */
   hitBox?: Box;
   paint?: number;
   offsetH?: number;
@@ -434,7 +434,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     return false;
   };
   /**
-   * What a pseudo-element draws (batch 10, G141): its layout text and its anonymous children's,
+   * What a pseudo-element draws: its layout text and its anonymous children's,
    * kept only when drawn (laid out, visible, opacity above 0, font size above 0). The alt-text form
    * (`content: "\f00d" / "Close"`) is drawn as its glyph; the name is read from the content itself.
    */
@@ -468,7 +468,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     if (!box.w || !box.h) return '';
     const out: string[] = [];
     const walk = (m: Nd) => {
-      // Pseudo-elements' drawn text is part of their owner's words, in order (G141).
+      // Pseudo-elements' drawn text is part of their owner's words, in order.
       if (m.pseudo) {
         if (m.pseudoKind === 'before' || m.pseudoKind === 'after') {
           const t = pseudoDrawn(m).trim();
@@ -620,7 +620,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
       if (n.box.w <= 0 || n.box.h <= 0) continue;
       // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
-      // lands on the owner too (G141): the owner's hit box takes it in.
+      // lands on the owner too: the owner's hit box takes it in.
       let own = n.box;
       for (const k of n.kids)
         if (k.pseudo && k.box && k.box.w > 0 && k.box.h > 0) {
@@ -735,7 +735,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       const st = el.style;
       const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
       if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
-      // Drawn pseudo content (G141), on the owner: words, glyphs, required marks, units, counts.
+      // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
       for (const [k, v] of Object.entries(pseudoOf(el)))
         parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
       for (const [k, v0] of el.attrs) {

@@ -159,7 +159,7 @@ export class BrowserDriver implements Driver {
           // Gone: the markup's text stands.
         }
       }
-      // Background images behind text: the average colour of what DevTools paints there (W22),
+      // Background images behind text: the average colour of what DevTools paints there,
       // pictured from outside at 8 by 8, within a short budget. Off screen: not known.
       const imageBg = new Map<number, string>();
       const imgAt = performance.now();
@@ -240,7 +240,7 @@ export class BrowserDriver implements Driver {
         }
       }
       r.html = r.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? '');
-      // Controls the markup gives no name: Chromium's accessibility tree, per candidate (C8).
+      // Controls the markup gives no name: Chromium's accessibility tree, per candidate.
       const axAt = performance.now();
       if (recipe.axNames && r.noName.length) {
         named = await axNamesBy(cdp, r.noName, async (ref) => {
@@ -364,7 +364,7 @@ export class BrowserDriver implements Driver {
     let skipped = top.skippedHits;
     let html = top.html;
     // Controls the markup gives no name (icon buttons): Chromium's accessibility tree names them,
-    // one candidate at a time (C8), marked as named by that source.
+    // one candidate at a time, marked as named by that source.
     const axAt = performance.now();
     const named: Record<string, string> =
       recipe.axNames && top.noName?.length ? await axNames(page, top.noName).catch(() => ({})) : {};
@@ -410,7 +410,7 @@ export class BrowserDriver implements Driver {
         // A frame that navigated or closed during capture is skipped.
       }
     }
-    // The picture, when the recipe asks for it: "is it drawn" can then be answered (K5).
+    // The picture, when the recipe asks for it: "is it drawn" can then be answered.
     let screenshot: string | undefined;
     let picMs = 0;
     if (recipe.picture) {
@@ -460,7 +460,7 @@ export class BrowserDriver implements Driver {
   }
 
   /**
-   * A picture of the page to go with a snapshot (composite rebuild C2): in CSS pixels, so boxes
+   * A picture of the page to go with a snapshot: in CSS pixels, so boxes
    * and pixels share units on every device pixel ratio, with the page's scroll while it was taken
    * (read before and after; a picture taken while the page scrolled is retaken once).
    */
@@ -602,7 +602,7 @@ export class BrowserDriver implements Driver {
       await press(a.key ?? 'Enter');
       return;
     }
-    // The page itself scrolls with the wheel, as a person scrolls it (round 8, R8-18; HCR-02).
+    // The page itself scrolls with the wheel, as a person scrolls it (HCR-02).
     if (a.name === 'scroll' && ref === 'page') {
       const vp = this.page.viewportSize() ?? { width: 1280, height: 720 };
       await this.page.mouse.move(vp.width / 2, vp.height / 2);
@@ -753,7 +753,7 @@ export class BrowserDriver implements Driver {
   }
 
   screenshot(opts: { fullPage?: boolean } = {}): Promise<Buffer> {
-    // CSS pixels, so a picture lines up with snapshot boxes on any device pixel ratio (C2).
+    // CSS pixels, so a picture lines up with snapshot boxes on any device pixel ratio.
     return this.page.screenshot({ fullPage: opts.fullPage, scale: 'css' });
   }
 

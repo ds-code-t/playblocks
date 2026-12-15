@@ -1,11 +1,11 @@
-// "Remember" (Dan, voice, 2026-12-04 14:52 to 15:06, locked): a toggle on any block that works out
+// "Remember": a toggle on any block that works out
 // a value (a GUID, say). The value is worked out once and reused while inside the chosen block (a
 // loop, the parent step, or the whole test, which acts as the top step), and worked out fresh the
 // next time that block starts: within a loop, one GUID for every pass of that loop and a new one
 // when the loop runs again. An optional maximum age works it out again once it is older. Separate
 // from the save options, which say where a value lives; "remember within" says when it resets.
 //
-// Replaced (batch 17, G166, locked 2026-12-08 15:30) by caching in each definition: `defineValue`
+// Replaced by caching in each definition: `defineValue`
 // or a `where` block with `cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime` (data module).
 // The `remember` option on pb() still works for steps already written (judgment call, build of
 // 2026-12-09) and says once per process that it is replaced. Loops are marked in the data module, so

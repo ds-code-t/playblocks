@@ -1,4 +1,4 @@
-// Human mode as a setting (Dan, 2026-12-04, locked): strict (the default) fails a step that cannot
+// Human mode as a setting: strict (the default) fails a step that cannot
 // see its element; fallback runs that step in full mode with a warning; full uses full mode
 // throughout. It cascades like any setting.
 import { expect } from '@playwright/test';

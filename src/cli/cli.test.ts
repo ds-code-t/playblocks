@@ -81,7 +81,7 @@ test('ops is a short index of groups; a group lists its operations; every operat
   const page = await run(['ops', 'page']);
   const names = (page.items as { op: string }[]).map((o) => o.op);
   assert.ok(names.includes('act') && names.includes('dialog'), names.join(' '));
-  // The page group stays small enough to read in one call (Grok retest I-2): stored snapshots,
+  // The page group stays small enough to read in one call: stored snapshots,
   // pictures and events are groups of their own.
   assert.ok(JSON.stringify(page).length < 5000, `ops page is ${JSON.stringify(page).length} bytes`);
   const snaps = (await run(['ops', 'snapshots'])).items as { op: string }[];

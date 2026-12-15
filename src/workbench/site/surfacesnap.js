@@ -1,4 +1,4 @@
-/* The composite snapshot of the Workbench window (GUI plan 8.9; Dan, voice, 2026-12-14, locked 4:44 PM).
+/* The composite snapshot of the Workbench window (GUI plan 8.9).
    Its main purpose is knowing exactly what the person sees when that matters (above all when there is
    confusion); also debugging PlayBlocks itself, and when the person asks. It is not for routine reads:
    wb.state and the other ops give the state.

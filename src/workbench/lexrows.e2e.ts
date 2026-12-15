@@ -1,4 +1,4 @@
-// Round 2 of 2026-12-09 (judgment call 9): steps in the locked grammar open as editable rows drawn
+// Round 2 of 2026-12-09: steps in the locked grammar open as editable rows drawn
 // with the lexicon module itself: the claim slot, text by position, the position pill, quantifier
 // wrappers, loops and waits, the no-action label and the normaliser's quiet hints.
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   await page.waitForSelector('body[data-opened="p.spec.ts"]');
 
   const shown = (await run(page, 'await wait(100); return steps.map(text);')) as string[];
-  // `it` under a header with a subject opens as a phrase too (batch 26), not as a custom step.
+  // `it` under a header with a subject opens as a phrase too, not as a custom step.
   assert.equal(
     await run(page, `return ws.getAllBlocks(false).filter((b) => b.type === 'pb_step').length;`),
     0,
@@ -74,7 +74,7 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   // A loop with a limit is the grammar's `until …, or the Step round is greater than 5` (the
   // grammar core); the row shows it as typed until the rows are built from the templates.
   assert.match(shown[5], /^repeat until/);
-  // `until …, then <action>` on one line is a group. The row shows the writer's lines (A36).
+  // `until …, then <action>` on one line is a group. The row shows the writer's lines.
   // Spinner is the typed word; the grammar's category word on the row is Loading.
   assert.match(
     shown[7],
@@ -245,7 +245,7 @@ test('p', async ({ page }) => {
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')?.textContent ?? ''));
   const saved = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(saved, /click the "Dark mode" Toggle/);
-  // A type is written in capitals word by word (the grammar core): the finder takes any case.
+  // A type is written in capitals word by word: the finder takes any case.
   assert.match(saved, /click the "Go" Fancy Widget/);
 
   // A type's definition: what it builds on, greyed in place, with its three choices.

@@ -23,7 +23,7 @@ test('positions and reaching into a result', async () => {
   // The Workbench's position block (#2, #1,3-4, counted from one) writes these forms.
   expect(resolve('{{(catalog.products["office" in tags].name)[1]}}')).toBe('Ink');
   expect(resolve('{{(catalog.products.name)[[0,2..3]]}}')).toEqual(['Pen', 'Pad', 'Pencil']);
-  // Reach into the result: ( query ).path
+  // Reach into the result: (query ).path
   expect(resolve('{{(catalog.products[price < 1])[0].sku}}')).toBe('P4');
 });
 

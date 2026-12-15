@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const ours = () => new Set(readdirSync(tmpdir()).filter((n) => n.startsWith('pb-')));
-// Lock pools (R12-5): a pool goes when its last holder leaves, or, with a gap to keep, after ten
+// Lock pools: a pool goes when its last holder leaves, or, with a gap to keep, after ten
 // idle minutes; new ones left behind are reported (not failed: a gap pool may wait its ten minutes).
 const pools = () => {
   try {

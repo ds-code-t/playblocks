@@ -124,7 +124,7 @@
       .catch((err) => status(err.message, true));
   });
 
-  // ---- Data mode (W4): every data file as one tree by key; values edited in place ----
+  // ---- Data mode: every data file as one tree by key; values edited in place ----
   const dataTree = () => $('#explorer-data');
   let dataRootName = 'data';
   async function drawData() {
@@ -356,7 +356,7 @@
   }
   $('#explorer-filter')?.addEventListener('input', filter);
   // One drawing per mode at a time: a reveal that comes while the mode is still drawing waits for
-  // that drawing instead of finding no rows (Grok GUI finding 5).
+  // that drawing instead of finding no rows.
   const drawn = new Map();
   async function show(m, fresh = false) {
     if (drawn.has(m) && !fresh) {

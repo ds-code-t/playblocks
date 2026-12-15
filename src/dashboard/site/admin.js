@@ -1,4 +1,4 @@
-/* The admin page (2026-12-06): one page for both stores, filters that never change data, and
+/* The admin page: one page for both stores, filters that never change data, and
  * deletions proposed as a pull request on main (GitHub's own new-file page), applied by a workflow
  * once merged. Locally it gives the command instead. */
 (async () => {

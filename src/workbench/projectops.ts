@@ -190,7 +190,7 @@ export const valueTypesTry = defineOp({
     profile: { type: 'string', desc: 'as in this profile (default: the profile setting in force)' },
   },
   async run(i: { name: string; text: string; profile?: string }, ctx) {
-    // The project's and the profiles' value type files, read first (Grok GUI finding 3).
+    // The project's and the profiles' value type files, read first.
     const { loadSelectorFiles, profileChain } = await import('../steps/index.ts');
     await loadSelectorFiles(ctx.cwd).catch(() => {});
     const { isWholeValue, useProfilesInForce, valueTypeDef, valuesIn } = await import('../lexicon/index.ts');

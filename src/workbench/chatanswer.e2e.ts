@@ -1,4 +1,4 @@
-// Grok GUI finding 7 (2026-12-14): an answer clicked in the Workbench's Chat must reach the agent
+// Grok GUI finding 7: an answer clicked in the Workbench's Chat must reach the agent
 // as an event, also when the question arrived while Chat was collapsed (the question chip).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';

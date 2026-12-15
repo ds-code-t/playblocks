@@ -1,4 +1,4 @@
-// Tables and long text (Dan, 2026-12-02 night, locked).
+// Tables and long text.
 //
 // A table: rows of cells, the header along the top (the first row names the columns) or down the
 // side (the first column names the fields, and each other column is one record). A blank cell
@@ -18,7 +18,7 @@ export interface TableOptions {
   /** Where the names are: along the top (default) or down the side. */
   header?: 'top' | 'side';
   /**
-   * A standalone table with a key (Dan, 2026-12-03, locked): readable by key or path from any
+   * A standalone table with a key: readable by key or path from any
    * step ({{buyers}}, {{buyers[1].name}}). A duplicate key is a hard error.
    */
   key?: string;
@@ -78,7 +78,7 @@ export function table(rows: unknown[][], opts: TableOptions = {}): Record<string
 }
 
 /**
- * A block's table (Dan, 2026-12-03, locked): its values go into the block's own map, so every
+ * A block's table: its values go into the block's own map, so every
  * step inside can use them. Each column reads the first row ({{name}}); {{row}} is that row and
  * {{rows}} the whole table.
  */

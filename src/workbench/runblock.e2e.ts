@@ -1,4 +1,4 @@
-// The run block and nesting under any step (Dan, 2026-12-03, locked): one block runs a flow, a
+// The run block and nesting under any step: one block runs a flow, a
 // test or a service call; steps dragged under any step open it into an L and run after it.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -119,7 +119,7 @@ test('disabling: skip: true and test.skip open faded, and the switch saves back'
   await page.waitForSelector('body[data-ready]');
   await page.click('[data-file="d.spec.ts"]');
   await page.waitForSelector('body[data-opened="d.spec.ts"]');
-  // One test per work area (Dan, 2026-12-14 8:18 PM): each test is opened from the test bar.
+  // One test per work area: each test is opened from the test bar.
   const testBlock = `ws.getAllBlocks(true).find((x) => x.type === 'pb_test')`;
   const offOn = (await run(page, `return ${testBlock}.isEnabled();`)) as boolean;
   await page.evaluate(() => (window as any).pbSwitchTest('on'));

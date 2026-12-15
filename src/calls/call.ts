@@ -143,13 +143,13 @@ export function resolveRequest(
     opts,
   ) as CallRequest;
   const unfilled = takeHoles();
-  // In XML everything is text, so each inserted value is escaped (Dan, 2026-12-02).
+  // In XML everything is text, so each inserted value is escaped.
   const raw = (rest as { body?: unknown }).body;
   if (typeof raw === 'string' && /^\s*</.test(raw)) {
     req.body = resolve(raw, { ...opts, escape: xmlEscape }) as CallRequest['body'];
     unfilled.push(...takeHoles());
   }
-  // A request leaves PlayBlocks: templates still unfilled in it are flagged (batch 14, G158), or an
+  // A request leaves PlayBlocks: templates still unfilled in it are flagged, or an
   // error where the block says so.
   const mode = unresolvedMode(unresolved);
   if (unfilled.length && mode === 'error')

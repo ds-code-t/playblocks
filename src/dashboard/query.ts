@@ -72,7 +72,7 @@ export const queryOp = defineOp({
     },
     ctx,
   ) {
-    // One search (Dan, 2026-12-04 14:23): the same module the dashboard page uses builds the SQL.
+    // One search: the same module the dashboard page uses builds the SQL.
     const parts = parseSearch(i.q ?? '');
     const named: Record<string, string | undefined> = {
       status: i.status,

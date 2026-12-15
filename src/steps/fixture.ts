@@ -64,7 +64,7 @@ function recordForSuite(info: TestInfo): void {
 
 /** Playwright's test with scoped data and the page registered for pb(). */
 // Records are written by PlayBlocks' reporter; a --reporter on the command line replaces the
-// config's reporters, and with them the records (R13-5). Said once per worker.
+// config's reporters, and with them the records. Said once per worker.
 let recordsChecked = false;
 function warnIfNoRecords(info: TestInfo): void {
   if (recordsChecked) return;
@@ -82,7 +82,7 @@ function warnIfNoRecords(info: TestInfo): void {
     );
 }
 
-/** Clean-up when a run starts (G122): one worker per launch, by the utilities block's rules. */
+/** Clean-up when a run starts: one worker per launch, by the utilities block's rules. */
 function pruneOldRecords(info: TestInfo): void {
   const id = process.env.PLAYBLOCKS_LAUNCH_ID;
   if (!id) return;
@@ -127,7 +127,7 @@ async function noteNetwork(): Promise<void> {
 
 export const test = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
-  // Remote mode (2026-12-06): with runOn in force when the worker starts, its browsers run on the
+  // Remote mode: with runOn in force when the worker starts, its browsers run on the
   // chosen machine, through a tunnel to the Playwright server behind its machine server.
   connectOptions: [
     async ({ connectOptions, launchOptions, channel, headless, playwright, browserName }, use) => {
@@ -148,12 +148,12 @@ export const test = dataTest.extend<StepFixtures>({
       warnIfNoRecords(info);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
-      // Which proxy and certificates this test uses, and where they came from (Dan, 2026-12-06).
+      // Which proxy and certificates this test uses, and where they came from.
       await noteNetwork();
-      // On a machine: the test's slot by priority, and its desktop when it controls one (2026-12-06).
+      // On a machine: the test's slot by priority, and its desktop when it controls one.
       await remoteTestStart(info);
       pruneOldRecords(info);
-      // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
+      // Triggers: delays count from here; a "test time" watchdog watches the test.
       const testScope = getTestScope(info)!;
       {
         const { triggers, definedAt } = triggersInForce(testScope);
@@ -176,7 +176,7 @@ export const test = dataTest.extend<StepFixtures>({
           throw e;
         });
         recordForSuite(info);
-        // The publish block (2026-12-05): the test's own, the run's, and the local dashboard,
+        // The publish block: the test's own, the run's, and the local dashboard,
         // noted in the record; the reporter publishes once the record is written.
         try {
           notePublishAtTestEnd(testScope);
@@ -185,11 +185,11 @@ export const test = dataTest.extend<StepFixtures>({
             code: 'PLAYBLOCKS_PUBLISH',
           });
         }
-        // The test's own masked values leave the mask map; the run's stay (2026-12-04).
+        // The test's own masked values leave the mask map; the run's stay.
         const own = getTestScope(info);
         if (own) {
           dropMasks(own);
-          // The texts behind its mask keys go with it too (investigation 6).
+          // The texts behind its mask keys go with it too.
           dropMaskStore(own);
         }
         await finishWatch(info).catch(() => {});
@@ -219,7 +219,7 @@ export const test = dataTest.extend<StepFixtures>({
     watchLoads(page);
     // Canvas text is noted as it is drawn, so from before the first page loads; the change log is
     // installed here too, before any script a test adds, so it captures the builtins it relies on
-    // while they are still the page's own (R14-2).
+    // while they are still the page's own.
     await recordCanvasText(page);
     await recordChanges(page);
     await watchPage(info, page);
@@ -229,7 +229,7 @@ export const test = dataTest.extend<StepFixtures>({
     await use(page);
     // What the test added, removed or changed in cookies and storage.
     await stateAtEnd(page.context()).catch(() => undefined);
-    // The last changes on the page since its last picture (batch 3, G90).
+    // The last changes on the page since its last picture.
     await recordDeltas(page).catch(() => undefined);
     // What the reporter needs to scan this test (signals, the visual settings, how deep the log is).
     try {
@@ -250,7 +250,7 @@ export const test = dataTest.extend<StepFixtures>({
     // While the pages are still open: finish the test's audits (Phase 58), then save the failure
     // recording, or just stop it (Phase 57).
     await finishAudits(info).catch(() => undefined);
-    // A failed test keeps the complete copy of its page and the composite (G38), before anything
+    // A failed test keeps the complete copy of its page and the composite, before anything
     // else touches the page.
     // Secrets typed into the page's fields are masked in every file about the failure.
     if (info.status !== info.expectedStatus) await maskFieldSecrets(page, info).catch(() => 0);
@@ -280,7 +280,7 @@ export interface RowFixtures {
 type Fixtures = RowFixtures;
 
 /**
- * Run a test once for each row of some data (Dan, 2026-12-02 night, locked): each row is its own
+ * Run a test once for each row of some data: each row is its own
  * Playwright test, starting clean and listed separately in the report. The rows are a list of
  * records, a table (rows of cells, header on top), or a data key read from the data tree. The title
  * is a template over the row ({{row.name}} or {{name}}); inside, {{row}} and {{row.name}} read it.

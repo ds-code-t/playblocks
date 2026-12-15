@@ -37,23 +37,23 @@ export type PageOperand =
   /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
   | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean }
   | { k: 'name'; re: string; flags: string }
-  /** What the element holds, against the step's pattern (held 2026-12-11 17:35): what is typed in a field, the options chosen in a dropdown, else its text. */
+  /** What the element holds, against the step's pattern: what is typed in a field, the options chosen in a dropdown, else its text. */
   | { k: 'held'; re: string; flags: string }
   /** Placed under, above or near a box (area relations; nothing is written into the page). */
   | { k: 'rel'; rel: 'under' | 'above' | 'near'; box: [number, number, number, number] }
   /** Not inside any of these boxes (areas left out with "not in"). */
   | { k: 'outside'; boxes: [number, number, number, number][] }
-  /** Holds a value (what is typed or chosen now, not the attribute) or is empty (Dan, 01:47). */
+  /** Holds a value (what is typed or chosen now, not the attribute) or is empty. */
   | { k: 'filled'; want: boolean }
-  /** The words-first locator (batch 5, G105): the quoted words first, then the type's routes. */
+  /** The words-first locator: the quoted words first, then the type's routes. */
   | { k: 'words'; q: WordsQuery }
-  /** The severity an element shows (error, warning, info, success; batch 5, G108). */
+  /** The severity an element shows (error, warning, info, success). */
   | { k: 'severity'; v: string }
   /** No words of its own (an icon button). */
   | { k: 'wordless' }
   /** Shown or not (item 19: visible and displayed keep the shown ones, invisible the hidden ones). */
   | { k: 'shownState'; want: boolean }
-  /** A state word's built-in meaning (batch 10, G140): the one predicate of filters and checks. */
+  /** A state word's built-in meaning: the one predicate of filters and checks. */
   | { k: 'state'; s: string; not?: boolean };
 
 export type PageTree =
@@ -268,7 +268,7 @@ export function engineSource(): string {
     } catch { return undefined; }
   }
   const SHOWN = (el) => { try { return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } };
-  // One predicate per state word (batch 10, G140): the built-in meaning a filter and a check share.
+  // One predicate per state word: the built-in meaning a filter and a check share.
   const NEW_STATE_FNS = { ${NEW_STATES.filter((x) => x.dom)
     .map((x) => `${JSON.stringify(x.name)}: ${x.dom!.toString()}`)
     .join(', ')} };
@@ -286,7 +286,7 @@ export function engineSource(): string {
     if (t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable) return true;
     return ['textbox', 'searchbox', 'combobox', 'spinbutton'].includes(el.getAttribute('role') || '');
   }
-  // An option a person could pick (G137): shown, or in a dropdown that is shown and can be opened.
+  // An option a person could pick: shown, or in a dropdown that is shown and can be opened.
   function optionPickable(el) {
     if (isDisabled(el)) return false;
     if (SHOWN(el)) return true;
@@ -311,7 +311,7 @@ export function engineSource(): string {
       case 'expanded': return a('aria-expanded') === 'true' || (el.tagName === 'DETAILS' && el.open);
       case 'collapsed': return a('aria-expanded') === 'false' || (el.tagName === 'DETAILS' && !el.open);
       case 'selected': return el.selected === true || a('aria-selected') === 'true';
-      // A "*" drawn by its label's ::before or ::after marks it required too (G141).
+      // A "*" drawn by its label's::before or::after marks it required too.
       case 'required': return el.required === true || a('aria-required') === 'true' || [...(el.labels || [])].some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some((x) => { const d = drawnPseudo(x); return /^\\s*\\*\\s*$/.test(d.before) || /^\\s*\\*\\s*$/.test(d.after); }));
       case 'readonly': return isReadonly(el);
       case 'editable': return isEditable(el);
@@ -375,7 +375,7 @@ export function engineSource(): string {
   // (not pushed away, clipped or transparent), the visible text of its labels, a shown placeholder,
   // and a button's value. Names only a screen reader hears (aria-label) are not here.
   // A label's own drawn words: the text of a control it wraps (a dropdown's options, a field's
-  // text) is the control's, not the label's (G136).
+  // text) is the control's, not the label's.
   const IN_CONTROL = 'select, option, optgroup, datalist, textarea, [role="listbox"], [role="option"]';
   function inkText(el, ownOnly) {
     const out = [];
@@ -396,7 +396,7 @@ export function engineSource(): string {
     return out.join(' ');
   }
   // Labels found from the labels' side: Chromium's element.labels walks the whole document the
-  // first time it is read for each element (Grok's Casita retest, 2026-12-06).
+  // first time it is read for each element.
   function labelsOf(e) {
     const r = e.getRootNode();
     const all = r.getElementsByTagName ? r.getElementsByTagName('label') : r.querySelectorAll('label');
@@ -417,7 +417,7 @@ export function engineSource(): string {
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
       const lab = el.closest('label'); if (lab) parts.push(inkText(lab, true));
     }
-    // An option of a dropdown that is shown and can be opened: a person reads it by opening it (G137).
+    // An option of a dropdown that is shown and can be opened: a person reads it by opening it.
     if ((el.tagName === 'OPTION' || el.getAttribute('role') === 'option') && !parts[0] && optionPickable(el)) parts.push(norm(el.textContent));
     return parts.filter(Boolean);
   }
@@ -460,7 +460,7 @@ export function engineSource(): string {
       case 'name': {
         // The accessible name as the snapshot engine computes it, against the step's pattern: used
         // on very large pages instead of the browser-side name, which reads every element's labels
-        // (Grok's Casita retest, 2026-12-06).
+        //.
         const re = new RegExp(o.re, o.flags);
         return scope.filter((e) => re.test(nameOf(e, roleOf(e))));
       }
@@ -540,7 +540,7 @@ export function engineSource(): string {
   // searching the whole document and intersecting: an AND that costs one test per candidate
   // (Grok's Casita retest, 2026-12-06: on a page of 20,000 rows, each whole-document pass of the
   // shown operand cost seconds, and a step resolves its locator several times).
-  // Pins (Grok's Casita retest, 2026-12-06): on a page where finding an element is slow, a step
+  // Pins: on a page where finding an element is slow, a step
   // finds it once and holds it for the rest of the step. "pinSet" is chained on the found element
   // and keeps it with its signature; "pin" gives it back, or, if the page replaced it, finds it
   // again by scoring (Dan, 2026-12-06 12:24, locked: never the first fit): every element of the
@@ -748,10 +748,10 @@ export async function locatePicture(
   const { pageCapture } = await import('./capture.ts');
   const { Snapshot, snapshotBackend, identityOf, pictureTransform } = await import('../snapshot/index.ts');
   const { select, decodePng } = await import('../select/index.ts');
-  // The page's composite capture for this moment (C4), shared with the other steps that read it.
+  // The page's composite capture for this moment, shared with the other steps that read it.
   const { file: kept, driver } = await pageCapture(page);
   const file = { ...kept, ...(kept.frame ? { frame: { ...kept.frame } } : {}) };
-  // One frame of reference for tree and picture (C2): CSS-scale pixels, the scroll at the shot.
+  // One frame of reference for tree and picture: CSS-scale pixels, the scroll at the shot.
   const pic = await driver.picture({ fullPage: true });
   const treeScroll = file.frame?.scroll ?? pic.scroll;
   if (file.frame) Object.assign(file.frame, { imageAt: pic.at, imageScale: 1 });

@@ -1,4 +1,4 @@
-/* The single-definition editor (GUI plan W7; Dan, 2026-12-14 2:16 PM): an element type opens as one
+/* The single-definition editor (GUI plan W7): an element type opens as one
    Blockly block, its variants nested inside and collapsed to one line each. A variant opens as its
    own editor, its parent named in the header with a link back. A variant may use another
    definition's find rule (a reference, e.g. Dropdown using "dropdown/searchable"); "Open" on that

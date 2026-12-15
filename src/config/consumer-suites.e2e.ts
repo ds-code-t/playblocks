@@ -28,7 +28,7 @@ test("the demo consumer project's suites: by title and tag, and in order", async
     'smoke',
   );
   // The ordered suite: run steps in order, the suite map read by later tests, an ignored failure,
-  // and a run step skipped by its condition (Dan, 2026-12-03, locked).
+  // and a run step skipped by its condition.
   t0 = Date.now();
   const ordered = (await runSuite(
     dir,

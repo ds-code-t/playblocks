@@ -1,4 +1,4 @@
-// Grok GUI findings 4 and 8 (2026-12-14): at a 1000 px window nothing is wider than the window,
+// Grok GUI findings 4 and 8: at a 1000 px window nothing is wider than the window,
 // and loading the Workbench logs no console error.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';

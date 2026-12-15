@@ -1,4 +1,4 @@
-// The repeatable efficiency trial (batch 4, G103): the demo project runs and each task's answer can
+// The repeatable efficiency trial: the demo project runs and each task's answer can
 // be found with PlayBlocks' own tools; answers are scored when the trial stops.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';

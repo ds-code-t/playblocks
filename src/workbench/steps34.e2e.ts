@@ -124,7 +124,7 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   assert.ok(text.includes(`await pb('click the "Save" Button', { timeout: 300 });`), text);
   assert.ok(text.includes(`}, { failed: 'no buy', ifItFails: 'soft' });`), text);
   assert.ok(text.includes('if (hasValue(ok)) {'), text);
-  // The get block in the grammar's wording (the grammar core): every '**.email' Data in it.
+  // The get block in the grammar's wording: every '**.email' Data in it.
   assert.match(
     text,
     /await pb\((?:'get every \\'\*\*\.email\\' Data in "\{\{email\}\}"'|"get every '\*\*\.email' Data in \\"\{\{email\}\}\\"")\);/,

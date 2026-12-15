@@ -245,7 +245,7 @@ export function lex(engine: Engine, text: string): LexResult {
           message: 'a number with letters or a decimal point goes in single quotes',
         };
     } else if (/^[a-z][a-z0-9-]*_[A-Z]/.test(rest)) {
-      // A named variant of a type (G138): `multiselect_Dropdown`. The variant goes in front of the
+      // A named variant of a type: `multiselect_Dropdown`. The variant goes in front of the
       // type's key, which keeps the type's own role.
       const v = (/^[a-z][a-z0-9-]*_/.exec(rest) as RegExpExecArray)[0];
       const after = rest.slice(v.length);

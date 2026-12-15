@@ -1,4 +1,4 @@
-// The canvas cleanup of 2026-12-14 (Dan, m30 and voice 3:48 PM): no import or header block on the
+// The canvas cleanup of 2026-12-14: no import or header block on the
 // canvas and an untouched file saves byte for byte; no info icon on blocks; hovering a block shows
 // its short name and type, clicking it fills the Inspector's Block info.
 import assert from 'node:assert/strict';

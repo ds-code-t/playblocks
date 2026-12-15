@@ -1,4 +1,4 @@
-// Ops for deltas on references and the payload editor (Dan, voice, 2026-12-04 16:43 to 16:50).
+// Ops for deltas on references and the payload editor.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import {

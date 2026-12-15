@@ -15,7 +15,7 @@
 // A cause may say {detail}: the condition's own words ("the value typed at step ... still held
 // {{customer.id}}").
 //
-// Every cause reads as a cause, never an order, and tentatively (batch 10, G134): the line comes
+// Every cause reads as a cause, never an order, and tentatively: the line comes
 // from automated checks, not an investigation.
 import type { Flag } from '../records/index.ts';
 

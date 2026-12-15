@@ -131,7 +131,7 @@ export interface MachineServerOptions {
   /** A desktop lease lasts this long without a refresh unless the client says (default 1 hour). */
   leaseMs?: number;
   /**
-   * Screen sharing for troubleshooting (Dan, 2026-12-06 21:00, batch 4, G102): off unless this
+   * Screen sharing for troubleshooting: off unless this
    * machine's own configuration turns it on; never by a caller. View only. `logins` (when given)
    * is who may watch, besides passing every other guard; a share ends after `maxMs` (default 10 min).
    */
@@ -390,7 +390,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       if (mapLocks.get(run)?.token === body.token) mapLocks.delete(run);
       return { ok: true };
     }
-    // Records streamed back (batch 4, G100): with no initiator serving the run they stay here and
+    // Records streamed back: with no initiator serving the run they stay here and
     // arrive with the workflow's artifact.
     if (op === 'results') return { kept: 'machine' };
     throw new PbError('E_INPUT', `unknown map operation "${op}"`);
@@ -622,7 +622,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         return null;
       }
       case 'screen.frame': {
-        // View only, off by default, its own permission, logged, time-limited, announced (G102).
+        // View only, off by default, its own permission, logged, time-limited, announced.
         const share = o.screenShare;
         if (!share)
           throw new PbError('E_DENIED', 'screen sharing is off on this machine', {

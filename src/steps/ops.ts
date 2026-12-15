@@ -8,7 +8,7 @@ import { screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
 
-// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+// Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import {
   builtinCategory,
@@ -59,7 +59,7 @@ export const parseOp = defineOp({
     const plan = parseSentence(i.sentence);
     if (i.phrases) return plan.phrases;
     if (i.raw) return { actions: plan.actions, raw: plan.raw };
-    // The same hints the Workbench shows (2026-12-04), for this sentence on its own.
+    // The same hints the Workbench shows, for this sentence on its own.
     const hints = hintsFor([i.sentence]).map(({ step: _s, ...h }) => h);
     return ctx.verbose
       ? { ...plan, ...(hints.length ? { hints } : {}) }
@@ -79,7 +79,7 @@ const QUOTES: Record<string, { quotes: string; rule: string }> = {
 };
 
 /**
- * The parse reply an agent reads (field trial 2026-12-04; Dan, voice, 17:40, locked): a quoted
+ * The parse reply an agent reads (field trial 2026-12-04): a quoted
  * part is a `value` with its quote kind, the matching rule its quotes give and its role (an
  * element's text, one of its attributes, or a value of its own); never the internal `exact`,
  * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
@@ -166,9 +166,9 @@ export const schemaOp = defineOp({
       functions: Object.fromEntries(FUNCTION_DEFS),
       functionHelp: FUNCTION_HELP,
       queryFunctions: queryFunctionNames(),
-      // The grammar's own words by kind (the grammar core, 2026-12-13): what the menus may offer.
+      // The grammar's own words by kind: what the menus may offer.
       grammar: grammarWords(ctx.cwd),
-      // The adverbs this writer emits, for the compare menu (A36). The stored value stays the runner's.
+      // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
       compare: compareWords(),
       paths: pathWords(),
     };
@@ -210,7 +210,7 @@ export const settingsShowOp = defineOp({
     file: MASTER_FILE,
     launch: launchRows(ctx.cwd),
     help: SETTINGS_HELP,
-    // Settings blocks of the project's own, and the built-in ones (batch 4, G99).
+    // Settings blocks of the project's own, and the built-in ones.
     blocks: (() => {
       try {
         return settingsBlocks(ctx.cwd);
@@ -366,7 +366,7 @@ export const profileIncludeOp = defineOp({
   },
 });
 
-// The effective view of a profile (batch 11, G143).
+// The effective view of a profile.
 export const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   summary:
@@ -536,7 +536,7 @@ export const profileEntryOp = defineOp({
   },
 });
 
-// The word list (batch 20; round 2 finding 6): every word the grammar knows, the project's own words
+// The word list: every word the grammar knows, the project's own words
 // as definitions (with what was worked out and whether it is a guess), and the comparison modifiers,
 // so the Workbench's lexicon in the browser can know what the project defined.
 export const wordsListOp = defineOp({
@@ -552,7 +552,7 @@ export const wordsListOp = defineOp({
   },
 });
 
-// The built-in profile tree (lexicon row 15).
+// The built-in profile tree.
 export const profileTreeOp = defineOp({
   name: 'profile.tree',
   summary:
@@ -646,7 +646,7 @@ export const profileMapOp = defineOp({
 });
 
 /**
- * The upgrade check as its own command (batch 10, G133): opt-in, for agents and the Workbench, never
+ * The upgrade check as its own command: opt-in, for agents and the Workbench, never
  * part of a plain run. Lists what changed in the built-in types and built-in profiles since the
  * project last checked, finds the tests that use them, reruns each profile's catalog map and only
  * those tests, and reports; the baseline (pb_settings/upgrade.ts) then moves on.
@@ -808,7 +808,7 @@ export const categoriesSetOp = defineOp({
   ) {
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
-    // What a type name may hold (locked 2026-12-12 01:45).
+    // What a type name may hold.
     // A built-in type's own key (the Workbench edits `loading`) is not a new name.
     const { checkTypeName } = await import('../describe/index.ts');
     if (!builtinCategory(i.name)) checkTypeName(i.name);
@@ -817,7 +817,7 @@ export const categoriesSetOp = defineOp({
         'E_INPUT',
         'a type needs a query, a reference to a built-in type (usual), or variants',
       );
-    // The plural is declared: the suggestion is filled in unless one is given (2026-12-04).
+    // The plural is declared: the suggestion is filled in unless one is given.
     const plural = i.plural ?? suggestPlural(i.name);
     const v = catalogVersion();
     const variants: Variant[] | undefined = i.variants?.length
@@ -853,7 +853,7 @@ export const categoriesSetOp = defineOp({
           simple && !copied
             ? i.query
             : {
-                // With explicit variants, an own query stays: the variants then narrow it (G138).
+                // With explicit variants, an own query stays: the variants then narrow it.
                 ...(i.query && (!variants || i.variants?.length)
                   ? { query: i.keep ? `(${i.query}) AND (${i.keep})` : i.query }
                   : {}),
@@ -870,7 +870,7 @@ export const categoriesSetOp = defineOp({
       file,
     );
     await loadSelectorFiles(ctx.cwd);
-    // Checked like the grammar (Dan, 2026-12-14 2:16 PM): every type must still resolve, its
+    // Checked like the grammar: every type must still resolve, its
     // references followed, or the change is taken back and nothing stays written.
     const { checkCategories } = await import('../describe/index.ts');
     const problems = checkCategories();
@@ -957,7 +957,7 @@ export const screenPicture = defineOp({
   },
 });
 
-/** Make a clip from a run (batch 3, G93): steps from..to kept as plain data in clips/<name>/. */
+/** Make a clip from a run: steps from..to kept as plain data in clips/<name>/. */
 export const clipMakeOp = defineOp({
   name: 'clip.make',
   summary:
@@ -1023,7 +1023,7 @@ export const ops: OpDef[] = [
 ];
 
 /**
- * What the one run block can run (Dan, voice, 2026-12-04 14:18, locked), read from the folders as
+ * What the one run block can run, read from the folders as
  * they are, with no running: calls (by app folder when they sit in one), apps and their flows, the
  * flows folder, and every test. Each item has the reference a run step takes ("path > name").
  */
@@ -1065,5 +1065,5 @@ export const runTargetsOp = defineOp({
 });
 
 ops.push(runTargetsOp);
-// Remote machines (2026-12-06): the machines list, its control, whole-run mode, the desktop scan.
+// Remote machines: the machines list, its control, whole-run mode, the desktop scan.
 ops.push(...machinesOps);

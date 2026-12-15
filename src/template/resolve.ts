@@ -186,7 +186,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
 
 useSaveSeal((v, inTest) => {
   const sealed = sealMasks(v);
-  // Saved for the worker or the run: the masked texts inside it stay for the run (investigation 6).
+  // Saved for the worker or the run: the masked texts inside it stay for the run.
   if (!inTest) keepMasksOf(sealed);
   return sealed;
 });
@@ -194,7 +194,7 @@ useSaveSeal((v, inTest) => {
 /** Values in the map only because a mask tag hid them. */
 const tagMasked = new Set<string>();
 useMaskAdd((v) => addSecret(v, { fromTag: true }));
-// A masked text belongs to the test running when it was masked (investigation 6).
+// A masked text belongs to the test running when it was masked.
 useMaskOwner(() => getTestScope());
 useMaskDrop((v) => {
   if (tagMasked.delete(v)) masks.delete(v);
@@ -230,7 +230,7 @@ export function dropMasks(owner: object): void {
   for (const [v, m] of masks) if (m.owner === owner) masks.delete(v);
 }
 
-// A value saved under a secret key is masked from then on (Dan, voice, 2026-12-03), for as long
+// A value saved under a secret key is masked from then on, for as long
 // as the key's scope lives.
 onSecretValue((v: unknown, owner?: object) => addSecret(v, owner ? { owner } : {}));
 
@@ -238,7 +238,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
-  // A tagged span shows as its tag says: raw as written, mask only its key or dots (G164).
+  // A tagged span shows as its tag says: raw as written, mask only its key or dots.
   let out = displayTagged(text);
   const short = maskShort();
   for (const m of [...masks.values()].sort((a, b) => b.value.length - a.value.length)) {
@@ -275,7 +275,7 @@ function pathValue(root: unknown, path: string): unknown {
 
 // Built-in sources.
 registerSource('env', (key) => process.env[key]);
-// In an ordered suite, the suite map (Dan, 2026-12-03): {{suite: tests.Login.status}}, {{suite: passed}}.
+// In an ordered suite, the suite map: {{suite: tests.Login.status}}, {{suite: passed}}.
 registerSource('suite', (key, o) => {
   const file = process.env.PLAYBLOCKS_SUITE_MAP;
   if (!file || !existsSync(file))
@@ -317,7 +317,7 @@ registerSource('key', (key, o) => {
 const resolving: string[] = [];
 
 /**
- * Data files store references, not values (Dan, 2026-12-02): a template in a data file resolves
+ * Data files store references, not values: a template in a data file resolves
  * when the data is used, recursively, and a loop is an error naming it. In a data file anything in
  * quotes is text, a template too; a one-property object {"$VALUE": "{{order.total}}"} keeps the
  * result's own type, and $TEXT, $NUMBER and $BOOLEAN convert to that type (or fail clearly).
@@ -346,7 +346,7 @@ export function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'):
       if (r === 'true' || r === 'false') return r === 'true';
       throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not true or false (${where})`);
     }
-    // Only plain data is walked: a named element (G170) or another class instance stays itself.
+    // Only plain data is walked: a named element or another class instance stays itself.
     if (!isPlain(v)) return v;
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveData(x, o, `${where}.${k}`)]));
   }
@@ -389,7 +389,7 @@ interface Found {
   secret?: boolean;
   /** False for worker and run values: an index goes into the value, not the history. */
   indexable?: boolean;
-  /** An ordered linked map's entry keys, aligned with entries (2026-12-06). */
+  /** An ordered linked map's entry keys, aligned with entries. */
   keys?: string[];
 }
 
@@ -468,7 +468,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     } else {
       const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
       for (let s: Scope | undefined = scope; s; s = s.parent) {
-        // A where block's definition (batch 17, G166): worked out now, as its own logic decides.
+        // A where block's definition: worked out now, as its own logic decides.
         const def = kinds.includes(s.kind) && !s.values.has(head) ? scopeDefinition(s, head) : undefined;
         if (def) {
           base = useDefinition(def, scope).value;
@@ -582,7 +582,7 @@ function legacyPath(path: string, o: ResolveOptions): unknown {
 
 function toText(v: unknown): string {
   if (v === undefined || v === null) return '';
-  // A named element reads as its type's default value (G170); a key as its name.
+  // A named element reads as its type's default value; a key as its name.
   if (v instanceof NamedElement || v instanceof KeyName) return String(v);
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
@@ -607,7 +607,7 @@ const one = (v: unknown, from: Val[]): Val => ({
   layers: from.flatMap((a) => a.layers),
 });
 // Nothing found is null (the pill's default), so functions see null rather than failing; a step
-// that needs a value says so when it runs (Dan, 2026-12-02).
+// that needs a value says so when it runs.
 const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== undefined ? null : a.value);
 const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
 
@@ -676,7 +676,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
       return x;
     },
     all: (l) => asList(l),
-    // An ordered linked map by key (2026-12-06): $linked(name) is the whole map, $linked(name, "key") one entry.
+    // An ordered linked map by key: $linked(name) is the whole map, $linked(name, "key") one entry.
     linked: (m, k) => (k === undefined ? m : (m as Record<string, unknown> | undefined)?.[String(k)]),
     first: (l) => asList(l)[0],
     last: (l) => asList(l).at(-1),
@@ -811,7 +811,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   );
   // $required(x) names what was missing in its message.
   text = withRequiredNames(text);
-  // Lazy (batch 16, G162): a root name is looked up only when JSONata reaches it, through a proxy
+  // Lazy: a root name is looked up only when JSONata reaches it, through a proxy
   // over the names the expression starts from, so a branch never reached is never looked up.
   const roots = new Map(rootNames(text).map((r) => [r.name, r.indexed] as const));
   const used: string[] = [];
@@ -858,7 +858,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
           : f.value;
       inputs.push({ name, value: v, layer: f.layer });
     }
-    // Everything resolves (G163): templates held in the value resolve when JSONata reads them.
+    // Everything resolves: templates held in the value resolve when JSONata reads them.
     // Values handed in by the caller (request bodies, step data) and overrides are taken as they are.
     return f.layer === 'values' || f.layer === 'override' ? v : lazyStored(v, o, alias ?? name);
   };
@@ -924,7 +924,7 @@ const isTypedObject = (v: unknown): boolean =>
   /^\$(VALUE|TEXT|NUMBER|BOOLEAN)$/.test(Object.keys(v)[0]);
 
 /**
- * A stored value whose templates resolve only where they are read (G162 and G163): a string
+ * A stored value whose templates resolve only where they are read: a string
  * resolves now, a list or object is wrapped so each string inside resolves when it is reached.
  */
 function lazyStored(v: unknown, o: ResolveOptions, where: string): unknown {
@@ -1020,7 +1020,7 @@ export function templateProblem(
   known: string[] = [],
 ): string | undefined {
   if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
-  // The familiar operators (&&, ||, ??) are read as their JSONata forms, as when it runs (G166).
+  // The familiar operators (&&, ||, ??) are read as their JSONata forms, as when it runs.
   let head = raw.trim();
   try {
     head = rewriteOperators(head);
@@ -1081,7 +1081,7 @@ let order: string[] = [];
 const optsStack: ResolveOptions[] = [];
 
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
-  // A cycle is a hard error the moment a reference repeats in the chain, naming the cycle (G163).
+  // A cycle is a hard error the moment a reference repeats in the chain, naming the cycle.
   if (resolving.includes(raw))
     throw new PbError(
       'E_TEMPLATE',
@@ -1128,7 +1128,7 @@ registerQueryFunction('__pbref', {
 });
 
 /**
- * The global map's one path selector inside templates (2026-12-06): the names below a top-level
+ * The global map's one path selector inside templates: the names below a top-level
  * name of the data tree are matched as the tree matches names (no extension, letter case, spaces
  * and punctuation ignored), so {{users.Alice Smith.role}} reads users/alice-smith.yaml. Only the
  * leading plain names are touched; names inside a file and anything after a filter stay as written.
@@ -1155,7 +1155,7 @@ function treeSpelling(inner: string, o: ResolveOptions): string {
 let prepared: [string, string] | undefined;
 
 /**
- * A reference's text ready to read. An expression (after any prefix, it starts with ( or $ or a
+ * A reference's text ready to read. An expression (after any prefix, it starts with (or $ or a
  * quote) has its nested references prepared as batch 17 locks (sealed '{{x}}' operands, bare
  * splices, strings filled) and its familiar operators rewritten (&&, ||, ??); a path has its nested
  * references put in as names (the strict path rule).
@@ -1200,7 +1200,7 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
         ? evaluateQuery(inner.slice(pm[0].length).trim(), o, undefined, parts[0])
         : evaluate(parseExpr(inner), o, inner);
   } else v = evaluateQuery(toQuery(treeSpelling(inner, o)), o);
-  // {{order}} alone gives the named element's default value (G170); its parts by path.
+  // {{order}} alone gives the named element's default value; its parts by path.
   const value = v.missing !== undefined ? null : v.value instanceof NamedElement ? v.value.value : v.value;
   const inputs = lastInputs;
   const prep = prepared;
@@ -1274,7 +1274,7 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
   }
   holeDepth++;
   try {
-    // A masked span ([~mask: secret~]) keeps only its key from here on (G164).
+    // A masked span ([~mask: secret~]) keeps only its key from here on.
     const v = sealMasks(resolveTemplate(template, opts));
     if (top && order.length && fillListeners.length) {
       const e: FillEvent = {
@@ -1318,7 +1318,7 @@ export function emitFill(e: FillEvent): void {
   for (const fn of fillListeners) fn(e);
 }
 
-/** A template before and after filling, with the order its references resolved in (G166). */
+/** A template before and after filling, with the order its references resolved in. */
 export interface FillEvent {
   before: string;
   after: unknown;
@@ -1367,7 +1367,7 @@ export function t(strings: TemplateStringsArray, ...vals: unknown[]): string {
 }
 
 /**
- * The `resolve` block, raw's reverse (batch 16, G165): every raw wrapper comes off and what was
+ * The `resolve` block, raw's reverse: every raw wrapper comes off and what was
  * inside resolves now. Objects and lists are walked.
  */
 export function resolveRaw<T>(value: T, opts: ResolveOptions = {}): T {

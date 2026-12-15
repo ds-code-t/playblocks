@@ -1,4 +1,4 @@
-// A page's own variants (Dan, voice, 2026-12-06 01:47, call 14, locked): read the page's list of
+// A page's own variants: read the page's list of
 // media conditions from its style sheets through DevTools, from outside (widths, orientation,
 // pointer, colour scheme, motion, contrast, forced colours, print), and turn them into the exact
 // set of variants worth trying. Trying one changes only the browser's emulation, never the page.

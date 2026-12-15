@@ -1,4 +1,4 @@
-// Batch 16 (G164): a service request leaves PlayBlocks with tagged literals unwrapped.
+// Batch 16: a service request leaves PlayBlocks with tagged literals unwrapped.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveRequest } from './index.ts';

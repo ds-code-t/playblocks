@@ -413,7 +413,7 @@ export const exportOp = defineOp({
         ...['launch.json', 'changes.diff']
           .filter((f) => existsSync(join(ld, f)))
           .map((f) => ({ name: `${rec.launch}/${f}`, data: readFileSync(join(ld, f)) })),
-        // A single test carries its own pictures (Dan, 2026-12-06, batch 3, G82): the launch keeps
+        // A single test carries its own pictures: the launch keeps
         // each picture once in shots/, so the ones this test points at are copied in beside it, where
         // its `../shots/<id>.png` links still resolve.
         ...shotsReferenced(own)

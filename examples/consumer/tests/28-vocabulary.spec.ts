@@ -94,7 +94,7 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('collapsed content: a step does not open it on its own, unless the setting allows it', async () => {
-      // Opening a section is the test's to say (Dan, 2026-12-05 22:14): the step names what opens it.
+      // Opening a section is the test's to say: the step names what opens it.
       await expect(pb('click the "Hidden gem" Button', { timeout: 2000 })).rejects.toThrow(
         /closed section: a person would first click the "More" Text/,
       );
@@ -150,7 +150,7 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
   const find = (): Rec | undefined => {
     const root = 'playblocks-results';
     if (!existsSync(root)) return undefined;
-    // This run's own launch only (R14-4, R15-1): an older run's records prove nothing, and with
+    // This run's own launch only: an older run's records prove nothing, and with
     // records off there is no launch of this run to read.
     const own = process.env.PLAYBLOCKS_LAUNCH_ID;
     const launches = own ? [own].filter((d) => existsSync(join(root, d))) : [];

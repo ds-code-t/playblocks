@@ -1,4 +1,4 @@
-// Lighthouse audits (Dan, 2026-12-03, locked): the audit tool gives scores, metrics, what to fix
+// Lighthouse audits: the audit tool gives scores, metrics, what to fix
 // first and the full report, for agents (MCP, CLI) and the Workbench ("Audit page").
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -41,7 +41,7 @@ test('audit a page: scores, metrics, what to fix, and the report', { timeout: 12
     const rep = await agent('audit', 'report', r.report);
     assert.ok(rep.ok && /Lighthouse/.test((rep.items![0] as { html: string }).html));
   } finally {
-    // Before the testkit removes the folder (R8-8).
+    // Before the testkit removes the folder.
     await agent('host', 'stop');
   }
 });

@@ -1,4 +1,4 @@
-// The locked grammar's sentence forms in the step parser (batches 17 to 28, G166 to G177).
+// The locked grammar's sentence forms in the step parser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';

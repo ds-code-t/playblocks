@@ -1,4 +1,4 @@
-// Each reveal kind an inherited setting (batch 8, CS 54 and 55, G125): scrolling on, opening off by
+// Each reveal kind an inherited setting: scrolling on, opening off by
 // default; a step that opens something by itself says so in the run log every time, and a failure
 // after it says it tried.
 import assert from 'node:assert/strict';

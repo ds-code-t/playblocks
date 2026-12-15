@@ -1,4 +1,4 @@
-// The Portal app's flows (2026-12-04): "values" works values out when it runs (here: the user for
+// The Portal app's flows: "values" works values out when it runs (here: the user for
 // the environment), and "log in" is what `log in to the "Portal" App` runs.
 import { flow, pb } from 'playblocks';
 

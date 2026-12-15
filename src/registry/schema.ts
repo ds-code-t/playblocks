@@ -69,7 +69,7 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
           throw new PbError('E_INPUT', `${name}: a list of sentences must be a JSON list of strings`);
         }
         // A trailing comma (the old way to keep a one-item list whole on Windows) is not part of
-        // the sentence: no step ends in a comma (Grok r4).
+        // the sentence: no step ends in a comma.
         const one = t.replace(/\s*,\s*$/, '');
         return one ? [one] : [];
       }

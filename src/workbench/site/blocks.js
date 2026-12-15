@@ -128,7 +128,7 @@ window.pbBlocks = (() => {
     },
     {
       type: 'pb_if',
-      // The one condition block (Dan, 2026-12-05): if asks a condition; try and verify ask whether
+      // The one condition block: if asks a condition; try and verify ask whether
       // the steps in "when these work" work. The steps inside run on yes; else runs on no.
       message0: '%1 ( %2 )',
       args0: [
@@ -252,7 +252,7 @@ window.pbBlocks = (() => {
       'A table saved by the normal save rules (each row one entry). A blank cell saves nothing; null and empty text are special values. Right-click: Edit table…',
   };
   for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
-  // A new if block starts on "is true" (the false-values rule; Dan, 2026-12-03, locked). An if
+  // A new if block starts on "is true" (the false-values rule). An if
   // read from code keeps what the code says: no wrapper is "as written".
   if (!B.Extensions.isRegistered?.('pb_if_starts_true'))
     B.Extensions.register('pb_if_starts_true', function () {
@@ -280,7 +280,7 @@ window.pbBlocks = (() => {
   // sentences the parser reads. The server writes the sentence back (phrases.write), keeping
   // unchanged phrases exactly as they were typed.
   const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
-  /** The block's styles, from the one style dictionary agents read too (2026-12-04). */
+  /** The block's styles, from the one style dictionary agents read too. */
   const stylesNote = (block) => {
     const ids = window.pbStylesOf?.(block) ?? [];
     const dict = window.pbStyleDictionary?.blocks ?? {};
@@ -303,14 +303,14 @@ window.pbBlocks = (() => {
     ['hover over', 'hover', () => ({ verb: 'hover', target: EL() })],
     ['enter', 'enter', () => ({ verb: 'enter', value: '', target: EL('Textbox') })],
     ['paste', 'paste', () => ({ verb: 'paste', value: '', target: EL('Textbox') })],
-    // enter with no target (held 2026-12-12 02:43): where the focus is.
+    // enter with no target: where the focus is.
     ['enter, where the focus is', 'type', () => ({ verb: 'type', value: '' })],
     // The grammar writes this outcome as `set … to` (the verb key stays overwrite, A36).
     ['set … to', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
     ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
     ['select', 'select', () => ({ verb: 'select', value: '', target: EL('Dropdown') })],
     ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
-    // The key block (Dan, 2026-12-04 17:15): one slot per system; the built-in shortcuts (Select
+    // The key block: one slot per system; the built-in shortcuts (Select
     // all, Copy, Paste …) are made from it and can be typed into any press block by name.
     [
       'press, by system',
@@ -329,7 +329,7 @@ window.pbBlocks = (() => {
     ['switch to the new Tab', 'tabnew', () => ({ verb: 'switch', kind: 'tab', tab: 'new' })],
     ['switch to the previous Tab', 'tabprev', () => ({ verb: 'switch', kind: 'tab', tab: 'previous' })],
     ['close the Tab', 'close', () => ({ verb: 'close', kind: 'tab' })],
-    // The outcome verbs (held 2026-12-12 02:27 to 02:28): each type says how; each ends in its state.
+    // The outcome verbs: each type says how; each ends in its state.
     ['open', 'openel', () => ({ verb: 'open', kind: 'element', target: EL('Dialog') })],
     ['close', 'closeel', () => ({ verb: 'close', kind: 'element', target: EL('Dialog') })],
     ['expand', 'expand', () => ({ verb: 'expand', target: EL() })],
@@ -423,7 +423,7 @@ window.pbBlocks = (() => {
   const PRED = [
     ['is visible', { expect: 'visible' }],
     ['is not visible', { expect: 'visible', not: true }],
-    // Tense (2026-12-04): at some moment since the last block, or newly so since it began.
+    // Tense: at some moment since the last block, or newly so since it began.
     ['was visible', { expect: 'visible', tense: 'past' }],
     ['was not visible', { expect: 'visible', tense: 'past', not: true }],
     ['has appeared', { expect: 'visible', tense: 'new' }],
@@ -451,7 +451,7 @@ window.pbBlocks = (() => {
     ['starts with', { expect: 'text', op: 'starts' }, true],
     ['ends with', { expect: 'text', op: 'ends' }, true],
     ['matches', { expect: 'text', op: 'matches' }, true],
-    // Markers attached to a field (call 19); with words, a marker that says them.
+    // Markers attached to a field; with words, a marker that says them.
     ['has an error', { expect: 'marker', marker: 'error' }],
     ['has an error saying', { expect: 'marker', marker: 'error' }, true],
     ['has no error', { expect: 'marker', marker: 'error', not: true }],
@@ -486,7 +486,7 @@ window.pbBlocks = (() => {
     ['is at most', 'lte'],
   ];
   // How a check compares. The label is an adverb the writer emits (phrases.schema `compare`).
-  // The stored value is the runner's. A word the writer cannot emit is not offered (A36).
+  // The stored value is the runner's. A word the writer cannot emit is not offered.
   // The fallback pairs match compareWords() for a page whose schema has not arrived.
   // A row lists every adverb that binds to its stored value (`literally / precisely`, A43); it is
   // kept when any of them is still an adverb in the project's grammar.
@@ -561,7 +561,7 @@ window.pbBlocks = (() => {
     ['last', '-1'],
   ];
   const ordOpt = (n) => (n === undefined ? 'none' : String(n));
-  // Quantities at the front of the element pill (Dan, voice, 2026-12-04 15:36 to 16:01): every,
+  // Quantities at the front of the element pill: every,
   // any, no, a plain plural (two or more), exactly N. A plural shows its plural word in its own colour.
   const QTYS = [
     ['every', 'every'],
@@ -616,7 +616,7 @@ window.pbBlocks = (() => {
     }
     return undefined;
   };
-  /** The tooltip of a pill that checks something under the hood (CS 27). */
+  /** The tooltip of a pill that checks something under the hood. */
   const hoodTipOf = (hood) =>
     `Under the hood: this checks ${hood}, something not visible in the app's interface. Allowed in human mode and noted in the run log.`;
   /** True when the block can show this action as fields (otherwise the phrase stays as text). */
@@ -647,7 +647,7 @@ window.pbBlocks = (() => {
         b.type === 'pb_pos'
           ? { pos: b.getFieldValue('POS') || '1' }
           : { reach: b.getFieldValue('PATH') || 'name' };
-      // ( pill ).path after a position block joins the same wrap: (q)[0].path
+      // (pill ).path after a position block joins the same wrap: (q)[0].path
       const last = ref.wraps.at(-1);
       if (w.reach && last?.pos && !last.reach) last.reach = w.reach;
       else ref.wraps.push(w);
@@ -1056,7 +1056,7 @@ window.pbBlocks = (() => {
     buildRows_(changed) {
       // The slot blocks (pills) go with their rows; their values are in this.actions_ already.
       for (const inp of [...this.inputList]) {
-        // Steps nested under this one (THEN) stay where they are.
+        // Steps nested under this one stay where they are.
         if (inp.name === 'THEN') continue;
         inp.connection?.targetBlock()?.dispose(false);
         this.removeInput(inp.name);
@@ -1072,7 +1072,7 @@ window.pbBlocks = (() => {
         const p = `R${i}`;
         let row = this.appendDummyInput(`${p}_ROW`);
         let k = 0;
-        // Named under the hood (call 19; CS 27, Dan 2026-12-07 01:25): no text label; the phrase's
+        // Named under the hood: no text label; the phrase's
         // pills get a light bluish outline and a tooltip saying what it checks.
         const hood = hoodOf(a);
         const hoodTip = hood ? hoodTipOf(hood) : '';
@@ -1085,7 +1085,7 @@ window.pbBlocks = (() => {
           if (this.workspace) {
             const pb = this.workspace.newBlock('pb_pill');
             if (hint) pb.hint_ = hint;
-            // A slot or declared slot of the sentence (batch 17): a placeholder pill of its category.
+            // A slot or declared slot of the sentence: a placeholder pill of its category.
             const slot = (this.slots_ ?? []).find((sl) => sl.text === v);
             if (slot) pb.slot_ = slot;
             if (hood) {
@@ -1134,9 +1134,9 @@ window.pbBlocks = (() => {
           );
           this.setFieldValue(q0, `${p}_${prefix}ORD`);
           pill(`${prefix}TXT`, isIt ? '' : (d?.text ?? ''));
-          // `Custom *` (batch 17, row 9): the fallback for a type PlayBlocks does not define, drawn
+          // `Custom *`: the fallback for a type PlayBlocks does not define, drawn
           // in amber; choosing it asks for the type's name. Beside a chosen type, a second dropdown
-          // lists the types that build on it (batch 15).
+          // lists the types that build on it.
           const known = new Set(
             (schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
           );
@@ -1216,7 +1216,7 @@ window.pbBlocks = (() => {
           const j = this.joins_[i - 1] ?? (this.actions_[i - 1].verb === 'context' ? ', ' : ', then ');
           drop('JOIN', JOINS, j);
         }
-        // No + mark on the row (Dan, 2026-12-12 03:21): the block's one Add… menu adds a phrase
+        // No + mark on the row: the block's one Add… menu adds a phrase
         // after any row, and the pieces each row takes.
         const plus = () => {};
         if (window.pbLexRows?.handles(a)) {
@@ -1228,7 +1228,7 @@ window.pbBlocks = (() => {
         }
         if (!editable(a) && a.verb === 'group' && this.shown_?.lines?.length) {
           // The writer's lines for the group. Labels are not fields the row reads back, so an
-          // untouched save keeps the typed sentence (A36).
+          // untouched save keeps the typed sentence.
           this.shown_.lines.forEach((line, n) => {
             if (n) {
               const join = String(this.shown_.joins?.[n - 1] ?? ' ').trim();
@@ -1267,7 +1267,7 @@ window.pbBlocks = (() => {
             return v;
           },
         );
-        // `do not …` stays written on the row (batch 28; it does nothing, the label says so).
+        // `do not …` stays written on the row (it does nothing, the label says so).
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The action's help shows in Block info (Dan, voice, 2026-12-14 3:48 PM: the info icon is retired).
@@ -1443,7 +1443,7 @@ window.pbBlocks = (() => {
               drop('CMP', compareOptions(), a.compare ?? 'normal');
             }
             // A past or new check looks back over a window: by default since the last block
-            // (2026-12-04), said on the block so it is never a surprise.
+            //, said on the block so it is never a surprise.
             if (a.tense && a.within === undefined)
               row.appendField(new B.FieldLabelSerializable('since the last block'), `${p}_SINCE`);
             else if (a.tense && a.within !== undefined)
@@ -1504,11 +1504,11 @@ window.pbBlocks = (() => {
             break;
           default:
             if (a.target) el('', a.target);
-            // The mouse path (Dan, 2026-12-05): a small dropdown on actions that move the mouse.
+            // The mouse path: a small dropdown on actions that move the mouse.
             if (a.verb === 'hover' || (a.verb === 'mouse' && a.mouse === 'move' && !a.by))
               drop('PATH', pathOptions(), a.path ?? 'default');
         }
-        // `no` and `not` with an action do nothing (batch 28): a short label, its hint as tooltip.
+        // `no` and `not` with an action do nothing: a short label, its hint as tooltip.
         window.pbLexRows?.noActionLabel(row, a, p);
         plus();
         this.appendEndRowInput(`${p}_END`);
@@ -1516,7 +1516,7 @@ window.pbBlocks = (() => {
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
-      // A hood phrase with no pill of its own outlines the step (CS 27).
+      // A hood phrase with no pill of its own outlines the step.
       this.hood_ = hoodText;
       const markHood = () => {
         const g = this.getSvgRoot?.();
@@ -1604,7 +1604,7 @@ window.pbBlocks = (() => {
     },
   };
 
-  // ---- the repeat block (Dan, 2026-12-03, locked) ----
+  // ---- the repeat block ----
   // One C-shaped block. Its slot takes a number (counted down) or a while / until condition, and
   // sits at the top (checked before each pass) or the bottom (checked after each pass): the flip
   // moves the slot row itself. The steps inside read the pass number as {{pass}}.
@@ -1715,12 +1715,12 @@ window.pbBlocks = (() => {
     },
   };
 
-  // ---- the run block (Dan, 2026-12-03, locked) ----
+  // ---- the run block ----
   // One block runs a flow, a test or a service call that lives elsewhere: it starts it and waits
   // (or runs it in the background). Nothing of the called thing is nested in it; steps dragged
   // under it are ordinary nesting and run after it, with its result. A flow takes a named set of
   // defaults (a profile) and a map; "passing the current context" lets it read what the step it sits
-  // in can read (held 2026-12-12 02:30 to 02:37).
+  // in can read.
   B.Blocks.pb_run = {
     init() {
       this.setPreviousStatement(true);
@@ -1779,7 +1779,7 @@ window.pbBlocks = (() => {
       const q = (v) => `"${String(v).replace(/(["\\])/g, '\\$1')}"`;
       const map = f('MAP').trim();
       const parent = f('PARENT') === 'TRUE' ? ' passing the current context' : '';
-      // The grammar's wording (the grammar core, 2026-12-13): options before the profile, which is last.
+      // The grammar's wording: options before the profile, which is last.
       if (kind === 'call')
         return `call the ${q(f('NAME'))} Service${parent}${map ? ` passing ${q(map)}` : ''}`;
       const set = kind === 'flow' ? f('SET').trim() : '';
@@ -1878,11 +1878,11 @@ window.pbBlocks = (() => {
     },
   };
 
-  // ---- position and reach-into blocks (Dan, 2026-12-02) ----
+  // ---- position and reach-into blocks ----
   // A position block holds one pill and shows the position in front (#2, #1,3-7, counted from
   // one); it writes the pill's whole query in parentheses with the zero-based index after it.
   // A reach-into block draws real parentheses around the pill, then a dot and a path.
-  // The master block (Dan, voice, 2026-12-04 16:33 to 16:39, locked): E-shaped. Its top slot holds
+  // The master block: E-shaped. Its top slot holds
   // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
   // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
   // ---- a definition as blocks (GUI plan W7, Dan 2026-12-14 2:16 PM) ----
@@ -2096,7 +2096,7 @@ window.pbBlocks = (() => {
       ? { table: { rows: decodeRows(d.table.rows ?? []), ...(d.table.header ? { header: 'side' } : {}) } }
       : {};
   /**
-   * A block's table hangs off its bottom (Dan, 2026-12-03, locked): a row with its column names and
+   * A block's table hangs off its bottom: a row with its column names and
    * how many rows it has; "Table…" in the block's menu edits it.
    */
   function showTable(b) {
@@ -2113,12 +2113,12 @@ window.pbBlocks = (() => {
     b.render?.();
   }
   /**
-   * A repeat for every row of a named table (Dan, 2026-12-03, locked) shows that table greyed out
+   * A repeat for every row of a named table shows that table greyed out
    * and read-only under the block; "Table…" offers to edit the original (with a warning) or make
    * a local copy.
    */
   /**
-   * A flow's named sets of defaults and its "runs as a test" mark (Dan, 2026-12-03, locked), shown
+   * A flow's named sets of defaults and its "runs as a test" mark, shown
    * as one line under its head: "▤ sets: admin, guest · runs as a test".
    */
   function showFlowExtras(b) {
@@ -2193,7 +2193,7 @@ window.pbBlocks = (() => {
       elseTail: m.elseTail,
       mod: m.mod,
       exported: m.exported,
-      // Fused definitions (G219): the `:>` lines above this step and the `<:` lines below it, kept
+      // Fused definitions: the `:>` lines above this step and the `<:` lines below it, kept
       // whole and written back as their own lines on save.
       ...(m.fusedTop ? { fusedTop: m.fusedTop } : {}),
       ...(m.fusedBottom ? { fusedBottom: m.fusedBottom } : {}),
@@ -2338,14 +2338,14 @@ window.pbBlocks = (() => {
         break;
     }
     setData(b, extra);
-    // Disabled in the code (skip: true, test.skip): faded and skipped (Dan, 2026-12-03, locked).
+    // Disabled in the code (skip: true, test.skip): faded and skipped.
     if (m.skip || (m.kind === 'test' && m.mod === 'skip')) setDisabled(b, true);
     if (extra.table) showTable(b);
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
     showFused(b, extra);
     if (m.body && m.kind === 'step') {
-      // Steps nested under a step (Dan, 2026-12-03, locked): the step opens into an L.
+      // Steps nested under a step: the step opens into an L.
       if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
     } else if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
@@ -2359,7 +2359,7 @@ window.pbBlocks = (() => {
     return b;
   }
 
-  // ---- nesting under any step (Dan, 2026-12-03, locked) ----
+  // ---- nesting under any step ----
   // Every step block is a plain line. While a block is dragged, each step opens a slot under it
   // (an upside-down L); a slot left empty when the drag ends closes again.
   const NESTABLE = new Set(['pb_phrase', 'pb_step', 'pb_run']);
@@ -2383,7 +2383,7 @@ window.pbBlocks = (() => {
   }
 
   /**
-   * Folding (Dan, 2026-12-03, locked): a step block (or a run of steps) dropped on a pill becomes
+   * Folding: a step block (or a run of steps) dropped on a pill becomes
    * that pill, {{step: ...}}, giving the slot what it returns (a return phrase inside, else its
    * last phrase). A step pill dragged out onto the board becomes a block again.
    */
@@ -2462,7 +2462,7 @@ window.pbBlocks = (() => {
   const disabledOf = (b) => (b.isEnabled ? !b.isEnabled() : false);
 
   /**
-   * A step's fused definitions (G219) drawn as part of it: a thick top for each `:>` line, a thick
+   * A step's fused definitions drawn as part of it: a thick top for each `:>` line, a thick
    * bottom for each `<:` line, each a row with the marker "defines x" and the line as written.
    */
   function showFused(b, d) {
@@ -2495,7 +2495,7 @@ window.pbBlocks = (() => {
     const out = [];
     for (let b = first; b; b = b.getNextBlock()) {
       const d = getData(b);
-      // A step's fused definitions go back as their own lines in place (G219).
+      // A step's fused definitions go back as their own lines in place.
       out.push(
         ...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop, d.fusedBottom) : [toModel(b)]),
       );
@@ -2691,7 +2691,7 @@ window.pbBlocks = (() => {
       ws.clear();
       ws.pbHeaders = new Map();
     }
-    // The file header (imports, comments) is not a block (m30): kept aside, put back on save.
+    // The file header (imports, comments) is not a block: kept aside, put back on save.
     const { header, body } = window.pbHeader.split(model.blocks);
     (ws.pbHeaders ??= new Map()).set(opts.file ?? null, header);
     const tops = (window.pbFused ? window.pbFused.fold(body) : body).map((m) => toBlockly(ws, m));
@@ -2748,7 +2748,7 @@ window.pbBlocks = (() => {
     pinned: 320,
     function: 30,
     reserved: '#3fb6a8',
-    // Tagged literals (batch 16, G164): raw as written, mask hidden, any other tag.
+    // Tagged literals: raw as written, mask hidden, any other tag.
     raw: '#78909c',
     mask: '#455a64',
     tagged: '#607d8b',
@@ -2788,7 +2788,7 @@ window.pbBlocks = (() => {
       path.setAttribute('stroke-width', String(st.width));
       if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', '#f5e9c8');
       path.setAttribute('data-pb-style', this.style_ ?? 'normal');
-      // Under the hood (CS 27): a light bluish outline, the tooltip says what it checks.
+      // Under the hood: a light bluish outline, the tooltip says what it checks.
       const g = this.getSvgRoot?.();
       g?.classList.toggle('pb-hood', !!this.hood_);
       if (this.hood_) {
@@ -2804,7 +2804,7 @@ window.pbBlocks = (() => {
       return r;
     },
     /**
-     * Switch pills (Dan, 2026-12-05 02:01, locked): a true-or-false value drawn as a toggle, flipped
+     * Switch pills: a true-or-false value drawn as a toggle, flipped
      * by clicking (shift-click opens the editor). It is an ordinary value: the text stays {{true}}
      * or {{false}}.
      */
@@ -2846,7 +2846,7 @@ window.pbBlocks = (() => {
       return true;
     },
     /**
-     * A slot or declared slot (batch 17): a pill of its category, a placeholder (dashed) because a
+     * A slot or declared slot: a pill of its category, a placeholder (dashed) because a
      * slot filled with nothing stays visible. A value last seen in a run is shown labelled as such;
      * nothing is resolved for it.
      */
@@ -3111,7 +3111,7 @@ window.pbBlocks = (() => {
     contents: ['q_op', 'q_and', 'q_or', 'q_not', 'q_within'].map((type) => ({ kind: 'block', type })),
   };
 
-  // The toolbox is the categorized block menu docked beside the canvas (W2): one category per
+  // The toolbox is the categorized block menu docked beside the canvas: one category per
   // group of the one block catalog (blockcatalog.js), its blocks in catalog order.
   const catalog = window.pbBlockCatalog ?? { groups: [], blocks: [] };
   const TOOLBOX = {
@@ -3124,7 +3124,7 @@ window.pbBlocks = (() => {
   };
 
   /**
-   * What a block is, for Block info (Dan, voice, 2026-12-14 3:48 PM): a short line for the hover
+   * What a block is, for Block info: a short line for the hover
    * tooltip, and the details for the Inspector's Block info tab. From the block catalog, the
    * schema's help for each action on a sentence step, and the style dictionary.
    */

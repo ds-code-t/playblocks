@@ -1,4 +1,4 @@
-// Masking in screenshots (Dan, voice, 2026-12-04 11:06 to 11:58, decided; built 2026-12-04):
+// Masking in screenshots (Dan, voice, 2026-12-04 11:06 to 11:58, decided):
 // just before each screenshot the page's text and field values are searched for masked values,
 // blanked for that instant, and put back after the shot. Masking works by value, not by where it
 // was typed: a value submitted in one field and shown elsewhere later is blanked there too. Every

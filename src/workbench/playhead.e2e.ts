@@ -1,4 +1,4 @@
-// Q19 (Dan, voice, 2026-12-14, locked 4:44 PM): play from a block (the playhead), play only the
+// Q19: play from a block (the playhead), play only the
 // selected steps, and the play bar at the top selected block. Run on Windows Chrome by Grok.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

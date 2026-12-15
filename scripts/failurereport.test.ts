@@ -1,4 +1,4 @@
-// The demo's failure report (R13-4, R14-3): a timeout marks the longest step; app opens are listed.
+// The demo's failure report: a timeout marks the longest step; app opens are listed.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

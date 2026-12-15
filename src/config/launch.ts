@@ -1,4 +1,4 @@
-// The Workbench's layer of the launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked): the
+// The Workbench's layer of the launch block: the
 // person's own choices for Workbench runs (headed, base address, which Playwright projects,
 // workers, and any setting such as the pace between steps). It replaces `.playblocks/prefs.json`:
 // it is never saved to a file. It lives while the Workbench runs, and each Workbench run gets it
@@ -18,7 +18,7 @@ export interface WorkbenchLaunch {
 const layers = new Map<string, WorkbenchLaunch>();
 
 /**
- * The Workbench layer's own defaults (Dan, voice, 2026-12-05 10:28): Workbench runs update the
+ * The Workbench layer's own defaults: Workbench runs update the
  * local dashboard. The person can switch it off for their runs like any other choice.
  */
 export const WORKBENCH_DEFAULTS: Record<string, unknown> = { localDashboard: true };

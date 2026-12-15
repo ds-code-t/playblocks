@@ -538,7 +538,7 @@ export const listeners = defineOp({
     const urls = new Map<string, string>();
     const onScript = (e: { scriptId: string; url: string }) => urls.set(e.scriptId, e.url);
     cdp.on('Debugger.scriptParsed' as 'Runtime.consoleAPICalled', onScript as never);
-    // Enabling the debugger reports scripts that already exist. It does not pause the page (A20).
+    // Enabling the debugger reports scripts that already exist. It does not pause the page.
     await send(cdp, 'Debugger.enable');
     const resolved = (await send(cdp, 'DOM.resolveNode', { nodeId })) as { object?: { objectId?: string } };
     const objectId = resolved.object?.objectId;

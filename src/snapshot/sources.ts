@@ -1,4 +1,4 @@
-// Sources of the composite (composite rebuild C3). Every input that
+// Sources of the composite. Every input that
 // says something about what is on screen is a named source: what it covers, how costly it is, and
 // which other sources it is derived from. Agreement between a source and one derived from it is
 // not independent evidence (Chromium's accessibility tree is computed from the DOM; OCR reads the
@@ -60,7 +60,7 @@ export interface Place {
 }
 
 /**
- * The sources that can tell `facts` here, cheapest first, within the tier (K3). Facts no allowed
+ * The sources that can tell `facts` here, cheapest first, within the tier. Facts no allowed
  * source can tell come back as `missing`: an honest "can't tell yet", never a guess.
  */
 export function pickSources(facts: Fact[], place: Place): { use: SourceInfo[]; missing: Fact[] } {

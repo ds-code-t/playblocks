@@ -1,4 +1,4 @@
-// The end step, error kinds, and ensure / verify around steps (Dan, 2026-12-03, locked).
+// The end step, error kinds, and ensure / verify around steps.
 import { expect } from '@playwright/test';
 import { attempt, ensure, flow, log, pb, resolve, test, verify } from 'playblocks';
 

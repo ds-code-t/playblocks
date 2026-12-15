@@ -1,4 +1,4 @@
-// The desktop and report viewer (Dan, voice, 2026-12-06 01:47, call 12, locked).
+// The desktop and report viewer.
 //
 // The untouched screenshot, with the captured tree drawn over it as removable boxes. Elements a
 // person can act on are highlighted; a click on a box shows its name, role, states, level and why.
@@ -39,7 +39,7 @@ export function viewerHtml(file: SnapshotFile, opts: { title?: string; picture?:
   // Page boxes are in the viewport's pixels, and desktop boxes are relative to the window, as the
   // window's picture is: the window's place on the screen (frame.origin) is never subtracted.
   const at = (b: { x: number; y: number; w: number; h: number }) => b;
-  // A desktop window partly past the screen's edge (Casita retest, round 3): its picture is the
+  // A desktop window partly past the screen's edge: its picture is the
   // window's own, so boxes there still have pixels, but a person sees nothing there; they are
   // marked off screen (dashed grey, "off screen" in their details).
   const scr = file.frame?.screen;

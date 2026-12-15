@@ -1,4 +1,4 @@
-// Picture mode and the Run view (Dan, 2026-12-03, locked; mockups approved). A run saves the page
+// Picture mode and the Run view (mockups approved). A run saves the page
 // each page step acts on; picture mode shows them with numbered markers, adds a step for an element
 // clicked on the page, and plays them as a flip-book. The Run view shows one run, view only.
 import assert from 'node:assert/strict';

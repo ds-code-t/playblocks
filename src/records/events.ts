@@ -45,7 +45,7 @@ function info(): TestInfo | undefined {
 export function currentStepPath(): string {
   const titles: string[] = [];
   for (let s: ReturnType<typeof currentScope> | undefined = currentScope(); s; s = s.parent) {
-    // The master block holds every test (2026-12-04); it is not a step of the test's own.
+    // The master block holds every test; it is not a step of the test's own.
     const master = s.name === 'master block' && (s.parent?.kind === 'worker' || s.parent?.kind === 'run');
     if (s.kind === 'step' && !master) titles.unshift(s.name);
   }
@@ -92,7 +92,7 @@ onResolve((e) => {
     ...(e.expression ? { expression: maskDeep(e.expression) } : {}),
   });
 });
-// The sentence or value before and after filling, with the order references resolved in (G166).
+// The sentence or value before and after filling, with the order references resolved in.
 onFill((e) => {
   recordEvent({
     type: 'fill',
@@ -106,7 +106,7 @@ onFill((e) => {
 onTemplateNote((n) => {
   recordEvent({ type: 'note', kind: n.kind, message: n.message });
 });
-// Each use of a definition, and whether it handed back its last value or made a new one (G166).
+// Each use of a definition, and whether it handed back its last value or made a new one.
 onDefinitionUse((e) => {
   recordEvent({ type: 'definition', name: e.name, cached: e.cached });
 });

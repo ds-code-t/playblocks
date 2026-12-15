@@ -1,4 +1,4 @@
-// Mac probe (Dan, 2026-12-05): what GitHub's macOS runner lets PlayBlocks do, without a person to
+// Mac probe: what GitHub's macOS runner lets PlayBlocks do, without a person to
 // grant permissions. Each check runs on its own and reports ok, fail or skip with what it saw;
 // the table goes to the job summary and mac-probe.json. Run: node scripts/mac-probe.ts
 import { spawnSync } from 'node:child_process';

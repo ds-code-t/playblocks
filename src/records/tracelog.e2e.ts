@@ -1,4 +1,4 @@
-// Every Playwright call in the log (batch 4, G98), plain code included, with its source line; with
+// Every Playwright call in the log, plain code included, with its source line; with
 // the project's trace on, each call's waiting log too (a passing click that waited says why).
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

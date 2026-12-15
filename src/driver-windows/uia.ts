@@ -95,7 +95,7 @@ const MAP: Record<string, TagSpec> = {
 
 /**
  * A classic Win32 or Windows Forms control that UI Automation reports only as a Pane (no
- * client-side provider loaded, or an old framework), typed from its window class (R14-5):
+ * client-side provider loaded, or an old framework), typed from its window class:
  * WindowsForms10.BUTTON.app.0... is a Button, EDIT an Edit, and so on.
  */
 const CLASS_TYPES: [RegExp, string][] = [
@@ -245,11 +245,11 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.automationId) a.push(`automationid="${escA(n.automationId)}"`);
     if (n.className) a.push(`class="${escA(n.className)}"`);
     a.push(`data-pb-path="${escA(myPath)}"`);
-    // Provenance (C3): the role came from the window class or local type word, not UIA's own type.
+    // Provenance: the role came from the window class or local type word, not UIA's own type.
     if (eff !== n.type)
       a.push(`data-pb-from="role=${n.msaaRole && MSAA_TYPES[n.msaaRole] === eff ? 'msaa' : 'uia-class'}"`);
     // A rect at the far edge of the coordinate space (-2147483648 in AT-SPI and UIA) means "not
-    // laid out": no box, and not on screen (C3; gedit's hidden fullscreen toolbar).
+    // laid out": no box, and not on screen (gedit's hidden fullscreen toolbar).
     const nowhere = !!n.rect && (n.rect[0] < -100_000 || n.rect[1] < -100_000);
     if (nowhere) a.push('data-pb-display="none"');
     else if (n.rect && n.rect[2] > 0 && n.rect[3] > 0 && !n.offscreen) {

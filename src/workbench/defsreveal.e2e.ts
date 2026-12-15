@@ -1,4 +1,4 @@
-// Grok GUI finding 5 (2026-12-14): the first reveal into the Definitions mode must wait for its rows,
+// Grok GUI finding 5: the first reveal into the Definitions mode must wait for its rows,
 // not fail because they have not loaded yet.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';

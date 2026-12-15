@@ -1,4 +1,4 @@
-// Fluent UI v9's status icon shapes (batch 11, Q1, G144): ErrorCircle, Warning, Info and
+// Fluent UI v9's status icon shapes: ErrorCircle, Warning, Info and
 // CheckmarkCircle, filled and regular, at 16, 20 and 24 px, from @fluentui/svg-icons 1.1.347
 // (Microsoft's Fluent UI System Icons, MIT; notice in src/snapshot/ICON-NOTICES.md). Shipped with the
 // Fluent built-in profile so a MessageBar's icon tells its severity without a capture per app. Each

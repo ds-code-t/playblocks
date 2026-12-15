@@ -39,7 +39,7 @@ export default async function runSetup(config: FullConfig): Promise<void> {
   process.env[RUN_PREPARED] = id;
   const dir = join(results, id);
   mkdirSync(dir, { recursive: true });
-  // Remote machines (2026-12-06): the initiator's facts, and the run map in whole-run mode.
+  // Remote machines: the initiator's facts, and the run map in whole-run mode.
   await prepareRunForMachines().catch(() => undefined);
   const all: HealthResult[] = [];
   const say = (rs: HealthResult[]) => {

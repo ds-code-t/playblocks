@@ -5,7 +5,7 @@
 // the run store, and are cleared with it when the next run starts. The same content is one file,
 // however many names, tests or workers hold it.
 //
-// Built so far (2026-12-12): every earlier entry of a name's save history, and every value in the
+// Built so far: every earlier entry of a name's save history, and every value in the
 // run store's file. The latest value of a name saved in a test is still held in memory as it is.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

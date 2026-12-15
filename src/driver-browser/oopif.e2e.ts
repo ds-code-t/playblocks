@@ -1,4 +1,4 @@
-// Cross-origin frames (composite rebuild C8): Chromium puts a frame from another site in its own
+// Cross-origin frames: Chromium puts a frame from another site in its own
 // process. The capture must still see inside it, through Playwright's frame list.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

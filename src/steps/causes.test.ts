@@ -1,4 +1,4 @@
-// The possible-cause registry (batch 10, G135) and the conditions it reads (batch 14, G158, G160).
+// The possible-cause registry and the conditions it reads.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILTIN_CAUSES, causeLine, entryMatches, possibleCauses } from './causes.ts';

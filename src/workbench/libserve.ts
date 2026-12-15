@@ -1,4 +1,4 @@
-// The step grammar's core in the browser (judgment call 9 of 2026-12-09, round 2): the Workbench's
+// The step grammar's core in the browser: the Workbench's
 // blocks use the lexicon module itself (its claim splitter, word forms and writer), never a copy.
 // The server hands its files to the page as ES modules at /lib/lexicon/<name>.js: from the built
 // package they are tsc's own .js output; from source (PlayBlocks' own development) the types are

@@ -1,5 +1,5 @@
 // Element types: how a person names a kind of element, mapped to roles, a query, and the routes by
-// which quoted words reach it (batch 5: G106 to G108; Dan, voice, 2026-12-07 01:12 to 02:00, locked).
+// which quoted words reach it.
 //
 // A type is a definition block as data: a node set in (the step's context), a node set out, so
 // types nest (a query may name other types). It has:
@@ -76,7 +76,7 @@ export interface Variant {
    */
   verbs?: Record<string, string>;
   /**
-   * Batch 10 (G138): a variant is a named sub-definition, a map of the same slots as its type. Its
+   * Batch 10: a variant is a named sub-definition, a map of the same slots as its type. Its
    * find rule (`find`, the same as `query`, or roles/css) tells its elements; every other slot it
    * sets overrides the type's for the elements it matched (states, word meanings, routes, verbs).
    */
@@ -85,18 +85,18 @@ export interface Variant {
   css?: string;
   states?: Record<string, string>;
   words?: Partial<Record<WordSlot, string>>;
-  /** What `of` means with this variant as the whole (G167), as on a type. */
+  /** What `of` means with this variant as the whole, as on a type. */
   of?: Record<string, string>;
   routes?: Route[];
   hiddenNames?: boolean;
   mousePath?: 'straight' | 'horizontal' | 'vertical';
   /**
-   * Its elements can move to another container (sortable items, board cards; batch 14, G159): a
+   * Its elements can move to another container (sortable items, board cards): a
    * remembered one found under a container with another key is still the same element.
    */
   movable?: boolean;
   /**
-   * Sub-definitions (G147): how each library builds this shape (a native select, an ARIA
+   * Sub-definitions: how each library builds this shape (a native select, an ARIA
    * combobox), matched by themselves and never named in steps. Their find rules join to make the
    * variant's when it has none of its own.
    */
@@ -117,7 +117,7 @@ export interface Category {
   /** ARIA roles that match. Empty means any role. */
   roles: string[];
   /**
-   * What "wait for" means for this type (batch 28, G177; the whole defines it): until it appears
+   * What "wait for" means for this type (the whole defines it): until it appears
    * (the default) or until it is gone (Loading's built-in definition).
    */
   waitFor?: 'appears' | 'gone';
@@ -138,14 +138,14 @@ export interface Category {
    */
   unrestricted?: string;
   /**
-   * Variants (CS 36; batch 10, G138): a list or a map of named sub-definitions. When the type has no
+   * Variants: a list or a map of named sub-definitions. When the type has no
    * find rule of its own, their find rules join in page order (references to built-ins and queries
    * of its own). When it has one, they narrow it: each tells a kind of the type's elements, and the
    * one an element matched first brings its own slots (states, words, routes, verbs) with it.
    */
   variants?: Variant[];
   /**
-   * Where to look (Dan, 2026-12-03, locked): here only (the current frame or context), or anywhere
+   * Where to look: here only (the current frame or context), or anywhere
    * on the page (start here, work outwards to the top document, then every other frame and shadow
    * root; the step returns to where it was afterwards).
    */
@@ -155,19 +155,19 @@ export interface Category {
   /** Its declared plural (Checkboxes; nothing is guessed from a typed word). */
   plural?: string;
   /**
-   * A person confirmed its word forms (batch 20, G169): a plural the dictionary had to guess is
+   * A person confirmed its word forms: a plural the dictionary had to guess is
    * marked unsure by the save check until then.
    */
   formsConfirmed?: boolean;
   /**
-   * How this type shows a state, when not the standard way (Dan, 2026-12-05 22:16, locked): a CSS
+   * How this type shows a state, when not the standard way: a CSS
    * selector per state name, e.g. { required: '.is-required', invalid: '.has-error' }.
    */
   states?: Record<string, string>;
   /**
    * Names a person cannot see (an icon button's aria-label) count in human mode for this type
    * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default; on for the look-named
-   * buttons and icons of the catalog (batch 5), and the run log says what named them.
+   * buttons and icons of the catalog, and the run log says what named them.
    */
   hiddenNames?: boolean;
   /**
@@ -176,12 +176,12 @@ export interface Category {
    */
   mousePath?: 'straight' | 'horizontal' | 'vertical';
   /**
-   * Its elements can move to another container (sortable items, board cards; batch 14, G159): a
+   * Its elements can move to another container (sortable items, board cards): a
    * remembered one found under a container with another key is still the same element.
    */
   movable?: boolean;
   /**
-   * What a named element of this type gives as its value, like a toString (batch 21, G170): the
+   * What a named element of this type gives as its value, like a toString: the
    * part of its saved snapshot `{{order}}` reads: `value` (what is typed or chosen), `checked` (on
    * or off), `text` (what it shows), or any other part of the snapshot. Unset: the parent type's,
    * else a field's value or the element's text.
@@ -228,7 +228,7 @@ export interface Category {
   /** A copy's short history (principle 20): copied from which definition, which version, when. */
   copied?: { from: string; version: string; at: string };
   /**
-   * Verbs the type does its own way (batch 11, G142), as a variant's: verb to a step sentence in
+   * Verbs the type does its own way, as a variant's: verb to a step sentence in
    * which `it` is the element, or `run <key>`. A matched variant's verb comes first.
    */
   verbs?: Record<string, string>;
@@ -254,7 +254,7 @@ export function catalogVersion(): string {
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
 export function suggestPlural(name: string): string {
-  // From the dictionary (batch 20, G169): only a word missing from it is guessed by the usual rules.
+  // From the dictionary: only a word missing from it is guessed by the usual rules.
   return pluralOf(name.trim()).word;
 }
 
@@ -276,7 +276,7 @@ const shipped = new Map<string, Record<string, Category>>();
 
 const custom = new Map<string, Category>();
 /**
- * Types from the built-in profiles switched on for the page in focus (G112, G145): above the project's
+ * Types from the built-in profiles switched on for the page in focus: above the project's
  * own top-level definitions and the built-ins (batch 10: a loaded profile beats the project's default profile).
  */
 const packTypes = new Map<string, Category>();
@@ -295,7 +295,7 @@ const profileRemoved = new Set<string>();
 
 /** Put the profile's deleted types in force, replacing the set before. */
 /**
- * The types the built-in profile tree's branch in force defines (lexicon row 15): browser, a browser,
+ * The types the built-in profile tree's branch in force defines: browser, a browser,
  * desktop or a system, over the catalog (global) and under the project's own.
  */
 const branchTypes = new Map<string, Category>();
@@ -325,7 +325,7 @@ export function projectCategory(name: string): Category | undefined {
 }
 
 function key(name: string): string {
-  // G161 (batch 15): spaces collapse to one and an underscore counts as a space; a dash stays.
+  // G161: spaces collapse to one and an underscore counts as a space; a dash stays.
   return name.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
 }
 
@@ -362,7 +362,7 @@ function names(): Map<string, { own: string; plural: boolean }> {
  * With aliases, a declared plural, routes, word slots, and variants (references and queries).
  */
 /**
- * What an element type name may hold (locked 2026-12-12 01:45): it starts with a capital; letters,
+ * What an element type name may hold: it starts with a capital; letters,
  * digits, underscores and dashes after the first letter; spaces between words; no dots, slashes,
  * apostrophes or other punctuation; a lone `I` is the actor, never a type. (Each word starting with a
  * capital is the rule for new names; names already written with a small second word still load.)
@@ -421,7 +421,7 @@ function checkVariants(name: string, vs: Variant[]): void {
   }
 }
 
-/** A definition's slots are the known ones: a state or word slot by another name is a typo (G138). */
+/** A definition's slots are the known ones: a state or word slot by another name is a typo. */
 function checkSlots(
   name: string,
   d: { states?: Record<string, string>; words?: Record<string, unknown> },
@@ -470,7 +470,7 @@ export function activeVariants(c: Category, holds?: Holds): Variant[] {
  */
 function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Category {
   if (!c.variants?.length) return c;
-  // A type with a find rule of its own: its variants narrow it (G138), they do not join.
+  // A type with a find rule of its own: its variants narrow it, they do not join.
   if (categoryQuery({ ...c, variants: undefined })) return c;
   if (seen.has(c)) throw new PbError('E_INPUT', 'element types refer to each other in a loop');
   seen.add(c);
@@ -521,7 +521,7 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
  * project edits that profile.
  */
 function rawOf(own: string): Category | undefined {
-  // The Main Area a built-in profile ships is replaced by the project's own (batch 11, G145).
+  // The Main Area a built-in profile ships is replaced by the project's own.
   if (own === 'main area') return profileTypes.get(own) ?? custom.get(own) ?? packTypes.get(own);
   return (
     profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? branchTypes.get(own) ?? builtins[own]
@@ -658,7 +658,7 @@ export function narrowCategory(name: string, variant: string, holds?: Holds): Ca
 export type SlotKind = 'states' | 'words' | 'of';
 
 /**
- * One layered slot lookup (batch 10, G140): the matched variant, then the type, then the default
+ * One layered slot lookup: the matched variant, then the type, then the default
  * element (the base, the type named Element), each level by source (the project's edits of a
  * loaded profile, the loaded profile, the project's default profile, PlayBlocks' default profile).
  * The more specific level wins; within it the higher source; an empty slot falls through. Undefined:
@@ -716,7 +716,7 @@ export function getCategory(name: string, holds?: Holds): Category | undefined {
 }
 
 /**
- * The project's types whose plural is still a guess (batch 20, G169): the stored plural is what the
+ * The project's types whose plural is still a guess: the stored plural is what the
  * dictionary's rules made for a word it does not know, and nobody confirmed it (`formsConfirmed`).
  */
 export function unsureTypeForms(): { type: string; plural: string }[] {
@@ -742,7 +742,7 @@ export function customTagOf(name: string): string {
 }
 
 /**
- * The explicit fallback for unknown type names (lexicon row 9, held 09:55 to 10:00): the `Custom *`
+ * The explicit fallback for unknown type names: the `Custom *`
  * type in PlayBlocks' default profile, which any profile can change or remove, and the built-in
  * profile tree can switch off (`unknownTypes: 'off'`). By default it tries the typed name as a
  * custom tag (`Order Card` finds `order-card`): `$tag` in its css or query stands for that tag.
@@ -750,7 +750,7 @@ export function customTagOf(name: string): string {
  */
 export function customCategory(name: string): Category | undefined {
   if (!name || names().has(key(name))) return undefined;
-  // Main Area is a reserved name (G129): never a custom type.
+  // Main Area is a reserved name: never a custom type.
   if (key(name) === 'main area') return undefined;
   // Only a name written as a type: every word capitalised (`Order Card`, `E-Mail Box`).
   if (!/^[A-Z][\w-]*(?: [A-Z0-9][\w-]*)*$/.test(name.trim())) return undefined;
@@ -807,7 +807,7 @@ export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined)
 /**
  * Whether what a type is called is something other than what its elements hold: a Textbox is called
  * by its label and holds what is typed; a Cell is called by its column header and holds its text
- * (held 2026-12-11 23:29). On such a type a comparison word with no part named reads what the
+ *. On such a type a comparison word with no part named reads what the
  * element holds, and only the text in front of the type (its identifier) reads what it is called.
  */
 export function namedApart(cat: Pick<Category, 'content' | 'roles' | 'routes'> | undefined): boolean {
@@ -833,7 +833,7 @@ export function unregisterCategory(name: string): void {
 }
 
 /**
- * The built-in profiles' types in force (G112, G146): each one's definitions, built on the catalog by
+ * The built-in profiles' types in force: each one's definitions, built on the catalog by
  * reference; a later one wins over an earlier one for the same type. Replaces the set before.
  */
 export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
@@ -850,7 +850,7 @@ export function setPackTypes(packs: { pack: string; types: Record<string, Partia
 }
 
 /**
- * The types of the profile in force (G116), replacing the set before. Each carries `pack:
+ * The types of the profile in force, replacing the set before. Each carries `pack:
  * profile:<name>` so the run log says where a definition came from.
  */
 export function setProfileTypes(types: { name: string; def: Partial<Category>; from: string }[]): void {

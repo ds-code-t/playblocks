@@ -1,4 +1,4 @@
-// The ledger as steps and blocks (Dan, 2026-12-06 13:06, locked): write an entry, ask whether one
+// The ledger as steps and blocks: write an entry, ask whether one
 // is there, and "if this flow fails, record it" as a flow's option. Each is an ordinary sentence,
 // so it is a phrase block in the Workbench and runs in plain Playwright tests.
 import { onFlowFail } from '../data/index.ts';

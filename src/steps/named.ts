@@ -1,4 +1,4 @@
-// Named elements on a page (batch 21, G170): what the step grammar calls when a loop names its member
+// Named elements on a page: what the step grammar calls when a loop names its member
 // (`for every Row as "order":`) or a step saves an element, and when a step's target is
 // `{{order.live}}` or `{{order.query}}`. The data module keeps the named element (description,
 // trusted key, snapshot) and its default value; this file reads them off a page and finds them again.
@@ -35,7 +35,7 @@ onNamedFallback((why) => {
 /** The attributes trusted as unique keys when nothing else says (batch 14's defaults). */
 const TRUSTED = ['id', 'data-testid', 'data-test-id', 'data-test', 'data-qa', 'data-key', 'data-id', 'name'];
 
-/** A trusted key: the element's own trusted attribute, and its nearest container's (batch 14). */
+/** A trusted key: the element's own trusted attribute, and its nearest container's. */
 export interface TrustedKey {
   /** `attr=value` of the element itself, if it has one. */
   own?: string;

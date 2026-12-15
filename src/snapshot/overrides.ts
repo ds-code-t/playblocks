@@ -1,4 +1,4 @@
-// The override layer (composite rebuild C12; Dan, 2026-12-05, locked): a test author's fix for a
+// The override layer: a test author's fix for a
 // bad tree, as data next to the selectors (`overrides:` in a *.selectors.yaml file). Each override
 // either corrects nodes a query finds, or adds a node at a box where the tree has nothing. Since
 // 2026-12-06 they are a layer on top of the composite, never merged into its stored facts: a
@@ -35,7 +35,7 @@ export function currentOverrides(): readonly Override[] {
 }
 
 /**
- * The definitions layer (Dan, 2026-12-06 00:44, locked): the composite records only what sources
+ * The definitions layer: the composite records only what sources
  * report, so overrides are never written into its facts. This returns the same capture with the
  * overrides that apply to it attached as a layer (`layer.overrides`); a Snapshot reads the layer on
  * top of the facts when it is built, and `file.html` stays exactly as the sources gave it.

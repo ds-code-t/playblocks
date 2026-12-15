@@ -1,4 +1,4 @@
-// Reserved objects (Dan, 2026-12-03, locked): JSONata variables in capitals. $INITIATOR is the
+// Reserved objects: JSONata variables in capitals. $INITIATOR is the
 // machine and the run, worked out once; $BROWSERS and $BROWSER are live (kept 250 ms, the
 // liveCache setting). A project adds its own with defineConstant and defineLive.
 import { expect } from '@playwright/test';

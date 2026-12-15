@@ -9,7 +9,7 @@
 //   });
 //
 // The profile in force is the inherited setting `profile` (master block or any block below). The
-// order (batches 10 and 11, G156): PlayBlocks' default profile, the project's default profile
+// order: PlayBlocks' default profile, the project's default profile
 // (profiles/default/), a loaded profile (built-in ones too), nested profiles, the project's edits. An unsettled
 // clash between includes fails the step with a message naming both definitions; the Workbench shows
 // it red on the profile's settings block. A copy (`profile.include --copy`) writes the included
@@ -80,7 +80,7 @@ export function profileNames(cwd = process.cwd()): string[] {
 }
 
 function dirOf(cwd: string, name: string): string | undefined {
-  // A nested profile (batch 11, G142) is written with its parents: "Pega/Claims".
+  // A nested profile is written with its parents: "Pega/Claims".
   let dir = join(cwd, PROFILES_DIR);
   for (const part of name.trim().split(/[\\/]/).filter(Boolean)) {
     if (!existsSync(dir)) return undefined;
@@ -99,7 +99,7 @@ function filesIn(dir: string, depth = 0): string[] {
   for (const n of readdirSync(dir).sort()) {
     if (n.startsWith('.') || n === 'node_modules') continue;
     const f = join(dir, n);
-    // A folder with its own settings block is a nested profile, not part of this one (G142).
+    // A folder with its own settings block is a nested profile, not part of this one.
     if (statSync(f).isDirectory()) {
       if (!blockFileIn(f)) out.push(...filesIn(f, depth + 1));
     } else out.push(f);
@@ -193,7 +193,7 @@ export function showProfile(cwd: string, name: string): ResolvedProfile {
 }
 
 let inForce: { sig: string; name: string } | undefined;
-/** The profile in force's pinned built-in profiles made against another version (G160). */
+/** The profile in force's pinned built-in profiles made against another version. */
 let versionNotes: string[] = [];
 const PIN_NOTE = /pins the built-in profile "([^"]+)" to (\S+);/;
 
@@ -215,18 +215,18 @@ function tagMismatches(): void {
   }
 }
 
-/** The mismatches of the profile in force (G160), as their notes. */
+/** The mismatches of the profile in force, as their notes. */
 export function profileVersionNotes(): string[] {
   return [...versionNotes];
 }
 /** Types the project's default profile registered (so a change can take them back). */
 let fromDefault: string[] = [];
 
-/** The project's default profile (batch 11, G142): the folder always loaded first. */
+/** The project's default profile: the folder always loaded first. */
 export const DEFAULT_PROFILE = 'default';
 
 /**
- * Everything looked up by name that a profile holds besides its types (batch 11, G142): the
+ * Everything looked up by name that a profile holds besides its types: the
  * sections of its settings block. Merged along the chain (the default profile, then the profile in
  * force and the ones nested in it); the later wins.
  */
@@ -240,7 +240,7 @@ export interface ProfileSections {
   /** Icon name maps: { close: [dismiss-x] }. */
   icons: Record<string, string[]>;
   /**
-   * Possible causes (batch 10, G135): { when, cause } entries, the project's own; `replaces` names a
+   * Possible causes: { when, cause } entries, the project's own; `replaces` names a
    * built-in entry it overrides (cause `off` drops that one).
    */
   causes: { when: string; cause: string; from?: string; replaces?: string }[];
@@ -322,7 +322,7 @@ export function profileChain(name: string | undefined, cwd = process.cwd()): str
     const n = parts.slice(0, i).join('/');
     if (n.toLowerCase() !== DEFAULT_PROFILE) chain.push(n);
   }
-  // A project profile sits under a node of the built-in profile tree (lexicon row 15): `under:
+  // A project profile sits under a node of the built-in profile tree: `under:
   // 'desktop'` on its settings block puts it in force only where the step runs on that branch.
   return chain.filter((n) => {
     let under: unknown;
@@ -419,7 +419,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
 }
 
 /**
- * One entry of a profile's block that changes what it inherits (batch 11, G143), keyed
+ * One entry of a profile's block that changes what it inherits, keyed
  * "<section>:<name>" (`types:Field`, `verbs:click`, `shortcuts:Save all`):
  *   { removed: true }            deleted, so it is not there at all
  *   { from: 'PlayBlocks' }       re-pointed: inherit from that layer instead ('PlayBlocks', 'default',
@@ -732,7 +732,7 @@ export function includeInProfile(
   return { file: writeSettings(cwd, name, s) };
 }
 
-// ---- Trust in attributes (batch 6, CS 46, G119): an ordinary setting on the profile's block ----
+// ---- Trust in attributes: an ordinary setting on the profile's block ----
 
 /** Which attributes the app's profile trusts or distrusts ("ids change on every build"). */
 export interface ProfileTrust {
@@ -809,7 +809,7 @@ export function writeLearned(
 }
 
 /**
- * An identity fallback (CS 46, G119): found again by text, labels or position, not by a trusted
+ * An identity fallback: found again by text, labels or position, not by a trusted
  * attribute. An info line in the run log; with the evaluation setting `profileEvaluation` on
  * (vetting a new profile), a warning starting "identity review:" that the dashboard lists.
  */
@@ -829,7 +829,7 @@ export function identityFallback(what: string, how = 'text, labels and position'
 
 /**
  * A step leaning on an attribute the profile marks untrustworthy (an attribute check, a page query
- * naming it): a warning in the run log (CS 46, G119).
+ * naming it): a warning in the run log.
  */
 export function warnIfDistrusted(what: string): void {
   for (const k of trustNow.distrust) {
@@ -843,7 +843,7 @@ export function warnIfDistrusted(what: string): void {
   }
 }
 
-/** The profile builder's catalog map, a block (G155): profiles/<App>/catalog-map.ts. */
+/** The profile builder's catalog map, a block: profiles/<App>/catalog-map.ts. */
 export const CATALOG_MAP_FILE = 'catalog-map.ts';
 /** A profile's catalog map file, or undefined. */
 export function catalogMapFile(cwd: string, name: string): string | undefined {
@@ -873,7 +873,7 @@ export function writeCatalogMap(cwd: string, name: string, map: Record<string, u
   return f;
 }
 
-/** One row of a profile's effective view (batch 11, G143). */
+/** One row of a profile's effective view. */
 export interface EffectiveEntry {
   section: 'types' | 'verbs' | 'shortcuts' | 'programs' | 'icons' | 'services' | 'causes' | 'secretFields';
   key: string;
@@ -887,14 +887,14 @@ export interface EffectiveEntry {
   entry?: ProfileEntry;
   /** Every layer that defines it, most specific first (where it may be re-pointed to). */
   layers: { from: string; value: unknown }[];
-  /** A project possible cause: the built-in entry it replaces (G135). */
+  /** A project possible cause: the built-in entry it replaces. */
   replaces?: string;
-  /** A built-in possible cause a project entry replaces (G135). */
+  /** A built-in possible cause a project entry replaces. */
   replacedBy?: string;
 }
 
 /**
- * A profile's full effective state (batch 11, G143): every inheritable entry, inherited ones with
+ * A profile's full effective state: every inheritable entry, inherited ones with
  * their source, each as its actual definition. The Workbench draws it as blocks, the inherited
  * ones greyed and locked until copied; agents read the same through `profile.effective`.
  */
@@ -987,7 +987,7 @@ export function effectiveProfile(
         layers: [],
         ...(c.replaces ? { replaces: c.replaces } : {}),
       });
-    // PlayBlocks' own possible causes (G135): references, listed below the project's, each
+    // PlayBlocks' own possible causes: references, listed below the project's, each
     // overridable by its id; one a project entry replaces is shown so.
     const replaced = new Set(folded.sections.causes.map((c) => c.replaces).filter(Boolean));
     for (const b of BUILTIN_CAUSES)
@@ -1036,7 +1036,7 @@ function plainDef(c: Category): Record<string, unknown> {
 }
 
 /**
- * Change one entry of a profile's effective view (batch 11, G143), on its settings block:
+ * Change one entry of a profile's effective view, on its settings block:
  * copy (the inherited definition becomes the profile's own, stamped where it came from), delete
  * (not there at all), conditional (the profile's own value holds only while a condition is true),
  * re-point (inherit from another layer), or reset (drop the entry and any copy).

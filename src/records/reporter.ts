@@ -104,11 +104,11 @@ function posixFileTitle(titlePath: string[], project: string): string[] {
 
 interface AttemptState {
   steps: StepRecord[];
-  /** Every Playwright call (pw:api steps), plain code included (batch 4, G98). */
+  /** Every Playwright call (pw:api steps), plain code included. */
   pw?: { at: number; title: string; ms: number; loc?: string; err?: string; step?: string }[];
 }
 
-/** Playwright calls that act on the page, kept wherever they happen (G98). */
+/** Playwright calls that act on the page, kept wherever they happen. */
 const PW_ACTION =
   /^(click|double click|dblclick|fill|press|type|check|uncheck|hover|select|navigate|go to|set input|drag|tap|focus|clear)/i;
 
@@ -166,7 +166,7 @@ export default class PlayBlocksReporter implements Reporter {
     // PlayBlocks' own run setup (global setup) gave the run its id before anything else ran.
     const prepared = process.env.PLAYBLOCKS_RUN_PREPARED;
     const id = prepared && prepared === process.env.PLAYBLOCKS_LAUNCH_ID ? prepared : newLaunchId();
-    // The workers start after this: they can find this run's own launch folder (R14-4).
+    // The workers start after this: they can find this run's own launch folder.
     process.env.PLAYBLOCKS_LAUNCH_ID = id;
     // Logins shared within a run (actors with reuse: run) never carry over to the next run.
     // Every test starts clean: nothing a run kept for reuse carries to the next run.
@@ -254,7 +254,7 @@ export default class PlayBlocksReporter implements Reporter {
     const st = this.#attempts.get(result);
     if (!st) return;
     if (step.category === 'pw:api') {
-      // Every Playwright call through the reporter's public steps (G98): its title, source line,
+      // Every Playwright call through the reporter's public steps: its title, source line,
       // time and error; the call's waiting log is added from a trace when the project keeps one.
       st.pw ??= [];
       // Calls made straight in the test, and actions anywhere; PlayBlocks' own reads inside its
@@ -327,7 +327,7 @@ export default class PlayBlocksReporter implements Reporter {
     if (outcome === 'flaky' && result.status === 'passed') this.#counts.flaky++;
 
     const events = this.#readEvents(test, result);
-    // Playwright's calls join the events as pw entries (G98), with the waiting log from a trace if any.
+    // Playwright's calls join the events as pw entries, with the waiting log from a trace if any.
     if (st.pw?.length) {
       const trace = result.attachments.find((a) => a.name === 'trace' && a.path)?.path;
       const waits = trace ? traceWaitLogs(trace, st.pw) : undefined;
@@ -454,7 +454,7 @@ export default class PlayBlocksReporter implements Reporter {
       }
     }
 
-    // The illustrated report (Dan, 2026-12-03, locked): the test's captioned screenshots, in order.
+    // The illustrated report: the test's captioned screenshots, in order.
     const captioned = attachments.filter((a) => a.file && a.name.startsWith('screenshot: '));
     if (captioned.length)
       writeFileSync(join(dir, 'illustrated.html'), illustrated(test.title, result.status, captioned));
@@ -508,7 +508,7 @@ export default class PlayBlocksReporter implements Reporter {
         remote: !!process.env.PLAYBLOCKS_MACHINE,
       },
     };
-    // The layered log, pictures, signals, analysis and summary (2026-12-06). Never fails the run.
+    // The layered log, pictures, signals, analysis and summary. Never fails the run.
     try {
       const ev = writeEvidence(
         {
@@ -575,14 +575,14 @@ export default class PlayBlocksReporter implements Reporter {
     // a file (CI, 2026-12-04: "Unexpected end of JSON input").
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
-    // Whole-run mode (batch 4, G100): the finished test's records go back to the initiator now.
+    // Whole-run mode: the finished test's records go back to the initiator now.
     if (process.env.PLAYBLOCKS_RUN_MAP)
       void import('./streamback.ts')
         .then((m) => m.streamBack(this.#dir, dir))
         .catch((e) =>
           console.log(`PlayBlocks: records not streamed back (kept here): ${(e as Error).message}`),
         );
-    // The publish block (2026-12-05): a step's or test's results go out now that their record is
+    // The publish block: a step's or test's results go out now that their record is
     // written; the run's (master or launch block) and the local dashboard wait for the run's end.
     for (const e of events) {
       if (e.type !== 'publish') continue;
@@ -606,7 +606,7 @@ export default class PlayBlocksReporter implements Reporter {
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
     this.#hist?.close();
-    // The launch summary (L0): failed tests (up to 10), failure groups and signal counts.
+    // The launch summary: failed tests (up to 10), failure groups and signal counts.
     this.#launch.overview = {
       failed: this.#failedLines.filter((l) => l.startsWith('FAIL ')).slice(0, 10),
       ...(this.#failedLines.filter((l) => l.startsWith('FAIL ')).length > 10

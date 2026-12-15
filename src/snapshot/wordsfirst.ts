@@ -87,7 +87,7 @@ export interface WordsEnv {
   /** Rasterise SVG markup to a small mask (in the page only; optional). */
   raster?: (svg: Element | string) => Uint8Array | undefined;
   /**
-   * What an element's ::before and ::after draw (G141), and the name of a drawn icon-font glyph (from
+   * What an element's::before and::after draw, and the name of a drawn icon-font glyph (from
    * the page's own stylesheet, or the alt-text form). Unset: read from the snapshot's data-pb-before
    * and data-pb-after attributes.
    */
@@ -136,7 +136,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
   };
   const ownWords = (el: Element) => norm(el.textContent);
-  // Drawn pseudo content (batch 10, G141): before, own text, after, as a person reads them.
+  // Drawn pseudo content: before, own text, after, as a person reads them.
   const drawn = (el: Element): { before: string; after: string; name: string } =>
     env.pseudo
       ? env.pseudo(el)
@@ -147,7 +147,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         };
   // A drawn "*" marks a required control and is left out of the words used for matching.
   const noStar = (t: string) => (/^\s*\*\s*$/.test(t) ? '' : t);
-  // Material ligature words are icon names, not words on the screen (G141).
+  // Material ligature words are icon names, not words on the screen.
   const ligature = (p: Element) => !!p.closest('[class*="material-icons"],[class*="material-symbols"]');
   const typed = (el: Element): Element | undefined => {
     for (let e: Element | null = el, up = 0; e && up < 8; e = parentOf(e), up++) if (isType(e)) return e;
@@ -157,7 +157,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const CONTROL =
     'button, input:not([type=hidden]), select, textarea, [role=button], [role=checkbox], [role=radio], [role=textbox], [role=combobox], [role=switch], [role=slider], [role=spinbutton], [contenteditable=true]';
 
-  // ---- names in attributes, cleaned into words (G111) ----
+  // ---- names in attributes, cleaned into words ----
   const clean = (v: string, kind: string): string => {
     let s = v;
     if (kind === 'href' || kind === 'src' || kind === 'use') {
@@ -233,7 +233,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           }
           add(el, 'whole text');
         }
-    // Words drawn by ::before or ::after (G141): a label from attr(), a unit, a badge count, an
+    // Words drawn by::before or::after: a label from attr(), a unit, a badge count, an
     // icon's alt text; read with the element's own text in drawn order.
     if (!out.length)
       for (const r of roots)
@@ -523,7 +523,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return -1;
   };
 
-  // ---- containers named from elsewhere (G110) ----
+  // ---- containers named from elsewhere ----
   const HEAD = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
   const linkedName = (hit: Element): [Element | undefined, string] => {
     const doc = hit.ownerDocument;
@@ -597,7 +597,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return [undefined, ''];
   };
 
-  // ---- named by its look (G109) ----
+  // ---- named by its look ----
   const fingerprint = (svg: Element): string => {
     const parts = [...svg.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')].map(
       (p) => {
@@ -661,7 +661,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const L = q.look!;
     const own = norm(el.textContent);
     if (own && L.glyphs.includes(own)) return `glyph "${own}"`;
-    // A glyph drawn by ::before or ::after, on it or on a small part of it (G141), and an icon-font
+    // A glyph drawn by::before or::after, on it or on a small part of it, and an icon-font
     // glyph named by the page's own stylesheet rule or the content's alt text.
     for (const e of [el, ...[...el.querySelectorAll('*')].filter((x) => !x.children.length).slice(0, 8)]) {
       const d = drawn(e);
@@ -873,7 +873,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           continue;
         }
       }
-      // A row header in a sideways table names the value cells beside it (locked 2026-12-12 01:45).
+      // A row header in a sideways table names the value cells beside it.
       if (has('row band')) {
         const rh = h.closest('th[scope=row], [role=rowheader], th');
         const row = rh?.closest('tr, [role=row]');
@@ -1161,8 +1161,8 @@ export function drawnPseudo(el: Element): { before: string; after: string; name:
 /**
  * The severity a status message or icon shows: the strongest clue first (aria-invalid, words in its
  * classes, ids and data attributes, the icon inside by name or by a built-in profile's shape, a glyph
- * drawn by ::before or ::after (G141), a leading word). Colour never makes something a status message
- * or icon on its own (batch 11, Q1, G144): once one of those clues, or its role, or a status-like
+ * drawn by::before or::after, a leading word). Colour never makes something a status message
+ * or icon on its own: once one of those clues, or its role, or a status-like
  * class, has identified it as one, its colour decides which severity it is, everywhere. Plain
  * JavaScript: also sent to the page, where it reads computed styles; on a snapshot it reads the
  * captured colours and pseudo content.
@@ -1236,14 +1236,14 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
         .replace(/circle exclamation|exclamation circle|alert circle|error outline|error circle/, 'error'),
     );
     if (s) return s;
-    // A built-in profile's status icon shape (Fluent v9's ErrorCircle, Warning, Info; G144).
+    // A built-in profile's status icon shape (Fluent v9's ErrorCircle, Warning, Info).
     if (typeof SEVERITY_SHAPES !== 'undefined')
       for (const p of i.matches('path') ? [i] : [...i.querySelectorAll('path')]) {
         const hit = SEVERITY_SHAPES[(p.getAttribute('d') ?? '').replace(/\s+/g, '')];
         if (hit) return hit;
       }
   }
-  // A glyph drawn by ::before or ::after, on it or on an icon or small part inside it (G141).
+  // A glyph drawn by::before or::after, on it or on an icon or small part inside it.
   let drawnGlyph = false;
   for (const e of [
     el,
@@ -1282,7 +1282,7 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
   }
   const role = el.getAttribute('role');
   // Identified as a status message or icon by something other than colour: its role, a status-like
-  // class or tag, or an icon inside it (G144). Only then does colour decide the severity.
+  // class or tag, or an icon inside it. Only then does colour decide the severity.
   const statusLike =
     role === 'alert' ||
     role === 'alertdialog' ||
@@ -1345,7 +1345,7 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
   return undefined;
 }
 
-/** A hash of an SVG's normalised shapes: the same icon wherever it is reused (G109). */
+/** A hash of an SVG's normalised shapes: the same icon wherever it is reused. */
 export function svgFingerprint(svg: Element): string {
   const norm = (s: string | null) =>
     (s ?? '')
@@ -1372,7 +1372,7 @@ export function svgFingerprint(svg: Element): string {
 }
 
 /**
- * Attribute values cleaned into words (G111): split at camelCase humps, -, _, ., / and digits;
+ * Attribute values cleaned into words: split at camelCase humps, -, _,., / and digits;
  * leading platform prefixes and noise words dropped; href and src by their last path part.
  */
 export function cleanAttributeName(
@@ -1402,7 +1402,7 @@ export function cleanAttributeName(
 
 /** The default lists for attribute-name cleaning (settings `names.prefixes` and `names.noise`). */
 /**
- * Framework namespaces that carry no meaning (batch 10, G139/G141): `x-btn` (Ext JS), `k-button`
+ * Framework namespaces that carry no meaning: `x-btn` (Ext JS), `k-button`
  * (Kendo), `ag-cell`, `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`py`/`pz` (Pega).
  */
 export const NAME_PREFIXES = GLOBAL_PREFIXES;
@@ -1445,7 +1445,7 @@ export interface WordsOptions {
   pictures?: boolean;
   /** The type's query as the page engine's tree (query-defined types). */
   typeTree?: unknown;
-  /** More attributes holding names (built-in profiles). */
+  /** More attributes holding names. */
   attrs?: string[];
 }
 

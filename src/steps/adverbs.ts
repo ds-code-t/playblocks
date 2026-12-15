@@ -1,5 +1,5 @@
 // The adverbs the binder reads, and what each binds to: the one table the runner, the writer and
-// the Workbench's menus read (A43), so a menu offers exactly what the grammar means.
+// the Workbench's menus read, so a menu offers exactly what the grammar means.
 
 /** A comparing adverb and the comparison it means. */
 export const MODIFIER: Record<string, string> = {

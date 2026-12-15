@@ -52,7 +52,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   tab: { roles: ['tab'], routes: OWN },
-  // A close relative (2026-12-04; CS 36 at 01:30): found as a Checkbox is (the built-in reference),
+  // A close relative: found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
     defaultValue: 'checked',
@@ -87,7 +87,7 @@ export const CATALOG: Record<string, Category> = {
   },
   spinbutton: { roles: ['spinbutton'], aliases: ['number field'], routes: CONTROL },
   searchbox: { roles: ['searchbox'], aliases: ['search box'], plural: 'searchboxes', routes: CONTROL },
-  // The Active Element (held 2026-12-12 02:43): whatever has the keyboard focus now, read from the
+  // The Active Element: whatever has the keyboard focus now, read from the
   // browser, not by words. `enter "x"` with no target and no context enters into it.
   'active element': {
     roles: [],
@@ -119,7 +119,7 @@ export const CATALOG: Record<string, Category> = {
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
     routes: CONTROL,
   },
-  // Built-in variants named by what a person sees (batch 11, G147): searchable (type to filter the
+  // Built-in variants named by what a person sees: searchable (type to filter the
   // list), multiselect, editable (type your own value); plain Dropdown is every kind. How each
   // library builds the shape is a sub-definition inside the variant, matched by itself and never
   // named in steps. First match decides: multiselect, then editable, then searchable.
@@ -169,9 +169,9 @@ export const CATALOG: Record<string, Category> = {
   combobox: { roles: ['combobox'], routes: CONTROL },
   listbox: { roles: ['listbox'], routes: CONTROL },
   // An Option counts as displayed when a person could pick it: shown, or in a dropdown that is
-  // shown and can be opened, and enabled (batch 10, G137).
+  // shown and can be opened, and enabled.
   option: { roles: ['option'], routes: OWN, states: { displayed: 'builtin:pickable' } },
-  // Whatever is chosen inside its context (G137): the picked option, the chosen radio, the selected
+  // Whatever is chosen inside its context: the picked option, the chosen radio, the selected
   // rows or items, the open tab; a multi-select gives several.
   selection: {
     roles: [],
@@ -181,7 +181,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
-  // A dropdown's chosen value, without naming the dropdown (G137): the picked option of a native
+  // A dropdown's chosen value, without naming the dropdown: the picked option of a native
   // or ARIA list, or the field of a combobox that shows its value itself.
   'dropdown selection': {
     roles: [],
@@ -194,7 +194,7 @@ export const CATALOG: Record<string, Category> = {
   checkbox: { roles: ['checkbox'], routes: CONTROL, defaultValue: 'checked' },
   radio: { roles: ['radio'], aliases: ['radio button'], routes: CONTROL, defaultValue: 'checked' },
   slider: { roles: ['slider'], routes: CONTROL },
-  // Field (batch 5): a value named by its label, three shapes: a control by its label, a read-only
+  // Field: a value named by its label, three shapes: a control by its label, a read-only
   // value beside its label (right on its line, else just below), or a table cell under its column
   // header. Column headers are never a read-only Field's label.
   field: {
@@ -215,9 +215,9 @@ export const CATALOG: Record<string, Category> = {
   },
   'column header': { roles: ['columnheader'], aliases: ['table header'], routes: OWN },
   'row header': { roles: ['rowheader'], routes: OWN },
-  // Cell is a value cell only (batch 5): header cells are their own types. Named by its own text,
+  // Cell is a value cell only: header cells are their own types. Named by its own text,
   // or by its column header's words (the column band), in a row given as context.
-  // A Cell's identifier is its column header (held, Dan, 2026-12-11 23:29): `the "Price" Cell` is
+  // A Cell's identifier is its column header: `the "Price" Cell` is
   // the cell under Price, and the cell showing $5 is `the Cell containing "$5"`. With no header
   // above it, it answers to its own words (a call for this build; Dan's open question).
   cell: {
@@ -312,11 +312,11 @@ export const CATALOG: Record<string, Category> = {
   window: { roles: ['window', 'dialog'] },
   pane: { roles: ['group', 'region'], routes: LINKED_NAME },
   group: { roles: ['group'], routes: LINKED_NAME },
-  // A frame (batch 5, G110): by its title, name or id (cleaned), by the tab or heading that names it,
+  // A frame: by its title, name or id (cleaned), by the tab or heading that names it,
   // or by position.
   frame: { roles: [], css: 'iframe, frame', aliases: ['iframe'], routes: ['linked name', 'attributes'] },
   // ---- 5. Messages and status ----
-  // Error, Warning and Info: ordinary element types (CS 25); the old fixed looks are their default.
+  // Error, Warning and Info: ordinary element types; the old fixed looks are their default.
   error: {
     roles: [],
     css: '[role="alert"], .error, .errors, .invalid-feedback, .field-error, .error-message, [class*="error" i], [class*="invalid" i]',
@@ -382,7 +382,7 @@ export const CATALOG: Record<string, Category> = {
     aliases: ['status badge', 'chip', 'pill', 'tag'],
     routes: OWN,
   },
-  // Loading's defaults (Dan, 2026-12-03, locked): anything marked busy, progress bars, elements
+  // Loading's defaults: anything marked busy, progress bars, elements
   // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
   loading: {
     roles: [],
@@ -390,7 +390,7 @@ export const CATALOG: Record<string, Category> = {
       'css=[aria-busy="true"] OR role=progressbar OR css=[data-loading="true"] OR css=.spinner OR css=.loading',
     where: 'anywhere',
     aliases: ['spinner'],
-    // Loading defines its own "wait for": until it is gone (batch 28, G177).
+    // Loading defines its own "wait for": until it is gone.
     waitFor: 'gone',
   },
   progressbar: { roles: ['progressbar'], aliases: ['progress bar'], routes: LINKED_NAME },
@@ -440,7 +440,7 @@ export const CATALOG: Record<string, Category> = {
   heading: { roles: ['heading'], routes: OWN },
   label: { roles: [], css: 'label', routes: OWN, defaultValue: 'text' },
   text: { roles: [], textOnly: true },
-  // `of` for belonging (G167): a Label of any element is the label tied to it.
+  // `of` for belonging: a Label of any element is the label tied to it.
   element: { roles: [], of: { label: 'builtin:label' } },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----
   'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger']),
@@ -452,15 +452,15 @@ export const CATALOG: Record<string, Category> = {
     'ellipsis button',
     'meatball button',
   ]),
-  // Data elements (lexicon row 16), in the global profile: found inside a value (`the Data Row
+  // Data elements, in the global profile: found inside a value (`the Data Row
   // containing "Ada" in {{users}}`), never on the page; the container defines its split.
   'data table': { roles: [], css: 'pb-data-element', data: true, routes: [] },
   'data row': { roles: [], css: 'pb-data-element', data: true, routes: [] },
   'data cell': { roles: [], css: 'pb-data-element', data: true, routes: [] },
-  // The fallback for unknown type names (lexicon row 9, held 09:55 to 10:00): a type like any other,
+  // The fallback for unknown type names: a type like any other,
   // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
   'custom *': { roles: [], css: '$tag', routes: ['on it', 'linked', 'linked name'] },
-  // Lexicon row 11 (held 10:00 to 10:04): Close Button's clues are the drawn glyph, the word, an icon
+  // Lexicon row 11: Close Button's clues are the drawn glyph, the word, an icon
   // library's class and a whole `x` class token on a real button; the close action looks for it.
   'close button': lookButton('close', ['close icon', 'x button'], { lookTokens: ['x'] }),
   // Dismiss is its own type, said explicitly (no longer an alias of Close Button).

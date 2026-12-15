@@ -1,4 +1,4 @@
-// The outcome verbs on a page (held, Dan, voice, 2026-12-12 02:27 to 02:28): open, close, expand,
+// The outcome verbs on a page: open, close, expand,
 // collapse, minimize, maximize; each type says how, and each ends in its state.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

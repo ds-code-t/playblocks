@@ -1,4 +1,4 @@
-// Value types with a pattern and a check (held, Dan, voice, 2026-12-12 02:46 to 02:56).
+// Value types with a pattern and a check.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

@@ -1,4 +1,4 @@
-// Trust in attributes on the profile's block (batch 6, CS 46, G119): a profile that distrusts ids
+// Trust in attributes on the profile's block: a profile that distrusts ids
 // makes re-finding rest on other clues, each identity fallback is a line in the run log (a warning
 // "identity review:" with profileEvaluation on), and a step leaning on a distrusted attribute warns.
 import assert from 'node:assert/strict';

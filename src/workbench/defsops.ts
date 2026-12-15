@@ -33,7 +33,7 @@ export interface DefNode {
   /** Group rows: "12 own · 3 overriding · +141 inherited". */
   counts?: { own: number; overriding: number; inherited: number };
   expandable: boolean;
-  /** Not editable in the GUI yet: shipped law, or a word kind whose storage is not decided (Q6). */
+  /** Not editable in the GUI yet: shipped law, or a word kind whose storage is not decided. */
   readOnly?: string;
 }
 export type Mark =
@@ -139,7 +139,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
       },
       { name: 'Project profiles', pointer: 'profiles', kind: 'profiles', expandable: true },
       // The project's own definitions outside any profile (its root files): what categories.set and
-      // valuetypes.save write without --profile (Grok GUI finding 6).
+      // valuetypes.save write without --profile.
       {
         name: "The project's own (outside profiles)",
         pointer: 'project',
@@ -184,7 +184,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
       .map((l) => /^( *)[*-] ([^:(]+?)(?:: (.*)| \((.*)\))?$/.exec(l))
       .filter((m): m is RegExpExecArray => !!m)
       .map((m) => ({ depth: m[1].length / 2, name: m[2].trim(), detail: (m[3] ?? m[4] ?? '').trim() }));
-    // A built-in profile's own entries (G7): after its name, a group (types, prefixes, …).
+    // A built-in profile's own entries: after its name, a group (types, prefixes, …).
     const groupAt = rest.findIndex((x) => BUILTIN_GROUPS.includes(x));
     if (groupAt > 0) return builtinEntries(ctx, rest.slice(0, groupAt), rest[groupAt], p);
     // The path below "builtin" names a row by its ancestors; list that row's direct children.
@@ -243,7 +243,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
   }
   const [group, ...leaf] = tail;
   if (group === 'valuetypes') {
-    // Value types follow the chain too (Dan, 2026-12-14 1:47 PM): the profile's own, then the
+    // Value types follow the chain too: the profile's own, then the
     // project's, then PlayBlocks'.
     type V = { name: string; of?: string; from?: string; description?: string; profile?: string };
     const vts = await read<V[]>(ctx, 'valuetypes.list', { profile });
@@ -364,7 +364,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
     section: group,
   });
   if (leaf.length) {
-    // An element type's children are its variants, nested as the definition nests them (batch 15).
+    // An element type's children are its variants, nested as the definition nests them.
     if (group !== 'types') return [];
     const e = eff.entries.find((x) => x.key.toLowerCase() === leaf[0].toLowerCase());
     if (!e) throw new PbError('E_NOT_FOUND', `no element type ${leaf[0]} in ${profile}`);
@@ -482,7 +482,7 @@ async function projectChildren(
 const BUILTIN_GROUPS = ['types', 'prefixes', 'attributes', 'area'];
 const SHIPPED = 'shipped with PlayBlocks: copy an entry into a project profile to change it';
 
-/** The groups a built-in profile holds (G7): the global profile the element catalog; a platform profile its own types, name prefixes, name attributes and main area. */
+/** The groups a built-in profile holds: the global profile the element catalog; a platform profile its own types, name prefixes, name attributes and main area. */
 function builtinGroups(name: string, p: (...s: string[]) => string): DefNode[] {
   const pack = PACKS[name];
   const g = (id: string, label: string, detail?: string): DefNode => ({
@@ -594,7 +594,7 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
         detail: 'value type',
         expandable: false,
       });
-  // Built-in profiles' entries (G7): the global catalog and each platform profile's own types.
+  // Built-in profiles' entries: the global catalog and each platform profile's own types.
   const paths = await builtinPaths(ctx);
   for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
     if (c.source === 'built-in' && has(c.name))

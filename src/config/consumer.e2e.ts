@@ -37,7 +37,7 @@ test('the demo consumer project passes, through the public package only', async 
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port }).catch((e) => {
     // Show each failed test's errors from its run record.
     const res = join(dir, 'playblocks-results');
-    // Tests skipped because a serial group failed are not failures of their own (R13-4).
+    // Tests skipped because a serial group failed are not failures of their own.
     const skipped: string[] = [];
     for (const l of readdirSync(res).filter((x) => !x.startsWith('.')))
       for (const d of readdirSync(join(res, l))) {
@@ -53,7 +53,7 @@ test('the demo consumer project passes, through the public package only', async 
   });
   logTimings('consumer: whole demo', t0, s.report, 90);
   logBookkeeping('consumer: whole demo', dir);
-  // How each desktop app's window was found, and how long it took (R14-3): a slow open shows here.
+  // How each desktop app's window was found, and how long it took: a slow open shows here.
   for (const line of appOpenTimes(join(dir, 'playblocks-results'))) console.log(`# ${line}`);
   assert.equal(s.failed, 0);
   // The soft-failure test is expected to fail, so its group order is checked here.

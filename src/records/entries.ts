@@ -31,7 +31,7 @@ export interface Entry {
   d?: unknown;
   /** Pointers to other things (img:, blob:, fz:, w...). */
   ref?: string[];
-  /** The template id (T17), when the message matched one. */
+  /** The template id, when the message matched one. */
   tpl?: string;
   /** A folded run of the same template under the same parent: how many, and the last id. */
   n?: number;
@@ -163,7 +163,7 @@ export function fold(entries: Entry[]): Entry[] {
       prev.k === e.k &&
       e.k !== 'step' &&
       e.k !== 'phrase' &&
-      // Each of these says something of its own (batch 3 and 4): never folded into a count.
+      // Each of these says something of its own: never folded into a count.
       e.k !== 'pw' &&
       e.k !== 'input' &&
       e.k !== 'delta'
@@ -321,7 +321,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
                 d: {
                   ...(ev.same ? { same: true } : {}),
                   ...(ev.masked ? { masked: true } : {}),
-                  // Score only (batch 3, G85): the picture is scored, then dropped, never kept.
+                  // Score only: the picture is scored, then dropped, never kept.
                   ...(ev.file ? { file: String(ev.file), keep: false } : {}),
                 },
               }
@@ -332,7 +332,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
         e = { ...base, k: 'entity', msg: clip(`${String(ev.kind)} ${String(ev.id)}`) };
         break;
       case 'input':
-        // A desktop input PlayBlocks sent (G91); a page's come from the watch stream.
+        // A desktop input PlayBlocks sent; a page's come from the watch stream.
         e = {
           ...base,
           ...(typeof ev.t === 'number' ? { t: Math.max(0, ev.t - t0) } : {}),
@@ -349,7 +349,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
         };
         break;
       case 'pw':
-        // Every Playwright call (batch 4, G98), plain code included, with its source line; its
+        // Every Playwright call, plain code included, with its source line; its
         // waiting log when the project kept a trace.
         e = {
           ...base,
@@ -363,7 +363,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
         };
         break;
       case 'delta': {
-        // What changed on the page between two captures (batch 3, G90): elements that appeared,
+        // What changed on the page between two captures: elements that appeared,
         // changed or went away, from the page's change log.
         const ch = (Array.isArray(ev.changes) ? ev.changes : []) as { kind: string; t: number }[];
         const n = (k: string) => ch.filter((c) => c.kind === k).length;
@@ -416,7 +416,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     rows.push({ id: 0, ...e });
   }
   for (const w of b.watch ?? []) {
-    // One clock (batch 3, G90): a row's own time in the page, else when the watch got it.
+    // One clock: a row's own time in the page, else when the watch got it.
     const at =
       typeof w.t === 'number'
         ? (w.t as number)
@@ -426,7 +426,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ? Date.parse(w.at)
             : t0;
     const kind = String(w.kind ?? w.type ?? 'event');
-    // The input track (G91): the pointer's path, presses, the wheel, clicks and keys, with their times.
+    // The input track: the pointer's path, presses, the wheel, clicks and keys, with their times.
     if (kind === 'input') {
       const parent = stepOf(w.step as string | undefined) ?? test;
       const pts = Array.isArray(w.pts) ? (w.pts as [number, number, number][]) : undefined;

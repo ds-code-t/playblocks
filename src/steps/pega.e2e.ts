@@ -1,4 +1,4 @@
-// The Pega-style and improper-UI torture page (Dan, 2026-12-06 12:24 and 12:27, locked): finding
+// The Pega-style and improper-UI torture page: finding
 // an element again scores and never takes the first fit; where nothing tells two apart, it stops.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

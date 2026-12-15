@@ -1,4 +1,4 @@
-// Profiles (Dan, 2026-12-03, locked): the config's Playwright projects shown in a panel, the ones
+// Profiles: the config's Playwright projects shown in a panel, the ones
 // Workbench runs use picked there, with one's own preferences kept in .playblocks/ (not committed).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -63,9 +63,9 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   await page.waitForFunction(() =>
     /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  // The launch block's Workbench layer (2026-12-04): kept while the Workbench runs, never in a file.
+  // The launch block's Workbench layer: kept while the Workbench runs, never in a file.
   const [launch] = await page.evaluate(() => (window as any).pbApi.call('launch.show'));
-  // Workbench runs update the local dashboard by default (Dan, 2026-12-05 10:28).
+  // Workbench runs update the local dashboard by default.
   assert.deepEqual(launch.own, { projects: ['phone'], settings: { localDashboard: true, stepPause: 10 } });
   const local = launch.rows.find((r: { key: string }) => r.key === 'localDashboard');
   assert.equal(local.from, 'Workbench');

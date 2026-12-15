@@ -1,4 +1,4 @@
-// One rule for secret fields (round 8, R8-4), used by the capture, the watch stream and the recorder.
+// One rule for secret fields, used by the capture, the watch stream and the recorder.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ const field = (attrs: Record<string, string>, id = '', o: { label?: string; by?:
   ownerDocument: { getElementById: (x: string) => (x === 'lbl' ? { textContent: o.by ?? '' } : null) },
 });
 
-// Round 9 (R9-1): whole words, not substrings. Each row is [attributes, id, secret?].
+// Round 9: whole words, not substrings. Each row is [attributes, id, secret?].
 const TABLE: [Record<string, string>, string, boolean][] = [
   [{ type: 'password' }, '', true],
   [{ autocomplete: 'one-time-code' }, '', true],
@@ -72,11 +72,11 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   [{ name: 'compass' }, '', false],
   [{ name: 'shipping' }, '', false],
   [{ name: 'opinion' }, '', false],
-  // The old numeric-and-"code" rule is gone (R9-1): a bare "code" is not enough.
+  // The old numeric-and-"code" rule is gone: a bare "code" is not enough.
   [{ inputmode: 'numeric', placeholder: 'Enter the code we sent' }, '', false],
 ];
 
-// Round 10 (R10-1): everything that names the field, and words that only name something about a
+// Round 10: everything that names the field, and words that only name something about a
 // secret. Each row is [attributes, label text, labelledby text, secret?].
 const NAMED: [Record<string, string>, string | undefined, string | undefined, boolean][] = [
   [{}, 'Verification code', undefined, true],

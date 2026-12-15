@@ -1,10 +1,10 @@
 // What each step of a line stands under: the openers that narrow it and the conditions it depends
-// on. Worked out from the one reading by the rule of the record (2026-12-12 20:57):
+// on. Worked out from the one reading by the rule of the record:
 //   - a comma after an opener reaches to the end of its sentence;
 //   - a colon reaches to the end of the line, and to the lines under it;
 //   - a period ends a sentence: its comma openers and its conditions; not a colon opener;
 //   - `else` turns the nearest `if` that has none to its other branch, and ends the ones inside it;
-//   - a mode word with a colon right after it (`try:`) holds like a colon opener (batch 31);
+//   - a mode word with a colon right after it (`try:`) holds like a colon opener;
 //   - a line that ends with a colon hands what is in force at that point down to the lines under it.
 import type { Reading, ReadingNode } from './engine.ts';
 

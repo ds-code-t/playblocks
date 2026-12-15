@@ -60,7 +60,7 @@ export type Verb =
   | 'wait'
   | 'switch'
   | 'close'
-  // Outcome verbs (held 2026-12-12 02:27 to 02:28): each type says how; each has its state.
+  // Outcome verbs: each type says how; each has its state.
   | 'expand'
   | 'collapse'
   | 'minimize'
@@ -92,7 +92,7 @@ export type Verb =
   | 'elseif'
   | 'else'
   | 'repeat'
-  /** Actions that run as one (the grammar core, 2026-12-13): what an opener or a condition covers. */
+  /** Actions that run as one: what an opener or a condition covers. */
   | 'group'
   | 'custom';
 
@@ -135,7 +135,7 @@ export interface StepAction {
   /** Text, URL, option, key, file, or app name (may contain {{...}}). */
   value?: string;
   /**
-   * Inline ifs (Dan, 2026-12-03, locked): an if or else if marker holds its condition, either a
+   * Inline ifs: an if or else if marker holds its condition, either a
    * check (the "if" phrase read as a check) or a value (value) read by a true-or-false rule.
    */
   cond?: StepAction;
@@ -145,24 +145,24 @@ export interface StepAction {
   negate?: boolean;
   /**
    * A step used as a condition: with `able`, true when it works and false when it fails; without, it
-   * runs for real and its result is the condition (held 2026-12-12 03:18 to 03:20).
+   * runs for real and its result is the condition.
    */
   works?: StepAction;
   /**
-   * The failure-mode slot inside a condition (held 2026-12-11 09:44). `if verified …` is the verify
+   * The failure-mode slot inside a condition. `if verified …` is the verify
    * mode: a condition that does not hold is also recorded as a soft failure. `if able to …` is the try
    * mode, the phrase-as-condition above written with its words. Both read after `else if` too.
    */
   verified?: boolean;
   able?: boolean;
-  /** A context by position (Dan, 2026-12-03, locked): under (below), above or near the target. */
+  /** A context by position: under (below), above or near the target. */
   relation?: 'under' | 'above' | 'near';
-  /** `under the hood, …`: the rest of the sentence may use the unrestricted query (locked 2026-12-12 01:45). */
+  /** `under the hood, …`: the rest of the sentence may use the unrestricted query. */
   hood?: boolean;
   /** Context phrases in a list: (in A, and not in B). */
   contexts?: { by: 'and' | 'or'; items: StepAction[] };
   /**
-   * The browser's properties (Dan, 2026-12-03, locked): set the browser's "Screen size" to ...;
+   * The browser's properties: set the browser's "Screen size" to...;
    * storage: set / save / clear the browser's "token" cookie, local storage, session storage.
    * On open: open a new Browser with "Device" "iPhone 13" and "Time zone" "Asia/Tokyo".
    */
@@ -189,20 +189,20 @@ export interface StepAction {
    * value, title, url, compare (a value), count, none, dialog.
    */
   expect?: string;
-  /** A marker check ("has an error"): which kind (Dan, 2026-12-06 01:47, call 19). */
+  /** A marker check ("has an error"): which kind. */
   marker?: 'error' | 'warning' | 'info';
-  /** An attribute check names the HTML attribute itself, under the hood (call 19). */
+  /** An attribute check names the HTML attribute itself, under the hood. */
   attr?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
-  /** The check's tense (2026-12-04): past (was, had) or new (has appeared, has become). */
+  /** The check's tense: past (was, had) or new (has appeared, has become). */
   tense?: Tense;
   /** A past or new check's time window in ms ("in the last 5 seconds"); default: since the last block. */
   within?: number;
   /** Operator for text, title, URL, value and count checks. */
   op?: CheckOp;
   /**
-   * How a check compares text (Dan, 2026-12-02), from the quote style or the compare dropdown:
+   * How a check compares text, from the quote style or the compare dropdown:
    * normal ("x": spaces cleaned up, case kept), ignore-case ('x'), exact (`x`), letters (~x~).
    */
   compare?: 'ignore-case' | 'exact' | 'letters';
@@ -220,10 +220,10 @@ export interface StepAction {
   /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
   trackKind?: string;
   trackRole?: 'created' | 'reused' | 'modified' | 'closed';
-  /** get ...: what is collected and where from (Dan, 2026-12-02, locked). */
+  /** get...: what is collected and where from. */
   get?: GetSpec;
   /**
-   * How a save goes in (Dan, 2026-12-02): oneEntry keeps a list whole; single replaces every time;
+   * How a save goes in: oneEntry keeps a list whole; single replaces every time;
    * constant never changes; rules skip values that do not fit; insert adds one item to a list;
    * overwrite replaces the whole history; set writes into every match of a query.
    */
@@ -240,14 +240,14 @@ export interface StepAction {
     whenFull?: 'roll' | 'ignore' | 'error';
     /** "as a secret": masked wherever it could leak. */
     secret?: boolean;
-    /** "as a linked map": an ordered linked map, one entry per writer (2026-12-06). */
+    /** "as a linked map": an ordered linked map, one entry per writer. */
     linked?: boolean;
     /** "under "key"": the linked map's entry key (default: who wrote it). */
     as?: string;
     mode?: 'insert' | 'overwrite' | 'set';
   };
   /**
-   * "if" on an action (Dan, 2026-12-03, locked): a quiet condition on what it works on. A state
+   * "if" on an action: a quiet condition on what it works on. A state
    * of its element (click the "Cookie" Button if visible) or a rule on its value (save ... if
    * non-blank); a miss skips the action.
    */
@@ -268,24 +268,24 @@ export interface StepAction {
   timeout?: number;
   gone?: boolean;
   /**
-   * wait for ... or 20 seconds (Dan, 2026-12-03, locked): the wait ends when either happens and
+   * wait for... or 20 seconds: the wait ends when either happens and
    * never fails; it gives back true when the thing happened, false when the time ran out.
    */
   orTime?: boolean;
-  /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
+  /** Joined to the phrase before by the chained joiner (;): no pause, focus kept. */
   chained?: boolean;
   /**
    * Joined to the phrase before by the arrow joiner (->): one unbroken gesture, nothing at all between
-   * the phrases, logged as one unit (Dan, 2026-12-05, locked).
+   * the phrases, logged as one unit.
    */
   gesture?: boolean;
   /**
-   * The path the mouse takes to its element (Dan, 2026-12-05, locked): straight (the default),
+   * The path the mouse takes to its element: straight (the default),
    * horizontally first, or vertically first. An element type may set its own default (a menu item).
    */
   path?: 'straight' | 'horizontal' | 'vertical';
   /**
-   * repeat for every / any <what> (Dan, 2026-12-03, locked): the rest of the sentence runs once per
+   * repeat for every / any <what>: the rest of the sentence runs once per
    * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
    * item the context of the phrases that follow.
    */
@@ -297,24 +297,24 @@ export interface StepAction {
     colon?: boolean;
   };
   /**
-   * repeat N times, repeat until|while <claim> [or limits] (batch 28, G177): `repeat` does the same
+   * repeat N times, repeat until|while <claim> [or limits]: `repeat` does the same
    * thing again with no subject; `for every|any|no` (in each) goes through members.
    */
   loop?: Exclude<LoopHead, { kind: 'for' }>;
-  /** "... 3 times" after an action (batch 28): only that phrase repeats. */
+  /** "... 3 times" after an action: only that phrase repeats. */
   repeatTimes?: string;
   /**
-   * A phrase in the locked grammar (batches 17 to 28) that the older description cannot hold
+   * A phrase in the locked grammar that the older description cannot hold
    * (in-chain quantifiers, counts, #n picks, ranges, every Nth, value types, of): run by the lexicon's
    * evaluator. query: an action's object; check: a check's subject and claim.
    */
   lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand; hints?: Hint[] };
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
   endsColon?: boolean;
-  /** no and not with actions (batch 28): nothing is done; the report carries a short "no action" label. */
+  /** no and not with actions: nothing is done; the report carries a short "no action" label. */
   noAction?: 'no' | 'not';
   /**
-   * `as "d"` at the end of any phrase (held 2026-12-11 09:36): what the phrase found is written
+   * `as "d"` at the end of any phrase: what the phrase found is written
    * into the step's map under the name, for the rest of the line and the steps nested under it. It
    * names the nearest thing before it (`click the Link in the Row as "r"`: the Row); parentheses
    * name the whole (`click (the Link in the Row) as "l"`: the Link). save, get and a loop keep
@@ -322,13 +322,13 @@ export interface StepAction {
    */
   nameAs?: { name: string; whole?: boolean };
   /**
-   * A fused definition (G219; Dan, 2026-12-14, locked): `"x" is <thing> :>` (next) or `<: "x" is
+   * A fused definition: `"x" is <thing>:>` (next) or `<: "x" is
    * <thing>` (prev). It runs nothing: the runner adds it to a step's own definitions, worked out when
    * a step uses `{{x}}`. `text` is the thing as written; `value` is set for a value; otherwise
    * `target` is the element it finds then.
    */
   define?: { name: string; dir: 'next' | 'prev'; text: string; value?: string };
-  /** save "x" mask as "k" (batch 16, G165; written after the value, 2026-12-12): the value is stored as that data type. */
+  /** save "x" mask as "k" (written after the value, 2026-12-12): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
@@ -338,7 +338,7 @@ export interface StepAction {
   mouse?: 'down' | 'up' | 'move';
   /** drag ... by 40, 0 / move the mouse by 10, -5: an offset in pixels. */
   by?: { x: number; y: number };
-  /** A picture of part of the screen: this many pixels around the element (batch 3, G86). */
+  /** A picture of part of the screen: this many pixels around the element. */
   around?: number;
   /**
    * The network (Phase 52): answer matching requests with a value (and a status), block them,
@@ -349,12 +349,12 @@ export interface StepAction {
   status?: number;
   /** The clock (Phase 52): set it to a time (fixed), pause it at a time, move it forward, or let it run. */
   clock?: 'set' | 'pause' | 'forward' | 'resume';
-  /** Passkeys (Dan, 2026-12-03, locked): add a virtual device, save the passkeys, use saved ones. */
+  /** Passkeys: add a virtual device, save the passkeys, use saved ones. */
   passkey?: 'add' | 'save' | 'use';
   /** end: "end the test here" (passed) or "fail the test" (with a message). */
   outcome?: 'pass' | 'fail' | 'soft';
   /**
-   * The end step (Dan, 2026-12-03, locked): what ends (the test by default, this flow, or a named
+   * The end step: what ends (the test by default, this flow, or a named
    * block the step is inside), a value it returns, forcing a pass after soft failures, and
    * skipping cleanup steps.
    */
@@ -367,12 +367,12 @@ export interface StepAction {
   /** when the test ends, run ...: registered now, run at the end of the test. */
   atEnd?: boolean;
   /**
-   * run test "…" / run flow "…" (held 2026-12-11 15:20): the kind of thing the step runs, said.
+   * run test "…" / run flow "…": the kind of thing the step runs, said.
    * They are the run step, so they take what every step takes (the failure-mode slot, saving,
    * nested steps, use as a condition). Without the word, run "…" looks the name up as before.
    */
   runs?: 'test' | 'flow';
-  /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
+  /** run... in the background: start it and move straight on. */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
   stepState?: 'finished' | 'running' | 'passed' | 'failed';
@@ -402,18 +402,18 @@ export interface StepAction {
   /** dialog: accept or dismiss the dialog that is open or that the phrase before opens; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
   /**
-   * Always set on a dialog step (Dan, 2026-12-14 9:40 PM): the dialog open now, or the one the phrase
+   * Always set on a dialog step: the dialog open now, or the one the phrase
    * before it opens (that phrase arms the answer), or one that opens within the step's wait.
    */
   now?: boolean;
   /** run "key" with "{{order}}": the input passed to the flow. */
   input?: string;
-  /** run "Checkout" with "admin": the flow's named set of defaults (Dan, 2026-12-03). */
+  /** run "Checkout" with "admin": the flow's named set of defaults. */
   set?: string;
   /** call ... passing the current context: the values of the step it is nested in go in too. */
   passParent?: boolean;
   /**
-   * The run block's toggles (Dan, voice, 2026-12-04 16:16, locked): "without my settings" (the
+   * The run block's toggles: "without my settings" (the
    * caller's settings, hooks and triggers stay out; they come in by default), "passing the current
    * context" (held 2026-12-12 02:37: everything the calling step can read passes, saved values included).
    */
@@ -444,7 +444,7 @@ export interface Plan {
   sentence: string;
   actions: StepAction[];
   /**
-   * The sentence ends with a colon (Dan, voice, 2026-12-04 13:48, locked): what its last phrase
+   * The sentence ends with a colon: what its last phrase
    * found is the element context of the steps nested under it.
    */
   colon?: boolean;
@@ -456,10 +456,10 @@ export interface Plan {
 }
 
 /**
- * The failure-mode slot in front of a step (held 2026-12-11 09:44). ensure, verify and try are one
+ * The failure-mode slot in front of a step. ensure, verify and try are one
  * family and differ only in what a failure does: ensure stops the flow (on an action it is the
  * default and is not written), verify records a soft failure and goes on, try ignores the failure.
- * They are the step's "if it fails" (stop, soft, ignore; locked 2026-12-02) written as one word.
+ * They are the step's "if it fails" (stop, soft, ignore) written as one word.
  * Read here: verify or try in front of an action or of its actor, and try in front of a claim.
  * `ensure <claim>` and `verify <claim>` are the checks they always were, and `try …` keeps its form.
  */
@@ -477,7 +477,7 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
 }
 
 /**
- * `the Rows count in the "Orders" Table` (locked 2026-12-12 01:45): count goes right after the type,
+ * `the Rows count in the "Orders" Table`: count goes right after the type,
  * before the places it is looked in.
  */
 function countOf(t: Target | undefined, T: (t: Target | undefined) => string): string {
@@ -645,7 +645,7 @@ export const VERBS: VerbSig[] = [
     example: 'paste "a long text" into the "Notes" Textbox',
   },
   {
-    // enter with no target (held 2026-12-12 02:43): the context's target, else the Active Element.
+    // enter with no target: the context's target, else the Active Element.
     verb: 'type',
     words: ['enter'],
     slots: [{ slot: 'text', name: 'value' }],
@@ -816,7 +816,7 @@ export const VERBS: VerbSig[] = [
 /** States a check can test with "is" / "is not". */
 export const CHECK_STATES = [
   'visible',
-  // Item 19 (batch 5): displayed is present and visible, so "not displayed" holds when the element
+  // Item 19: displayed is present and visible, so "not displayed" holds when the element
   // is missing or hidden; invisible needs it present (stricter than Playwright's hidden).
   'displayed',
   'invisible',
@@ -831,7 +831,7 @@ export const CHECK_STATES = [
   'required',
   'selected',
   'editable',
-  // read-only stays; readonly is dropped (review A23, held 2026-12-12 03:15).
+  // read-only stays; readonly is dropped.
   'read-only',
   'empty',
   'on',
@@ -935,7 +935,7 @@ export const SYMBOLS = {
 } as const;
 
 /**
- * The subject keyword (Dan, 2026-12-02): "User Alice clicks ..." names an actor, the way a quoted
+ * The subject keyword: "User Alice clicks..." names an actor, the way a quoted
  * name plus a category names an element; it is a context kind of element (a profile with its own
  * browser, settings and login) rather than a node on the page. The name is the capitalized words
  * after "User" ("User Mary Ann"); a plain "User" is the test's own default actor, like "I".
@@ -1034,17 +1034,17 @@ export interface ListTarget {
   quantifier: 'all' | 'any' | 'none';
   items: Target[];
   /**
-   * Written as a combined pill (Dan, 2026-12-03, locked): "the "A" Button or the "B" Link" (any:
+   * Written as a combined pill: "the "A" Button or the "B" Link" (any:
    * every item is watched at once and the first one ready is used) or "... and ..." (all: each in
    * order, straight after another).
    */
   joined?: 'or' | 'and';
-  /** Written as a list in parentheses (Dan, 2026-12-03, locked): (A, B, or C). */
+  /** Written as a list in parentheses: (A, B, or C). */
   paren?: boolean;
 }
 
 /**
- * A list in parentheses (Dan, 2026-12-03, locked at 15:00): every item followed by a comma, the
+ * A list in parentheses: every item followed by a comma, the
  * last introduced by "and" or "or": (6, 5, or 4), (the "Save" Button, or the "OK" Button). Two
  * items may skip the comma: (A or B). Gives undefined when the text is not such a list.
  */
@@ -1271,7 +1271,7 @@ function tensed(text: string, a: StepAction): string {
 export const ONLY_IF_RULES = ['non-blank', 'non-null', 'numbers', 'text'];
 
 /**
- * Element type names for the lexicon's parser (G161): the longest known name at the start of the
+ * Element type names for the lexicon's parser: the longest known name at the start of the
  * words, capitalised, its plural read as the same type.
  */
 export const lexTypes: TypeLookup = (words) => {
@@ -1284,7 +1284,7 @@ export const lexTypes: TypeLookup = (words) => {
     const sg = w.singular.split(' ').map((x, i) => (i === 0 ? x[0].toUpperCase() + x.slice(1) : x));
     return { name: sg.join(' '), length: n, plural: true };
   }
-  // An unknown capitalised name goes to the Custom * fallback (lexicon row 9), longest first.
+  // An unknown capitalised name goes to the Custom * fallback, longest first.
   for (let n = Math.min(4, words.length); n >= 1; n--) {
     const typed = words.slice(0, n).join(' ');
     if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(typed)) continue;
@@ -1384,7 +1384,7 @@ function checkText(a: StepAction): string {
     }
   }
   let plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
-  // More than one element reads as a plural (2026-12-04): Buttons are visible, all Buttons have.
+  // More than one element reads as a plural: Buttons are visible, all Buttons have.
   const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
   const many =
     !!tg &&
@@ -1484,7 +1484,7 @@ function checkTextPlain(a: StepAction): string {
 }
 
 /**
- * What a phrase names explicitly under the hood (call 19, Dan 2026-12-06 01:47): an HTML attribute,
+ * What a phrase names explicitly under the hood: an HTML attribute,
  * a page query (CSS or XPath) or a named selector. Allowed anywhere, human mode included; the blocks
  * tint the phrase and the run log notes it. Undefined for a phrase that names only what a person sees.
  */
@@ -1713,7 +1713,7 @@ export function writeAction(a: StepAction): string {
         if (a.loading) return `wait for loading to finish${a.orTime ? ` or ${secs(a.timeout!)}` : ''}`;
         if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
         // gone comes from the type (a Loading is waited for until it is gone); `to disappear` is
-        // dropped (2026-12-12), so nothing is written for it.
+        // dropped, so nothing is written for it.
         if (a.orTime) return `wait for ${T(a.target)} or ${secs(a.timeout!)}`;
         return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}`;
       case 'switch':
@@ -1847,7 +1847,7 @@ export function writeAction(a: StepAction): string {
 
 /**
  * Read a step. The grammar backbone reads it and the binder turns its one reading into the plan
- * (the grammar core, 2026-12-13): what may be written, and what it means, comes from the templates.
+ *: what may be written, and what it means, comes from the templates.
  * A sentence the project registered by pattern (registerSentence) still runs when the grammar does
  * not read the line, with a hint to write it as a word of the project's grammar.
  */
@@ -2150,7 +2150,7 @@ export const VERB_HELP: Record<string, string> = {
 };
 
 /**
- * What every step's record holds (Dan, 2026-12-03, locked), in the words blocks show: the same
+ * What every step's record holds, in the words blocks show: the same
  * base fields for every step. Error kinds are a fixed list.
  */
 export const RECORD_BASE: { field: string; label: string; help: string }[] = [

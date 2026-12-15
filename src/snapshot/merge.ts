@@ -1,4 +1,4 @@
-// The merge engine (composite rebuild C3). A capture's tree is the
+// The merge engine. A capture's tree is the
 // spine; every other source hands in records, and this merges them in one place:
 //   1. match each record to a node: by native id (ref or native path), then by box overlap;
 //   2. resolve each field through the policy table (policy.ts), keeping conflicts as alternatives;
@@ -18,7 +18,7 @@ export interface SourceRecord {
   source: string;
   /** The source's own key for the element. */
   key: string;
-  /** A ref (n12) or native path that names the same element in the tree, when the source knows it. */
+  /** A ref or native path that names the same element in the tree, when the source knows it. */
   nativeId?: string;
   role?: string;
   name?: string;
@@ -62,7 +62,7 @@ export function mergeRecords(
   report?: SourceReport,
 ): MergeResult {
   // The snapshot's own parse: every element carries the ref the snapshot gives it, so records that
-  // name a ref (n12) find it even in markup that had no refs written.
+  // name a ref find it even in markup that had no refs written.
   const doc = new Snapshot(file).doc;
   const base = baseSource(file.kind, file.sources);
   const els = [...doc.querySelectorAll(`[${ATTR.box}]`)].map((el) => ({
@@ -117,7 +117,7 @@ export function mergeRecords(
     for (const f of ['role', 'name', 'value', 'box'] as const) {
       const theirs = r[f];
       if (theirs === undefined) continue;
-      // Every source's word is kept (K1): the tree's own value the first time, then this source's.
+      // Every source's word is kept: the tree's own value the first time, then this source's.
       const claims = JSON.parse(el.getAttribute(ATTR.claims) ?? '{}');
       if (!claims[f] && have[f] !== undefined && have[f] !== '')
         addClaim(el, f, from.get(f) ?? base, have[f]);

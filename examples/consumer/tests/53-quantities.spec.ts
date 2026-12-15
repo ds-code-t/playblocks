@@ -1,11 +1,11 @@
-// How many (Dan, voice, 2026-12-04 15:36 to 16:07, locked): a plural means more than one, every and
+// How many: a plural means more than one, every and
 // all are the same, any is at least one, no is none, exactly N is that many; lists are any of /
 // all of / none of, each item keeping its own quantity. With no position, the first match in
 // reading order. Element types answer to their aliases and declared plurals.
 import { expect } from '@playwright/test';
 import { pb, registerCategory, test } from 'playblocks';
 
-// A query belongs in a type's definition (2026-12-13 01:01): a Button type nothing on the page is.
+// A query belongs in a type's definition: a Button type nothing on the page is.
 registerCategory('Missing Button', { query: 'css=#nothing-here' });
 
 test.beforeEach(async () => {

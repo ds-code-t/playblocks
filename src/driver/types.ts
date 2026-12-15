@@ -60,7 +60,7 @@ export type WaitCondition =
   | { load: 'load' | 'domcontentloaded' | 'networkidle' };
 
 /**
- * Something drawn over a desktop app (batch 13, G154): a highlight, border, arrow, label, badge,
+ * Something drawn over a desktop app: a highlight, border, arrow, label, badge,
  * comment, question card or checklist, lined up with an element (ref) or, with no ref, the window's
  * top right corner. The same kinds the page overlay draws.
  */
@@ -82,7 +82,7 @@ export interface OverlayItem {
 export interface Driver {
   readonly kind: 'browser' | 'desktop';
   /** Capture the canonical tree with capture attributes. Refs stay valid until the next snapshot. */
-  /** The composite now; a recipe says how much to gather (K5); drivers ignore parts that do not apply. */
+  /** The composite now; a recipe says how much to gather; drivers ignore parts that do not apply. */
   snapshot(recipe?: Recipe): Promise<SnapshotFile>;
   /** Count live matches of a native locator (CSS or XPath for browsers, native path for desktops). */
   find(locator: string): Promise<number>;
@@ -101,7 +101,7 @@ export interface Driver {
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;
   screenshot(opts?: { fullPage?: boolean }): Promise<Buffer>;
   /**
-   * Desktop only (G154): draw these over the app in a see-through, always-on-top window that lets
+   * Desktop only: draw these over the app in a see-through, always-on-top window that lets
    * clicks through and never takes the focus; an empty list takes the overlay away.
    */
   overlay?(items: OverlayItem[]): Promise<void>;

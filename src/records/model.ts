@@ -32,7 +32,7 @@ export interface LaunchRecord {
   /** The run's health checks (start, launch, end) and the run summary. */
   health?: { name: string; moment: string; level: string; says: string; at: string; ms: number }[];
   summary?: string;
-  /** The launch summary (L0): failed tests, failure groups by signature, signal counts. */
+  /** The launch summary: failed tests, failure groups by signature, signal counts. */
   overview?: {
     failed: string[];
     more?: number;
@@ -41,10 +41,10 @@ export interface LaunchRecord {
   };
   /** The project library entry for this launch, when the library is on. */
   library?: { commit?: string; versioned?: boolean; error?: string };
-  /** What the publish block sent, and where (2026-12-05): each target, when, and how it went. */
+  /** What the publish block sent, and where: each target, when, and how it went. */
   publish?: { to: string; level: string; ok: boolean; ms: number; error?: string }[];
   /**
-   * Milliseconds the runner spent on its own bookkeeping (round 10, R10-4): reading Git, opening
+   * Milliseconds the runner spent on its own bookkeeping: reading Git, opening
    * the project library, recording the launch in it, and waiting for that at the end of the run.
    */
   timing?: { gitMs?: number; libraryOpenMs?: number; librarySnapshotMs?: number; endWaitMs?: number };
@@ -79,7 +79,7 @@ export interface ErrorRecord {
 /** How a test touched an entity: read it, wrote it, or only mentioned it. */
 /**
  * How a test used an entity. read, write and mention are the business-entity uses; created,
- * reused, modified and closed are the tracked map's roles (2026-12-04), said outright by a step.
+ * reused, modified and closed are the tracked map's roles, said outright by a step.
  */
 export type EntityUse = 'read' | 'write' | 'mention' | 'created' | 'reused' | 'modified' | 'closed';
 
@@ -113,13 +113,13 @@ export interface RunRecord {
   parent?: string;
   rerunOf?: string;
   tags: string[];
-  /** Flags on its steps and conditions it ran under (batch 14, G158, G160): a later failure names them. */
+  /** Flags on its steps and conditions it ran under: a later failure names them. */
   flags?: { condition: string; detail: string; step?: string }[];
   /** The run's name, on every record (as in ReportPortal). */
   launchName?: string;
   /** Where the test ran: the machine's name, and whether it was this computer or a remote one. */
   machine?: { name: string; remote: boolean };
-  /** The test summary (L1): the failing step, first signs, visual notes, pointers. */
+  /** The test summary: the failing step, first signs, visual notes, pointers. */
   summary?: Record<string, unknown>;
   /** What files the record has beside it (log.jsonl with its offset table, deep log, signals, analysis). */
   files?: Record<string, unknown>;

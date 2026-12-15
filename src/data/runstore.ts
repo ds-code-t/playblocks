@@ -54,9 +54,9 @@ export interface RunStoreData {
   values: Record<string, unknown>;
   history: Record<string, unknown[]>;
   marks?: Record<string, Mark>;
-  /** The run map's entries (2026-12-04): fixed id, when, from where, which test saved it last. */
+  /** The run map's entries: fixed id, when, from where, which test saved it last. */
   meta?: Record<string, ValueMeta>;
-  /** Ordered linked maps' entry keys (2026-12-06), aligned with their history. */
+  /** Ordered linked maps' entry keys, aligned with their history. */
   linked?: Record<string, string[]>;
 }
 

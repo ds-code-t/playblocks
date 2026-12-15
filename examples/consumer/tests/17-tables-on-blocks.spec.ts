@@ -1,4 +1,4 @@
-// Tables on blocks (Dan, 2026-12-03, locked): a block's own table goes into its map (each column
+// Tables on blocks: a block's own table goes into its map (each column
 // reads the first row, {{row}}, {{rows}}); repeat for every row; standalone tables with a key,
 // readable from any step, where a duplicate key is a hard error. Also "as JSON text" and code
 // pages for long text.

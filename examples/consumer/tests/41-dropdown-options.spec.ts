@@ -1,4 +1,4 @@
-// Required dropdowns check their options (Dan, 2026-12-03, locked): at least these, in any order,
+// Required dropdowns check their options: at least these, in any order,
 // or exactly these, in this order; the quotes decide the match mode, as everywhere.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';

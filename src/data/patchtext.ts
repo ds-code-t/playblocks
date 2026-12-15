@@ -1,4 +1,4 @@
-// The payload editor's patch-back (Dan, voice, 2026-12-04 16:47 to 16:50, locked): one tree for
+// The payload editor's patch-back: one tree for
 // JSON, YAML and XML bodies alike, and when an original is edited only the parts that were
 // touched are written back into its text; everything else stays byte for byte. Each format is
 // read by a small reader that remembers where each piece sits (no heavy library: the YAML side

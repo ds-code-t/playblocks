@@ -1,4 +1,4 @@
-// Tagged literals (batch 16, G164 and G165; Dan, voice, 2026-12-08 14:45 to 15:01, locked 15:01).
+// Tagged literals.
 //
 // `[~raw: …~]`, `[~mask: …~]` and the like attach an attribute to a piece of literal text anywhere
 // inside a longer string. Nothing inside is ever resolved. The wrapper is stored with the value and
@@ -121,7 +121,7 @@ export function isMaskKey(text: string): boolean {
 }
 
 /**
- * Who a masked text belongs to (investigation 6, 2026-12-11): the test that was running when it was
+ * Who a masked text belongs to: the test that was running when it was
  * masked, or nobody, which means the whole run. A secret does not stay in memory longer than the
  * test that made it.
  */
@@ -276,7 +276,7 @@ export function displayTagged(v: string): string {
   return out + v.slice(i);
 }
 
-// ---------- value types and their reverses (G165) ----------
+// ---------- value types and their reverses ----------
 
 /** `raw` as a value type: the whole text wrapped, so nothing inside ever resolves. */
 export function asRaw(v: unknown): string {

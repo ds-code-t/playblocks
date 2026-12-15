@@ -1,4 +1,4 @@
-// log cut (batch 3, G89): a window round each anchor; what went as in the last pass and the noise
+// log cut: a window round each anchor; what went as in the last pass and the noise
 // cut away; each cut counted with its reason.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

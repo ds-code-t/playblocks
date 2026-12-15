@@ -28,7 +28,7 @@ test('form controls: selects, radios, checkboxes, switches, and sending the form
   await pb('click the "Express" Radio');
   await pb('ensure the "Express" Radio is checked, then ensure the "Standard" Radio is unchecked');
   await pb('click the "Gift wrap" Checkbox');
-  // Human mode names what a person sees (Dan, 2026-12-06): the switch shows "Dark"; its hidden
+  // Human mode names what a person sees: the switch shows "Dark"; its hidden
   // name "Dark mode" is for screen readers and full mode.
   await pb('click the "Dark" Switch');
   await pb('ensure the "Dark" Switch is checked');

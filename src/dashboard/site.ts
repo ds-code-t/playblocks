@@ -43,7 +43,7 @@ function sqljsDir(): string {
 }
 
 /**
- * Which dashboard this is (Dan, voice, 2026-12-06 13:06, locked): the local and the published one
+ * Which dashboard this is: the local and the published one
  * keep one layout, each marked by a coloured strip with a label.
  */
 export interface SiteOptions {

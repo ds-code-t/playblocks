@@ -131,7 +131,7 @@ test('the viewer: the picture with the boxes, as a still page (snapshot viewer, 
   const html = readFileSync(join(cwd, 'viewer.html'), 'utf8');
   assert.match(html, /<img alt="screenshot" src="data:image\/png;base64,AAAA">/);
   // Desktop boxes are already relative to the window, as is its picture: the window's place on
-  // the screen (here on a monitor to the left) moves nothing (Grok's Casita retest).
+  // the screen (here on a monitor to the left) moves nothing.
   assert.match(html, /class="b act" style="left:110px;top:60px;width:80px;height:30px"/);
   assert.match(html, /its content was not captured/);
 });

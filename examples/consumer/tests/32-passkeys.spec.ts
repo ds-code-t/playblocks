@@ -1,4 +1,4 @@
-// Passkeys without hardware (Dan, 2026-12-03, locked): a virtual passkey device in the browser
+// Passkeys without hardware: a virtual passkey device in the browser
 // (Chromium), its passkeys saved and used again in another browser.
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';

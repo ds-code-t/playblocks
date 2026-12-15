@@ -2,7 +2,7 @@
 // to 12:17, locked;, section 12):
 // the entry timeline (log.jsonl and, where depth was raised and kept, deep.jsonl.gz), the
 // pictures stored once with change scores, the signal scan with the failure back-scan, the
-// analysis against earlier passes, the summary (L1) and the index rows. Passive: it reads what the
+// analysis against earlier passes, the summary and the index rows. Passive: it reads what the
 // test left behind and never changes a test.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -211,7 +211,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     tpl,
   );
   const files: Record<string, unknown> = {};
-  // The page's style fingerprint, the last one the test recorded (batch 3, G84).
+  // The page's style fingerprint, the last one the test recorded.
   const style = [...inp.events].reverse().find((e) => e.type === 'style') as
     | { fp?: string; parts?: Record<string, string> }
     | undefined;
@@ -227,7 +227,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   // 2. Pictures: each step's shot, stored once, scored against the step before.
   const visual = { ...VISUAL_DEFAULTS, ...(settings.visual ?? {}) };
   // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
-  // of the screen is an extra and is never compared (batch 3, G86).
+  // of the screen is an extra and is never compared.
   const stepShots = entries
     .filter((e) => e.k === 'shot' && /^(after|appeared): /.test(String(e.msg)))
     .map((e) => {
@@ -297,7 +297,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
         w: shots[0].w,
         h: shots[0].h,
         frames,
-        // The one timeline (batch 3, G90, G91): what happened between pictures, on the same clock:
+        // The one timeline: what happened between pictures, on the same clock:
         // changes on the page, what appeared, and the input track; the player draws them as layers.
         marks: entries
           .filter((e) => e.k === 'delta' || e.k === 'input' || (e.k === 'dom' && /^appeared:/.test(e.msg)))
@@ -312,7 +312,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
               : {}),
           })),
         // The composite kept before each element step (the frozen page): the timeline's view of the
-        // page at that moment (batch 3, G92), by the step's time.
+        // page at that moment, by the step's time.
         pages: inp.frozen
           .map((f) => {
             const phrase = f.name.replace(/^frozen: /, '').slice(0, 160);
@@ -469,7 +469,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   }
   writeFileSync(join(inp.runDir, 'analysis.json'), JSON.stringify(analysis, null, 1));
   files.analysis = 'analysis.json';
-  // 6. Summary (L1).
+  // 6. Summary.
   const failEntry =
     entries.find((e) => e.k === 'error') ??
     [...entries].reverse().find((e) => e.ok === false && e.k !== 'test');

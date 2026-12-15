@@ -1,4 +1,4 @@
-// How much a picture covers (Dan, 2026-12-06 20:58, batch 4, G101): `page` (the default: what the
+// How much a picture covers: `page` (the default: what the
 // page shows; works headless), `window` (the whole browser window, with its own bars and anything
 // native over it, such as a file picker), or `screen` (every monitor: notifications, other windows,
 // the taskbar). An inherited setting, pictureReach. Window and screen are taken with the platform's

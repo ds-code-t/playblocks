@@ -1,4 +1,4 @@
-// Remember (Dan, 2026-12-04, locked): a block that works out a value (a GUID, say) works it out
+// Remember: a block that works out a value (a GUID, say) works it out
 // once and reuses it while in the chosen block (a loop, the parent step, or the test), and
 // works it out fresh the next time that block starts. An optional maximum age renews it.
 import { expect } from '@playwright/test';
@@ -49,7 +49,7 @@ test('the value map: each saved value with its fixed id, when and where it was s
   expect(ticket.test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
   expect(Date.parse(ticket.at)).toBeGreaterThan(0);
   expect(pin.value).toBe('******');
-  // Where it was saved from is the sentence, with the secret masked in it too (R12-7).
+  // Where it was saved from is the sentence, with the secret masked in it too.
   expect(pin.from).not.toContain('s3cr3t-value');
   expect(JSON.stringify(valueMap())).not.toContain('s3cr3t-value');
   expect(pin.attrs).toEqual(['masked in logs', 'masked in screenshots']);

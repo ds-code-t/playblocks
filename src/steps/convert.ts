@@ -6,7 +6,7 @@ import type * as YAMLTypes from 'yaml';
 import { escapeXml, parseXml } from '../calls/index.ts';
 import { PbError, lazyModule } from '../registry/index.ts';
 
-// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+// Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { FUNCTION_HELP, registerFunction } from '../template/index.ts';
 

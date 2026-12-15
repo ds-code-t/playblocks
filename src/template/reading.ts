@@ -1,8 +1,8 @@
-// How a typed reference is read (Dan, 2026-12-02 night, locked). Everything inside {{ }} is
+// How a typed reference is read. Everything inside {{ }} is
 // JSONata, run by one engine; this only decides who writes the backticks:
 //
 //   - a reference that is wholly a literal (a number, quoted text, true, false, null) is that value;
-//   - one that starts with ( or $ (or [ or {, a list or an object) is raw JSONata, as written;
+//   - one that starts with (or $ (or [ or {, a list or an object) is raw JSONata, as written;
 //   - anything else is a path: each bare part between dots is a name, backticked when it needs it,
 //     so {{2fa.code}}, {{order-items.first}} and {{my key.name}} work. Square-bracket filters and
 //     parenthesised groups inside a path are raw JSONata, where backticks are written by hand.
@@ -21,12 +21,12 @@ const RECORD_FIELDS = new Set([
   '$parent',
   '$children',
   '$key',
-  // The current item of a repeat over a list, and its place from 1 (Dan, 2026-12-03, locked).
+  // The current item of a repeat over a list, and its place from 1.
   '$current',
   '$loop',
-  // A named step passed: true or false (Dan, 2026-12-03, locked).
+  // A named step passed: true or false.
   '$passed',
-  // Block timings (Dan, 2026-12-05 02:15, locked): ms since the epoch, and durations in ms.
+  // Block timings: ms since the epoch, and durations in ms.
   '$startedAt',
   '$endedAt',
   '$took',
@@ -195,7 +195,7 @@ function wholePair(t: string): boolean {
 }
 
 /**
- * Text as the truthiness rule reads it (batch 17, G166): trimmed, matching pairs of quotes,
+ * Text as the truthiness rule reads it: trimmed, matching pairs of quotes,
  * backticks, parentheses, brackets and braces peeled off both ends, any number of them, only true
  * pairs (`(no` keeps its bracket), then lowercased.
  */

@@ -43,7 +43,7 @@ function countNodes(n: UiaNode): number {
 }
 
 /**
- * The frame's scale and screen from the window's facts (Casita retest, round 3): device pixels per
+ * The frame's scale and screen from the window's facts: device pixels per
  * box unit is the window's DPI over 96 for an unaware helper (its boxes are scaled), the DPI over the
  * system DPI for a system-aware one, and 1 for a per-monitor aware one (its boxes are real pixels).
  */
@@ -77,13 +77,13 @@ export class WindowsDriver implements Driver {
   onNote?: (msg: string) => void;
   #attachedAt = 0;
 
-  /** How the window was found when the app was opened, and how long it took (R13-3). */
+  /** How the window was found when the app was opened, and how long it took. */
   opened?: { found?: string; ms?: number };
-  /** The window was already open before the app was started: the session did not launch it (G206). */
+  /** The window was already open before the app was started: the session did not launch it. */
   preexisting = false;
 
   /**
-   * The embedded web graft (C11): the DevTools port an Electron or WebView2 app PlayBlocks
+   * The embedded web graft: the DevTools port an Electron or WebView2 app PlayBlocks
    * launched listens on (127.0.0.1 only). Its pages replace the accessibility tree's view of them.
    */
   graft?: { port: number };
@@ -124,7 +124,7 @@ export class WindowsDriver implements Driver {
   /**
    * Wait (up to `ms`) until the app's DevTools port answers with a visible page whose document has
    * loaded, so a snapshot taken now has the grafted web nodes. Used before a failure's capture: an
-   * Electron window shows its frame before its web content (Grok's Casita retest, 2026-12-06).
+   * Electron window shows its frame before its web content.
    * True when there is web content to graft; false at once for an app with no graft port.
    */
   async settleGraft(ms = 5000): Promise<boolean> {
@@ -146,7 +146,7 @@ export class WindowsDriver implements Driver {
     }
   }
 
-  /** Graft the app's visible pages into the snapshot, each at the node that shows it (C11). */
+  /** Graft the app's visible pages into the snapshot, each at the node that shows it. */
   async #graft(file: SnapshotFile, tree: UiaNode, c: ConvertResult): Promise<SnapshotFile> {
     let pages: import('@playwright/test').Page[];
     try {
@@ -287,7 +287,7 @@ export class WindowsDriver implements Driver {
             : {}),
         },
       ],
-      // Boxes are relative to the window; the window's place on the screen is its origin (C2).
+      // Boxes are relative to the window; the window's place on the screen is its origin.
       frame: {
         scroll: { x: 0, y: 0 },
         ...(tree.rect ? { origin: { x: tree.rect[0], y: tree.rect[1] } } : {}),
@@ -319,7 +319,7 @@ export class WindowsDriver implements Driver {
   }
 
   /**
-   * Words the system's OCR reads in the window (composite rebuild C10), as source records with boxes
+   * Words the system's OCR reads in the window, as source records with boxes
    * relative to the window, ready for the merge engine. Undefined when the backend has no OCR.
    */
   async ocrRecords(): Promise<
@@ -347,7 +347,7 @@ export class WindowsDriver implements Driver {
 
   /**
    * Nodes a merge added (found only by pixels or OCR) get positions, so actions can go there by
-   * position, with the same covered check as any click (C3, C10).
+   * position, with the same covered check as any click.
    */
   adoptFound(file: SnapshotFile): void {
     const [ox, oy] = this.#tree?.rect ?? [0, 0];
@@ -527,7 +527,7 @@ export class WindowsDriver implements Driver {
           { possibleCause: 'the app may be busy or change what is typed; try again, or paste long text' },
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
-      // A broken half of an emoji (round 6) may not go away with the Backspaces counted for it:
+      // A broken half of an emoji may not go away with the Backspaces counted for it:
       // read the field again and remove whatever is still wrong after the right part.
       for (let again = 0; again < 3; again++) {
         await new Promise((r) => setTimeout(r, 60 + 4 * rate));
@@ -595,7 +595,7 @@ export class WindowsDriver implements Driver {
   }
 
   async act(ref: string, a: Action): Promise<void> {
-    // Grafted web content (C11) is acted on through the page, as in a browser.
+    // Grafted web content is acted on through the page, as in a browser.
     const web = this.#webRef(ref);
     if (web) return web.driver.act(web.ref, a);
     const b = this.backend;
@@ -630,7 +630,7 @@ export class WindowsDriver implements Driver {
       (a.name === 'type' || a.name === 'paste' || a.name === 'press') &&
       (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
     const from = this.#mouse;
-    // The driver remembers where it put the mouse (batch 12, G151): every action that clicks or
+    // The driver remembers where it put the mouse: every action that clicks or
     // moves there, so the next path starts from the right place.
     if (
       ['click', 'dblclick', 'rightclick', 'hover', 'type', 'paste', 'clear', 'check', 'uncheck'].includes(
@@ -646,7 +646,7 @@ export class WindowsDriver implements Driver {
       case 'rightclick':
         return b.click(x, y, { button: 'right' });
       case 'hover':
-        // A mouse path (Dan, 2026-12-05, locked): one side of the corner first, from where it is.
+        // A mouse path: one side of the corner first, from where it is.
         if (a.path && a.path !== 'straight' && from)
           await b.move(a.path === 'horizontal' ? x : from.x, a.path === 'horizontal' ? from.y : y);
         return b.move(x, y);
@@ -707,7 +707,7 @@ export class WindowsDriver implements Driver {
     if (!b.drag) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot drag`);
     const [x1, y1] = await this.#point(ref);
     const [x2, y2] = to.ref ? await this.#point(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
-    // The page rule (part 6; batch 12, G151): straight unless the step or the target's type says
+    // The page rule (part 6): straight unless the step or the target's type says
     // otherwise; one side of the corner first, then the other.
     const corner =
       to.path === 'horizontal' ? { x: x2, y: y1 } : to.path === 'vertical' ? { x: x1, y: y2 } : undefined;
@@ -807,12 +807,12 @@ export class WindowsDriver implements Driver {
     await this.backend.overlay(shapes);
   }
 
-  /** Stop the session: a window the session launched is closed; one it attached to stays open (C3). */
+  /** Stop the session: a window the session launched is closed; one it attached to stays open. */
   async close(): Promise<void> {
     // The DevTools connection to grafted pages goes first (it would keep the process alive).
     await this.#cdp?.browser.close().catch(() => {});
     this.#cdp = undefined;
-    // Only a window this session started is closed: one that was already open is let go (G206).
+    // Only a window this session started is closed: one that was already open is let go.
     return this.backend.close(this.root, { launched: !!this.target.app && !this.preexisting });
   }
 }

@@ -1,7 +1,7 @@
-// The proxy map's "system" entry (Dan, voice, 2026-12-06 13:06, locked; G75): the operating
+// The proxy map's "system" entry: the operating
 // system's own proxy settings, read from where the system keeps them. On Windows: the Internet
 // Options panel (the user's settings: a proxy server, its bypass list, or an automatic proxy
-// script, PAC) and then WinHTTP (the machine's own, `netsh winhttp`). macOS: later (tech debt).
+// script, PAC) and then WinHTTP (the machine's own, `netsh winhttp`). macOS: later.
 // Linux keeps a machine-wide proxy in the standard variables (/etc/environment), so "system" reads
 // those there and says so. The "environment" entry is always this process's standard variables.
 // Neither entry takes precedence over the other: each is chosen by name.

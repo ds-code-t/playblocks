@@ -1,4 +1,4 @@
-/* Signals and failure groups (2026-12-06): counts over the index, linked to each run's flipbook. */
+/* Signals and failure groups: counts over the index, linked to each run's flipbook. */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const site = await fetch('site.json')

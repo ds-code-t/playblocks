@@ -1,4 +1,4 @@
-// Proxy and certificate maps (Dan, voice, 2026-12-06 00:05 to 00:12, locked): named entries,
+// Proxy and certificate maps: named entries,
 // "system" as each map's default, strict mode, the variables programs get, the root-cause flag and
 // the doctor's local checks.
 import assert from 'node:assert/strict';

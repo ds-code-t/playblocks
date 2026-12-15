@@ -1,4 +1,4 @@
-// A spec file's real nesting (batch 26, G175): which pb() steps sit inside the callback of which, so
+// A spec file's real nesting: which pb() steps sit inside the callback of which, so
 // the save check can run the `it` reach rule over the tree as written. `it` in a nested step reaches
 // its parent only through a colon and a subject (`for every Row:`); under a subjectless header
 // (`repeat 3 times:`) it has nothing to point at, a save-time error. Parsing only: nothing runs.
@@ -103,7 +103,7 @@ export function specSteps(text: string): SpecStep[] {
 }
 
 /**
- * The `it` reach rule over a spec file's real nesting (G175): a nested step's `it` with nothing named
+ * The `it` reach rule over a spec file's real nesting: a nested step's `it` with nothing named
  * before it in its own step needs a parent step whose sentence ends with a colon and has a subject.
  * Top-level steps are left to the runner (their `it` follows the steps before them).
  */
@@ -136,7 +136,7 @@ function findNode(list: SpecStep[], sentence: string): SpecStep | undefined {
 }
 
 /**
- * Word forms still guessed (batch 20, G169): a project type whose plural the dictionary had to guess
+ * Word forms still guessed: a project type whose plural the dictionary had to guess
  * and nobody confirmed, and a project word whose forms were left to the rules. The save check lists
  * each as unsure until the definition stores the confirmed forms (`formsConfirmed: true`, or the
  * word's `forms`).

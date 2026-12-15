@@ -1,4 +1,4 @@
-/* Picture mode and the Run view (Dan, 2026-12-03, locked; mockups approved the same day).
+/* Picture mode and the Run view (mockups approved the same day).
 
    Picture mode shows a test as the pages its steps acted on: the frozen page saved before each
    page step, with numbered markers on what each step touches. Clicking an element on the page adds
@@ -12,7 +12,7 @@
 (() => {
   const { call } = window.pbApi;
   const { html, render: draw } = window.pbLit;
-  // The saved-page frames are made when first used, not with the page (Grok GUI finding 4): an empty
+  // The saved-page frames are made when first used, not with the page: an empty
   // sandboxed frame at load logged "Blocked script execution in 'about:blank'" once per frame.
   const FRAMES = new Set(['#pic-frame', '#run-saved', '#run-live']);
   const makeFrame = (s) => {
@@ -194,7 +194,7 @@
     status(`Added: ${sentence}${step ? ` (after step ${step.n})` : ''}. Save to keep it.`);
   }
 
-  // ---------- required dropdowns: their options (Dan, 2026-12-03, locked) ----------
+  // ---------- required dropdowns: their options ----------
 
   /** A small editor of the dropdown's options: tick the required ones, then add the check. */
   function requireOptions(select) {
@@ -219,7 +219,7 @@
       );
       const q = $('#pic-options-case').checked ? (v) => `'${v.replace(/'/g, '')}'` : quote;
       const items = picked.map(q);
-      // The grammar's wording (the grammar core, 2026-12-13): `options equal` (all of them) or `contain`.
+      // The grammar's wording: `options equal` (all of them) or `contain`.
       return items.length
         ? `ensure the ${quote(name)} Dropdown options ${$('#pic-options-exact').checked ? 'equal' : 'contain'} ${items.join(' and ')}`
         : '';
@@ -403,7 +403,7 @@
                 return 'page';
               }
             })();
-          // The grammar's wording (the grammar core, 2026-12-13): a Frozen Page and its likeness.
+          // The grammar's wording: a Frozen Page and its likeness.
           addStep(`ensure the ${quote(title)} Frozen Page likeness is at least 70`);
         };
       },

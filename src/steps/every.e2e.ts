@@ -1,4 +1,4 @@
-// "every" over a page that changes as it goes (Dan, 2026-12-05 22:35 to 22:40, locked).
+// "every" over a page that changes as it goes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';

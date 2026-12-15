@@ -1,4 +1,4 @@
-// Health checks (Dan, voice, 2026-12-06 12:29 to 13:06, locked; batch 2, item 7). The network
+// Health checks. The network
 // check became a general health check. Built-in checks (network, browsers installed, Playwright
 // and PlayBlocks versions, remote machines reachable) and a project's own ("the account service
 // is up") sit in one registry and are attached by the inherited setting `health` at any level.

@@ -219,7 +219,7 @@ export function uncovered(rows: CoverageRow[]): CoverageRow[] {
 }
 
 /**
- * The strict full-coverage check (Dan, voice, 17:35, locked): run only when asked, never on every
+ * The strict full-coverage check: run only when asked, never on every
  * build. Every sentence form and every setting needs a test in the demo project (written as a user
  * would) and one through the Workbench; every operation needs one through the Workbench, the agent
  * tools or MCP (operations are not something a demo test calls). An excuse still counts.
@@ -253,7 +253,7 @@ export const coverageOp = defineOp({
     const root = ctx.cwd;
     const rows = await coverageMap(root);
     if (i.strict) {
-      // A gate: it fails while anything is short of full coverage (R12-11), as
+      // A gate: it fails while anything is short of full coverage, as
       // `npm run regression:coverage` does.
       const gaps = strictGaps(rows);
       if (gaps.length)

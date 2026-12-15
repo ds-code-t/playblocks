@@ -1,4 +1,4 @@
-// Locks and throttling (Dan, 2026-12-04, locked): one lock block, keyed by ordinary logic. Tests
+// Locks and throttling: one lock block, keyed by ordinary logic. Tests
 // that work out the same key share one pool, here and in every other worker and run on the machine.
 import { expect } from '@playwright/test';
 import { data, lock, pb, test } from 'playblocks';
@@ -19,7 +19,7 @@ test('a lock keyed by the machine and the page: two slots, a gap between entries
     ),
   );
   entered.sort((a, b) => a - b);
-  // The gap is kept between entries, and each block is told when it entered (R12-3).
+  // The gap is kept between entries, and each block is told when it entered.
   expect(entered[1] - entered[0]).toBeGreaterThanOrEqual(100);
   expect(entered[2] - entered[1]).toBeGreaterThanOrEqual(100);
   // Woken when the gap ends, not polled: not much more than the gap either.

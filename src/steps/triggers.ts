@@ -1,4 +1,4 @@
-// Triggers (Dan, voice, 2026-12-04 14:26 to 14:48, locked): a flow attached to a test, a flow or any
+// Triggers: a flow attached to a test, a flow or any
 // block that runs when something happens, instead of at a fixed point like a hook. Hooks and
 // triggers share one machinery: a trigger is a cascading setting (`triggers`, items by name, like
 // `hooks`), and its action is a hook item (a sentence to run, a flow, or a built-in item).
@@ -36,7 +36,7 @@ export const TRIGGER_ON = [
   'test time',
   'loop',
   'signal',
-  // The page is blocked (Dan, 2026-12-14 9:40 to 9:44 PM): a dialog that freezes it (alert,
+  // The page is blocked: a dialog that freezes it (alert,
   // confirm, prompt, "leave this page?"). It fires the moment one opens, not at a safe point: the
   // page answers nothing until then. Its step is the answer: accept, dismiss or answer "…" to the Dialog.
   'page blocked',
@@ -166,7 +166,7 @@ export function triggerTestStart(ti: TestInfo): void {
   states.set(ti, new Map());
 }
 
-// What the page was when the current phrase began (R12-2): a trigger first checked at the end of
+// What the page was when the current phrase began: a trigger first checked at the end of
 // that phrase takes its baseline from here, so the load or URL change the phrase itself caused
 // counts (the first navigation fires a page-load trigger).
 const phraseStart = new WeakMap<object, { doc?: number; url?: string; noPage?: boolean }>();

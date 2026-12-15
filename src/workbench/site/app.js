@@ -21,7 +21,7 @@
   // The live dashboard is a page of the same hub.
   $('#dashboard').href = `/dashboard/?t=${window.PB?.token}`;
 
-  // Graphite and amber (Dan, 2026-12-03): the workspace is a dark board the blocks stand out on.
+  // Graphite and amber: the workspace is a dark board the blocks stand out on.
   const THEME = Blockly.Theme.defineTheme('pb-graphite', {
     base: Blockly.Themes.Classic,
     componentStyles: {
@@ -41,7 +41,7 @@
     fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
   });
   window.pbTheme = THEME;
-  // The light theme pair (W1): the same roles on a light board; the shell's theme switch picks one.
+  // The light theme pair: the same roles on a light board; the shell's theme switch picks one.
   const LIGHT = Blockly.Theme.defineTheme('pb-paper', {
     base: Blockly.Themes.Classic,
     componentStyles: {
@@ -686,7 +686,7 @@
    * step is saved). A copy cannot keep an explicit $key (keys are unique): remove it (the default)
    * or give it a new key, red until unique. "Rename everywhere" lists every place first.
    */
-  // ---- data files as blocks (Dan, 2026-12-03, locked) ----
+  // ---- data files as blocks ----
   // The file stays YAML or JSON on disk; here it shows in block style. A list of records with the
   // same simple fields is a table; other simple nested data folds open, each block with its key on
   // top and a small type label; irregular or deeply nested data is its JSON in a small editor.
@@ -985,7 +985,7 @@
 
   /** The info icons: the help text from the schema, shown in the status line. */
 
-  // ---- the add-step picker (Dan, 2026-12-02): +, / and Enter open one searchable list ----
+  // ---- the add-step picker: +, / and Enter open one searchable list ----
   // Type a sentence (read live by the grammar), or pick a built-in phrase, a project step, a flow,
   // a service call, data, or a control block. Each entry shows its help. A new phrase goes after
   // the row it was added from; a new step after the selected block.
@@ -1189,7 +1189,7 @@
         drawList();
       }, 200);
     };
-    // Autocomplete and spell check from the word list in force (batch 20): Tab takes the first
+    // Autocomplete and spell check from the word list in force: Tab takes the first
     // completion; a misspelt word offers the closest known one. Quoted values and slots are never checked.
     let words = { completions: [], unknown: [] };
     const drawWords = () => {
@@ -1532,12 +1532,12 @@
   );
 
   /** The table editor: add, insert and remove rows and columns, flip the header, special values. */
-  // ---- the settings panel (Dan, 2026-12-03, locked): one panel, the same everywhere ----
+  // ---- the settings panel: one panel, the same everywhere ----
   // Defaults, the project's global settings, and any block with settings (a log or container
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
   const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step', 'pb_run'];
-  // Settings are grouped (Dan, voice, 2026-12-06 00:22, locked): a few headline settings, then named
+  // Settings are grouped: a few headline settings, then named
   // groups that open in their own panel, on every block. A group shows a marker when anything in it
   // was changed on this block, so an override is never hidden by being tucked away. The fourth
   // entry is the group; none: a headline setting.
@@ -1651,7 +1651,7 @@
       'number',
       'Remote machines',
     ],
-    // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
+    // Every setting is a row here, with no exceptions; advanced ones last.
     ['logDepth', 'How much the log keeps', ['normal', 'deep', 'trace'], 'Logs and pictures'],
     ['keepDeep', 'Keep the deep log entries', ['onFailure', 'always'], 'Logs and pictures'],
     ['signalScan.passed', 'Scan passed tests for signals', ['later', 'end'], 'Logs and pictures'],
@@ -1703,7 +1703,7 @@
       ['warn', 'error', 'off'],
       'Masking and values',
     ],
-    // The publish block (Dan, voice, 2026-12-05 10:27): when this block finishes, its results are
+    // The publish block: when this block finishes, its results are
     // added to the target; never a default target. The local dashboard is a launch-block setting.
     ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
     ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean', 'Results'],
@@ -1773,7 +1773,7 @@
    * PLAYBLOCKS_ variables, then your own Workbench choices), then each enclosing block with
    * settings, outermost first.
    */
-  /** The panel's rows: PlayBlocks' own, then each settings block's fields (batch 4, G99). */
+  /** The panel's rows: PlayBlocks' own, then each settings block's fields. */
   const rowsOf = (info) => [
     ...SETTING_ROWS,
     ...(info.blocks ?? [])
@@ -1868,7 +1868,7 @@
                 : raw.level
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
-      // Auto-opening on (batch 8, CS 54/55): a warning on the settings block, never a quiet switch.
+      // Auto-opening on: a warning on the settings block, never a quiet switch.
       const opening =
         /^reveal\.(expand|open|select|hover|dismiss|resize)$/.test(k) && (mine ?? values[k]) === true;
       return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div>${
@@ -1907,7 +1907,7 @@
           ? html`inherited from ${from[k] ?? 'nowhere'}${
               values[k] !== undefined && block
                 ? html` <button class="pin" data-pin=${k} title="Copy the inherited value onto this block: from then on it is defined here and no longer follows changes above" @click=${() => {
-                    // "Pin here" is an action, not a state (Dan, 2026-12-04 14:38, locked).
+                    // "Pin here" is an action, not a state.
                     setPath(own, k, values[k]);
                     redraw();
                   }}>Pin here</button>`
@@ -2062,7 +2062,7 @@
     };
   }
   $('#settings').addEventListener('click', () => editSettings(null));
-  // The Machines page (2026-12-06): its own simple page, in a tab of its own.
+  // The Machines page: its own simple page, in a tab of its own.
   $('#machines').addEventListener('click', () =>
     window.open(`machines.html?t=${encodeURIComponent(window.PB?.token ?? '')}`, '_blank'),
   );
@@ -2089,7 +2089,7 @@
     },
     1,
   );
-  // A flow call can run in the background (Dan, 2026-12-03, locked): the test moves straight on;
+  // A flow call can run in the background: the test moves straight on;
   // its record ({{Name.$status}}) is live and "wait until the "Name" step has finished" waits on it.
   menu(
     'pb_call_background',
@@ -2114,13 +2114,13 @@
     },
     3,
   );
-  // Any block with steps, and any step, can carry a small table (Dan, 2026-12-03, locked).
+  // Any block with steps, and any step, can carry a small table.
   menu('pb_block_table', 'Table…', SETTINGS_BLOCKS, (b) => editTable(b, 'table'), 2);
   window.pbEditTable = editTable;
 
   /** slot: edit a block's own table (data.table) instead of a table block's rows. */
   /**
-   * A table by name, for a repeat that names one (Dan, 2026-12-03, locked): a keyed table in this
+   * A table by name, for a repeat that names one: a keyed table in this
    * file, else a data key. Rows come back with the names along the top.
    */
   window.pbRefTable = async (key, ws = window.pbWorkspace) => {
@@ -2135,7 +2135,7 @@
       return { rows, from: 'this file', block: own };
     }
     // A keyed table written at the top of the file, outside any test (a code block). The work area
-    // holds one test (Dan, 8:18 PM), so the file's other parts are read from its whole model too.
+    // holds one test, so the file's other parts are read from its whole model too.
     const outside = [];
     const walk = (list) => {
       for (const b of list ?? []) {
@@ -2301,7 +2301,7 @@
   window.pbEditTable = editTable;
 
   // A flow's named sets of defaults, edited as a table: one row per set, its name first
-  // (Dan, 2026-12-03, locked; pickleball's tagged example rows).
+  //  (pickleball's tagged example rows).
   function editSets(b) {
     const P = window.pbBlocks;
     const d = P.getData(b);
@@ -2575,7 +2575,7 @@
   }
   window.pbToggleText = toggleText;
 
-  // ---- the flipbook block (Dan, 2026-12-06 18:48, batch 3, G94): a test's last run as an
+  // ---- the flipbook block: a test's last run as an
   // interactive video, frame by frame, each frame labelled with its step and what happened; a step
   // can be inserted after the step a frame belongs to. A view only: the spec keeps ordinary steps.
   async function openFlipbook(testBlock) {
@@ -2963,7 +2963,7 @@
       $('#file-list'),
     );
   }
-  // ---- categories as editable blocks (Dan, 2026-12-03, locked) ----
+  // ---- categories as editable blocks ----
   const MAIN_AREA_INFO =
     "Main Area: whatever this type matches becomes the default context of every step (a frame means its inside; in Pega, the active tab's frame). Leave it undefined and every step looks everywhere at once: the page, every frame and every shadow root. A built-in profile that ships a Main Area turns it on when it switches on; defining it here replaces that one.";
   async function listCategories() {
@@ -2971,7 +2971,7 @@
     try {
       cats = await call('categories.list');
     } catch {}
-    // The Main Area (batch 10, G129): a reserved type PlayBlocks does not define. A ready, empty
+    // The Main Area: a reserved type PlayBlocks does not define. A ready, empty
     // definition block of its own style, so nobody types the name.
     const main = cats.find((c) => c.name.toLowerCase() === 'main area');
     draw(
@@ -3003,7 +3003,7 @@
       $('#category-list'),
     );
   }
-  // ---- a type's definition block (batch 15, G161; lexicon rows 1, 2 and 9) ----
+  // ---- a type's definition block (lexicon rows 1, 2 and 9) ----
   // What a type inherits is shown in place, greyed: the actual definition it builds on, a live
   // reference that can be left, copied to edit, or made conditional. "Create a variant" makes a
   // type that builds on this one: a greyed full copy, alias-like until something is changed. A
@@ -3033,7 +3033,7 @@
       try {
         const name = fam.written ?? d.name;
         await call('categories.set', { name, variants, plural: d.plurals?.[0] });
-        // A rewritten definition keeps a plural that was confirmed (batch 20).
+        // A rewritten definition keeps a plural that was confirmed.
         if (fam.formsConfirmed) await call('types.confirm', { name, plural: d.plurals?.[0] });
         status(said);
         await loadFamily();
@@ -3203,7 +3203,7 @@
     );
   }
   window.pbOpenSpec = (file) => open(file);
-  // ---- one test per work area (Dan, 2026-12-14 8:18 PM) ----
+  // ---- one test per work area ----
   // The file's whole model stays in memory (state.full); the canvas holds one view of it: one test
   // inside its groups, or the file's setup with each test as one locked line (testview.js).
   const TV = window.pbTestView;
@@ -3298,9 +3298,9 @@
 
   async function open(file, quiet = false, testName = undefined) {
     const [model] = await call('spec.open', { file });
-    // Another file replaces the canvas: the open tab keeps its unsaved edits (W2), nothing is lost.
+    // Another file replaces the canvas: the open tab keeps its unsaved edits, nothing is lost.
     const kept = state.file && state.file !== file ? window.pbTabs?.holdActive() : false;
-    // The selection stays with its tab across a switch (W10): kept by position, put back on return.
+    // The selection stays with its tab across a switch: kept by position, put back on return.
     window.pbSelection.keepFor(viewKey());
     const again = state.file === file ? viewName() : undefined;
     state.file = file;
@@ -3380,7 +3380,7 @@
     Blockly.svgResize(ws);
     status('Code applied to blocks (save to write the file)');
   });
-  // "Make into…" (Dan, 2026-12-03, locked): this step and the ones below it become a flow (values
+  // "Make into…": this step and the ones below it become a flow (values
   // typed become inputs with defaults; the steps are replaced by a run of the flow) or a new test
   // (values become a table); or a request the last run saw becomes a service call.
   async function makeInto(first) {
@@ -3471,7 +3471,7 @@
   menu('pb_make_into', 'Make into…', ['pb_phrase', 'pb_step', 'pb_run'], (b) => makeInto(b), 1);
   window.pbMakeInto = makeInto;
 
-  // Breakpoints (Dan, 2026-12-03, locked): "Pause here" on a step marks it (red outline); a
+  // Breakpoints: "Pause here" on a step marks it (red outline); a
   // Workbench run stops before it with the page open. Never saved in the test file.
   const breakpoints = new Set();
   const testOf = (b) => {
@@ -3516,7 +3516,7 @@
       pausedAt = '';
       await call('pause.resume', { action, ...(edits.length ? { edits } : {}) });
     });
-  // Memory while paused (Dan, 2026-12-04, locked): the test's values as a table; masked ones shown
+  // Memory while paused: the test's values as a table; masked ones shown
   // masked and not editable; a changed box is marked and sent on resume.
   let pausedAt = '';
   const showValues = (p) => {
@@ -3562,13 +3562,13 @@
     } catch {}
   };
 
-  // ---- play from a block, play the selection, pause and stop, the trail (Q19, locked 2026-12-14) ----
+  // ---- play from a block, play the selection, pause and stop, the trail ----
   // The play bar sits at the top selected block: Play runs from there (the playhead), Play selection
   // runs only the selected steps top to bottom and stops after the last (a selected parent counts
   // its children), Pause and Stop act on the whole run between steps. While a run goes the step it is
   // on is drawn strongest and the two before it dimmer (the trail); agents read it with trail.state.
   // The selection's steps and the bar's buttons come from playsel.js (unit-tested): only what is
-  // nested inside a block counts as its own, never the steps after it (Grok r3).
+  // nested inside a block counts as its own, never the steps after it.
   const stepsOf = (ids) =>
     window.pbPlaySel.stepsOf(
       (id) => ws.getBlockById(id),
@@ -3639,7 +3639,7 @@
     }, 1000);
     const pauses = setInterval(watchPause, 500);
     try {
-      // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
+      // Rows to run: only those rows of table-driven tests.
       const rows = $('#run-rows').value.trim();
       const bps = breakList();
       // Your own choices (the launch block's Workbench layer) are added by the run itself.
@@ -3649,7 +3649,7 @@
         workbench: true,
         ...(rows ? { rows } : {}),
         ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
-        // The work area holds one test (Dan, 8:18 PM): Run runs that test; the file setup runs the file.
+        // The work area holds one test: Run runs that test; the file setup runs the file.
         ...(state.test && state.test !== TV.SETUP
           ? { grep: `(^| )${state.test.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` }
           : {}),
@@ -3676,7 +3676,7 @@
     }
   }
 
-  // ---- the value-style dictionary (Dan, 2026-12-03, voice): where a value comes from, whether it can change ----
+  // ---- the value-style dictionary: where a value comes from, whether it can change ----
   let styleFacts;
   async function refreshValueStyles() {
     const known = window.pbPills.known;
@@ -3708,7 +3708,7 @@
     $('#value-styles-list'),
   );
 
-  // ---- profiles (Dan, 2026-12-03, locked): the config's Playwright projects, and your own preferences ----
+  // ---- profiles: the config's Playwright projects, and your own preferences ----
   async function openProfiles() {
     let list = { projects: [] };
     let launch = { rows: [], own: {} };
@@ -3828,7 +3828,7 @@
   }
   $('#profiles').addEventListener('click', openProfiles);
 
-  // ---- the upgrade check (batch 10, G133): the same operation as the CLI and MCP tool ----
+  // ---- the upgrade check: the same operation as the CLI and MCP tool ----
   async function runUpgradeCheck() {
     const box = $('#upgrade-result');
     draw(html`<p class="muted">Checking…</p>`, box);
@@ -3857,7 +3857,7 @@
     );
   }
 
-  // ---- a profile's effective view (batch 11, G143, Dan 10:28 to 10:34): every inheritable entry,
+  // ---- a profile's effective view: every inheritable entry,
   // inherited ones greyed with their source and shown as their actual blocks (never a pointer, no
   // "do the usual" block); each can be copied, deleted, wrapped in a conditional or re-pointed ----
   const SECTION_TITLES = {
@@ -3962,7 +3962,7 @@
   }
   window.pbOpenProfileView = openProfileView;
 
-  // ---- the master block (Dan, voice, 2026-12-04 16:33 to 16:39): E-shaped, Playwright's config on
+  // ---- the master block: E-shaped, Playwright's config on
   // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----
   /**
    * The master block with the Playwright slot and the settings rows, into a workspace: the same
@@ -4018,7 +4018,7 @@
   window.pbFillMaster = fillMaster;
 
   /**
-   * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM; Q25 yes): the
+   * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the
    * outermost block, slim by default, with the file's blocks in its body. It is never saved with the
    * file (blocks.js save takes its body); its fields write pb_settings/master.ts and
    * playwright.config.ts as they change, as the master dialog did, which it replaces.
@@ -4410,7 +4410,7 @@
         if (!last) return;
         const name = String(last.step).split(' > ').at(-1);
         const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
-        // The running block has a highlighted border that moves along as the run goes (12:56).
+        // The running block has a highlighted border that moves along as the run goes.
         for (const { b } of this.stepBlocks()) b.getSvgRoot()?.classList.remove('pb-running');
         if (hit) {
           hit.b.select();
@@ -4564,7 +4564,7 @@
   $('#replay-by').onchange = () => replay.show(0);
   window.pbReplay = replay;
 
-  // ---- hints (Dan, voice, 2026-12-04 13:25): rules from one registry, shown on the block they
+  // ---- hints: rules from one registry, shown on the block they
   // concern; each can be dismissed, or turned off by kind; a fix is applied with one click ----
   const hintStore = (() => {
     const read = (k) => {
@@ -4684,7 +4684,7 @@
   });
   window.pbHints = hints;
 
-  // ---- the run block's list (2026-12-04): calls, then each app with its flows, flows, tests ----
+  // ---- the run block's list: calls, then each app with its flows, flows, tests ----
   window.pbPickRunTarget = async (b) => {
     const [t] = await call('targets', {});
     const groups = [
@@ -4720,7 +4720,7 @@
     };
   };
 
-  // ---- split view (call 53): a second spec or flow beside this one; Save writes both ----
+  // ---- split view: a second spec or flow beside this one; Save writes both ----
   $('#split').onclick = async () => {
     const files = await call('spec.list');
     const all = [
@@ -4753,7 +4753,7 @@
   }
   window.pbOpenSplit = openSplit;
 
-  // ---- the run step's panel (call 53): the flow's own blocks beside it, read-only ----
+  // ---- the run step's panel: the flow's own blocks beside it, read-only ----
   let rws;
   async function openRunPanel(name) {
     const defs = await call('blocks.list').catch(() => []);
@@ -4872,7 +4872,7 @@
     }
   });
 
-  // ---- Lighthouse audits (Dan, 2026-12-03): bundled with the Workbench, never part of a saved test ----
+  // ---- Lighthouse audits: bundled with the Workbench, never part of a saved test ----
   $('#audit').addEventListener('click', async () => {
     status('Auditing the page with Lighthouse (10 to 30 s)…');
     $('#audit').disabled = true;
@@ -5047,7 +5047,7 @@
         run: logView.launch || null,
         selected: selectedStep() ? blockText(selectedStep()) : null,
         selectedStyles: selectedStep() ? stylesOf(selectedStep()) : [],
-        // One shared selection (W10): `picked` keeps its name for existing readers.
+        // One shared selection: `picked` keeps its name for existing readers.
         picked: canvasSel
           .state()
           .ids.map((id) => ws.getBlockById(id))
@@ -5055,7 +5055,7 @@
           .map((b) => ({ block: blockText(b), styles: stylesOf(b) })),
         selection: window.pbSelection.state(blockText),
         dashboard: dashQuery,
-        // The window's own layout (W1): panels, sizes, Explorer mode, Inspector tab, theme.
+        // The window's own layout: panels, sizes, Explorer mode, Inspector tab, theme.
         layout: window.pbShell?.state() ?? null,
         tabs: window.pbTabs?.state() ?? null,
         explorer: window.pbExplorer?.state() ?? null,
@@ -5065,7 +5065,7 @@
         search: window.pbSearch?.state() ?? null,
         definition: window.pbDefEditor?.state() ?? null,
         master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
-        // One test per work area (Dan, 8:18 PM): the test the canvas holds, and the file's tests.
+        // One test per work area: the test the canvas holds, and the file's tests.
         test: state.file ? (viewName() ?? null) : null,
         tests: state.full ? TV.tests(state.full).map((t) => t.label) : [],
         menu: window.pbShell?.openMenuName() ?? null,
@@ -5127,7 +5127,7 @@
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.SELECTED) reportGui();
   });
-  // Full mode shows (Dan, voice, 2026-12-04 17:05, locked): every block running in full mode has an
+  // Full mode shows: every block running in full mode has an
   // outline, whether it sets full mode or inherits it; the block that sets it, a stronger one.
   let masterMode = 'strict';
   call('settings.show')
@@ -5155,7 +5155,7 @@
     clearTimeout(fullMarks);
     fullMarks = setTimeout(markFullMode, 120);
   });
-  // Blocks are C-shaped logically (Dan, voice, 2026-12-05 10:30): settings sit in the header, and
+  // Blocks are C-shaped logically: settings sit in the header, and
   // what runs when the block finishes shows in a footer, only when there is something to run (the
   // publish block). A block with no end action keeps its compact look.
   const endLabel = (b) => {
@@ -5239,7 +5239,7 @@
   }
   /**
    * wb.select: one block (as before: select, scroll, flash), or the shared selection set, added to,
-   * toggled, a range from the anchor, or cleared (W10), in the canvas or the definition editor.
+   * toggled, a range from the anchor, or cleared, in the canvas or the definition editor.
    */
   function selectBlock(e) {
     const ed = window.pbSelection.editors.get(e.editor || 'canvas');
@@ -5366,7 +5366,7 @@
         result = { query: e.q };
         setTimeout(() => $('#query-check')?.click(), 300);
       } else if (e.action === 'layout') {
-        // wb.layout: read or arrange the window (W1). Reset first, then the patch.
+        // wb.layout: read or arrange the window. Reset first, then the patch.
         if (e.reset) window.pbShell.reset();
         // G5: "Follow the agent" (browser storage) is part of the layout an agent reads and sets.
         if (e.follow !== undefined) window.pbCues?.setFollow(!!e.follow);
@@ -5408,7 +5408,7 @@
     chat.onEvent(e);
     if (e.type === 'state') {
       $('#control').textContent = e.control ? `${e.control} drives` : 'nobody drives';
-      // The control chip (W1): who drives, also as a word for screen readers and a shape (●).
+      // The control chip: who drives, also as a word for screen readers and a shape (●).
       $('#control-chip').dataset.driver = e.control || 'nobody';
       recording = !!e.recording;
       $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
@@ -5453,7 +5453,7 @@
     window.pbShell?.onChange(syncChips);
   }
 
-  // The element types as a family (batch 15): the variants dropdown beside a chosen type.
+  // The element types as a family: the variants dropdown beside a chosen type.
   const loadFamily = () =>
     call('types.family')
       .then((list) => {

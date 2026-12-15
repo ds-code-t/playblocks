@@ -1,4 +1,4 @@
-// The overlay and the Workbench after round 9's findings (R9-1 to R9-8): secret fields by whole
+// The overlay and the Workbench after round 9's findings: secret fields by whole
 // words, the shield in frames and under an input method, recording in frames (agent actions left
 // out, keys kept), placements kept across same-document navigation, comment cover reports after
 // placement, the panel brought back on screen after a reload, names taken when the person acted,
@@ -73,7 +73,7 @@ async function overlayPage(
   await page.addInitScript(() => {
     (window as any).__pbOverlayOpen = true;
   });
-  // The Workbench loads Floating UI before the overlay; tests of placement do too (R9-5).
+  // The Workbench loads Floating UI before the overlay; tests of placement do too.
   if (o.floating) await page.addInitScript({ path: FLOATING });
   await page.addInitScript(installOverlay);
   await page.goto(url);

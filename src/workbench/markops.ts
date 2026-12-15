@@ -1,4 +1,4 @@
-// Marks on the Workbench's own components (Dan, 2026-12-14, 5:29, 5:31 and 5:33 PM): the agent names a
+// Marks on the Workbench's own components: the agent names a
 // component as wb.snap names it (block:<id>, palette:<type>, row:<path>, tab:<file>, itab:<tab>,
 // button:<command>, menuitem:<command>, panel:<id>, …; or a wb: target) and gives a style; the window
 // puts a class and a word on that real element, with the note inside it, so the mark moves, hides and

@@ -1,4 +1,4 @@
-// Screen sharing for troubleshooting (Dan, 2026-12-06 21:00, batch 4, G102): off unless the machine
+// Screen sharing for troubleshooting: off unless the machine
 // itself allows it; view only through every guard; logged; announced; ended by Stop or a time limit.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

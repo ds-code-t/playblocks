@@ -67,7 +67,7 @@ export interface Session {
   /** Keep larger bodies, and read locals at an uncaught exception before resuming. */
   dense?: boolean;
   /**
-   * Lean replies (Dan, voice, 2026-12-14 11:32 AM MST): snap leaves fingerprints off and keeps 40
+   * Lean replies: snap leaves fingerprints off and keeps 40
    * lines, step leaves counters off, watch keeps the newest 20 rows. The agent picks it; any flag
    * it gives wins.
    */
@@ -114,7 +114,7 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Console lines and network entries kept per session (C12): the newest ones. */
+/** Console lines and network entries kept per session: the newest ones. */
 export const MAX_LOG = 500;
 
 /** Add an entry, dropping the oldest once the list holds `max`. */
@@ -138,7 +138,7 @@ export class SessionManager {
   readonly #chains = new Map<string, Promise<unknown>>();
 
   /**
-   * Run agent input through the wrapper, if any, one at a time per session (C6): a second caller's
+   * Run agent input through the wrapper, if any, one at a time per session: a second caller's
    * input waits for the first instead of interleaving with it (checked typing reads back and
    * retypes in a loop). Input whose caller has gone away while it waited is dropped. Reads
    * (snap, find) and waits are not queued.
@@ -333,7 +333,7 @@ export class SessionManager {
     mkdirSync(dir, { recursive: true });
     s.lastFile = join(dir, `${s.id}-${s.snaps}.json`);
     writeFileSync(s.lastFile, JSON.stringify(file));
-    // Keep the last MAX_SNAPS snapshot files of a session (C12).
+    // Keep the last MAX_SNAPS snapshot files of a session.
     if (s.snaps > MAX_SNAPS) rmSync(join(dir, `${s.id}-${s.snaps - MAX_SNAPS}.json`), { force: true });
     return snap;
   }

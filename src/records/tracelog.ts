@@ -1,4 +1,4 @@
-// The optional trace reader (Dan, 2026-12-06 20:45, batch 4, G98): when a project keeps Playwright's
+// The optional trace reader: when a project keeps Playwright's
 // trace, PlayBlocks takes from it the one thing no public API gives, the waiting log of every call
 // (passing calls too: "waiting for element to be visible ... element is not visible ... retrying").
 // It reads only trace.trace from the zip, checks the trace's format version, and matches each log to

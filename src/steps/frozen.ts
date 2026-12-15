@@ -1,4 +1,4 @@
-// The frozen page (Dan, 2026-12-03, locked): a copy of the page with its scripts, network and
+// The frozen page: a copy of the page with its scripts, network and
 // services stripped out and its looks kept. Fields keep what was typed (passwords masked), and
 // live facts a query needs (hidden, focused) are saved as attributes, so the query language runs
 // on it as on a live page. Images, fonts and style files are stored once each, by their content,
@@ -110,7 +110,7 @@ async function assetFor(page: Page, url: string, cwd: string): Promise<string | 
  */
 export async function freezePage(page: Page, cwd = process.cwd()): Promise<FrozenPage> {
   // Pictures of what doesn't freeze: canvases, videos and frames, taken from outside through
-  // handles, in the same order the copy meets them; nothing is written into the page (call 18).
+  // handles, in the same order the copy meets them; nothing is written into the page.
   const shots: Record<string, string> = {};
   {
     let n = 0;
@@ -129,7 +129,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
   }
   const raw = await page.evaluate(() => {
     // Labels found from the labels' side: Chromium's element.labels walks the whole document the
-    // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+    // first time it is read for each element, 20 s for 20,000 buttons.
     const labelsOf = (e: Element): HTMLLabelElement[] => {
       const r = e.getRootNode() as Document | ShadowRoot;
       const all =
@@ -393,7 +393,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
   const css = swap(raw.css);
   const body = swap(raw.body);
   const html0 = `<!doctype html><html${raw.lang ? ` lang="${raw.lang}"` : ''} data-pb-frozen="${raw.url.replace(/"/g, '&quot;')}" data-pb-page-scroll="${raw.pageScroll}"><head>${raw.head}<style>${css}</style><style>[data-pb-hidden]:not(html):not(body){visibility:hidden!important}</style></head>${body}</html>`;
-  // Values saved under secret keys (and secret sources) never reach a frozen page (Dan, 2026-12-03).
+  // Values saved under secret keys (and secret sources) never reach a frozen page.
   const html = maskText(html0);
   const hash = createHash('sha1')
     .update(JSON.stringify(raw.items))
@@ -600,7 +600,7 @@ export function checkFile(name: string, cwd = process.cwd()): string {
 }
 
 /**
- * Check the frozen page (Dan, 2026-12-03, locked): the page now must be at least `closeness` alike
+ * Check the frozen page: the page now must be at least `closeness` alike
  * by meaning to the frozen page saved under this name. The first run (or PLAYBLOCKS_FROZEN=update)
  * freezes it instead. With steps inside, the check wraps them: its "if it fails" decides what
  * happens to them. Never automatic: a check is written where it is wanted.

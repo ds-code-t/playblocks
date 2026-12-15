@@ -99,7 +99,7 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
       return !n.value;
     case 'focused':
       return n.el.hasAttribute('data-pb-focused');
-    // Item 19 (batch 5): shown or not, from the node's level.
+    // Item 19: shown or not, from the node's level.
     case 'visible':
     case 'displayed':
       return n.level === 'visible';
@@ -148,7 +148,7 @@ const CONTAINERS = new Set([
 ]);
 
 /**
- * Human mode names only what a person sees (Dan, 2026-12-06 01:22, locked): a control captured with
+ * Human mode names only what a person sees: a control captured with
  * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
  * element types that allow hidden names keep the rest. Captures without the fact (desktop trees)
  * are unchanged.
@@ -203,7 +203,7 @@ export function matchDescription(
     });
   }
   if (d.item) {
-    // The item of a match (Dan, 2026-12-05 23:45, locked): its highest wrapper holding no other match.
+    // The item of a match: its highest wrapper holding no other match.
     const all = matchDescription(snap, { ...d, item: undefined, ordinal: undefined }, pool, ctxPool, human);
     const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, human);
     return picked.map((n) => {
@@ -238,7 +238,7 @@ export function matchDescription(
     return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
-  // Words first (batch 5, G105): the type's routes from the quoted words join the set, page order.
+  // Words first: the type's routes from the quoted words join the set, page order.
   if (cat) {
     const wq = wordsQueryFor(d, cat, {
       human,
@@ -258,7 +258,7 @@ export function matchDescription(
     }
   }
   if (cat?.wordless) list = list.filter((n) => !n.text.trim());
-  // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
+  // A Section is found by its label too, unless the project defines it.
   if (
     d.text !== undefined &&
     categoryWord(d.category ?? '')?.own === 'section' &&
@@ -329,7 +329,7 @@ export function matchDescription(
       }
     }
   }
-  // Full mode ranks what a person sees first (Dan, 2026-12-05 22:30, locked): visible, then
+  // Full mode ranks what a person sees first: visible, then
   // reachable, then hidden, page order within each group, for single picks and numbering alike.
   // Human mode never holds hidden nodes, so its order stays the page's.
   if (!sortByDistance && list.some((n) => n.level === 'hidden')) {
@@ -437,7 +437,7 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
 
 const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 
-/** Run any query. Kind is chosen by prefix: css=, xpath= (or /...), role=, text=, ref (n12), else a description. */
+/** Run any query. Kind is chosen by prefix: css=, xpath= (or /...), role=, text=, ref, else a description. */
 export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match[] {
   const mode = opts.mode ?? 'human';
   const allowed = new Set(snap.inView(mode));
@@ -524,7 +524,7 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
 }
 
 /**
- * The cause when nothing matches, nothing is hidden and no name is close (A35): what the page has
+ * The cause when nothing matches, nothing is hidden and no name is close: what the page has
  * of that type, or that it has none, and an open dialog that may stand in front of it.
  */
 function absentWhy(snap: Snapshot, q: string, opts: QueryOptions): string {

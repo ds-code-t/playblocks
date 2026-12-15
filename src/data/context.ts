@@ -58,7 +58,7 @@ function currentTestInfo(): TestInfo | undefined {
 }
 
 /**
- * The master block (2026-12-04, locked): every test runs as if nested inside it. The step library
+ * The master block: every test runs as if nested inside it. The step library
  * gives each test a master block scope, which becomes the parent of the test's own scope.
  */
 let masterScopeOf: ((info: TestInfo) => Scope | undefined) | undefined;
@@ -83,7 +83,7 @@ export function getTestScope(info: TestInfo | undefined = currentTestInfo()): Sc
   return s;
 }
 
-/** Keyed tables defined at the top level of a spec file: file -> key -> rows (Dan, 2026-12-03). */
+/** Keyed tables defined at the top level of a spec file: file -> key -> rows. */
 const fileTables = new Map<string, Map<string, unknown>>();
 const testTables = new WeakMap<Scope, Set<string>>();
 
@@ -138,7 +138,7 @@ useWriter(() => {
   }
 });
 
-// Who owns a named step's record (Dan, 2026-12-11 18:03): the running test, then the worker. The
+// Who owns a named step's record: the running test, then the worker. The
 // test is found from Playwright's own test info first, since a flow's scope is sealed and does not
 // lead back to the test that called it.
 useStepOwners(() => {
@@ -175,21 +175,21 @@ export interface StepOptions {
    * scope, so a step sees everything its callers saved.
    */
   scope?: Scope;
-  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with everything inside it. */
+  /** Disabled: kept in the code and skipped, with everything inside it. */
   skip?: boolean;
   /** The name an end step can end this block by, when it has no record name (internal). */
   endName?: string;
   /** This block is a flow: "end this flow" ends it (internal). */
   isFlow?: boolean;
   /**
-   * A step's own definitions (batch 17, G166; written as fused definitions, 2026-12-14): definitions belonging to this step and its nested steps,
+   * A step's own definitions (written as fused definitions, 2026-12-14): definitions belonging to this step and its nested steps,
    * worked out only when used, gone when the step finishes.
    */
   defines?: Record<string, unknown>;
 }
 
 /**
- * The end step (Dan, 2026-12-03, locked): ends this flow (whatever is running now), or a named
+ * The end step: ends this flow (whatever is running now), or a named
  * block the step is inside, as passed, failed or soft failed, with an optional value. Thrown by
  * the step and caught by that block, which finishes there; the run goes on right after it.
  */
@@ -296,7 +296,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   const child = opts.scope ?? currentScope().child('step', title);
   if (opts.defines) defines(opts.defines, child);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
-  // A named step's record is live (Dan, 2026-12-03): running while it runs, then passed or failed,
+  // A named step's record is live: running while it runs, then passed or failed,
   // with how many times it ran.
   let runs = 0;
   if (opts.name) {
@@ -423,19 +423,19 @@ export interface FlowOptions extends StepOptions {
   /** Settings for every step in the flow (the step library reads them): { phrasePause: 200 }. */
   settings?: Record<string, unknown>;
   /**
-   * Named sets of defaults (Dan, 2026-12-03, locked), like pickleball's tagged example rows:
+   * Named sets of defaults, like pickleball's tagged example rows:
    * { admin: { user: 'alice' }, guest: { user: 'guest' } }. A call picks one by name
    * (checkout({ name }, 'admin'), or run "Checkout" with "admin"); with none, the first set is
    * used. The set goes over `defaults`, and the caller's map over both.
    */
   sets?: Record<string, Record<string, unknown>>;
   /**
-   * Also run the flow as a regular top-level test (Dan, 2026-12-03, locked; off by default): once
+   * Also run the flow as a regular top-level test (off by default): once
    * per named set ("Checkout as admin"), or once with its defaults. flowTests() registers them.
    */
   test?: boolean;
   /**
-   * "If this flow fails, record it" (Dan, 2026-12-06 13:06, locked): a ledger entry under this key
+   * "If this flow fails, record it": a ledger entry under this key
    * when the flow fails, recorded once where the failure happens (the step library writes it).
    */
   ledger?: string | { key: string; text?: string };
@@ -450,7 +450,7 @@ export interface FlowParent {
 }
 
 /**
- * The run block's two toggles (Dan, voice, 2026-12-04 16:16, locked). bringSettings (on by
+ * The run block's two toggles. bringSettings (on by
  * default): the caller's settings, hooks and triggers reach the flow; its values stay sealed.
  * asIfNested (off by default, tucked away): everything passes, saved values included, exactly as if
  * the flow were a block nested in the caller.
@@ -504,7 +504,7 @@ export function flowParent(): FlowParent | undefined {
 }
 
 /**
- * A flow: a named, sealed container step (Dan, 2026-12-03, locked). It declares its own
+ * A flow: a named, sealed container step. It declares its own
  * defaults; the caller passes an explicit map that overrides or adds to them, and every step
  * inside sees those values. Nothing else from the caller leaks in: the flow's scope hangs from
  * the worker and run scopes, not from the caller's test or steps. The caller is reachable only
@@ -639,7 +639,7 @@ export function resetScopes(): void {
   workerScope = undefined;
 }
 
-// The value map's "saved from" and "which test saved it last" (2026-12-04).
+// The value map's "saved from" and "which test saved it last".
 useSavingFrom(() => ({
   from: als.getStore()?.name ?? '',
   ...(currentTestInfo() ? { test: currentTestInfo()!.title } : {}),

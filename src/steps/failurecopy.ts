@@ -1,5 +1,5 @@
-// Explaining a failure with the complete copy (G38, locked; K7): when a test fails, while its
-// page is still open, PlayBlocks keeps the complete offline copy of the page (G37) and the
+// Explaining a failure with the complete copy: when a test fails, while its
+// page is still open, PlayBlocks keeps the complete offline copy of the page and the
 // composite snapshot at that moment, with every node's level and the reason, in the test's
 // diagnosis. On by default with a time budget (setting `failureCopy`). The copy is built from
 // outside (principle 19); values in secret fields and masked values never leave.
@@ -79,7 +79,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   } catch (e) {
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
   }
-  // The full accessibility tree (A28), read by DevTools from outside, so quiet diagnosis keeps it too.
+  // The full accessibility tree, read by DevTools from outside, so quiet diagnosis keeps it too.
   try {
     const ax = await fullAxTree(page);
     if (ax) {
@@ -112,7 +112,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     out.push(
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
-    // The viewer (call 12): the picture with the captured tree drawn over it, a still page.
+    // The viewer: the picture with the captured tree drawn over it, a still page.
     if (currentSettings(getTestScope(ti)).viewer !== 'off') {
       const v = join(dir, 'viewer.html');
       writeFileSync(v, maskText(viewerHtml(file, { title: `${ti.title}: the page at the failure` })));
@@ -124,7 +124,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     }
     // The elements the failure names: their evidence in one line each.
     const snap = new Snapshot(file);
-    // The page's style fingerprint (batch 3, G84): the colours of its common controls.
+    // The page's style fingerprint: the colours of its common controls.
     recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
     const msg = ti.errors.map((e) => e.message ?? '').join('\n');
     const named = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])].filter((r) => snap.byRef.has(r));
@@ -137,7 +137,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
         if (hit) named.push(hit.ref);
       } catch {}
     const refs = named.slice(0, 3);
-    // The focus mode (G131): the area around the broken element as its own mini composite, linked
+    // The focus mode: the area around the broken element as its own mini composite, linked
     // to the full one, so a picture, colour or OCR check needs only that region.
     if (refs[0])
       try {
@@ -155,7 +155,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       out.push(
         `- ${r} (${ev.role} "${ev.name}"): ${ev.level}${evidenceLine(ev) ? `; ${evidenceLine(ev)}` : ''}`,
       );
-      // Other sizes, on the copy (call 14): is it seen in a wider or narrower window? One element, a
+      // Other sizes, on the copy: is it seen in a wider or narrower window? One element, a
       // short budget; the live page is not touched.
       // Only when the page's styles change with the window's width (a cheap look at the copy).
       if (
@@ -191,7 +191,7 @@ const softCount = new WeakMap<TestInfo, number>();
 
 /**
  * A soft failure (the test carries on): the diagnosis digs on the offline copy at that moment, never
- * live (Dan, 2026-12-06 00:22, locked). copy: the complete copy and the composite; quiet: the copy
+ * live. copy: the complete copy and the composite; quiet: the copy
  * only (read from outside). Kept in diagnosis/soft-<n>/. Never throws.
  */
 export async function keepSoftCopy(
@@ -223,11 +223,11 @@ export async function keepSoftCopy(
   }
 }
 
-/** The definitions of secret-looking fields a failure's files hide (G120): none unless hide is on. */
+/** The definitions of secret-looking fields a failure's files hide: none unless hide is on. */
 export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
     const s = currentSettings(ti ? getTestScope(ti) : undefined).secretFields;
-    // The profiles in force may add definitions (batch 11, G142).
+    // The profiles in force may add definitions.
     return s.hide ? [...s.fields, ...profileSections().secretFields] : false;
   } catch {
     return false;

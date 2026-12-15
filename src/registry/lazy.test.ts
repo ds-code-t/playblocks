@@ -1,4 +1,4 @@
-// Importing PlayBlocks stays light (round 10, R10-4): every Playwright start loads it through the
+// Importing PlayBlocks stays light: every Playwright start loads it through the
 // project's config, so the HTML parser and the YAML library load only when a step needs them.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

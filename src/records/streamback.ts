@@ -1,4 +1,4 @@
-// Whole-run mode streams its records back (Dan, 2026-12-06 20:58, batch 4, G100): the run on a
+// Whole-run mode streams its records back: the run on a
 // machine sends each finished test's record folder (and the pictures it points at, each once) to the
 // initiator over the connection the initiator already holds for the run map, so the record is local
 // in every mode. When no initiator serves the run, the machine's server just answers "kept here" and

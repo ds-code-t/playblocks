@@ -1,5 +1,5 @@
 // group, parent and grandparent groups, Section by label, item, and context in the element's own
-// words (Dan, 2026-12-05 23:45 to 2026-12-06 00:12, locked).
+// words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';

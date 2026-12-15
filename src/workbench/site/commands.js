@@ -63,7 +63,7 @@
     C('settings.master', 'Master block', 'Settings', 'settings.show', { click: '#master' }),
     C('settings.definitions', 'Definitions…', 'Settings', 'wb.explorer', { do: 'explorer:definitions' }),
     C('settings.shortcuts', 'Keyboard shortcuts', 'Settings', 'wb.command', { do: 'shortcuts' }, '?'),
-    // Help: the tutorials and the scratch area (W14)
+    // Help: the tutorials and the scratch area
     C('help.tutorial', 'Tutorial: build your first test', 'Help', 'tutorial.start', {
       click: '#help-tutorial',
     }),

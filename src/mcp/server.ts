@@ -60,7 +60,7 @@ export const CORE_TOOLS = new Set([
   'find',
   'act',
   'step',
-  // a page dialog blocks the page until it is answered (A38): one call away, never via `op`
+  // a page dialog blocks the page until it is answered: one call away, never via `op`
   'dialog',
   'batch',
   'ops',
@@ -68,7 +68,7 @@ export const CORE_TOOLS = new Set([
 
 /**
  * The human-mode surface (`mcp --human`, an agent in the person's place) also lists what `ask`
- * needs, since its answer arrives as an event (round 8, R8-14).
+ * needs, since its answer arrives as an event.
  */
 const PERSON_TOOLS = new Set(['ask', 'events.wait', 'guide.place']);
 
@@ -158,7 +158,7 @@ async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
   const lines = groups
     .filter((g) => g.group)
     .map((g) => `- ${g.group} (${g.count ?? '?'}): ${g.summary ?? ''}`);
-  // The grammar's version code (Dan, 2026-12-14 4:43 PM): read grammar_card once, keep it, and read it
+  // The grammar's version code: read grammar_card once, keep it, and read it
   // again only when this code changes.
   let grammar = '';
   if (reg.has('grammar.card')) {
@@ -169,7 +169,7 @@ async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
     if (v)
       grammar = `\nGrammar: version ${v}. grammar_card gives the whole step language; keep it and read it again only when this version changes. grammar_suggest turns rough words into the exact ones.`;
   }
-  // What the person sees (Dan, 2026-12-14): the window's snapshot, for when it matters, not by default.
+  // What the person sees: the window's snapshot, for when it matters, not by default.
   if (reg.has('wb.snap'))
     grammar += `\nWhat the person sees: wb_snap gives the Workbench window in tagged parts, for when it matters exactly what they see (above all when you and they are confused about a screen), for debugging PlayBlocks, or when they ask; not for routine reads (wb_state). Read its counter first: wb_snap --since <counter> says "same" in a few bytes.`;
   return lines.length
@@ -184,7 +184,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const out = o.output ?? process.stdout;
   const send = (msg: unknown) => out.write(JSON.stringify(msg) + '\n');
   const byTool = new Map(o.registry.list(surface).map((op) => [toolName(op.name), op.name]));
-  // Every operation by tool name, to tell "not in this tier" from "no such tool" (R8-14).
+  // Every operation by tool name, to tell "not in this tier" from "no such tool".
   const anyTool = new Map(o.registry.list().map((op) => [toolName(op.name), op.name]));
   const mode = (o.tools ?? process.env.PLAYBLOCKS_MCP_TOOLS) === 'all' ? 'all' : 'core';
   const rl = createInterface({ input: o.input ?? process.stdin });
@@ -289,7 +289,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
       case 'tools/list':
         reply({
           tools: toolList(o.registry, surface, mode),
-          // Once, not on each tool (A7): encoding "lines" on tools/call returns key=value lines.
+          // Once, not on each tool: encoding "lines" on tools/call returns key=value lines.
           encoding:
             'Optional on tools/call: encoding "lines" returns the envelope as key=value lines (the CLI --lines form). JSON is the default.',
         });

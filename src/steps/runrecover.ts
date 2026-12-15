@@ -1,4 +1,4 @@
-// Crash-safe publishing (Dan, voice, 2026-12-06 13:06, locked; batch 2): the dashboard's records
+// Crash-safe publishing: the dashboard's records
 // and the ledger's entries are written to local files as they happen. A run that died before its
 // end (killed, a power cut, a crashed machine) is found by the next run on that machine, marked
 // interrupted, its ledger file closed, and published where the master block says to publish.

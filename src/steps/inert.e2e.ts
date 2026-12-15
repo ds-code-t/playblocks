@@ -1,4 +1,4 @@
-// Inert content (Dan, 2026-12-05 22:16, locked): seen, so checks pass; a click or typing fails at
+// Inert content: seen, so checks pass; a click or typing fails at
 // once, saying it is visible but not interactive.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

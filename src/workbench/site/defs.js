@@ -131,7 +131,7 @@
     window.pbShell?.setInspectorTab('defs');
     return window.pbInline.form($('#defs-inspector'), title, fields, submit);
   }
-  /** The first-edit dialog (section 5): copy into the profile being edited is the default. */
+  /** The first-edit dialog: copy into the profile being edited is the default. */
   async function firstEdit(n) {
     const p = partsOf(n.pointer);
     if (n.mark === 'locked') {
@@ -253,7 +253,7 @@
       call('profile.entry', { name: p.profile, section: p.section, key: p.key, action, ...extra }).then(() =>
         status(`${p.key}: ${action} in ${p.profile}`),
       );
-    // An element type or one of its variants opens as blocks (W7); a variant has its own editor.
+    // An element type or one of its variants opens as blocks; a variant has its own editor.
     if (p.section === 'types') {
       const tail = n.pointer.split('/');
       const i = tail.indexOf('types');

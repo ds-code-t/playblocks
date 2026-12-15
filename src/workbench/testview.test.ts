@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-// One test per work area (Dan, 2026-12-14 8:18 PM). The canvas holds one test; saving puts it back.
+// One test per work area. The canvas holds one test; saving puts it back.
 const ctx: { window: { pbTestView?: any } } = { window: {} };
 runInNewContext(readFileSync(join(import.meta.dirname, 'site', 'testview.js'), 'utf8'), ctx);
 const tv = ctx.window.pbTestView;

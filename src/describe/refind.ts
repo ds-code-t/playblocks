@@ -34,7 +34,7 @@ export interface Signature {
   siblings?: string[];
   /** Its item's place among those siblings. */
   itemPos?: number;
-  /** The profile's trusted attributes it carries, as "name=value" (CS 46, G119). */
+  /** The profile's trusted attributes it carries, as "name=value". */
   trusted?: string;
 }
 

@@ -1,4 +1,4 @@
-// Whole-run mode streams its records back (batch 4, G100): one finished test's folder, its launch
+// Whole-run mode streams its records back: one finished test's folder, its launch
 // file and its pictures (each once), written into the initiator's results folder, never outside it.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// The grammar at the core (2026-12-13): every step is read by the backbone, bound into the runner's
+// The grammar at the core: every step is read by the backbone, bound into the runner's
 // plan, and written back in the grammar's wording; older lines move once with grammar.migrate.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -119,7 +119,7 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   const e = stepEngine();
   const one = (l: string) => bindLine(l, e).actions;
   assert.equal(one(`ensure "{{n}}" equals "12.5" within '0.01'`)[0].margin, 0.01);
-  // An adverb and a margin are both the runner's (C62): neither is dropped on the way back.
+  // An adverb and a margin are both the runner's: neither is dropped on the way back.
   const both = one(`ensure "{{total}}" loosely equals "12.50" within '0.01'`)[0];
   assert.equal(both.expect, 'compare');
   assert.equal(both.compare, 'ignore-case');

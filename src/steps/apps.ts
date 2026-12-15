@@ -120,7 +120,7 @@ export function setDesktopDriverFactory(f: DriverFactory | undefined): void {
 /** A desktop driver attached to an app's window, on this platform's accessibility API. */
 export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: number }> {
   const d = await makeDriverOn(t);
-  // Which way the window was found, and how long it took (R13-3): the next slow open says why.
+  // Which way the window was found, and how long it took: the next slow open says why.
   const opened = (d as { opened?: { found?: string; ms?: number } }).opened;
   if (opened) recordEvent({ type: 'appOpened', app: t.app ?? t.window, ...opened });
   // The driver's own notes (a replaced window read again) go to the run log.
@@ -131,7 +131,7 @@ export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: num
 
 async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number }> {
   if (factory) return factory(t0);
-  // Remote mode (2026-12-06): runOn names a machine; its backend, this computer's desktop driver.
+  // Remote mode: runOn names a machine; its backend, this computer's desktop driver.
   const rc = await appMachine();
   if (rc) {
     let env: Record<string, string> = {};
@@ -142,7 +142,7 @@ async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number 
   }
   const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
   if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t0).attach();
-  // The embedded web graft (C11): a launched Electron, WebView2 or Chromium app opens a DevTools
+  // The embedded web graft: a launched Electron, WebView2 or Chromium app opens a DevTools
   // port for its own pages, noted in the record. Not on a Mac yet (its helper launches with open).
   const plan =
     t0.app && process.platform !== 'darwin' ? await graftPlan(t0.app).catch(() => undefined) : undefined;
@@ -274,9 +274,9 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
 const NOTABLE_DESKTOP = new Set(['dialog', 'alertdialog', 'alert', 'menu', 'tooltip', 'window']);
 
 /**
- * The desktop side of the timeline (batch 3, G90 with G32's C7): what changed in the app's tree
+ * The desktop side of the timeline: what changed in the app's tree
  * between two captures, kept as a delta, and a picture of the window when something notable
- * appeared. Seen at the next capture, not the instant it happened: live UI Automation events (C7)
+ * appeared. Seen at the next capture, not the instant it happened: live UI Automation events
  * are tuned on a real desktop.
  */
 async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['driver']): Promise<void> {
@@ -338,7 +338,7 @@ async function adopt(
     program: t.app,
     desktop: t.desktop,
     // Launched only when the window is the session's own: a start that ended in a window already
-    // open (Windows 11 Notepad adds a tab) attaches to it, and it stays open at the end (G206).
+    // open (Windows 11 Notepad adds a tab) attaches to it, and it stays open at the end.
     launched: o.launched && !(driver as { preexisting?: boolean }).preexisting,
     openedBy: o.by,
     openedIn: o.step,
@@ -348,8 +348,8 @@ async function adopt(
   const app = base as App;
   app.host = hostFor(app, o.cwd);
   // Reading it once gives its title (for $APPS) and proves the window is there. A window the test
-  // launched is read until its tree stops growing (up to 3 s): a fresh Notepad shows its tab strip
-  // before its menu bar (Grok's Casita retest, 2026-12-06), as a person waits for a window to draw.
+  // launched is read until its tree stops growing: a fresh Notepad shows its tab strip
+  // before its menu bar, as a person waits for a window to draw.
   let size = (await app.host.snap()).nodes.length;
   if (o.launched) {
     const end = Date.now() + 3000;
@@ -377,7 +377,7 @@ export async function openApp(
   // machine's own.
   const rc = await appMachine();
   const platform = rc ? machinePlatform(rc) : process.platform;
-  // A desktop program's name is looked up in the profiles in force first (batch 11, G142).
+  // A desktop program's name is looked up in the profiles in force first.
   const fromProfile = Object.entries(profileSections().programs).find(
     ([k]) => k.toLowerCase() === o.name.toLowerCase(),
   )?.[1];

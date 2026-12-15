@@ -1,4 +1,4 @@
-// The master block (Dan, voice, 2026-12-04 16:10 to 16:22, locked): PlayBlocks' global settings
+// The master block: PlayBlocks' global settings
 // are one block, saved as a flow in `pb_settings/master.ts` at the project root. Its header holds
 // the settings as plain values; its body runs at the start of every test, inside the master block,
 // for what depends on something (a value on Windows only: an ordinary condition reading $INITIATOR),

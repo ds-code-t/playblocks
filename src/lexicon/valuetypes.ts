@@ -1,4 +1,4 @@
-// Value types with a pattern (held, Dan, voice, 2026-12-12 02:46 to 02:56): every value type has a
+// Value types with a pattern: every value type has a
 // regex in its definition, what a value of the type is matched against, so a value type can stand
 // where a pattern stands (`the phone matches in the Address`, `the zip-code match in the Address`).
 // Where a regex alone cannot settle it, the type's own check confirms each candidate; extraction

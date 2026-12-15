@@ -1,4 +1,4 @@
-/* What a play from the selection runs (Q19; Grok r3): the selected steps top to bottom, each with
+/* What a play from the selection runs: the selected steps top to bottom, each with
    the steps nested inside it, never the steps that merely follow it. Pure, so it is unit-tested. */
 (() => {
   const NEXT_STATEMENT = 3;

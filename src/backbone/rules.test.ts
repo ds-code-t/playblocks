@@ -1,4 +1,4 @@
-// The rules added when the backbone was completed (2026-12-13): the how-many words of an action
+// The rules added when the backbone was completed: the how-many words of an action
 // and of a check, the catalog's types, time windows, naming, `then`, and a verb's own fixed words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -32,7 +32,7 @@ test('what an action acts on says which: an article, every, any, no, a plain num
     reading('click 2 of the Rows'),
     /noun\.of\(det=of\.number\(count=2\) of=noun\.thing\(det=the type=Row number=many\)\)/,
   );
-  // A count does not say which ones, and `some` asks: neither stands in an action (held 23:36, 23:41).
+  // A count does not say which ones, and `some` asks: neither stands in an action.
   for (const line of [
     'click at least 3 Buttons',
     'click exactly 3 Buttons',
@@ -66,7 +66,7 @@ test('a reading keeps the number of a type as written: with no how-many word it 
   );
   assert.match(reading('click Rows'), /noun\.thing\(type=Row number=many\)/);
   assert.match(reading('click the "Save" Buttons'), /name="Save" type=Button number=many/);
-  // Where a how-many word owns the form, the number is English agreement (held 15:38): both read.
+  // Where a how-many word owns the form, the number is English agreement: both read.
   assert.match(reading('click every Row'), /det=every type=Row\)/);
   assert.match(reading('click every Rows'), /det=every type=Row number=many\)/);
   assert.match(reading('ensure the Rows is checked'), /type=Row number=many\) claims=claim\.state/);
@@ -89,7 +89,7 @@ test('what a check or a filter asks about says how many in words: a count word, 
     reading('click the Row with at least 2 Cells'),
     /claimverb\.filter\(word=with obj=noun\.thing\(det=order\.count/,
   );
-  // A plain number is refused where something is asked: it would not say at least or exactly (held 23:45).
+  // A plain number is refused where something is asked: it would not say at least or exactly.
   for (const line of [
     'ensure 3 Rows are visible',
     'ensure the Row contains 3 Cells',

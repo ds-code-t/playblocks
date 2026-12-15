@@ -1,4 +1,4 @@
-// Clips (Dan, 2026-12-06 18:49, batch 3, G93; the name is Claude's): a short stretch of an earlier
+// Clips (the name is Claude's): a short stretch of an earlier
 // run's timeline kept as plain data in the project (clips/<name>/clip.json and its pictures), so it
 // is in Git, editable, and runs without PlayBlocks' stores. A clip becomes a step in later tests:
 // `check the clip "Checkout" at least 80% alike` compares the screen now with the clip's last frame,

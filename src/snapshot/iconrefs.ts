@@ -1,4 +1,4 @@
-// Reference icon shapes for the picture match (batch 5, G109; batch 10, G132). Generated from the npm
+// Reference icon shapes for the picture match. Generated from the npm
 // packages @material-design-icons/svg 0.14.15 (Google Material Icons, Apache-2.0), lucide-static 1.88.0
 // (ISC; icons derived from Feather are MIT), @tabler/icons 3.55.0 (MIT), @fluentui/svg-icons 1.1.347
 // (MIT), @carbon/icons 11.93.0 (Apache-2.0), bootstrap-icons 1.13.2 (MIT), heroicons 2.2.0 (MIT) and

@@ -1,4 +1,4 @@
-// The search core, decoupled (Dan, voice, 2026-12-06 14:46): these functions know nothing about
+// The search core, decoupled: these functions know nothing about
 // snapshots, logs or screens. They take four generic inputs, each item carrying its own pointer:
 //   text     lines of text;
 //   tree     nodes with text, attributes and children;

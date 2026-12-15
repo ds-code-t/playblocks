@@ -8,7 +8,7 @@
 // - an ordinal or a pick inside a quantifier works per member (`the 2nd Cell in every Row`);
 // - in a chain, `with` and `containing` look inside each candidate: `every` needs at least one and
 //   all passing, `any` at least one passing, `no` none passing, a count the number left after the
-//   filters (batch 26);
+//   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
 import { isWholeValue, valueTypeDef, valuesIn } from './valuetypes.ts';
@@ -45,7 +45,7 @@ export interface Adapter<N> {
   /** Is the element of this type (the `is a Textbox` claim)? */
   isType?(n: N, type: string): Promise<boolean>;
   /**
-   * Whether the element has a value (held 2026-12-11 15:08 and 23:33): a field has one when
+   * Whether the element has a value: a field has one when
    * something is typed or chosen in it, anything else when it shows text or holds a field that has
    * one. Without this, an element has a value when its text is not empty.
    */
@@ -57,13 +57,13 @@ export interface Adapter<N> {
 }
 
 export interface EvalOptions {
-  /** `every` on an empty set (batch 21): fail (the default), warn, or silent. */
+  /** `every` on an empty set: fail (the default), warn, or silent. */
   emptyEvery?: 'fail' | 'warn' | 'silent';
   /** Where a warning goes. */
   warn?: (msg: string) => void;
   /** The scope the whole query is found in (a context phrase, a loop member). */
   scope?: unknown;
-  /** The comparison modifier where a comparison names none (row 3): `normal` by default. */
+  /** The comparison modifier where a comparison names none: `normal` by default. */
   modifier?: string;
   /** The profiles in force, outermost first (definitions defined per profile apply there). */
   profiles?: string[];
@@ -75,7 +75,7 @@ export interface CompareOptions {
   at?: UseContext;
 }
 
-/** What a coupling word holds on its right side, for definitions per kind of object (row 8). */
+/** What a coupling word holds on its right side, for definitions per kind of object. */
 export function holdsOf(want: unknown): Holds {
   return want instanceof RegExp ? 'regex' : typeof want === 'number' ? 'number' : 'text';
 }
@@ -169,7 +169,7 @@ const RECOGNISE: Record<string, (x: unknown) => boolean> = {
   },
 };
 /**
- * Does a value hold a value of a type, the way a comparison word asks (Dan, 2026-12-11 22:09)?
+ * Does a value hold a value of a type, the way a comparison word asks?
  * equals: the whole of it is one; contains: some part of it is; starting with and ending with: its
  * first or last part is. A part is a word of the text, or two words together (5 seconds), with the
  * punctuation and signs around it left off ("$1,234.50," holds the number 1,234.50).
@@ -249,7 +249,7 @@ export function durationOf(x: unknown): number {
 
 /** Read a value as a value type (it reads its left side, batch 18). */
 export function convert(x: unknown, vtype: string): unknown {
-  // A unit is a variant of duration (held 2026-12-11 09:30): 2 hours is two hours, in milliseconds.
+  // A unit is a variant of duration: 2 hours is two hours, in milliseconds.
   const unit = vtype in DURATION_UNITS || `${vtype}s` in DURATION_UNITS ? durationUnit(vtype) : undefined;
   if (unit !== undefined) {
     const n = typeof x === 'number' ? x : Number(String(x ?? '').trim());
@@ -296,10 +296,10 @@ function identifierHow(word: string | undefined): string | undefined {
 
 /** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
 export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
-  // A coupling word defined by a type, variant or profile, or for what it holds, comes first (row 8).
+  // A coupling word defined by a type, variant or profile, or for what it holds, comes first.
   const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
   if (own) return own.def(have, want);
-  // is with a value (held 2026-12-11 10:06): a word of its own that a project can define apart from
+  // is with a value: a word of its own that a project can define apart from
   // equals; with no definition of its own it means what equals means.
   if (word === 'is') return compareValues('equal', have, want, o);
   if (word === 'greater than' || word === 'less than' || word === 'at least' || word === 'at most') {
@@ -349,7 +349,7 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
         throw new PbError('E_INPUT', `"${word}" does not compare values`);
     }
   };
-  // The comparison modifier (row 3): the one the comparison names, else the default (`normal`:
+  // The comparison modifier: the one the comparison names, else the default (`normal`:
   // whitespace-normalised, done above, and case-sensitive).
   const name = o.modifier ?? 'normal';
   const m = definitionOf('modifier', name, o.at);
@@ -382,7 +382,7 @@ export function pickPosition<T>(set: T[], p: Position, warn?: (m: string) => voi
   return out;
 }
 
-/** Every Nth member (batch 27): from the start, or from the end in reverse order. */
+/** Every Nth member: from the start, or from the end in reverse order. */
 export function everyNth<T>(set: T[], p: Position): T[] {
   const out: T[] = [];
   if (p.n < 1) return out;
@@ -405,7 +405,7 @@ export class Evaluator<N> {
     this.opts.warn?.(m);
   }
 
-  /** A quantifier's own definition when a project or profile overrides the shipped one (row 7). */
+  /** A quantifier's own definition when a project or profile overrides the shipped one. */
   quantifier(
     word: string,
     type?: string,
@@ -440,7 +440,7 @@ export class Evaluator<N> {
         if (o.vtype === 'matches') {
           const out: Item<N>[] = [];
           // A value type in the pattern's place (`the phone matches in the Address`): its pattern
-          // finds the candidates, its check keeps them (held 2026-12-12 02:51 to 02:56).
+          // finds the candidates, its check keeps them.
           if (o.extra!.quote === 'kind') {
             for (const it of inside) {
               const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
@@ -486,7 +486,7 @@ export class Evaluator<N> {
 
   /** The elements a thing finds (without its quantifier: that is how they tally). */
   async nodes(th: Thing, scope?: N): Promise<N[]> {
-    // An ordinal or a pick inside a quantifier works per member (batch 26).
+    // An ordinal or a pick inside a quantifier works per member.
     if (th.position || th.pick !== undefined || th.nth) {
       const k = th.filters.findIndex(
         (f) =>
@@ -540,7 +540,7 @@ export class Evaluator<N> {
     } else {
       // with the identifier "Name" on a thing with no name in front is that name (held 2026-12-11
       // 23:27): one search, the same one `the "Name" Textbox` makes.
-      // So is `where the identifier contains "Case"` and a pattern in front (locked 2026-12-12): the
+      // So is `where the identifier contains "Case"` and a pattern in front: the
       // finder's own name match in that mode.
       let name = th.name;
       let how: string | undefined;
@@ -598,7 +598,7 @@ export class Evaluator<N> {
   }
 
   /**
-   * Is the owner itself of a type (Dan, 2026-12-11 22:06 and 22:09)? An element is of an element
+   * Is the owner itself of a type? An element is of an element
    * type (nothing is searched for); a value is of a value type.
    */
   async ofType(it: Item<N>, type: string): Promise<boolean> {
@@ -635,7 +635,7 @@ export class Evaluator<N> {
   }
 
   /**
-   * A part of the thing against a value (held 2026-12-11 23:14, 23:27). The identifier is what the
+   * A part of the thing against a value. The identifier is what the
    * type is found by: the adapter is asked which elements answer to the words, the way the text in
    * front of a type asks, so a type's own definition of its identifier (a list, an algorithm) is
    * the one place that decides. Any other part (the label, the text, the value, the content) is
@@ -756,7 +756,7 @@ export class Evaluator<N> {
       }
       let passed = 0;
       for (const m of inner) if (await passes(m)) passed++;
-      // every on nothing: a Row with no Cells drops out (batch 23), as the table's row says.
+      // every on nothing: a Row with no Cells drops out, as the table's row says.
       return how.row.holds(passed, inner.length, this.countNumber(how.n));
     }
     // A relation to things found on their own (in, of, near, before, after, between...).
@@ -766,7 +766,7 @@ export class Evaluator<N> {
         : object.kind === 'thing'
           ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
-    // The types on both sides, so the whole can define what `of` means (G167).
+    // The types on both sides, so the whole can define what `of` means.
     const types = {
       ...(type ? { self: type } : {}),
       ...(object.kind === 'thing' && object.type ? { other: object.type } : {}),
@@ -845,7 +845,7 @@ export class Evaluator<N> {
   }
 
   /**
-   * A check (batch 21 to 25): every passes when all members pass (empty: the setting, fail by
+   * A check: every passes when all members pass (empty: the setting, fail by
    * default), any when at least one does (false on empty), no when none does (true on empty). With
    * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
    */
@@ -878,7 +878,7 @@ export class Evaluator<N> {
     const n = members.length;
     let pass: boolean;
     let empty: CheckResult['empty'];
-    // A quantifier a project or profile defines its own way (row 7): its tally decides.
+    // A quantifier a project or profile defines its own way: its tally decides.
     const own = quant ? this.quantifier(quant, type) : undefined;
     if (own?.check) pass = own.check(passed, n);
     else if (how?.row.word === 'every' && !n) {
@@ -955,7 +955,7 @@ export interface CheckResult {
   empty?: 'fail' | 'warn' | 'silent';
 }
 
-/** States of a value (batch 24): empty (nothing at all) and blank (nothing but white space). */
+/** States of a value: empty (nothing at all) and blank (nothing but white space). */
 export function valueState(v: unknown, state: string): boolean {
   const s = v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
   switch (state) {

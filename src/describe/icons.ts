@@ -367,7 +367,7 @@ export const ICON_PREFIXES = [
   'mat',
 ];
 
-/** Icon names from the profiles in force (batch 11, G142): more names per meaning. */
+/** Icon names from the profiles in force: more names per meaning. */
 const profileIconNames: Record<string, string[]> = {};
 
 /** Put the profiles' icon name maps in force ({ close: [dismiss x] }), replacing the set before. */

@@ -1,4 +1,4 @@
-// Repeat over any list (Dan, 2026-12-03, locked): elements, a saved list, a key, or what a get
+// Repeat over any list: elements, a saved list, a key, or what a get
 // reads. "every" needs at least one item; "any" allows none. A colon makes the current item the
 // context. Each pass has {{$current}} (the item) and {{$loop}} (its place, from 1).
 import { expect } from '@playwright/test';

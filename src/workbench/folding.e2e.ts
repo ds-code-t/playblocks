@@ -1,4 +1,4 @@
-// Folding (Dan, 2026-12-03, locked): a step dropped on a pill becomes that pill ({{step: ...}}),
+// Folding: a step dropped on a pill becomes that pill ({{step:...}}),
 // a run of steps a group pill; a step pill dragged out onto the board is a block again.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -60,7 +60,7 @@ test('a run of steps dropped on a pill folds into it, and unfolds again', async 
   await page.waitForFunction(() => /Saved/i.test(document.querySelector('#status')?.textContent ?? ''));
   assert.match(
     readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
-    // A quote inside a written text has a backslash (the grammar core): the file holds two.
+    // A quote inside a written text has a backslash: the file holds two.
     /save "\{\{step: get the \\\\"Total\\\\" Text as \\\\"t\\\\", then return \\\\"\{\{t\}\}\\\\"\}\}" as "total"/,
   );
 

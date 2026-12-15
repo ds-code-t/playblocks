@@ -182,7 +182,7 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
       if (r.not) throw cannot(r, c.line, '"not existing" describes nothing that can be found');
       return [];
     case 'that': {
-      // A past tense inside a description is read as it is now (B81): the runner's look-back is a
+      // A past tense inside a description is read as it is now: the runner's look-back is a
       // check's, and a description finds what is on the page.
       const b = claimOf(r.claim as Reading, c);
       return filtersOfClaim(b.claim, r, c);
@@ -194,7 +194,7 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
 
 /**
  * `with a "Name" label`, `with an identifier containing "Case"`, `with a value`: a part of the thing
- * compared (held 2026-12-11 23:14 and 23:27; `with` takes parts, 2026-12-13 01:09).
+ * compared (`with` takes parts, 2026-12-13 01:09).
  */
 function partOf(r: Reading, c: BindCtx): Filter | undefined {
   if (!isNode(r) || idOf(r) !== 'noun.value') return undefined;
@@ -291,7 +291,7 @@ export function operand(r: Reading, c: BindCtx): Operand {
     case 'noun.of': {
       const inner = operand(r.of as Reading, c);
       const det = r.det as Reading;
-      // So many of a list of values (held 2026-12-11 10:54): `none of ("Save" and "Delete")`.
+      // So many of a list of values: `none of ("Save" and "Delete")`.
       if (inner.kind === 'list' || inner.kind === 'value') {
         const items = inner.kind === 'list' ? inner.items : [inner];
         const n = (x: unknown) => Number(String(x).replace(/ of$/, ''));
@@ -423,7 +423,7 @@ function thingOf(r: N, c: BindCtx): Operand {
       t.count = { word: COUNT_OF[str(det.word) ?? ''] ?? (det.word as never), n: Number(det.count) };
   }
   if (r.number === 'many') t.plural = true;
-  // `next` and `previous` are positions from "it" (Dan, 2026-12-14 9:34 to 9:38 PM, locked):
+  // `next` and `previous` are positions from "it":
   // `the next Button` is the first Button after it, `the previous Button` the last one before it.
   const word = isNode(r.position) && idOf(r.position) === 'position.end' ? str(r.position.word) : undefined;
   if (word === 'next' || word === 'previous') {
@@ -443,7 +443,7 @@ function thingOf(r: N, c: BindCtx): Operand {
   for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: stateName(s) });
   if (r.name !== undefined) {
     const nv = litValue(r.name as string);
-    // A pattern in front of a type is its identifier's (locked 2026-12-12): `the /^Na/ Textbox`.
+    // A pattern in front of a type is its identifier's: `the /^Na/ Textbox`.
     if (nv.quote === 'regex' && str(r.type) !== 'Match')
       t.filters.push({ kind: 'part', part: 'identifier', word: 'contain', front: true, object: nv });
     else t.name = nv;
@@ -460,7 +460,7 @@ function thingOf(r: N, c: BindCtx): Operand {
   // A value type in front (`the phone Match in the Address`, `the number Cell`).
   const kind = str(r.kind);
   if (kind && type === 'Match') {
-    // What a value type finds in a text (held 2026-12-12 02:46 to 02:56).
+    // What a value type finds in a text.
     const inside = t.filters.find((f) => f.kind === 'couple' && f.word === 'in');
     if (!inside || inside.kind !== 'couple') throw cannot(r, c.line, 'a Match is found in something: `in …`');
     return {
@@ -623,11 +623,11 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const word = VERB[str(r.word) ?? ''] ?? (r.word as string);
       const neg = tagOf(r) === 'not';
       const obj = r.obj as Reading;
-      // `has an "is required" error`: what the page shows beside a field (call 19).
+      // `has an "is required" error`: what the page shows beside a field.
       if (word === 'with' && isNode(obj) && idOf(obj) === 'noun.value') {
         const type = str(obj.type) ?? '';
         const noneOf = obj.det === 'no';
-        // `has a value`, `has no value` (held 2026-12-11 15:08 and 23:33).
+        // `has a value`, `has no value`.
         if (type === 'value' && obj.name === undefined)
           return { claim: { kind: 'valued', ...(neg !== noneOf ? { not: true } : {}) }, past };
         if (type === 'error' || type === 'warning' || type === 'info')
@@ -703,7 +703,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
 /** A simple thing as the runner's description, for the steps the runner runs on its own. */
 export function describeThing(o: Operand): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
-  // A comparison modifier is the lexicon's (round 2): such a thing is found by the lexicon.
+  // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
   // Data elements (row 16) are found in stored data by the lexicon, never on the page.
   if (/^Data( Row| Cell| Table)?$/.test(o.type ?? '')) return undefined;
@@ -728,7 +728,7 @@ export function describeThing(o: Operand): Description | undefined {
     if (o.position && !o.position.to) d.ordinal = o.position.fromEnd ? -o.position.n : o.position.n;
     return o.filters.length || o.quant || o.count || o.pick !== undefined ? undefined : d;
   }
-  // A named variant (G138): `multiselect_Dropdown`.
+  // A named variant: `multiselect_Dropdown`.
   const variant = /^([a-z][a-z0-9-]*)_(.+)$/.exec(o.type ?? '');
   if (variant) {
     d.variant = variant[1];
@@ -843,7 +843,7 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
   // A stored thing acted on (`click {{b}}`): what the reference holds, as the older reader read it.
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype)
     return { target: { exact: true, states: [], context: [], text: `{{${o.text}}}` } };
-  // A count in an action takes the first that many found (held 23:41): the lexicon's count, not
+  // A count in an action takes the first that many found: the lexicon's count, not
   // the runner's exact quantity.
   // (The lexicon's query stands beside the runner's `it`, as the older reader wrote it: the blocks
   // read it so.)
@@ -861,12 +861,12 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
     const name = d.context[app].target.text as string;
     return { target: { ...d, context: d.context.filter((_, i) => i !== app) }, inApp: { name } };
   }
-  // `click no Button` does nothing (batch 28): said so in the run log.
+  // `click no Button` does nothing: said so in the run log.
   return d.quantity === 'no' ? { target: d, noAction: 'no' } : { target: d };
 }
 
 /**
- * A value compared with a value, when every modifier is one the runner stores (C22, C62).
+ * A value compared with a value, when every modifier is one the runner stores.
  * `loosely` is ignore-case, `literally` is exact, `numerically` is the ordinary comparison.
  * Anything else stays with the lexicon.
  */
@@ -920,7 +920,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   const subjR = r.subject as Reading;
   const b = claimOf(r.claims as Reading, c);
   // A comparison modifier the runner does not store is the lexicon's.
-  // Ignoring case and as written are the runner's compare (C22), so a margin stays with them (C62).
+  // Ignoring case and as written are the runner's compare, so a margin stays with them.
   // The options of a Dropdown are the runner's, with a compare mode (below).
   const optionsOf =
     isNode(subjR) &&
@@ -988,7 +988,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       };
     }
   }
-  // `the "Name" Textbox "value" attribute is "Ada"`: the runner reads the attribute itself (call 19).
+  // `the "Name" Textbox "value" attribute is "Ada"`: the runner reads the attribute itself.
   if (
     isNode(subjR) &&
     idOf(subjR) === 'noun.part' &&
@@ -1020,7 +1020,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     if (!d) throw cannot(r, c.line, 'a marker or an attribute is checked on one described thing');
     return { ...base, target: d, ...b.special };
   }
-  // A margin: two values compared, so far apart at most. An adverb on that comparison stays (C62).
+  // A margin: two values compared, so far apart at most. An adverb on that comparison stays.
   if (b.margin !== undefined && b.claim.kind === 'couple') {
     const mode =
       subject.kind === 'value' && b.claim.object.kind === 'value'
@@ -1078,7 +1078,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     }
   }
   // Two values compared (`{{r}} contains "Bo"`): the runner's own comparison.
-  // `loosely` and `literally` are that comparison's mode (C22), not a separate lexicon check.
+  // `loosely` and `literally` are that comparison's mode, not a separate lexicon check.
   if (
     subject.kind === 'value' &&
     b.within === undefined &&
@@ -1203,7 +1203,7 @@ function valueText(o: Operand): string {
   return o.text;
 }
 
-/** A claim in the past: the runner looks back over what the page did (2026-12-04; two tenses, 21:21). */
+/** A claim in the past: the runner looks back over what the page did (two tenses, 21:21). */
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
   const d = runnerTarget(subject);
   if (!d) throw cannot(at, c.line, 'a past check looks back at one described thing');
@@ -1221,7 +1221,7 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
     if (cl.is || cl.word === 'equal') return { ...out, expect: 'shows', value: valueText(cl.object) };
     if (cl.word === 'contain') return { ...out, expect: 'contains', value: valueText(cl.object) };
   }
-  // Any other claim: the evaluator checks it, and the runner looks back as far as it can (B81).
+  // Any other claim: the evaluator checks it, and the runner looks back as far as it can.
   void at;
   void c;
   const { target: _t, ...rest } = out;
@@ -1388,7 +1388,7 @@ function place(r: Reading | undefined, verb: StepAction['verb'], v: VerbInput): 
         verb,
         kind: t === 'Tab' ? 'tab' : t === 'Window' ? 'window' : 'browser',
         // `the new Tab` is the one just opened; `next` and `previous` are positions from the current
-        // one (Dan, 2026-12-14 9:38 PM, locked): the tab to its right, the tab to its left.
+        // one: the tab to its right, the tab to its left.
         ...(pos === 'new'
           ? { tab: 'new' as const }
           : pos === 'next' || pos === 'previous'
@@ -1489,7 +1489,7 @@ defineBinder('set', (v) => {
   const t = typeOf(v.a);
   if (t === 'Clock') return { verb: 'clock', clock: 'set', value: slotText(v.b) };
   if (typeof v.a === 'string' && !isNode(v.a))
-    // A saved name, written clean: its history goes (held 2026-12-13 00:57). A query into stored
+    // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match, as the older reader did.
     return {
       verb: 'save',
@@ -1549,7 +1549,7 @@ defineBinder('wait for', (v) => {
   }
   const o = operand(a, v.ctx);
   const target = element(o);
-  // Each type says what waiting for it means (held 02:21 to 02:24): the Loading is gone.
+  // Each type says what waiting for it means: the Loading is gone.
   const own = t ? categoryWord(t)?.own : undefined;
   const gone = !!(own && getCategory(own)?.waitFor === 'gone');
   return { verb: 'wait', ...target, gone };
@@ -1720,7 +1720,7 @@ defineBinder('advance', (v) => {
 });
 defineBinder('add', () => ({ verb: 'passkey', passkey: 'add' }));
 defineBinder('use', (v) => ({ verb: 'passkey', passkey: 'use', value: nameOf(v.a) }));
-/** The end step (locked 2026-12-03): what ends, how, a reason, what it gives back. */
+/** The end step: what ends, how, a reason, what it gives back. */
 function endStep(v: VerbInput, outcome: 'pass' | 'fail' | 'soft', target?: string): StepAction {
   const out: StepAction = { verb: 'end', outcome, ...(target ? { endTarget: target } : {}) };
   if (v.b !== undefined) out.value = slotText(v.b);
@@ -1829,7 +1829,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       ...(typeof n.adverb === 'string' ? { adverb: n.adverb } : {}),
       ctx: c,
     };
-    // One quantified slot per step (batch 28): `drag every Card to every Region` says neither each
+    // One quantified slot per step: `drag every Card to every Region` says neither each
     // to each nor paired in order.
     if (a !== undefined && n.b !== undefined) {
       let slots: Operand[] = [];
@@ -1855,7 +1855,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
     if (path) s.path = path;
     out.push(s);
   }
-  // `click or hover over the Button`: the first that works (20:00).
+  // `click or hover over the Button`: the first that works.
   if (join === 'or' && out.length > 1) return [orElse(out)];
   return out;
 }
@@ -1899,7 +1899,7 @@ function bindStep(n: N, c: BindCtx): Built {
     for (const s of acts) {
       if (actor) s.actor = actor;
       const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
-      // A name after parentheses names the whole thing in them (held 2026-12-11 09:36).
+      // A name after parentheses names the whole thing in them.
       const act = n.action as N;
       const obj = isNode(act) ? ((act.obj ?? act.a) as Reading) : undefined;
       const whole = isNode(obj) && idOf(obj) === 'noun.group';
@@ -1951,7 +1951,7 @@ function bindStep(n: N, c: BindCtx): Built {
     return { actions: out, ...(mode === 'try' ? { ifItFails: 'ignore' } : {}) };
   }
   if (id === 'step.define') {
-    // A fused definition (`"x" is <thing> :>`, `<: "x" is <thing>`; G219, Dan, 2026-12-14, locked):
+    // A fused definition (`"x" is <thing>:>`, `<: "x" is <thing>`):
     // it runs nothing. Which step it belongs to is the grammar's own tag (next or prev); a value is
     // kept as written (a template resolves when used), a thing is found when a step uses its name.
     const o = operand(n.value as Reading, c);
@@ -2054,7 +2054,7 @@ interface ChainOut {
   actions: StepAction[];
   colon?: boolean;
   ifItFails?: 'soft' | 'ignore';
-  /** A colon opener's group: the sentences after a period on the same line still go in it (20:57). */
+  /** A colon opener's group: the sentences after a period on the same line still go in it. */
   tail?: StepAction[];
 }
 
@@ -2220,7 +2220,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
   const filters = many(head.filters);
   const name = isNode(o.naming) ? textOf(o.naming.name as string) : undefined;
   const colon = isNode(chain.mark) ? tagOf(chain.mark as N) === 'colon' : tagOf(chain) === 'block';
-  // `for every Row`: once for each one, which is `it` there (batch 28).
+  // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
     const obj = filters[0].obj as N;
     // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}} (the
@@ -2260,7 +2260,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
       lex: { text: '', query: what },
     };
   }
-  // A context: what follows is looked for in what it names (20:57).
+  // A context: what follows is looked for in what it names.
   const items = filters.map((f) => contextAction(f as N, c));
   const joined = head.join === 'or' ? 'or' : 'and';
   const out: StepAction =
@@ -2406,7 +2406,7 @@ export function bindLine(line: string, engine: Engine): Plan {
       into.push(...out.actions);
       ifItFails = out.ifItFails;
     } else {
-      // A period ends a sentence: its comma openers and conditions end with it (20:57).
+      // A period ends a sentence: its comma openers and conditions end with it.
       if (out.ifItFails) for (const a of out.actions) a.ifItFails = out.ifItFails;
       into.push(out.actions.length === 1 ? out.actions[0] : group(out.actions));
     }

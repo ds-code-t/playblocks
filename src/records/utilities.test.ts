@@ -1,4 +1,4 @@
-// The utilities block's clean-up rules (batch 7, D5 10, G122): read from the block pb_settings/utilities.ts (G155),
+// The utilities block's clean-up rules: read from the block pb_settings/utilities.ts,
 // run by its triggers, pinned runs kept.
 import assert from 'node:assert/strict';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';

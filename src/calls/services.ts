@@ -1,4 +1,4 @@
-// Services (Dan, 2026-12-03, locked at 22:11 to 22:14; Phase 59). The services a project's tests
+// Services (Phase 59). The services a project's tests
 // depend on are listed in a plain data file, `data/services.yaml`, kept in Git and edited by hand or
 // by agents (`services.harvest` proposes entries). The standard health test checks each one
 // (`checkServices()`), recording a `service` entity per service, which the dashboard's Services
@@ -26,7 +26,7 @@ export const SERVICES_FILE = join('data', 'services.yaml');
 /** The project's services, in the order written. */
 export function readServices(cwd = process.cwd()): Service[] {
   const file = join(cwd, SERVICES_FILE);
-  // The profiles in force may hold health checks too (batch 11, G142): the project's file wins by name.
+  // The profiles in force may hold health checks too: the project's file wins by name.
   if (!existsSync(file)) return [...profileServices];
   // The YAML reader loads only when a project has a services file.
   const YAML = createRequire(import.meta.url)('yaml') as typeof import('yaml');
@@ -37,7 +37,7 @@ export function readServices(cwd = process.cwd()): Service[] {
   return [...own, ...profileServices.filter((p) => !own.some((o) => o.name === p.name))];
 }
 
-/** Services (health checks) from the profiles in force (batch 11, G142). */
+/** Services (health checks) from the profiles in force. */
 let profileServices: Service[] = [];
 
 /** Put the profiles' services in force ({ name: { address, calls } }), replacing the set before. */

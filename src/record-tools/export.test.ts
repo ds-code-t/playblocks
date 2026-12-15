@@ -1,4 +1,4 @@
-// A single test's export carries the launch pictures it points at (batch 3, G82).
+// A single test's export carries the launch pictures it points at.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shotsReferenced } from './ops.ts';

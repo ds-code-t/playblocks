@@ -38,7 +38,7 @@ export type Block =
         actions: unknown[];
         raw: { phrases: string[]; joins: string[] };
         edited?: unknown[];
-        /** Slots and declared slots in the sentence (batch 17), drawn as placeholder pills. */
+        /** Slots and declared slots in the sentence, drawn as placeholder pills. */
         slots?: {
           form: 'slot' | 'declared';
           raw: string;
@@ -46,14 +46,14 @@ export type Block =
           written: string;
           text: string;
         }[];
-        /** A group's member lines and the writer's joiner between each pair. Display only (A36). */
+        /** A group's member lines and the writer's joiner between each pair. Display only. */
         shown?: { lines: string[]; joins: string[] };
       };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;
       /** Disabled: skip: true in its options. */
       skip?: boolean;
-      /** Steps nested under it (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }). */
+      /** Steps nested under it: pb(sentence, opts, async () => {... }). */
       body?: Block[];
       /** The nested callback's parameters as written. */
       params?: string;
@@ -96,7 +96,7 @@ export type Block =
       exported?: boolean;
       /** The options object after the function ({ defaults, sets, test }), kept as written. */
       opts?: string;
-      /** Named sets of defaults (Dan, 2026-12-03): { admin: { who: 'Alice' } }. */
+      /** Named sets of defaults: { admin: { who: 'Alice' } }. */
       sets?: Record<string, Record<string, unknown>>;
       /** Also runs as a top-level test (flowTests()). */
       asTest?: boolean;
@@ -111,7 +111,7 @@ export type Block =
       saveAs?: string;
     })
   | (Container & {
-      /** The repeat block (Dan, 2026-12-03): a number, or a while / until condition, as written in code. */
+      /** The repeat block: a number, or a while / until condition, as written in code. */
       kind: 'repeat';
       /** rows: repeat for every row of its own table, or of the table named in value. */
       slot: 'times' | 'while' | 'until' | 'rows' | 'every' | 'any';
@@ -140,7 +140,7 @@ export type Block =
       elseHead?: string;
       elseTail?: string;
       /**
-       * The one condition block (Dan, 2026-12-05): if asks a condition (`cond`); try and verify
+       * The one condition block: if asks a condition (`cond`); try and verify
        * ask whether the steps of `question` work (`await attempt(...)`, `await verify(...)`), a
        * no going on quietly (try) or as a soft failure (verify). The steps in `body` run on yes.
        */
@@ -483,7 +483,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   // A table saved by a step is the table block (tableCall), not a step with options.
   if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
   let sentence = unquote(m[2]);
-  // `verify <action>` / `try <step>` in front (failureSlot); `softly` and `try to` are dropped (03:15).
+  // `verify <action>` / `try <step>` in front (failureSlot); `softly` and `try to` are dropped.
   const slot = /^\s*(verify|try)\s/i.test(sentence) ? failureSlot(sentence) : undefined;
   const ifItFails = slot?.ifItFails;
   if (slot) sentence = sentence.replace(/^\s*(?:verify|try)\s+/i, '');
@@ -757,7 +757,7 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
     }
     if (['done', 'failed', 'ifItFails', 'name', 'type'].includes(k) && typeof v === 'string') out[k] = v;
     else if ((k === 'screenshot' || k === 'skip') && typeof v === 'boolean') out[k] = v;
-    // A picture of part of the screen (batch 3, G86): { of: 'the "Total" Section', around: 20 }.
+    // A picture of part of the screen: { of: 'the "Total" Section', around: 20 }.
     else if (
       k === 'screenshot' &&
       v &&
@@ -963,7 +963,7 @@ export function parseStatement(stmt: string): Block {
             kind: 'log',
             message: unquote(m[3]),
             ...o,
-            // ensure(...) and verify(...) wrap steps (Dan, 2026-12-03, locked): the log block's type.
+            // ensure(...) and verify(...) wrap steps: the log block's type.
             ...(m[2] !== 'log' ? { type: m[2] } : {}),
             ...(m[1] ? { saveAs: m[1] } : {}),
             body: p.body,

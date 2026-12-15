@@ -19,7 +19,7 @@ export interface TreeNode {
   /** Leading words dropped from names read in attributes (`x-btn`, `pz-…`). */
   prefixes?: string[];
   /**
-   * The consonant-pair pattern (B10-1, held 09:36 to 09:39): two lowercase consonants followed at once
+   * The consonant-pair pattern: two lowercase consonants followed at once
    * by a capital (`pxTable`, `czButton`) are a prefix, never a word, so `isOpen` and `noData` keep
    * theirs. A regular expression source; `false` switches it off below this node.
    */
@@ -38,7 +38,7 @@ export interface TreeNode {
 export const CONSONANT_PREFIX = '^[bcdfghjklmnpqrstvwxz]{2}(?=[A-Z])';
 
 /**
- * Framework namespaces that carry no meaning (batch 10, G139/G141): `x-btn` (Ext JS), `k-button`
+ * Framework namespaces that carry no meaning: `x-btn` (Ext JS), `k-button`
  * (Kendo), `ag-cell`, `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`pz` (Pega). They live on
  * the global profile now (row 10); Pega's `py` is on its own built-in profile too.
  */

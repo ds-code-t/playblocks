@@ -1,4 +1,4 @@
-// Human mode's names (locked, Dan, voice, 2026-12-12 01:45): a name only a screen reader hears names
+// Human mode's names: a name only a screen reader hears names
 // nothing in human mode, and a step on it fails saying so, never using another box (the aria-label
 // Checkbox bug); `under the hood, …` lets one sentence step out of human mode, noted in the log.
 import assert from 'node:assert/strict';

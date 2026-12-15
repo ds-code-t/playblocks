@@ -33,7 +33,7 @@
     checklist: 'Checklist',
     cursor: 'Click',
   };
-  // wb.mark styles (Dan, 2026-12-14, 5:31 PM): each a class in shell.css and a word, restyled there.
+  // wb.mark styles: each a class in shell.css and a word, restyled there.
   const STYLES = { highlight: 'Look', point: 'Here', warn: 'Check', done: 'Done' };
   const wordOf = (it) =>
     it.kind === 'badge'
@@ -144,7 +144,7 @@
   }
 
   /**
-   * Every block can be marked (Dan, 2026-12-14, 5:33 PM): block:<id> (any block, the master block,
+   * Every block can be marked: block:<id> (any block, the master block,
    * pills and query parts too; block:#3 or block:<text> as wb.select names one), with @<editor> or
    * defs-block:<id> for the definition editor, pill:<id> and position:<id> as wb.snap names them,
    * and palette:<type>, a built-in block in the toolbox (its category opens). Undefined: not a block.

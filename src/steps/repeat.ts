@@ -1,4 +1,4 @@
-// The repeat block (Dan, 2026-12-03, locked): one container that runs its steps again and again.
+// The repeat block: one container that runs its steps again and again.
 // Its slot takes a number (counted down: it is decremented each time it is reached and the loop
 // ends at zero) or a while / until condition. The slot sits at the top (checked before each pass)
 // or the bottom (checked after each pass, so the steps run once before the first check). Every
@@ -24,12 +24,12 @@ export interface RepeatOptions {
   /** Run until this holds. */
   until?: RepeatCondition;
   /**
-   * Repeat for every row (Dan, 2026-12-03, locked): a table (table([...])) or a table's key or
+   * Repeat for every row: a table (table([...])) or a table's key or
    * reference ('buyers', '{{buyers}}'). Each pass reads that row's columns by name, and {{row}}.
    */
   forEveryRow?: Record<string, unknown>[] | string;
   /**
-   * Repeat over any list (Dan, 2026-12-03, locked): a list, a {{reference}}, a saved key, elements
+   * Repeat over any list: a list, a {{reference}}, a saved key, elements
    * ('the "Order" Rows') or what a get reads. forEvery needs at least one item; forAny allows none.
    * Each pass saves {{$current}} and {{$loop}} (from 1).
    */
@@ -47,9 +47,9 @@ export interface RepeatOptions {
   maxTime?: number | string;
   /** The step title in the report (default: what the slot says). */
   title?: string;
-  /** Settings for every step inside (Dan, 2026-12-03). */
+  /** Settings for every step inside. */
   settings?: SettingsPatch;
-  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with the steps inside. */
+  /** Disabled: kept in the code and skipped, with the steps inside. */
   skip?: boolean;
 }
 
@@ -162,7 +162,7 @@ export async function repeat(
     left = Math.floor(n);
   }
   const bottom = o.check === 'bottom';
-  // The loop limit is a built-in trigger on the master block (2026-12-04): inherited, overridable,
+  // The loop limit is a built-in trigger on the master block: inherited, overridable,
   // removable ("loop limit": off). The block's own max and maxTime still win.
   const limit = currentSettings().triggers['loop limit'];
   const lim = limit && limit !== 'off' && limit.on === 'loop' ? limit : undefined;
@@ -189,7 +189,7 @@ export async function repeat(
     return o.while !== undefined ? holds(o.while) : !(await holds(o.until!));
   };
   return step(title, async () => {
-    // "Remember within the loop" finds this scope (Dan, 2026-12-04).
+    // "Remember within the loop" finds this scope.
     markLoop(currentScope());
     if (o.settings) setSettings(currentScope(), o.settings);
     let pass = 0;
@@ -206,7 +206,7 @@ export async function repeat(
       // A watchdog trigger stopped the step this loop is in: stop between passes.
       stopIfTold();
       pass++;
-      // Per-pass caching in definitions sees the pass (batch 17, G166).
+      // Per-pass caching in definitions sees the pass.
       setLoopPass(currentScope(), pass);
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.

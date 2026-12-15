@@ -116,7 +116,7 @@ export function hostSpawnOptions(cwd: string, env: NodeJS.ProcessEnv = process.e
 
 /**
  * Take the folder's host-start lock (.playblocks/host.lock), so two CLI calls at once start one
- * hub, not two (C5). A lock older than 30 s is left over from a crashed start and is taken over.
+ * hub, not two. A lock older than 30 s is left over from a crashed start and is taken over.
  */
 async function withStartLock<T>(cwd: string, fn: () => Promise<T>): Promise<T> {
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
@@ -183,7 +183,7 @@ export async function ensureHost(
 /**
  * Record a hub in .playblocks/host.json, so CLI calls in this folder use it. Written whole (a
  * temporary file renamed into place, so a reader never sees half of it) and readable only by the
- * owner, since it holds the hub's token (C5, C16).
+ * owner, since it holds the hub's token.
  */
 export function writeHost(cwd: string, info: HostInfo & Record<string, unknown>): void {
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });

@@ -26,7 +26,7 @@ import {
   statesOf,
 } from './roles.ts';
 
-// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+// Loaded on first use: importing PlayBlocks stays light.
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 /** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
@@ -34,7 +34,7 @@ export function parseMarkup(html: string): Document {
   return linkedom.parseHTML(html).document as unknown as Document;
 }
 
-/** Provenance written by the merge engine (C3) and cut marks written by drivers. */
+/** Provenance written by the merge engine and cut marks written by drivers. */
 function provenance(n: SNode, el: Element): void {
   const src = el.getAttribute(ATTR.src);
   if (src) n.src = src;
@@ -201,7 +201,7 @@ export class Snapshot {
   }
 
   /**
-   * Why this snapshot looks reduced, if it does (C3): a desktop window of real size that shows
+   * Why this snapshot looks reduced, if it does: a desktop window of real size that shows
    * fewer than two controls. Steps name it when nothing matches, instead of a bare "not found".
    */
   get reduced(): string | undefined {
@@ -214,7 +214,7 @@ export class Snapshot {
   }
 
   /**
-   * What is at a point (composite rebuild C8; shaped like a map server's "what is here"): nodes whose
+   * What is at a point (shaped like a map server's "what is here"): nodes whose
    * box holds (x, y), the top-most first (inner before outer, then later in the page), and only those
    * a person could see there unless `all`. `buffer` widens each box by that many units.
    */
@@ -243,7 +243,7 @@ export class Snapshot {
         hits.push(...kept);
       }
     }
-    // Paint order (C8): the top layer (a modal dialog, an open popover, full screen) paints above
+    // Paint order: the top layer (a modal dialog, an open popover, full screen) paints above
     // everything, whatever its place in the page; then inner before outer, later before earlier.
     const top = (n: SNode) => (n.el.closest('[data-pb-top="1"]') ? 1 : 0);
     hits.sort((p, q) => top(q) - top(p) || q.depth - p.depth || q.order - p.order);
@@ -272,7 +272,7 @@ export class Snapshot {
   }
 
   /**
-   * Nodes in reading order (composite rebuild C12): rows from the top, each row left to right, as a
+   * Nodes in reading order: rows from the top, each row left to right, as a
    * person reads the screen; beside document order, which CSS order, grids and absolute positioning
    * can scramble. Two boxes share a row when their vertical middles are within half the smaller
    * height. Nodes without a box keep their document place at the end.
@@ -294,7 +294,7 @@ export class Snapshot {
 
   /**
    * A short hash of a node and everything inside it (role, name, value, states, box), to tell at a
-   * glance whether a part of the screen changed between two snapshots (C12).
+   * glance whether a part of the screen changed between two snapshots.
    */
   subtreeHash(ref: string): string {
     const n = this.node(ref);
@@ -432,7 +432,7 @@ export class Snapshot {
       // A container hidden by visibility hides its children unless the node itself shows again.
       if (none || (this.#topHidden(el) && this.#visHidden(n.el))) {
         // Hidden twice on one element (display none and visibility hidden): one toggle shows only
-        // half of it, so it stays hidden (judgment call 2).
+        // half of it, so it stays hidden.
         const r = none && this.#topHidden(el) ? undefined : this.#revealer(el);
         if (r) actions.unshift(r);
         else blocked = true;
@@ -483,7 +483,7 @@ export class Snapshot {
       if (exp && ref(exp)) return { action: 'expand', target: ref(exp)! };
       if (named.length) return undefined;
     }
-    // A closed popover (W10): the button that names it with popovertarget opens it.
+    // A closed popover: the button that names it with popovertarget opens it.
     if (id && el.hasAttribute('popover')) {
       const opener = [...this.doc.querySelectorAll('[popovertarget]')].find(
         (c) => c.getAttribute('popovertarget') === id && c.getAttribute('popovertargetaction') !== 'hide',
@@ -495,7 +495,7 @@ export class Snapshot {
     const parent = el.parentElement;
     if (el.getAttribute('role') === 'tabpanel' && parent) {
       // A panel with no aria-controls link: tabs and panels in order, or the one unselected tab. The
-      // tabs may sit next to the panels' own container (W27): look up to two levels for them.
+      // tabs may sit next to the panels' own container: look up to two levels for them.
       let scope: Element = parent;
       for (let up = 0; up < 2 && !scope.querySelector('[role="tab"]') && scope.parentElement; up++)
         scope = scope.parentElement;
@@ -513,7 +513,7 @@ export class Snapshot {
     }
     // An expand button right before the hidden container (frameworks often give no aria-controls).
     // Hidden siblings in between are passed over; anything else ends the search, and a button that
-    // names another panel with aria-controls is not this one's (judgment call 3).
+    // names another panel with aria-controls is not this one's.
     let sib = el.previousElementSibling;
     for (let i = 0; sib && i < 4; i++, sib = sib.previousElementSibling) {
       const c = sib.matches('[aria-expanded]') ? sib : sib.querySelector('[aria-expanded]');

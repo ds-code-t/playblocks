@@ -1,4 +1,4 @@
-// Triage (Dan, 2026-12-03, locked at 22:08 to 22:10; Phase 59): the routine for a reported or found
+// Triage (Phase 59): the routine for a reported or found
 // failure, like finding a leak in plumbing, in one call that gives back a few lines:
 //   1. find the matching test (by title, or by the error's text);
 //   2. its history: when it first failed, every time or only sometimes;

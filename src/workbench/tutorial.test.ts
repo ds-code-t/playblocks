@@ -1,4 +1,4 @@
-// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u; P17 names).
+// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

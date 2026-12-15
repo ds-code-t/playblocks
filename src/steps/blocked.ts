@@ -1,4 +1,4 @@
-// The "page blocked" trigger's answers (Dan, 2026-12-14 9:40 to 9:44 PM): a dialog that freezes the
+// The "page blocked" trigger's answers: a dialog that freezes the
 // page (alert, confirm, prompt, "leave this page?") is answered the moment it opens by the first
 // "page blocked" trigger in force whose step is one dialog phrase. Kept apart from triggers.ts,
 // which settings.ts imports, so reading the step does not import the grammar into that cycle.

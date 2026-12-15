@@ -43,7 +43,7 @@ async function notepadTitle(): Promise<string> {
 /**
  * Launch this test's own Notepad window. A Notepad window already open belongs to someone (it may
  * hold unsaved tabs), and Windows 11 Notepad would put the new tab into it, so the test is
- * skipped with that reason instead of touching, focusing or closing it (G207).
+ * skipped with that reason instead of touching, focusing or closing it.
  */
 async function startNotepad(
   cli: (...argv: string[]) => Promise<Envelope>,
@@ -73,8 +73,8 @@ async function snapHtml(cli: (...argv: string[]) => Promise<Envelope>, cwd: stri
 
 /**
  * Stop the session. A window this test launched is closed only when it has no unsaved tab.
- * Closing a launched session always calls WindowPattern.Close (C3); that dialog discards every
- * unsaved tab, so a dirty window is left open and the host is stopped without that close (C65).
+ * Closing a launched session always calls WindowPattern.Close; that dialog discards every
+ * unsaved tab, so a dirty window is left open and the host is stopped without that close.
  */
 async function endNotepad(
   cli: (...argv: string[]) => Promise<Envelope>,
@@ -131,7 +131,7 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
       if (!own) return;
       launched = own.launched;
       // Windows 11 Notepad is one window for every tab. Type into a tab this test opened,
-      // never the tab that already had the focus (Dan, 2026-12-05; C65).
+      // never the tab that already had the focus.
       if (strict) {
         const before = (await snapHtml(cli, cwd)).match(/<pb-tab\b/g)?.length ?? 0;
         await ok('step', 'press "Control+N"', '--timeout', '8000');
@@ -255,7 +255,7 @@ test('outcome verbs on a real window: maximize, minimize and close Notepad by it
       launched = own.launched;
       if (strict) {
         // Notepad is one window for the whole machine. A modified tab is someone's text.
-        // Closing the window, or answering Don't save, would discard every such tab (C64).
+        // Closing the window, or answering Don't save, would discard every such tab.
         // The close check runs only when the window is a clean Untitled.
         const html = await snapHtml(cli, cwd);
         const titles = [...html.matchAll(/<pb-window[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);

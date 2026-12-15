@@ -1,4 +1,4 @@
-// Colons and periods (Dan, voice, 2026-12-04 13:48 to 13:55, locked): a colon passes what the phrase
+// Colons and periods: a colon passes what the phrase
 // before it found as the element context of what follows, the rest of the sentence or the steps
 // nested under it. Periods mean nothing; a stray one at the end is left out.
 import { expect } from '@playwright/test';

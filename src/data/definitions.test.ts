@@ -1,4 +1,4 @@
-// Batch 17 (G166): caching in definitions (replacing Remember), generators, a step's own definitions (written as fused definitions since 2026-12-14).
+// Batch 17: caching in definitions (replacing Remember), generators, a step's own definitions (written as fused definitions since 2026-12-14).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve, resolveAsync } from '../template/index.ts';

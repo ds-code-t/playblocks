@@ -1,4 +1,4 @@
-// The upgrade check (batch 10, G133): its own command, never part of a plain run.
+// The upgrade check: its own command, never part of a plain run.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

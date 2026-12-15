@@ -1,4 +1,4 @@
-// The optional trace reader (batch 4, G98): the waiting log of each call, matched by start time; an
+// The optional trace reader: the waiting log of each call, matched by start time; an
 // unknown trace version is skipped with a note.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';

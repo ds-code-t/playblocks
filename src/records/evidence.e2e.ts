@@ -1,6 +1,6 @@
 // Layered logs, pictures stored once with change scores, signals with the failure back-scan, the
 // analysis against the last pass, and the tools agents read them with: the unified search (find,
-// narrow, exact) and the log ladder (Dan, 2026-12-06 11:52 to 14:46, locked).
+// narrow, exact) and the log ladder.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -62,9 +62,9 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
     shots.slice(1).some((e) => e.d?.same || (e.d?.chg > 0 && e.d?.chg < 0.01 && e.d?.boxes?.length)),
     JSON.stringify({ files: record.files, shots, dir: readdirSync(join(last, 'shots')) }),
   );
-  // Each picture carries its perceptual hash (batch 3).
+  // Each picture carries its perceptual hash.
   assert.ok(shots.every((e) => typeof e.d?.ph === 'string'));
-  // The flipbook manifest and the summary (L1) with the first sign and the baseline.
+  // The flipbook manifest and the summary with the first sign and the baseline.
   assert.ok(JSON.parse(readFileSync(join(runDir, 'flip.json'), 'utf8')).frames.length >= 1);
   assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);
   assert.equal(record.summary.first?.[0]?.sig, 'something-went-wrong', JSON.stringify(record.summary));
@@ -76,7 +76,7 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok(summary.some((l) => /^next: /.test(l)));
   assert.match((await cli('runs', 'summary')).join('\n'), /1 failed/);
   assert.ok((await cli('log', 'tree', ptr)).some((l) => /step/.test(l)));
-  // Rough isolation first (G89): a window round the errors, with what was cut and why.
+  // Rough isolation first: a window round the errors, with what was cut and why.
   const cut = await cli('log', 'cut', ptr, '--around', 'errors', '--drop', 'noise');
   assert.match(
     cut[0],
@@ -86,7 +86,7 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok(cut.some((l) => /^r[0-9a-f]{4}\/e\d+/.test(l)));
   const byText = await cli('log', 'cut', ptr, '--around', '/Pay/', '--entries', '1');
   assert.match(byText[0], /round [1-9]/);
-  // Seen before? (G83, G84): the picture library in the dashboard's index, answered in words.
+  // Seen before?: the picture library in the dashboard's index, answered in words.
   const sim = await cli('shots', 'similar', `img:${shots[0].ref[0].replace(/^img:/, '')}`);
   assert.match(sim[0], /a screen like it in \d+ other pictures? of \d+ runs?/, sim.join('\n'));
   assert.ok(!sim.join('\n').includes(shots[0].d.ph), 'hashes are never printed');

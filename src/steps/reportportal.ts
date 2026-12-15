@@ -1,4 +1,4 @@
-// The ReportPortal block (Dan, 2026-12-06, locked): results stream live to a ReportPortal server
+// The ReportPortal block: results stream live to a ReportPortal server
 // through its official Playwright agent (@reportportal/agent-js-playwright, Apache-2.0), which the
 // project installs itself (an optional peer dependency). PlayBlocks wraps the agent as a reporter
 // of its own, always in the default config and idle while the setting is off, so that it can:

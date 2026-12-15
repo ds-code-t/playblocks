@@ -1,4 +1,4 @@
-// The coverage report (batch 5, G117): the scrubber, the refusing check, and report.coverage over a
+// The coverage report: the scrubber, the refusing check, and report.coverage over a
 // catalog map, with nothing of the app's own words, text or addresses left in it.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

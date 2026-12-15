@@ -1,4 +1,4 @@
-// The Pega-style and improper-UI torture page (Dan, voice, 2026-12-06 12:24 and 12:27, locked).
+// The Pega-style and improper-UI torture page.
 // Serves scripts/fixtures/pega/, and for each case checks that PlayBlocks finds the element a
 // person means again after the platform re-renders it (scored, never the first fit), that a
 // first-fit rule would have taken a wrong one, and that where nothing tells two elements apart

@@ -1,4 +1,4 @@
-// Recipes for the kinds of composite (K5):
+// Recipes for the kinds of composite:
 // every kind of composite has the same structure; a recipe only says how much to gather. A recipe
 // is an ordinary setting (`composite`, principle 18): set on the master block or any block below,
 // inherited, overridden. Drivers read the parts that apply to them and ignore the rest.
@@ -15,13 +15,13 @@ export interface Recipe {
   /** Keep a picture with the snapshot, so "is it drawn" can be answered. */
   picture: boolean;
   /**
-   * The time a capture or a find may take (Dan, 2026-12-06 00:22, locked): rich within this budget.
+   * The time a capture or a find may take: rich within this budget.
    * Going over it is said once per page in the run log; nothing steps down to a lighter recipe
-   * (batch 8, CS 45). 0: no budget.
+   *. 0: no budget.
    */
   budgetMs?: number;
   /**
-   * What builds the browser tree (Dan, 2026-12-06 12:24, locked): `auto` (default) reads DevTools'
+   * What builds the browser tree: `auto` (default) reads DevTools'
    * DOMSnapshot on ordinary pages and the viewport walker on huge ones; `domsnapshot` or `walker`
    * pins one. Browsers without DevTools always use the walker.
    */

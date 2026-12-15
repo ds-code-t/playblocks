@@ -17,7 +17,7 @@ const read: Record<Reader, (t: string) => unknown> = {
 
 /** [reader, sentence, the slice that builds it when the core does not read it yet] */
 const HELD: [Reader, string, string?][] = [
-  // the how-many words: one table (15:56, 16:05, 16:14, 17:42, 18:25, 18:45)
+  // the how-many words: one table
   ['action', 'every Link'],
   ['action', 'any unchecked Checkbox'],
   ['action', 'no Button'],
@@ -41,21 +41,21 @@ const HELD: [Reader, string, string?][] = [
   ['loop', 'for every 2nd Cell'],
   ['loop', 'for 3 Buttons'],
   ['loop', 'for the only 3 Rows'],
-  // the word in front of a group (10:54)
+  // the word in front of a group
   ['check', 'the Paragraph contains none of "error" "failed"'],
   ['check', 'the Paragraph contains at least 2 of "terms" "privacy" "cookies"'],
-  // is (10:06, 10:49)
+  // is
   ['check', 'the Status is "Open"'],
   ['check', 'the Active Element is a Textbox'],
   ['check', 'the Active Element is the 2nd checked Row'],
   ['action', 'the Element starting with "A" and that is a Row'],
-  // is asserts the type of its owner; a comparison word takes a kind of value (22:06, 22:09)
+  // is asserts the type of its owner; a comparison word takes a kind of value
   ['check', '{{total}} is a number'],
   ['check', 'the Cell content is a number'],
   ['check', 'the Cell contains a number'],
   ['check', 'the Cell contains a number or a date'],
   ['action', 'the Cell containing a number'],
-  // the label and the identifier named as parts (23:14, 23:27; labelled is not kept), and what a comparison word reads (17:35)
+  // the label and the identifier named as parts (labelled is not kept), and what a comparison word reads
   ['action', 'the Textbox where the label is "Name"'],
   ['action', 'the Field where the identifier contains "Case"'],
   ['action', 'the Button where the identifier is "save" ignoring case'],
@@ -64,15 +64,15 @@ const HELD: [Reader, string, string?][] = [
   ['action', 'the Textbox where the label is /Name|Email/'],
   ['action', 'the /^Case/ Field'],
   ['action', 'the Link where the attribute "href" contains "/help"'],
-  // has a value, is blank (15:08)
+  // has a value, is blank
   ['check', 'the "Name" Textbox is blank'],
   ['action', 'the blank Textbox'],
   ['check', 'the "Name" Textbox has a value'],
   ['action', 'the Textbox that has a value'],
-  // units are variants of their type (09:30)
+  // units are variants of their type
   ['check', 'the Cell duration is less than 2 hours'],
-  // ensure, verify, try: one slot (09:44)
-  // run test (15:20)
+  // ensure, verify, try: one slot
+  // run test
 ];
 
 for (const [reader, sentence, slice] of HELD) {

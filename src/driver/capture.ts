@@ -21,7 +21,7 @@ export interface CaptureResult {
   url: string;
   title: string;
   count: number;
-  /** The frame of reference (composite rebuild C2): scroll and device pixel ratio at capture. */
+  /** The frame of reference: scroll and device pixel ratio at capture. */
   scroll: { x: number; y: number };
   dpr: number;
   at: number;
@@ -29,14 +29,14 @@ export interface CaptureResult {
   skippedHits: number;
   /**
    * Controls a person can act on that the markup gives no name (an icon button): their refs, for
-   * Chromium's accessibility tree to name, per candidate (C8).
+   * Chromium's accessibility tree to name, per candidate.
    */
   noName: string[];
 }
 
 export function capturePage(opts: CaptureOptions): CaptureResult {
   // Labels found from the labels' side: Chromium's element.labels walks the whole document the
-  // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+  // first time it is read for each element, 20 s for 20,000 buttons.
   const labelsOf = (e: Element): HTMLLabelElement[] => {
     const r = e.getRootNode() as Document | ShadowRoot;
     const all =
@@ -92,7 +92,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     return '255,255,255';
   };
-  // A blend mode mixes what an element paints with what is behind it (W01): the colours a person
+  // A blend mode mixes what an element paints with what is behind it: the colours a person
   // sees are the blended ones. Separable modes only; the rest are left as painted.
   const BLEND: Record<string, (a: number, b: number) => number> = {
     multiply: (a, b) => (a * b) / 255,
@@ -115,7 +115,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     const b = backdrop.split(',').map(Number);
     return a.map((x, i) => Math.round(f(x, b[i]))).join(',');
   };
-  /** opacity(x) in a filter list (W02, W24): it fades the element like the opacity property. */
+  /** opacity(x) in a filter list: it fades the element like the opacity property. */
   const filterOpacity = (f: string): number => {
     let o = 1;
     for (const m of f.matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g)) o *= Number(m[1]) / (m[2] ? 100 : 1);
@@ -175,10 +175,10 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     if (!el || el.nodeType !== 1) return false;
     const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
     if (attr('type') === 'password') return true;
-    // Card number, security code and expiry; not the card's type or the holder's name (round 10).
+    // Card number, security code and expiry; not the card's type or the holder's name.
     const ac = attr('autocomplete');
     if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
-    // Whole words (round 9, R9-1) of everything that names the field (round 10, R10-1): its name, id,
+    // Whole words of everything that names the field: its name, id,
     // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
     // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
     // secretary does not.
@@ -196,7 +196,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
         .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-    // Each source on its own (R11-1): a word never runs into the next source's first word, so a
+    // Each source on its own: a word never runs into the next source's first word, so a
     // name "otp" and a placeholder "Type the code" do not read as "otp type".
     const wordsOf = (t: string) =>
       ` ${split(t)
@@ -210,7 +210,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
       'api token|auth token|access token|refresh token|bearer|secret|credentials?';
     // A word that only names something about the secret is not one: secret santa, the security
-    // question, an API key's name, a password hint (round 10).
+    // question, an API key's name, a password hint.
     const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
     return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
   };
@@ -389,14 +389,14 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       !(el as Element & { checkVisibility: () => boolean }).checkVisibility();
     try {
       if (el.matches(':modal')) parts.push(' data-pb-modal="1"');
-      // The top layer (C8): modal dialogs, open popovers and full-screen elements paint above
+      // The top layer: modal dialogs, open popovers and full-screen elements paint above
       // everything else, whatever their place in the page.
       if (el.matches(':modal, :popover-open, :fullscreen')) parts.push(' data-pb-top="1"');
     } catch {
       // Older engines without :modal or :popover-open.
     }
     if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
-    // The words a person sees on or for a control (Dan, 2026-12-06 01:22): human mode names it
+    // The words a person sees on or for a control: human mode names it
     // only by these; its hidden name (aria-label) stays for full mode.
     if ((CONTROL.test(tag) || CONTROL_ROLE.test(el.getAttribute('role') ?? '')) && !hiddenAncestor) {
       const seen = shownWords(el);
@@ -409,7 +409,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       parts.push(
         ` data-pb-box="${r1(b.left + opts.offsetX)},${r1(b.top + opts.offsetY)},${r1(b.width)},${r1(b.height)}"`,
       );
-      // contain: paint (or strict, content) clips like overflow: clip (W12).
+      // contain: paint (or strict, content) clips like overflow: clip.
       const contains = /\b(?:paint|strict|content)\b/.test(cs.contain ?? '');
       const ov =
         cs.overflowY !== 'visible'
@@ -439,7 +439,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
           }
           parts.push(` data-pb-fg="${f}" data-pb-bg="${bg}"${fromImage ? ' data-pb-bgimg="1"' : ''}`);
         }
-        // Text scaled down past reading (zoom, a transform's scale; W25): its size as drawn.
+        // Text scaled down past reading (zoom, a transform's scale): its size as drawn.
         const oh = (el as HTMLElement).offsetHeight;
         if (oh > 0 && b.height > 0) {
           const px = Number.parseFloat(cs.fontSize) * (b.height / oh);
@@ -454,7 +454,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
         /^(a|button|input|select|textarea|img|summary|label|option|iframe|frame)$/.test(tag) ||
         el.hasAttribute('role');
       if (inView && interesting && hits >= opts.maxHits && b.width >= 1 && b.height >= 1) {
-        // Over the hit-test budget: say so on the node instead of leaving it silently untested (C3).
+        // Over the hit-test budget: say so on the node instead of leaving it silently untested.
         skipped++;
         parts.push(' data-pb-cut="hit"');
       } else if (inView && interesting && b.width >= 1 && b.height >= 1) {
@@ -550,7 +550,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
 }
 
 /**
- * The average colour of each background image that sits behind text (W22), measured in the page
+ * The average colour of each background image that sits behind text, measured in the page
  * before the capture, which then reads it as the text's background. Images from data URLs and the
  * page's own origin only (others cannot be read); a time budget keeps it short. Nothing in the page
  * changes: the images are decoded off the page and drawn on a canvas that is never attached.

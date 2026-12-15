@@ -1,4 +1,4 @@
-// Locks and throttling (Dan, voice, 2026-12-04 17:10 to 17:22, locked). One lock block is the only
+// Locks and throttling. One lock block is the only
 // special part; what it locks on is ordinary logic. Its key is any value worked out the usual way
 // (the host of the current page, the login, a URL matched by a pattern, the machine): everyone who
 // works out the same value shares one pool, and a different value gets its own, without anyone
@@ -91,7 +91,7 @@ function holders(dir: string): { file: string; h: Holder }[] {
 const lastHere = new Map<string, number>();
 
 /**
- * The pool's last entry (R12-4a, R13-1): 0 when there is none, or when the file holds anything
+ * The pool's last entry: 0 when there is none, or when the file holds anything
  * but a time (a crash mid-write by an older version, a partial copy): the next entry replaces it.
  * Only an error reading the file (a transient lock on Windows) answers undefined: wait a moment
  * and try again; acquire gives up on that after a few seconds and names the file.
@@ -119,7 +119,7 @@ function writeAtomic(file: string, text: string): void {
   }
 }
 
-// Pools nobody has used for a while are removed (R12-5): checked at most once a minute.
+// Pools nobody has used for a while are removed: checked at most once a minute.
 const POOL_IDLE_MS = 10 * 60_000;
 let swept = 0;
 function sweepPools(): void {
@@ -162,7 +162,7 @@ export async function acquire(o: LockOptions): Promise<Held> {
   const maxWait = o.maxWait ?? 600_000;
   let waited = false;
   let enteredAt = 0;
-  // Since when the pool's last-entry file could not be read (R13-1): a few seconds of that is an
+  // Since when the pool's last-entry file could not be read: a few seconds of that is an
   // error naming the file, not ten minutes of waiting.
   let unreadableSince = 0;
   for (;;) {
@@ -193,8 +193,8 @@ export async function acquire(o: LockOptions): Promise<Held> {
       }
       const h: Holder = { weight, key: o.key, host: hostname(), pid: process.pid, at: Date.now() };
       writeFileSync(me, JSON.stringify(h));
-      // The entry is stamped once, here: the gap is kept between entries (R12-3), and the holder is
-      // told when it entered. A failure after the hold was written takes the hold back (R12-4b).
+      // The entry is stamped once, here: the gap is kept between entries, and the holder is
+      // told when it entered. A failure after the hold was written takes the hold back.
       try {
         const now = Date.now();
         writeAtomic(join(dir, 'last'), String(now));
@@ -254,7 +254,7 @@ export async function acquire(o: LockOptions): Promise<Held> {
       done = true;
       clearInterval(beat);
       rmSync(me, { force: true });
-      // The last one out removes the pool (R12-5), unless a gap still has to be kept from its
+      // The last one out removes the pool, unless a gap still has to be kept from its
       // last entry (then it goes with the next sweep).
       if (!o.gap && !o.slowDown)
         mutex(dir, () => {
@@ -304,7 +304,7 @@ export function machineName(wsEndpoint?: string): string {
 }
 
 /**
- * $MACHINE (2026-12-04, locked; shape 2026-12-06, design part 7): the machine where the action takes
+ * $MACHINE (shape 2026-12-06, design part 7): the machine where the action takes
  * place now, read-only, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session).
  * The focused app's machine, else the machine the test's browsers run on, else this computer.
  * `here` is true when that is the initiator.

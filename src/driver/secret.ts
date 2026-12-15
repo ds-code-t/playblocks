@@ -1,4 +1,4 @@
-// The one rule for which form fields hold secrets (round 8, R8-4): passwords, card numbers and
+// The one rule for which form fields hold secrets: passwords, card numbers and
 // security codes, one-time codes, PINs. The capture never shows their values, the watch stream
 // writes [redacted], the recorder writes {{secret:value}}. In-page code cannot import, so the
 // capture and the overlay carry this same function's text; src/driver/secret.test.ts checks they
@@ -17,10 +17,10 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
   if (!el || el.nodeType !== 1) return false;
   const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
   if (attr('type') === 'password') return true;
-  // Card number, security code and expiry; not the card's type or the holder's name (round 10).
+  // Card number, security code and expiry; not the card's type or the holder's name.
   const ac = attr('autocomplete');
   if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
-  // Whole words (round 9, R9-1) of everything that names the field (round 10, R10-1): its name, id,
+  // Whole words of everything that names the field: its name, id,
   // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
   // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
   // secretary does not.
@@ -38,7 +38,7 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
       .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-  // Each source on its own (R11-1): a word never runs into the next source's first word, so a
+  // Each source on its own: a word never runs into the next source's first word, so a
   // name "otp" and a placeholder "Type the code" do not read as "otp type".
   const wordsOf = (t: string) =>
     ` ${split(t)
@@ -52,13 +52,13 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
     'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
     'api token|auth token|access token|refresh token|bearer|secret|credentials?';
   // A word that only names something about the secret is not one: secret santa, the security
-  // question, an API key's name, a password hint (round 10).
+  // question, an API key's name, a password hint.
   const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
   return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
 };
 
 /**
- * A definition of which fields count as secret-looking (batch 7, CS 57, G120), as blocks like
+ * A definition of which fields count as secret-looking, as blocks like
  * element types: a reference to one of PlayBlocks' built-in definitions ("do the usual"), or a
  * project's own by input type, autocomplete tokens, words in what names the field, or attributes
  * (each a regular expression on the attribute's value).

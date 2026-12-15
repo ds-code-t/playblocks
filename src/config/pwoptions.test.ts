@@ -1,5 +1,5 @@
-// Every Playwright option of the installed version, findable (batch 4, G97); PlayBlocks sets none of
-// Playwright's features (G96); one line in, one line out.
+// Every Playwright option of the installed version, findable; PlayBlocks sets none of
+// Playwright's features; one line in, one line out.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

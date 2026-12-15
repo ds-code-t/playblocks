@@ -35,8 +35,8 @@ export const publishOp = defineOp({
   summary:
     'Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path',
   tags,
-  // Off until switched on (Dan, 2026-12-05 01:59, locked): nothing is published without a target,
-  // and there is never a default one (10:18). Each publish adds to what the target holds (10:27).
+  // Off until switched on: nothing is published without a target,
+  // and there is never a default one. Each publish adds to what the target holds.
   // The token is read by name from the environment, never from the project.
   params: {
     to: {
@@ -106,7 +106,7 @@ export const serveOp = defineOp({
     out: { type: 'string', default: DASHBOARD_DIR },
   },
   async run(i: { port: number; out: string }, ctx) {
-    // Opening the dashboard is one of the clean-up triggers (G122).
+    // Opening the dashboard is one of the clean-up triggers.
     const { cleanUp } = await import('../records/index.ts');
     try {
       cleanUp(ctx.cwd, resultsDir(ctx.cwd), 'dashboard');

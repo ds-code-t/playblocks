@@ -30,7 +30,7 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
   if (!page || typeof page.on !== 'function') return;
   const w = testWatch(ti);
   await w?.attach(page);
-  // Something notable appeared (batch 3, G90): its picture and composite at once, while it shows.
+  // Something notable appeared: its picture and composite at once, while it shows.
   if (w && ti && !onAppear.has(page)) {
     onAppear.add(page);
     w.onRow((row) => {

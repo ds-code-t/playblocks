@@ -1,4 +1,4 @@
-// One capture per page per moment (composite rebuild C4 and C7).
+// One capture per page per moment.
 // Picture queries, the closed-root and canvas stand-ins and {{page: ...}} read the same composite
 // snapshot instead of each capturing the page again. A capture is reused while the page has not
 // changed: the same URL, scroll and viewport, and the same change count (a counter in the page
@@ -79,7 +79,7 @@ export async function pageCapture(
   // The recipe in force. A page over budget is not captured lighter (batch 8, CS 45: no light
   // version); giant pages are read by the viewport walker and steps find words first on the page.
   const recipe = recipeOf(currentSettings().composite);
-  // Steps choose their sources together with the recipe (Dan, 2026-12-06 00:22, locked).
+  // Steps choose their sources together with the recipe.
   const engine = page.context().browser()?.browserType().name();
   // The capture reads the page (tier "page"); nothing that changes it is picked.
   const plan = sourcesFor(recipe, { surface: 'browser', engine, tier: 'page' });
@@ -95,7 +95,7 @@ export async function pageCapture(
       note: `${recipe.name}: ${plan.use.join(', ')}${plan.missing.length ? `; nobody here tells ${plan.missing.join(', ')}` : ''}`,
     },
   ];
-  // Over the recipe's budget: said once per page, and nothing changes (CS 45).
+  // Over the recipe's budget: said once per page, and nothing changes.
   if (recipe.budgetMs && ms > recipe.budgetMs && !overBudget.has(page)) {
     overBudget.add(page);
     recordEvent({
@@ -110,7 +110,7 @@ export async function pageCapture(
 }
 
 /**
- * A step's own finding counts toward the step budget too (Grok's Casita retest, 2026-12-06): most
+ * A step's own finding counts toward the step budget too: most
  * steps find their element without a capture, so a big page showed no sign of being over budget.
  * The first time finding one element on a page takes longer than the step recipe's budget, the
  * page steps down (as an over-budget capture does) and the run log says so, once per page.

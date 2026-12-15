@@ -25,7 +25,7 @@ test('the slot in front of a step: verify is soft, try is ignore; a check keeps 
   // ensure and verify in front of a claim are the checks they always were
   assert.equal(failureSlot('verify the Status is "Open"'), undefined);
   assert.equal(failureSlot('ensure the Toast is hidden'), undefined);
-  // `try to` is dropped (2026-12-12): not a slot
+  // `try to` is dropped: not a slot
   assert.equal(failureSlot('try' + ' to click the "Dismiss" Button'), undefined);
   assert.equal(failureSlot('click the "Save" Button'), undefined);
 });

@@ -96,7 +96,7 @@ export const machinesList = defineOp({
 });
 
 /**
- * One frame of a machine's whole screen, view only (Dan, 2026-12-06 21:00, batch 4, G102): only
+ * One frame of a machine's whole screen, view only: only
  * when the machine's own configuration allows it, through every guard of the connection, logged and
  * announced on the machine, ended by its time limit; `--stop` ends the share.
  */
@@ -320,7 +320,7 @@ export function answerMap(
     if (locks.get(run)?.token === body.token) locks.delete(run);
     return { ok: true };
   }
-  // A finished test's records from the machine (batch 4, G100), into this results folder.
+  // A finished test's records from the machine, into this results folder.
   if (op === 'results') {
     const results = resolve(process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results'));
     let n = 0;

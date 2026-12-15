@@ -1,4 +1,4 @@
-// The quick look before waiting for an app's web content (Grok's Casita retest, round 3).
+// The quick look before waiting for an app's web content.
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

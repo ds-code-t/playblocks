@@ -40,7 +40,7 @@ export interface Stage {
   ms: number;
   /** Up to 8 dropped nodes with a reason. */
   dropped?: { node: string; why: string }[];
-  /** Picture scores, best first (up to 8). */
+  /** Picture scores, best first. */
   scores?: { node: string; score: number }[];
 }
 
@@ -133,7 +133,7 @@ export function namedSelectors(): Record<string, string> {
 }
 
 /**
- * A named selector as a small flow (2026-12-04): selector('checkout.saveIcon', () => $APP is
+ * A named selector as a small flow: selector('checkout.saveIcon', () => $APP is
  * "Shop" ? 'role=button[name="Save"]' : 'image=icons/save.png@0.8'). Used as @checkout.saveIcon.
  */
 export function selector(name: string, fn: () => string, opts: { threshold?: number } = {}): () => string {

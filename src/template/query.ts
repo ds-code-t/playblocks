@@ -87,7 +87,7 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
   }
   for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);
   compiled.set(src, e);
-  // A bound (investigation 6, 2026-12-11): a template that splices a changing value into an
+  // A bound: a template that splices a changing value into an
   // expression makes a new entry on every pass of a loop. The oldest go first.
   if (compiled.size > COMPILED_MAX) compiled.delete(compiled.keys().next().value as string);
   return e;

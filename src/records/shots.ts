@@ -34,7 +34,7 @@ export interface VisualSettings {
   /** Changed groups of at most this many touching cells are dropped as noise (0, the default: none). */
   noiseCells: number;
   /**
-   * The two switches (Dan, 2026-12-06, batch 3, G85), both on by default: keep the step pictures, and
+   * The two switches, both on by default: keep the step pictures, and
    * score them (change share, changed boxes, the picture's hash). Pictures off with scoring on is
    * "score only": each picture is scored on the machine that took it, then dropped.
    */
@@ -115,7 +115,7 @@ export function dhash(grid: Float32Array): string {
 }
 
 /**
- * A picture's colour fingerprint (Dan, 2026-12-06 18:07, batch 3, G84): its main colours and their
+ * A picture's colour fingerprint: its main colours and their
  * shares, layout ignored, so two very different pages of one app or theme still come out close.
  * Colours are cut to 8 levels a channel; the background (the commonest colour along the edges) comes
  * first: `bg:<rgb>;<rgb>:<share>,...` with up to 6 colours, shares in hundredths.
@@ -480,7 +480,7 @@ export function processShots(
     const id = put(i, ext);
     if (c && c.chg === 0 && prev?.pic) {
       // Different bytes the grid can't see (a caret, one pixel): a tiny change gets a tiny score,
-      // never "unchanged" (Dan, 2026-12-06 18:00).
+      // never "unchanged".
       const px = pixelChange(prev.pic, d.pic);
       rows.push({ ...base, img: id, chg: px.share, ...(px.box ? { boxes: [px.box] } : {}) });
       shownId = id || shownId;

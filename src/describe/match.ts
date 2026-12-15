@@ -1,4 +1,4 @@
-// One set of match modes for every kind of text matching (Dan, 2026-12-03, locked at 18:31):
+// One set of match modes for every kind of text matching:
 // checks of values, page elements, desktop labels, dropdown options. The quote decides the mode:
 //   "x"  normal: whitespace normalized, case kept
 //   'x'  ignore case: whitespace normalized, any case

@@ -7,7 +7,7 @@
   const { html, render: draw, nothing, styleMap } = window.pbLit;
   const params = new URLSearchParams(location.search);
   const SOURCES = ['index.db', ...params.getAll('src')];
-  // The coloured strip (2026-12-06): local and published dashboards keep one layout, each marked.
+  // The coloured strip: local and published dashboards keep one layout, each marked.
   fetch('site.json')
     .then((r) => (r.ok ? r.json() : undefined))
     .then((site) => {
@@ -241,7 +241,7 @@
       ? html`<a href="#" data-run=${id} data-go="1">${id}</a>${st || there.status ? html` ${status(st || there.status)}` : nothing} `
       : html`<span title="not in this index">${id}</span> `;
   }
-  // The versions a run used (Dan, 2026-12-04 14:00): to see when an error started, after an upgrade.
+  // The versions a run used: to see when an error started, after an upgrade.
   function versionLine(l, appv) {
     const tools = [
       ['Node', l.node_v],
@@ -308,7 +308,7 @@
         ${
           show('errors')
             ? errors.map(
-                // The project's possible causes (G135) in their own colour, marked as the project's.
+                // The project's possible causes in their own colour, marked as the project's.
                 (e) => html`<pre>[${e.scope}] ${e.loc || ''}
 ${String(e.msg)
   .split('\n')
@@ -397,7 +397,7 @@ ${String(e.msg)
     state.liveTimer = setInterval(tick, 1000);
   }
 
-  // What a picked item links to (Dan, 2026-12-04 14:25): a run's parent, reruns and branches, and
+  // What a picked item links to: a run's parent, reruns and branches, and
   // the runs that touched the same entities; an entity's runs. Each with why it is linked.
   function linksOf(pick) {
     const out = new Map();

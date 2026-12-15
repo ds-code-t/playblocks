@@ -1,4 +1,4 @@
-// The search tools (Dan, 2026-12-06 14:44): find (tier 1), narrow (tier 2), exact (tier 3), and
+// The search tools: find (tier 1), narrow (tier 2), exact (tier 3), and
 // the analysis on demand. Thin layers over core.ts; every reply is lines with pointers, its size and
 // the exact next call (reply rules shared with the log tools).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// Markers and live state (Dan, 2026-12-06 01:47, call 19): error, warning and info markers attached
+// Markers and live state: error, warning and info markers attached
 // to a field are checkable; plain words (value, checked, filled) mean what a person sees now; the
 // HTML attribute is named explicitly, under the hood, and allowed in human mode.
 import { expect } from '@playwright/test';

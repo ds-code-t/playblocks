@@ -1,4 +1,4 @@
-// How a clip is scored (batch 3, G93): structure seven tenths, picture three tenths; either alone.
+// How a clip is scored: structure seven tenths, picture three tenths; either alone.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Clip, clipScore } from './clips.ts';

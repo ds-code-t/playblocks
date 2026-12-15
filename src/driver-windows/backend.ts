@@ -41,7 +41,7 @@ export interface UiaBackend {
   focus(runtimeId: string): Promise<void>;
   resize(root: string, width: number, height: number): Promise<void>;
   screenshot(rect: [number, number, number, number]): Promise<Buffer>;
-  /** Words read from the screen by the system's OCR, when the backend has it (C10). */
+  /** Words read from the screen by the system's OCR, when the backend has it. */
   ocr?(
     rect: [number, number, number, number],
   ): Promise<{ text: string; line: string; rect: [number, number, number, number] }[]>;
@@ -70,7 +70,7 @@ export interface UiaBackend {
   windowShot?(w: number, h: number): Promise<Buffer>;
   /**
    * Draw shapes over the window in a see-through, always-on-top, click-through window that follows
-   * it and never takes the focus (batch 13, G154); an empty list closes it.
+   * it and never takes the focus; an empty list closes it.
    */
   overlay?(shapes: OverlayShape[]): Promise<void>;
 }
@@ -128,7 +128,7 @@ export class RecordedUiaBackend implements UiaBackend {
     return Promise.resolve();
   }
 
-  /** Answer an app start as if it ended in a window that was already open (G206). */
+  /** Answer an app start as if it ended in a window that was already open. */
   preexisting = false;
   async attach(t: WindowTarget) {
     this.calls.push({ fn: 'attach', args: [t] });

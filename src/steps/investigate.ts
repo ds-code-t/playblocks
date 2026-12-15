@@ -20,7 +20,7 @@ export interface Investigation {
 
 /**
  * Known causes, each a pattern in the failure message and what it means: the pattern entries of
- * the possible-cause registry (G135), worded tentatively (G134).
+ * the possible-cause registry, worded tentatively.
  */
 export const KNOWN_CAUSES: { cause: string; re: RegExp }[] = BUILTIN_CAUSES.filter((c) =>
   c.when.startsWith('/'),

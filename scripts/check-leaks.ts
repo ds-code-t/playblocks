@@ -1,5 +1,5 @@
 // After the e2e suite: no Workbench host (`host serve`) started from a test's temp folder may still
-// be running (round 8, R8-8; AGENTS.md: tests clean up what they start). Lists them, stops them, and
+// be running (AGENTS.md: tests clean up what they start). Lists them, stops them, and
 // fails the run so the leaking test gets fixed. Linux and Mac read each process's folder; Windows
 // has no cheap way to, so it only checks there are none from this repo's temp folders by command line.
 import { execFileSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-// The IP allowlist (Dan, 2026-12-06): addresses and subnets in CIDR form (10.20.0.0/16,
+// The IP allowlist: addresses and subnets in CIDR form (10.20.0.0/16,
 // 192.168.1.7, fd00::/8). Loopback is never implied: a machine server lists what it accepts.
 import { isIP } from 'node:net';
 import { PbError } from '../registry/index.ts';

@@ -1,4 +1,4 @@
-// One set of match modes everywhere (Dan, 2026-12-03, locked): "x" normal (whitespace tidied, case
+// One set of match modes everywhere: "x" normal (whitespace tidied, case
 // kept), 'x' any case, `x` exact, ~x~ letters only; line breaks count only when the expected text
 // has one.
 import { expect } from '@playwright/test';

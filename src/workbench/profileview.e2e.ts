@@ -1,4 +1,4 @@
-// A profile's effective view (batch 11, G143) and the ready Main Area block (batch 10, G129): the
+// A profile's effective view and the ready Main Area block: the
 // Workbench draws every entry in force, inherited ones greyed with their source and their actual
 // definition; Delete writes the entry on the profile's block; the Main Area sits ready, undefined.
 import assert from 'node:assert/strict';

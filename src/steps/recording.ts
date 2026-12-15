@@ -57,7 +57,7 @@ interface Rec {
   off: Map<string, string>;
   /** What was saved, for diagnosis.md. */
   summary?: string[];
-  /** What listens to the element a failed phrase acted on (G18). */
+  /** What listens to the element a failed phrase acted on. */
   listeners?: Listening[];
 }
 
@@ -78,7 +78,7 @@ interface Listening {
 
 /**
  * The element a failed phrase was acting on: the event listeners on it, its ancestors and the
- * window, with where each handler is defined (G18). Chromium only; read at once, while the element
+ * window, with where each handler is defined. Chromium only; read at once, while the element
  * is still there, and written with the rest of the recording.
  */
 export async function noteFailingElement(

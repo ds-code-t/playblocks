@@ -1,4 +1,4 @@
-// The browser as an entity with properties (Dan, 2026-12-03, locked at 15:40, 15:45 and 15:50).
+// The browser as an entity with properties.
 // Emulation is the ordinary set phrase on the browser: set the browser's "Screen size" to
 // "375x812". What Playwright can only set when a browser opens (device, time zone, language, user
 // agent, ...) is given on the step that opens it (open a new Browser as "Alice" with "Device"

@@ -1,4 +1,4 @@
-// Settings that cascade (Dan, 2026-12-03, locked): PlayBlocks' defaults, the project, a test or
+// Settings that cascade: PlayBlocks' defaults, the project, a test or
 // flow, any block with steps inside, and a single step; the nearest one wins. Also the screenshot
 // phrase and the log block's type.
 import { expect } from '@playwright/test';

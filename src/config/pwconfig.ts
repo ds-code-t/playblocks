@@ -1,4 +1,4 @@
-// Playwright's config in the master block (Dan, voice, 2026-12-04 16:33 to 16:39, locked).
+// Playwright's config in the master block.
 // `playwright.config.ts` stays exactly as Playwright expects; the master block's top slot shows it
 // as a fixed block. Simple values (workers, retries, headless ...) are form fields that rewrite the
 // file in place, keeping its layout and comments: only the value's own characters change. Anything
@@ -218,7 +218,7 @@ export const PW_OVERLAPS: Record<string, string> = {
 };
 
 /**
- * Every option the installed Playwright supports (Dan, 2026-12-06, batch 4, G97), read from that
+ * Every option the installed Playwright supports, read from that
  * version's own type definitions, so the list is right for that version and carries Playwright's own
  * description. Top-level settings and use.<name> (test and worker options).
  */

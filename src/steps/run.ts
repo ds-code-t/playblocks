@@ -275,7 +275,7 @@ export type { StepMode };
 
 export interface PbOptions {
   /**
-   * The step's own definitions (batch 17, G166; written in a spec as fused definitions, 2026-12-14): for this step and its nested steps, worked out
+   * The step's own definitions (written in a spec as fused definitions, 2026-12-14): for this step and its nested steps, worked out
    * only when used ({{A}}); a value is itself, a function decides each time (data's cache helpers).
    */
   defines?: Record<string, unknown>;
@@ -313,14 +313,14 @@ export interface PbOptions {
    * pb('save "{{users}}" as "users"', { with: { users: table([...]) } })
    */
   with?: Record<string, unknown>;
-  /** Settings for this step and everything nested under it (Dan, 2026-12-03): { phrasePause: 200 }. */
+  /** Settings for this step and everything nested under it: { phrasePause: 200 }. */
   settings?: SettingsPatch;
-  /** The step's own table (Dan, 2026-12-03): each column reads the first row, {{row}}, {{rows}}. */
+  /** The step's own table: each column reads the first row, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
-  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with anything nested under it. */
+  /** Disabled: kept in the code and skipped, with anything nested under it. */
   skip?: boolean;
   /**
-   * Remember (Dan, 2026-12-04, locked): the step's value is worked out once and reused while
+   * Remember: the step's value is worked out once and reused while
    * inside the chosen block (the nearest loop, the parent step, or the test), with an optional
    * maximum age. { within: 'loop', maxAge: '5m' }
    */
@@ -351,7 +351,7 @@ export function usePage(page: Page, testInfo: TestInfo | undefined = info()): vo
 
 let defaultPage: Page | undefined;
 
-// Inside a flow, the caller is reachable only on purpose: {{parent: key}} (Dan, 2026-12-03).
+// Inside a flow, the caller is reachable only on purpose: {{parent: key}}.
 registerSource('parent', (key) => {
   const p = flowParent();
   if (!p)
@@ -368,7 +368,7 @@ onFlowStart((input, scope, opts) => {
 });
 
 export function currentPage(): Page | undefined {
-  // A flow given a page on purpose uses it (Dan, 2026-12-03, locked).
+  // A flow given a page on purpose uses it.
   const fp = flowPage() as Page | undefined;
   if (fp) return fp;
   const ti = info();
@@ -385,7 +385,7 @@ function nameMatcher(
   d?: Pick<Description, 'match' | 'caseSensitive' | 'mode'>,
 ): RegExp {
   const raw = String(resolve(text));
-  // The quotes decide the match (Dan, 2026-12-03, locked): "x" normal, 'x' any case, `x` exact, ~x~ letters.
+  // The quotes decide the match: "x" normal, 'x' any case, `x` exact, ~x~ letters.
   const mode = d?.mode ?? 'normal';
   if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, mode === 'ignore-case' ? 'i' : '');
   const how = d?.match === 'starts' ? 'starts' : d?.match === 'ends' ? 'ends' : exact ? 'is' : 'contains';
@@ -399,7 +399,7 @@ export type Root = Page | Locator | FrameLocator;
 export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
 /**
  * The same, as a filter chained on a locator (loc.locator(NOT_OVERLAY)): it tests each candidate
- * instead of matching the whole document and intersecting (Grok's Casita retest, 2026-12-06).
+ * instead of matching the whole document and intersecting.
  */
 export const NOT_OVERLAY = `pb=${JSON.stringify({ op: 'operand', o: { k: 'css', v: '*' }, self: true })}`;
 
@@ -436,7 +436,7 @@ const CONTAINER_ROLES = new Set([
 
 const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.category.trim());
 
-/** Conditional variants of the type being found, settled on the page for this find (CS 36). */
+/** Conditional variants of the type being found, settled on the page for this find. */
 let holdsNow: Holds | undefined;
 /** A row with no row markup, given as context: the words-first locator keeps its band. */
 let rowBandNow: Description | undefined;
@@ -469,8 +469,8 @@ function categoryQueryOf(c: Category): string | undefined {
 }
 
 /**
- * Attribute-name cleaning lists and the picture match switch (setting names; batch 5, G109/G111). The
- * prefix lists live in profiles (lexicon row 10): the built-in profile tree's branch in force (the
+ * Attribute-name cleaning lists and the picture match switch (setting names). The
+ * prefix lists live in profiles: the built-in profile tree's branch in force (the
  * general list on global), the platform profiles in force, then the project's own (`names.prefixes`);
  * the consonant-pair pattern comes from the tree too, and any profile node can switch it off.
  */
@@ -560,12 +560,12 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
   const cat = d.category ? categoryOf(d, holdsNow) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
-  // What a comparison word reads (held 2026-12-11 17:35): what the element holds. Text that is not
+  // What a comparison word reads: what the element holds. Text that is not
   // the exact name came with a comparison word (containing, starting with, ending with, matching,
   // with). On a type whose elements hold a value of their own (a Textbox, a Dropdown) it is compared
   // with what is typed or chosen, and only the name in front of the type and "labelled" read the
   // label. On any other type what an element holds is its text, found as before.
-  // "with the text "Ann"" (batch 5) is the element's own text, exactly: the same reading.
+  // "with the text "Ann"" is the element's own text, exactly: the same reading.
   const ownText = d.spelling?.textWord === 'with the text';
   if (d.text !== undefined && (!d.exact || ownText) && !d.byName && namedApart(cat)) {
     const pattern = nameMatcher(d.text, d.exact, d);
@@ -577,7 +577,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
     );
   }
-  // A type's own meaning for the comparison word (batch 5, G106): a routing block, a query with
+  // A type's own meaning for the comparison word: a routing block, a query with
   // $words standing for the quoted words; an empty slot keeps the built-in meaning.
   const slot = d.text !== undefined && cat?.words ? cat.words[wordSlotOf(d)] : undefined;
   if (slot) {
@@ -590,7 +590,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   }
   const hiddenToo = mode === 'full' || d.states.includes('invisible');
   const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
-  // States are no longer handed to getByRole: one predicate serves filters and checks (G140).
+  // States are no longer handed to getByRole: one predicate serves filters and checks.
   const st: Record<string, boolean> = {};
   let loc: Locator;
   if (cat?.query) {
@@ -619,7 +619,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   } else if (cat?.roles.length) {
     // On a very large page the name is compared in PlayBlocks' engine, chained on the role's
     // matches: the browser-side name reads each element's labels, which Chromium finds by walking
-    // the whole document per element (20 s for 20,000 buttons; Grok's Casita retest, 2026-12-06).
+    // the whole document per element (20 s for 20,000 buttons).
     const fast = largeDocument && name && d.match !== 'regex';
     const opts = { ...(name && !fast ? { name } : {}), ...st, includeHidden: hiddenToo };
     const all = cat.roles.map((r) => {
@@ -636,14 +636,14 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     loc = all.reduce((a, b) => a.or(b));
   } else {
     // A type found by its text with no text given (`the 1st Text`, `the Text containing "call"` in the
-    // locked grammar): any element showing some text (judgment call, 2026-12-12).
+    // locked grammar): any element showing some text.
     loc = root.getByText(name ?? /\S/);
   }
-  // Human mode names only what a person sees (Dan, 2026-12-06 01:22, locked): the words a step
+  // Human mode names only what a person sees: the words a step
   // gives must be drawn on or for the element, not only heard by a screen reader or pushed out of
   // sight. An element type can allow hidden names (Category.hiddenNames, e.g. an icon button type).
   // Containers (tables, lists, regions, dialogs) are named by a heading or label near them, so
-  // the rule is for the things a person acts on and reads (judgment call 21). A control is also
+  // the rule is for the things a person acts on and reads. A control is also
   // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
   const letters = d.mode === 'letters';
   const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
@@ -674,7 +674,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       if (byShown) loc = loc.or(byShown);
     }
   }
-  // Words first (batch 5, G105): the quoted words, then the type's routes (linked, shared box, flat
+  // Words first: the quoted words, then the type's routes (linked, shared box, flat
   // run, column band, row label, value beside, linked name, attributes, look). Every element any
   // source names joins one set, in page order, no ranking. A type named by its look alone, and a
   // Column, are found by the route only.
@@ -695,7 +695,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
           });
     if (wq) {
       const wl = root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`);
-      // A type whose own words name it only when it has no header (a Cell; held 2026-12-11 23:29)
+      // A type whose own words name it only when it has no header (a Cell)
       // is found by its words through the route alone: the role's own name would bring back every
       // cell that shows the words.
       const headerNamed = d.text !== undefined && !!cat.routes?.includes('on it without a header');
@@ -714,14 +714,14 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // Filters come from the same root, so they stay in the same frame.
   const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
-    // One predicate for filters and checks (batch 10, G140): the matched variant's slot, the type's,
+    // One predicate for filters and checks: the matched variant's slot, the type's,
     // the default element's, else the built-in meaning.
     const tree = stateTree(s, d.category, d.variant, holdsNow);
     if (tree) {
       loc = keep(loc, tree);
       continue;
     }
-    // Shown or not (batch 5, item 19; held 2026-12-12 03:01 to 03:10): visible and displayed keep
+    // Shown or not (batch 5, item 19): visible and displayed keep
     // the shown ones; invisible and hidden keep those present but not shown (by default they agree;
     // a type can tell them apart).
     if (s === 'visible' || s === 'displayed' || s === 'invisible' || s === 'hidden') {
@@ -760,7 +760,7 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
     // No position: every match here; find() takes the first in reading order once every filter
     // (areas, exclusions) is applied.
     if (mode === 'full') {
-      // Full mode ranks what a person sees first (Dan, 2026-12-05 22:30, locked): shown ones, then
+      // Full mode ranks what a person sees first: shown ones, then
       // hidden ones, page order within each, for a single pick and for numbering alike.
       const shown = loc.filter({ visible: true });
       const hidden = loc.filter({ visible: false });
@@ -822,7 +822,7 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
   if (!idx.length) throw new PbError('E_NOT_FOUND', 'no element matches the description and its context');
   const at = d.ordinal === undefined ? 0 : d.ordinal === -1 ? idx.length - 1 : d.ordinal - 1;
   if (idx[at] === undefined) throw new PbError('E_NOT_FOUND', `there is no element number ${d.ordinal}`);
-  // Several matches and no position: the first in reading order (2026-12-04, locked).
+  // Several matches and no position: the first in reading order.
   return loc.nth(idx[at]);
 }
 
@@ -911,7 +911,7 @@ export async function locate(
       }
     }
   }
-  // Conditional variants (CS 36): settle each "when" and "unless" query here, once per find.
+  // Conditional variants: settle each "when" and "unless" query here, once per find.
   const raw = d.category ? getCategory(d.category) : undefined;
   const conds = [
     ...new Set(
@@ -973,7 +973,7 @@ async function locateIn(
     const inner = (await locate(page, c.target, mode, root)).first();
     root = isFrame(c.target) ? inner.contentFrame() : inner;
   }
-  // "... in the 2nd group" (Dan, 2026-12-05 23:45, locked): the matches that share their closest
+  // "... in the 2nd group": the matches that share their closest
   // container, numbered in page order; a parent or grandparent group is the same step repeated.
   const inGroup = d.context.find((x) => x.rel === 'in' && x.target.group !== undefined);
   largeDocument = await isLargeDocument(page);
@@ -987,7 +987,7 @@ async function locateIn(
   } finally {
     largeDocument = false;
   }
-  // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
+  // A Section is found by its label too, unless the project defines it.
   if (d.text !== undefined && d.category && isBuiltinSection(d.category)) {
     const byLabel = await sectionsByLabel(root, d);
     if (byLabel) base = base.or(byLabel);
@@ -1069,7 +1069,7 @@ function isBuiltinSection(name: string): boolean {
 }
 
 /**
- * Sections found by their label (Dan, 2026-12-05 23:45, locked): from the label text, climb the
+ * Sections found by their label: from the label text, climb the
  * ancestors and keep the biggest container where that text is still the first visible text, nothing
  * interactive comes before it, and real content follows it; stop before an ancestor that would also
  * take in a neighbouring section's label.
@@ -1162,7 +1162,7 @@ async function compositeReveal(first: Locator): Promise<void> {
   }
   const off = [...new Set(steps.map((r) => r.action).filter((x) => !allow[x as keyof typeof allow]))];
   const allowLine = `reveal: { ${off.map((x) => `${x}: true`).join(', ')} } would let steps do it on their own`;
-  // Hover-only content (batch 11, Q5, G148) is not displayed until hovered: "appears on hover".
+  // Hover-only content is not displayed until hovered: "appears on hover".
   throw new PbError('E_STATE', `the element is not shown yet: a person would first ${say}`, {
     possibleCause: steps.some((r) => r.action === 'hover')
       ? `appears on hover: it may show only while the mouse is over it, and the test may not ${say} first (${allowLine})`
@@ -1352,7 +1352,7 @@ async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Lo
 export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const first = loc.first();
   // One look at the element: there, drawn, and not pushed off the page's start. One call instead
-  // of three: on a big page each call costs a pass, and a trace snapshot (Grok's Casita retest).
+  // of three: on a big page each call costs a pass, and a trace snapshot.
   // evaluateAll does not wait: nothing there is an answer too.
   // Stand-ins (canvas text, closed roots) refuse evaluateAll, at once: the old way then.
   const look = await Promise.resolve()
@@ -1377,7 +1377,7 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
   if (look === 'none') return;
   if (look?.shown && !look.off) return;
   if (!look && !(await first.count())) return;
-  // A slide-out menu (call 16) is drawn but pushed off the page's start, where no scrolling
+  // A slide-out menu is drawn but pushed off the page's start, where no scrolling
   // reaches: closed like a collapsed panel, so it follows the same rule.
   if (!look && (await first.isVisible())) {
     let off = false;
@@ -1447,7 +1447,7 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
   for (const el of controls) await el.click();
 }
 
-/** What steps opened by themselves in the phrase running now (batch 8, CS 54/55). */
+/** What steps opened by themselves in the phrase running now. */
 let openedNow: string[] = [];
 
 /**
@@ -1463,7 +1463,7 @@ function autoOpened(what: string, kinds: string[]): void {
   });
 }
 
-// ---------- passkeys (Dan, 2026-12-03, locked) ----------
+// ---------- passkeys ----------
 
 const authenticators = new WeakMap<Page, { cdp: import('@playwright/test').CDPSession; id: string }>();
 
@@ -1525,7 +1525,7 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return list.length;
 }
 
-// ---------- repeat for every / any (Dan, 2026-12-03, locked) ----------
+// ---------- repeat for every / any ----------
 
 /** The element the current item of a "repeat for ...:" with a colon scopes element queries to. */
 const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator } | undefined>();
@@ -1534,13 +1534,13 @@ function useEachRoot(ctx: RunCtx): void {
   const r = eachRoot.getStore();
   if (r && r.page === ctx.page) {
     ctx.root = r.loc;
-    // "it" in steps nested under a colon with a subject is that subject (batch 26, G175).
+    // "it" in steps nested under a colon with a subject is that subject.
     ctx.prev ??= r.loc;
   }
 }
 
 /**
- * Where a loop's "as" name goes (batch 21, G170): the data side stores a named element (its
+ * Where a loop's "as" name goes: the data side stores a named element (its
  * description, trusted key and snapshot, with .live and .query). The default saves the member as it
  * was found; the data builder replaces it with its own store.
  */
@@ -1593,13 +1593,13 @@ function readTarget(desc: string): Target {
   throw new PbError('E_INPUT', `cannot read the description "${desc}"`);
 }
 
-/** The short "no action" label (batch 28): the step ran on nothing, so nothing was done. */
+/** The short "no action" label: the step ran on nothing, so nothing was done. */
 function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
   recordEvent({ type: 'noAction', text: writeAction({ ...a, noAction: undefined }), why });
   info()?.annotations.push({ type: 'no action', description: writeAction(a) });
 }
 
-/** The empty-set setting for every (batch 21): fail (default), warn or silent. */
+/** The empty-set setting for every: fail (default), warn or silent. */
 function emptyEveryAllows(what: string): boolean {
   const how = currentSettings().emptyEvery ?? 'fail';
   if (how === 'fail') return false;
@@ -1666,7 +1666,7 @@ export async function itemsOf(
     if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
     const loc = await find('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
     const items = await frozenCopies(loc);
-    // Each element is held by a handle (nothing is written into the page; Dan, 2026-12-06 01:37):
+    // Each element is held by a handle (nothing is written into the page):
     // a pass finds it where it now sits among the matches, or skips it when it is gone.
     const handles = await loc.elementHandles();
     const locAt = async (k: number): Promise<Locator | undefined> => {
@@ -1741,7 +1741,7 @@ async function lexItems(
 }
 
 /**
- * Run body once per item, in order (Dan, 2026-12-03, locked). Each pass saves the item as
+ * Run body once per item, in order. Each pass saves the item as
  * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
  * by name, and an element's queries search inside it. Gives back how many passes ran.
  */
@@ -1801,7 +1801,7 @@ export interface RunCtx {
   pinnedFocus?: Session | null;
   session?: Session;
   ti?: TestInfo;
-  /** A drag's destination found by the lexicon (G177), when both sides are locked-grammar queries. */
+  /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   dragTo?: Locator;
   /** "in the \"Calculator\" App," / "on the desktop,": the app for the rest of this sentence. */
   app?: App;
@@ -1809,7 +1809,7 @@ export interface RunCtx {
   acted?: Locator;
   /** What carries over between phrases run in an app ("in the X Table," inside it, "it"). */
   appState?: DriverState;
-  /** Steps nested under a loop that ends the sentence with a colon (batch 28): run once per pass. */
+  /** Steps nested under a loop that ends the sentence with a colon: run once per pass. */
   nested?: () => unknown | Promise<unknown>;
 }
 
@@ -1830,8 +1830,8 @@ function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
  */
 const text = (v?: string) => {
   const src = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
-  // An action uses the value: tagged literals come off (batch 16, G164). A value that is one
-  // reference is the data side's lazy value, resolved here where the phrase uses it (G162).
+  // An action uses the value: tagged literals come off. A value that is one
+  // reference is the data side's lazy value, resolved here where the phrase uses it.
   const one = /^\s*\{\{[\s\S]*\}\}\s*$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src);
   const lazy = one ? oneLazy(src.trim()) : undefined;
   const got = lazy?.get();
@@ -1906,11 +1906,11 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
-  // Built-in profiles: each frame's markers, once per address (G112, G145).
+  // Built-in profiles: each frame's markers, once per address.
   await ensurePacks(ctx.page).catch(() => undefined);
-  // The profile in force (G116): its types above the project's own; an unsettled clash fails here.
+  // The profile in force: its types above the project's own; an unsettled clash fails here.
   ensureProfile(currentSettings().profile);
-  // The Main Area (batch 10, G129): when a project or profile defines it, every step without a
+  // The Main Area: when a project or profile defines it, every step without a
   // context of its own starts there (a frame means its inside); undefined, a step looks everywhere.
   const main = ctx.root ? undefined : await mainAreaRoot(t, ctx);
   const root = ctx.root ?? main ?? ctx.page;
@@ -1927,7 +1927,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     .count()
     .catch(() => -1);
   const findMs = Math.round(performance.now() - t0);
-  // Every answer says its route (batch 5, G105): on it, linked, shared box, flat run, column band...
+  // Every answer says its route: on it, linked, shared box, flat run, column band...
   const route = n > 0 && deepOn() ? await wordsRoute(loc, t, mode) : undefined;
   deepEntry(
     'find',
@@ -1985,18 +1985,18 @@ const PIN_AFTER_MS = 500;
 const pinSetter = (id: string) => `pb=${JSON.stringify({ pinSet: id })}`;
 const isPinned = (l: Locator) => /pb=\{"pin":"p\d+"\}/.test(String(l));
 
-/** A category that looks anywhere on the page (Dan, 2026-12-03, locked): Loading, dialogs, pop-ups. */
+/** A category that looks anywhere on the page: Loading, dialogs, pop-ups. */
 function looksAnywhere(t: Description): boolean {
   return !!t.category && getCategory(t.category)?.where === 'anywhere';
 }
 
-/** Whether a project or a profile defines the reserved type Main Area (G129). */
+/** Whether a project or a profile defines the reserved type Main Area. */
 function mainAreaDefined(): boolean {
   return !!getCategory('Main Area');
 }
 
 /**
- * The Main Area as a root (G129): its first shown match; a frame means its inside. Undefined when
+ * The Main Area as a root: its first shown match; a frame means its inside. Undefined when
  * nobody defines it, when it shows nothing now (the whole page then), or for the Main Area itself
  * and the types that look anywhere (Loading, dialogs, pop-ups).
  */
@@ -2036,7 +2036,7 @@ async function lookAnywhere(
   searched: Root = ctx.root ?? ctx.page,
   everywhere = false,
 ): Promise<Locator> {
-  // Batch 10 (G129): with no Main Area and no context of its own, every type looks everywhere: the
+  // Batch 10: with no Main Area and no context of its own, every type looks everywhere: the
   // page first, then every frame (open shadow roots are searched everywhere); the first that has
   // matches gives them, so with no position the first is taken.
   if ((!everywhere && !looksAnywhere(t)) || typeof ctx.page.frames !== 'function') return here;
@@ -2104,7 +2104,7 @@ export interface StepContext {
  * { override: true } is given. Example:
  *   defineStep(/log in as "(.+)"/, async ({ page }, user) => { ... });
  */
-/** A typed slot of a project step (Dan, 2026-12-02): the Workbench builds its field from this. */
+/** A typed slot of a project step: the Workbench builds its field from this. */
 export interface SlotDef {
   type: 'text' | 'number' | 'boolean' | 'choice' | 'colour' | 'element' | 'key' | 'date';
   help?: string;
@@ -2371,11 +2371,11 @@ const INPUT_VERBS = new Set([
 ]);
 
 /**
- * "every" over a page that changes as it goes (Dan, voice, 2026-12-05 22:35 to 22:40, locked).
+ * "every" over a page that changes as it goes.
  * The set is picked once, in page order; each element is held and keeps a signature (the nearest
  * ID up to the set's container, its text, tag, role, name, label, link, test id and the text of
  * its row or card). Before each action the held element is used if it is still there. When the
- * page redrew it, it is found again by scoring (Dan, 2026-12-06 12:24, locked; describe/refind.ts):
+ * page redrew it, it is found again by scoring (describe/refind.ts):
  * every element matching now that was not acted on is scored, the only exact match wins outright,
  * otherwise one is taken only when it clearly beats the runner-up. Identical lookalikes are settled
  * by the count alone (as many left as still to do). With no clear winner the step stops and says
@@ -2387,9 +2387,9 @@ async function actOnEach(
   act: (l: Locator) => Promise<unknown>,
   _ctx: RunCtx,
 ): Promise<void> {
-  // Nothing is written into the page (Dan, 2026-12-06 01:37, locked): each element is held by a
+  // Nothing is written into the page: each element is held by a
   // handle (DevTools keeps it; the page cannot see it) and by its signature for when it is redrawn.
-  // The profile's trust in attributes (CS 46, G119): distrusted ones are no clue, trusted ones are.
+  // The profile's trust in attributes: distrusted ones are no clue, trusted ones are.
   const trust = trustInForce();
   const sign = (els: Element[], tr: { trust: string[]; distrust: string[] }): Signature[] => {
     // The set's container: the nearest common ancestor; IDs count only inside it.
@@ -2505,7 +2505,7 @@ async function actOnEach(
       level: 'info',
       msg: `every: element ${i + 1} of ${n} found again (${choice.how}: ${choice.why})`,
     });
-    // An identity fallback: found again with no trusted attribute to rest on (CS 46, G119).
+    // An identity fallback: found again with no trusted attribute to rest on.
     if (!restsOnTrusted(sigs[i], now[choice.pick])) identityFallback(`every: element ${i + 1} of ${n}`);
     const k = free[choice.pick];
     handles[i] = nowEls[k];
@@ -2540,7 +2540,7 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 
 /** The mouse phrases (Phase 52): press it on an element, release it, move it. */
 /**
- * The path the mouse takes for this phrase (Dan, 2026-12-05, locked): what the phrase says, else
+ * The path the mouse takes for this phrase: what the phrase says, else
  * its element type's default (a menu item goes horizontally first), else straight.
  */
 function pathOf(a: StepAction, t: Target | undefined = a.target): 'straight' | 'horizontal' | 'vertical' {
@@ -2599,7 +2599,7 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
 }
 
 /**
- * The keys a press phrase presses here (Dan, voice, 2026-12-04 17:15): a shortcut's name (Select
+ * The keys a press phrase presses here: a shortcut's name (Select
  * all, Copy …) becomes its keys for this system; a key block takes this system's slot. Undefined:
  * the block has no keys for this system, so nothing is pressed.
  */
@@ -2731,11 +2731,11 @@ async function checkState(
   timeout?: number,
   d?: Description,
 ): Promise<void> {
-  // One predicate (batch 10, G140): the check is the filter on the step's element, then an
+  // One predicate: the check is the filter on the step's element, then an
   // assertion on what is left. A shown word keeps its own code unless a type's slot says otherwise
   // (Option's displayed: a person could pick it). In checks, displayed and visible are one word.
-  // displayed and visible are similar words (held 03:07 to 03:10): each reads its own slot first,
-  // then the other's; so do invisible and hidden (03:01 to 03:03).
+  // displayed and visible are similar words: each reads its own slot first,
+  // then the other's; so do invisible and hidden.
   const tree =
     st === 'visible'
       ? (stateTree('visible', d?.category, d?.variant) ?? stateTree('displayed', d?.category, d?.variant))
@@ -2770,7 +2770,7 @@ async function checkState(
       ? e.poll(() => loc.evaluate(fn), { timeout }).not
       : e.poll(() => loc.evaluate(fn), { timeout })
     ).toBe(true);
-  // Visible means a person could see and read it (batch 8, CS 50 and 51): shown by the browser,
+  // Visible means a person could see and read it: shown by the browser,
   // not nearly transparent, its text not under the "too small to read" floor and standing out
   // enough from its background. The floors are the inherited setting visibility (text, ink,
   // opacity); the answer is the same in human and full mode.
@@ -2785,7 +2785,7 @@ async function checkState(
   switch (st) {
     case 'visible':
     case 'displayed': {
-      // With auto-scroll off, visible is in the viewport now (held 2026-12-12 03:07 to 03:11).
+      // With auto-scroll off, visible is in the viewport now.
       if (st === 'visible' && currentSettings().autoScroll === false) {
         const inView = async () => (await seen()) && (await inViewport(loc.first()));
         return e.poll(inView, { timeout, message: 'in view now (auto-scroll is off)' }).toBe(!not);
@@ -2875,7 +2875,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
     case 'resolved': {
-      // Every template written in the text is filled (2026-12-05): only templates from the parse
+      // Every template written in the text is filled: only templates from the parse
       // count, never braces that came inside a value.
       resolve(a.subject ?? '');
       const unfilled = [...new Set(takeHoles())];
@@ -2892,7 +2892,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
     case 'compare': {
-      // Compared: tagged literals come off (batch 16, G164).
+      // Compared: tagged literals come off.
       const left = forUse(resolve(a.subject ?? ''));
       const right = forUse(resolve(a.value ?? ''));
       const numeric =
@@ -2922,7 +2922,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
     case 'options': {
-      // A dropdown's options (Dan, 2026-12-03, locked): at least these, in any order, or exactly
+      // A dropdown's options: at least these, in any order, or exactly
       // these, in this order; each compared in the quotes' match mode.
       const loc = (await find(a.target!, ctx)).first();
       ctx.prev = loc;
@@ -3008,7 +3008,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   if (!PRESENCE_CHECKS.has(a.expect ?? '') && !isStandIn(loc)) await presentOrSay(loc, a, ctx, timeout);
   if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
   if (a.expect === 'attribute') {
-    // The HTML attribute itself (call 19): a starting value, not what a person sees now.
+    // The HTML attribute itself: a starting value, not what a person sees now.
     const name = a.attr ?? '';
     let have: string | null = null;
     await e
@@ -3038,7 +3038,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   // Inside a closed shadow root or drawn on a canvas: checked by polling (expect cannot take it).
   if (isStandIn(loc)) return checkStandIn(loc, a.expect!, not, v, timeout);
   const x = not ? e(loc).not : e(loc);
-  // What a comparison word reads (held 2026-12-11 17:35): what the element holds. A field holds
+  // What a comparison word reads: what the element holds. A field holds
   // what is typed in it and a dropdown the options chosen, which is not its text (an input has none,
   // a text area's is what the page first drew, a dropdown's is every option), so a field is read
   // here and compared; any other element holds its text, compared as before.
@@ -3088,7 +3088,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   }
   switch (a.expect) {
     case 'shows': {
-      // What the element shows (G137): a field's value, a dropdown's chosen options, else its text.
+      // What the element shows: a field's value, a dropdown's chosen options, else its text.
       let seen = '';
       const read = () =>
         loc.first().evaluate((el) => {
@@ -3223,7 +3223,7 @@ async function checkMarker(
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
 function saveIt(ctx: RunCtx, a: StepAction, v0: unknown): void {
-  // save … as mask|raw|key (batch 16, G165): the data side's convertDataType.
+  // save … as mask|raw|key: the data side's convertDataType.
   const v = a.saveType ? convertDataType(v0, a.saveType) : v0;
   const h = a.saveHow ?? {};
   // "save ... if non-blank": a value that does not fit is not saved, quietly.
@@ -3462,7 +3462,7 @@ function distance(a: string, b: string): number {
 
 /** Close names on the page for a description that matched nothing, added to the error. */
 /**
- * Hover-only content (batch 11, Q5, G148): content that only appears while the mouse is over it or
+ * Hover-only content: content that only appears while the mouse is over it or
  * its row (row actions, tooltips drawn by CSS) counts as not displayed until hovered, since hovering
  * is something a person does. A step aiming at it without hovering fails as any hidden element
  * does, with the possible cause "appears on hover": an element with the step's words that is hidden
@@ -3635,7 +3635,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
     const ti = ctx.ti;
     if (ti) {
       // An app with embedded web content: its pages are grafted into the failure's capture, so the
-      // capture waits briefly for them (Grok's Casita retest, 2026-12-06).
+      // capture waits briefly for them.
       await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
         .settleGraft?.(5000)
         .catch(() => false);
@@ -3649,7 +3649,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
           .catch(() => {});
       const shot = await app.driver.screenshot().catch(() => undefined);
       if (shot) await ti.attach(`app: ${app.name}`, { body: shot, contentType: 'image/png' }).catch(() => {});
-      // The viewer (call 12): the window's picture with its accessibility tree drawn over it.
+      // The viewer: the window's picture with its accessibility tree drawn over it.
       if (snap && currentSettings().viewer !== 'off') {
         const file = ti.outputPath('diagnosis', `viewer-${app.name.replace(/[^\w-]+/g, '_')}.html`);
         mkdirSync(dirname(file), { recursive: true });
@@ -3758,7 +3758,7 @@ function lightValue(v: unknown): unknown {
 }
 
 /**
- * Every phrase gives back a value that fits it (Dan, 2026-12-02, locked): a check true or false,
+ * Every phrase gives back a value that fits it: a check true or false,
  * a save what it saved, an element action the element (a short reference, never a copy), a get
  * what it collected. The full value is kept until the next phrase ({{it}}, a bare "save as"); the
  * phrase's light record (status, time, a small value) goes to the run log.
@@ -3792,7 +3792,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 }
 
 /**
- * The built-in profile tree's branch for where a phrase runs (lexicon row 15): a desktop app reads
+ * The built-in profile tree's branch for where a phrase runs: a desktop app reads
  * global, desktop and this system's profile; a page global, browser and its browser's.
  */
 function treePlaceOf(ctx: RunCtx): void {
@@ -3809,7 +3809,7 @@ function treePlaceOf(ctx: RunCtx): void {
 
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
-  // The change in Chrome's counters across the phrase, at the deep and trace log depths (A23).
+  // The change in Chrome's counters across the phrase, at the deep and trace log depths.
   const counting = await startPhraseCounters(ctx.page ?? currentPage()).catch(() => undefined);
   const countersNow = async () => {
     const c = await counting?.finish().catch(() => undefined);
@@ -3877,9 +3877,9 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     // A page the phrase opened is watched from now on (and its loads counted, for triggers).
     await watchPage(ctx.ti, ctx.page);
     watchLoads(ctx.page);
-    // The change log, for past and new checks (2026-12-04).
+    // The change log, for past and new checks.
     await recordChanges(ctx.page);
-    // A known secret typed into any field makes it a secret field for the change log (R13-2).
+    // A known secret typed into any field makes it a secret field for the change log.
     if (TEXT_VERBS.has(a.verb) && ctx.prev && ctx.page) await markIfSecret(ctx.page, ctx.prev);
     await recordCanvasText(ctx.page);
   } catch (e) {
@@ -3905,17 +3905,17 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
         ...(await countersNow()),
       });
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
-      // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
+      // that follow it in the same test.
       flagNetworkCause(e as Error, ctx);
       // A PlayBlocks error's possible cause is its second line, in the message itself, so the run
-      // record, record.json, error-context.md and the runner's report carry it (CS 60, batch 7).
-      // Hover-only content (G148): said before the registry's lines, so it sits under them.
+      // record, record.json, error-context.md and the runner's report carry it.
+      // Hover-only content: said before the registry's lines, so it sits under them.
       if (e instanceof Error) await hoverCause(e, a, ctx).catch(() => undefined);
       const cause = (e as { possibleCause?: unknown }).possibleCause;
       const own = typeof cause === 'string' && cause ? cause : undefined;
-      // The possible-cause registry (G135): the project's lines first (marked as the project's),
+      // The possible-cause registry: the project's lines first (marked as the project's),
       // the error's own cause, then PlayBlocks' entries, including a step flagged earlier in this
-      // test (G158) and the conditions it ran under (G160). Each line goes in right under the
+      // test and the conditions it ran under. Each line goes in right under the
       // first, so they are added last to first.
       const lines =
         e instanceof Error
@@ -3944,7 +3944,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));
       setIt(undefined);
-      // The element the phrase was acting on: what listens to it (G18), when the recording is on.
+      // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element and pauses scripts briefly: live diagnosis only.
       if (ctx.acted && diagnosisMay('hard') === 'live') await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
       // Nothing matched the description: name what is there with a close name (field trial,
@@ -3985,7 +3985,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     }),
     kit,
   );
-  // Triggers whose condition holds now fire here, a safe point after the phrase (2026-12-04).
+  // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
   if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
     r = { element: writeTarget(a.target), locator: String(ctx.prev) };
@@ -4005,7 +4005,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
 /**
- * Context lists (Dan, 2026-12-03, locked): areas to look in, joined by "and" (all of them
+ * Context lists: areas to look in, joined by "and" (all of them
  * combined) or "or" (the first that exists), and areas to leave out ("not in"). Left-out areas are
  * marked on the page with a token only this step uses, and every search afterwards skips them.
  */
@@ -4020,7 +4020,7 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
       const loc = await targetOf(x, ctx);
       if (item.relation) {
         // Under, above or near: worked out from the anchor's box in the page's isolated engine;
-        // nothing is written into the page (Dan, 2026-12-06 01:37, call 18). "not" leaves them out.
+        // nothing is written into the page. "not" leaves them out.
         const b = await loc
           .first()
           .evaluate((a) => {
@@ -4081,7 +4081,7 @@ function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
 }
 
 /**
- * A chain of checks under ensure or verify (Dan, 2026-12-03, locked): looked at in quick rounds
+ * A chain of checks under ensure or verify: looked at in quick rounds
  * until all hold (and) or one holds (or), or the wait time runs out.
  */
 async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
@@ -4107,7 +4107,7 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
 async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   if (a.verified) {
-    // if verified (held 2026-12-11 09:44): the verify mode. A condition that does not hold gives
+    // if verified: the verify mode. A condition that does not hold gives
     // false, as any condition does, and is also recorded as a soft failure.
     const holds = await conditionHolds({ ...a, verified: false }, ctx);
     if (!holds)
@@ -4137,7 +4137,7 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
     }
   }
   if (a.works && !a.able) {
-    // `if <step>` (held 2026-12-12 03:18 to 03:20): the step runs for real (its failure fails the
+    // `if <step>`: the step runs for real (its failure fails the
     // test, as anywhere), and the condition is its result: the value it returned, read as true or
     // false, else true.
     const r = await runPhrase(a.works, ctx, () => runAction(a.works!, ctx));
@@ -4192,7 +4192,7 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
 }
 
-/** The "if" on an action (Dan, 2026-12-03, locked): a state of its element, or a rule on its value. */
+/** The "if" on an action: a state of its element, or a rule on its value. */
 async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   const w = a.onlyIf!;
   if ((ONLY_IF_RULES as string[]).includes(w)) {
@@ -4229,7 +4229,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
   let result: unknown;
-  // Inline ifs (Dan, 2026-12-03, locked): the if covers the rest of the sentence, split by else
+  // Inline ifs: the if covers the rest of the sentence, split by else
   // if and else; phrases before it always run.
   let inIf = false;
   let active = true;
@@ -4247,7 +4247,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (inIf && !active) continue;
-    // The grammar core (2026-12-13): a group runs what an opener, a condition or a sentence covers;
+    // The grammar core: a group runs what an opener, a condition or a sentence covers;
     // its context ends with it. A mode word with a colon guards the group.
     if (a.verb === 'group') {
       const inner: RunCtx = { ...ctx };
@@ -4269,7 +4269,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       result = a.ifItFails === 'ignore' ? g.ok : g.value;
       continue;
     }
-    // Joined by `or`: the first that works (2026-12-12 20:00); a step that cannot be read is no failure to pass over.
+    // Joined by `or`: the first that works; a step that cannot be read is no failure to pass over.
     if (a.orElse) {
       try {
         result = await runActions([{ ...a, orElse: undefined }], ctx);
@@ -4322,7 +4322,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       return result;
     }
     if (a.verb === 'repeat') {
-      // A loop covers the rest of the sentence, or the steps nested under its colon (batch 28).
+      // A loop covers the rest of the sentence, or the steps nested under its colon.
       const rest = actions.slice(i + 1);
       const nested = ctx.nested;
       const body = rest.length
@@ -4339,7 +4339,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       if (a.loop) return runLoop(a, body, ctx);
       const e = a.each!;
       if (e.need === 'no') {
-        // for no Row: runs nothing (batch 28): the no-action label.
+        // for no Row: runs nothing: the no-action label.
         noActionLabel(a, 'no');
         return result;
       }
@@ -4376,7 +4376,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (a.verb === 'return' && a.lex?.query) {
-      // return the Price: what the evaluator reads (the grammar core).
+      // return the Price: what the evaluator reads.
       const v = await runLexOperand(a.lex.query, ctx);
       setIt(v);
       return v;
@@ -4390,7 +4390,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     }
     // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
     stopIfTold();
-    // Phrases joined by arrows (->) are one gesture (Dan, 2026-12-05, locked): nothing at all runs
+    // Phrases joined by arrows (->) are one gesture: nothing at all runs
     // between them (no pause, focus change, hooks or triggers), and the run log has one unit, with
     // the snapshot before and after it.
     if (actions[i + 1]?.gesture) {
@@ -4415,7 +4415,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (a.repeatTimes !== undefined) {
-      // "click the Button 3 times": only this phrase repeats (batch 28).
+      // "click the Button 3 times": only this phrase repeats.
       const n = convert(resolveTimes(a.repeatTimes), 'times') as number;
       const once = { ...a, repeatTimes: undefined };
       for (let k = 0; k < n; k++) result = await runPhrase(once, ctx, () => inHumanMode(once, ctx));
@@ -4438,7 +4438,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
  * waits here, per scope, for the next ordinary step in the same scope, which takes it into its own
  * definitions (its `defines`); several chain onto that one step. `<: "x" is <thing>` belongs to the
  * step before it, which has already run, so it joins its scope's definitions for the steps after it
- * and never runs by itself (judgment call A77).
+ * and never runs by itself.
  */
 const pendingFused = new WeakMap<Scope, Record<string, unknown>>();
 /** A fused definition of a thing: the find it does when a step first uses its name. */
@@ -4466,7 +4466,7 @@ function fusedDefinition(a: StepAction): unknown {
   return fn;
 }
 
-/** A fused line (`:>` or `<:`): it runs nothing, it adds a definition (G219). */
+/** A fused line (`:>` or `<:`): it runs nothing, it adds a definition. */
 function addFused(a: StepAction, sentence: string): undefined {
   const d = a.define!;
   recordEvent({ type: 'definition', sentence, name: d.name, dir: d.dir });
@@ -4536,7 +4536,7 @@ function resolveTimes(t: string): unknown {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * repeat N times / repeat until|while <claim> [or limits] (batch 28). A named limit ends the loop
+ * repeat N times / repeat until|while <claim> [or limits]. A named limit ends the loop
  * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
  * running out fails (the 2026-12-03 wait rule, extended to repeat).
  */
@@ -4562,7 +4562,7 @@ async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: Ru
   for (let pass = 1; ; pass++) {
     data.set('$loop', pass);
     stopIfTold();
-    // A loop the grammar read checks its claim before each pass (held 2026-12-13 02:26).
+    // A loop the grammar read checks its claim before each pass.
     if (a.untilAction && (await conditionHolds(a.untilAction, ctx))) return true;
     await body?.();
     if (pass >= maxPasses || Date.now() > end) {
@@ -4611,10 +4611,10 @@ function lexEvaluator(
 }
 
 /**
- * The profiles in force for definitions (lexicon row 7): the built-in profile tree's branch, the
+ * The profiles in force for definitions: the built-in profile tree's branch, the
  * platform profiles switched on, then the project's profile and its parents (`Pega/Claims`).
  */
-// A profile's own value types apply where it is in force (Dan, 2026-12-14 1:47 PM).
+// A profile's own value types apply where it is in force.
 useProfilesInForce(() => {
   try {
     return profilesNow();
@@ -4629,7 +4629,7 @@ function profilesNow(): string[] {
 
 /** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
 /**
- * `as "d"` at the end of a phrase (held 2026-12-11 09:36): the thing the phrase found goes into the
+ * `as "d"` at the end of a phrase: the thing the phrase found goes into the
  * step's map under the name, the way a loop's `as` stores its member. It is the nearest thing before
  * the name: the last thing a relation leads to (`click the Link in the Row as "r"`: the Row the Link
  * is in), or the phrase's own thing when there is no relation or the thing was in parentheses.
@@ -4746,7 +4746,7 @@ function softCheck(word?: string): boolean {
 }
 
 const notedOverrides = new Set<string>();
-/** An override of a core word (every, any, no, ensure, verify) is noted in the run log once (row 7). */
+/** An override of a core word (every, any, no, ensure, verify) is noted in the run log once. */
 function noteCoreOverrides(): void {
   for (const m of coreOverrides({ profiles: profilesNow() }))
     if (!notedOverrides.has(m)) {
@@ -4790,7 +4790,7 @@ async function runLexValue(text: string, ctx: RunCtx): Promise<unknown> {
 }
 
 /**
- * A phrase in the locked grammar (G166 to G177), run by the lexicon's evaluator: a check tallies
+ * A phrase in the locked grammar, run by the lexicon's evaluator: a check tallies
  * its members (every, any, no, the empty set), again and again until it passes or the wait time is
  * up; an action finds its members and runs on each, as "it".
  */
@@ -4850,7 +4850,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
 }
 
 /**
- * drag with locked-grammar queries on both sides (batch 28, G177): each member of the object is
+ * drag with locked-grammar queries on both sides: each member of the object is
  * dragged to the destination; a quantified destination (`to every Panel`) takes each one in turn
  * (the one quantified slot rule keeps the other side to one element), a plain one its first match.
  */
@@ -4904,18 +4904,18 @@ async function runLexDrag(
 }
 
 /**
- * Human mode as a setting (Dan, voice, 2026-12-04 17:00 to 17:10, locked). It covers everything that
+ * Human mode as a setting. It covers everything that
  * touches the screen: finding, checking and acting on elements. "human, strict" (the default):
  * a step that cannot see its element fails. "human with fallback": that step runs in full mode
  * instead, with a warning in the log. "full": full mode throughout. A project's playblocksMode or
  * a step's own mode still decides when given.
  */
 async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  // Named under the hood (call 19): allowed in human mode, and noted in the run log.
+  // Named under the hood: allowed in human mode, and noted in the run log.
   const hood = ctx.mode === 'human' ? underTheHood(a) : undefined;
   if (hood)
     recordEvent({ type: 'log', level: 'info', msg: `under the hood: "${phraseText(a)}" names ${hood}` });
-  // Leaning on an attribute the profile marks untrustworthy is a warning, in any mode (G119).
+  // Leaning on an attribute the profile marks untrustworthy is a warning, in any mode.
   const named = hood ?? underTheHood(a);
   if (named) warnIfDistrusted(named);
   const how = currentSettings().humanMode;
@@ -4959,7 +4959,7 @@ function couldNotSee(e: Error): boolean {
 }
 
 /**
- * A past or new check (2026-12-04, locked): was visible, was "x" (at some moment since the
+ * A past or new check: was visible, was "x" (at some moment since the
  * last block, now included), has appeared, has become "x" (not so when the window began, so at some
  * moment after), each negatable, over the default window (since the last block) or its own.
  */
@@ -4985,7 +4985,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         return compareValues(a.op ?? 'is', e.text, v ?? '', false, a.compare);
       case 'contains':
         return e.text.includes(v ?? '');
-      // was "x", has become "x" (2026-12-12): what it showed, a field's value else its text.
+      // was "x", has become "x": what it showed, a field's value else its text.
       case 'shows':
         return compareValues('is', e.value ?? e.text, v ?? '', false, a.compare);
       default:
@@ -5051,7 +5051,7 @@ const TEXT_VERBS = new Set(['enter', 'type', 'paste', 'overwrite', 'clear']);
 const PAGE_VERBS = new Set([...ELEMENT_VERBS, 'navigate', 'back', 'forward', 'reload', 'login']);
 
 /**
- * The joiner between two phrases (Dan, 2026-12-03, locked): after a page interaction, the normal
+ * The joiner between two phrases: after a page interaction, the normal
  * joiner leaves a short pause for the page to react and may drop focus (by default after text
  * fields); the chained joiner (;) goes straight on and keeps focus. Both are settings.
  */
@@ -5128,7 +5128,7 @@ let shotN = 0;
  * automatic ones and "screenshot: " for a captioned one, which the illustrated report lists.
  */
 /**
- * A picture of part of the screen (Dan, 2026-12-06, batch 3, G86): the element's box, grown by
+ * A picture of part of the screen: the element's box, grown by
  * `around` pixels, cut from the whole page (so nothing scrolls: principle 19). An extra attachment:
  * never one of the step pictures, never compared step to step, taken whether or not step pictures
  * are on. Masked values are blanked for the instant, as in every PlayBlocks picture.
@@ -5168,7 +5168,7 @@ export async function attachPartScreenshot(
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
-/** A picture taken by a driver (a desktop window): stored and logged like a page's (batch 3, G90). */
+/** A picture taken by a driver (a desktop window): stored and logged like a page's. */
 export async function attachPicture(name: string, png: Buffer): Promise<void> {
   const ti = info();
   if (!ti) return;
@@ -5180,7 +5180,7 @@ export async function attachPicture(name: string, png: Buffer): Promise<void> {
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
-/** The complete copy with a step's picture, when completeCopy is 'steps' (batch 4). */
+/** The complete copy with a step's picture, when completeCopy is 'steps'. */
 async function keepCompleteCopy(page: Page, name: string): Promise<void> {
   let when: string | undefined;
   try {
@@ -5204,7 +5204,7 @@ async function keepCompleteCopy(page: Page, name: string): Promise<void> {
 
 const lastDrain = new WeakMap<Page, number>();
 
-/** Record the page's changes since the last time they were read, as one delta (batch 3, G90). */
+/** Record the page's changes since the last time they were read, as one delta. */
 export async function recordDeltas(page: Page | undefined): Promise<void> {
   if (!page || page.isClosed?.()) return;
   const since = lastDrain.get(page) ?? 0;
@@ -5221,12 +5221,12 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     // PNG (Grok's session A, 2026-12-06): a reshoot is byte-identical, PlayBlocks decodes PNG
     // already, and on flat UI JPEG quality 60 was not smaller.
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
-    // What changed on the page since the last capture, from its change log (batch 3, G90): the
+    // What changed on the page since the last capture, from its change log: the
     // deltas between pictures, so the page can be rebuilt at any moment.
     if (/^(after|appeared): /.test(name)) await recordDeltas(page);
-    // The heavy level forced here (batch 4): the complete copy with this step's picture.
+    // The heavy level forced here: the complete copy with this step's picture.
     if (name.startsWith('after: ')) await keepCompleteCopy(page, name).catch(() => undefined);
-    // Masked values are blanked on the page for the instant of the shot (2026-12-04); a picture
+    // Masked values are blanked on the page for the instant of the shot; a picture
     // taken outside a step (something appeared) masks too.
     let mask = true;
     try {
@@ -5237,7 +5237,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       reach = currentSettings().pictureReach ?? 'page';
     } catch {}
     await withMaskedPage(page, mask, async () => {
-      // A wider picture (batch 4, G101): the window or every screen, from outside.
+      // A wider picture: the window or every screen, from outside.
       const wide = reach !== 'page' ? await pictureAtReach(page, reach).catch(() => undefined) : undefined;
       if (wide) {
         mkdirSync(dirname(file), { recursive: true });
@@ -5248,7 +5248,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
       await page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' });
     });
-    // Stored once (Dan, 2026-12-06, locked; open item 33): a picture with the same bytes as this
+    // Stored once (open item 33): a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
     const last = lastShot.get(ti);
@@ -5259,7 +5259,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       rmSync(file, { force: true });
       return true;
     }
-    // Score only (Dan, 2026-12-06, batch 3, G85): a step picture is scored by the reporter on this
+    // Score only: a step picture is scored by the reporter on this
     // machine, then dropped; it is never attached, so no report keeps it.
     let v: ReturnType<typeof currentSettings>['visual'] | undefined;
     try {
@@ -5551,7 +5551,7 @@ let verbDepth = 0;
 async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean; value?: unknown }> {
   const t = a.target;
   if (!t || 'it' in t || listOf(t) || ownWay.has(a) || !ctx.page || isMany(t)) return { done: false };
-  // Batch 11 (G142): a verb is looked up by name like everything else: the matched variant's, then
+  // Batch 11: a verb is looked up by name like everything else: the matched variant's, then
   // the type's, then the profile's verbs section (a click done the profile's way for every element).
   // A verb's own sentence does not look its verbs up again.
   if (verbDepth > 0) return { done: false };
@@ -5629,7 +5629,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
 }
 
 /**
- * Close an element (lexicon row 11, held 10:04): the close action looks for a Close Button inside it
+ * Close an element: the close action looks for a Close Button inside it
  * (the type's own `close` verb, or the profile's, has already had its turn in dependingOn). The
  * definition it uses is the Close Button type in force, so a profile changes both at once.
  */
@@ -5647,10 +5647,10 @@ async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return undefined;
 }
 
-/** The state each outcome verb ends in (held 2026-12-12 02:27 to 02:28). */
+/** The state each outcome verb ends in. */
 const OUTCOME_STATE: Record<string, string> = {
   open: 'visible',
-  // close ends hidden, or gone from the page altogether (judgment call, 2026-12-12).
+  // close ends hidden, or gone from the page altogether.
   close: 'not visible',
   expand: 'expanded',
   collapse: 'collapsed',
@@ -5713,7 +5713,7 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
 }
 
 /**
- * An outcome verb on an element (held 2026-12-12 02:27 to 02:28): open, close, expand, collapse,
+ * An outcome verb on an element: open, close, expand, collapse,
  * minimize, maximize. The type's own way (its verbs) has had its turn in dependingOn; the built-in
  * way works on the page's own signs: a disclosure (`details`, `aria-expanded`) is clicked open or
  * shut, a `dialog` shown or closed, a window's Minimize or Maximize button clicked, a Close Button
@@ -5722,7 +5722,7 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
 async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const verb = a.verb;
   // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
-  // there (locked 2026-12-12 01:45), so it is opened by what a person uses (its type's open verb);
+  // there, so it is opened by what a person uses (its type's open verb);
   // outside human mode it is looked for among the hidden too.
   let el = (
     await find(a.target!, { ...ctx, timeout: Math.min(ctx.timeout ?? 1500, 1500) }).catch(() => undefined)
@@ -5829,13 +5829,13 @@ function closeQuery(ctx: RunCtx) {
 }
 
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  // no and not with actions do nothing (batch 28): the short no-action label.
+  // no and not with actions do nothing: the short no-action label.
   if (a.noAction) {
     noActionLabel(a, a.noAction);
     return undefined;
   }
   await pageForActor(a, ctx);
-  // A named element as the target (batch 21, G170): {{order}} or {{order.live}} by identity,
+  // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again (the data side's findNamedLocator).
   const named = namedTarget(a.target);
   if (named) {
@@ -5846,7 +5846,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (!got.found) throw new PbError('E_NOT_FOUND', `${writeAction(a)}: the named element was not found`);
     return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
   }
-  // A value read by the evaluator (the grammar core): what a save, a log, a get or a return reads.
+  // A value read by the evaluator: what a save, a log, a get or a return reads.
   if (a.lex?.query && !a.lex.check && VALUE_VERBS.has(a.verb)) {
     const v = await runLexOperand(a.lex.query, ctx);
     if (a.verb === 'save') {
@@ -5874,7 +5874,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       for (const t of list.items) r = await runAction(one(t), ctx);
       return r;
     }
-    // None of (2026-12-04): a check holds when it holds for no item; an action cannot do "none".
+    // None of: a check holds when it holds for no item; an action cannot do "none".
     if (list.quantifier === 'none') {
       if (a.verb !== 'assert')
         throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.verb}`, {
@@ -5891,7 +5891,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       return;
     }
-    // Any (or): every item is watched at once; the first one ready is used (Dan, 2026-12-03).
+    // Any (or): every item is watched at once; the first one ready is used.
     const n = list.items.length;
     const fail = () =>
       new PbError(
@@ -5958,7 +5958,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     ctx.appState = newAppState();
     return;
   }
-  // `under the hood, …` (locked 2026-12-12 01:45): one phrase steps out of human mode and may use
+  // `under the hood, …`: one phrase steps out of human mode and may use
   // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
   if (a.verb === 'context' && a.hood) {
     if (ctx.mode === 'human')
@@ -5980,7 +5980,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return runInApp(a, app, ctx, ctx.appState);
     }
   }
-  // A step that says where to go opens a browser when none is open (Dan, 2026-12-02, call 18):
+  // A step that says where to go opens a browser when none is open:
   // it knows the destination. Any other step with no browser fails with a clear error.
   if (!ctx.page && (a.verb === 'navigate' || a.verb === 'login')) {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
@@ -6035,10 +6035,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     }
     case 'login': {
-      // Logging in is ordinary steps (Dan, 2026-12-02): the app's login sentences, run with the
+      // Logging in is ordinary steps: the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
       const name = text(a.value);
-      // An app folder's own "log in" flow (2026-12-04): its steps, with the app's values.
+      // An app folder's own "log in" flow: its steps, with the app's values.
       const own = a.place ? appFlow(name, 'log in') : undefined;
       if (own) {
         const v = appValues(name);
@@ -6128,7 +6128,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'frozen':
       return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
     case 'browser': {
-      // The browser's properties and storage (Dan, 2026-12-03, locked).
+      // The browser's properties and storage.
       const s = ctx.session ?? focusedBrowser(ctx.ti);
       if (!s)
         throw new PbError('E_STATE', 'no browser is open', {
@@ -6152,7 +6152,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'run': {
       // Run and come back (data-model decision 18): a flow by name, or a named sentence. A flow
-      // gets an explicit map of named values (Dan, 2026-12-03, locked); nothing else.
+      // gets an explicit map of named values; nothing else.
       const key = text(a.value);
       if (a.atEnd) {
         // Resolved now (the values as they are), run when the test ends.
@@ -6181,7 +6181,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           possibleCause: `this may be because what follows "with" is not a map of named values (run "${key}" with {{({"name": "Ada"})}}, or a saved map: {{buyer}})`,
         });
       // "passing the parent's map": the values of the step this sentence is nested in, under the
-      // call's own map (Dan, 2026-12-03, locked).
+      // call's own map.
       if (a.passParent) input = { ...parentMap(ctx.caller), ...((input as Record<string, unknown>) ?? {}) };
       const set = a.set !== undefined ? text(a.set) : undefined;
       // The run block's toggles: bring my settings (on by default), run as if nested.
@@ -6193,7 +6193,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             : {}),
         ...(inputHoles.length ? { holes: inputHoles } : {}),
       };
-      // run test "…" (held 2026-12-11 15:20): the kind is said, so only a test will do. A path says
+      // run test "…": the kind is said, so only a test will do. A path says
       // which file; a written name is the one test of the project with that title.
       if (a.runs === 'test') {
         if (set !== undefined)
@@ -6214,7 +6214,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return go();
       }
-      // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
+      // A plain name looks in the flows folder; a path reaches any flow or test.
       if (isPathRef(key)) {
         const t = await pathTarget(key);
         // run flow "…": the kind is said, so a test at that path is refused.
@@ -6301,7 +6301,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'dialog': {
       // On its own (no phrase before it in the sentence to open it): the answer for a dialog that
-      // opens within the step's wait (Dan, 2026-12-14 9:40 PM). A dialog the step before opened was
+      // opens within the step's wait. A dialog the step before opened was
       // already answered the moment it opened (a test answers dialogs at once): say so.
       const s = ctx.session;
       if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
@@ -6443,7 +6443,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         try {
           await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout: a.timeout ?? timeout });
         } catch (e) {
-          // "or 20 seconds": the time running out is an answer, not a failure (Dan, 2026-12-03).
+          // "or 20 seconds": the time running out is an answer, not a failure.
           if (a.orTime) return false;
           throw e;
         }
@@ -6467,7 +6467,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       break;
     case 'type': {
-      // enter "x" with no target (held 2026-12-12 02:43): into the target the context gives (in the
+      // enter "x" with no target: into the target the context gives (in the
       // "Notes" Text Area, enter "hello"), else into the Active Element, what has focus now.
       const root = ctx.root as Locator | undefined;
       if (root && root !== (page as unknown) && typeof (root as Locator).count === 'function') {
@@ -6577,7 +6577,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         saveIt(ctx, a, v);
         return v;
       }
-      // A value the locked grammar reads (2026-12-12): `save (the Cells containing "5") count as "n"`.
+      // A value the locked grammar reads: `save (the Cells containing "5") count as "n"`.
       if (a.lexValue !== undefined) {
         const v = await runLexValue(a.lexValue, ctx);
         saveIt(ctx, a, v);
@@ -6613,7 +6613,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     typeof loc.count === 'function'
   )
     await presentOrSay(loc, a, ctx, ctx.timeout);
-  // Auto-scroll off (held 2026-12-12 03:11): acting on something out of view fails.
+  // Auto-scroll off: acting on something out of view fails.
   if (
     currentSettings().autoScroll === false &&
     (INPUT_VERBS.has(a.verb) || a.verb === 'hover') &&
@@ -6628,7 +6628,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     });
   ctx.prev = loc;
   ctx.acted = loc;
-  // Full mode may act on what a person cannot see, never silently (Dan, 2026-12-05 22:30).
+  // Full mode may act on what a person cannot see, never silently.
   if (ctx.mode === 'full' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
     let shown = true;
     try {
@@ -6643,7 +6643,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         msg: `full mode: ${a.verb} on ${writeTarget(a.target!)}, which a person cannot see`,
       });
   }
-  // Inert content is seen but takes no input (Dan, 2026-12-05 22:16): say so at once in human mode,
+  // Inert content is seen but takes no input: say so at once in human mode,
   // instead of a click waiting out its time-out.
   if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
     // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
@@ -6764,7 +6764,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return l.page().keyboard.insertText(text(a.value));
       case 'overwrite':
         {
-          // `set … to` (held 2026-12-13 00:53): the thing ends holding exactly that value; each kind
+          // `set … to`: the thing ends holding exactly that value; each kind
           // of element reaches it its own way.
           const kind = await l
             .evaluate((el) => {
@@ -6857,7 +6857,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           mouseAt.set(page, { x: x + a.by.x, y: y + a.by.y });
           return;
         }
-        // A destination the lexicon found (G177) comes in ready; otherwise the step's own.
+        // A destination the lexicon found comes in ready; otherwise the step's own.
         const to = ctx.dragTo ?? (await targetOf(a.to!, ctx));
         const path = pathOf(a, a.to);
         if (path !== 'straight') {
@@ -6919,7 +6919,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         .waitFor({ state: 'attached', timeout: ctx.timeout ?? 5000 })
         .catch(() => {});
     const n = await loc.count();
-    // any: one if there is one, and no failure when there is none (2026-12-04, locked).
+    // any: one if there is one, and no failure when there is none.
     if (d.quantity === 'any') return n ? act(loc.first()) : undefined;
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
@@ -6929,7 +6929,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
         possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
       });
-    // A plural means more than one, as in plain English (2026-12-04, locked).
+    // A plural means more than one, as in plain English.
     if (d.plural && !d.every && n < 2)
       throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${writeTarget(d)}`, {
         possibleCause: n
@@ -6954,7 +6954,7 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     for (let i = 0; i < n; i++)
       if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
         ok++;
-    // every / all needs something to check (2026-12-05 judgment call):
+    // every / all needs something to check:
     // a page that has not drawn its checkboxes yet must not pass "every Checkbox is checked".
     const holds = d.every
       ? (n > 0 && ok === n) || (n === 0 && (currentSettings().emptyEvery ?? 'fail') !== 'fail')
@@ -6985,7 +6985,7 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   else throw err;
 }
 
-/** A description of several elements: every / all, a plural, any, no, or exactly N (2026-12-04). */
+/** A description of several elements: every / all, a plural, any, no, or exactly N. */
 function isMany(d: Description): boolean {
   return !!d.every || !!d.plural || d.quantity !== undefined;
 }
@@ -7095,7 +7095,7 @@ export async function runSentence(
   opts: { mode?: StepMode; timeout?: number } = {},
 ): Promise<unknown> {
   ensureProfile(currentSettings().profile);
-  // The failure-mode slot (held 2026-12-11 09:44): verify in front of an action is soft, try is
+  // The failure-mode slot: verify in front of an action is soft, try is
   // ignore; a try gives back whether the step worked.
   const slot = failureSlot(sentence);
   if (slot) {
@@ -7121,13 +7121,13 @@ export async function pb(
   optsOrThen: PbOptions | ((result: unknown) => unknown | Promise<unknown>) = {},
   maybeThen?: (result: unknown) => unknown | Promise<unknown>,
 ): Promise<unknown> {
-  // Steps nested under a step (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }).
+  // Steps nested under a step: pb(sentence, opts, async () => {... }).
   // They run after the sentence, inside its step and scope; its result is "it" and {{$RETURN}}.
   let opts: PbOptions = typeof optsOrThen === 'function' ? {} : optsOrThen;
   const then = typeof optsOrThen === 'function' ? optsOrThen : maybeThen;
   if (opts.skip) {
     takeFused(); // a disabled step's fused definitions go with it
-    // Disabled (Dan, 2026-12-03, locked): kept in the code, skipped, and reported as skipped.
+    // Disabled: kept in the code, skipped, and reported as skipped.
     recordEvent({ type: 'skipped', sentence, disabled: true });
     if (opts.name) finishStep(opts.name, { $status: 'skipped' });
     return undefined;
@@ -7136,23 +7136,23 @@ export async function pb(
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
-  // The profile in force (G116) before the sentence is read: its types are names the grammar knows;
-  // its own blocks folder (functions, steps) loads once (G142).
+  // The profile in force before the sentence is read: its types are names the grammar knows;
+  // its own blocks folder (functions, steps) loads once.
   await loadProfileBlocks(currentSettings().profile);
   ensureProfile(currentSettings().profile);
-  // Apps as folders (2026-12-04): an app the sentence names is loaded, its values worked out.
+  // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
-  // A named selector may be a small flow in the flows folder (2026-12-04): load them when one is named.
+  // A named selector may be a small flow in the flows folder: load them when one is named.
   if (
     /(^|[\s"'(])@[\w.-]+/.test(sentence) &&
     !Object.keys(namedSelectors()).some((k) => sentence.includes(`@${k}`))
   )
     await loadFlows();
-  // The failure-mode slot (held 2026-12-11 09:44): verify or try in front of a step is its "if it
+  // The failure-mode slot: verify or try in front of a step is its "if it
   // fails" written as one word (verify: soft, try: ignore).
   const slot = failureSlot(sentence);
   if (slot) return pb(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then);
-  // `softly …` and `try to …` are dropped (held 2026-12-12 03:15): `verify` / `try` in front (failureSlot).
+  // `softly …` and `try to …` are dropped: `verify` / `try` in front (failureSlot).
   const how = opts.ifItFails ?? 'stop';
   if (how !== 'stop') {
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
@@ -7191,11 +7191,11 @@ export async function pb(
     return undefined;
   }
   // A dynamic step resolves its templates first and only then reads the sentence, so templates
-  // may supply verbs or whole phrases (Dan, 2026-12-02). Every other step is read first, and its
+  // may supply verbs or whole phrases. Every other step is read first, and its
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
-  // A fused definition runs nothing (G219); the next ordinary step takes the waiting ones.
+  // A fused definition runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
   {
     const fused = takeFused();
@@ -7211,7 +7211,7 @@ export async function pb(
   const ctx = await newCtx(opts, ti, allActions(plan.actions)[0]);
   ctx.sentence = sentence;
   // A Workbench run may play only part of the test (from the playhead, or the selection): a step
-  // outside it is skipped and logged; after the selection's last step the test ends (Q19).
+  // outside it is skipped and logged; after the selection's last step the test ends.
   const verdict = scopeVerdict(sentence);
   if (verdict === 'skip') {
     recordEvent({ type: 'deep', kind: 'skipped', msg: `not in the selection: ${sentence}` });
@@ -7290,7 +7290,7 @@ export async function pb(
             noteBlockStart(ti);
             await recordChanges(ctx.page);
             await recordCanvasText(ctx.page);
-            // Watchdog triggers on this step's time (running alongside; 2026-12-04).
+            // Watchdog triggers on this step's time (running alongside).
             myScope = data.scope;
             {
               const { triggers, definedAt } = triggersInForce();
@@ -7328,7 +7328,7 @@ export async function pb(
             if (ti) await healthForStep(ti, ctx);
             const t0 = Date.now();
             let r: unknown;
-            // A loop ending the sentence with a colon runs the nested steps on each pass (batch 28).
+            // A loop ending the sentence with a colon runs the nested steps on each pass.
             const lastAction = allActions(plan.actions).at(-1);
             const loopBody = !!then && !!plan.colon && lastAction?.verb === 'repeat';
             if (loopBody) ctx.nested = () => then!(undefined);
@@ -7373,7 +7373,7 @@ export async function pb(
             );
             await fireTriggers('step', stepKit);
             // A condition ending with a colon (`if X:`, `else if X:`, `else:`): the nested steps run
-            // only on its branch; the line after a taken branch skips its else (the grammar core).
+            // only on its branch; the line after a taken branch skips its else.
             const branch = then && plan.colon ? lastAction?.verb : undefined;
             let skipNested = false;
             if (branch === 'if' || branch === 'elseif' || branch === 'else') {
@@ -7387,7 +7387,7 @@ export async function pb(
             if (then && !loopBody && !skipNested) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
-              // A colon at the end (2026-12-04): what the last phrase found is the nested steps'
+              // A colon at the end: what the last phrase found is the nested steps'
               // element context, as the repeat's colon does for its rows.
               if (plan.colon && ctx.root && ctx.root !== ctx.page)
                 await eachScoped(ctx.page, ctx.root as Locator, () => then(r));
@@ -7420,7 +7420,7 @@ export async function pb(
       throw e;
     }
     // Every step keeps its record: status and error, reachable by key ({{name.$status}}), with a
-    // kind code saying why (Dan, 2026-12-03, locked).
+    // kind code saying why.
     const kind = errorKind(e);
     if (e && typeof e === 'object' && !('kind' in e)) Object.assign(e, { kind });
     const err = {
@@ -7474,12 +7474,12 @@ export async function pb(
 }
 
 /**
- * Why a step failed, as a fixed code (Dan, 2026-12-03, locked): not-found, not-visible,
+ * Why a step failed, as a fixed code: not-found, not-visible,
  * not-enabled, covered, timed-out, check-failed, or error.
  */
 export function errorKind(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
-  // The presence check (2026-12-12): nothing is called that.
+  // The presence check: nothing is called that.
   if (e instanceof PbError && e.code === 'E_NOT_FOUND') return 'not-found';
   if (/intercepts pointer events|is covered|obscured/i.test(m)) return 'covered';
   if (/not enabled|is disabled|toBeEnabled|to be enabled/i.test(m)) return 'not-enabled';
@@ -7605,7 +7605,7 @@ export async function actingAs<T>(actor: string, fn: () => Promise<T>): Promise<
   });
 }
 
-// ---------- $BROWSERS and $BROWSER (Dan, 2026-12-03, locked): live, read with the normal syntax ----------
+// ---------- $BROWSERS and $BROWSER: live, read with the normal syntax ----------
 
 async function browserFacts(s: Session, focus: Session | undefined, type?: string, version?: string) {
   const tabs = await Promise.all(

@@ -1,4 +1,4 @@
-// The frozen page (Dan, 2026-12-03, locked): each element action freezes the page it acts on, next
+// The frozen page: each element action freezes the page it acts on, next
 // to the test (frozen/<spec>/<test>/), with scripts stripped and looks kept; assets are stored once
 // by content (frozen/assets/). The query language runs on a frozen page as on a live one.
 // checkPage compares the page now with a frozen page by meaning.

@@ -1,4 +1,4 @@
-// Hooks before and after each phrase and each step (Dan, 2026-12-03, locked; Phase 56). A hook is a
+// Hooks before and after each phrase and each step (Phase 56). A hook is a
 // cascading setting by name: the project, a test, a block or a step adds items, merges into an
 // inherited one, or switches one off. Each item says where it can run (everywhere or Workbench only)
 // and whether it affects the test (passive or active).

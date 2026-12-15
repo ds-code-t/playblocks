@@ -1,4 +1,4 @@
-// The whole sentences held on 2026-12-11, read by the step reader (Dan, 2026-12-11 20:58). The
+// The whole sentences held on 2026-12-11, read by the step reader. The
 // pieces (targets, checks, loop heads) are in src/lexicon/held-2026-12-11.test.ts. A sentence the
 // core does not read yet is marked todo with the slice that will build it; take the mark off when
 // its slice lands. Nothing here is locked.

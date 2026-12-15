@@ -1,4 +1,4 @@
-// Error, warning and info markers as checks (Dan, 2026-12-06 01:47, call 19): a marker is linked
+// Error, warning and info markers as checks: a marker is linked
 // to a field or placed next to it; another field's marker does not count; an element type can
 // say how a marker looks; the snapshot (desktop path) agrees.
 import assert from 'node:assert/strict';

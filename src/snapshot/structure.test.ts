@@ -1,4 +1,4 @@
-// What a profile learns about an app's structure (Dan, voice, 2026-12-06 00:05 to 00:12, locked):
+// What a profile learns about an app's structure:
 // attribute reliability across environments, repeating groups, Sections; saved in the app folder.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -62,8 +62,8 @@ test('profile learn writes the trust lists and evidence on the profile block, me
   assert.ok((await run('profile', 'learn', 'dev.json', '--app', 'Shop', '--env', 'dev')).ok);
   const r = await run('profile', 'learn', 'qa.json', '--app', 'Shop', '--env', 'qa');
   assert.ok(r.ok, JSON.stringify(r.err));
-  // On the profile's block (CS 46): the trust lists and the evidence.
-  // A block (G155): profiles/Shop/profile.ts, plain values in its header.
+  // On the profile's block: the trust lists and the evidence.
+  // A block: profiles/Shop/profile.ts, plain values in its header.
   const text = readFileSync(join(cwd, 'profiles', 'Shop', 'profile.ts'), 'utf8');
   assert.match(text, /export default profile\(\{/);
   assert.match(text, /environments: \['dev', 'qa'\]/);

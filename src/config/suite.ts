@@ -1,4 +1,4 @@
-// Suites (Dan, 2026-12-02 night, locked): a list of tests picked by name, tag or folder. Running a
+// Suites: a list of tests picked by name, tag or folder. Running a
 // suite starts each test as its own clean Playwright test, recorded exactly as if it were run
 // alone, grouped under the suite's launch (unlike calling a flow, which runs as steps in one test).
 //
@@ -12,7 +12,7 @@ import type * as YAMLTypes from 'yaml';
 import { join } from 'node:path';
 import { PbError, lazyModule } from '../registry/index.ts';
 
-// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+// Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { resolve, truthy } from '../template/index.ts';
 // The run-data environment variable (data's RUN_DATA_ENV; config does not depend on data).
@@ -20,7 +20,7 @@ const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 import { runTests, type TestOptions, type TestSummary } from './runner.ts';
 
 /**
- * One run step of an ordered suite (Dan, 2026-12-03, locked): a complete, independent test, picked
+ * One run step of an ordered suite: a complete, independent test, picked
  * by its title, with its own "if it fails", an optional condition read against the suite map, and
  * starting values.
  */
@@ -45,7 +45,7 @@ export interface SuiteDefinition {
   acceptableFailures?: number;
 }
 
-/** The suite map (Dan, 2026-12-03, locked): each test's status and saved values, and live tallies. */
+/** The suite map: each test's status and saved values, and live tallies. */
 export interface SuiteMap {
   suite: string;
   tests: Record<string, { status: string; saved?: Record<string, unknown> }>;

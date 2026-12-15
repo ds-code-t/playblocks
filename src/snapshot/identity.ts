@@ -1,4 +1,4 @@
-// Finding an element again (composite rebuild C9; Dan, 2026-12-05, locked): an exact, unique,
+// Finding an element again: an exact, unique,
 // stable hit first (a unique id, test id or AutomationId, or the native desktop path); otherwise
 // every node is scored on weighted features (role, tag, name, text, ids, native path, position,
 // size, section, structure, whether it is on screen), as the Similo study does, and the best wins
@@ -36,7 +36,7 @@ export interface Fingerprint {
   /** Its row or item among the items beside it: their texts in order and its place (item 13). */
   lineup?: { texts: string[]; pos: number };
   /**
-   * The trusted key of its nearest meaningful container (batch 14, G159): `attr=value` of the first
+   * The trusted key of its nearest meaningful container: `attr=value` of the first
    * ancestor with a trusted key, plain wrappers skipped; absent when a group without one comes first.
    */
   anchor?: string;
@@ -140,7 +140,7 @@ export function identityOf(
 }
 
 /**
- * Identity through the nearest meaningful ancestor's trusted key (batch 14, G159; replaces B5-1):
+ * Identity through the nearest meaningful ancestor's trusted key (replaces B5-1):
  * walking up, plain wrappers with no trusted key are skipped; the walk stops at the first container
  * with a trusted key (a row key, `data-key`, or an attribute the profile trusts as unique and
  * static, `id` among them unless distrusted) or at one that forms a group (a row, list item, card,
@@ -171,7 +171,7 @@ function anchorNow(snap: Snapshot, f: Fingerprint, n: SNode): string | undefined
 }
 
 /**
- * Whether the anchor rules this node out (G159): its nearest meaningful container's key changed, so
+ * Whether the anchor rules this node out: its nearest meaningful container's key changed, so
  * it is a different element (another row's Delete), unless the element can move.
  */
 function otherAnchor(snap: Snapshot, f: Fingerprint, n: SNode): boolean {
@@ -188,7 +188,7 @@ function otherAnchor(snap: Snapshot, f: Fingerprint, n: SNode): boolean {
 }
 
 /**
- * After a step moved the element itself (a drag), its identity records the new ancestor (G159), so
+ * After a step moved the element itself (a drag), its identity records the new ancestor, so
  * finding it again under its new container is the same element.
  */
 export function reanchor(snap: Snapshot, id: Identity, ref: string, trusted?: string[]): Identity {
@@ -322,7 +322,7 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 export function identifies(f: Fingerprint, n: SNode, snap?: Snapshot): boolean {
   // A hidden copy is not the element that was on screen (gedit keeps a hidden duplicate toolbar).
   if (f.visible && n.level === 'hidden') return false;
-  // Its nearest meaningful container's key changed: a different element, not the same one moved (G159).
+  // Its nearest meaningful container's key changed: a different element, not the same one moved.
   if (snap && otherAnchor(snap, f, n)) return false;
   // A stable key, or the neighbour line-up, keeps a row the same row whatever its text says now
   // (item 13): a complete rename is not gone.
@@ -403,7 +403,7 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
       if (hits.length === 1) return { ref: hits[0].ref, strategy: st.kind, state: 'tracking' };
     }
   } else {
-    // A single exact match wins outright (Dan, 2026-12-06 12:24, locked): the same role, tag, name,
+    // A single exact match wins outright: the same role, tag, name,
     // text, ids, place in the tree and row, and only one such node.
     const exact = snap.nodes.filter(
       (n) =>

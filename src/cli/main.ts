@@ -63,7 +63,7 @@ function pickSurface(name: string | undefined): Surface {
 /** Run one CLI invocation. Returns the envelope; prints it unless the op printed its own output. */
 export async function main(argv: string[], io: Io = defaultIo, registry?: Registry): Promise<Envelope> {
   const t0 = Date.now();
-  // `--help`, `-h` and `help <op>` are `ops <op>`: the operation's parameters (Grok report G-9).
+  // `--help`, `-h` and `help <op>` are `ops <op>`: the operation's parameters.
   const asked = argv.filter((a) => a !== '--help' && a !== '-h');
   if (asked.length !== argv.length || asked[0] === 'help')
     argv = [
@@ -100,7 +100,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
     // with an argument: field trial 2026-12-04); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
-    // `ops` is answered by a running host too (Grok report proposal 9): it has every module loaded,
+    // `ops` is answered by a running host too: it has every module loaded,
     // so the index costs a forward, not a registry load.
     const forwardable = (name: string) => man!.get(name)?.host === 'session' || (name === 'ops' && fromHost);
     const fast = longest && forwardable(longest.name) ? longest : null;

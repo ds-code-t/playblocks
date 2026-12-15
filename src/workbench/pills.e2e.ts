@@ -118,7 +118,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   await save(
     page,
     dir,
-    // A whole reference with quotes of its own is written bare (the grammar core).
+    // A whole reference with quotes of its own is written bare.
     `enter {{run,test,steps,data:$default(users.admin.role, "nobody")}} into the "Name" Textbox`,
   );
 
@@ -166,7 +166,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ === '' })()`,
   );
 
-  // A value check: its compare dropdown writes the adverb; a margin is a field beside it (C22, C62).
+  // A value check: its compare dropdown writes the adverb; a margin is a field beside it.
   const vrow = (await blocks(
     page,
     `const b = ${phrase(1)}; return [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_VOP'), b.getFieldValue('R0_CMP')];`,
@@ -176,7 +176,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     page,
     `const f = ${phrase(1)}.getField('R0_CMP'); return f.getOptions(false).map((o) => o[0]);`,
   )) as string[];
-  // One row per stored value, every adverb that binds to it on the row (A43): `loosely` and
+  // One row per stored value, every adverb that binds to it on the row: `loosely` and
   // `literally / precisely`. Each word is checked as a word of a row's label.
   const words = labels.map((l) => l.split(' / '));
   assert.ok(words.some((w) => w.includes('loosely')) && words.some((w) => w.includes('literally')));
@@ -216,7 +216,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
      pos.getInput('PILL').connection.connect(pill.outputConnection);
      inp.connection.connect(pos.outputConnection);`,
   );
-  // Save options stand before the name (the grammar core).
+  // Save options stand before the name.
   await save(
     page,
     dir,

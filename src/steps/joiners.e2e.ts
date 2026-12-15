@@ -1,4 +1,4 @@
-// The arrow joiner (Dan, 2026-12-05, locked): phrases joined by -> are one unbroken gesture, with
+// The arrow joiner: phrases joined by -> are one unbroken gesture, with
 // nothing at all between them (no pause, no focus change, no hooks), and fail as one unit.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

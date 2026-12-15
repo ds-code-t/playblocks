@@ -1,4 +1,4 @@
-// One capture per page per moment (C4): reused within a phrase while nothing changed.
+// One capture per page per moment: reused within a phrase while nothing changed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';

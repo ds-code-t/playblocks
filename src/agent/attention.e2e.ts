@@ -118,7 +118,7 @@ test('a crash is flagged', { timeout: 90_000 }, async (t) => {
   await until(/crashed/);
 });
 
-// Playwright launches Chrome with --disable-back-forward-cache (A37). If Chrome then sends no
+// Playwright launches Chrome with --disable-back-forward-cache. If Chrome then sends no
 // Page.backForwardCacheNotUsed, this fails: that is the finding (the flag is dead under
 // Playwright), recorded in the report, and the assertion is not weakened.
 test('a history navigation that misses the back-forward cache is flagged', { timeout: 90_000 }, async (t) => {

@@ -1,4 +1,4 @@
-// Numbered boxes drawn on a picture (A10). Pure JavaScript over the RGBA buffer. No font file.
+// Numbered boxes drawn on a picture. Pure JavaScript over the RGBA buffer. No font file.
 import type { Image } from './pixels.ts';
 
 /** A 3 by 5 bitmap for the digits an index needs. */

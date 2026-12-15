@@ -135,7 +135,7 @@ export const keysShow = defineOp({
     if (!e) {
       // A path of the data tree (a file or folder name) opens the same way.
       const t = treeFile(i.key, ctx.cwd);
-      // The tree's one path selector (2026-12-06): names matched as the tree matches them.
+      // The tree's one path selector: names matched as the tree matches them.
       let x = t ? selectTreePath(i.key, ctx.cwd) : undefined;
       if (t && x !== undefined) {
         let ownKey: string | undefined;

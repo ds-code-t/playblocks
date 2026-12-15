@@ -1,8 +1,8 @@
-// Spaces (K2): every box of a snapshot is in a
+// Spaces: every box of a snapshot is in a
 // space, and the spaces form one tree with a transform from each space to its parent: the screen,
 // a window or viewport, nested frames, web pages grafted into a desktop window. The same shape
 // holds on every surface, so a box can be mapped from any space to any other. Worked out from the
-// frame of reference (C2) and the nested frames a capture records; nothing new is stored.
+// frame of reference and the nested frames a capture records; nothing new is stored.
 // Stored boxes are always written in the root space; a nested space's transform maps its own units
 // (a frame's own CSS pixels, a grafted page's own viewport) to its parent's, so a box can be handed
 // to the driver that owns that space: mapBox(spaces, box, 'root', 'w0').
@@ -41,7 +41,7 @@ export function spacesOf(file: SnapshotFile): Space[] {
   for (const n of file.frames ?? []) {
     out.push({
       id: n.prefix,
-      // A page grafted into a desktop window (C11) or a frame in a page.
+      // A page grafted into a desktop window or a frame in a page.
       kind: file.kind === 'desktop' ? 'web' : 'frame',
       parent: 'root',
       prefix: n.prefix,

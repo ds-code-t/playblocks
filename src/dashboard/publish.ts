@@ -1,8 +1,8 @@
-// Publishing the dashboard (Dan, 2026-12-05 01:59, locked): the built dashboard is plain files, so
+// Publishing the dashboard: the built dashboard is plain files, so
 // it can go to any static host. Two targets:
 //   folder:<path>              copy it into a folder (a static host's upload folder, a share)
 //   pages:<owner>/<repo>       push it to that repository's gh-pages branch (GitHub Pages)
-// Each publish adds (Dan, voice, 2026-12-05 10:27, locked): the target keeps the run records it was
+// Each publish adds: the target keeps the run records it was
 // sent under records/, a publish copies this machine's launches in beside the others (a launch
 // already there is updated), trims the whole set by the retention limits, and rebuilds the
 // dashboard from all of it. Nothing another machine or run sent is replaced.

@@ -1,4 +1,4 @@
-// Saving rules (Dan, 2026-12-03, locked): "if" on an action skips it quietly on a miss; rules on a
+// Saving rules: "if" on an action skips it quietly on a miss; rules on a
 // key throw unless marked ignore ("keeping ... only"); keep N with roll, ignore or error when full
 // ("keeping the last 3", "keeping the first 3", "keeping 3 at most"); single and constant stay; a
 // secret key works in steps and is masked wherever it could leak.

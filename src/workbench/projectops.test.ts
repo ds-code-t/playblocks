@@ -1,4 +1,4 @@
-// The project view's operations: the project tree and the value types (held 2026-12-12 03:24).
+// The project view's operations: the project tree and the value types.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

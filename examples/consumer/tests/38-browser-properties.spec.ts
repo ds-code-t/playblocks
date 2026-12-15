@@ -1,4 +1,4 @@
-// The browser's properties (Dan, 2026-12-03, locked): emulation with the ordinary set phrase,
+// The browser's properties: emulation with the ordinary set phrase,
 // properties fixed when a browser opens, and storage, read back through {{$BROWSER...}}.
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';

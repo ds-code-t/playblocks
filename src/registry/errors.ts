@@ -14,7 +14,7 @@ export const ERROR_CODES = {
   E_UNSUPPORTED: { retry: false, msg: 'not supported here' },
   E_ASSERT: { retry: false, msg: 'check failed' },
   E_INTERNAL: { retry: false, msg: 'internal error' },
-  // Remote machines (2026-12-06): a machine refused the caller (allowlist, GitHub, rights), or the
+  // Remote machines: a machine refused the caller (allowlist, GitHub, rights), or the
   // two sides run different PlayBlocks versions.
   E_DENIED: { retry: false, msg: 'refused' },
   E_VERSION: { retry: false, msg: 'versions differ' },
@@ -27,7 +27,7 @@ export interface ErrorInfo {
   msg: string;
   retry: boolean;
   /**
-   * The error's second line (CS 60, batch 7): one neutral possible cause, worded so the remedy is
+   * The error's second line: one neutral possible cause, worded so the remedy is
    * plain from it. Read it first.
    */
   cause?: string;
@@ -36,7 +36,7 @@ export interface ErrorInfo {
 
 export class PbError extends Error {
   readonly code: ErrorCode;
-  /** The second line, "Possible cause: ..." (CS 60): neutral, the remedy plain from it. */
+  /** The second line, "Possible cause:...": neutral, the remedy plain from it. */
   readonly possibleCause?: string;
   readonly candidates?: string[];
   constructor(
@@ -71,7 +71,7 @@ export function toErrorInfo(e: unknown): ErrorInfo {
 }
 
 /**
- * Playwright's package missing where it is loaded (round 9, R9-9): a configuration error with the
+ * Playwright's package missing where it is loaded: a configuration error with the
  * install line, not an internal error or a stack trace. Any other missing module stays internal.
  */
 export function missingPlaywright(e: unknown): PbError | undefined {

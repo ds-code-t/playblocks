@@ -1,4 +1,4 @@
-// Deltas on references (Dan, voice, 2026-12-04 16:43 to 16:46, locked). Any referenced data (by
+// Deltas on references. Any referenced data (by
 // key, path or file; a call's example payload is one case) can be changed just here: the
 // reference stays a reference and the changes (set, delete, blank, required, linked fields) are
 // kept apart and laid on top whenever it is used, so the original is never rewritten and a change

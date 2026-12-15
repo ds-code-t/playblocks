@@ -1,4 +1,4 @@
-// Flows that call other flows. A flow is a sealed container step (Dan, 2026-12-03, locked): it
+// Flows that call other flows. A flow is a sealed container step: it
 // declares its defaults, takes one map of named values from its caller, and sees nothing else
 // of the caller's except through `parent`. Each is a named step in the report, holds its own
 // values, and gives back a value its caller uses. A sentence runs one the same way:
@@ -32,7 +32,7 @@ export const checkout = flow('Checkout', async ({ name }) => {
 });
 
 /**
- * Named sets of defaults (Dan, 2026-12-03, locked): a call picks one by name; its own map still
+ * Named sets of defaults: a call picks one by name; its own map still
  * overrides single values. With `test: true` the flow also runs as a top-level test, once per set
  * (tests/flows.spec.ts registers them).
  */
@@ -51,7 +51,7 @@ export const greet = flow(
 );
 
 /**
- * The run block's toggles (Dan, 2026-12-04, locked): a flow brings its caller's settings by
+ * The run block's toggles: a flow brings its caller's settings by
  * default ("without my settings" leaves them out); "as if nested" passes saved values too.
  */
 export const readPause = flow('Read my pause', async () => ({

@@ -77,14 +77,14 @@ export interface TrialReport {
   channels: { roundTrips: number[]; medianMs: number | null };
   totals: { calls: number; errors: number; ms: number; chars: number; personCalls: number };
   words?: TrialAnswers;
-  /** The efficiency script (batch 4, G103): each fixed task, answered right or not, and its cost. */
+  /** The efficiency script: each fixed task, answered right or not, and its cost. */
   tasks?: { id: string; right: boolean; calls: number; tok: number; ms: number; answer?: string }[];
   /** What was being compared (replies plain or structured, log cut used or not). */
   variant?: string;
 }
 
 /**
- * The repeatable agent trial (Dan, 2026-12-06 21:06, batch 4, G103): the same tasks each time on the
+ * The repeatable agent trial: the same tasks each time on the
  * same demo project, so agents (Claude, Grok) and choices (plain or structured replies, with or
  * without log cut) can be compared by what they cost: calls, tokens (characters / 4), time, and
  * whether the answer was right. Answers are given with `trial answer <task> "<answer>"`.
@@ -512,7 +512,7 @@ export const trialStart = defineOp({
       startedAt: at.toISOString(),
       ...(i.variant ? { variant: i.variant } : {}),
     };
-    // The efficiency script's demo project, the same every time (G103).
+    // The efficiency script's demo project, the same every time.
     if (i.script === 'efficiency') {
       const demo = join(trialsDir(ctx.cwd), 'efficiency-demo');
       mkdirSync(demo, { recursive: true });

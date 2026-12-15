@@ -1,4 +1,4 @@
-// Lighthouse audits (Dan, 2026-12-03, locked): bundled with the Workbench, used by the Workbench
+// Lighthouse audits: bundled with the Workbench, used by the Workbench
 // and AI agents to see why a page is slow or hard to use. Never part of a saved test: an audit runs
 // from the Workbench or an agent (this op), or in a sandbox run; plain Playwright runs never load
 // Lighthouse (it is imported only here, when an audit is asked for).

@@ -1,4 +1,4 @@
-// The data side's value types (batch 16, G165; batch 21, G170): `raw`, `mask` and `key`. A value type
+// The data side's value types: `raw`, `mask` and `key`. A value type
 // follows a value and says how to read it (`"{{x}}" raw`, `"secret" mask`, `{{order}} number`); value
 // types convert outside the braces. The grammar's own types (number, integer, count, ...) live in the
 // lexicon module (`convert`); these are the ones that need the data and template modules.
@@ -7,7 +7,7 @@ import { PbError } from '../registry/index.ts';
 import { asMask, asRaw } from './tagged.ts';
 
 /**
- * A key: the name after `as` (`for every Row as "order":`), a value of type `key` (batch 21). `it`
+ * A key: the name after `as` (`for every Row as "order":`), a value of type `key`. `it`
  * and `them` skip anything of this type, so a back reference never lands on a name.
  */
 export class KeyName {

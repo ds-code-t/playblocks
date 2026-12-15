@@ -8,12 +8,12 @@
 //   (`3 Cells`, with the count words `more than`, `fewer than`, `at least`, `at most`); `#n` after a
 //   type picks first (`Row #2`); an ordinal wraps everything after it (`the 2nd Row containing ...`),
 //   with `from last`, ranges with `to`, and `every 2nd` for every Nth;
-// - the `-ing` form filters and the plain verb claims (batch 19); a filter attaches to the nearest
+// - the `-ing` form filters and the plain verb claims; a filter attaches to the nearest
 //   thing before it, and `and` before another filter climbs back one level;
-// - `every`, `any` and `no` wrap the description to their right, the same word in a chain (batch 25);
+// - `every`, `any` and `no` wrap the description to their right, the same word in a chain;
 // - a value type reads its left side (`Price number`, `Cells count`), or wraps with `of`
 //   (`count of Rows`, `matches of /\d+/ in Price content`);
-// - `that` carries no meaning: read past, except `that is <state>` after a pick (batch 24).
+// - `that` carries no meaning: read past, except `that is <state>` after a pick.
 import { modifierNames } from './definitions.ts';
 import { PbError } from '../registry/index.ts';
 import { pluralOf, singularOf } from './forms.ts';
@@ -43,7 +43,7 @@ export interface Value {
   quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
   /** A value type after it: "5" number, {{x}} number. */
   vtype?: string;
-  /** A comparison modifier after it (lexicon row 3): `"x" ignoring case`. */
+  /** A comparison modifier after it: `"x" ignoring case`. */
   modifier?: string;
 }
 
@@ -52,7 +52,7 @@ export interface ValueList {
   /** The joiner between the items: and (every one) or or (at least one). */
   by: 'and' | 'or';
   /**
-   * A how-many word in front of the list (held 2026-12-11 10:54): none of, 2 of, at least 2 of. It
+   * A how-many word in front of the list: none of, 2 of, at least 2 of. It
    * says how many of the items must hold, in place of the joiner; the word is a row of quantity.ts.
    */
   how?: { word: string; n?: number };
@@ -70,11 +70,11 @@ export interface Thing {
   kind: 'thing';
   /** every / any / no: wraps the description to its right (batch 21, 25). */
   quant?: Quantifier;
-  /** every Nth (batch 27): with quant every. */
+  /** every Nth: with quant every. */
   nth?: Position;
-  /** An ordinal or a range wrapping everything after it (batch 19). */
+  /** An ordinal or a range wrapping everything after it. */
   position?: Position;
-  /** A count before the type (batch 18): exactly (unwritten), more than, fewer than, at least, at most. */
+  /** A count before the type: exactly (unwritten), more than, fewer than, at least, at most. */
   count?: { word: CountWord; n: number | Value; within?: number };
   /** States in front (filters before any pick). */
   states: { state: string; not?: boolean }[];
@@ -84,7 +84,7 @@ export interface Thing {
   type?: string;
   /** Written as a plural (the whole set). */
   plural?: boolean;
-  /** `Row #2`: picks first (batch 19). */
+  /** `Row #2`: picks first. */
   pick?: number;
   /** A value type reading this thing (`Price number`, `Cells count`). */
   vtype?: string;
@@ -98,19 +98,19 @@ export interface Thing {
   /**
    * Found by a named selector from the project's selectors file rather than by its type (under
    * the hood): `the @ui.nameBox`, written `@ui.nameBox` here. A query written in the step went
-   * (2026-12-13 01:01): a query belongs in a type's definition.
+   *: a query belongs in a type's definition.
    */
   query?: string;
 }
 
 export type Filter =
   | { kind: 'state'; state: string; not?: boolean }
-  /** `that is a Row` (held 2026-12-11 10:06): a type check as a filter; nothing is searched for. */
+  /** `that is a Row`: a type check as a filter; nothing is searched for. */
   | { kind: 'type'; type: string; not?: boolean }
-  /** `that has a value`, `that has no value` (held 2026-12-11 15:08 and 23:33). */
+  /** `that has a value`, `that has no value`. */
   | { kind: 'valued'; not?: boolean }
   /**
-   * A part of the thing compared (held 2026-12-11 23:14 and 23:27): `with the label "Name"`,
+   * A part of the thing compared: `with the label "Name"`,
    * `with the identifier containing "Case"`. The identifier is what the type is found by, the text
    * in front of the type; with no comparison word it is exactly that match. The label is the label
    * itself. Any comparison word and modifier of the grammar fits; with none, the part equals.
@@ -124,7 +124,7 @@ export type Filter =
   | { kind: 'any'; items: Filter[]; not?: boolean };
 
 /**
- * A part compared (locked 2026-12-12 01:45): `where the label is "Name"`, `where the identifier
+ * A part compared: `where the label is "Name"`, `where the identifier
  * contains /Case/`, `where the attribute "href" contains "/help"`. The comparison word is always
  * written (`is` kept as typed); `with` only relates things. A pattern in front of a type (`the
  * /^Case/ Field`) is `where the identifier contains /^Case/`, written back in front (`front`).
@@ -143,11 +143,11 @@ export interface PartFilter {
   not?: boolean;
 }
 
-/** A value type wrapping what is on its right with `of` (batch 18): `count of Rows`, `matches of /x/ in ...`. */
+/** A value type wrapping what is on its right with `of`: `count of Rows`, `matches of /x/ in...`. */
 export interface OfWrapper {
   kind: 'of';
   vtype: string;
-  /** `the /x/ match in …`: the first match only (held 2026-12-12 02:46). */
+  /** `the /x/ match in …`: the first match only. */
   first?: true;
   /** The article as typed. */
   article?: string;
@@ -175,9 +175,9 @@ export type Claim =
   | { kind: 'valued'; not?: boolean }
   /** A part compared, kept only when a where-filter is pushed back as a claim (no form of its own). */
   | PartFilter
-  /** `is the 2nd checked Row` (held 2026-12-11 10:49): the same element as the one found. */
+  /** `is the 2nd checked Row`: the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
-  /** `is` set: written `is "Open"` (held 10:06): a comparison word of its own, equals by default. */
+  /** `is` set: written `is "Open"`: a comparison word of its own, equals by default. */
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand; is?: true }
   /**
    * Claims joined by `and` (all) or `or` (any), or a group of them (the backbone, 2026-12-13):
@@ -196,14 +196,14 @@ export interface Hint {
 export interface Check {
   subject: Operand;
   claim: Claim;
-  /** The claim popped out of the subject's own filters (batch 24), or `exists` was taken. */
+  /** The claim popped out of the subject's own filters, or `exists` was taken. */
   popped?: 'filter' | 'exists';
 }
 
 // ---------- types: the lookup is the caller's (the describe catalog, a profile) ----------
 
 /**
- * Finds the longest known element type name at the start of the words (G161): spaces collapsed, an
+ * Finds the longest known element type name at the start of the words: spaces collapsed, an
  * underscore a space, a dash part of the name, case-sensitive, capitalised. `plural` when the words
  * are its plural form.
  */
@@ -357,7 +357,7 @@ export interface ParseOptions {
   types?: TypeLookup;
   /**
    * Where only a filter fits (an action's object): a claim form typed there is read as the filter,
-   * with a note (batch 20).
+   * with a note.
    */
   filterOnly?: boolean;
 }
@@ -428,7 +428,7 @@ class Parser {
       v.vtype = vt;
       this.i++;
     }
-    // A comparison modifier by name, one or more words (`ignoring case`), as defined (row 3).
+    // A comparison modifier by name, one or more words (`ignoring case`), as defined.
     const ahead = this.wordsAhead(4);
     for (const name of modifierNames().sort((a, b) => b.split(' ').length - a.split(' ').length)) {
       const parts = name.split(' ');
@@ -487,7 +487,7 @@ class Parser {
       const inner = this.operand(depth);
       if (this.peek()?.t !== 'punct' || this.peek()?.v !== ')') this.fail('a "(" is not closed');
       this.i++;
-      // The count of a filtered set (judgment call, 2026-12-12): `(the Cells containing "5") count`.
+      // The count of a filtered set: `(the Cells containing "5") count`.
       if (inner.kind === 'thing' && !inner.vtype && this.lw() === 'count') {
         inner.vtype = 'count';
         inner.countAfter = true;
@@ -502,7 +502,7 @@ class Parser {
       return { kind: 'it', word: w.toLowerCase() as 'it' | 'them' };
     }
     // `<value type> of …` is dropped (locked 2026-12-12 01:45: of goes only between element types;
-    // the count is `the Rows count`). A pattern's matches (held 02:46): `the /\d+/ matches in "…"`
+    // the count is `the Rows count`). A pattern's matches: `the /\d+/ matches in "…"`
     // (every match), `the /\d+/ match in "…"` (the first).
     if (w && isValueType(w) && this.lw(1) === 'of')
       this.fail(
@@ -547,7 +547,7 @@ class Parser {
   nameBeforeType(): boolean {
     const t = this.peek();
     if (!t) return false;
-    // A pattern in front of a type (locked 2026-12-12 01:45): right before it, with no states between.
+    // A pattern in front of a type: right before it, with no states between.
     if (t.t === 're') return this.isTypeAt(1);
     let k = 1;
     while (this.lw(k) && isState(this.lw(k)!)) k++;
@@ -588,7 +588,7 @@ class Parser {
     const th: Thing = { kind: 'thing', states: [], filters: [] };
     let w = this.lw();
     if (w === 'all' && this.peek(1)) {
-      // A removed form (batch 25): read as every, with a hint.
+      // A removed form: read as every, with a hint.
       this.hint('all', 'every', 'the quantifiers are every, any and no (batch 25)');
       th.quant = 'every';
       this.i++;
@@ -612,7 +612,7 @@ class Parser {
     }
     w = this.lw();
     if (w === 'the' && this.lw(1) === 'only') {
-      // the only [N] (held 2026-12-11 16:14): there are exactly that many; with no number, one.
+      // the only [N]: there are exactly that many; with no number, one.
       if (th.quant) this.fail(`"${th.quant}" before "the only": one how-many word to a thing`);
       this.i += 2;
       const n = this.peek();
@@ -668,7 +668,7 @@ class Parser {
       }
       break;
     }
-    // A pattern in front of a type (locked 2026-12-12 01:45): `the /^Case/ Field` is the Field whose
+    // A pattern in front of a type: `the /^Case/ Field` is the Field whose
     // identifier contains the pattern.
     let frontPattern: PartFilter | undefined;
     if (this.peek()?.t === 're' && this.isTypeAt(1)) {
@@ -772,7 +772,7 @@ class Parser {
           (this.lw(2) === 'a' || this.lw(2) === 'no') &&
           this.lw(3) === 'value'
         ) {
-          // that has a value, that has no value (held 2026-12-11 15:08).
+          // that has a value, that has no value.
           th.filters.push({ kind: 'valued', ...(this.lw(2) === 'no' ? { not: true } : {}) });
           this.i += 4;
           continue;
@@ -793,13 +793,13 @@ class Parser {
         const art = this.lw(neg ? 3 : 2);
         const vt = this.lw(neg ? 4 : 3);
         if ((be === 'is' || be === 'are') && (art === 'a' || art === 'an') && vt && isValueType(vt)) {
-          // that is a number: a value type asked of what the thing holds (Dan, 2026-12-11 22:06).
+          // that is a number: a value type asked of what the thing holds.
           this.i += neg ? 5 : 4;
           th.filters.push({ kind: 'type', type: vt, ...(neg ? { not: true } : {}) });
           continue;
         }
         if ((be === 'is' || be === 'are') && (art === 'a' || art === 'an') && this.isTypeAt(neg ? 4 : 3)) {
-          // that is a Row (held 2026-12-11 10:06): a type check as a filter.
+          // that is a Row: a type check as a filter.
           this.i += neg ? 4 : 3;
           const ws = this.toks.slice(this.i, this.i + 6).flatMap((x) => (x.t === 'word' ? [x.v] : []));
           const ty = this.types(ws)!;
@@ -842,7 +842,7 @@ class Parser {
           next[0] === 'without' ||
           (cn?.role === 'claim' && (this.sawThat || !!this.opts.filterOnly) && !CLAIM_START.test(next[0]));
         if (!filterNext) break;
-        // provisional P2: and before a filter climbs back to the thing above (batch 19); and before a
+        // provisional P2: and before a filter climbs back to the thing above; and before a
         // verb starts a new phrase (the step parser splits there first).
         if (depth > 0) break;
         if (w === 'or')
@@ -905,7 +905,7 @@ class Parser {
 
   /**
    * `where the label is "Name"`, `where the identifier contains /Case/ ignoring case`, `where the
-   * attribute "href" contains "/help"` (locked 2026-12-12 01:45): the comparison is always written.
+   * attribute "href" contains "/help"`: the comparison is always written.
    */
   part(): PartFilter {
     this.i += 2;
@@ -955,7 +955,7 @@ class Parser {
   }
 
   /**
-   * A how-many word in front of a list of values (held 2026-12-11 10:54): `none of "A" "B"`,
+   * A how-many word in front of a list of values: `none of "A" "B"`,
    * `2 of "A" "B" "C"`, `at least 2 of …`. Read only when values follow, so `the count of the Rows`
    * and `none of the Rows` keep their own readings.
    */
@@ -1079,7 +1079,7 @@ class Parser {
         return { kind: 'type', type: ty.name, ...(not ? { not: true } : {}) };
       }
       if ((st === 'a' || st === 'an') && this.lw(1) && isValueType(this.lw(1)!)) {
-        // is a number: the owner is of a value type (Dan, 2026-12-11 22:06).
+        // is a number: the owner is of a value type.
         const ty = this.lw(1)!;
         this.i += 2;
         return { kind: 'type', type: ty, ...(not ? { not: true } : {}) };
@@ -1091,7 +1091,7 @@ class Parser {
       }
       if (this.isValueTok()) {
         // is with a value: a comparison word of its own, which means what equals means unless a
-        // project defines it otherwise (held 2026-12-11 10:06; before, it was read as equals with a hint).
+        // project defines it otherwise (before, it was read as equals with a hint).
         return {
           kind: 'couple',
           word: 'equal',
@@ -1169,7 +1169,7 @@ export function parseQuery(src: string, opts: ParseOptions = {}): { query: Opera
 /**
  * Parse a check (what follows ensure, verify, if, until): the subject query and its claim. With no
  * claim written, the last state or coupling word at the subject's own level pops out as the claim
- * (batch 24; judgment call 4 of 2026-12-09: never from inside a coupling word's object); with none,
+ * (judgment call 4 of 2026-12-09: never from inside a coupling word's object); with none,
  * the claim is `exists`.
  */
 export function parseCheck(src: string, opts: ParseOptions = {}): Check & { hints: Hint[] } {
@@ -1199,9 +1199,9 @@ export function parseCheck(src: string, opts: ParseOptions = {}): Check & { hint
   return { ...popClaim(subject), hints: p.hints };
 }
 
-/** The claim slot (batch 24): the last filter of the subject's own level pops out. */
+/** The claim slot: the last filter of the subject's own level pops out. */
 export function popClaim(subject: Operand): Check {
-  // A where-filter (locked 2026-12-12) has no claim form: it stays in the subject.
+  // A where-filter has no claim form: it stays in the subject.
   const tail = subject.kind === 'thing' ? subject.filters[subject.filters.length - 1] : undefined;
   if (subject.kind === 'thing' && subject.filters.length && tail?.kind !== 'part' && tail?.kind !== 'any') {
     const last = subject.filters[subject.filters.length - 1] as Exclude<Filter, { kind: 'any' }>;
@@ -1289,7 +1289,7 @@ function valueText(v: Value): string {
 
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
-  // A value type reading its left side (`Rows count`) is one value (round 2 finding 2).
+  // A value type reading its left side (`Rows count`) is one value.
   if (o.kind === 'thing') {
     // A how-many word sets the number by its own row (quantity.ts): some Rows are, every Row is.
     if (o.quant) return quantityOf(o.quant)?.noun === 'many';
@@ -1382,7 +1382,7 @@ export function writeOperand(o: Operand): string {
   }
 }
 
-/** The parts of a thing that `with the …` names (held 2026-12-11 23:14, 23:27). */
+/** The parts of a thing that `with the …` names. */
 export const PART_WORDS = new Set(['identifier', 'label', 'text', 'value', 'content']);
 
 function partText(f: PartFilter): string {
@@ -1439,7 +1439,7 @@ export function writeClaim(c: Claim, plural: boolean): string {
 /** A check written back: the subject, then its claim (exists stays unwritten when it popped). */
 export function writeCheck(c: Check): string {
   const plural = isPlural(c.subject);
-  // A quantified subject is one member at a time: `no Row is checked` (batch 25; round 2 finding 3).
+  // A quantified subject is one member at a time: `no Row is checked`.
   const subj = writeOperand(
     c.subject.kind === 'thing' && c.subject.quant === 'no' ? { ...c.subject, plural: false } : c.subject,
   );
@@ -1447,7 +1447,7 @@ export function writeCheck(c: Check): string {
   return `${subj} ${writeClaim(c.claim, plural)}`;
 }
 
-/** Normalise a query as typed: parsed and written back in the locked forms (batch 26). */
+/** Normalise a query as typed: parsed and written back in the locked forms. */
 export function normaliseQuery(src: string, opts: ParseOptions = {}): { text: string; hints: Hint[] } {
   const { query, hints } = parseQuery(src, opts);
   return { text: writeOperand(query), hints };
@@ -1460,7 +1460,7 @@ export function normaliseCheck(src: string, opts: ParseOptions = {}): { text: st
   return { text: writeCheck(c), hints: c.hints };
 }
 
-/** Every quantified operand in a query, for the one-quantified-slot rule (batch 28). */
+/** Every quantified operand in a query, for the one-quantified-slot rule. */
 export function quantifiedIn(o: Operand | undefined): Thing[] {
   if (!o) return [];
   if (o.kind === 'thing' && o.quant) return [o];

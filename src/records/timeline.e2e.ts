@@ -1,4 +1,4 @@
-// The one timeline per test (Dan, 2026-12-06, batch 3, G90, G91, G95): a toast that shows for about
+// The one timeline per test: a toast that shows for about
 // a second is caught as a picture and a composite while it shows; the page's changes between pictures
 // are kept as deltas; the input track has the pointer's path and presses with their times; the
 // flipbook carries them as layers (marks, pointer), all on one clock.

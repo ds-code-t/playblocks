@@ -16,7 +16,7 @@ import {
 } from '../describe/index.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
 
-/** The type a description names, narrowed to its variant when one is joined to it (G138). */
+/** The type a description names, narrowed to its variant when one is joined to it. */
 export function categoryOf(d: Description, holds?: Holds): Category | undefined {
   if (!d.category) return undefined;
   return d.variant
@@ -52,7 +52,7 @@ export interface SlotNote {
 
 /**
  * The elements in state `st` for a description's type, as one page tree: the variant a step named
- * (G138), else per element the variant it matched first (each variant's slot, or the type's when
+ *, else per element the variant it matched first (each variant's slot, or the type's when
  * it has none), else the type's slot, else the built-in meaning. Undefined: a visibility state with
  * no slot anywhere (the caller keeps its own visibility code), or a slot the engine cannot run.
  */

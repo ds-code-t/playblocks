@@ -1,4 +1,4 @@
-// The embedded web graft (composite rebuild C11, locked 2026-12-05): an Electron or WebView2 app
+// The embedded web graft: an Electron or WebView2 app
 // PlayBlocks launched opens a DevTools port on 127.0.0.1; the page's own capture (the browser
 // driver's, with roles, names, hit tests and boxes) replaces the accessibility tree's copy of the
 // web content inside the desktop snapshot, at the host element, scaled and moved into the window.
@@ -70,7 +70,7 @@ export function graftPage(
   return {
     ...desktop,
     html,
-    // The page is a space of its own inside the window (K2): its own units to the window's.
+    // The page is a space of its own inside the window: its own units to the window's.
     frames: [
       ...(desktop.frames ?? []),
       { prefix, ref: root.getAttribute(ATTR.id) ?? '', offset: { x: at.x, y: at.y }, scale: at.scale },

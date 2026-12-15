@@ -1,4 +1,4 @@
-// The page side of the style fingerprint (batch 3, G84).
+// The page side of the style fingerprint.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SNode } from './model.ts';

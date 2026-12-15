@@ -1,4 +1,4 @@
-// The Library's runner on a driver: what it says when a reveal does not work (round 8, R8-19a).
+// The Library's runner on a driver: what it says when a reveal does not work.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

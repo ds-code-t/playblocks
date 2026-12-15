@@ -1,4 +1,4 @@
-// Unfilled templates (Dan, 2026-12-05 02:03 to 02:09, locked; batch 14, G158): a missing reference
+// Unfilled templates: a missing reference
 // inside text stays as written; where the text leaves PlayBlocks (typed, selected, navigated to,
 // sent) it is a warning and a flag on the step by default, and fails naming the template when the
 // block's `unresolved` setting is `error` (`allow` or `off` sends it as written, no flag). Braces
@@ -11,7 +11,7 @@ test.beforeEach(async () => {
 });
 
 test('typing text with an unfilled template fails and names it where the block says error', async () => {
-  // The default (batch 14, G158) is a warning and a flag: the text is typed as written.
+  // The default is a warning and a flag: the text is typed as written.
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500 });
   await pb('ensure the "Full name" Textbox is "Hi {{nobody}}"', { settings: { unresolved: 'allow' } });
   await pb('clear the "Full name" Textbox');

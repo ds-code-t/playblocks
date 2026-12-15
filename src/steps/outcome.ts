@@ -1,4 +1,4 @@
-// Failures and run conditions (Dan, 2026-12-02).
+// Failures and run conditions.
 //
 // - A soft check records a failure and the test carries on (Playwright's soft assertions
 //   underneath); softly(fn) makes every check inside it soft, and a sentence can start with
@@ -58,12 +58,12 @@ export function outcome(): Outcome {
 }
 
 /**
- * A phrase's full result, kept until the next phrase runs (Dan, 2026-12-02, locked): {{it}} and a
+ * A phrase's full result, kept until the next phrase runs: {{it}} and a
  * bare "save as" take it; then only the phrase's light record stays. One per test.
  */
 const its = new WeakMap<object, { value: unknown }>();
 export function setIt(value: unknown): void {
-  // it and them skip anything of type key, so a back reference never lands on a name (batch 21).
+  // it and them skip anything of type key, so a back reference never lands on a name.
   if (isKey(value)) return;
   its.set(info() ?? NO_TEST, { value });
 }
@@ -73,7 +73,7 @@ export function currentIt(): unknown {
 registerName('it', currentIt);
 
 // A named step's final record goes into the run record (small values only), so the Workbench can
-// suggest its fields with a sample from a past run (Dan, 2026-12-03, locked).
+// suggest its fields with a sample from a past run.
 onStepRecord((name, record) => {
   const small = JSON.stringify(record, (_k, v) =>
     typeof v === 'string' && v.length > 300 ? `${v.slice(0, 300)}…` : v,
@@ -159,7 +159,7 @@ export const onPass = <T>(fn: () => Promise<T>) =>
   group('on pass', () => outcome().soft === 0 && !outcome().hard, fn);
 
 /**
- * "If it fails" (Dan, 2026-12-02, locked), on every step, call, flow and log container:
+ * "If it fails", on every step, call, flow and log container:
  * stop (the default: a hard failure goes all the way up), soft (keep going but mark it failed:
  * the test ends failed, soft), or ignore (a try: the step gives back true or false and its error
  * stays on its record).
@@ -217,7 +217,7 @@ export interface LogOptions {
   name?: string;
   level?: 'info' | 'warn' | 'error';
   /**
-   * What the block is (Dan, 2026-12-03, locked): a plain container (holds steps and passes its
+   * What the block is: a plain container (holds steps and passes its
    * settings on; logs nothing itself unless done or failed are set), or a log at a level.
    */
   type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
@@ -225,12 +225,12 @@ export interface LogOptions {
   settings?: SettingsPatch;
   /**
    * Take a screenshot captioned with the message when it starts (for the illustrated report). Or a
-   * picture of part of the screen (batch 3, G86): `{ of: 'the "Total" Section', around: 20 }`.
+   * picture of part of the screen: `{ of: 'the "Total" Section', around: 20 }`.
    */
   screenshot?: boolean | { of: string; around?: number };
   /** The block's own table: each column reads the first row for the steps inside, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
-  /** Disabled (Dan, 2026-12-03, locked): kept in the code, skipped with everything inside, reported as skipped. */
+  /** Disabled: kept in the code, skipped with everything inside, reported as skipped. */
   skip?: boolean;
 }
 
@@ -250,7 +250,7 @@ async function captioned(message: string, shot: LogOptions['screenshot'] = true)
 }
 
 /**
- * The log container (Dan, 2026-12-02, locked; it replaces the separate try block): steps nest
+ * The log container (it replaces the separate try block): steps nest
  * inside it, with a message when it starts, an optional one when it finishes and one if it fails.
  * It gives back true or false. Without steps it is a plain one-line log.
  */
@@ -321,7 +321,7 @@ export function endTest(why = ''): void {
 }
 
 /**
- * Ensure and verify as blocks around steps (Dan, 2026-12-03, locked): any step inside that fails
+ * Ensure and verify as blocks around steps: any step inside that fails
  * makes ensure fail the test (hard) and verify record a soft failure, the test going on.
  */
 export function ensure(

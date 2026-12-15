@@ -27,7 +27,7 @@ export interface PageDeps {
 
 /**
  * A value as the run sees it: a template held as the data side's lazy value and resolved only when
- * the evaluator reaches it (batch 16, G162). A slot left unfilled, or a reference that finds
+ * the evaluator reaches it. A slot left unfilled, or a reference that finds
  * nothing, gives no value; text with several references is filled as before.
  */
 export function lexValue(v: Value): unknown {
@@ -101,13 +101,13 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   const box = async (n: PageNode) => n.h.boundingBox();
   return {
     async find(typed, { name, within, how, query }) {
-      // A named variant (G138): `multiselect_Dropdown` is the Dropdown type, that variant.
+      // A named variant: `multiselect_Dropdown` is the Dropdown type, that variant.
       const vm = /^([a-z][a-z0-9-]*)_(.+)$/.exec(typed ?? '');
       const type = vm ? vm[2] : typed;
       // A comparison word on the identifier (with the identifier containing "Case"; held 2026-12-11
       // 23:27) is the finder's own name match in that mode, so the type's definition of what it is
       // found by decides, as it does for the text in front of a type.
-      // A pattern (`the /^Case/ Field`, `where the identifier is /Case/`; locked 2026-12-12) is the
+      // A pattern (`the /^Case/ Field`, `where the identifier is /Case/`) is the
       // finder's regex match, anchored as the comparison word says.
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
@@ -132,7 +132,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const d: Description = {
         ...(type ? { category: type } : {}),
         ...(vm ? { variant: vm[1] } : {}),
-        // A name no type has goes through Custom * (row 9).
+        // A name no type has goes through Custom *.
         ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
@@ -146,7 +146,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         // Found by a named selector (under the hood).
         ...(query ? { selector: query.replace(/^@/, '') } : {}),
       };
-      // A type called by its column header (a Cell; held 2026-12-11 23:29) is named from outside
+      // A type called by its column header (a Cell) is named from outside
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
       // the Row), so it is found on the whole page and kept when it is inside.
       if (name && within && type && getCategory(type)?.routes?.includes('on it without a header')) {
@@ -159,12 +159,12 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const loc = await deps.locate(d, within?.loc ?? deps.root);
       return nodesOf(loc);
     },
-    // read-only is the older reader's readonly state (review A23).
+    // read-only is the older reader's readonly state.
     state: (n, s) => deps.state(n.loc, s === 'read-only' ? 'readonly' : s),
     async relate(n, word, o, types) {
       switch (word) {
         case 'of': {
-          // Belonging is defined by the whole (G167): its type's `of` slot for the part's type;
+          // Belonging is defined by the whole: its type's `of` slot for the part's type;
           // nothing defined is `in`.
           const how =
             types?.other && types.self
@@ -213,7 +213,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       }
     },
     async text(n) {
-      // What the element holds (held 2026-12-11 17:35), which every comparison word reads: a field
+      // What the element holds, which every comparison word reads: a field
       // holds what is typed in it, a dropdown the options chosen (their words, not their codes), and
       // anything else its text. The older check reads the same (heldBy in run.ts).
       return n.h.evaluate((x) => {
@@ -227,10 +227,10 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       });
     },
     async read(n, vtype, type) {
-      // `where the attribute "href" …` (locked 2026-12-12 01:45): the attribute itself.
+      // `where the attribute "href" …`: the attribute itself.
       if (vtype?.startsWith('attribute:'))
         return n.h.evaluate((x, a) => (x as Element).getAttribute(a) ?? '', vtype.slice('attribute:'.length));
-      // What `content` means is the type's own definition (row 8): its content slot.
+      // What `content` means is the type's own definition: its content slot.
       const own = vtype === 'content' && type ? getCategory(type)?.content : undefined;
       if (own)
         return n.h.evaluate((x, how) => {
@@ -274,7 +274,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     async hasValue(n) {
       // A control has a value when something is set in it: typed, chosen, ticked (an empty Textbox
       // has none; Dan, 23:33). A container has one when it holds any text or any control at all
-      // (held 2026-12-12 03:04 to 03:06; empty Cells and Rows do not count).
+      //  (empty Cells and Rows do not count).
       return n.h.evaluate((node) => {
         const x = node as Element;
         const CONTROL =

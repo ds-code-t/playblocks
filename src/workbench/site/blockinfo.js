@@ -1,4 +1,4 @@
-/* Block info (Dan, voice, 2026-12-14 3:48 PM; replaces the eye/info icon): hovering a block shows
+/* Block info (replaces the eye/info icon): hovering a block shows
    its short name and type; clicking it shows the details in the Inspector's Block info tab. The
    details come from pbBlocks.info (the block catalog, the schema's help, the style dictionary). */
 (() => {

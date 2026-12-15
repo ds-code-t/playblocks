@@ -1,4 +1,4 @@
-// Element states (Dan, voice, 2026-12-05 22:16 to 22:29, locked; a rule for all of PlayBlocks).
+// Element states (a rule for all of PlayBlocks).
 // One registry: each state, its opposite, how a page shows it (a CSS selector for filters, and a
 // check that runs in the page for assertions) and how a snapshot node shows it. States are ordinary
 // filters and checks ("the checked Checkbox", "ensure ... is not inert"). An element type can say
@@ -68,7 +68,7 @@ export const NEW_STATES: StateDef[] = [
     css: '[aria-current]:not([aria-current="false"])',
     dom: (el) => !!el.getAttribute('aria-current') && el.getAttribute('aria-current') !== 'false',
   },
-  // open and closed are not states (held 2026-12-12 02:27): open/close are verbs whose outcomes are
+  // open and closed are not states: open/close are verbs whose outcomes are
   // visible/hidden. minimized and maximized are; each type can define its own (judgment call: on
   // the web, a closed disclosure or a data marker is minimized, fullscreen or a marker maximized).
   {
@@ -109,7 +109,7 @@ export const NEW_STATES: StateDef[] = [
     opposite: 'empty',
     words: ['has a value'],
     // A control has a value when something is set (typed, chosen, ticked); a container when it holds
-    // any text or any control (held 2026-12-12 03:04 to 03:06; empty Cells and Rows do not count).
+    // any text or any control (empty Cells and Rows do not count).
     // Written out in full: it is sent to the page as text.
     dom: (el) => {
       const CONTROL =
@@ -142,7 +142,7 @@ export function stateDef(name: string): StateDef | undefined {
 export const NEW_STATE_NAMES = NEW_STATES.map((s) => s.name);
 
 /**
- * Every state a type's definition may give its own meaning (batch 10, G137): its state slots. An
+ * Every state a type's definition may give its own meaning: its state slots. An
  * empty slot uses the built-in meaning; a name not listed here is a typo and is refused.
  */
 export const STATE_SLOTS = [

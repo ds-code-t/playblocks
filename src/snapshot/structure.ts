@@ -1,4 +1,4 @@
-// What a profile learns about an app's structure (Dan, voice, 2026-12-06 00:05 to 00:12, locked).
+// What a profile learns about an app's structure.
 //
 // Pointed at an app (snapshots of its screens, from one or more environments), the analysis finds:
 // - which attributes are truly unique and stable, and in which environments each key was seen, so a

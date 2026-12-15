@@ -1,5 +1,5 @@
 // The second round of the 2026-12-09 build on a real page: async `given` entries in steps, and the
-// grammar rows built in round 2 (judgment calls).
+// grammar rows built in round 2.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';

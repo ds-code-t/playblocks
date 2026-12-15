@@ -55,7 +55,7 @@ export default async function runTeardown(config: FullConfig): Promise<void> {
 }
 
 /**
- * The passive structure analysis after a run (Dan, 2026-12-06 14:44): across the pages this run
+ * The passive structure analysis after a run: across the pages this run
  * kept (frozen pages before element actions, failures' composites), the repeating structures and
  * which attributes are stable, with the profile builder's own code. Information only, in
  * structure.json beside the launch; it changes no profile (that cluster is paused).

@@ -1,4 +1,4 @@
-// The page side of the style fingerprint (Dan, 2026-12-06 18:07, batch 3, G84): the colours of the
+// The page side of the style fingerprint: the colours of the
 // common controls, read from a composite snapshot (taken from outside the page, so nothing runs in
 // it), hashed into a few bytes. It says "the same app or theme" when two pages look nothing alike,
 // and shows a theme that quietly changed. Knows nothing of the app: only roles and colours.

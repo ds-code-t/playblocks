@@ -18,9 +18,9 @@ export interface OutlineOptions {
   text?: boolean;
   /** Show provenance: added by a source (@pixels), suspect fields (?name), cuts (default: full view). */
   provenance?: boolean;
-  /** Each line ends with its box, `[x,y,w,h]`, to pair with a screenshot (agents; C12). */
+  /** Each line ends with its box, `[x,y,w,h]`, to pair with a screenshot (agents). */
   boxes?: boolean;
-  /** Lines in reading order (rows top to bottom, left to right) instead of document order (C12). */
+  /** Lines in reading order (rows top to bottom, left to right) instead of document order. */
   reading?: boolean;
 }
 
@@ -54,7 +54,7 @@ function rootWindow(snap: Snapshot): SNode | undefined {
 }
 
 /**
- * What an agent needs before it reads the outline (C69): how many controls it can act on now,
+ * What an agent needs before it reads the outline: how many controls it can act on now,
  * and whether the desktop window is on screen. A browser page has no window node.
  */
 export function agentFacts(snap: Snapshot): {
@@ -145,7 +145,7 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
       if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
       if (n.cut) line += ` cut:${n.cut}`;
     }
-    // The stable name (A9), after everything else so the role stays the second word.
+    // The stable name, after everything else so the role stays the second word.
     if (opts.fp !== false) line += ` fp:${nodeFp(snap, n)}`;
     lines.push(line);
     shown++;

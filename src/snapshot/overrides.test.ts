@@ -25,7 +25,7 @@ test('overrides correct a bad tree and add what it lacks, marked as overrides (C
   assert.deepEqual(save.from, { role: 'override', name: 'override' });
   const cancel = snap.node(queryOne(snap, 'the "Cancel" Button').ref);
   assert.equal(cancel.src, 'override');
-  // A layer on top (Dan, 2026-12-06 00:44): the stored facts stay exactly as the sources gave them.
+  // A layer on top: the stored facts stay exactly as the sources gave them.
   assert.equal(out.html, file.html);
   assert.equal(out.layer?.overrides?.length, 2);
   assert.doesNotMatch(snap.doc.documentElement.outerHTML, /never/);

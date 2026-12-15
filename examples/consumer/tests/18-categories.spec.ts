@@ -1,6 +1,6 @@
-// Categories (Dan, 2026-12-03, locked): Loading's defaults, and where a category looks. Loading,
+// Categories: Loading's defaults, and where a category looks. Loading,
 // dialogs, modals and pop-ups look anywhere on the page (here first, then outwards, then every
-// frame). Since batch 10 (G129), with no Main Area defined every other type looks everywhere too
+// frame). Since batch 10, with no Main Area defined every other type looks everywhere too
 // (page, frames, shadow roots); a Main Area, when a project or profile defines one, is every step's
 // default context.
 import { expect } from '@playwright/test';
@@ -12,7 +12,7 @@ test('a modal is found from inside a frame; with no Main Area a button in the fr
   // Inside the payment frame, the Settings modal on the main page is still found (anywhere).
   await pb('in the "Payment" Frame, ensure the "Settings" Modal is visible');
   await pb('click the "Close settings" Button');
-  // No Main Area is defined (batch 10, G129): from the main page, the frame's "Pay" Button is found.
+  // No Main Area is defined: from the main page, the frame's "Pay" Button is found.
   await pb('click the "Pay" Button', { timeout: 2000 });
   await pb('in the "Payment" Frame, click the "Pay" Button');
 });

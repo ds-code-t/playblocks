@@ -1,4 +1,4 @@
-// The platform and everyday test pages (batch 11, G149 and G150): every page written from scratch,
+// The platform and everyday test pages: every page written from scratch,
 // with no logos, branding, external resources or copied markup, and every step list well formed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

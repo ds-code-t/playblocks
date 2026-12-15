@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { type Params, validate } from '../registry/index.ts';
 import { parseArgs, toInput } from './args.ts';
 
-// Grok r3 (item 8): `test --only` takes whole sentences. One sentence stays one item on every
+// Grok r3: `test --only` takes whole sentences. One sentence stays one item on every
 // platform, two --only flags give two items, and a JSON list works; nothing splits at spaces or commas.
 const P: Params = { only: { type: 'strings', items: 'sentences' }, tags: { type: 'strings' } };
 const read = (argv: string[], platform: string) => {

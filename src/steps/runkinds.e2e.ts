@@ -1,6 +1,6 @@
 // run test "…" and run flow "…" in a real project (held by Dan on 2026-12-11 15:20, not locked):
 // the kind is said, so only that kind is run; a written name finds the one test with that title.
-// The same project holds the raw phrase's test (held 09:56), to start Playwright once.
+// The same project holds the raw phrase's test, to start Playwright once.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
@@ -48,9 +48,9 @@ test('they are ordinary steps: the failure-mode slot, and use as a condition', a
   expect(resolve('{{missing}}')).toBeNull();
 });
 
-// The raw phrase (held 2026-12-11 09:56): text whose templates are filled first and only then read as
-// grammar. The core had it already, as the dynamic step (2026-12-02) and as bare templates filled in
-// when the step does not read (batch 17). Its templates may supply the verb, and a failure-mode word.
+// The raw phrase: text whose templates are filled first and only then read as
+// grammar. The core had it already, as the dynamic step and as bare templates filled in
+// when the step does not read. Its templates may supply the verb, and a failure-mode word.
 test('a raw phrase is read once its templates are filled, a failure-mode word included', async () => {
   await pb('save "run flow" as "how"');
   await pb('{{how}} "Greet"', { dynamic: true, name: 'd' });
@@ -58,13 +58,13 @@ test('a raw phrase is read once its templates are filled, a failure-mode word in
   await pb('save "try run flow" as "how"');
   expect(await pb('{{how}} "Nowhere"', { dynamic: true })).toBe(false);
   expect(await pb('{{how}} "Greet"', { dynamic: true })).toBe(true);
-  // A bare template that leaves the step unreadable is filled in before the step is read (batch 17),
+  // A bare template that leaves the step unreadable is filled in before the step is read,
   // so the same holds without the option.
   expect(await pb('{{how}} "Nowhere"')).toBe(false);
   expect(await pb('{{how}} "Greet"')).toBe(true);
 });
 
-// as "d" after anything (held 2026-12-11 09:36): the name is there for the steps nested under the
+// as "d" after anything: the name is there for the steps nested under the
 // step, and gone when the step ends.
 test('as names what a step found, for the steps nested under it', async ({ page }) => {
   await page.setContent('<button onclick="this.textContent = \\'Done\\'">Add</button><button>Other</button>');

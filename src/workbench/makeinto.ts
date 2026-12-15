@@ -1,4 +1,4 @@
-// Making recorded (or any) steps into a flow, a test or a service call (Dan, 2026-12-03, locked).
+// Making recorded (or any) steps into a flow, a test or a service call.
 // - A flow: the steps move into a new flow in the flows folder; each fixed value typed becomes an
 //   input, with that value as its default (any can stay fixed); the steps are replaced by a run of
 //   the flow.

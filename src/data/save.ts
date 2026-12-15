@@ -1,17 +1,17 @@
-// How values are saved (Dan, 2026-12-02). A saved top-level name is one flat list (its history):
+// How values are saved. A saved top-level name is one flat list (its history):
 // each save adds to it, saving a list adds its items one by one, and a plain read gives the
 // latest. "as one entry" keeps a list whole; "insert into" adds one item to a list at any path;
 // "overwrite" replaces a name's whole history with one entry. A nested path (order.status) always
 // replaces that one value, so objects are never mangled.
 //
 // Marks belong to a name (a top-level name or an exact path, never a property name wherever it
-// appears). The saving rules (Dan, 2026-12-03, locked at 13:29):
+// appears). The saving rules:
 // - keep N with "when full": roll (drop the oldest), ignore (leave it as it is) or error (throw).
 //   single is keep 1, roll; constant is keep 1, error (and everything under it frozen).
 // - rules (non-null, non-blank, numbers, text) are a contract: a value that breaks one throws,
 //   unless that rule is marked "ignore" (the value is skipped, said in the run log, the key keeps
 //   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
-// - secret (Dan, voice, 15:58): the value works as usual and is masked wherever it could leak.
+// - secret: the value works as usual and is masked wherever it could leak.
 import { PbError } from '../registry/index.ts';
 import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
@@ -79,7 +79,7 @@ interface MarkEntry extends Mark {
 
 const marks = new WeakMap<Scope, Map<string, MarkEntry>>();
 
-/** A secret key's value map attributes (2026-12-04): masked in logs and in screenshots. */
+/** A secret key's value map attributes: masked in logs and in screenshots. */
 const MASKED = ['masked in logs', 'masked in screenshots'];
 
 const secretListeners: ((value: unknown, owner?: object) => void)[] = [];
@@ -161,7 +161,7 @@ function deepFreeze<T>(v: T): T {
 
 /** Save a value under a name or a path, following the saving rules and the name's marks. */
 export function saveValue(scope: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
-  // Keys are trimmed when saved, so a key never starts or ends with a space (batch 9, D5 8).
+  // Keys are trimmed when saved, so a key never starts or ends with a space.
   path = path.trim();
   if (opts.mark) markName(scope, path, opts.mark);
   const parts = parsePath(path).map((p) => (typeof p === 'number' ? p : String(p)));

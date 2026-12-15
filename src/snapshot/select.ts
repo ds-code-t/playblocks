@@ -27,7 +27,7 @@ export interface BackendOptions {
    */
   shotOffset?: { x: number; y: number };
   /**
-   * Where snapshot boxes land in the screenshot (composite rebuild C2): scale, then shift. Wins
+   * Where snapshot boxes land in the screenshot: scale, then shift. Wins
    * over shotOffset. Given, it means the picture is the full page, so elements a person can scroll
    * to are scored too (as with shotOffset).
    */
@@ -332,7 +332,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       const sv = /^severity=(error|warning|info|success)$/i.exec(s);
       if (sv)
         return { nodes: scope.filter((n) => severityOf(n.el) === sv[1].toLowerCase()), engine: 'severity' };
-      // words=Textbox:"Email": the words-first route, written in a query (batch 5, G105).
+      // words=Textbox:"Email": the words-first route, written in a query.
       const wm = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/.exec(s);
       if (wm) {
         const type = (wm[1] ?? 'element').trim();

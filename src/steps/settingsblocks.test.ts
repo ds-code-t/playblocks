@@ -1,4 +1,4 @@
-// Settings blocks of a project's own (batch 4, G99): plain data definitions, secrets only from the
+// Settings blocks of a project's own: plain data definitions, secrets only from the
 // environment, ReportPortal one of them.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';

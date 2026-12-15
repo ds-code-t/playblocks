@@ -25,7 +25,7 @@ export interface WaitOptions {
 }
 
 /**
- * A generated page and what its token may do (C4): only the ops it declared when it was published
+ * A generated page and what its token may do: only the ops it declared when it was published
  * (by default answering the person's questions and chat messages) and only the event topics it
  * declared (by default the person's topic and its own), never the Workbench's state.
  */

@@ -1,4 +1,4 @@
-// Commas (Dan, 2026-12-03, locked): a comma ends a phrase, and a phrase with no verb of its own
+// Commas: a comma ends a phrase, and a phrase with no verb of its own
 // carries the verb before it. Two checks run together with "and" and no comma is an error that
 // says where the comma goes.
 import { expect } from '@playwright/test';

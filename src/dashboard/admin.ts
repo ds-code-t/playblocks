@@ -1,4 +1,4 @@
-// Retention and the admin page (Dan, voice, 2026-12-06 13:06, locked; batch 2).
+// Retention and the admin page.
 //
 // - Each store (the dashboard's run records, the ledger) has its own retention: a maximum age, a
 //   maximum size (the oldest dropped first) and a manual clear. It is configured in a file on the

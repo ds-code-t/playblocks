@@ -15,7 +15,7 @@ export function installOverlay(): void {
   if (w.__pbOverlay) return;
   // A recorded action also carries the element's role and name, read now: when the action
   // navigates (Enter in a search field submits it), the element is gone before the Workbench
-  // looks it up, and the step would be lost (N8).
+  // looks it up, and the step would be lost.
   const hintOf = (el?: Element) => {
     if (!el) return undefined;
     const tag = el.tagName.toLowerCase();
@@ -60,7 +60,7 @@ export function installOverlay(): void {
         el.textContent?.trim() ||
         '');
     // Read when the person acted, before the page's own handler runs: a button that renames
-    // itself on click ("Save" to "Saved") is recorded by the name the person clicked (R9-7).
+    // itself on click ("Save" to "Saved") is recorded by the name the person clicked.
     return { role, name: name.replace(/\s+/g, ' ').slice(0, 80), tag };
   };
   const send = (msg: any) => {
@@ -73,10 +73,10 @@ export function installOverlay(): void {
     if (!el || el.nodeType !== 1) return false;
     const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
     if (attr('type') === 'password') return true;
-    // Card number, security code and expiry; not the card's type or the holder's name (round 10).
+    // Card number, security code and expiry; not the card's type or the holder's name.
     const ac = attr('autocomplete');
     if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
-    // Whole words (round 9, R9-1) of everything that names the field (round 10, R10-1): its name, id,
+    // Whole words of everything that names the field: its name, id,
     // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
     // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
     // secretary does not.
@@ -94,7 +94,7 @@ export function installOverlay(): void {
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
         .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-    // Each source on its own (R11-1): a word never runs into the next source's first word, so a
+    // Each source on its own: a word never runs into the next source's first word, so a
     // name "otp" and a placeholder "Type the code" do not read as "otp type".
     const wordsOf = (t: string) =>
       ` ${split(t)
@@ -108,12 +108,12 @@ export function installOverlay(): void {
       'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
       'api token|auth token|access token|refresh token|bearer|secret|credentials?';
     // A word that only names something about the secret is not one: secret santa, the security
-    // question, an API key's name, a password hint (round 10).
+    // question, an API key's name, a password hint.
     const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
     return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
   };
   const secret = (el: Element) => isSecretField(el);
-  // The agent's own typing (round 9, R9-8): a field the agent typed into keeps the value it left;
+  // The agent's own typing: a field the agent typed into keeps the value it left;
   // the change event when it loses focus later is not the person's, unless the value changed since.
   const agentTyped = new WeakMap<Element, string>();
   document.addEventListener(
@@ -140,7 +140,7 @@ export function installOverlay(): void {
     'keyup',
     'input',
     'wheel',
-    // Text that arrives without keys: IME and dictation, paste, drag and drop (round 8, R8-6).
+    // Text that arrives without keys: IME and dictation, paste, drag and drop.
     'beforeinput',
     'paste',
     'drop',
@@ -157,7 +157,7 @@ export function installOverlay(): void {
     } else if ((el as HTMLElement).isContentEditable && el.innerHTML !== v) el.innerHTML = v;
   };
   const installShield = (shielded: () => boolean, inOverlay: (e: Event) => boolean) => {
-    // An input method's composition cannot be cancelled (R9-2): the field's text is kept, focus
+    // An input method's composition cannot be cancelled: the field's text is kept, focus
     // leaves the field (which ends the composition), and whatever was composed is taken back out.
     // These run before the blocking listeners below, which stop the events for everything else.
     const held = new WeakMap<Element, string>();
@@ -204,10 +204,10 @@ export function installOverlay(): void {
   };
   // A child frame gets no panel (round 8, R8-3: a second bar was drawn inside iframes), only the
   // recorder: the person's clicks, changes and keys there are sent up as recorded actions, and the
-  // Workbench keeps them only while it records (R8-12). The element is looked up in this frame.
+  // Workbench keeps them only while it records. The element is looked up in this frame.
   if (window !== window.top) {
     // Each frame carries its own flag: the Workbench sets it in every frame while the agent acts,
-    // since a frame from another origin cannot read the top page's (R9-3).
+    // since a frame from another origin cannot read the top page's.
     const agentActing = () => !!w.__pbAgentActing;
     // Who drives, sent by the Workbench to every frame (R9-2: the shield held only the top page).
     let control = '';
@@ -260,7 +260,7 @@ export function installOverlay(): void {
       },
       true,
     );
-    // Enter, Escape and Tab, with the field's text recorded first (R9-3), as in the top page.
+    // Enter, Escape and Tab, with the field's text recorded first, as in the top page.
     document.addEventListener(
       'keydown',
       (e) => {
@@ -573,8 +573,8 @@ export function installOverlay(): void {
     refit();
   };
   // An open panel fits on screen whole, so its composer and resize corner can be reached, however
-  // far its bar was dragged while closed (round 8, R8-19b). Checked on opening and on resizing.
-  // A closed panel is just its bar, and the bar stays on screen too (R11-5): a window made smaller
+  // far its bar was dragged while closed. Checked on opening and on resizing.
+  // A closed panel is just its bar, and the bar stays on screen too: a window made smaller
   // while it was closed must not leave it out of reach.
   const refit = () => {
     if (!panel.style.left || panel.classList.contains('popped')) return;
@@ -654,7 +654,7 @@ export function installOverlay(): void {
       if (e.type === 'pointerup') toggle();
       return;
     }
-    // An open panel ends its drag whole on screen; the 80 px rule is for the bar alone (R9-6).
+    // An open panel ends its drag whole on screen; the 80 px rule is for the bar alone.
     refit();
     const r = panel.getBoundingClientRect();
     save({ x: Math.round(r.left), y: Math.round(r.top) });
@@ -675,7 +675,7 @@ export function installOverlay(): void {
   if (typeof ResizeObserver === 'function') {
     let last = '';
     new ResizeObserver(() => {
-      // Grown by new messages or a question card: still whole on screen (R9-6).
+      // Grown by new messages or a question card: still whole on screen.
       refit();
       if (panel.classList.contains('min') || panel.classList.contains('popped')) return;
       if (!panel.style.height && !panel.style.width) return;
@@ -902,7 +902,7 @@ export function installOverlay(): void {
       reticle.setPointerCapture(pe.pointerId);
     } catch {}
   });
-  // A fast drag can outrun the reticle: the window follows the same pointer too (R8-19c).
+  // A fast drag can outrun the reticle: the window follows the same pointer too.
   const followMag = (e: Event) => {
     const pe = e as PointerEvent;
     if (!magDrag || pe.pointerId !== magDrag.id) return;
@@ -958,7 +958,7 @@ export function installOverlay(): void {
 
   // ---- placements that follow their elements, redrawn only on change ----
   const reported = new Set<string>();
-  // A ref from a child frame (f1n3) lives in that frame's own registry (round 8, R8-13).
+  // A ref from a child frame (f1n3) lives in that frame's own registry.
   const findRef = (win: Window, ref: string, depth = 0): Element | undefined => {
     try {
       const el = (win as any)[Symbol.for('playblocks.refs')]?.byRef.get(ref);
@@ -1318,7 +1318,7 @@ export function installOverlay(): void {
       if (!state.recording) return;
       // Already recorded when Tab or Enter left the field (so the steps keep their order).
       if (flushed.get(el) === el.value) return;
-      // The agent typed this and the person did not change it (R9-8).
+      // The agent typed this and the person did not change it.
       if (tag !== 'select' && el.type !== 'checkbox' && el.type !== 'radio' && byAgent(el)) return;
       if (tag === 'select')
         send({
@@ -1395,7 +1395,7 @@ export function installOverlay(): void {
         break;
       case 'question': {
         const q = msg.question;
-        // Open questions are sent again after a reload or a navigation: one card each (R8-9).
+        // Open questions are sent again after a reload or a navigation: one card each.
         if (panel.querySelector(`[data-q="${q.id}"]`)) break;
         const body: Node[] =
           q.choices?.length > 0
@@ -1414,10 +1414,10 @@ export function installOverlay(): void {
         const card = h('div', { class: 'card', 'data-q': q.id }, h('div', { text: q.text }), ...body);
         $('pb-log').append(card);
         panel.classList.remove('min');
-        // Opened where it was left, maybe off screen after a reload or a smaller window (R9-6).
+        // Opened where it was left, maybe off screen after a reload or a smaller window.
         refit();
         // Show the new card (after opening the panel: a hidden log cannot scroll). Below a long
-        // chat it sat under the panel's buttons, where a click landed on them instead (B14).
+        // chat it sat under the panel's buttons, where a click landed on them instead.
         $('pb-log').scrollTop = 1e9;
         break;
       }
@@ -1429,7 +1429,7 @@ export function installOverlay(): void {
         break;
       case 'docked':
         // The chat window was put back (its button, or closing it): the panel returns, also from
-        // a Picture-in-Picture window (round 8, R8-10).
+        // a Picture-in-Picture window.
         if (pip || panel.classList.contains('away')) dockHere();
         break;
       case 'place':
@@ -1488,10 +1488,10 @@ export function installOverlay(): void {
   };
   // Whether each placement can be seen, why not, and which other placements it overlaps.
   const report = async () => {
-    // Measured where the placements end up: after Floating UI has moved them (R9-5).
+    // Measured where the placements end up: after Floating UI has moved them.
     await renderPlacements();
     await positioned;
-    // With the name a person reads: a field's label, aria-label or placeholder too (round 10).
+    // With the name a person reads: a field's label, aria-label or placeholder too.
     const nameOf = (e: Element) => {
       const n = (hintOf(e)?.name ?? '').slice(0, 30);
       return `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${n ? ` "${n}"` : ''}`;
@@ -1526,7 +1526,7 @@ export function installOverlay(): void {
       }
       if (r.visible === undefined) r.visible = true;
       // A comment card lets clicks through to the page, except on its own buttons; say which of
-      // the page's controls it sits over (round 8, R8-11).
+      // the page's controls it sits over.
       if (p.kind === 'comment') {
         const covers = new Set<string>();
         for (const c of boxes(p.id))

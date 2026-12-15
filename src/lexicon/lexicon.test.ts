@@ -141,7 +141,7 @@ async function find(all: N[], src: string) {
   return items.map((x) => ('node' in x ? textOf(x.node) : x.value));
 }
 
-// ---------- word forms (batch 20, G169) ----------
+// ---------- word forms ----------
 
 describe('word forms from the dictionary', () => {
   test('plurals: irregular from the list, the rest by rule and marked unsure', () => {
@@ -190,7 +190,7 @@ describe('word forms from the dictionary', () => {
   });
 });
 
-// ---------- the parser and writer (G167, G168, G173 to G176) ----------
+// ---------- the parser and writer ----------
 
 describe('Queries: reading and writing back', () => {
   const round = (src: string, want = src) => assert.equal(normaliseQuery(src, P).text, want);
@@ -249,7 +249,7 @@ describe('Queries: reading and writing back', () => {
     round('the /\\d+/ matches in "order 123"');
     round('the /\\d+/ match in "order 123"');
     round('/\\d+/ matches in "order 123"');
-    // <value type> of is dropped (locked 2026-12-12 01:45).
+    // <value type> of is dropped.
     for (const x of ['count of Rows', 'matches of /x/ in "y"', 'label of the Button'])
       assert.throws(() => parseQuery(x, P), x);
     round('"5" number');
@@ -374,7 +374,7 @@ describe('quantifiers: the worked table', () => {
     assert.equal((await ev2.targets(parseQuery('every unchecked Checkbox', P).query)).items.length, 1);
     assert.equal((await ev2.targets(parseQuery('no Checkbox', P).query)).noAction, 'no');
   });
-  // The how-many words read one table (quantity.ts; held by Dan on 2026-12-11).
+  // The how-many words read one table (quantity.ts).
   test('one table: some where a word tests; a typed any there is read as some', async () => {
     const boxes = tree({
       type: 'Page',
@@ -569,12 +569,12 @@ describe('quantifiers: the worked table', () => {
       'the Textbox where the label contains /^N/ exists',
     ])
       assert.equal(writeCheck(parseCheck(s, P)), s);
-    // with only relates things; has the <part> and that are not forms (locked 2026-12-12 01:45).
+    // with only relates things; has the <part> and that are not forms.
     for (const s of ['the Textbox with' + ' the label "Name"', 'the Textbox which' + ' is checked'])
       assert.throws(() => parseQuery(s, P), s);
     assert.throws(() => parseCheck('the Textbox has the label "Name"', P));
     assert.throws(() => parseQuery('the Textbox where the label "Name"', P), /needs a comparison|compares/);
-    // labelled is not a word of the grammar any more (Dan, 23:11).
+    // labelled is not a word of the grammar any more.
     assert.throws(() => parseQuery('the Textbox labelled "Name"', P));
   });
   test('is asserts a value, a state, or the type of its owner; a comparison word takes a kind of value (Dan, 2026-12-11 22:06, 22:09)', async () => {
@@ -810,7 +810,7 @@ describe('values, value types and relations', () => {
   });
 });
 
-// ---------- sentences (G175, G177) ----------
+// ---------- sentences ----------
 
 describe('loops, waits and limits (batch 28)', () => {
   test('for every|any|no with an as name', () => {
@@ -854,7 +854,7 @@ describe('loops, waits and limits (batch 28)', () => {
   });
   test('no and not with actions do nothing (batch 28)', () => {
     assert.deepEqual(noAction('click no Button'), { phrase: 'click no Button', why: 'no' });
-    // `do not` is dropped (locked 2026-12-12 01:45).
+    // `do not` is dropped.
     assert.equal(noAction('do' + ' not click the Button'), undefined);
     assert.equal(noAction('click the Button'), undefined);
     assert.equal(noAction('ensure no Button is visible'), undefined);

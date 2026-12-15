@@ -1,4 +1,4 @@
-// The GitHub check on connect (Dan, 2026-12-06): the initiator's GitHub token is checked once per
+// The GitHub check on connect: the initiator's GitHub token is checked once per
 // connection against the allowed organisation or team, through GitHub's REST API, and the answer
 // is cached (by a hash of the token, never the token) so a run of many tests asks GitHub once.
 import { createHash } from 'node:crypto';

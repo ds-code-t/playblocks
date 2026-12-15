@@ -1,4 +1,4 @@
-// Retention of local run records (Dan, 2026-12-05 02:10, locked): oldest launches first, once
+// Retention of local run records: oldest launches first, once
 // either limit is passed, 3 days or 2 GB by default (the utilities block's cleanUp rules).
 // The newest launch, the running one and pinned ones (a `pinned` file in the
 // launch folder) are never removed. The published dashboard is not touched.

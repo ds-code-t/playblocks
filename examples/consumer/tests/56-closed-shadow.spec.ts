@@ -1,4 +1,4 @@
-// Obscured content (Dan, voice, 2026-12-04 16:55): closed shadow roots are seen through DevTools,
+// Obscured content: closed shadow roots are seen through DevTools,
 // and steps act inside them as a person would. Chromium only.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';

@@ -1,4 +1,4 @@
-// The per-field policy table (composite rebuild C3; Dan, 2026-12-05, locked): the one place that
+// The per-field policy table: the one place that
 // says which source wins for each field when sources disagree. A missing value is filled silently;
 // two different values are a conflict, kept with every source's value (alternatives) so a stored
 // snapshot can be resolved again later. Sources derived from each other never conflict with or

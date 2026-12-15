@@ -1,4 +1,4 @@
-// Breakpoints (Dan, 2026-12-03, locked): "Pause here" on a step; a Workbench run stops before it,
+// Breakpoints: "Pause here" on a step; a Workbench run stops before it,
 // shows where, and goes on with Continue (Step and Stop work the same way). Nothing is saved in the
 // test file.
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// Sentence-level forms of the step grammar (batch 26 and 28). provisional P1: a phrase is one verb
+// Sentence-level forms of the step grammar. provisional P1: a phrase is one verb
 // with its slots or one context (for, repeat, if); a sentence is phrases on one line; a step is a
 // sentence with what is nested under its colon and the save-time
 // checks that go with them. Parsing only; the runner in the steps module runs what is read here.
@@ -7,7 +7,7 @@ import type { Hint, Operand, ParseOptions } from './query.ts';
 import { parseQuery } from './query.ts';
 import { QUANTITY } from './quantity.ts';
 
-// ---------- loops and waits (batch 28) ----------
+// ---------- loops and waits ----------
 
 export interface Limits {
   /** A time limit (`or 3 minutes`). */
@@ -33,7 +33,7 @@ export function durationMs(n: string, unit: string): number {
 }
 
 /**
- * Limits with `or` at the end of a claim (batch 28): `... or 3 minutes or 5 times`. Gives the claim
+ * Limits with `or` at the end of a claim: `... or 3 minutes or 5 times`. Gives the claim
  * without them. A limit ends the wait or loop quietly with true or false.
  */
 export function splitLimits(text: string): { claim: string; limits?: Limits } {
@@ -85,7 +85,7 @@ export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | un
   }
   m = FOR_WRAP.exec(s);
   if (m) return forHead(m[1].toLowerCase() as 'every' | 'any' | 'no', m[2]);
-  // A loop takes what an action takes (held 2026-12-11 18:25): a count or `the only` leads the set
+  // A loop takes what an action takes: a count or `the only` leads the set
   // and stays in it (for 3 Buttons, for at least 3 Rows, for the only 3 Rows).
   m = FOR_COUNT.exec(s);
   if (m) return forHead('count', m[1]);
@@ -153,16 +153,16 @@ export function writeLimits(l?: Limits): string {
   return parts.map((p) => ` or ${p}`).join('');
 }
 
-/** `wait until <claim> [or limits]` (batch 28): blocks and checks again and again. */
+/** `wait until <claim> [or limits]`: blocks and checks again and again. */
 export function parseWaitUntil(phrase: string): { claim: string; limits?: Limits } | undefined {
   const m = /^wait\s+until\s+([\s\S]+)$/i.exec(phrase.trim());
   if (!m) return undefined;
-  // "wait until the "X" step has finished" is the step wait (2026-12-03), not a claim.
+  // "wait until the "X" step has finished" is the step wait, not a claim.
   if (/\bstep\s+(has\s+finished|is\s+running|has\s+passed|has\s+failed)$/i.test(m[1])) return undefined;
   return splitLimits(m[1]);
 }
 
-// ---------- `no` and `not` with actions (batch 28) ----------
+// ---------- `no` and `not` with actions ----------
 
 /**
  * An action that does nothing: `click no Button`, `do not click the Button`. Allowed (a templated
@@ -178,7 +178,7 @@ export function noAction(phrase: string): { phrase: string; why: 'no' | 'not' } 
   return undefined;
 }
 
-// ---------- one quantified slot per step (batch 28) ----------
+// ---------- one quantified slot per step ----------
 
 /**
  * Quantifiers in two slots of one verb (`drag every Card to every Panel`) are a save-time error
@@ -193,7 +193,7 @@ export function checkQuantifiedSlots(slots: (Operand | undefined)[], verb: strin
     });
 }
 
-// ---------- `it` reach (batch 26) ----------
+// ---------- `it` reach ----------
 
 export interface StepNode {
   sentence: string;
@@ -202,7 +202,7 @@ export interface StepNode {
 
 const IT = /(^|[\s,(])(it|them)(?=$|[\s,.)])/i;
 
-/** Does a sentence end with a colon and have a subject that `it` can point at (batch 26)? */
+/** Does a sentence end with a colon and have a subject that `it` can point at? */
 export function subjectOfHeader(sentence: string): boolean {
   const s = sentence.trim();
   if (!s.endsWith(':')) return false;
@@ -214,7 +214,7 @@ export function subjectOfHeader(sentence: string): boolean {
 }
 
 /**
- * The save check for `it` (batch 26): `it` looks first within its own step, at something named
+ * The save check for `it`: `it` looks first within its own step, at something named
  * before it; it reaches the parent only when the parent ends with a colon and has a subject. With a
  * subjectless parent (`repeat 3 times:`) it is an error, not a guess. Gives the problems found.
  */

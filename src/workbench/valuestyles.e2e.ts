@@ -1,4 +1,4 @@
-// The value-style dictionary (Dan, 2026-12-03, voice): a pill shows where its value comes from and
+// The value-style dictionary: a pill shows where its value comes from and
 // whether it can change. External references (into another file) are dashed with ↗; properties
 // fixed when a browser opens are dotted with a lock, and setting one later is flagged on the block.
 import assert from 'node:assert/strict';

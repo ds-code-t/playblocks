@@ -36,22 +36,22 @@ export interface Description {
   match?: 'starts' | 'ends' | 'regex';
   /**
    * The text is the identifier (what the type is found by) even though it is not the exact name:
-   * `with the identifier containing "Case"` (held 2026-12-11 23:27). Without this, text that is not
-   * exact on a type that holds a value is compared with what the element holds (17:35).
+   * `with the identifier containing "Case"`. Without this, text that is not
+   * exact on a type that holds a value is compared with what the element holds.
    */
   byName?: boolean;
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
-  /** How the text matches, from its quotes (Dan, 2026-12-03, locked): 'x' any case, `x` exact, ~x~ letters only; "x" normal. */
+  /** How the text matches, from its quotes: 'x' any case, `x` exact, ~x~ letters only; "x" normal. */
   mode?: MatchMode;
   /** A query that narrows the matches ("where" followed by a quoted query). */
   where?: string;
   /** A named selector (@key) standing for the whole element. */
   selector?: string;
-  /** "every" (or "all", the same; 2026-12-04): each match. */
+  /** "every" (or "all", the same): each match. */
   every?: boolean;
   /**
-   * How many (Dan, voice, 2026-12-04 15:36 to 16:01, locked): "any" (at least one; an action uses
+   * How many: "any" (at least one; an action uses
    * one if there is one), "no" (none), or exactly a number.
    */
   quantity?: 'any' | 'no' | number;
@@ -63,12 +63,12 @@ export interface Description {
   ordinal?: number;
   states: string[];
   /**
-   * Context written right after the element (Dan, 2026-12-05 23:45, locked): it filters only this
+   * Context written right after the element: it filters only this
    * element. "between A and B" is kept as after A (marked between) and before B.
    */
   context: { rel: Relation; target: Description; between?: boolean }[];
   /**
-   * A group, written lowercase (Dan, 2026-12-05 23:45, locked): the matches that share their closest
+   * A group, written lowercase: the matches that share their closest
    * container. 0 a group, 1 a parent group, 2 a grandparent group. Never found on its own: only as a
    * context ("every Row in the 2nd group").
    */
@@ -78,7 +78,7 @@ export interface Description {
   /** "the parent Section" (1) or "the grandparent Section" (2): the container that takes in another. */
   parentLevel?: 1 | 2;
   /**
-   * A named variant joined to the type (batch 10, G138): `the "Country" searchable_Dropdown` is a
+   * A named variant joined to the type: `the "Country" searchable_Dropdown` is a
    * Dropdown of the searchable variant. Joined, it can never collide with modifier words.
    */
   variant?: string;
@@ -204,7 +204,7 @@ function relationAt(
   };
   if ((w === 'containing' || w === 'contains' || w === 'contain') && lead(i + 1))
     return { rel: 'contains', next: i + 1 };
-  // "the "Country" Dropdown with the Selection "France"" (batch 10, G137): an element type after
+  // "the "Country" Dropdown with the Selection "France"": an element type after
   // "with the" is a relation too; "with the text "x"" stays the text filter.
   const t2 = tokens[i + 2];
   if (w === 'with' && lead(i + 1) && t2 && !t2.quoted && /^[A-Z]/.test(t2.text) && getCategory(t2.text))
@@ -247,7 +247,7 @@ function parseHead(tokens: Token[], src: string): Description {
       continue;
     }
     const w = t.text.toLowerCase();
-    // A page query under the hood (call 19): `where the query is "css=…"`, the part form of where
+    // A page query under the hood: `where the query is "css=…"`, the part form of where
     // (locked 2026-12-12 01:45: description `where "…"` is dropped; judgment call: the query is the
     // part named).
     if (
@@ -281,7 +281,7 @@ function parseHead(tokens: Token[], src: string): Description {
     }
     // containing "Sav": the text filter. with only relates things, and `with the text`, `with the
     // label`, `matching`, `where "…"`, `exactly` (case), `which` and named/called/labeled are not
-    // words of the grammar (locked and held 2026-12-12; dropped with no hint).
+    // words of the grammar (dropped with no hint).
     if (w === 'containing') {
       d.exact = false;
       continue;
@@ -314,7 +314,7 @@ function parseHead(tokens: Token[], src: string): Description {
     d.parentLevel = up[1] === 'parent' ? 1 : 2;
     words.shift();
   }
-  // A lowercase variant name joined to the type by an underscore (G138): searchable_Dropdown.
+  // A lowercase variant name joined to the type by an underscore: searchable_Dropdown.
   const vm = /^([a-z][a-z0-9]*)_(\S+)$/.exec(words[0] ?? '');
   if (vm) {
     d.variant = vm[1];
@@ -322,7 +322,7 @@ function parseHead(tokens: Token[], src: string): Description {
   }
   if (words.length) {
     const name = words.join(' ');
-    // Type names are case-sensitive and start with a capital (batch 18, G167): `Label` is the
+    // Type names are case-sensitive and start with a capital: `Label` is the
     // element, `label` a value type.
     if (/^[a-z]/.test(name) && getCategory(name))
       throw new PbError('E_INPUT', `"${name}" is lowercase in "${src}"`, {
@@ -337,7 +337,7 @@ function parseHead(tokens: Token[], src: string): Description {
       });
     }
     d.category = name;
-    // A declared plural means more than one (Dan, voice, 2026-12-04 15:59, locked).
+    // A declared plural means more than one.
     if (categoryWord(name)?.plural) d.plural = true;
   }
   if (d.category === undefined && d.text === undefined && !d.selector && !d.where && d.group === undefined) {
@@ -395,7 +395,7 @@ export const quote = (s: string, mode?: MatchMode): string => {
 };
 
 /**
- * The type's word as the quantity reads (2026-12-04): all Buttons, no Buttons, exactly 3 Buttons;
+ * The type's word as the quantity reads: all Buttons, no Buttons, exactly 3 Buttons;
  * any Button, every Button, exactly 1 Button; a plain plural stays a plural. The name keeps the
  * spelling it was typed in (an alias stays an alias), only its number changes.
  */
@@ -436,7 +436,7 @@ export function formatDescription(d: Description): string {
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states.map((x) => (x === 'readonly' ? 'read-only' : x)));
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
-  // A pattern goes in front of the type (locked 2026-12-12 01:45): `the /^Case/ Field`.
+  // A pattern goes in front of the type: `the /^Case/ Field`.
   const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
   if (pattern) parts.push(`/${d.text}/`);
   if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));

@@ -1,5 +1,5 @@
 // A snapshot as plain data, so the same JSONata pills that read data files read a page or a
-// desktop app (Dan, 2026-12-02): the names of every checked checkbox, a count of table rows.
+// desktop app: the names of every checked checkbox, a count of table rows.
 // JSONata reads values here; the element query language still picks what a step acts on. Both
 // read the same snapshot, so they never disagree.
 import type { SNode } from './model.ts';

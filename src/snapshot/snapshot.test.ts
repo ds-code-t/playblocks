@@ -245,7 +245,7 @@ test('identity replay: each strategy, and stale refs', () => {
   const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
   assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).strategy, 'attr');
   const heading = queryOne(shop, 'the "Checkout" Heading');
-  // Without a unique stable id, nodes are scored (C9), and the best wins by a margin.
+  // Without a unique stable id, nodes are scored, and the best wins by a margin.
   const r = replay(moved, identityOf(shop, heading.ref));
   assert.equal(r.strategy, 'scored');
   assert.ok(r.margin! >= 0.75);
