@@ -81,6 +81,45 @@ Claude fix session `fix-1215a` ran on TPHS from 10:16 to 10:35 MST. Each commit 
 
 B6 is left for the full run.
 
+## Part 2: the full Windows and Chrome run (10:38 to 10:53 MST)
+
+Run in the test clone at `d6bd213e` (every fix above included), after `npm ci` and `npm run build`:
+
+| Suite | Result |
+|---|---|
+| `npm run check` (type check, lint, boundaries, licences, pack, leftovers, unit tests) | passed (lint: 170 warnings, no errors) |
+| `npm run backbone` | passed: 147 templates, 398 words, 2312 states, no conflict; nothing changed |
+| `node scripts/e2e-windows-chrome.mjs`, part 1 (every e2e file at concurrency 8) | 255 tests: 249 passed, 2 failed (B7, B8), 4 skipped. `steps34` (B6) passed, so it is not followed up |
+| Part 2, `src/config/consumer.e2e.ts` | passed (68 s), and again when run alone |
+| Part 2, `src/driver-windows/notepad.e2e.ts` | 1 passed, 2 skipped: "a Notepad window is already open" (see the note on Notepad below) |
+| `npm run regression:coverage` (the strict list, run on request) | 230 features short of a test in both the demo and the Workbench. This is the open tech-debt item, so no fix is asked for |
+
+The script stops after part 1 when part 1 fails, so part 2 was run by hand with the same flags.
+
+Test executables: `PbConfirmApp.exe` was built once into `%LOCALAPPDATA%\playblocks\test-apps` (10:40 MST, its first build on TPHS). `TestApp.exe` was not rebuilt. No new copies anywhere under `%TEMP%`.
+
+### B7 (medium). `src/steps/recording.e2e.ts:66` does not expect `ax.json` in a failed test's diagnosis
+
+- Where: `src/steps/recording.e2e.ts:62-70`. The file is written by `src/steps/failurecopy.ts:86`, added by commit `3455fd75` (2026-12-14 10:11 MST, "full ax tree on failure").
+- Observed: the diagnosis folder holds `ax.json`, `copy.html`, `snapshot.json` and `viewer.html`; the test expects the last three only. It fails every time.
+- Expected: the test matches the feature, which writes the accessibility tree on failure.
+
+### B8 (medium). `src/workbench/valuestyles.e2e.ts:62` still expects `SYSTEM`
+
+- Where: `src/workbench/valuestyles.e2e.ts:62`. The fixture at line 29 uses `$INITIATOR`, and the reserved name `$SYSTEM` was removed (commit `9b4a2197`, 2026-12-15 01:24 MST), but the expectation was not changed.
+- Observed: the pill reads `run-constant: ◆ INITIATOR › user`; the test looks for `run-constant: ◆ SYSTEM › user`.
+- Expected: the expectation names `INITIATOR`, as the fixture does.
+
+### B9 (medium). E2e tests leave session hosts running and temp folders behind on Windows
+
+- Where: `scripts/testkit.ts:107` reported "stopped a Workbench host left running" for 14 folders in one run: `src/agent/agent.e2e.ts`, every test in `src/agent/attention.e2e.ts` (lines 65, 90, 113, 133, 145), `src/agent/phase67.e2e.ts`, `src/agent/phase68.e2e.ts:72` and `:215`, `src/agent/phase70.e2e.ts:57`, `:147` and `:184`, `src/agent/snapdiff.e2e.ts:16` and `src/mcp/persist.e2e.ts:18`.
+- Observed: after each run, two `host serve` processes per `phase68` run (folders `pb-p68a-*` and `pb-p68b-*`) were still running, after testkit said it had stopped them. Seven such hosts from today's runs were found and stopped with `host.stop`. The folders of every file above are left in `%TEMP%` after each run. `scripts/e2e-windows-chrome.mjs` does not run `scripts/check-leaks.ts` (`npm run test:e2e` does), so the Windows run does not report it.
+- Expected: each e2e test stops what it started and its folders are removed when it ends (the working rules in `AGENTS.md`), and the Windows run catches a leak as `test:e2e` does.
+
+### Notepad residue (no fix asked for)
+
+Windows 11 Notepad brings back the last session's unsaved tabs. On TPHS it held two unsaved tabs reading exactly "hello from PlayBlocks", the text of `examples/consumer/tests/45-windows-apps.spec.ts`, left by earlier runs. A test that launches Notepad then gets those tabs in its window. It closes only its own tab, so the window stays open, and the next Notepad tests skip as designed. One tab was discarded at 10:52 MST, after its text was checked to be exactly the test string. One tab remains, so the two Notepad tests that need their own window still skip on TPHS until it is closed with "Don't save".
+
 ## Judgement calls
 
 Each was decided from `docs/principles.md` and `AGENTS.md` and recorded on the board. Dan can overturn any of them.
@@ -88,3 +127,5 @@ Each was decided from `docs/principles.md` and `AGENTS.md` and recorded on the b
 1. **This report lives in `docs/review/`**, as Dan asked for this run, although `AGENTS.md` says there is no review archive. It is a working report for this test run.
 2. **B3:** the documented default of `screenshot.diff` (`guide/tools.md:26`) is the current design, so the test changes with its feature. It must still prove that the default compares against the last plain screenshot, and it must keep the refusal for a call that has nothing to compare. That is not a weaker test.
 3. **B4:** fix the code, not the test. The shipped rule must be able to fire in the live sessions agents start (principle 6: agents get full access), so Chrome for a live session runs without `--disable-back-forward-cache`. Saved test runs keep Playwright's defaults.
+4. **B7 and B8:** the tests change with their features (the accessibility tree written on failure; the reserved name `$INITIATOR`). Nothing is taken out of either test.
+5. **B9:** `scripts/e2e-windows-chrome.mjs` also runs `scripts/check-leaks.ts` at the end, as `npm run test:e2e` does. The Windows run is the final check, so it must catch a leak too.
