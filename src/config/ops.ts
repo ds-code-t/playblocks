@@ -254,9 +254,22 @@ const PW_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'] 
 export const pwconfigShow = defineOp({
   name: 'pwconfig.show',
   summary:
-    "Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out",
+    "Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out; and the plain values PlayBlocks sets by default (its defaults block shows them, view only)",
   tags: { ...PW_TAGS, effect: 'read' },
-  run: (_i, ctx) => readPwConfig(ctx.cwd),
+  run: (_i, ctx) => {
+    // PlayBlocks' own defaults for Playwright, as plain values: top-level ones and use.<name>.
+    const d = defaultConfig();
+    const defaults: Record<string, unknown> = {};
+    const plain = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+    for (const [k, v] of Object.entries(d))
+      if (k === 'use' && v && typeof v === 'object')
+        for (const [u, x] of Object.entries(v)) {
+          if (plain(x)) defaults[`use.${u}`] = x;
+        }
+      // The run's start and end are PlayBlocks' plumbing, never a value to change.
+      else if (plain(v) && k !== 'globalSetup' && k !== 'globalTeardown') defaults[k] = v;
+    return { ...readPwConfig(ctx.cwd), defaults };
+  },
 });
 
 export const pwconfigSet = defineOp({

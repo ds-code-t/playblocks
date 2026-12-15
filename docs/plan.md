@@ -8,16 +8,6 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Phase 3. Settings and profiles are one thing
-
-- A block's own settings are an unnamed profile on that block; named profiles are switched on and reused. The master block is the root profile.
-- Run-wide settings (publishing, keeping runs, the dashboard, machines) are allowed only on the root profile and the launch block beneath it, so they are fixed for everything below.
-- PlayBlocks' hard-coded defaults, Playwright's included, live in a locked PlayBlocks defaults block above the master: collapsed, view only, copy to change. A project changes one by setting the same block in its root profile.
-- Simple settings are one-field blocks (a toggle, a number, a drop-down); triggers and hooks are blocks that hold steps.
-- What a signal is, which fields are secret and what a service is are defined in profiles. Switching a signal off for a block, and whether hiding secrets is on, stay settings.
-- An unnamed profile that changes words is covered by the grammar's proof like any profile.
-- No old form stays: `settings({...})` in a test and `pb_settings/master.ts` are replaced by the new form, not kept beside it.
-
 ## Phase 4. `given` and `whenever`
 
 - `given` lines stack above a step, fuse to each other and to the next sibling step: definitions for that one step. They replace `:>` and `<:` entirely.

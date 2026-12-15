@@ -3993,26 +3993,174 @@
       b.render();
     }
     m.getInput('PW').connection.connect(c.previousConnection);
-    c.showValues_(
-      pw.values,
-      (path, value) =>
-        later(`pw:${path}`, async () => {
-          await call('pwconfig.set', { path, value: JSON.stringify(value) });
-          status(`playwright.config.ts: ${path} = ${JSON.stringify(value)}`);
+    const showPw = (p) =>
+      c.showValues_(
+        p.values,
+        (path, value) =>
+          later(`pw:${path}`, async () => {
+            await call('pwconfig.set', { path, value: JSON.stringify(value) });
+            status(`playwright.config.ts: ${path} = ${JSON.stringify(value)}`);
+          }),
+        (v) => showCode(v, p),
+      );
+    showPw(pw);
+    const showSettings = (s) => {
+      const input = m.getInput('SETTINGS');
+      // The first block holds the rest of the chain: disposing it removes them all.
+      input.connection.targetBlock()?.dispose(false);
+      if (input.fieldRow.some((f) => f.name === 'NONE')) input.removeField('NONE');
+      const settings = { ...(s.project ?? {}) };
+      chainInto(
+        input,
+        settingBlocks(ws, settings, s, {
+          onSet: (k, v) =>
+            later(`pb:${k}`, async () => {
+              await call('settings.set', { key: k, value: JSON.stringify(v) });
+              status(`${s.file}: ${k} = ${JSON.stringify(v)}`);
+            }),
+          onStep: (k, entry, item) =>
+            later(`pb:${k}.${entry}`, async () => {
+              await call('settings.set', { key: k, entry, value: JSON.stringify(item) });
+              status(`${s.file}: ${k}.${entry} runs ${JSON.stringify(item.step ?? '')}`);
+            }),
         }),
-      (v) => showCode(v, pw),
-    );
-    const settings = { ...(st.project ?? {}) };
-    m.showSettings_(settings, st.help, (k, v) =>
-      later(`pb:${k}`, async () => {
-        settings[k] = v;
-        await call('settings.set', { settings: JSON.stringify(settings) });
-        status(`${st.file}: ${k} = ${JSON.stringify(v)}`);
-      }),
-    );
-    return { m, pw, st };
+      );
+      if (!Object.keys(settings).length) input.appendField('(every setting has its default)', 'NONE');
+      m.render();
+    };
+    showSettings(st);
+    /** After a default is copied: the settings and the Playwright slot read again, in place. */
+    const refresh = async () => {
+      const again = await masterData();
+      if (!again) return;
+      Blockly.Events.disable();
+      try {
+        showPw(again.pw);
+        showSettings(again.st);
+      } finally {
+        Blockly.Events.enable();
+      }
+    };
+    return { m, pw, st, refresh };
   }
   window.pbFillMaster = fillMaster;
+
+  /** Link blocks one under the other into a statement input. */
+  function chainInto(input, blocks) {
+    let prev = null;
+    for (const b of blocks) {
+      (prev ? prev.nextConnection : input.connection).connect(b.previousConnection);
+      prev = b;
+    }
+  }
+  /** What kind of field a setting takes: from the settings panel's rows (a list is a drop-down). */
+  const settingKind = (k) => SETTING_ROWS.find((r) => r[0] === k)?.[2];
+  /**
+   * A profile's settings as blocks: one one-field block per plain setting (nested maps one level
+   * down, focus.normal), and hooks and triggers as blocks that hold the step they run.
+   */
+  function settingBlocks(ws, settings, st, { onSet, onStep, locked, copy } = {}) {
+    const out = [];
+    const make = (type) => {
+      const b = ws.newBlock(type);
+      b.initSvg();
+      return b;
+    };
+    const held = (b, sentence, onChange) => {
+      const h = make('pb_heldstep');
+      h.setFieldValue(sentence ?? '', 'SENTENCE');
+      if (onChange) h.getField('SENTENCE').setValidator((x) => (onChange(x), x));
+      b.getInput('DO').connection.connect(h.previousConnection);
+      if (locked) h.setEditable(false);
+      h.render();
+    };
+    for (const [k, v] of Object.entries(settings)) {
+      if (k === 'hooks' || k === 'triggers') {
+        const items =
+          k === 'hooks'
+            ? Object.entries(v ?? {}).flatMap(([moment, list]) =>
+                Object.entries(list ?? {})
+                  .filter(([n]) => n !== 'inherit')
+                  .map(([n, it]) => [moment, n, it]),
+              )
+            : Object.entries(v ?? {}).map(([n, it]) => [null, n, it]);
+        for (const [moment, n, it] of items) {
+          const b = make(k === 'hooks' ? 'pb_hook' : 'pb_trigger');
+          b.setFieldValue(n, 'NAME');
+          const when =
+            it === 'off' ? 'off here' : moment ? moment : typeof it === 'object' ? `on ${it.on ?? ''}` : '';
+          b.setFieldValue(` · ${when}`, 'WHEN');
+          if (it && typeof it === 'object' && (it.step !== undefined || !it.do))
+            held(
+              b,
+              it.step,
+              onStep && k === 'triggers' ? (x) => onStep(k, n, { ...it, step: x }) : undefined,
+            );
+          else if (it && typeof it === 'object') held(b, `(built in: ${it.do})`);
+          if (locked) b.setEditable(false);
+          b.render();
+          out.push(b);
+        }
+        continue;
+      }
+      const leaves =
+        v &&
+        typeof v === 'object' &&
+        !Array.isArray(v) &&
+        Object.values(v).every((x) => x === null || typeof x !== 'object')
+          ? Object.entries(v).map(([j, x]) => [`${k}.${j}`, x])
+          : [[k, v]];
+      for (const [key, value] of leaves) {
+        const b = make('pb_setting');
+        b.setup_(key, value, settingKind(key), st?.help?.[key] ?? st?.help?.[k], locked ? undefined : onSet);
+        if (locked) {
+          b.setEditable(false);
+          b.copy_ = copy;
+        }
+        b.render();
+        out.push(b);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * PlayBlocks' defaults block above the master: collapsed to one line, view only; copying a value
+   * puts it on the root profile (or playwright.config.ts) to change there.
+   */
+  function defaultsBlock(ws, st, pw, reframe) {
+    const d = ws.newBlock('pb_defaults');
+    d.initSvg();
+    const copyPb = async (key, value) => {
+      await call('settings.set', { key, value: JSON.stringify(value) });
+      status(`Copied ${key} to ${st.file}: change it on the master block`);
+      reframe();
+    };
+    const copyPw = async (key, value) => {
+      await call('pwconfig.set', { path: key, value: JSON.stringify(value) });
+      status(`Copied ${key} to playwright.config.ts: change it in the master block's Playwright slot`);
+      reframe();
+    };
+    // Its rows are made when it is first opened: collapsed, it is one line and no blocks.
+    d.fill_ = () => {
+      if (d.filled_) return;
+      d.filled_ = true;
+      Blockly.Events.disable();
+      try {
+        chainInto(d.getInput('PB'), settingBlocks(ws, st.defaults ?? {}, st, { locked: true, copy: copyPb }));
+        chainInto(
+          d.getInput('PWD'),
+          settingBlocks(ws, pw.defaults ?? {}, undefined, { locked: true, copy: copyPw }),
+        );
+        for (const b of d.getDescendants(false)) b.setMovable(false);
+      } finally {
+        Blockly.Events.enable();
+      }
+    };
+    d.render();
+    d.setSlim_(true);
+    return d;
+  }
 
   /**
    * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the
@@ -4061,7 +4209,12 @@
         last = t;
         while (last.getNextBlock()) last = last.getNextBlock();
       }
-      m.moveTo?.(new Blockly.utils.Coordinate(16, 16));
+      // PlayBlocks' defaults sit above the master block, one line until opened.
+      const d = defaultsBlock(ws, r.st, r.pw, () => r.refresh().catch((e) => status(e.message, true)));
+      d.moveTo?.(new Blockly.utils.Coordinate(16, 16));
+      const below = () => m.moveTo?.(new Blockly.utils.Coordinate(16, 16 + d.getHeightWidth().height + 16));
+      d.onSlim_ = below;
+      below();
       state.master = r;
     } finally {
       Blockly.Events.enable();

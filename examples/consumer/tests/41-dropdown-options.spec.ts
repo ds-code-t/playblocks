@@ -13,7 +13,7 @@ test('a dropdown has the options', async ({ page }) => {
   await pb('ensure the "Color" Dropdown options do not contain "Purple"');
   await expect(
     pb('ensure the "Color" Dropdown options equal "Blue" and "Red" and "Light Green"', {
-      settings: { waitTime: 300 },
+      profile: { waitTime: 300 },
     }),
   ).rejects.toThrow(/it has \["Red","Blue","  Light   Green "\]|it has/);
   await expect(

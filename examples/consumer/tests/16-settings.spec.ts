@@ -43,7 +43,7 @@ test('a test sets its own settings; a step sets them back for itself', async ({}
   expect(normal).toBeGreaterThanOrEqual(4000);
   expect(names(testInfo, 'after: ')).toHaveLength(shots);
   await pb('click the "More details" Button', {
-    settings: { hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } } } },
+    profile: { hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } } } },
   });
   expect(names(testInfo, 'after: ')).toHaveLength(shots + 1);
   // The chained joiner skips the pause (compared with the same two clicks above, so a slow machine
@@ -59,7 +59,7 @@ test('focus: the normal joiner drops it after a text field, the chained joiner k
   await pb('enter "Ada" into the "Full name" Textbox, then ensure the "Full name" Textbox is not focused');
   await pb('enter "Ada" into the "Full name" Textbox; ensure the "Full name" Textbox is focused');
   await pb('enter "Bo" into the "Full name" Textbox, then ensure the "Full name" Textbox is focused', {
-    settings: { focus: { normal: 'never' } },
+    profile: { focus: { normal: 'never' } },
   });
 });
 

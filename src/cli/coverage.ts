@@ -161,7 +161,8 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
   for (const row of settings) {
     const re = new RegExp(`\\b${row.name}\\s*:`);
     for (const { rel, text } of texts)
-      if (re.test(text) && /settings|Settings/.test(text)) add(row.where, rel);
+      // A setting is set on a profile (profile({ ... }), profile: { ... }) or through the settings ops.
+      if (re.test(text) && /settings|Settings|\bprofile\(|\bprofile:\s*\{/.test(text)) add(row.where, rel);
   }
   const ex = exceptions(root);
   const rows = [...forms.values(), ...ops, ...settings];

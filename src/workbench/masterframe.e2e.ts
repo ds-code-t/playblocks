@@ -49,7 +49,13 @@ test('the master block frames the open file, slim, and is never saved with it', 
       dialogs: document.querySelectorAll('#master-dialog').length,
     };
   });
-  assert.deepEqual(shape, { tops: ['pb_master'], slim: true, body: 'pb_test', undo: 0, dialogs: 0 });
+  assert.deepEqual(shape, {
+    tops: ['pb_defaults', 'pb_master'],
+    slim: true,
+    body: 'pb_test',
+    undo: 0,
+    dialogs: 0,
+  });
   // An untouched file saves byte for byte: the frame is not part of it.
   writeFileSync(join(dir, 'tests', 'm.spec.ts'), SPEC);
   await page.evaluate(() => (window as any).pbApp.save());
@@ -62,4 +68,68 @@ test('the master block frames the open file, slim, and is never saved with it', 
       false,
   );
   assert.equal(await page.isVisible('#master-panel'), true);
+});
+
+test("PlayBlocks' defaults sit above the master block, locked and view only; copying one puts it on the root profile as a one-field block", async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'tests/m.spec.ts': SPEC,
+    'profiles/default/profile.ts':
+      "export default profile({ triggers: { 'note loads': { on: 'page load', step: 'log \"loaded\"' } } });\n",
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.click('[data-file="tests/m.spec.ts"]');
+  await page.waitForSelector('body[data-opened="tests/m.spec.ts"]');
+  const look = await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const d = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_defaults');
+    const m = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_master');
+    // Collapsed, it is one line and holds no blocks; opening it shows its rows.
+    const empty = d.slim_ && !d.getDescendants(false).some((b: any) => b !== d);
+    d.setSlim_(false);
+    const rows = d.getDescendants(false).filter((b: any) => b.type === 'pb_setting');
+    const pause = rows.find((b: any) => b.key_ === 'phrasePause');
+    const trig = m.getDescendants(false).find((b: any) => b.type === 'pb_trigger');
+    return {
+      slim: empty,
+      // View only: no row inside it can be changed (its caret only opens it).
+      editable: d.getDescendants(false).some((b: any) => b !== d && b.isEditable()),
+      above: d.getRelativeToSurfaceXY().y < m.getRelativeToSurfaceXY().y,
+      pause: pause?.getFieldValue('VALUE'),
+      playwright: rows.some((b: any) => b.key_ === 'use.headless'),
+      trigger: trig
+        ? [trig.getFieldValue('NAME'), trig.getInputTargetBlock('DO')?.getFieldValue('SENTENCE')]
+        : null,
+    };
+  });
+  assert.deepEqual(look, {
+    slim: true,
+    editable: false,
+    above: true,
+    pause: 50,
+    playwright: true,
+    trigger: ['note loads', 'log "loaded"'],
+  });
+  // Copy to change: the default lands on the root profile and shows as the master's own block.
+  await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const d = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_defaults');
+    const pause = d.getDescendants(false).find((b: any) => b.key_ === 'phrasePause');
+    return pause.copy_(pause.key_, pause.value_);
+  });
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace
+      .getTopBlocks(false)
+      .find((b: any) => b.type === 'pb_master')
+      .getDescendants(false)
+      .some((b: any) => b.type === 'pb_setting' && b.key_ === 'phrasePause' && b.isEditable()),
+  );
+  assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /phrasePause: 50/);
+  // The file is still saved byte for byte: neither block is part of it.
+  await page.evaluate(() => (window as any).pbApp.save());
+  assert.equal(readFileSync(join(dir, 'tests', 'm.spec.ts'), 'utf8'), SPEC);
 });

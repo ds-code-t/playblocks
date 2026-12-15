@@ -1979,6 +1979,120 @@ window.pbBlocks = (() => {
     },
   };
 
+  // One setting as a block of one field: a toggle, a number, a drop-down or text; a value that is a
+  // whole map shows as text, changed in its file. On the defaults block it is locked: copy to change.
+  B.Blocks.pb_setting = {
+    init() {
+      this.setColour('#6b7280');
+      this.appendDummyInput('ROW').appendField(new B.FieldLabel(''), 'KEY');
+      this.setPreviousStatement(true, 'pb_setting');
+      this.setNextStatement(true, 'pb_setting');
+    },
+    /** Its key, value and kind ('boolean', 'number', a list of choices, 'text'), and what a change does. */
+    setup_(key, value, kind, help, onSet) {
+      this.key_ = key;
+      this.value_ = value;
+      this.setFieldValue(key, 'KEY');
+      const row = this.getInput('ROW');
+      const set = (v) => (onSet?.(key, v), v);
+      let f;
+      if (typeof value === 'boolean' || kind === 'boolean')
+        f = new B.FieldCheckbox(value ? 'TRUE' : 'FALSE', (x) => (set(x === 'TRUE'), x));
+      else if (typeof value === 'number' || kind === 'number')
+        f = new B.FieldNumber(
+          Number(value ?? 0),
+          undefined,
+          undefined,
+          undefined,
+          (x) => (set(Number(x)), x),
+        );
+      else if (Array.isArray(kind) && (value === undefined || typeof value === 'string'))
+        f = new B.FieldDropdown(
+          [...new Set([...(value === undefined ? [] : [String(value)]), ...kind])].map((c) => [
+            c || '(unset)',
+            c,
+          ]),
+          (x) => (set(x), x),
+        );
+      else if (typeof value === 'string') f = new B.FieldTextInput(value, (x) => (set(x), x));
+      else f = new B.FieldLabelSerializable(JSON.stringify(value));
+      row.appendField(f, 'VALUE');
+      if (help) this.setTooltip(help);
+    },
+    customContextMenu(options) {
+      if (!this.copy_) return;
+      options.push({
+        text: `Copy ${this.key_} to change it`,
+        enabled: true,
+        callback: () => this.copy_(this.key_, this.value_),
+      });
+    },
+  };
+  // A step held by a hook or a trigger: the sentence it runs.
+  B.Blocks.pb_heldstep = {
+    init() {
+      this.setColour(210);
+      this.appendDummyInput().appendField('do').appendField(new B.FieldTextInput(''), 'SENTENCE');
+      this.setPreviousStatement(true, 'pb_heldstep');
+      this.setTooltip('The step this runs: a sentence like any step.');
+    },
+  };
+  // A hook or a trigger: its moment or condition, and the step it holds.
+  for (const [type, what] of [
+    ['pb_hook', 'hook'],
+    ['pb_trigger', 'trigger'],
+  ])
+    B.Blocks[type] = {
+      init() {
+        this.setColour(type === 'pb_hook' ? '#8a6d3b' : '#7a4f8a');
+        this.appendDummyInput('HEAD')
+          .appendField(what)
+          .appendField(new B.FieldLabel(''), 'NAME')
+          .appendField(new B.FieldLabel(''), 'WHEN');
+        this.appendStatementInput('DO').setCheck('pb_heldstep');
+        this.setPreviousStatement(true, 'pb_setting');
+        this.setNextStatement(true, 'pb_setting');
+        this.setTooltip(
+          type === 'pb_hook'
+            ? 'A hook: what runs before or after each phrase or step, by name; it holds the step it runs.'
+            : 'A trigger: what runs when its condition happens; it holds the step it runs.',
+        );
+      },
+    };
+  // PlayBlocks' hard-coded defaults, Playwright's included, above the master block: collapsed to one
+  // line, view only; a value is changed by copying it to the root profile (or playwright.config.ts).
+  B.Blocks.pb_defaults = {
+    init() {
+      this.setColour('#4b5060');
+      this.setTooltip(
+        "PlayBlocks' defaults, Playwright's included: view only. Right-click a value to copy it to the root profile (or playwright.config.ts) and change it there.",
+      );
+      const caret = (open) =>
+        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="#fff"/></svg>`)}`;
+      this.caret_ = caret;
+      this.appendDummyInput('T')
+        .appendField(
+          new B.FieldImage(caret(false), 12, 12, 'open or close the defaults', () =>
+            this.setSlim_(!this.slim_),
+          ),
+          'CARET',
+        )
+        .appendField('PlayBlocks defaults · view only · copy to change');
+      this.appendStatementInput('PB').setCheck('pb_setting').appendField('PlayBlocks');
+      this.appendStatementInput('PWD').setCheck('pb_setting').appendField('Playwright');
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+    setSlim_(slim) {
+      this.slim_ = slim;
+      if (!slim) this.fill_?.();
+      for (const inp of this.inputList) if (inp.name === 'PB' || inp.name === 'PWD') inp.setVisible(!slim);
+      this.getField('CARET')?.setValue(this.caret_(!slim));
+      if (this.rendered) this.render();
+      this.onSlim_?.();
+    },
+  };
+
   B.Blocks.pb_master = {
     init() {
       this.setColour('#5b5f6b');
@@ -2000,7 +2114,8 @@ window.pbBlocks = (() => {
         .appendField('Master block')
         .appendField(new B.FieldLabel(''), 'SUMMARY');
       this.appendStatementInput('PW').setCheck('pwconfig').appendField('Playwright');
-      this.appendDummyInput('SETTINGS_HEAD').appendField('PlayBlocks settings');
+      // The root profile's settings: one block per setting, and hooks and triggers as blocks that hold steps.
+      this.appendStatementInput('SETTINGS').setCheck('pb_setting').appendField('PlayBlocks settings');
       this.appendStatementInput('BODY').setCheck(null).appendField('every test and flow');
       this.setDeletable(false);
     },
@@ -2008,36 +2123,8 @@ window.pbBlocks = (() => {
     setSlim_(slim) {
       this.slim_ = slim;
       for (const inp of this.inputList)
-        if (inp.name === 'PW' || inp.name === 'SETTINGS_HEAD' || inp.name.startsWith('S_'))
-          inp.setVisible(!slim);
+        if (inp.name === 'PW' || inp.name === 'SETTINGS') inp.setVisible(!slim);
       this.getField('CARET')?.setValue(this.caret_(!slim));
-      if (this.rendered) this.render();
-    },
-    /** One row per master setting: a field for a plain value, its text otherwise. */
-    showSettings_(settings, help, onSet) {
-      for (const inp of [...this.inputList]) if (inp.name.startsWith('S_')) this.removeInput(inp.name);
-      for (const [k, v] of Object.entries(settings)) {
-        const row = this.appendDummyInput(`S_${k}`).appendField(k);
-        if (typeof v === 'boolean')
-          row.appendField(
-            new B.FieldCheckbox(v ? 'TRUE' : 'FALSE', (x) => (onSet(k, x === 'TRUE'), x)),
-            `SV_${k}`,
-          );
-        else if (typeof v === 'number')
-          row.appendField(
-            new B.FieldNumber(v, undefined, undefined, undefined, (x) => (onSet(k, Number(x)), x)),
-            `SV_${k}`,
-          );
-        else if (typeof v === 'string')
-          row.appendField(new B.FieldTextInput(v, (x) => (onSet(k, x), x)), `SV_${k}`);
-        else row.appendField(new B.FieldLabelSerializable(JSON.stringify(v)), `SV_${k}`);
-        if (help?.[k]) row.fieldRow.at(-1).setTooltip?.(help[k]);
-        this.moveInputBefore(`S_${k}`, 'BODY');
-      }
-      if (!Object.keys(settings).length) {
-        this.appendDummyInput('S_none').appendField('(every setting has its default)');
-        this.moveInputBefore('S_none', 'BODY');
-      }
       if (this.rendered) this.render();
     },
   };
@@ -2757,7 +2844,7 @@ window.pbBlocks = (() => {
         ...tops.flatMap((t) =>
           t.type === 'pb_master'
             ? listFrom(t.getInputTargetBlock('BODY'))
-            : t.type === 'pb_pwconfig'
+            : t.type === 'pb_pwconfig' || t.type === 'pb_defaults'
               ? []
               : listFrom(t),
         ),

@@ -219,7 +219,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pwconfig.options` | Every option the installed Playwright supports, from its own type definitions, with its value and where it comes from (your file, PlayBlocks' plumbing, or Playwright's default when unset), Playwright's description, and a note where PlayBlocks has its own version | `npx playblocks pwconfig.options` |
 | `pwconfig.reset` | Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again | `npx playblocks pwconfig.reset <path>` |
 | `pwconfig.set` | Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments | `npx playblocks pwconfig.set <path> <value>` |
-| `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out | `npx playblocks pwconfig.show` |
+| `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out; and the plain values PlayBlocks sets by default (its defaults block shows them, view only) | `npx playblocks pwconfig.show` |
 | `record.list` | Steps recorded so far | `npx playblocks record.list` |
 | `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
 | `record.stop` | Stop recording and return the recorded steps, including what the page sends late (it is flushed first) | `npx playblocks record.stop` |
