@@ -21,7 +21,8 @@ export interface Service {
   notes?: string;
 }
 
-export const SERVICES_FILE = join('data', 'services.yaml');
+/** Where a project lists its services, as a person writes it; file access joins it onto the project folder. */
+export const SERVICES_FILE = 'data/services.yaml';
 
 /** The project's services, in the order written. */
 export function readServices(cwd = process.cwd()): Service[] {

@@ -202,7 +202,7 @@ export function servicesStatus(
     .filter((s) => !listed.has(s.origin))
     .map((s) => ({ address: s.origin, tests: s.tests.size }))
     .sort((a, b) => b.tests - a.tests);
-  return { services: out, unlisted, file: SERVICES_FILE.replaceAll('\\', '/') };
+  return { services: out, unlisted, file: SERVICES_FILE };
 }
 
 /** services.json beside index.db, for the dashboard's Services page (a static site has no server to ask). */
