@@ -62,6 +62,7 @@ test('wb.snap shows the window in tagged parts; --since answers "same" until the
   const deep = await agent('wb.snap', '--deep', '--save', 'wb.html');
   assert.ok(Array.isArray(deep.blocks));
   assert.equal(deep.saved, 'wb.html');
-  const q = await agent('snapshot.query', 'wb.html', '[data-pb=block]');
+  // CSS on a saved snapshot is written css=… (a bare query is read as an element description).
+  const q = await agent('snapshot.query', 'wb.html', 'css=[data-pb=block]');
   assert.ok(JSON.stringify(q).includes('click the'), JSON.stringify(q).slice(0, 300));
 });

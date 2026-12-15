@@ -57,6 +57,7 @@
   }
   function draw() {
     clearInterval(timer);
+    clearTimeout(timer);
     unmark();
     const t = tut();
     card.classList.remove('listing');
@@ -88,7 +89,9 @@
       $('#tutorial-next').disabled = !d;
       return d;
     };
-    // A step that waits for the person goes on by itself once they have done it.
+    // A step that waits for the person goes on by itself once they have done it. If it is already
+    // done when it shows (a typed step starts out as a click, so "write a click step" holds at
+    // once: Grok r5), it goes on after a moment to read it, never stays waiting for Next.
     if (!ok())
       timer = setInterval(() => {
         if (ok()) {
@@ -96,6 +99,12 @@
           if (!last) next();
         }
       }, 400);
+    else if (s.until && !last) {
+      const here = run.step;
+      timer = setTimeout(() => {
+        if (run.step === here && ok()) next();
+      }, 1500);
+    }
     write({ ...read(), [t.id]: { step: run.step }, current: { id: run.id, step: run.step } });
     window.pbReportGui?.();
   }
