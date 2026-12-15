@@ -1262,7 +1262,6 @@ const FIXED_TYPES: Record<string, string> = {
 };
 
 /** A note for a word that no decision placed: it is sorted by where it fits. */
-const OLDER = 'Read by the older reader; sorted here into a template that fits. Not decided by Dan.';
 
 export const WORDS: WordDef[] = [
   // ----- structure
@@ -1415,7 +1414,7 @@ export const WORDS: WordDef[] = [
     note: 'Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where.',
   }),
   ...['middle-click', 'shift-click', 'control-click', 'alt-click', 'meta-click'].map((k) =>
-    word('verb', k, { variantOf: 'click', group: 'input', note: `A variant of \`click\`. ${OLDER}` }),
+    word('verb', k, { variantOf: 'click', group: 'input', note: 'A variant of `click`.' }),
   ),
   verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input'),
   ...['scroll up', 'scroll down', 'scroll left', 'scroll right'].map((k) =>
@@ -1454,11 +1453,11 @@ export const WORDS: WordDef[] = [
     note: 'Logs at the info level; `trace`, `debug` and `warn` log at theirs.',
   }),
   ...['trace', 'debug', 'warn'].map((k) =>
-    verb(k, [does('Value')], 'flow', { note: `Logs at the ${k} level (the older \`log … as ${k}\`).` }),
+    verb(k, [does('Value')], 'flow', { note: `Logs at the ${k} level.` }),
   ),
   verb('fail the step', [puts('-', 'with', 'Value')], 'flow', {
     fixed: 'fails the step',
-    note: 'Logs at the error level, which fails the step (the older `log … as error`).',
+    note: 'Logs at the error level, which fails the step.',
   }),
   verb('log in', [maybePuts('-', 'to', 'Thing')], 'flow', {
     note: 'With no place named it logs in where the project says.',
@@ -1473,8 +1472,8 @@ export const WORDS: WordDef[] = [
       note: 'The run step with the kind of thing said (held 2026-12-11 15:20).',
     }),
   ),
-  ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow', { note: OLDER })),
-  verb('block requests to', [does('Text')], 'flow', { note: OLDER }),
+  ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow')),
+  verb('block requests to', [does('Text')], 'flow'),
   verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
     note: '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets.',
   }),
@@ -1582,11 +1581,11 @@ export const WORDS: WordDef[] = [
       note: '`track "{{orderId}}" under "order" that was created`.',
     },
   ),
-  verb('forget', [does('Text')], 'data', { note: OLDER }),
+  verb('forget', [does('Text')], 'data'),
   verb('pause', [maybePuts('Thing', 'at', 'Value')], 'flow', {
-    note: `\`pause the Clock at '10:00'\`. ${OLDER}`,
+    note: "`pause the Clock at '10:00'`.",
   }),
-  verb('resume', [does('Thing')], 'flow', { note: `\`resume the Clock\`. ${OLDER}` }),
+  verb('resume', [does('Thing')], 'flow', { note: '`resume the Clock`.' }),
   verb(
     'fail the test',
     [
@@ -1629,7 +1628,7 @@ export const WORDS: WordDef[] = [
       'flow',
       {
         fixed: 'ends the run',
-        note: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (the older \`end "Checkout" as ${k === 'fail' ? 'failed' : 'soft failed'}\`; \`with\` after a thing would read as a filter).`,
+        note: `Ends a named block the step is inside, ${k === 'fail' ? 'failed' : 'failed softly'}: \`${k} the "Checkout" Step because "no stock"\` (\`with\` after a thing would read as a filter).`,
       },
     ),
   ),
@@ -1731,11 +1730,11 @@ export const WORDS: WordDef[] = [
     forms: { many: 'rounds' },
     note: 'How many times a loop has gone round: `the Step round`.',
   }),
-  word('valuetype', 'title', { note: 'The older `the title`: a part of the page.' }),
+  word('valuetype', 'title', { note: 'The page title: `ensure the title is "Main"`.' }),
   ...many('valuetype', 'resolve, unmask', { note: 'Open in the word inventory: not settled as words yet.' }),
 
-  // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the types the
-  // older reader names in its steps, and a few of a project's own for the examples
+  // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
+  // act on outside the page, and a few of a project's own for the examples
   word('type', 'Match', { fixed: 'what a pattern or a value type finds in a text' }),
   word('type', 'Data', { forms: { many: 'Data' }, fixed: 'what a query finds in stored data' }),
   word('type', 'Root Context', { fixed: 'the context every step can name to get out of the current one' }),
@@ -1753,14 +1752,14 @@ export const WORDS: WordDef[] = [
   ),
   ...many('type', 'Parent, Child, Ancestor, Descendant', {
     group: 'relative',
-    note: 'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan.',
+    note: 'Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`).',
   }),
   ...many(
     'type',
     'App, Browser, Page, Clock, Download, Request, Profile, Step, Service, File, Passkey, Clip, Frozen Page',
     {
-      group: 'older steps',
-      note: 'Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types.',
+      group: 'outside the page',
+      note: 'Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog.',
     },
   ),
   ...many('type', 'Record, Header, Footer, Address, Price, Status', {

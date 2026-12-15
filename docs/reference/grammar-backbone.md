@@ -423,11 +423,11 @@ the step does something
 | `enter` | base: `enter`, s: `enters`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | With no target it goes into the Active Element. |
 | `paste` | base: `paste`, s: `pastes`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input |  |
 | `press` | base: `press`, s: `presses`° |  | action.put.optional (A=Text, B=ActThing, link="on") | input | Takes key names only, so it cannot be mistaken for `press the mouse on`. `press "Enter" on the "Search" Textbox` says where. |
-| `middle-click` | base: `middle-click`, s: `middle-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `shift-click` | base: `shift-click`, s: `shift-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `control-click` | base: `control-click`, s: `control-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `alt-click` | base: `alt-click`, s: `alt-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `meta-click` | base: `meta-click`, s: `meta-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
+| `middle-click` | base: `middle-click`, s: `middle-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. |
+| `shift-click` | base: `shift-click`, s: `shift-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. |
+| `control-click` | base: `control-click`, s: `control-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. |
+| `alt-click` | base: `alt-click`, s: `alt-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. |
+| `meta-click` | base: `meta-click`, s: `meta-clicks`° |  | action.do (Obj=ActThing) | input | variant of click A variant of `click`. |
 | `scroll` | base: `scroll`, s: `scrolls`° |  | action.put.optional (A=nothing, B=ActThing, link="to") | input |  |
 | `scroll up` | base: `scroll up`, s: `scrolls up`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | `scroll down by 600`: so many pixels; with no amount, one screen. |
 | `scroll down` | base: `scroll down`, s: `scrolls down`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | `scroll down by 600`: so many pixels; with no amount, one screen. |
@@ -448,18 +448,18 @@ the step does something
 | `get` | base: `get`, s: `gets`° |  | action.do (Obj=ActAny) | data |  |
 | `insert` | base: `insert`, s: `inserts`° |  | action.put (A=Value, B=Value, link="into") | data |  |
 | `log` | base: `log`, s: `logs`° |  | action.do (Obj=Value) | flow | Logs at the info level; `trace`, `debug` and `warn` log at theirs. |
-| `trace` | base: `trace`, s: `traces`° |  | action.do (Obj=Value) | flow | Logs at the trace level (the older `log … as trace`). |
-| `debug` | base: `debug`, s: `debugs`° |  | action.do (Obj=Value) | flow | Logs at the debug level (the older `log … as debug`). |
-| `warn` | base: `warn`, s: `warns`° |  | action.do (Obj=Value) | flow | Logs at the warn level (the older `log … as warn`). |
-| `fail the step` | base: `fail the step`, s: `fails the step`° |  | action.put (A=nothing, B=Value, link="with") | flow | fixed: fails the step Logs at the error level, which fails the step (the older `log … as error`). |
+| `trace` | base: `trace`, s: `traces`° |  | action.do (Obj=Value) | flow | Logs at the trace level. |
+| `debug` | base: `debug`, s: `debugs`° |  | action.do (Obj=Value) | flow | Logs at the debug level. |
+| `warn` | base: `warn`, s: `warns`° |  | action.do (Obj=Value) | flow | Logs at the warn level. |
+| `fail the step` | base: `fail the step`, s: `fails the step`° |  | action.put (A=nothing, B=Value, link="with") | flow | fixed: fails the step Logs at the error level, which fails the step. |
 | `log in` | base: `log in`, s: `logs in`° |  | action.put.optional (A=nothing, B=ActThing, link="to") | flow | With no place named it logs in where the project says. |
 | `run` | base: `run`, s: `runs`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | `run "Checkout" using the "admin" Profile`; `run "Checkout" passing the current context` lets it read what the calling step can read (locked 2026-12-12 23:48); `passing "{{order}}"` gives it an input. |
 | `run test` | base: `run test`, s: `runs test`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | variant of run The run step with the kind of thing said (held 2026-12-11 15:20). |
 | `run flow` | base: `run flow`, s: `runs flow`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | variant of run The run step with the kind of thing said (held 2026-12-11 15:20). |
-| `go offline` | base: `go offline`, s: `goes offline`° |  | action.do (Obj=nothing) | flow | Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `go online` | base: `go online`, s: `goes online`° |  | action.do (Obj=nothing) | flow | Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `audit the page` | base: `audit the page`, s: `audits the page`° |  | action.do (Obj=nothing) | flow | Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `block requests to` | base: `block requests to`, s: `blocks requests to`° |  | action.do (Obj=Text) | flow | Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
+| `go offline` | base: `go offline`, s: `goes offline`° |  | action.do (Obj=nothing) | flow |  |
+| `go online` | base: `go online`, s: `goes online`° |  | action.do (Obj=nothing) | flow |  |
+| `audit the page` | base: `audit the page`, s: `audits the page`° |  | action.do (Obj=nothing) | flow |  |
+| `block requests to` | base: `block requests to`, s: `blocks requests to`° |  | action.do (Obj=Text) | flow |  |
 | `answer` | base: `answer`, s: `answers`° |  | action.put (A=Text, B=Value, link="with"); action.put (A=Text, B=ActThing, link="to") | flow | `answer "/api/orders" with "{{orders}}"`: the page's calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets. |
 | `stop answering` | base: `stop answering`, s: `stops answering`° |  | action.do (Obj=Text) | flow |  |
 | `advance` | base: `advance`, s: `advances`° |  | action.put (A=ActThing, B=Value, link="by") | flow | `advance the Clock by 2 minutes`. |
@@ -471,13 +471,13 @@ the step does something
 | `fail this flow` | base: `fail this flow`, s: `fails this flow`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow | fixed: ends the run Ends this flow here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording). |
 | `soft-fail this flow` | base: `soft-fail this flow`, s: `soft-fails this flow`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow | fixed: ends the run Ends this flow here, failed softly. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording). |
 | `track` | base: `track`, s: `tracks`° |  | action.put (A=ActAny, B=Text, link="under"); action.options.after (A=ActAny, B=Text, O=TrackOpts, link="under") | data | `track "{{orderId}}" under "order" that was created`. |
-| `forget` | base: `forget`, s: `forgets`° |  | action.do (Obj=Text) | data | Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `pause` | base: `pause`, s: `pauses`° |  | action.put.optional (A=ActThing, B=Value, link="at") | flow | `pause the Clock at '10:00'`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
-| `resume` | base: `resume`, s: `resumes`° |  | action.do (Obj=ActThing) | flow | `resume the Clock`. Read by the older reader; sorted here into a template that fits. Not decided by Dan. |
+| `forget` | base: `forget`, s: `forgets`° |  | action.do (Obj=Text) | data |  |
+| `pause` | base: `pause`, s: `pauses`° |  | action.put.optional (A=ActThing, B=Value, link="at") | flow | `pause the Clock at '10:00'`. |
+| `resume` | base: `resume`, s: `resumes`° |  | action.do (Obj=ActThing) | flow | `resume the Clock`. |
 | `fail the test` | base: `fail the test`, s: `fails the test`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow | fixed: ends the run Ends the test here, failed. The reason goes after `with`; `anyway`, `without cleanup` and `returning …` say how (the end step, locked 2026-12-03, in the grammar core's wording). |
 | `leave` | base: `leave`, s: `leaves`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=EndOpts) | flow | fixed: ends the run Ends a named block the step is inside, passed: `leave the "Checkout" Step`; `fail the "Checkout" Step` ends it failed (a call of the grammar core, 2026-12-13). |
-| `fail` | base: `fail`, s: `fails`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=EndOpts); action.options.after (A=ActThing, B=Text, O=EndOpts, link="because"); action.put (A=ActThing, B=Text, link="because") | flow | fixed: ends the run Ends a named block the step is inside, failed: `fail the "Checkout" Step because "no stock"` (the older `end "Checkout" as failed`; `with` after a thing would read as a filter). |
-| `soft-fail` | base: `soft-fail`, s: `soft-fails`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=EndOpts); action.options.after (A=ActThing, B=Text, O=EndOpts, link="because"); action.put (A=ActThing, B=Text, link="because") | flow | fixed: ends the run Ends a named block the step is inside, failed softly: `soft-fail the "Checkout" Step because "no stock"` (the older `end "Checkout" as soft failed`; `with` after a thing would read as a filter). |
+| `fail` | base: `fail`, s: `fails`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=EndOpts); action.options.after (A=ActThing, B=Text, O=EndOpts, link="because"); action.put (A=ActThing, B=Text, link="because") | flow | fixed: ends the run Ends a named block the step is inside, failed: `fail the "Checkout" Step because "no stock"` (`with` after a thing would read as a filter). |
+| `soft-fail` | base: `soft-fail`, s: `soft-fails`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=EndOpts); action.options.after (A=ActThing, B=Text, O=EndOpts, link="because"); action.put (A=ActThing, B=Text, link="because") | flow | fixed: ends the run Ends a named block the step is inside, failed softly: `soft-fail the "Checkout" Step because "no stock"` (`with` after a thing would read as a filter). |
 | `call` | base: `call`, s: `calls`° |  | action.do (Obj=ActAny); action.options (A=ActAny, O=CallOpts) | flow | `call the "Create order" Service`, or a stored function; it is given an input or the current context (`passing "{{order}}"`, `passing the current context`). |
 | `return` | base: `return`, s: `returns`° |  | action.do (Obj=ActAny) | flow | fixed: ends a called step with what it names |
 | `take a screenshot` | base: `take a screenshot`, s: `takes a screenshot`° |  | action.put.optional (A=nothing, B=ActThing, link="of"); action.options.after (A=nothing, B=ActThing, O=ShotOpts, link="of") | flow | With a margin: `take a screenshot of the "Total" Section reaching 10 pixels around it`. |
@@ -575,7 +575,7 @@ a kind of value: names a part of a thing, says what a value is, or converts it
 | `local-storage` | one: `local-storage` |  |  |  |  |
 | `session-storage` | one: `session-storage` |  |  |  |  |
 | `round` | one: `round`, many: `rounds` |  |  |  | How many times a loop has gone round: `the Step round`. |
-| `title` | one: `title` |  |  |  | The older `the title`: a part of the page. |
+| `title` | one: `title` |  |  |  | The page title: `ensure the title is "Main"`. |
 | `resolve` | one: `resolve` |  |  |  | Open in the word inventory: not settled as words yet. |
 | `unmask` | one: `unmask` |  |  |  | Open in the word inventory: not settled as words yet. |
 
@@ -711,23 +711,23 @@ a kind of thing on the page, or in the data
 | `Stop Button` | one: `Stop Button`, many: `Stop Buttons`° |  |  | catalog |  |
 | `Maximize Button` | one: `Maximize Button`, many: `Maximize Buttons`° | `Maximise Button` (one), `Maximise Buttons` (many) |  | catalog |  |
 | `Minimize Button` | one: `Minimize Button`, many: `Minimize Buttons`° | `Minimise Button` (one), `Minimise Buttons` (many) |  | catalog |  |
-| `Parent` | one: `Parent`, many: `Parents`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan. |
-| `Child` | one: `Child`, many: `Childs`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan. |
-| `Ancestor` | one: `Ancestor`, many: `Ancestors`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan. |
-| `Descendant` | one: `Descendant`, many: `Descendants`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). Not decided by Dan. |
-| `App` | one: `App`, many: `Apps`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Browser` | one: `Browser`, many: `Browsers`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Page` | one: `Page`, many: `Pages`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Clock` | one: `Clock`, many: `Clocks`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Download` | one: `Download`, many: `Downloads`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Request` | one: `Request`, many: `Requests`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Profile` | one: `Profile`, many: `Profiles`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Step` | one: `Step`, many: `Steps`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Service` | one: `Service`, many: `Services`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `File` | one: `File`, many: `Files`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Passkey` | one: `Passkey`, many: `Passkeys`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Clip` | one: `Clip`, many: `Clips`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
-| `Frozen Page` | one: `Frozen Page`, many: `Frozen Pages`° |  |  | older steps | Named by the older reader in its steps (`open the "Notepad" App`, `wait for the Download`). Not in the catalog; sorted here as types. |
+| `Parent` | one: `Parent`, many: `Parents`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). |
+| `Child` | one: `Child`, many: `Childs`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). |
+| `Ancestor` | one: `Ancestor`, many: `Ancestors`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). |
+| `Descendant` | one: `Descendant`, many: `Descendants`° |  |  | relative | Proposed in the plan (4.3): found from what stands on their left (`a Row with a Child that is a Cell`, `the Parent of the Active Element`). |
+| `App` | one: `App`, many: `Apps`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Browser` | one: `Browser`, many: `Browsers`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Page` | one: `Page`, many: `Pages`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Clock` | one: `Clock`, many: `Clocks`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Download` | one: `Download`, many: `Downloads`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Request` | one: `Request`, many: `Requests`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Profile` | one: `Profile`, many: `Profiles`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Step` | one: `Step`, many: `Steps`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Service` | one: `Service`, many: `Services`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `File` | one: `File`, many: `Files`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Passkey` | one: `Passkey`, many: `Passkeys`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Clip` | one: `Clip`, many: `Clips`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
+| `Frozen Page` | one: `Frozen Page`, many: `Frozen Pages`° |  |  | outside the page | Things steps act on outside the page (`open the "Notepad" App`, `wait for the Download`). Not in the element catalog. |
 | `Record` | one: `Record`, many: `Records`° |  |  | examples | A project's own type, here for the example sentences. |
 | `Header` | one: `Header`, many: `Headers`° |  |  | examples | A project's own type, here for the example sentences. |
 | `Footer` | one: `Footer`, many: `Footers`° |  |  | examples | A project's own type, here for the example sentences. |
@@ -1527,7 +1527,7 @@ Types aside (an open set: the catalog and the example types).
 | `option` | A value type: the options a Dropdown offers (the older `has exactly the options (…)`). the grammar core (2026-12-13), a call for review. |
 | `add` | A verb with `to`: `add a Passkey to the Browser`. the grammar core (2026-12-13), a call for review. |
 | `advance` | A verb with `by`: `advance the Clock by 2 minutes`. the grammar core (2026-12-13), a call for review. |
-| `answer` | A verb: `answer "/api" with "{{orders}}"` (a page call), `answer "Ava" to the next Dialog` (a prompt). the grammar core (2026-12-13), a call for review. |
+| `answer` | A verb: `answer "/api" with "{{orders}}"` (a page call), `answer "Ava" to the Dialog` (a prompt). the grammar core (2026-12-13), a call for review. |
 | `stop answering` | A verb: `stop answering "/api"`. the grammar core (2026-12-13), a call for review. |
 | `use` | A verb: `use the "{{keys}}" Passkeys`. the grammar core (2026-12-13), a call for review. |
 | `track` | A verb with `under` and what happened: `track "{{id}}" under "order" that was created`. the grammar core (2026-12-13), a call for review. |
@@ -1616,9 +1616,8 @@ The forms the step reader of today still reads that the inventory has no entry f
 | _ |  | `click the Row _ click the Cell` | Out: the comma, `then`, `;` and `->` separate steps. |
 | , then | `click the Row, then click the Cell`<br>`click the Row then click the Cell` | `click the Row and then click the Cell` | In: `then` between steps, with or without its comma (batch 31). `and then` goes: a joiner and a mark for one job. |
 | horizontally first | `horizontally hover over the Row` | `hover over the Row horizontally first` | In another way (2026-12-13, the grammar core; a call for review): `horizontally`, `vertically` and `straight` are adverbs, before the verb (12:56). |
-| new / previous / next / other | `switch to the previous Tab`<br>`click the next Dialog`<br>`click the new Tab`<br>`click the other Tab` |  | In as position words, by their job (`last` is one). Not decided by Dan. |
+| new / previous / next / other | `switch to the previous Tab`<br>`click the next Button`<br>`click the new Tab`<br>`click the other Tab` |  | Position words: `next` is after `it`, `previous` before it; for tabs and browsers, right and left of the current one. |
 | Alice's Browser | `switch to the "Alice" Browser` | `switch to Alice’s Browser` | Out as written: the possessive is parked. A name in front of the type says the same. |
-| accept the next Dialog | `accept the next Dialog` |  | In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question 7 of the report). |
 | has an error | `ensure the Field has an "is required" error` | `ensure the Field has an error "is required"` | The value stands in front of the part (01:17). |
 | has the … attribute | `ensure the Field has a "Ada" value`<br>`ensure the Field "value" attribute is "Ada"` | `ensure the Field has the value attribute "Ada"` | Out: a third way to write an attribute. A named value type says it (a part in front, question 2). |
 | the title / the URL | `ensure the title is "Shop"`<br>`ensure the url contains "/cart"` | `verify the URL contains "/cart"` | In as value types (`title`, `url`), lowercase like every value type. |

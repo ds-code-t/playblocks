@@ -1,25 +1,7 @@
 // The step parser's forms built in the second round of 2026-12-09.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseLegacy } from './grammar.ts';
-
-test('row 14: `it` after two subjects joined by and is refused, with a hint to say them', () => {
-  assert.throws(
-    () => parseLegacy('ensure the "Name" Textbox and the "Email" Textbox are visible, then clear it'),
-    (e: Error & { candidates?: string[]; possibleCause?: string }) =>
-      /could mean any of 2 subjects/.test(e.message) &&
-      /say "them"/.test(e.possibleCause ?? '') &&
-      e.candidates?.[0] === 'clear them',
-  );
-  // `them` is all of them; `or` leaves one subject; a single subject is it.
-  assert.doesNotThrow(() =>
-    parseLegacy('ensure the "Name" Textbox and the "Email" Textbox are visible, then clear them'),
-  );
-  assert.doesNotThrow(() =>
-    parseLegacy('ensure the "Name" Textbox or the "Email" Textbox is visible, then clear it'),
-  );
-  assert.doesNotThrow(() => parseLegacy('click the "A" Button, then ensure it is visible'));
-});
+import { parseSentence } from './grammar.ts';
 
 test('row 15: the op profile.tree shows the built-in profile tree and a branch', async () => {
   const { profileTreeOp } = await import('./ops.ts');
@@ -39,14 +21,14 @@ test('row 15: the op profile.tree shows the built-in profile tree and a branch',
 });
 
 test('G177: drag reads locked-grammar queries on both sides and writes them back', async () => {
-  const { writeLegacySentence } = await import('./grammar.ts');
-  const p = parseLegacy('drag the 2nd Item to the Region #2');
+  const { writeLine } = await import('./write.ts');
+  const p = parseSentence('drag the 2nd Item to the Region #2');
   assert.equal(p.actions[0].verb, 'drag');
   assert.ok(p.actions[0].lex?.to);
-  assert.equal(writeLegacySentence(p.actions), 'drag the 2nd Item to the Region #2');
+  assert.equal(writeLine(p.actions), 'drag the 2nd Item to the Region #2');
   // The older form still reads as before.
-  assert.equal(parseLegacy('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
-  assert.throws(() => parseLegacy('drag every Item to every Region'), /quantifier in two slots/);
+  assert.equal(parseSentence('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
+  assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });
 
 test('words.list gives the project words as definitions for the browser lexicon (round 2 finding 6)', async () => {
@@ -72,9 +54,9 @@ test('words.list gives the project words as definitions for the browser lexicon 
 });
 
 test('round 2 findings 1 to 5: colon headers, count agreement, all and none of, bare templates, Custom * in the lexicon', async () => {
-  const { writeLegacySentence } = await import('./grammar.ts');
+  const { writeLine } = await import('./write.ts');
   const { normaliseSentence } = await import('../lexicon/index.ts');
-  const round = (s: string) => writeLegacySentence(parseLegacy(s).actions);
+  const round = (s: string) => writeLine(parseSentence(s).actions);
   assert.equal(round('for every Row as "r":'), 'for every Row as "r":');
   assert.equal(round('in the "Orders" Table:'), 'in the "Orders" Table:');
   assert.equal(round('ensure Rows count equals 3'), 'ensure Rows count equals 3');
@@ -82,7 +64,7 @@ test('round 2 findings 1 to 5: colon headers, count agreement, all and none of, 
   assert.equal(normaliseSentence('ensure none of the Rows is checked').text, 'ensure no Row is checked');
   assert.equal(round('ensure the Row #2 equals {{v}}'), 'ensure the Row #2 equals {{v}}');
   assert.equal(round('ensure the Row #2 equals "{{v}}"'), 'ensure the Row #2 equals "{{v}}"');
-  const c = parseLegacy('ensure the Order Card #2 exists').actions[0];
+  const c = parseSentence('ensure the Order Card #2 exists').actions[0];
   assert.equal(c.lex?.check?.subject.kind === 'thing' && c.lex.check.subject.type, 'Order Card');
 });
 

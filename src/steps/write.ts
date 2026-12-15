@@ -8,14 +8,7 @@
 import { type Description, quote } from '../describe/index.ts';
 import { writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import {
-  type CheckOp,
-  parseLegacy,
-  type Plan,
-  type StepAction,
-  writeAction,
-  writeTarget,
-} from './grammar.ts';
+import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 import { comparingAdverbs, PATH_ADVERBS } from './adverbs.ts';
 
 /** A written value, in double quotes; a reference inside it is written as it is. */
@@ -434,11 +427,6 @@ function writeStep0(given: StepAction): string {
       }
       if (a.loading) return 'wait for the Loading';
       if (a.ms !== undefined) return `wait for ${duration(a.ms)}`;
-      if (a.until !== undefined)
-        return a.orTime && a.timeout !== undefined
-          ? untilLimited(a.until, a.timeout)
-          : // `wait until` (dropped): an ensure waits for its claim, up to the step's time.
-            `ensure ${claimText(a.until.replace(/^ensure /, ''))}`;
       // `wait for the "Done" Text or 20 seconds`: at most that long, quietly.
       if (a.timeout !== undefined && a.orTime && a.target)
         return `wait for ${T(a.target)} or ${duration(a.timeout)}`;
@@ -650,17 +638,8 @@ function untilLimited(claim: string, ms: number): string {
   return `until ${claimText(claim)}, or the Step duration is greater than ${duration(ms)} then wait for 1 second`;
 }
 
-/**
- * A claim the older reader kept as text (`wait until …`), in the grammar's words: read as a check by
- * that reader and written by this writer. A claim that does not read so stays as it was.
- */
+/** A claim kept as text (`wait until …`): the reader kept it in the grammar's words. */
 function claimText(claim: string): string {
-  try {
-    const acts = parseLegacy(`ensure ${claim}`).actions;
-    if (acts.length === 1 && acts[0].verb === 'assert') return writeStep(acts[0]).replace(/^ensure /, '');
-  } catch {
-    // Kept as it was.
-  }
   return claim;
 }
 

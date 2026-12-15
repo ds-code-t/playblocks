@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { getWorkerScope, readRunStore, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { parseLegacy, writeLegacySentence } from './grammar.ts';
+import { parseSentence } from './grammar.ts';
+import { writeLine } from './write.ts';
 import { checkSettings, settingsWithSources } from './settings.ts';
 import { partNeeds, scanProject, scanSource } from './desktopscan.ts';
 
@@ -67,18 +68,6 @@ test('the run map keeps linked maps too, and templates read them by key', (t) =>
   assert.deepEqual(resolve('{{$all(owners)}}'), ['alice', 'bob']);
   assert.equal(resolve('{{$linked(owners, "login test")}}'), 'alice');
   assert.deepEqual(resolve('{{$linked(owners)}}'), { 'login test': 'alice', 'checkout test': 'bob' });
-});
-
-test('"save ... as a linked map under ..." reads and writes back', () => {
-  const s = 'save "{{x}}" as a linked map "seen" under "login"';
-  const a = parseLegacy(s).actions[0];
-  assert.equal(a.saveHow?.linked, true);
-  assert.equal(a.saveHow?.as, 'login');
-  assert.equal(
-    writeLegacySentence(parseLegacy(s).actions),
-    'save "{{x}}" as "seen" as a linked map under "login"',
-  );
-  assert.equal(parseLegacy('save "{{x}}" as "seen" as a linked map').actions[0].saveHow?.linked, true);
 });
 
 test('the desktop scan: direct steps, flows called by name or variable, and what it cannot follow', (t) => {

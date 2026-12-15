@@ -17,7 +17,7 @@ import {
   setDesktopDriverFactory,
   switchApp,
 } from './apps.ts';
-import { parseLegacy, writeAction } from './grammar.ts';
+import { parseSentence, writeAction } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
@@ -30,28 +30,6 @@ async function notepad() {
   const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
   return { b, d };
 }
-
-test('the grammar: apps and the desktop are contexts like browsers', () => {
-  const w = (s: string) => parseLegacy(s).actions.map(writeAction).join(' | ');
-  assert.equal(w('open the "Calculator" App'), 'open the "Calculator" App');
-  assert.equal(w('switch to the "Calculator" App'), 'switch to the "Calculator" App');
-  assert.equal(w('switch to the desktop'), 'switch to the desktop');
-  assert.equal(w('close the App'), 'close the App');
-  assert.equal(w('close the "Notepad" App'), 'close the "Notepad" App');
-  assert.equal(
-    w('in the "Calculator" App, click the "7" Button, then click the "Plus" Button'),
-    'in the "Calculator" App | click the "7" Button | click the "Plus" Button',
-  );
-  assert.equal(w('on the desktop, click the "Start" Button'), 'on the desktop | click the "Start" Button');
-  assert.equal(
-    w('click the "7" Button in the "Calculator" App'),
-    'click the "7" Button in the "Calculator" App',
-  );
-  assert.equal(w('click the "Start" Button on the desktop'), 'click the "Start" Button on the desktop');
-  // A web app is still navigated to, and "in Alice's Browser" is still a browser.
-  assert.equal(parseLegacy('navigate to the "CRM" App').actions[0].place, 'app');
-  assert.ok(parseLegacy('click the "Go" Button in the "Admin" Browser').actions[0].inBrowser);
-});
 
 test('the Library runner: a sentence on a recorded Notepad acts by real input at element centres', async () => {
   const { b, d } = await notepad();

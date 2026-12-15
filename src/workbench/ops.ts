@@ -32,7 +32,6 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
-  parseSentenceWithIt,
   RECORD_BASE,
   type StepAction,
   VERB_RESULT,
@@ -78,9 +77,8 @@ const eachStepReach = (
     if (b.kind === 'if' && b.question) eachStepReach(b.question, fn);
   }
 };
-/** Read a step's sentence; `it` reaches the parent's subject where the parent hands one down. */
-const readStep = (sentence: string, reach: boolean) =>
-  reach ? parseSentenceWithIt(sentence) : parseSentence(sentence);
+/** Read a step's sentence. */
+const readStep = (sentence: string, _reach?: boolean) => parseSentence(sentence);
 
 /** A one-action group's member lines, and the joiner the writer puts between each pair.
  * Display only. The actions are not rewritten, so an untouched save keeps the typed sentence.

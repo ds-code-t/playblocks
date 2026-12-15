@@ -59,7 +59,6 @@ import {
 } from '../data/index.ts';
 import {
   activeVariants,
-  builtinCategory,
   type Category,
   categoryList,
   type Holds,
@@ -138,7 +137,7 @@ import {
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
-import { categoryOf, keep, matchedVariant, stateTree } from './predicate.ts';
+import { categoryOf, keep, stateTree } from './predicate.ts';
 import { ensurePacks, packAttrs, packPrefixes, packsNow } from './packs.ts';
 import {
   ensureProfile,
@@ -228,7 +227,6 @@ import {
   failureSlot,
   listOf,
   parseSentence,
-  parseSentenceWithIt,
   registerSentence,
   type StepAction,
   type Target,
@@ -236,7 +234,6 @@ import {
   underTheHood,
   writeTarget,
   ONLY_IF_RULES,
-  parseConditionAction,
 } from './grammar.ts';
 import { allActions } from './bind.ts';
 import {
@@ -4008,8 +4005,6 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
-const notTokens = 0;
-
 /**
  * Context lists (Dan, 2026-12-03, locked): areas to look in, joined by "and" (all of them
  * combined) or "or" (the first that exists), and areas to leave out ("not in"). Left-out areas are
@@ -4539,11 +4534,6 @@ function resolveTimes(t: string): unknown {
   return resolve(s.includes('{{') ? s : `{{${s}}}`);
 }
 
-/** Does a claim hold now (a quick look, like an if's)? */
-async function claimHolds(claim: string, ctx: RunCtx): Promise<boolean> {
-  return conditionHolds(parseConditionAction(claim), ctx);
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -4575,9 +4565,7 @@ async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: Ru
     stopIfTold();
     // A loop the grammar read checks its claim before each pass (held 2026-12-13 02:26).
     if (a.untilAction && (await conditionHolds(a.untilAction, ctx))) return true;
-    if (h.kind === 'while' && !(await claimHolds(h.claim, ctx))) return true;
     await body?.();
-    if (h.kind === 'until' && !a.untilAction && (await claimHolds(h.claim, ctx))) return true;
     if (pass >= maxPasses || Date.now() > end) {
       if (limited) return false;
       throw new PbError(
@@ -4609,7 +4597,7 @@ function lexEvaluator(
     root,
     locate: (d, within) => locate(ctx.page, d, ctx.mode, within ?? (ctx.root as Root) ?? ctx.page),
     state: async (loc, st) => {
-      const plan = parseSentenceWithIt(`ensure it is ${st}`);
+      const plan = parseSentence(`ensure it is ${st}`);
       return testPlan(plan.actions, { ...ctx, prev: loc, timeout: 50 }, 50);
     },
     it: () => ctx.prev,
@@ -5634,7 +5622,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     // The value the step typed or chose is {{value}} in the sentence.
     const v = a.value !== undefined ? String(resolve(a.value)) : '';
     const sentence = way.replace(/\{\{\s*value\s*\}\}/g, v);
-    const plan = parseSentenceWithIt(sentence);
+    const plan = parseSentence(sentence);
     return { done: true, value: await step(sentence, () => runActions(plan.actions, ctx), { box: true }) };
   } finally {
     verbDepth--;
@@ -5800,7 +5788,7 @@ async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
     });
   }
   // The outcome: the verb's state, waited for (a hidden thing may be gone from the page altogether).
-  const plan = parseSentenceWithIt(`ensure it is ${state}`);
+  const plan = parseSentence(`ensure it is ${state}`);
   const ok = await testPlan(
     plan.actions,
     { ...ctx, prev: el },
@@ -5847,7 +5835,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     noActionLabel(a, a.noAction);
     return undefined;
   }
-  if (a.verb === 'wait' && a.until !== undefined) return waitUntil(a, ctx);
   await pageForActor(a, ctx);
   // A named element as the target (batch 21, G170): {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again (the data side's findNamedLocator).
@@ -6369,9 +6356,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           const at = s.pages.indexOf(s.current);
           const t = s.pages[a.tab === 'next' ? at + 1 : at - 1];
           if (at < 0 || !t)
-            throw new PbError('E_NOT_FOUND', `there is no tab ${a.tab === 'next' ? 'after' : 'before'} this one`, {
-              possibleCause: `this may be because the tabs are in the order they opened (${s.pages.length} open)`,
-            });
+            throw new PbError(
+              'E_NOT_FOUND',
+              `there is no tab ${a.tab === 'next' ? 'after' : 'before'} this one`,
+              {
+                possibleCause: `this may be because the tabs are in the order they opened (${s.pages.length} open)`,
+              },
+            );
           s.current = t;
         }
         s.history.push(s.current);
@@ -6950,34 +6941,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   return act(loc);
-}
-
-/**
- * A check on several elements (Dan, voice, 2026-12-04 15:36 to 16:01, locked): each element is
- * checked on its own, then the quantity judges: every / all (each one, and at least one: changed
- * 2026-12-05), a
- * plural (more than one, each one), any (at least one), no (none), exactly N (that many). It looks
- * again until it holds or the wait runs out, like any check.
- */
-/**
- * wait until <claim> [or limits] (batch 28): checks again and again, the gap from the checkGap
- * setting. A named limit ends it quietly with true or false; with none, the wait time fails.
- */
-async function waitUntil(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  const cond = parseConditionAction(a.until!);
-  const limit = a.timeout ?? ctx.timeout ?? currentSettings().waitTime ?? 30_000;
-  const end = Date.now() + limit;
-  for (let pass = 1; ; pass++) {
-    if (await conditionHolds(cond, ctx)) return a.orTime ? true : undefined;
-    if ((a.orTime && a.times !== undefined && pass >= a.times) || Date.now() > end) {
-      if (a.orTime) return false;
-      throw new PbError('E_TIMEOUT', `${writeAction(a)}: the claim did not come true in ${limit} ms`, {
-        possibleCause:
-          'this may be because it never came true; a limit with or (or 20 seconds) ends the wait quietly with false',
-      });
-    }
-    await sleep(currentSettings().checkGap ?? 200);
-  }
 }
 
 async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {

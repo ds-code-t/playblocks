@@ -24,6 +24,21 @@ The design is in `docs/design.md`; these are the parts not built yet.
 - Overlays on desktop apps through a see-through window.
 - Workbench: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness.
 
+## Features with no wording in the grammar: give each a wording or remove the feature
+
+The runner still has these, but no step sentence reaches them:
+
+- Keys per system: `press "Meta+A" for Mac, "Control+A" for Windows and Linux`.
+- Room around an element screenshot: `take a screenshot of the "Total" Section with 20 px around it`.
+- `switch to the desktop`.
+- Linked maps: `save "{{x}}" as a linked map "seen" under "login"`.
+- Running a flow with a profile or in the background: `run flow "Greet" using the "admin" profile in the background`; a map after `with` (`run "Sign in" with "{{users.admin}}"`).
+- `ensure "Hi {{x}}" is fully resolved`.
+- Attribute checks: `ensure the "Name" Textbox has the value attribute "Ada"`.
+- Pattern gets: `get "ref" matching "R-\d+" … from "{{email}}"`.
+- Actor sentences: `User Alice clicks the "Save" Button`.
+- Durations in other units: `wait 250 milliseconds`, `wait 2 hours`.
+
 ## To build
 
 - A phase before the GUI work: `spec.tree` and `spec.scope` (block structure and scope for agents), `grammar.card` and `grammar.suggest` (the grammar at a glance, rough words to exact words); then the plan's GUI phases (play and the playhead, no modal confirmations, one rule for opening parts, the light snapshot with a change counter).

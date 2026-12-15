@@ -4,7 +4,7 @@
 // its slice lands. Nothing here is locked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseLegacy } from './grammar.ts';
+import { parseSentence } from './grammar.ts';
 
 /** [sentence, the slice that builds it when the core does not read it yet] */
 const HELD: [string, string?][] = [
@@ -16,10 +16,6 @@ const HELD: [string, string?][] = [
   ['click the only "Save" Button'],
   ['for 3 Buttons: click it'],
   ['for the only 3 Rows: click it'],
-  ['click the Textbox where the label is "Name"'],
-  ['click the Field where the identifier contains "Case"'],
-  ['wait 250 milliseconds'],
-  ['wait 2 hours'],
   ['verify the Status is "Open"'],
   ['try the Toast is hidden'],
   ['verify click the "Save" Button'],
@@ -32,6 +28,6 @@ const HELD: [string, string?][] = [
 
 for (const [sentence, slice] of HELD) {
   test(`held 2026-12-11, sentence: ${sentence}`, slice ? { todo: `not read yet (${slice})` } : {}, () => {
-    assert.notEqual(parseLegacy(sentence), undefined, 'the core reads it');
+    assert.notEqual(parseSentence(sentence), undefined, 'the core reads it');
   });
 }

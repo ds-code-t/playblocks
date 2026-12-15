@@ -25,7 +25,6 @@ import {
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
 import { compareWords, pathWords, writeLine as writeSentence } from './write.ts';
 import { stepEngine } from './core.ts';
-import { migrateFile } from './migrate.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
@@ -996,28 +995,7 @@ export const clipListOp = defineOp({
   },
 });
 
-export const migrateOp = defineOp({
-  name: 'grammar.migrate',
-  summary:
-    "Move steps written in an older wording to the grammar's wording: each line is read by the older reader and written back by the grammar's writer, and kept only when the grammar reads it; lines that cannot move are listed with the reason. Without --write it only reports",
-  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'write' },
-  params: {
-    files: { type: 'strings', required: true, pos: 0, desc: 'the files to move (tests, flows, specs)' },
-    write: { type: 'boolean', desc: 'write the moved lines into the files' },
-  },
-  run: (i: { files: string[]; write?: boolean }, ctx) => {
-    const out = i.files.map((f) => migrateFile(isAbsolute(f) ? f : join(ctx.cwd, f), !!i.write));
-    return {
-      moved: out.reduce((n, r) => n + r.moved.length, 0),
-      left: out.reduce((n, r) => n + r.left.length, 0),
-      written: !!i.write,
-      files: out.map((r) => ({ file: r.file, moved: r.moved, left: r.left })),
-    };
-  },
-});
-
 export const ops: OpDef[] = [
-  migrateOp,
   clipMakeOp,
   clipListOp,
   screenPicture,
