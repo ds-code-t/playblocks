@@ -37,17 +37,6 @@ window.pbBlocks = (() => {
     if (fn) return `${fn[1] ?? fn[2]} (code)`;
     return firstLine(t) || '(empty code)';
   };
-  /** Code that holds only import lines (and blank lines or comments): the file header. */
-  const isFileHeader = (code) => {
-    const lines = String(code || '')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('//'));
-    return (
-      lines.some((l) => /^import\b/.test(l)) &&
-      lines.every((l) => /^import\b/.test(l) || /^[}\w$,\s]*\}?\s*from\s/.test(l) || /^[\w$,{}\s]+$/.test(l))
-    );
-  };
   const firstLine = (s) => {
     const l = String(s || '').split('\n')[0];
     return l.length > 70 ? `${l.slice(0, 67)}…` : l;
@@ -2328,21 +2317,6 @@ window.pbBlocks = (() => {
       case 'code':
         b.setFieldValue(titleOf(m.code), 'PREVIEW');
         extra.code = m.code;
-        // Import lines are plumbing the editor owns (it adds a missing package import on save):
-        // one folded "file header" row, fixed in place; right-click → Edit text shows them (W0, P5).
-        if (isFileHeader(m.code)) {
-          const n = String(m.code)
-            .split('\n')
-            .filter((l) => /^\s*import\b/.test(l)).length;
-          b.setFieldValue(`▸ file header (${n} import${n === 1 ? '' : 's'}, hidden)`, 'PREVIEW');
-          b.setTooltip(
-            'The file header: import lines the editor owns. Saved byte for byte; right-click → Edit text to see them.',
-          );
-          b.setMovable(false);
-          b.setDeletable(false);
-          b.setColour('#4a5366');
-          extra.fileHeader = true;
-        }
         break;
     }
     setData(b, extra);
@@ -2667,8 +2641,14 @@ window.pbBlocks = (() => {
   async function load(ws, model, opts = {}) {
     // Steps in the locked grammar are drawn with the lexicon module itself (lexrows.js).
     await window.pbLexReady;
-    if (!opts.append) ws.clear();
-    const tops = model.blocks.map((m) => toBlockly(ws, m));
+    if (!opts.append) {
+      ws.clear();
+      ws.pbHeaders = new Map();
+    }
+    // The file header (imports, comments) is not a block (m30): kept aside, put back on save.
+    const { header, body } = window.pbHeader.split(model.blocks);
+    (ws.pbHeaders ??= new Map()).set(opts.file ?? null, header);
+    const tops = body.map((m) => toBlockly(ws, m));
     if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();
@@ -2689,7 +2669,8 @@ window.pbBlocks = (() => {
       .getTopBlocks(false)
       .filter((t) => !t.outputConnection)
       .filter((t) => file === undefined || (getData(t).file ?? null) === file);
-    return { blocks: tops.flatMap((t) => listFrom(t)), trailer };
+    const header = ws.pbHeaders?.get(file ?? null) ?? [];
+    return { blocks: [...header, ...tops.flatMap((t) => listFrom(t))], trailer };
   }
 
   // ---- data pills (data-model decisions 11 and 15) ----

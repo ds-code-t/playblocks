@@ -45,10 +45,12 @@ test('a spec opens as blocks, an edit saves back, and the saved spec runs withou
     const types = await page.evaluate(() =>
       (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.type),
     );
-    assert.deepEqual(
-      types.sort(),
-      ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_test'].sort(),
+    // The import line is not a block (Dan, m30): the file header is kept aside and saved back.
+    assert.deepEqual(types.sort(), ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_test'].sort());
+    const texts = await page.evaluate(() =>
+      (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.toString()),
     );
+    assert.ok(!texts.some((x: string) => /\bimport\b/.test(x)), JSON.stringify(texts));
     // Saving without edits keeps the file byte for byte.
     await page.click('#save');
     await page.waitForFunction(() =>
