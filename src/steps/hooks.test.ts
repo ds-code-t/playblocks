@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withScope } from '../data/index.ts';
 import { HOOK_CATALOG, type HookInfo, type HookKit, hookKind, runHooks, runKind } from './hooks.ts';
-import { settings } from './settings.ts';
+import { profile } from './settings.ts';
 
 function kit(log: string[], over: Partial<HookKit> = {}): HookKit {
   return {
@@ -47,7 +47,7 @@ test('principle 17: every Workbench-only item is passive', () => {
 test('hooks: position, the defaults, a nested switch-off, and the order of after hooks', async () => {
   const log: string[] = [];
   await withScope('test', 't', async () => {
-    settings({
+    profile({
       hooks: {
         afterPhrase: {
           last: { do: 'log', message: 'x', when: { position: 'last' } },
@@ -58,7 +58,7 @@ test('hooks: position, the defaults, a nested switch-off, and the order of after
     await runHooks('afterPhrase', at(1, 2), kit(log));
     await runHooks('afterPhrase', at(2, 2), kit(log));
     await withScope('step', 'quiet', async () => {
-      settings({ hooks: { afterPhrase: { screenshot: 'off', tail: 'off' } } });
+      profile({ hooks: { afterPhrase: { screenshot: 'off', tail: 'off' } } });
       await runHooks('afterPhrase', at(1, 1), kit(log));
     });
   });
@@ -70,10 +70,10 @@ test('hooks: Workbench-only items are skipped on plain runs; passive failures ar
   assert.equal(runKind(), 'plain');
   const log: string[] = [];
   await withScope('test', 't2', async () => {
-    settings({ hooks: { afterPhrase: { inherit: false, stop: { do: 'pause' } } } });
+    profile({ hooks: { afterPhrase: { inherit: false, stop: { do: 'pause' } } } });
     await runHooks('afterPhrase', at(1, 1), kit(log));
     assert.deepEqual(log, []);
-    settings({ hooks: { afterPhrase: { inherit: false, shot: { do: 'screenshot' } } } });
+    profile({ hooks: { afterPhrase: { inherit: false, shot: { do: 'screenshot' } } } });
     await runHooks(
       'afterPhrase',
       at(1, 1),
@@ -83,7 +83,7 @@ test('hooks: Workbench-only items are skipped on plain runs; passive failures ar
         },
       }),
     );
-    settings({ hooks: { afterPhrase: { inherit: false, act: { step: 'click the "X" Button' } } } });
+    profile({ hooks: { afterPhrase: { inherit: false, act: { step: 'click the "X" Button' } } } });
     await assert.rejects(
       runHooks(
         'afterPhrase',
@@ -102,7 +102,7 @@ test('hooks: Workbench-only items are skipped on plain runs; passive failures ar
 test('hooks: $HOOK in a condition, and a hook never triggers hooks', async () => {
   const log: string[] = [];
   await withScope('test', 't3', async () => {
-    settings({
+    profile({
       hooks: {
         afterStep: {
           onFail: { step: 'log "failed"', if: '{{$HOOK.failed}}' },

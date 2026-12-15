@@ -22,7 +22,7 @@ const SPEC = `import { test, pb, log } from 'playblocks';
 test('p', async ({ page }) => {
   await log('Hidden part', async () => {
     await pb('click the "Ghost" Button');
-  }, { type: 'container', settings: { humanMode: 'full' } });
+  }, { type: 'container', profile: { humanMode: 'full' } });
   await pb('click the "Next" Button');
 });
 `;

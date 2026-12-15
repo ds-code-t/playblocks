@@ -420,8 +420,8 @@ export type FlowInput = Record<string, unknown> & {
 export interface FlowOptions extends StepOptions {
   /** The flow's own default values; the caller's map overrides or adds to them. */
   defaults?: Record<string, unknown>;
-  /** Settings for every step in the flow (the step library reads them): { phrasePause: 200 }. */
-  settings?: Record<string, unknown>;
+  /** The flow's own profile, for every step in it (the step library reads it): a map ({ phrasePause: 200 }) or a named profile ('Pega'). */
+  profile?: string | Record<string, unknown>;
   /**
    * Named sets of defaults, like pickleball's tagged example rows:
    * { admin: { user: 'alice' }, guest: { user: 'guest' } }. A call picks one by name

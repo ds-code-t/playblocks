@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-const SPEC = `import { pb, settings, test } from 'playblocks';
+const SPEC = `import { pb, profile, test } from 'playblocks';
 
 const PAGE = '<details><summary>More</summary><button onclick="document.title=\\'done\\'">Inside</button></details>';
 
@@ -18,13 +18,13 @@ test('off by default: the step fails and says what a person would do', async ({ 
 });
 
 test('on: it opens by itself and the run log says so', async ({ page }) => {
-  settings({ reveal: { expand: true } });
+  profile({ reveal: { expand: true } });
   await page.setContent(PAGE);
   await pb('click the "Inside" Button', { timeout: 3000 });
 });
 
 test('on, and still failing: the failure says it tried', async ({ page }) => {
-  settings({ reveal: { expand: true } });
+  profile({ reveal: { expand: true } });
   await page.setContent(PAGE.replace('<button', '<div style="position:fixed;inset:0;z-index:9;background:#fff"></div><button'));
   await pb('click the "Inside" Button', { timeout: 1500 });
 });

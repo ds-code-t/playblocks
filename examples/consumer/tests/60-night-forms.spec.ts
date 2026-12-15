@@ -43,7 +43,7 @@ test('auto-scroll off: visible is in view now, and acting out of view fails', as
   await page.setContent('<div style="height:3000px">top</div><button onclick="this.textContent=\'Done\'">Far</button>');
   await pb('ensure the "Far" Button is displayed');
   await pb('ensure the "Far" Button is visible');
-  const off = { settings: { autoScroll: false, waitTime: 400 } } as never;
+  const off = { profile: { autoScroll: false, waitTime: 400 } } as never;
   await pb('ensure the "Far" Button is displayed', off);
   await pb('ensure the "Far" Button is not visible', off);
   await expect(pb('click the "Far" Button', off)).rejects.toThrow(/out of view, and auto-scroll is off/);

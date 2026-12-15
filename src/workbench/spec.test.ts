@@ -312,15 +312,15 @@ test('r', async () => {
   );
 });
 
-test('settings on steps, log blocks and repeats: read from code and written back (Dan, 2026-12-03)', () => {
+test("a block's own profile on steps, log blocks and repeats: read from code and written back", () => {
   const src = `import { test, pb, log, repeat } from 'playblocks';
 
 test('s', async () => {
-  await pb('click the "A" Button', { name: 'a', settings: { phrasePause: 200 } });
+  await pb('click the "A" Button', { name: 'a', profile: { phrasePause: 200 } });
   await log('Quiet', async () => {
     await pb('click the "B" Button');
-  }, { type: 'container', settings: { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } } });
-  await repeat({ times: 2, settings: { stepPause: 10 } }, async () => {
+  }, { type: 'container', profile: { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } } });
+  await repeat({ times: 2, profile: { stepPause: 10 } }, async () => {
     await pb('click the "C" Button');
   });
 });
@@ -345,7 +345,7 @@ test('s', async () => {
   const out = emitSpec(m);
   assert.match(
     out,
-    /await pb\('click the "A" Button', \{ name: 'a', settings: \{ phrasePause: 300, waitTime: 500 \} \}\);/,
+    /await pb\('click the "A" Button', \{ name: 'a', profile: \{ phrasePause: 300, waitTime: 500 \} \}\);/,
   );
   assert.match(out, /\}, \{ type: 'container' \}\);/);
   assert.match(out, /await repeat\(2, async/);
@@ -356,10 +356,10 @@ test('s', async () => {
   };
   assert.equal(
     emitSpec(one).trimStart(),
-    `await pb('click the "A" Button', { settings: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
+    `await pb('click the "A" Button', { profile: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
   );
   const two = parseSpec(
-    `await pb('click the "A" Button', { settings: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
+    `await pb('click the "A" Button', { profile: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
   );
   (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);

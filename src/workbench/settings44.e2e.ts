@@ -1,5 +1,5 @@
-// Phase 44: the settings panel. The project's settings from the toolbar (written to the master
-// block, pb_settings/master.ts, since 2026-12-04); a block's own settings from its menu, with inherited values shown
+// The settings panel. The project's settings from the toolbar (written to the master
+// block, the root profile profiles/default/profile.ts); a block's own settings from its menu, with inherited values shown
 // faintly and where they come from; the log block's type.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ const SPEC = `import { test, pb, log } from 'playblocks';
 test('p', async ({ page }) => {
   await log('Quiet part', async () => {
     await pb('click the "Next" Button');
-  }, { type: 'container', settings: { stepPause: 20 } });
+  }, { type: 'container', profile: { stepPause: 20 } });
 });
 `;
 
@@ -62,9 +62,9 @@ test('the settings panel: project and block settings, inherited values and their
   await page.fill('[data-setting="phrasePause"]', '120');
   await page.click('#settings-ok');
   await page.waitForFunction(() =>
-    /^Saved pb_settings\/master\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
+    /^Saved profiles\/default\/profile\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  assert.match(readFileSync(join(dir, 'pb_settings', 'master.ts'), 'utf8'), /phrasePause: 120,/);
+  assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /phrasePause: 120,/);
 
   // The step in the container inherits from the project and from the container.
   await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_phrase'));`);
@@ -93,11 +93,11 @@ test('the settings panel: project and block settings, inherited values and their
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out,
-    /await pb\('click the "Next" Button', \{ settings: \{ phrasePause: 120, hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
+    /await pb\('click the "Next" Button', \{ profile: \{ phrasePause: 120, hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
   );
   // The block now carries the hook badge.
   await page.waitForSelector('g.pb-hooked[data-hooks="afterPhrase"]', { state: 'attached' });
-  assert.match(out, /\}, \{ type: 'container', settings: \{ stepPause: 20 \} \}\);/);
+  assert.match(out, /\}, \{ type: 'container', profile: \{ stepPause: 20 \} \}\);/);
 
   // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
@@ -148,7 +148,7 @@ test('the settings panel: project and block settings, inherited values and their
   const out2 = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out2,
-    /settings: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, diagnosis: 'full' \}/,
+    /profile: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, diagnosis: 'full' \}/,
   );
 });
 
@@ -176,7 +176,7 @@ test('the publish block: a block publishes when it finishes, shown in its footer
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
-  assert.match(out, /settings: \{ stepPause: 20, publish: 'folder:shared-dashboard' \}/);
+  assert.match(out, /profile: \{ stepPause: 20, publish: 'folder:shared-dashboard' \}/);
   // Switched off again: the footer goes.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');

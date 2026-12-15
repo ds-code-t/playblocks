@@ -2,7 +2,7 @@
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
 // and "passing the current context" hands the enclosing step's values (a repeat's row) to the call.
 import { expect } from '@playwright/test';
-import { data, log, pb, repeat, resolve, settings, step, table, test } from 'playblocks';
+import { data, log, pb, profile, repeat, resolve, step, table, test } from 'playblocks';
 
 test('a plain name finds the flow in the flows folder, without importing it', async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -103,7 +103,7 @@ test("a named step's record: status, runs, result, worked and error", async () =
 });
 
 test('a flow brings the caller\'s settings; "without my settings" and "as if nested" change that', async () => {
-  settings({ stepPause: 7 });
+  profile({ stepPause: 7 });
   data.set('onlyTheCaller', 'mine');
   await pb('run "Read my pause"', { name: 'brought' });
   expect(resolve('{{brought}}')).toEqual({ pause: 7, callerValue: null });

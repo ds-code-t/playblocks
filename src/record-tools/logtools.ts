@@ -1130,9 +1130,9 @@ export const signalsRegistry = defineOp({
   },
 });
 
-/** The master block's own signals (its header), read without running it. */
+/** The root profile's own signals (its header, profiles/default/profile.ts), read without running it. */
 function projectSignals(cwd: string): Record<string, SignalDef | 'off'> | undefined {
-  const f = join(cwd, 'pb_settings', 'master.ts');
+  const f = join(cwd, 'profiles', 'default', 'profile.ts');
   if (!existsSync(f)) return undefined;
   const m = /signals\s*:\s*(\{[\s\S]*?\n {2}\})/.exec(readFileSync(f, 'utf8'));
   if (!m) return undefined;

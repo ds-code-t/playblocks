@@ -21,7 +21,7 @@ import {
   step,
   useTable,
 } from '../data/index.ts';
-import { type SettingsPatch, setSettings } from './settings.ts';
+import { type SettingsPatch, useProfile } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isKey, registerName } from '../template/index.ts';
@@ -221,8 +221,8 @@ export interface LogOptions {
    * settings on; logs nothing itself unless done or failed are set), or a log at a level.
    */
   type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
-  /** Settings for every step inside: { phrasePause: 300, hooks: { afterPhrase: { screenshot: 'off' } } }. */
-  settings?: SettingsPatch;
+  /** The block's own profile, for every step inside: a map ({ phrasePause: 300, hooks: { afterPhrase: { screenshot: 'off' } } }) or a named profile ('Pega'). */
+  profile?: string | SettingsPatch;
   /**
    * Take a screenshot captioned with the message when it starts (for the illustrated report). Or a
    * picture of part of the screen: `{ of: 'the "Total" Section', around: 20 }`.
@@ -276,7 +276,7 @@ export async function log(
     await step(
       message,
       async () => {
-        if (opts.settings) setSettings(currentScope(), opts.settings);
+        if (opts.profile) useProfile(currentScope(), opts.profile);
         if (opts.table) useTable(opts.table, currentScope());
         if (!container) recordEvent({ type: 'log', msg: message, level });
         if (opts.screenshot) await captioned(message, opts.screenshot);

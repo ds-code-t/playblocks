@@ -243,15 +243,15 @@ test('the publish block: a test, the run and the local dashboard, published when
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'pub.spec.ts': `import { test, settings, step } from 'playblocks';
+    'pub.spec.ts': `import { profile, step, test } from 'playblocks';
 test('a step publishes when it ends', async ({ page }) => {
   await step('Checkout', async () => {
-    settings({ publish: 'folder:pub-step' });
+    profile({ publish: 'folder:pub-step' });
     await page.setContent('<h1>Step</h1>');
   });
 });
 test('published by itself', async ({ page }) => {
-  settings({ publish: 'folder:pub-test' });
+  profile({ publish: 'folder:pub-test' });
   await page.setContent('<h1>Published</h1>');
 });
 test('only in the run', async ({ page }) => {

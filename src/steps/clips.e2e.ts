@@ -13,9 +13,9 @@ import { runTests } from '../config/index.ts';
 const PAGE = (extra: string) =>
   `<!doctype html><body style="margin:0;font:16px sans-serif"><h1>Checkout</h1><label>Card <input id="c"></label><button>Pay</button>${extra}</body>`;
 
-const SPEC = (extra: string, check: boolean) => `import { pb, settings, test } from 'playblocks';
+const SPEC = (extra: string, check: boolean) => `import { pb, profile, test } from 'playblocks';
 test('checkout', async ({ page }) => {
-  settings({ completeCopy: 'steps' });
+  profile({ completeCopy: 'steps' });
   await page.setContent(${JSON.stringify(PAGE(extra))});
   await pb('enter "4111" into the "Card" Textbox');
   await pb('click the "Pay" Button');

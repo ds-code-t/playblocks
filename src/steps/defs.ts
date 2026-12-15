@@ -16,6 +16,7 @@ import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import { type DefEntry, type DefinedAt, kindId, type OpDef, opEntry } from '../registry/index.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
+import { MASTER_FILE } from './master.ts';
 import { masterSettings, SETTINGS_DEFS } from './settings.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { DEFAULT_TRIGGERS, type TriggerItem } from './triggers.ts';
@@ -239,11 +240,12 @@ function projectSettings(cwd: string): { label: string; file: string; s: Record<
   try {
     out.push({
       label: 'project',
-      file: 'pb_settings/master.ts',
+      file: MASTER_FILE,
       s: masterSettings(cwd) as Record<string, unknown>,
     });
   } catch {}
-  for (const n of profileFolders(cwd))
+  // The project's default profile is the root profile, read above as the project's.
+  for (const n of profileFolders(cwd).filter((x) => x !== 'default'))
     try {
       const s = profileSettings(cwd, n);
       if (Object.keys(s).length)

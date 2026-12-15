@@ -13,7 +13,7 @@ test('the quotes decide how text matches, for values and elements', async ({ pag
   await pb('click the Button with a label that loosely equals "save draft"');
   await pb('click the Button with a label that literally equals "Save Draft"');
   await pb('click the Button with a label that loosely equals "save draft"');
-  await expect(pb('click the "save draft" Button', { settings: { waitTime: 300 } })).rejects.toThrow();
+  await expect(pb('click the "save draft" Button', { profile: { waitTime: 300 } })).rejects.toThrow();
   // Values: the same quotes.
   await pb('ensure "Hello   World" is "Hello World"');
   await pb('ensure "HELLO world" loosely equals "hello WORLD"');
@@ -24,6 +24,6 @@ test('the quotes decide how text matches, for values and elements', async ({ pag
   // An expected line break must line up with one on the page.
   await pb('ensure the Text containing "Line one" is "{{\'Line one\\nLine two\'}}"');
   await expect(
-    pb('ensure the Text containing "Line one" is "{{\'Line one Line\\ntwo\'}}"', { settings: { waitTime: 300 } }),
+    pb('ensure the Text containing "Line one" is "{{\'Line one Line\\ntwo\'}}"', { profile: { waitTime: 300 } }),
   ).rejects.toThrow();
 });

@@ -16,14 +16,14 @@ interface Got {
   body: string;
 }
 
-const MASTER = (port: number) => `import { master } from 'playblocks';
-export default master({
+const MASTER = (port: number) => `import { profile } from 'playblocks';
+export default profile({
   launchName: 'Nightly shop',
   reportPortal: { endpoint: 'http://127.0.0.1:${port}/api/v1', project: 'shop', attributes: [{ key: 'team', value: 'web' }] },
 });
 `;
 
-const SPEC = `import { pb, settings, test } from 'playblocks';
+const SPEC = `import { pb, profile, test } from 'playblocks';
 const page1 = '<h1>Shop</h1><button onclick="document.body.style.background=\\'#222\\'">Dark</button>';
 test('passes with pictures', async ({ page }) => {
   await page.setContent(page1);
@@ -37,7 +37,7 @@ test('the same page again, then fails', async ({ page }) => {
   await pb('click the "Nothing here" Button', { timeout: 500 });
 });
 test('a test that wants every picture', async ({ page }) => {
-  settings({ reportPortal: { pictures: 'every' } });
+  profile({ reportPortal: { pictures: 'every' } });
   await page.setContent('<h2>Every</h2><button onclick="this.textContent=\\'Pressed\\'">Press</button>');
   await pb('click the "Press" Button');
 });
@@ -70,7 +70,7 @@ test('ReportPortal: live launch with steps, the key from a secret, pictures once
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'pb_settings/master.ts': MASTER(port),
+    'profiles/default/profile.ts': MASTER(port),
     'shop.spec.ts': SPEC,
   });
   await assert.rejects(

@@ -2,7 +2,7 @@
 // flow, any block with steps inside, and a single step; the nearest one wins. Also the screenshot
 // phrase and the log block's type.
 import { expect } from '@playwright/test';
-import { log, pb, settings, settingsWithSources, test } from 'playblocks';
+import { log, pb, profile, settingsWithSources, test } from 'playblocks';
 
 test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -27,7 +27,7 @@ test('a container block passes its settings to the steps inside, and only to the
     async () => {
       await pb('click the "More details" Button');
     },
-    { type: 'container', settings: { hooks: { afterPhrase: { screenshot: 'off' } } } },
+    { type: 'container', profile: { hooks: { afterPhrase: { screenshot: 'off' } } } },
   );
   expect(names(testInfo, 'after: ').length).toBe(before);
   await pb('click the "More details" Button');
@@ -35,7 +35,7 @@ test('a container block passes its settings to the steps inside, and only to the
 });
 
 test('a test sets its own settings; a step sets them back for itself', async ({}, testInfo) => {
-  settings({ hooks: { afterPhrase: { screenshot: 'off' } }, phrasePause: 4000 });
+  profile({ hooks: { afterPhrase: { screenshot: 'off' } }, phrasePause: 4000 });
   const shots = names(testInfo, 'after: ').length; // the navigation in beforeEach
   const t0 = Date.now();
   await pb('click the "More details" Button, then click the "More details" Button');
@@ -65,11 +65,11 @@ test('focus: the normal joiner drops it after a text field, the chained joiner k
 
 test('wait time: a step can wait less', async () => {
   const t0 = Date.now();
-  await expect(pb('click the "Never shown" Button', { settings: { waitTime: 400 } })).rejects.toThrow();
+  await expect(pb('click the "Never shown" Button', { profile: { waitTime: 400 } })).rejects.toThrow();
   expect(Date.now() - t0).toBeLessThan(5000);
 });
 
-test('the master block (pb_settings/master.ts): its header and body reach every test', async () => {
+test('the master block (the root profile, profiles/default/profile.ts): its header and body reach every test', async () => {
   const { settings: s, sources } = settingsWithSources();
   const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
   // The body's condition: 5 s on Windows only; elsewhere the header's 3 s.

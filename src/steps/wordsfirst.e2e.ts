@@ -12,7 +12,7 @@ import { parseDescription } from '../describe/index.ts';
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';
 import { locate, runSentence } from './run.ts';
-import { settings } from './settings.ts';
+import { profile } from './settings.ts';
 
 const CASES = readFileSync(
   join(import.meta.dirname, '../../scripts/fixtures/proglocator/cases.html'),
@@ -172,9 +172,9 @@ for (const which of ['chromium', 'firefox'] as const) {
     );
     assert.ok((await ensurePacks(page)).includes('bootstrap'));
     assert.equal(await idOf(page, 'the Error banner'), 'bs');
-    settings({ builtInProfiles: { bootstrap: 'off' } });
+    profile({ builtInProfiles: { bootstrap: 'off' } });
     assert.ok(!(await ensurePacks(page)).includes('bootstrap'));
-    settings({ builtInProfiles: { bootstrap: 'auto' } });
+    profile({ builtInProfiles: { bootstrap: 'auto' } });
     await page.setContent(CATALOG);
     // An empty set names the filter that emptied it.
     const e = await runSentence(page, 'click the "One" Link that is invisible', { timeout: 500 }).catch(
@@ -204,7 +204,7 @@ test('profiles: a profile in force by the setting, its type branching by the mat
   process.chdir(dir);
   t.after(() => {
     process.chdir(was);
-    settings({ profile: '' });
+    profile('default');
     rmSync(dir, { recursive: true, force: true });
   });
   mkdirSync(join(dir, 'profiles', 'Shop'), { recursive: true });
@@ -239,7 +239,7 @@ test('profiles: a profile in force by the setting, its type branching by the mat
     runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),
     /Picker|Timeout/,
   );
-  settings({ profile: 'Shop' });
+  profile('Shop');
   await runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 3000 });
   assert.equal(await page.locator('.combo').textContent(), 'Red');
   await runSentence(page, 'select "M" from the "Size" Picker', { timeout: 3000 });

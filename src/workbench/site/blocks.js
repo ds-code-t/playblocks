@@ -1983,7 +1983,7 @@ window.pbBlocks = (() => {
     init() {
       this.setColour('#5b5f6b');
       this.setTooltip(
-        "The master block: Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
+        "The master block, the root profile (profiles/default/profile.ts): Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
       );
       // In the main canvas it frames the open test (Dan, t223u: no dialog, no separate workspace): a
       // slim header line by default; the caret opens the Playwright slot and the settings in place.
@@ -2750,7 +2750,7 @@ window.pbBlocks = (() => {
       .filter((t) => file === undefined || (getData(t).file ?? null) === file);
     const header = ws.pbHeaders?.get(file ?? null) ?? [];
     // The master block frames the open file in the canvas; it is never part of the file (its edits go
-    // to pb_settings/master.ts and playwright.config.ts as they are made): the file is its body.
+    // to the root profile, profiles/default/profile.ts, and playwright.config.ts as they are made): the file is its body.
     return {
       blocks: [
         ...header,

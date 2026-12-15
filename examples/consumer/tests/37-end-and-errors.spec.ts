@@ -29,10 +29,10 @@ test('end this flow returns a value; end a named block by name', async () => {
 
 test('a failed step records why, as a kind code', async ({ page }) => {
   await page.setContent('<button disabled>Pay</button>');
-  await pb('click the "Missing" Button', { name: 'Click missing', settings: { waitTime: 500 }, ifItFails: 'ignore' } as never).catch(() => {});
-  await pb('try click the "Missing" Button', { name: 'Try missing', settings: { waitTime: 500 } });
+  await pb('click the "Missing" Button', { name: 'Click missing', profile: { waitTime: 500 }, ifItFails: 'ignore' } as never).catch(() => {});
+  await pb('try click the "Missing" Button', { name: 'Try missing', profile: { waitTime: 500 } });
   expect(resolve('{{Try missing.$error.kind}}')).toBe('not-found');
-  await pb('try click the "Pay" Button', { name: 'Try disabled', settings: { waitTime: 500 } });
+  await pb('try click the "Pay" Button', { name: 'Try disabled', profile: { waitTime: 500 } });
   expect(resolve('{{Try disabled.$passed}}')).toBe(false);
   expect(['not-enabled', 'timed-out']).toContain(resolve('{{Try disabled.$error.kind}}'));
 });
@@ -43,20 +43,20 @@ test('ensure and verify wrap steps', async ({ page }) => {
     await pb('ensure the "OK" Button is visible');
   });
   await expect(
-    ensure('This must hold', () => pb('ensure the "Nope" Button is visible', { settings: { waitTime: 300 } })),
+    ensure('This must hold', () => pb('ensure the "Nope" Button is visible', { profile: { waitTime: 300 } })),
   ).rejects.toThrow();
 });
 
 test.fail('verify around steps records a soft failure and goes on', async ({ page }) => {
   await page.setContent('<button>OK</button>');
-  await verify('Nice to have', () => pb('ensure the "Nope" Button is visible', { settings: { waitTime: 300 } }));
+  await verify('Nice to have', () => pb('ensure the "Nope" Button is visible', { profile: { waitTime: 300 } }));
   await pb('ensure the "OK" Button is visible');
 });
 
 test('the one condition block: try asks with steps, a no goes on quietly (Dan, 2026-12-05)', async ({ page }) => {
   await page.setContent('<button>OK</button>');
   let ran = '';
-  if (await attempt('close the popup', () => pb('click the "Nope" Button', { settings: { waitTime: 300 } }))) {
+  if (await attempt('close the popup', () => pb('click the "Nope" Button', { profile: { waitTime: 300 } }))) {
     ran = 'yes';
   } else if (await attempt('press OK', () => pb('click the "OK" Button'))) {
     ran = 'else try';

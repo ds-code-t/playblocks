@@ -64,7 +64,7 @@ test('the machines list, its control (told or not), the pick, the desktop scan a
     dir,
   );
   assert.equal(add.ok, true, JSON.stringify(add));
-  assert.match(readFileSync(join(dir, 'pb_settings', 'master.ts'), 'utf8'), /vdi-07/);
+  assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /vdi-07/);
   const quick = await op('machines.list', { quick: true }, dir);
   assert.equal((quick.items as { name: string }[])[0]?.name, 'vdi-07');
   const full = await op('machines.list', {}, dir);

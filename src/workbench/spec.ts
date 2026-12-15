@@ -632,7 +632,6 @@ function objectProps(
   return out;
 }
 
-/** The settings literal inside an options object, if it has one. */
 /** skip: true in a step's options (Dan, 2026-12-03, locked: disabled, kept in the code). */
 function skipIn(opts: string | undefined): boolean {
   const s = opts ? objectProps(opts)?.get('skip') : undefined;
@@ -643,11 +642,13 @@ function skipIn(opts: string | undefined): boolean {
   }
 }
 
+/** The block's own unnamed profile inside an options object (profile: { ... }), if it has one. */
 function settingsIn(opts: string | undefined): Record<string, unknown> | undefined {
-  const s = opts ? objectProps(opts)?.get('settings') : undefined;
+  const s = opts ? objectProps(opts)?.get('profile') : undefined;
   if (!s) return undefined;
   try {
-    return fromLiteral(s.value) as Record<string, unknown>;
+    const v = fromLiteral(s.value);
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
   } catch {
     return undefined;
   }
@@ -719,14 +720,14 @@ function withProp(opts: string | undefined, key: string, text: string | undefine
   return `{ ${key}: ${text}${inner.startsWith('}') ? ' ' : ', '}${inner}`;
 }
 
-/** opts with its settings property replaced, added, or removed (empty settings). */
+/** opts with its unnamed profile replaced, added, or removed (an empty one). */
 function withSettings(
   opts: string | undefined,
   settings: Record<string, unknown> | undefined,
 ): string | undefined {
   return withProp(
     opts,
-    'settings',
+    'profile',
     settings && Object.keys(settings).length ? toLiteral(settings) : undefined,
   );
 }
@@ -768,7 +769,7 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
       )
     )
       out[k] = v;
-    else if (k === 'settings' && v && typeof v === 'object' && !Array.isArray(v)) out[k] = v;
+    else if (k === 'profile' && v && typeof v === 'object' && !Array.isArray(v)) out.settings = v;
     else return undefined;
   }
   if (out.ifItFails === 'stop') delete out.ifItFails;
@@ -812,7 +813,7 @@ function repeatSlot(
         'until',
         'check',
         'counter',
-        'settings',
+        'profile',
         'forEveryRow',
         'forEvery',
         'forAny',
@@ -835,9 +836,9 @@ function repeatSlot(
   if (out.check && !/^['"](top|bottom)['"]$/.test(out.check)) return undefined;
   if (out.counter && !/^(['"])\w+\1$/.test(out.counter)) return undefined;
   let settings: Record<string, unknown> | undefined;
-  if (out.settings)
+  if (out.profile)
     try {
-      settings = fromLiteral(parseExpression(out.settings) as unknown as Lit) as Record<string, unknown>;
+      settings = fromLiteral(parseExpression(out.profile) as unknown as Lit) as Record<string, unknown>;
     } catch {
       return undefined;
     }
@@ -1366,7 +1367,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
         b.name ? `name: ${quote(b.name)}` : '',
         b.screenshot ? `screenshot: ${b.screenshot === true ? 'true' : toLiteral(b.screenshot)}` : '',
-        b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
+        b.settings && Object.keys(b.settings).length ? `profile: ${toLiteral(b.settings)}` : '',
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
@@ -1385,7 +1386,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.bottom ? `check: 'bottom'` : '',
         b.counter && b.counter !== 'pass' ? `counter: ${quote(b.counter)}` : '',
         b.extra ?? '',
-        b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
+        b.settings && Object.keys(b.settings).length ? `profile: ${toLiteral(b.settings)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
       const first =

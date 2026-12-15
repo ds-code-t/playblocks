@@ -80,12 +80,16 @@ export {
   settingEnvName,
   type Settings,
   type SettingsPatch,
-  settings,
+  blockProfile,
+  PROFILE_PARTS,
+  profile,
+  splitProfile,
+  useProfile,
   settingsWithSources,
   setSettings,
   writeMasterSettings,
 } from './settings.ts';
-export { MASTER_FILE, type MasterBlock, master, runMasterBody } from './master.ts';
+export { MASTER_FILE, type ProfileBlock, type ProfileBodyInput, runMasterBody } from './master.ts';
 export {
   REPORTPORTAL_BLOCK,
   type SettingsBlockDef,

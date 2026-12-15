@@ -9,8 +9,8 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-const MASTER = (port: number, stop: boolean) => `import { master } from 'playblocks';
-export default master({
+const MASTER = (port: number, stop: boolean) => `import { profile } from 'playblocks';
+export default profile({
   launchName: 'Nightly checkout',
   health: {
     'account service': { url: 'http://127.0.0.1:${port}/health', onFail: '${stop ? 'stop' : 'warn'}', about: 'The account service answers' },
@@ -50,7 +50,7 @@ test('launch names, health checks with the run summary, the ledger and crash-saf
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'pb_settings/master.ts': MASTER(port, false),
+    'profiles/default/profile.ts': MASTER(port, false),
     'ledger.spec.ts': SPEC,
   });
   // A run that died earlier on this machine: the next run closes it, marked interrupted.
@@ -96,6 +96,6 @@ test('launch names, health checks with the run summary, the ledger and crash-saf
   up = true;
   await runTests(dir, {});
   up = false;
-  writeFileSync(join(dir, 'pb_settings/master.ts'), MASTER(port, true));
+  writeFileSync(join(dir, 'profiles/default/profile.ts'), MASTER(port, true));
   await assert.rejects(runTests(dir, {}), /health check failed: account service/);
 });

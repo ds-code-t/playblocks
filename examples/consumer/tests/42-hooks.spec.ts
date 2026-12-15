@@ -3,7 +3,7 @@
 // inherited one, or switches one off. Each item says where it can run (everywhere or Workbench only)
 // and whether it affects the test (passive or active).
 import { expect } from '@playwright/test';
-import { log, pb, settings, test } from 'playblocks';
+import { log, pb, profile, test } from 'playblocks';
 
 test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -13,7 +13,7 @@ const names = (t: { attachments: { name: string }[] }, prefix: string) =>
   t.attachments.filter((a) => a.name.startsWith(prefix)).map((a) => a.name);
 
 test('the default screenshot hook can be limited to the last phrase of a sentence', async ({}, testInfo) => {
-  settings({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
+  profile({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
   const before = names(testInfo, 'after: ').length;
   await pb('click the "More details" Button, then click the "More details" Button, then hover over the "More details" Button');
   // Three page interactions, one screenshot: after the last.
@@ -28,7 +28,7 @@ test('a block switches an inherited hook off for the steps inside it only', asyn
     async () => {
       await pb('click the "More details" Button');
     },
-    { type: 'container', settings: { hooks: { afterPhrase: { screenshot: 'off' } } } },
+    { type: 'container', profile: { hooks: { afterPhrase: { screenshot: 'off' } } } },
   );
   expect(names(testInfo, 'after: ')).toHaveLength(before);
   await pb('click the "More details" Button');
@@ -36,7 +36,7 @@ test('a block switches an inherited hook off for the steps inside it only', asyn
 });
 
 test('$HOOK tells a hook where it is; an active hook runs a sentence after each step', async ({}, testInfo) => {
-  settings({
+  profile({
     hooks: {
       afterPhrase: { inherit: false },
       afterStep: {
@@ -51,7 +51,7 @@ test('$HOOK tells a hook where it is; an active hook runs a sentence after each 
 });
 
 test('a Workbench-only item is skipped quietly on a plain run, and a passive failure never fails the test', async ({}, testInfo) => {
-  settings({
+  profile({
     hooks: {
       afterPhrase: {
         inherit: false,
@@ -67,7 +67,7 @@ test('a Workbench-only item is skipped quietly on a plain run, and a passive fai
 });
 
 test('an active hook fails like any step, and "if it fails" softens it', async () => {
-  settings({
+  profile({
     hooks: {
       afterPhrase: { inherit: false },
       afterStep: { check: { step: 'ensure "Nowhere" is "Somewhere"', ifItFails: 'ignore' } },
@@ -75,6 +75,6 @@ test('an active hook fails like any step, and "if it fails" softens it', async (
   });
   // The hook's check fails, but it was set to ignore: the step passes.
   await pb('click the "More details" Button');
-  settings({ hooks: { afterStep: { check: { ifItFails: 'stop' } } } });
+  profile({ hooks: { afterStep: { check: { ifItFails: 'stop' } } } });
   await expect(pb('click the "More details" Button')).rejects.toThrow(/Nowhere/);
 });

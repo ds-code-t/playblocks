@@ -4019,7 +4019,7 @@
   /**
    * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the
    * outermost block, slim by default, with the file's blocks in its body. It is never saved with the
-   * file (blocks.js save takes its body); its fields write pb_settings/master.ts and
+   * file (blocks.js save takes its body); its fields write the root profile (profiles/default/profile.ts) and
    * playwright.config.ts as they change, as the master dialog did, which it replaces.
    */
   async function frameMaster() {

@@ -10,9 +10,9 @@ import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
-const SPEC = (broken: boolean) => `import { pb, settings, test } from 'playblocks';
+const SPEC = (broken: boolean) => `import { pb, profile, test } from 'playblocks';
 test('checkout pays by card', async ({ page }) => {
-  settings({ logDepth: 'deep', keepDeep: 'onFailure', signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
+  profile({ logDepth: 'deep', keepDeep: 'onFailure', signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
   await page.setContent('<h1>Shop</h1><p id="msg"></p><button onclick="go()">Pay</button><button id="x">Done</button>' +
     '<script>function go(){ document.getElementById("msg").textContent = ${broken ? '"Something went wrong"' : '"Paid"'}; }</script>');
   await pb('click the "Pay" Button');

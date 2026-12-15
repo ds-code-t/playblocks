@@ -113,13 +113,13 @@ test('human mode names only what a person sees (Dan, 2026-12-06 01:22)', async (
 });
 
 test('visible means a person can see and read it: the 4 px and contrast floors as settings, the same in both modes (batch 8, G124)', async (t) => {
-  const { settings } = await import('./settings.ts');
+  const { profile } = await import('./settings.ts');
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
   });
   t.after(async () => {
-    settings({ visibility: { text: 4, ink: 1.05 } });
+    profile({ visibility: { text: 4, ink: 1.05 } });
     await browser.close();
   });
   const page = await browser.newPage();
@@ -138,7 +138,7 @@ test('visible means a person can see and read it: the 4 px and contrast floors a
     await assert.rejects(run('ensure the "Tiny words" Text is visible'), /too faint or too small/);
   }
   // The floors are ordinary settings.
-  settings({ visibility: { text: 2, ink: 1 } });
+  profile({ visibility: { text: 2, ink: 1 } });
   await runSentence(page, 'ensure the "Tiny words" Text is visible', { timeout: 600, mode: 'full' });
   await runSentence(page, 'ensure the "Faint words" Text is visible', { timeout: 600, mode: 'full' });
 });

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { runSentence } from './run.ts';
-import { settings } from './settings.ts';
+import { profile } from './settings.ts';
 
 const MENU = `
   <style>
@@ -27,7 +27,7 @@ test('the arrow joiner: one gesture with no pause between phrases', async () => 
   try {
     const page = await browser.newPage();
     await page.setContent(MENU);
-    settings({ phrasePause: 1200 });
+    profile({ phrasePause: 1200 });
     const t0 = Date.now();
     await runSentence(
       page,
@@ -52,7 +52,7 @@ test('the arrow joiner: one gesture with no pause between phrases', async () => 
       /cannot be part of a gesture/,
     );
   } finally {
-    settings({ phrasePause: 50 });
+    profile({ phrasePause: 50 });
     await browser.close();
   }
 });

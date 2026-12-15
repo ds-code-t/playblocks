@@ -10,7 +10,7 @@ test('the verb carries over after a comma', async ({ page }) => {
   );
   await pb('ensure the "Terms" Checkbox is checked, then ensure the "Pay" Button is enabled');
   await pb('click the "B" Button, then ensure the "B done" Button is visible, then ensure the "Pay" Button is visible');
-  await expect(pb('ensure the "Pay" Button is visible, then ensure the "Nope" Button is visible', { settings: { waitTime: 300 } })).rejects.toThrow();
+  await expect(pb('ensure the "Pay" Button is visible, then ensure the "Nope" Button is visible', { profile: { waitTime: 300 } })).rejects.toThrow();
 });
 
 test('a missing comma is an error with the fix', async () => {

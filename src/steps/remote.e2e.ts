@@ -62,8 +62,8 @@ test("remote mode: tests on the initiator drive a machine's browser and app; slo
   );
   const fingerprint = fingerprintOf(readFileSync(join(state, 'cert.pem'), 'utf8'));
   const dir = freshProject(t, {
-    'pb_settings/master.ts': `import { master } from 'playblocks';
-export default master({ machines: { 'loop-vdi': { address: '127.0.0.1', port: ${port}, fingerprint: '${fingerprint}' } }, runOn: 'loop-vdi' });
+    'profiles/default/profile.ts': `import { profile } from 'playblocks';
+export default profile({ machines: { 'loop-vdi': { address: '127.0.0.1', port: ${port}, fingerprint: '${fingerprint}' } }, runOn: 'loop-vdi' });
 `,
     'flows/notes.ts': `import { flow, pb } from 'playblocks';
 export const openIt = flow('Open it', async () => { await pb('open the "Notepad" App'); });

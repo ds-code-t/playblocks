@@ -3,16 +3,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getTestScope, Scope, withScope } from '../data/index.ts';
-import { master, masterPath, readMaster } from './master.ts';
+import { MASTER_FILE, masterPath, readMaster } from './master.ts';
 import {
   diagnosisMay,
   envLayer,
   LAUNCH_ENV,
   launchRows,
   masterSettings,
-  SETTINGS_DEFAULTS,
+  profile,
   settingEnvName,
-  settings,
+  SETTINGS_DEFAULTS,
   settingsWithSources,
   writeMasterSettings,
 } from './settings.ts';
@@ -35,9 +35,9 @@ test('settings cascade: defaults, the master block, then each scope; the nearest
     writeMasterSettings({ phrasePause: 120, focus: { normal: 'any' } });
     assert.equal(masterSettings().phrasePause, 120);
     withScope('test', 't', () => {
-      settings({ hooks: { afterPhrase: { screenshot: 'off' } } });
+      profile({ hooks: { afterPhrase: { screenshot: 'off' } } });
       withScope('step', 'inner', () => {
-        settings({
+        profile({
           hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page', 'wait'] } } } },
           stepPause: 10,
         });
@@ -58,13 +58,14 @@ test('settings cascade: defaults, the master block, then each scope; the nearest
   });
 });
 
-test('the master block file: plain values in its header, written back keeping its body and comments', (t) => {
+test('the master block is the root profile, profiles/default/profile.ts: plain values in its header, written back keeping its body, its comments and how the profile is made', (t) => {
   inProject(t, (dir) => {
+    assert.equal(MASTER_FILE, 'profiles/default/profile.ts');
     assert.deepEqual(readMaster(dir), { header: {}, body: false });
     writeMasterSettings({ phrasePause: 80, hooks: { afterPhrase: { screenshot: 'off' } } });
     const first = readFileSync(masterPath(dir), 'utf8');
-    assert.match(first, /import \{ master \} from 'playblocks';/);
-    assert.match(first, /export default master\(\{\n {2}phrasePause: 80,/);
+    assert.match(first, /import \{ profile \} from 'playblocks';/);
+    assert.match(first, /export default profile\(\{\n {2}phrasePause: 80,/);
     // A body and a comment of the person's own stay when the panel writes the header again.
     writeFileSync(
       masterPath(dir),
@@ -72,7 +73,7 @@ test('the master block file: plain values in its header, written back keeping it
         .replace('export default', '// mine\nexport default')
         .replace(
           /\}\);\n$/,
-          "}, async ({ system }) => {\n  if (system.os === 'windows') settings({ phrasePause: 5 });\n});\n",
+          "}, async ({ system }) => {\n  if (system.os === 'windows') profile({ phrasePause: 5 });\n});\n",
         ),
     );
     writeMasterSettings({ phrasePause: 90 });
@@ -81,19 +82,43 @@ test('the master block file: plain values in its header, written back keeping it
     assert.match(again, /if \(system\.os === 'windows'\)/);
     assert.deepEqual(readMaster(dir).header, { phrasePause: 90 });
     assert.equal(readMaster(dir).body, true);
+    // How the profile is made stays when the settings are written; it is not a setting.
+    writeFileSync(
+      masterPath(dir),
+      again.replace('phrasePause: 90', "includes: ['builtin:pega'],\n  phrasePause: 90"),
+    );
+    writeMasterSettings({ phrasePause: 70 });
+    assert.deepEqual(readMaster(dir).header, { includes: ['builtin:pega'], phrasePause: 70 });
+    assert.deepEqual(masterSettings(), { phrasePause: 70 });
     // Only plain values in the header; worked-out values belong in the body.
     writeFileSync(
       masterPath(dir),
-      "import { master } from 'playblocks';\nexport default master({ phrasePause: 2 * 50 });\n",
+      "import { profile } from 'playblocks';\nexport default profile({ phrasePause: 2 * 50 });\n",
     );
     assert.throws(() => masterSettings(), /plain values only/);
     writeFileSync(
       masterPath(dir),
-      "import { master } from 'playblocks';\nexport default master({ phrasePaus: 1 });\n",
+      "import { profile } from 'playblocks';\nexport default profile({ phrasePaus: 1 });\n",
     );
     assert.throws(() => masterSettings(), /unknown setting "phrasePaus"/);
   });
-  assert.deepEqual(master({ stepPause: 1 }).header, { stepPause: 1 });
+  // With a body it is the root profile's file: it sets nothing where it is made.
+  withScope('test', 'file', () => {
+    assert.deepEqual(profile({ stepPause: 1 }, () => {}).header, { stepPause: 1 });
+    assert.equal(settingsWithSources().settings.stepPause, SETTINGS_DEFAULTS.stepPause);
+  });
+});
+
+test("a block's own profile: an unnamed one is a map of settings, a named one is switched on by its name", () => {
+  withScope('test', 'own', () => {
+    profile({ stepPause: 7 });
+    assert.equal(settingsWithSources().settings.stepPause, 7);
+    profile('Pega');
+    assert.equal(settingsWithSources().settings.profile, 'Pega');
+    assert.equal(settingsWithSources().sources.profile, 'test "own"');
+    assert.throws(() => profile({ profile: 'Pega' }), /switched on by its name: profile\('Pega'\)/);
+    assert.throws(() => profile({ includes: ['Pega'] }), /says how a named profile is made/);
+  });
 });
 
 test('the launch block: master, then PLAYBLOCKS_ variables, then the Workbench; a step beats them all', (t) => {
@@ -127,7 +152,7 @@ test('the launch block: master, then PLAYBLOCKS_ variables, then the Workbench; 
       );
       assert.equal(row.from, 'Workbench');
       withScope('test', 'pinned', () => {
-        settings({ dialogWait: 100 });
+        profile({ dialogWait: 100 });
         assert.equal(settingsWithSources().settings.dialogWait, 100);
       });
       process.env.PLAYBLOCKS_STEP_PAUSE = 'slow';
@@ -143,15 +168,15 @@ test('hooks merge by name: add, merge into an inherited item, switch off, start 
   const d = SETTINGS_DEFAULTS.hooks;
   assert.ok(d.afterPhrase?.screenshot && d.beforePhrase?.['freeze page']);
   withScope('test', 'hooks', () => {
-    settings({ hooks: { afterStep: { cart: { step: 'log "cart"' } } } });
+    profile({ hooks: { afterStep: { cart: { step: 'log "cart"' } } } });
     withScope('step', 'a', () => {
-      settings({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
+      profile({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
       const h = settingsWithSources().settings.hooks;
       assert.deepEqual(h.afterPhrase?.screenshot, { do: 'screenshot', when: { position: 'last' } });
       assert.deepEqual(h.afterStep?.cart, { step: 'log "cart"' });
       assert.ok(h.beforePhrase?.['freeze page']);
       withScope('step', 'b', () => {
-        settings({ hooks: { afterStep: { inherit: false }, beforePhrase: { 'freeze page': 'off' } } });
+        profile({ hooks: { afterStep: { inherit: false }, beforePhrase: { 'freeze page': 'off' } } });
         const g = settingsWithSources().settings.hooks;
         assert.deepEqual(g.afterStep, {});
         assert.equal(g.beforePhrase?.['freeze page'], 'off');
@@ -159,13 +184,13 @@ test('hooks merge by name: add, merge into an inherited item, switch off, start 
     });
   });
   assert.throws(
-    () => withScope('test', 'bad', () => settings({ hooks: { afterClick: {} } as never })),
+    () => withScope('test', 'bad', () => profile({ hooks: { afterClick: {} } as never })),
     /no hook moment "afterClick"/,
   );
   assert.throws(
     () =>
       withScope('test', 'bad2', () =>
-        settings({ hooks: { afterStep: { x: { doo: 'screenshot' } as never } } }),
+        profile({ hooks: { afterStep: { x: { doo: 'screenshot' } as never } } }),
       ),
     /unknown field "doo"/,
   );
@@ -174,14 +199,11 @@ test('hooks merge by name: add, merge into an inherited item, switch off, start 
 test('dialogWait is an ordinary setting: 3 s by default, set on a scope, a number of ms', () => {
   assert.equal(SETTINGS_DEFAULTS.dialogWait, 3000);
   withScope('test', 'slow app', () => {
-    settings({ dialogWait: 8000 });
+    profile({ dialogWait: 8000 });
     const { settings: s, sources } = settingsWithSources();
     assert.equal(s.dialogWait, 8000);
     assert.equal(sources.dialogWait, 'test "slow app"');
-    assert.throws(
-      () => settings({ dialogWait: 'long' as never }),
-      /"dialogWait" in a step is a number of ms/,
-    );
+    assert.throws(() => profile({ dialogWait: 'long' as never }), /"dialogWait" in a step is a number of ms/);
   });
 });
 
@@ -193,7 +215,7 @@ test('a flow with "bring my settings" takes its caller\'s settings; its values s
     seen = { pause: settingsWithSources().settings.stepPause, caller: data.get('callerOnly') };
   });
   await withScope('test', 'caller', async () => {
-    settings({ stepPause: 77 });
+    profile({ stepPause: 77 });
     const { data } = await import('../data/index.ts');
     data.set('callerOnly', 'x');
     await f({});
@@ -216,11 +238,11 @@ test('masking settings: maskScreenshots on by default; maskShortValues masks sho
   withScope('test', 'short', () => {
     assert.equal(maskText('pin k9'), 'pin k9');
     withScope('step', 'strict', () => {
-      settings({ maskShortValues: true, maskScreenshots: false });
+      profile({ maskShortValues: true, maskScreenshots: false });
       assert.equal(maskText('pin k9'), 'pin ******');
       assert.equal(settingsWithSources().settings.maskScreenshots, false);
     });
-    assert.throws(() => settings({ maskScreenshots: 'yes' as never }), /true or false/);
+    assert.throws(() => profile({ maskScreenshots: 'yes' as never }), /true or false/);
   });
 });
 
@@ -251,26 +273,23 @@ test('intrusiveness and network: groups inherited one part at a time; never make
       assert.equal(diagnosisMay('hard'), 'live');
       assert.equal(diagnosisMay('soft'), 'quiet');
       // A block names a certificate entry: the master's proxy entry is still the one in force.
-      settings({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
+      profile({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
       const s = settingsWithSources().settings;
       assert.equal(s.network.proxy, 'qa');
       assert.deepEqual(Object.keys(s.network.proxies).sort(), ['environment', 'qa', 'system']);
       assert.equal(s.network.certificate, 'corp');
       withScope('step', 'production', () => {
-        settings({ intrusiveness: { never: true } });
+        profile({ intrusiveness: { never: true } });
         assert.equal(diagnosisMay('hard'), 'quiet');
         assert.equal(diagnosisMay('agent'), 'quiet');
         assert.equal(settingsWithSources().settings.intrusiveness.softFailure, 'quiet');
       });
     });
     assert.throws(
-      () => settings({ intrusiveness: { hardFailure: 'loud' as 'live' } }),
+      () => profile({ intrusiveness: { hardFailure: 'loud' as 'live' } }),
       /live or copy or quiet/,
     );
-    assert.throws(
-      () => settings({ network: { proxy: 3 as unknown as string } }),
-      /network\.proxy.*is a name/,
-    );
+    assert.throws(() => profile({ network: { proxy: 3 as unknown as string } }), /network\.proxy.*is a name/);
     // One part from the environment, for a run on a live site.
     const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_NEVER: 'true' });
     assert.deepEqual(env.patch.intrusiveness, { never: true });

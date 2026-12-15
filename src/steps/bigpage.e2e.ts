@@ -9,13 +9,13 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-const SPEC = `import { pb, settings, test } from 'playblocks';
+const SPEC = `import { pb, profile, test } from 'playblocks';
 import { expect } from '@playwright/test';
 
 test('ten clicks on a page of 3,000 rows', async ({ page }) => {
   test.setTimeout(120_000);
   // A budget under what one find costs here, so the log line is certain on any machine.
-  settings({ composite: { recipe: 'step', budgetMs: 10 } });
+  profile({ composite: { recipe: 'step', budgetMs: 10 } });
   const rows = Array.from({ length: 3000 }, (_, i) =>
     '<tr><td>Row ' + (i + 1) + '</td><td><button onclick="document.title=\\'clicked ' + (i + 1) + '\\'">Go</button></td></tr>',
   ).join('');

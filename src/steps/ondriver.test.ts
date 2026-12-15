@@ -31,8 +31,8 @@ test('reveal: a step does not close a cover on its own unless the setting allows
 });
 
 test('a cover that does not go away: the fix is not the reveal that just failed', async () => {
-  const { settings } = await import('./settings.ts');
-  settings({ reveal: { dismiss: true } });
+  const { profile } = await import('./settings.ts');
+  profile({ reveal: { dismiss: true } });
   const done: string[] = [];
   // The promo dialog covers the second Save button and stays, whatever is done.
   const driver = {

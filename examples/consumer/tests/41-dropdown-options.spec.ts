@@ -17,7 +17,7 @@ test('a dropdown has the options', async ({ page }) => {
     }),
   ).rejects.toThrow(/it has \["Red","Blue","  Light   Green "\]|it has/);
   await expect(
-    pb('ensure the "Color" Dropdown options contain "red" and "blue"', { settings: { waitTime: 300 } }),
+    pb('ensure the "Color" Dropdown options contain "red" and "blue"', { profile: { waitTime: 300 } }),
   ).rejects.toThrow(/does not have the options/);
 });
 

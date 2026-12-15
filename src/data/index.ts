@@ -132,12 +132,11 @@ export {
   type TextFormat,
   xmlValue,
 } from './patchtext.ts';
-// Settings blocks saved as TypeScript block files: profile, utilities, catalog map, master.
+// Settings blocks saved as TypeScript block files: utilities, catalog map, and the files profiles read.
 export {
   blockCall,
   catalogMap,
   literal,
-  profile,
   readBlockFile,
   type SettingsBlock,
   sourceOf,

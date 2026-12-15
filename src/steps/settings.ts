@@ -18,7 +18,15 @@ import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/ind
 import { PbError } from '../registry/index.ts';
 import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
-import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
+import {
+  MASTER_FILE,
+  MASTER_NAME,
+  type ProfileBlock,
+  type ProfileBodyInput,
+  profileBlock,
+  readMaster,
+  writeMasterHeader,
+} from './master.ts';
 import { checkTriggers, DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
@@ -957,15 +965,30 @@ export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPa
   }
 }
 
-/** The master block's header, checked. */
-export function masterSettings(root = process.cwd()): SettingsPatch {
-  return check(readMaster(root).header, MASTER_FILE);
+/** Keys of a profile's map that say how a named profile is made, not settings. */
+export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'entries', 'attributes', 'learned'];
+
+/** A profile's map split: its settings, and how it is made. */
+export function splitProfile(header: Record<string, unknown>): {
+  settings: Record<string, unknown>;
+  parts: Record<string, unknown>;
+} {
+  const settings: Record<string, unknown> = {};
+  const parts: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(header)) (PROFILE_PARTS.includes(k) ? parts : settings)[k] = v;
+  return { settings, parts };
 }
 
-/** Write the master block's header (the Workbench's settings panel). */
+/** The root profile's settings, checked (the master block's header without how the profile is made). */
+export function masterSettings(root = process.cwd()): SettingsPatch {
+  return check(splitProfile(readMaster(root).header).settings, MASTER_FILE);
+}
+
+/** Write the root profile's settings (the Workbench's settings panel), keeping how it is made. */
 export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()): string {
   check(patch, MASTER_FILE);
-  return writeMasterHeader(root, patch as Record<string, unknown>);
+  const { parts } = splitProfile(readMaster(root).header);
+  return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
 }
 
 const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName', 'runOn', 'autoScroll']);
@@ -1512,9 +1535,65 @@ export function onSettingsSet(fn: (scope: Scope, patch: SettingsPatch) => void):
   setListeners.push(fn);
 }
 
-/** Set settings for the rest of the current test, flow or block: settings({ phrasePause: 200 }). */
-export function settings(patch: SettingsPatch): void {
-  setSettings(currentScope(), patch);
+/**
+ * A block's own profile: an unnamed profile (a map of settings) or a named one switched on (its
+ * name). Checked here: a block's unnamed profile holds settings only, and a named profile is switched
+ * on by its name, never by a key.
+ */
+export function blockProfile(p: string | Record<string, unknown>, where = 'a step'): SettingsPatch {
+  if (typeof p === 'string') {
+    if (!p.trim()) throw new PbError('E_INPUT', `${where}: a profile's name is not empty`);
+    return { profile: p.trim() };
+  }
+  if (p === null || typeof p !== 'object' || Array.isArray(p))
+    throw new PbError('E_INPUT', `${where}: a profile is a map of settings or a profile's name`);
+  for (const k of Object.keys(p)) {
+    if (k === 'profile')
+      throw new PbError(
+        'E_INPUT',
+        `${where}: a named profile is switched on by its name: profile('${String(p.profile)}')`,
+      );
+    if (PROFILE_PARTS.includes(k))
+      throw new PbError(
+        'E_INPUT',
+        `${where}: ${k} says how a named profile is made; it is written in that profile's file`,
+        {
+          possibleCause:
+            'this may be because a part of a named profile (profiles/<name>/profile.ts) is set on a block',
+        },
+      );
+  }
+  return check(p, where);
+}
+
+/** Put a block's own profile on a scope: everything inside it inherits it. */
+export function useProfile(scope: Scope, p: string | Record<string, unknown>, where = 'a step'): void {
+  setSettings(scope, blockProfile(p, where));
+}
+
+/**
+ * One word for profiles, in both positions. In a test, a flow or the root profile's body it is the
+ * block's own profile, for the rest of that block: `profile({ phrasePause: 200 })` an unnamed one,
+ * `profile('Pega')` a named one switched on. As a profile file's default export it is the file's
+ * profile: `export default profile({ dialogWait: 3000 }, async ({ system }) => { ... })`.
+ */
+export function profile(name: string): void;
+export function profile(
+  header: SettingsPatch | Record<string, unknown>,
+  body?: (input: ProfileBodyInput) => unknown,
+): ProfileBlock;
+export function profile(
+  p: string | Record<string, unknown>,
+  body?: (input: ProfileBodyInput) => unknown,
+): ProfileBlock | undefined {
+  if (typeof p === 'string') {
+    useProfile(currentScope(), p);
+    return undefined;
+  }
+  // A map with a body is the root profile's file; a named profile's file is read, never run. Any
+  // other call is the current block's own profile.
+  if (!body) useProfile(currentScope(), p);
+  return profileBlock(p as Record<string, unknown>, body);
 }
 
 /**

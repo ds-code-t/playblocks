@@ -10,7 +10,7 @@ import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
-import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
+import { currentSettings, type SettingsPatch, useProfile } from './settings.ts';
 import { currentScope, setLoopPass, useRow } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
@@ -47,8 +47,8 @@ export interface RepeatOptions {
   maxTime?: number | string;
   /** The step title in the report (default: what the slot says). */
   title?: string;
-  /** Settings for every step inside. */
-  settings?: SettingsPatch;
+  /** The loop's own profile, for every step inside: a map of settings or a named profile. */
+  profile?: string | SettingsPatch;
   /** Disabled: kept in the code and skipped, with the steps inside. */
   skip?: boolean;
 }
@@ -191,7 +191,7 @@ export async function repeat(
   return step(title, async () => {
     // "Remember within the loop" finds this scope.
     markLoop(currentScope());
-    if (o.settings) setSettings(currentScope(), o.settings);
+    if (o.profile) useProfile(currentScope(), o.profile);
     let pass = 0;
     for (;;) {
       if (!bottom && !(await go())) break;

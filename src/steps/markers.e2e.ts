@@ -136,7 +136,7 @@ test('a closed tab: fails at once with the tab to select, or selects it when rev
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
   });
-  const { settings } = await import('./settings.ts');
+  const { profile } = await import('./settings.ts');
   try {
     const page = await browser.newPage();
     await page.setContent(`<div role="tablist">
@@ -151,11 +151,11 @@ test('a closed tab: fails at once with the tab to select, or selects it when rev
       /a person would first click the "Two" Tab/,
     );
     assert.ok(Date.now() - t0 < 2500, 'it fails at once, not at the time-out');
-    settings({ reveal: { select: true } });
+    profile({ reveal: { select: true } });
     await runSentence(page, 'click the "Inside tab" Button', { timeout: 3000 });
     assert.equal(await page.locator('#p2 button').textContent(), 'done');
   } finally {
-    settings({ reveal: { select: false } });
+    profile({ reveal: { select: false } });
     await browser.close();
   }
 });

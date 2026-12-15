@@ -1,7 +1,7 @@
 // The built-in step vocabulary, in human mode and in full mode (moved from PlayBlocks' own
 // steps.e2e.ts, Dan 2026-12-03): every test runs once per mode, on the demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, defineStep, locateQuery, pb, registerCategory, settings, test } from 'playblocks';
+import { data, defineStep, locateQuery, pb, profile, registerCategory, test } from 'playblocks';
 
 registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
 
@@ -101,7 +101,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('click the "More" Text, then click the "Hidden gem" Button');
       await pb('ensure the "gem found" Text is visible');
       // Allowed for a block: steps open what is needed on their own, as before.
-      settings({ reveal: { expand: true } });
+      profile({ reveal: { expand: true } });
       await pb('click the "Panel action" Button');
       await pb('ensure the "panel done" Text is visible');
     });

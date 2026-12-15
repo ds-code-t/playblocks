@@ -1,8 +1,8 @@
-// Settings blocks saved as plain TypeScript block files (AGENTS.md principle 18; the plan's "No
-// exceptions", 2026-12-05 16:22; batch 11, G155). Every PlayBlocks setting lives on a block: the
-// master block (`pb_settings/master.ts`), a profile's block (`profiles/<Name>/profile.ts`), the
-// utilities block (`pb_settings/utilities.ts`) and the profile builder's catalog map
-// (`profiles/<App>/catalog-map.ts`) are all one shape:
+// Settings blocks saved as plain TypeScript block files. Every PlayBlocks setting lives on a block,
+// and these are its files: a profile's settings block (`profiles/<Name>/profile.ts`; the root
+// profile, the master block, is `profiles/default/profile.ts`), the utilities block
+// (`pb_settings/utilities.ts`) and the profile builder's catalog map (`profiles/<App>/catalog-map.ts`)
+// are all one shape:
 //
 //   import { profile } from 'playblocks';
 //   export default profile({ includes: ['Pega'], winners: { Field: 'Pega' } });
@@ -31,8 +31,6 @@ function block<K extends string>(kind: K, header: Record<string, unknown> = {}):
   return { kind, header, [BLOCK]: true } as SettingsBlock<K>;
 }
 
-/** A profile's settings block (`profiles/<Name>/profile.ts`). */
-export const profile = (header: Record<string, unknown> = {}) => block('profile', header);
 /** The utilities block (`pb_settings/utilities.ts`): clean-up rules and other upkeep. */
 export const utilities = (header: Record<string, unknown> = {}) => block('utilities', header);
 /** The profile builder's catalog map (`profiles/<App>/catalog-map.ts`). */

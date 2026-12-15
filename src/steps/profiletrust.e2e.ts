@@ -8,11 +8,12 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-const SPEC = `import { pb, settings, test } from 'playblocks';
+const SPEC = `import { pb, profile, test } from 'playblocks';
 import { expect } from '@playwright/test';
 
 test('rows redrawn with new ids', async ({ page }) => {
-  settings({ profile: 'Shop', profileEvaluation: true });
+  profile('Shop');
+  profile({ profileEvaluation: true });
   await page.setContent(\`<label for="n">Name</label><input id="n" value="Ada"><table id="t"></table><script>
     let gen = 0;
     function draw() {

@@ -15,15 +15,15 @@ const PAGE = `<!doctype html><title>Slow</title>
 <button onclick="const t = Date.now(); while (Date.now() - t < 180); document.body.insertAdjacentHTML('afterbegin', '<p>' + 'moved '.repeat(80) + '</p>')">Slow</button>
 <label>Name <input></label>`;
 
-const SPEC = (level: string) => `import { pb, settings, test } from 'playblocks';
+const SPEC = (level: string) => `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('passes', async () => {
-  ${level === 'block' ? '' : `settings({ diagnosis: '${level}' });`}
+  ${level === 'block' ? '' : `profile({ diagnosis: '${level}' });`}
   await pb('click the "Slow" Button');
 });
 test('fails', async () => {
-  ${level === 'block' ? '' : `settings({ diagnosis: '${level}' });`}
-  await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ settings: { diagnosis: 'full' } }" : '{}'});
+  ${level === 'block' ? '' : `profile({ diagnosis: '${level}' });`}
+  await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ profile: { diagnosis: 'full' } }" : '{}'});
   await pb('ensure the "Missing" Button is visible', { timeout: 500 });
 });
 `;
@@ -132,9 +132,9 @@ document.addEventListener('pointerdown', function track() {}, true);</script>`;
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'r.spec.ts': `import { pb, settings, test } from 'playblocks';
+    'r.spec.ts': `import { pb, profile, test } from 'playblocks';
 test('covered', async ({ page }) => {
-  settings({ diagnosis: 'light' });
+  profile({ diagnosis: 'light' });
   await page.setContent(${JSON.stringify(page)});
   await pb('click the "Go" Button', { timeout: 800 });
 });

@@ -33,10 +33,11 @@ export { type Category, registerCategory } from './describe/index.ts';
 export { defineDefinition, resetDefinition } from './lexicon/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones (2026-12-04).
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
-// The master block: the project's global settings (pb_settings/master.ts).
-export { type MasterBlock, master } from './steps/index.ts';
-// Settings blocks of their own (G155): a profile's block, the utilities block, a catalog map.
-export { catalogMap, profile, type SettingsBlock, utilities } from './data/index.ts';
+// Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
+// file, and a block's own profile, all written profile(...).
+export { type ProfileBlock, type ProfileBodyInput, profile } from './steps/index.ts';
+// Settings blocks of their own: the utilities block, a catalog map.
+export { catalogMap, type SettingsBlock, utilities } from './data/index.ts';
 // The ledger (2026-12-06): a light store tests read and write, shared across runs and machines.
 export {
   type LedgerEntry,
@@ -80,7 +81,6 @@ export {
   type ScreenOptions,
   type Settings,
   type SettingsPatch,
-  settings,
   settingsWithSources,
   defineFunction,
   defineStep,

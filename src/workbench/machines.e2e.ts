@@ -38,7 +38,10 @@ test('the Machines page: add, state, pause and resume, bench and put back, remov
   await tab.click('#add-btn');
   const row = tab.locator('tr[data-name="vdi-07"]');
   await row.getByText(/not reachable/).waitFor();
-  assert.match(readFileSync(join(dir, 'pb_settings', 'master.ts'), 'utf8'), /'vdi-07'|"vdi-07"|vdi-07:/);
+  assert.match(
+    readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'),
+    /'vdi-07'|"vdi-07"|vdi-07:/,
+  );
   await row.getByRole('button', { name: 'Pause' }).click();
   await row.getByText(/paused centrally/).waitFor();
   await row.getByRole('button', { name: 'Resume' }).click();

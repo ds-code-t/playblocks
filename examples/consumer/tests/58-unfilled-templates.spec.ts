@@ -13,10 +13,10 @@ test.beforeEach(async () => {
 test('typing text with an unfilled template fails and names it where the block says error', async () => {
   // The default is a warning and a flag: the text is typed as written.
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500 });
-  await pb('ensure the "Full name" Textbox is "Hi {{nobody}}"', { settings: { unresolved: 'allow' } });
+  await pb('ensure the "Full name" Textbox is "Hi {{nobody}}"', { profile: { unresolved: 'allow' } });
   await pb('clear the "Full name" Textbox');
   await expect(
-    pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500, settings: { unresolved: 'error' } }),
+    pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500, profile: { unresolved: 'error' } }),
   ).rejects.toThrow(/\{\{nobody\}\} is not filled/);
   await pb('save "Ada" as "nobody"');
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox');
@@ -24,14 +24,14 @@ test('typing text with an unfilled template fails and names it where the block s
 });
 
 test('a block can allow it', async () => {
-  await pb('enter "Hi {{nobody2}}" into the "Full name" Textbox', { settings: { unresolved: 'allow' } });
-  await pb('ensure the "Full name" Textbox is "Hi {{nobody2}}"', { settings: { unresolved: 'allow' } });
+  await pb('enter "Hi {{nobody2}}" into the "Full name" Textbox', { profile: { unresolved: 'allow' } });
+  await pb('ensure the "Full name" Textbox is "Hi {{nobody2}}"', { profile: { unresolved: 'allow' } });
 });
 
 test('text saved now is filled when it is read later', async () => {
   await pb('save "Dear {{guest}}" as "greeting"');
   await expect(
-    pb('enter "{{greeting}}" into the "Full name" Textbox', { timeout: 500, settings: { unresolved: 'error' } }),
+    pb('enter "{{greeting}}" into the "Full name" Textbox', { timeout: 500, profile: { unresolved: 'error' } }),
   ).rejects.toThrow(/\{\{guest\}\} is not filled/);
   await pb('save "Bo" as "guest"');
   await pb('enter "{{greeting}}" into the "Full name" Textbox');

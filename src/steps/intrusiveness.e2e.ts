@@ -26,17 +26,17 @@ test('soft failures are copied at that moment; never intrusive keeps only the ou
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'i.spec.ts': `import { pb, settings, test } from 'playblocks';
+    'i.spec.ts': `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('soft copy', async ({ page }) => {
-  settings({ viewer: 'steps' });
+  profile({ viewer: 'steps' });
   await page.evaluate(() => document.querySelector('div')?.remove());
   await pb('click the "Go" Button');
   await pb('verify the "3 orders" Text is "4 orders"');
   await pb('ensure the "Orders" Heading is visible');
 });
 test('never', async ({ page }) => {
-  settings({ intrusiveness: { never: true } });
+  profile({ intrusiveness: { never: true } });
   await pb('verify the "3 orders" Text is "4 orders"');
   await pb('click the "Go" Button', { timeout: 800 }).catch(() => {});
   // Nothing was marked in the page while diagnosing the click.

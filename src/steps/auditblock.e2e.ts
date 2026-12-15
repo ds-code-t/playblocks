@@ -17,9 +17,9 @@ test('checkout', async ({ page }) => {
     await pb('click the "Buy" Button');
     await log('Quiet part', async () => {
       await pb('enter "Ada" into the "Name" Textbox');
-    }, { type: 'container', settings: { audit: 'off' } });
+    }, { type: 'container', profile: { audit: 'off' } });
     await pb('click the "Buy" Button');
-  }, { type: 'container', settings: { audit: { categories: ['performance', 'accessibility'] } } });
+  }, { type: 'container', profile: { audit: { categories: ['performance', 'accessibility'] } } });
   await pb('click the "Buy" Button');
 });
 `;

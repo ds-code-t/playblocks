@@ -15,10 +15,10 @@ const PAGE = `<!doctype html><body style="margin:0">
 <section aria-label="Total" style="width:200px;height:80px;background:#c00">Total 42</section>
 <button>Save</button></body>`;
 
-const SPEC = `import { log, pb, settings, test } from 'playblocks';
+const SPEC = `import { log, pb, profile, test } from 'playblocks';
 test('part pictures', async ({ page }) => {
   await page.setContent(${JSON.stringify(PAGE)});
-  settings({ hooks: { afterPhrase: { screenshot: 'off' } } });
+  profile({ hooks: { afterPhrase: { screenshot: 'off' } } });
   await pb('take a screenshot of the "Total" Section as "The total"');
   await pb('take a screenshot of the "Total" Section reaching 10 pixels around it as "Total, wider"');
   await log('Save button', { screenshot: { of: 'the "Save" Button' } });

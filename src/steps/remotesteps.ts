@@ -7,7 +7,7 @@ import { resolve } from '../template/index.ts';
 import { spanMs } from './ledger.ts';
 import { reserveDesktop } from './remote.ts';
 import { defineStep } from './run.ts';
-import { currentSettings, settings } from './settings.ts';
+import { currentSettings, profile } from './settings.ts';
 
 const info = () => {
   try {
@@ -23,7 +23,7 @@ defineStep(
     help: "Mark the test as controlling a machine's desktop: its desktop lease is taken now (on a machine) and kept until it ends. Put it first, or set desktop: true on the test's top block.",
   },
   async () => {
-    settings({ desktop: true });
+    profile({ desktop: true });
     await reserveDesktop(info());
   },
 );

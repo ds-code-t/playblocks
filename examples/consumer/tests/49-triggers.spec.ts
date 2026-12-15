@@ -2,10 +2,10 @@
 // first; limits (once, a gap, a delay); watchdogs that run alongside a step and stop it cleanly; the
 // loop limit is a built-in trigger on the master block. Tracked values go to the run's tracked map.
 import { expect } from '@playwright/test';
-import { data, pb, repeat, settings, test, trackedValues } from 'playblocks';
+import { data, pb, profile, repeat, test, trackedValues } from 'playblocks';
 
 test('a page-load trigger fires where the page loaded; once means once', async () => {
-  settings({
+  profile({
     triggers: {
       'note loads': { on: 'page load', step: 'track "{{$uuid()}}" under "load"' },
       'first only': { on: 'page load', once: true, step: 'track "{{$uuid()}}" under "first load"' },
@@ -24,7 +24,7 @@ test('a page-load trigger fires where the page loaded; once means once', async (
 });
 
 test('a watchdog ends just the step that took too long, runs its cleanup, and the test goes on', async () => {
-  settings({
+  profile({
     triggers: {
       'slow step': { on: 'step time', over: 400, onLimit: 'end step', cleanup: 'save "cleaned up" to the test as "cleanup"' },
     },
@@ -36,14 +36,14 @@ test('a watchdog ends just the step that took too long, runs its cleanup, and th
 });
 
 test('a watchdog that fails the test says it took too long', async () => {
-  settings({ triggers: { 'too slow': { on: 'step time', over: 300, onLimit: 'fail' } } });
+  profile({ triggers: { 'too slow': { on: 'step time', over: 300, onLimit: 'fail' } } });
   await expect(pb('wait for 1 second, then wait for 1 second')).rejects.toThrow(/took too long: the "too slow" trigger/);
 });
 
 test('the loop limit is a built-in trigger: overridden here, and switched off', async () => {
-  settings({ triggers: { 'loop limit': { on: 'loop', passes: 3 } } });
+  profile({ triggers: { 'loop limit': { on: 'loop', passes: 3 } } });
   await expect(repeat(10, async () => {})).rejects.toThrow(/ran out: 3 passes/);
-  settings({ triggers: { 'loop limit': 'off' } });
+  profile({ triggers: { 'loop limit': 'off' } });
   expect(await repeat(5, async () => {})).toBe(5);
 });
 

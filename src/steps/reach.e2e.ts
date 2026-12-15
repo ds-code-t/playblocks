@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-const SPEC = `import { pb, settings, test } from 'playblocks';
+const SPEC = `import { pb, profile, test } from 'playblocks';
 test('reach', async ({ page }) => {
-  settings({ pictureReach: 'screen' });
+  profile({ pictureReach: 'screen' });
   await page.setContent('<button>Go</button>');
   await pb('click the "Go" Button');
   await pb('click the "Go" Button');

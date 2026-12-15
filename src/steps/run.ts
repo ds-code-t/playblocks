@@ -155,6 +155,7 @@ import {
   diagnosisMay,
   type SettingsPatch,
   setSettings,
+  useProfile,
   triggersInForce,
 } from './settings.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
@@ -314,8 +315,8 @@ export interface PbOptions {
    * pb('save "{{users}}" as "users"', { with: { users: table([...]) } })
    */
   with?: Record<string, unknown>;
-  /** Settings for this step and everything nested under it: { phrasePause: 200 }. */
-  settings?: SettingsPatch;
+  /** This step's own profile, for it and everything nested under it: a map ({ phrasePause: 200 }) or a named profile ('Pega'). */
+  profile?: string | SettingsPatch;
   /** The step's own table: each column reads the first row, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
   /** Disabled: kept in the code and skipped, with anything nested under it. */
@@ -365,7 +366,7 @@ registerSource('parent', (key) => {
 // A flow given a user on purpose acts as that user (otherwise the test's user).
 onFlowStart((input, scope, opts) => {
   if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
-  if (opts.settings) setSettings(scope, opts.settings as SettingsPatch);
+  if (opts.profile) useProfile(scope, opts.profile as string | SettingsPatch);
 });
 
 export function currentPage(): Page | undefined {
@@ -7264,7 +7265,7 @@ export async function pb(
               const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'step time');
               if (dogs.length) watchTriggers(data.scope, dogs, ti);
             }
-            if (opts.settings) setSettings(data.scope, opts.settings);
+            if (opts.profile) useProfile(data.scope, opts.profile);
             // A block or step may raise the failure recording for itself (Phase 57), and the audit
             // follows the block the step is in (Phase 58).
             await recordPage(ti, ctx.page).catch(() => undefined);
