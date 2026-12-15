@@ -3,7 +3,7 @@
 (() => {
   const { call, events } = window.pbApi;
   // Views are Lit templates (window.pbLit, vendored); Lit escapes every value.
-  const { html, render: draw, live } = window.pbLit;
+  const { html, render: draw, live, repeat } = window.pbLit;
   const $ = (s) => document.querySelector(s);
   const status = (t, bad) => {
     $('#status').textContent = t || '';
@@ -472,10 +472,11 @@
             ref()
               ? html`<fieldset id="pill-ref"><legend>Lookup</legend>
                 <div>Layers <span class="info" title=${OPTION_HELP.layers}>ⓘ</span></div>
-                <ol id="pill-layers" class="layers">${[
-                  ...layersNow(),
-                  ...P.LAYERS.filter((l) => !layersNow().includes(l)),
-                ].map(
+                <ol id="pill-layers" class="layers">${repeat(
+                  // Keyed by layer: a row moves with its layer, so the box a person clicked stays
+                  // that layer's box when the redraw moves it (an unticked layer goes last).
+                  [...layersNow(), ...P.LAYERS.filter((l) => !layersNow().includes(l))],
+                  (l) => l,
                   (l) => html`<li draggable="true" data-layer=${l}
                     @dragstart=${(e) => e.dataTransfer.setData('text/plain', l)}
                     @dragover=${(e) => e.preventDefault()}
