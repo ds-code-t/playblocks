@@ -94,3 +94,29 @@ test('closing a tab with unsaved edits asks in place under the tabs, never in a 
   await page.waitForSelector('#tabs [data-tab="clean.spec.ts"]');
   assert.equal(readFileSync(join(dir, 'clean.spec.ts'), 'utf8'), SPEC, 'nothing saved on Cancel');
 });
+
+test('a part inside a query is selectable but not dragged out of it', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'clean.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.evaluate(() => (window as any).pbEditQuery('role=button AND NOT text=Buy'));
+  await page.waitForFunction(
+    () => document.querySelector('#query-text')!.textContent === 'role=button AND NOT text=Buy',
+  );
+  const parts = await page.evaluate(() => {
+    const B = (window as any).Blockly;
+    const all = B.Workspace.getAll?.() ?? B.common?.getAllWorkspaces?.() ?? [];
+    const ws = all.find((w: any) => w.getAllBlocks(false).some((b: any) => b.type === 'q_and'));
+    return ws
+      .getAllBlocks(false)
+      .map((b: any) => ({ type: b.type, inside: !!b.getParent(), movable: b.isMovable() }));
+  });
+  assert.ok(parts.length >= 4, JSON.stringify(parts));
+  for (const p of parts) assert.equal(p.movable, !p.inside, JSON.stringify(p));
+  // The text is unchanged: nothing was moved.
+  assert.equal(await page.textContent('#query-text'), 'role=button AND NOT text=Buy');
+});

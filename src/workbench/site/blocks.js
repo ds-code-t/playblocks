@@ -2925,7 +2925,10 @@ window.pbBlocks = (() => {
     if (/^xpath[13]=/.test(src)) return ['xpath', src];
     return ['desc', src];
   };
+  // A part inside a query is selectable but not dragged out of it (queryparts.js).
+  const keepInQuery = window.pbQueryParts.keepInQuery;
   B.Blocks.q_op = {
+    onchange: keepInQuery,
     init() {
       this.appendDummyInput()
         .appendField(new B.FieldDropdown(KINDS.map(([l, k]) => [l, k])), 'KIND')
@@ -2939,6 +2942,7 @@ window.pbBlocks = (() => {
     },
   };
   const group = (word, colour) => ({
+    onchange: keepInQuery,
     init() {
       this.count_ = 2;
       this.setOutput(true, 'Q');
@@ -2968,6 +2972,7 @@ window.pbBlocks = (() => {
   B.Blocks.q_and = group('AND', 120);
   B.Blocks.q_or = group('OR', 60);
   B.Blocks.q_not = {
+    onchange: keepInQuery,
     init() {
       this.appendValueInput('X')
         .setCheck('Q')
@@ -2978,6 +2983,7 @@ window.pbBlocks = (() => {
     },
   };
   B.Blocks.q_within = {
+    onchange: keepInQuery,
     init() {
       this.appendValueInput('SCOPE')
         .setCheck('Q')

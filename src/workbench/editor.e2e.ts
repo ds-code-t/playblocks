@@ -134,7 +134,9 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   const kinds = await page.evaluate(
     () =>
       (window as any).Blockly.getMainWorkspace() &&
-      document.querySelectorAll('#query-ws .blocklyDraggable').length,
+      // Every block drawn (a part inside another part is not draggable any more, so it has no
+      // blocklyDraggable class: count the drawn blocks themselves).
+      document.querySelectorAll('#query-ws .blocklyBlockCanvas g[data-id]').length,
   );
   assert.ok(kinds >= 6, `query blocks drawn: ${kinds}`);
   await page.click('#query-dialog button[value="cancel"]');
