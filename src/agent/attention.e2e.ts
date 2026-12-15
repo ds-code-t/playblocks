@@ -137,6 +137,9 @@ test('a crash is flagged', { timeout: 90_000 }, async (t) => {
   assert.equal((crashed.items?.[0] as { page?: string } | undefined)?.page, 'crashed');
   seen.push(...(crashed.attention ?? []));
   await until(/crashed/);
+  // The crashed page's session still stops (its CDP session answers nothing until the browser closes).
+  const stopped = await cli('session', 'stop');
+  assert.ok(stopped.ok, JSON.stringify(stopped.err));
 });
 
 // A live session runs Chrome with its back-forward cache on (Playwright's default switch is left

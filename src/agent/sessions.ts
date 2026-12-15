@@ -256,7 +256,8 @@ export class SessionManager {
     const page = await context.newPage();
     const { recordCanvasText } = await import('../steps/index.ts');
     await recordCanvasText(page);
-    await s.cdp?.detach().catch(() => {});
+    // Awaited once the old context is closed, which ends a crashed page's CDP session (see stop).
+    const detached = s.cdp?.detach().catch(() => {});
     s.cdp = undefined;
     s.cdpDomains = undefined;
     s.cdpSubs = undefined;
@@ -272,6 +273,7 @@ export class SessionManager {
     this.#wire(s, page);
     if (url && url !== 'about:blank') await page.goto(url);
     await old?.close().catch(() => undefined);
+    await detached;
   }
 
   #wire(s: Session, page: Page): void {
@@ -348,10 +350,13 @@ export class SessionManager {
     const s = this.get(id);
     this.sessions.delete(s.id);
     if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
-    await s.cdp?.detach().catch(() => {});
+    // A crashed page's CDP session never answers its detach until the page or browser is gone, so
+    // the close comes first and ends it; the detach is awaited after.
+    const detached = s.cdp?.detach().catch(() => {});
     s.cdp = undefined;
     if (s.browser) await s.browser.close().catch(() => {});
     else await s.driver.close().catch(() => {});
+    await detached;
     // The session's snapshot files go with it.
     const dir = join(this.cwd, '.playblocks', 'snapshots');
     for (let n = Math.max(1, s.snaps - MAX_SNAPS + 1); n <= s.snaps; n++)
