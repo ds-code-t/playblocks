@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
-import { isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
+import { isSecretFieldBy, SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
 import { profileSections } from './profiles.ts';
 import {
   type Evidence,
@@ -223,12 +223,14 @@ export async function keepSoftCopy(
   }
 }
 
-/** The definitions of secret-looking fields a failure's files hide: none unless hide is on. */
+/**
+ * The definitions of secret-looking fields a failure's files hide: none unless hideSecrets is on.
+ * PlayBlocks' own, then those the profiles in force define (their secretFields lists).
+ */
 export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
-    const s = currentSettings(ti ? getTestScope(ti) : undefined).secretFields;
-    // The profiles in force may add definitions.
-    return s.hide ? [...s.fields, ...profileSections().secretFields] : false;
+    const hide = currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets;
+    return hide ? [...SECRET_FIELD_DEFAULTS, ...profileSections().secretFields] : false;
   } catch {
     return false;
   }
@@ -237,8 +239,8 @@ export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
 /**
  * The values in secret-looking fields of every frame, reported as secrets when a test fails, so
  * every file written about the failure masks them, Playwright's own error-context.md included
- * (Grok's composite check, part 3). Only with the setting secretFields.hide on (batch 7, CS 57:
- * off by default); which fields count is its fields list. Values explicitly marked secret are
+ * (Grok's composite check, part 3). Only with the setting hideSecrets on (off by default); which
+ * fields count is defined in the profiles in force. Values explicitly marked secret are
  * masked anyway. Read-only; never throws.
  */
 export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): Promise<number> {

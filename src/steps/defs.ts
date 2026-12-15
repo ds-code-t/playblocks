@@ -16,8 +16,8 @@ import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import { type DefEntry, type DefinedAt, kindId, type OpDef, opEntry } from '../registry/index.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
-import { MASTER_FILE } from './master.ts';
-import { masterSettings, SETTINGS_DEFS } from './settings.ts';
+import { MASTER_FILE, readMaster } from './master.ts';
+import { SETTINGS_DEFS } from './settings.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { DEFAULT_TRIGGERS, type TriggerItem } from './triggers.ts';
 
@@ -234,15 +234,11 @@ function secretEntry(d: SecretFieldDef): Omit<DefEntry, 'where'> {
   return { key: secretFieldKey(d), kind: 'secret field', about: d.about ?? '', example: d.example ?? '' };
 }
 
-/** Settings a block sets on the project's master block and in each profile's settings block. */
+/** Each profile's settings block as written: the root profile (the project's) and every named one. */
 function projectSettings(cwd: string): { label: string; file: string; s: Record<string, unknown> }[] {
   const out: { label: string; file: string; s: Record<string, unknown> }[] = [];
   try {
-    out.push({
-      label: 'project',
-      file: MASTER_FILE,
-      s: masterSettings(cwd) as Record<string, unknown>,
-    });
+    out.push({ label: 'project', file: MASTER_FILE, s: readMaster(cwd).header });
   } catch {}
   // The project's default profile is the root profile, read above as the project's.
   for (const n of profileFolders(cwd).filter((x) => x !== 'default'))
@@ -273,8 +269,9 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
     for (const [key, t] of Object.entries((p.s.triggers ?? {}) as Record<string, TriggerItem | 'off'>))
       if (t === 'off') book.removed('trigger', key, p.label);
       else book.add(triggerEntry(key, t), { from: p.label, file: p.file });
-    const sf = p.s.secretFields as { fields?: SecretFieldDef[] } | undefined;
-    for (const d of sf?.fields ?? []) if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
+    const sf = p.s.secretFields;
+    for (const d of Array.isArray(sf) ? (sf as SecretFieldDef[]) : [])
+      if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
   }
   let blocks: ReturnType<typeof settingsBlocks> = [];
   try {
@@ -285,7 +282,7 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
       { key: b.key, kind: 'service', about: b.help ?? '', example: b.example ?? '' },
       b.builtIn
         ? { from: SHIPPED, file: FILES.services }
-        : { from: 'project', file: posix(join('pb_settings', 'blocks', `${b.key}.yaml`)) },
+        : { from: !b.profile || b.profile === 'default' ? 'project' : `profile ${b.profile}`, file: b.file },
     );
   for (const op of ops) book.add(opEntry(op), { from: SHIPPED });
 }

@@ -171,18 +171,17 @@ export interface Settings {
    */
   profileEvaluation: boolean;
   /**
-   * Hiding secret-looking fields in the files written about a failure: off
-   * by default; `fields` are the definitions of which fields count, as blocks like element types
-   * (PlayBlocks' built-ins referenced with usual, removed, replaced or added to). Values explicitly
-   * marked secret (data, the value map) are always hidden, whatever this says.
+   * Hide the values of secret-looking fields in the files about a failure (off by default). Which
+   * fields count is defined in profiles (their secretFields list) over PlayBlocks' own definitions.
+   * Values explicitly marked secret (data, the value map) are always hidden, whatever this says.
    */
-  secretFields: { hide: boolean; fields: SecretFieldDef[] };
+  hideSecrets: boolean;
   /**
-   * Settings blocks of the project's own: one map per block,
-   * by its key, inherited field by field like every setting. Definitions live as plain data in
-   * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
+   * The values of the project's own services: one map per service, by its key, inherited field by
+   * field like every setting. What a service is (its fields) is defined in a profile's services;
+   * secrets never live here (they come from the environment).
    */
-  services: Record<string, Record<string, unknown>>;
+  serviceValues: Record<string, Record<string, unknown>>;
   /**
    * The run's name (as in ReportPortal): set on the master
    * block, recorded on the launch, every run record, the ledger and the dashboard. Default: the
@@ -471,8 +470,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   builtInProfiles: {},
   profile: '',
   profileEvaluation: false,
-  secretFields: { hide: false, fields: SECRET_FIELD_DEFAULTS },
-  services: {},
+  hideSecrets: false,
+  serviceValues: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
     browsers: { check: 'browsers', at: ['start'], onFail: 'warn' },
@@ -597,7 +596,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   signals: {
     about:
-      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...); name: off switches one off here. Signals never change what a test does.",
+      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
   },
@@ -651,20 +650,20 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
       "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
     example: "profile: 'Pega/Claims'",
   },
-  secretFields: {
+  hideSecrets: {
     about:
-      "Hiding the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): { hide: false (default) | true, fields: [definitions] }. A definition is { usual: password | card | one-time code | named secret } (PlayBlocks' own, all four by default), or the project's { type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }; a block sets the list it wants (remove one by leaving it out). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
-    example: 'secretFields: { hide: true }',
+      "Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+    example: 'hideSecrets: true',
   },
   profileEvaluation: {
     about:
       "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
     example: 'profileEvaluation: true',
   },
-  services: {
+  serviceValues: {
     about:
-      "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
-    example: "services: { tracker: { project: 'SHOP' } }",
+      "The values of the project's own services, { <key>: { <field>: value } }, inherited field by field. What a service is (its fields with a type, help, default and whether they are secret) is defined in a profile's services. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
+    example: "serviceValues: { tracker: { project: 'SHOP' } }",
   },
   completeCopy: {
     about:
@@ -972,21 +971,28 @@ export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPa
 }
 
 /** Keys of a profile's map that say how a named profile is made, not settings. */
-export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'entries', 'attributes', 'learned'];
+export const PROFILE_PARTS = [
+  'includes',
+  'ordered',
+  'winners',
+  'under',
+  'entries',
+  'attributes',
+  'learned',
+  'verbs',
+  'shortcuts',
+  'programs',
+  'icons',
+  'causes',
+  'services',
+  'secretFields',
+];
 
 /**
  * Run-wide settings: the whole run has one value, so they are set only on the root profile
  * (profiles/default/profile.ts) and the launch block beneath it, and are fixed for everything below.
  */
-export const RUN_WIDE = [
-  'publish',
-  'localDashboard',
-  'launchName',
-  'health',
-  'machines',
-  'bench',
-  'cleanUp',
-];
+export const RUN_WIDE = ['publish', 'localDashboard', 'launchName', 'health', 'machines', 'bench', 'cleanUp'];
 
 function refuseRunWide(p: Record<string, unknown>, where: string): void {
   for (const k of Object.keys(p))
@@ -1197,7 +1203,7 @@ function check(p: unknown, where: string): SettingsPatch {
       if (!ok) throw new PbError('E_INPUT', `setting "${k}" in ${where} is on, off or { budgetMs, cut }`);
     }
     if (k === 'health') checkHealth(v, where);
-    if (k === 'services') checkServicesHook?.(v, where);
+    if (k === 'serviceValues') checkServicesHook?.(v, where);
     if (k === 'names') {
       const ok =
         v !== null &&
@@ -1223,34 +1229,8 @@ function check(p: unknown, where: string): SettingsPatch {
       )
         throw new PbError('E_INPUT', `setting "${k}" in ${where} is { <profile>: auto | on | off }`);
     }
-    if (k === 'secretFields') {
-      const o = v as { hide?: unknown; fields?: unknown };
-      const keys = ['usual', 'type', 'autocomplete', 'words', 'attribute'];
-      const ok =
-        o !== null &&
-        typeof o === 'object' &&
-        !Array.isArray(o) &&
-        Object.keys(o).every((j) => j === 'hide' || j === 'fields') &&
-        (o.hide === undefined || typeof o.hide === 'boolean') &&
-        (o.fields === undefined ||
-          (Array.isArray(o.fields) &&
-            o.fields.every(
-              (d) =>
-                d &&
-                typeof d === 'object' &&
-                Object.keys(d).length > 0 &&
-                Object.keys(d).every((j) => keys.includes(j)) &&
-                ((d as { usual?: string }).usual === undefined ||
-                  ['password', 'card', 'one-time code', 'named secret'].includes(
-                    (d as { usual: string }).usual,
-                  )),
-            )));
-      if (!ok)
-        throw new PbError(
-          'E_INPUT',
-          `setting "secretFields" in ${where} is { hide: true | false, fields: [{ usual: password | card | one-time code | named secret } or { type, autocomplete, words, attribute }] }`,
-        );
-    }
+    if (k === 'hideSecrets' && typeof v !== 'boolean')
+      throw new PbError('E_INPUT', `setting "hideSecrets" in ${where} is true or false`);
     if (k === 'profileEvaluation' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "profileEvaluation" in ${where} is true or false`);
     if (k === 'cleanUp' && (v === null || typeof v !== 'object' || Array.isArray(v)))
@@ -1451,24 +1431,25 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     machines,
     desktopLease,
     bench,
-    services,
+    serviceValues,
     names,
     builtInProfiles,
-    secretFields,
     ...rest
   } = p;
   return {
     ...into,
     ...rest,
-    // Health checks are named items, as hooks are: a block adds, replaces or switches one off.
-    services: Object.fromEntries(
-      [...new Set([...Object.keys(into.services ?? {}), ...Object.keys(services ?? {})])].map((k) => [
-        k,
-        {
-          ...(into.services?.[k] ?? {}),
-          ...((services as Record<string, Record<string, unknown>> | undefined)?.[k] ?? {}),
-        },
-      ]),
+    // A service's values are inherited field by field.
+    serviceValues: Object.fromEntries(
+      [...new Set([...Object.keys(into.serviceValues ?? {}), ...Object.keys(serviceValues ?? {})])].map(
+        (k) => [
+          k,
+          {
+            ...(into.serviceValues?.[k] ?? {}),
+            ...((serviceValues as Record<string, Record<string, unknown>> | undefined)?.[k] ?? {}),
+          },
+        ],
+      ),
     ),
     health: mergeNamed(into.health ?? {}, health),
     signals: mergeNamed(into.signals ?? {}, signals),
@@ -1480,8 +1461,6 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
       ...(into.builtInProfiles ?? {}),
       ...(builtInProfiles ?? {}),
     },
-    // Secret-looking fields: hide and the definitions list, each replaced as a whole when set.
-    secretFields: { ...(into.secretFields ?? SETTINGS_DEFAULTS.secretFields), ...(secretFields ?? {}) },
     // The ReportPortal block: off, or its parts on top of the inherited ones.
     reportPortal:
       reportPortal === undefined
@@ -1606,6 +1585,13 @@ export function blockProfile(p: string | Record<string, unknown>, where = 'a ste
       );
   }
   refuseRunWide(p, where);
+  // What a signal is is defined in a profile's file; a block only switches one off.
+  for (const [n, d] of Object.entries((p.signals ?? {}) as Record<string, unknown>))
+    if (d !== 'off')
+      throw new PbError(
+        'E_INPUT',
+        `${where}: the signal "${n}" is defined in a profile (its profile.ts); a block only switches one off ('off')`,
+      );
   return check(p, where);
 }
 

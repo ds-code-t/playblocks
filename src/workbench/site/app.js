@@ -1577,7 +1577,7 @@
     ],
     ['intrusiveness.agents', 'The Workbench and agents may', ['any', 'quiet'], 'Intrusiveness and diagnosis'],
     [
-      'secretFields.hide',
+      'hideSecrets',
       'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
       'boolean',
       'Intrusiveness and diagnosis',
@@ -1778,7 +1778,7 @@
       .filter((b) => !b.builtIn && b.key !== 'error')
       .flatMap((b) =>
         Object.entries(b.fields).map(([f, d]) => [
-          `services.${b.key}.${f}`,
+          `serviceValues.${b.key}.${f}`,
           d.secret ? `${f} (secret: from ${d.env})` : `${f}${d.help ? `: ${d.help}` : ''}`,
           d.secret
             ? 'secret'

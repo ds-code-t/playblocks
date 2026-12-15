@@ -38,9 +38,9 @@ test('the settings panel: project and block settings, inherited values and their
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
-    // A settings block of the project's own.
-    'pb_settings/blocks/myReporter.yaml':
-      'name: My reporter\nfields:\n  endpoint: { type: text, help: Where results go }\n  token: { type: text, secret: true }\n',
+    // A service of the project's own, defined in the root profile.
+    'profiles/default/profile.ts':
+      "export default profile({ services: { myReporter: { name: 'My reporter', fields: { endpoint: { type: 'text', help: 'Where results go' }, token: { type: 'text', secret: true } } } } });\n",
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -89,7 +89,9 @@ test('the settings panel: project and block settings, inherited values and their
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
   await page.click('#save');
-  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  await page.waitForFunction(() =>
+    /^Saved p\.spec\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out,
@@ -118,7 +120,7 @@ test('the settings panel: project and block settings, inherited values and their
   await page.waitForSelector('[data-warn="reveal.expand"]');
   assert.match((await page.textContent('[data-warn="reveal.expand"]')) ?? '', /unreliable on many apps/);
   await page.selectOption('[data-setting="reveal.expand"]', '');
-  // A project's own settings block is a group of its own; its secret field is environment-only.
+  // A project's own service is a group of its own; its secret field is environment-only.
   assert.ok(await page.locator('details[data-group="My reporter"]').count());
   assert.match(
     (await page.textContent('details[data-group="My reporter"]')) ?? '',
@@ -144,7 +146,9 @@ test('the settings panel: project and block settings, inherited values and their
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
   await page.click('#save');
-  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  await page.waitForFunction(() =>
+    /^Saved p\.spec\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
   const out2 = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out2,

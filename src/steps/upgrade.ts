@@ -126,7 +126,7 @@ export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: st
   if (existsSync(pdir))
     for (const e of readdirSync(pdir, { withFileTypes: true })) {
       if (!e.isDirectory()) continue;
-      for (const f of ['profile.ts', 'profile.yaml']) {
+      for (const f of ['profile.ts']) {
         const p = join(pdir, e.name, f);
         if (existsSync(p))
           for (const c of changes)

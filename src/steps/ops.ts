@@ -800,7 +800,7 @@ export const settingsSetOp = defineOp({
     settings: { type: 'json', pos: 0, desc: 'the whole map of settings' },
     key: {
       type: 'string',
-      desc: 'one setting instead, dotted for a nested one (focus.normal, secretFields.fields)',
+      desc: 'one setting instead, dotted for a nested one (focus.normal, intrusiveness.hardFailure)',
     },
     entry: { type: 'string', desc: 'with --key: one entry of a map setting (a signal, a trigger)' },
     append: { type: 'boolean', desc: 'with --key: add the value to the end of a list setting' },

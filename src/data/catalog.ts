@@ -115,7 +115,6 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
       const ks = kindAndStem(name);
       if (!ks) continue;
       if (inProfile && ks.kind === 'selectors') continue;
-      if (inProfile && depth === 2 && name === 'profile.yaml') continue;
       let key = ks.stem;
       // A data file may name its own key.
       if (ks.kind !== 'flow' && /\.(ya?ml|json)$/i.test(name)) {

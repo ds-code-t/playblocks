@@ -246,7 +246,10 @@ export interface ProfileSections {
   causes: { when: string; cause: string; from?: string; replaces?: string }[];
   /** Secret-field definitions (G120's blocks), added to the secretFields setting's list. */
   secretFields: SecretFieldDef[];
-  /** Health checks: services by name, as in data/services.yaml (the project's file wins by name). */
+  /**
+   * Services by name: what each is (its fields, the settings block for its values) and its health
+   * check (address and calls, as in data/services.yaml; the project's file wins by name).
+   */
   services: Record<string, Record<string, unknown>>;
 }
 
@@ -405,7 +408,12 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   sections = folded.sections;
   setProfileShortcuts(sections.shortcuts);
   setProfileIconNames(sections.icons);
-  setProfileServices(sections.services as never);
+  // A service's health check is its address and calls; a service defined only by its fields has none.
+  setProfileServices(
+    Object.fromEntries(
+      Object.entries(sections.services).filter(([, d]) => d.address !== undefined || d.calls !== undefined),
+    ) as never,
+  );
   const last = chain.filter((n) => n !== DEFAULT_PROFILE).at(-1);
   setTrustInForce(last ? profileTrust(cwd, last) : { trust: [], distrust: [] });
   const shown = last ? (showProfile(cwd, last).name ?? last) : DEFAULT_PROFILE;

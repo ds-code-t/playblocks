@@ -11,7 +11,7 @@ import {
   PbError,
   type Registry,
 } from '../registry/index.ts';
-import { writeSettingsBlock } from '../steps/index.ts';
+import { writeSecretField, writeSettingsBlock } from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -365,15 +365,13 @@ function routeOf(
     return { op: 'settings.set', input: { key: 'signals', entry: key, value, ...inProfile } };
   if (kind === 'trigger')
     return { op: 'settings.set', input: { key: 'triggers', entry: key, value, ...inProfile } };
-  if (kind === 'secret field')
-    return { op: 'settings.set', input: { key: 'secretFields.fields', append: true, value, ...inProfile } };
   return undefined;
 }
 
 export const defsAdd = defineOp({
   name: 'defs.add',
   summary:
-    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings, signals, triggers and secret fields to the settings block (settings.set), services to the project's settings blocks. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
+    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings, signals and triggers to the settings block (settings.set), services and secret fields to the profile's own services and secretFields. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
   example:
     'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
   tags: WRITE,
@@ -417,14 +415,15 @@ export const defsAdd = defineOp({
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
     const where = { at: pointerOf(at.profile), kind, key: i.key };
-    if (kind === 'service') {
-      if (at.profile !== 'default')
-        throw new PbError(
-          'E_INPUT',
-          'a service is defined by the project (pb_settings/blocks/<key>.yaml), not by a profile',
-        );
-      return { ...where, via: 'settings blocks', file: writeSettingsBlock(ctx.cwd, i.key, value as never) };
-    }
+    // What a service is and which fields are secret are parts of the profile's own file.
+    if (kind === 'service')
+      return {
+        ...where,
+        via: 'profile services',
+        file: writeSettingsBlock(ctx.cwd, i.key, value as never, at.profile),
+      };
+    if (kind === 'secret field')
+      return { ...where, via: 'profile secretFields', file: writeSecretField(ctx.cwd, value, at.profile) };
     const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
     const route = routeOf(kind, wordKinds, at.profile, i.key, value);
     if (!route)
