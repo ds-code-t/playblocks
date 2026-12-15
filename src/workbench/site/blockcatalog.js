@@ -48,6 +48,12 @@
       B('pb_if', 'if, try or verify', 'control', 'Run the steps inside on yes; else runs on no.'),
       B('pb_loop', 'loop', 'control', 'A loop (for or while) around the steps inside.'),
       B(
+        'pb_whenever',
+        'whenever',
+        'control',
+        'Triggers, one per row: when a condition happens (the page loads, a step ends, every 5 seconds), its step runs; watched while the steps inside run.',
+      ),
+      B(
         'pb_repeat',
         'repeat',
         'control',

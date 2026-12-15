@@ -544,10 +544,11 @@ function repairs(
     anchors.some((a) => /^(Step|Phrase)$/.test(a)),
   )?.[0];
   const aliases = new Set(compiled.forms.filter((f) => f.alias).map((f) => f.text));
-  const first = new Set([
+  const order = [
     ...defs.words.filter((w) => fillers.has(w.kind)).map((w) => w.key),
     ...(defs.marks ?? []).map(([m]) => m),
-  ]);
+  ];
+  const first = new Set(order);
   /** Words that carry a meaning of their own: a hint puts one in only to finish a word of several. */
   const meaning = new Set(compiled.forms.filter((f) => !fillers.has(f.kind)).map((f) => f.text));
   const multi = compiled.forms.map((f) => f.text).filter((f) => f.includes(' '));
@@ -573,10 +574,16 @@ function repairs(
           }
       }
     }
+    // Grammar words first, in the grammar's own order (the article `the` before `a`), never in the
+    // order the templates happen to name them.
+    const rank = (w: string) => {
+      const k = order.indexOf(w);
+      return k < 0 ? order.length : k;
+    };
     const tidy = (ws: string[]): string[] =>
       [...new Set(ws)]
         .filter((w) => !aliases.has(w))
-        .sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
+        .sort((a, b) => Number(first.has(b)) - Number(first.has(a)) || rank(a) - rank(b));
     return { plain: tidy(plain), joiners: [...new Set(joiners)] };
   };
   const insertInto = (line: string, at: number, word: string): string =>

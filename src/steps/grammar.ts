@@ -133,6 +133,47 @@ export type WheneverOn =
   | 'test time'
   | 'loop';
 
+/** A span of time in a whenever line: the largest whole unit (2 seconds, 1 minute, 250 milliseconds). */
+function writeSpan(ms: number): string {
+  const units: [number, string][] = [
+    [86_400_000, 'day'],
+    [3_600_000, 'hour'],
+    [60_000, 'minute'],
+    [1000, 'second'],
+    [1, 'millisecond'],
+  ];
+  const [size, unit] = units.find(([u]) => ms % u === 0 && ms >= u) ?? [1, 'millisecond'];
+  const n = ms / size;
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
+/** A whenever row written as its line: the condition, a comma, its step, then its options. */
+export function writeWhenever(r: Omit<WheneverRow, 'name'>): string {
+  const ms = r.ms ?? 0;
+  const cond: Record<WheneverRow['on'], string> = {
+    'step starts': 'a step starts',
+    'step ends': 'a step ends',
+    'phrase starts': 'a phrase starts',
+    'phrase ends': 'a phrase ends',
+    'page load': 'the page loads',
+    'page change': 'the page changes',
+    'url change': 'the address changes',
+    'page blocked': 'the page is blocked',
+    every: `every ${writeSpan(ms)}`,
+    signal: `the "${r.signal ?? ''}" signal shows`,
+    'step time': `a step takes over ${writeSpan(ms)}`,
+    'test time': `the test takes over ${writeSpan(ms)}`,
+    loop:
+      r.passes !== undefined ? `a loop runs over ${r.passes} passes` : `a loop runs over ${writeSpan(ms)}`,
+  };
+  const opts = [
+    r.once ? 'once' : '',
+    r.gap ? `spaced by ${writeSpan(r.gap)}` : '',
+    r.delay ? `delayed by ${writeSpan(r.delay)}` : '',
+  ].filter(Boolean);
+  return `whenever ${cond[r.on]}, ${r.step}${opts.length ? ` ${opts.join(' ')}` : ''}`;
+}
+
 /** One whenever line, as the grammar reads it. */
 export interface WheneverRow {
   name: string;
@@ -1559,9 +1600,9 @@ export function writeAction(a: StepAction): string {
   }
   const body = ((): string => {
     switch (a.verb) {
-      // A whenever line is written as it was read.
+      // A whenever line from its row: as read when unchanged, written again from its fields when edited.
       case 'whenever':
-        return a.whenever?.name ?? '';
+        return a.whenever ? writeWhenever(a.whenever) : '';
       case 'group':
         return (a.group ?? []).map((x) => writeAction(x)).join(', ');
       case 'screenshot':

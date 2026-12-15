@@ -8,13 +8,6 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Phase 4. `given` and `whenever`
-
-- `given` lines stack above a step, fuse to each other and to the next sibling step: definitions for that one step. They replace `:>` and `<:` entirely.
-- `whenever` lines stack and fuse into one block, one trigger per header row, and wrap the steps nested once beneath; the triggers are watched only while those steps run. In a profile, a `whenever` block stands alone and reaches wherever the profile is in force. Collapsed, it is one line ("3 triggers").
-- Each `whenever` row picks its condition from a drop-down (a step starts, a phrase ends, the page loads, the page is blocked, every N seconds, a signal …) and shows only the fields that condition needs. Hooks are `whenever` conditions; options (once, gap, delay) are fields on the block.
-- Triggers move out of settings. Timing: events are noticed at once and acted on at the next safe point; "every" is a timer; watchdogs (step time, test time) run alongside; "page blocked" acts at once.
-
 ## Phase 5. The Workbench around it
 
 - Every workspace has one root block that says what it is (a test, an element type, a profile's collection), always there, never deletable.

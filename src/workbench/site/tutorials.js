@@ -24,6 +24,8 @@
     pb_if: 'Write a condition, then the steps to run when it holds (and an else if you want one).',
     pb_loop: 'Loop over rows or a list: the steps inside run once for each item.',
     pb_repeat: 'Set how many times, or until when: the steps inside repeat.',
+    pb_whenever:
+      'Pick a condition for its row and the step it runs; right-click to add a row. Put steps inside: the triggers are watched only while they run.',
     pb_pill: 'Click it: it grows in place to show its kind and value. Esc shrinks it; Ctrl+Z undoes.',
     pb_pos: 'Pick the 1st, 2nd or last of several matching elements.',
     pb_reach: 'Reach into a stored value, for example the name of {{user}}.',

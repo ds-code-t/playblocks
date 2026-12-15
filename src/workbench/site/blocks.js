@@ -2093,6 +2093,106 @@ window.pbBlocks = (() => {
     },
   };
 
+  // A whenever block: one row per trigger (whenever lines fuse into it), each its condition from a
+  // drop-down with only the fields that condition needs, the one step it runs, and its options; the
+  // steps nested beneath are where its triggers are watched. Collapsed it is one line: "3 triggers".
+  const WHEN_CONDS = [
+    ['a step starts', 'step starts'],
+    ['a step ends', 'step ends'],
+    ['a phrase starts', 'phrase starts'],
+    ['a phrase ends', 'phrase ends'],
+    ['the page loads', 'page load'],
+    ['the page changes', 'page change'],
+    ['the address changes', 'url change'],
+    ['the page is blocked', 'page blocked'],
+    ['every …', 'every'],
+    ['a signal shows', 'signal'],
+    ['a step takes over …', 'step time'],
+    ['the test takes over …', 'test time'],
+    ['a loop runs over … passes', 'loop'],
+  ];
+  const WHEN_UNITS = [
+    ['seconds', '1000'],
+    ['milliseconds', '1'],
+    ['minutes', '60000'],
+  ];
+  /** A span in ms as a number and its unit (the largest whole unit of the three). */
+  const spanOf = (ms) =>
+    ms % 60000 === 0 && ms ? [ms / 60000, '60000'] : ms % 1000 === 0 ? [ms / 1000, '1000'] : [ms, '1'];
+  B.Blocks.pb_whenever = {
+    init() {
+      this.setColour('#7a4f8a');
+      this.setTooltip(
+        'Whenever: one row per trigger, each its condition and the one step it runs, at the next safe point. The steps inside are where the triggers are watched; outside them they are not.',
+      );
+      this.appendDummyInput('HEAD').appendField('whenever');
+      this.appendStatementInput('BODY').setCheck(null).appendField('while these run');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.rows_ = 0;
+      // A new block from the toolbox starts with one row; one opened from a file gets its own rows.
+      setTimeout(() => {
+        if (!this.rows_ && !this.isDisposed?.()) this.addRow_({ on: 'page load', step: 'log "loaded"' });
+      });
+    },
+    /** Collapsed: how many triggers it holds. */
+    toString(max, empty) {
+      if (this.isCollapsed()) return `${this.rows_} trigger${this.rows_ === 1 ? '' : 's'}`;
+      return B.BlockSvg.prototype.toString.call(this, max, empty);
+    },
+    /** Add a row for one whenever line: its row (as the grammar read it) in fields. */
+    addRow_(w) {
+      const i = this.rows_++;
+      const input = this.appendDummyInput(`ROW_${i}`);
+      const [n, unit] = spanOf(w.ms ?? 0);
+      input
+        .appendField(new B.FieldDropdown(WHEN_CONDS, (v) => (this.showFields_(i, v), v)), `COND_${i}`)
+        .appendField(new B.FieldNumber(w.on === 'loop' && w.passes !== undefined ? w.passes : n, 0), `N_${i}`)
+        .appendField(new B.FieldDropdown(WHEN_UNITS), `UNIT_${i}`)
+        .appendField(new B.FieldTextInput(w.signal ?? ''), `SIG_${i}`)
+        .appendField(',', `COMMA_${i}`)
+        .appendField(new B.FieldTextInput(w.step ?? ''), `STEP_${i}`)
+        .appendField(new B.FieldCheckbox(w.once ? 'TRUE' : 'FALSE'), `ONCE_${i}`)
+        .appendField('once', `ONCEL_${i}`)
+        .appendField('spaced by (s)', `GAPL_${i}`)
+        .appendField(new B.FieldNumber((w.gap ?? 0) / 1000, 0), `GAP_${i}`)
+        .appendField('delayed by (s)', `DELAYL_${i}`)
+        .appendField(new B.FieldNumber((w.delay ?? 0) / 1000, 0), `DELAY_${i}`);
+      this.setFieldValue(w.on, `COND_${i}`);
+      this.setFieldValue(unit, `UNIT_${i}`);
+      this.moveInputBefore(`ROW_${i}`, 'BODY');
+      this.showFields_(i, w.on);
+    },
+    /** Only the fields a row's condition needs. */
+    showFields_(i, on) {
+      const span = ['every', 'step time', 'test time'].includes(on);
+      this.getField(`N_${i}`)?.setVisible(span || on === 'loop');
+      this.getField(`UNIT_${i}`)?.setVisible(span);
+      this.getField(`SIG_${i}`)?.setVisible(on === 'signal');
+      if (this.rendered) this.render();
+    },
+    /** A row's fields as a whenever row (the server writes its line). */
+    readRow_(i) {
+      const f = (k) => this.getFieldValue(`${k}_${i}`);
+      const on = f('COND');
+      const w = { on, step: f('STEP') };
+      if (['every', 'step time', 'test time'].includes(on)) w.ms = Number(f('N')) * Number(f('UNIT'));
+      if (on === 'loop') w.passes = Number(f('N'));
+      if (on === 'signal') w.signal = f('SIG');
+      if (f('ONCE') === 'TRUE') w.once = true;
+      if (Number(f('GAP')) > 0) w.gap = Number(f('GAP')) * 1000;
+      if (Number(f('DELAY')) > 0) w.delay = Number(f('DELAY')) * 1000;
+      return w;
+    },
+    customContextMenu(options) {
+      options.push({
+        text: 'Add a whenever row',
+        enabled: true,
+        callback: () => this.addRow_({ on: 'page load', step: 'log "loaded"' }),
+      });
+    },
+  };
+
   B.Blocks.pb_master = {
     init() {
       this.setColour('#5b5f6b');
@@ -2454,6 +2554,11 @@ window.pbBlocks = (() => {
         b.setFieldValue(titleOf(m.code), 'PREVIEW');
         extra.code = m.code;
         break;
+      // Whenever lines fused into one block: each row's line kept whole, its fields drawn from its row.
+      case 'whenever':
+        extra.rows = m.rows;
+        for (const r of m.rows) b.addRow_(r.phrase.actions[0].whenever);
+        break;
     }
     setData(b, extra);
     // Disabled in the code (skip: true, test.skip): faded and skipped.
@@ -2739,6 +2844,41 @@ window.pbBlocks = (() => {
           ...blockTable(d),
           body: body(),
         });
+      // A whenever block: its rows as lines again, an edited row written by the server from its fields.
+      case 'pb_whenever':
+        return {
+          kind: 'whenever',
+          rows: Array.from(
+            { length: b.rows_ },
+            (_, i) => (d.rows ?? [])[i] ?? { kind: 'step', sentence: '' },
+          ).map((row, i) => {
+            // Only the last row holds the nested steps: a row that held them before is written anew.
+            const { body: held, ...r } = row;
+            if (held?.length && i < b.rows_ - 1) {
+              delete r.raw;
+              delete r.sig;
+            }
+            const w = b.readRow_(i);
+            const was = r.phrase?.actions?.[0]?.whenever;
+            const same =
+              was &&
+              ['on', 'step', 'ms', 'passes', 'signal', 'once', 'gap', 'delay'].every(
+                (k) => (was[k] ?? null) === (w[k] ?? null),
+              );
+            if (same) return r;
+            const action = { verb: 'whenever', whenever: w };
+            // A new row has no reading yet: the server writes its line from the fields.
+            return {
+              ...r,
+              phrase: {
+                actions: r.phrase?.actions ?? [],
+                raw: r.phrase?.raw ?? { phrases: [], joins: [] },
+                edited: [action],
+              },
+            };
+          }),
+          body: body(),
+        };
       case 'pb_log':
         return keep({
           kind: 'log',

@@ -1377,7 +1377,7 @@ The last column is the nearest line that does read, found by the reader itself (
 | `ensure the Row contains "A" in the Table` | `in the Table` | A filter after a claim describes the thing the claim ends in, and this one ends in a text. |  |
 | `click the Row loosely containing "A"` | `loosely containing` | An adverb right after a noun could belong to a filter or to the claim; a filter takes it as `that loosely contains`. | `click the Row containing "A"` |
 | `click the checked Rows and visible Cells` | `and visible Cells` | A noun with a state in front needs its how-many word, so that `and visible` cannot be a second state or a second thing. |  |
-| `ensure the Row is Row #2` | `Row #2` | After `is`, a noun needs `the`, `a` or `an`. | `ensure the Row is a Row #2` |
+| `ensure the Row is Row #2` | `Row #2` | After `is`, a noun needs `the`, `a` or `an`. | `ensure the Row is the Row #2` |
 | `if the Row is checked then click it, else click the Cell, else click the Link` | `else click the Lin` | Each `else` answers one `if`. |  |
 | `click the Row, else click the Cell` | `else click the Cel` | `else` needs an `if` before it. |  |
 | `click the "Save" Button 3 times and the "Next" Button` | `and the "Next" But` | The count ends the action. |  |
