@@ -36,6 +36,7 @@
         <button type="button" role="menuitem" data-command="view.explorer">Explorer <kbd>Alt+Shift+1</kbd></button>
         <button type="button" role="menuitem" data-command="view.inspector">Inspector <kbd>Alt+Shift+3</kbd></button>
         <button type="button" role="menuitem" data-command="view.chat">Chat <kbd>Alt+Shift+4</kbd></button>
+        <button type="button" role="menuitem" data-command="view.chat-dock">Dock the Chat</button>
         <hr>
         <button type="button" role="menuitem" data-command="view.theme.light">Theme: light</button>
         <button type="button" role="menuitem" data-command="view.theme.dark">Theme: dark</button>
@@ -193,7 +194,8 @@
     </aside>
     <hr class="splitter h" data-panel="chat" aria-orientation="horizontal" aria-label="Resize the Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
     <section id="chat-panel" class="panel" aria-label="Chat">
-      <div class="panel-head"><h2>Chat</h2><button type="button" class="collapse" data-command="view.chat" aria-label="Collapse the Chat">⌄</button></div>
+      <div class="panel-head" title="Drag to move the Chat"><h2>Chat</h2><button type="button" id="chat-unpin" hidden aria-label="Unpin the Chat from what it points at" title="Unpin">📌</button><button type="button" id="chat-dock" hidden aria-label="Dock the Chat" title="Dock the Chat">⇲</button><button type="button" class="collapse" data-command="view.chat" aria-label="Collapse the Chat">⌄</button></div>
+      <span class="chat-edge" data-edge="n" aria-hidden="true"></span><span class="chat-edge" data-edge="s" aria-hidden="true"></span><span class="chat-edge" data-edge="e" aria-hidden="true"></span><span class="chat-edge" data-edge="w" aria-hidden="true"></span><span class="chat-edge" data-edge="se" aria-hidden="true"></span>
       <div id="chat"></div>
       <div id="questions"></div>
       <div class="row"><textarea id="chat-text" rows="2" placeholder="Message the agent (Enter sends, Shift+Enter adds a line)"></textarea><button id="chat-send" type="button">Send</button></div>
@@ -301,6 +303,8 @@
 <script src="frame.js"></script>
 <script src="cues.js"></script>
 <script src="surfacesnap.js"></script>
+<script src="wbguide.js"></script>
+<script src="chatfloat.js"></script>
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
 <script src="tutorials.js"></script>

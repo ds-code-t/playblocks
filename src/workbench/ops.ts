@@ -248,6 +248,14 @@ function writeEditedSteps(model: SpecModel): void {
 }
 import { type BuiltDefinition, definitionSource, projectDefinitions, saveDefinition } from './source.ts';
 import { openWindow } from './window.ts';
+import {
+  cardInWindow,
+  clearWindow,
+  listWindow,
+  placeInWindow,
+  pointInWindow,
+  splitPlacements,
+} from './wbguide.ts';
 import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
@@ -1785,7 +1793,10 @@ export const wbLayout = defineOp({
   params: {
     explorer: { type: 'json', desc: '{"size": 280, "collapsed": false}' },
     inspector: { type: 'json', desc: '{"size": 340, "collapsed": true}' },
-    chat: { type: 'json', desc: '{"size": 240, "collapsed": false}' },
+    chat: {
+      type: 'json',
+      desc: '{"size": 240, "collapsed": false}; W13: {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
+    },
     mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'], desc: 'the Explorer mode' },
     tab: { type: 'string', enum: ['page', 'control', 'refs', 'defs', 'info'], desc: 'the Inspector tab' },
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
@@ -2092,6 +2103,10 @@ export const ask = defineOp({
     input: { type: 'string', enum: ['text', 'file'] },
     timeout: { type: 'number', default: 300_000 },
     wait: { type: 'boolean', desc: 'hold until the person answers' },
+    near: {
+      type: 'string',
+      desc: 'also show the question as a card next to a Workbench target (wb:block:…, wb:defs:…, wb:control:…)',
+    },
     ...sessionParam,
   },
   async run(
@@ -2101,6 +2116,7 @@ export const ask = defineOp({
       input?: 'text' | 'file';
       timeout: number;
       wait?: boolean;
+      near?: string;
       session?: string;
     },
     ctx,
@@ -2114,7 +2130,10 @@ export const ask = defineOp({
       input: i.input ?? (i.choices ? undefined : 'text'),
       timeout: i.timeout,
     });
-    return i.wait ? { answer: await q.answer } : { id: q.id };
+    // W12: a card next to what the question is about, in the Workbench window (still in Chat too).
+    const card = i.near ? await cardInWindow(c, q.id, i.near, i.text, i.choices) : undefined;
+    if (i.wait) return card ? { answer: await q.answer, card } : { answer: await q.answer };
+    return card ? { id: q.id, card } : { id: q.id };
   },
 });
 
@@ -2222,17 +2241,25 @@ interface Miss {
 export const guidePlace = defineOp({
   name: 'guide.place',
   summary:
-    'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch); reports visibility, overlaps, and missing targets',
+    'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch) on a page or, with a wb: target, in the Workbench window; reports visibility, overlaps, and missing targets',
   tags: COLLAB,
   host: 'session',
   params: {
-    items: { type: 'json', required: true, desc: '[{kind, target?, text?, n?, items?}]' },
+    items: {
+      type: 'json',
+      required: true,
+      desc: '[{kind, target?, text?, n?, items?}]; a target wb:block:<text|#n>, wb:selection, wb:defs:…, wb:data:…, wb:file:… or wb:control:<id> is in the Workbench window',
+    },
     replace: { type: 'boolean', desc: 'clear existing placements first' },
     ...sessionParam,
   },
   async run(i: { items: PlaceInput[] | PlaceInput; replace?: boolean; session?: string }, ctx) {
+    const all = Array.isArray(i.items) ? i.items : [i.items];
+    // W12: targets in the Workbench window are drawn there; the rest go to the page as before.
+    const { wb, page: list } = splitPlacements(all);
+    const inWb = wb.length ? await placeInWindow(collabOf(ctx), wb, !!i.replace) : undefined;
+    if (!list.length) return inWb ?? { placed: [] };
     const { s, c, m } = await sessionWithOverlay(ctx, i.session, { desktop: true });
-    const list = Array.isArray(i.items) ? i.items : [i.items];
     for (const it of list) {
       if (!CATALOG.some((k) => k.kind === it.kind))
         throw new PbError('E_INPUT', `unknown placement "${it.kind}"`, {
@@ -2246,7 +2273,9 @@ export const guidePlace = defineOp({
       const { id: _id, ...view } = seen[p.id] ?? {};
       return { id: p.id, kind: p.kind, ref: p.ref, ...view };
     });
-    return miss.length ? { placed: out, miss } : { placed: out };
+    const misses = [...miss, ...(inWb?.miss ?? [])];
+    const both = [...out, ...(inWb?.placed ?? [])];
+    return misses.length ? { placed: both, miss: misses } : { placed: both };
   },
 });
 
@@ -2257,8 +2286,14 @@ export const guideClear = defineOp({
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
-    const { s, c } = await sessionWithOverlay(ctx, i.session, { desktop: true });
-    await c.place(s, [], true);
+    const inWb = await clearWindow(collabOf(ctx));
+    try {
+      const { s, c } = await sessionWithOverlay(ctx, i.session, { desktop: true });
+      await c.place(s, [], true);
+    } catch (e) {
+      // Only the Workbench window held placements: nothing on a page to clear.
+      if (!inWb) throw e;
+    }
     return { cleared: true };
   },
 });
@@ -2289,14 +2324,22 @@ export const guideList = defineOp({
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
-    const { s, c } = await sessionWithOverlay(ctx, i.session);
-    const seen = await c.report(s);
-    // A placement made on another page is away: kept, not drawn here (R9-4).
-    return c.placementsFor(s).map((p) => {
-      const { id: _id, ...view } = seen[p.id] ?? {};
-      if (p.away) return { id: p.id, kind: p.kind, ref: p.ref, away: true };
-      return { id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : view) };
-    });
+    // W12: the Workbench window's placements come after the page's, marked in: 'workbench'.
+    const inWb = await listWindow(collabOf(ctx));
+    let onPage: Record<string, unknown>[] = [];
+    try {
+      const { s, c } = await sessionWithOverlay(ctx, i.session);
+      const seen = await c.report(s);
+      // A placement made on another page is away: kept, not drawn here (R9-4).
+      onPage = c.placementsFor(s).map((p) => {
+        const { id: _id, ...view } = seen[p.id] ?? {};
+        if (p.away) return { id: p.id, kind: p.kind, ref: p.ref, away: true };
+        return { id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : view) };
+      });
+    } catch (e) {
+      if (!inWb.length) throw e;
+    }
+    return [...onPage, ...inWb];
   },
 });
 
@@ -2405,9 +2448,19 @@ export const point = defineOp({
   params: {
     prompt: { type: 'string', pos: 0 },
     timeout: { type: 'number', default: 300_000 },
+    in: {
+      type: 'string',
+      enum: ['page', 'workbench'],
+      default: 'page',
+      desc: 'workbench: the person clicks a block, Explorer row or control; returns its wb: target',
+    },
     ...sessionParam,
   },
-  async run(i: { prompt?: string; timeout: number; session?: string }, ctx) {
+  async run(i: { prompt?: string; timeout: number; in?: 'page' | 'workbench'; session?: string }, ctx) {
+    if (i.in === 'workbench') {
+      if (i.prompt) await collabOf(ctx).say('agent', i.prompt);
+      return pointInWindow(collabOf(ctx), i.prompt, i.timeout);
+    }
     const { s, c } = await sessionWithOverlay(ctx, i.session);
     if (i.prompt) await c.say('agent', i.prompt);
     const wait = c.waitPoint(i.timeout);

@@ -5,6 +5,7 @@ import { projectOps } from './projectops.ts';
 import { defsOps } from './defsops.ts';
 import { snapOps } from './snapops.ts';
 import { tutorialOps } from './tutorialops.ts';
+import { markOps } from './markops.ts';
 import { specReadOps } from './specread.ts';
 import { startOps } from './startop.ts';
 
@@ -40,4 +41,5 @@ export const ops = [
   ...specReadOps,
   ...snapOps,
   ...tutorialOps,
+  ...markOps,
 ];

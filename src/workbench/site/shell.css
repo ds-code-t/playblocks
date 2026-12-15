@@ -935,3 +935,227 @@ header#topbar > * {
   stroke-width: 1.5px !important;
   stroke-opacity: 0.35;
 }
+
+/* W13: the Chat floats (moved, resized, anchored) or docks; kept in the layout, never the project. */
+#chat-panel {
+  position: relative;
+}
+#chat-panel .panel-head {
+  cursor: grab;
+}
+#chat-dock,
+#chat-unpin {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+#layout[data-chat-float] #chat-panel {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel, var(--bg));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+}
+#layout[data-chat-float] .splitter[data-panel="chat"] {
+  display: none;
+}
+#layout[data-chat-float][data-inspector="collapsed"] #chat-panel {
+  flex: none;
+}
+#chat-panel[data-pb-anchor]::before {
+  content: "📌 " attr(data-pb-anchor);
+  font-size: 0.75em;
+  opacity: 0.7;
+  padding: 0.2rem 0.6rem 0;
+}
+#chat-panel[data-pb-anchor-lost]::before {
+  content: "📌 its target is hidden";
+}
+.chat-edge {
+  display: none;
+  position: absolute;
+  z-index: 1;
+}
+#layout[data-chat-float] .chat-edge {
+  display: block;
+}
+.chat-edge[data-edge="n"],
+.chat-edge[data-edge="s"] {
+  left: 6px;
+  right: 6px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.chat-edge[data-edge="n"] {
+  top: -3px;
+}
+.chat-edge[data-edge="s"] {
+  bottom: -3px;
+}
+.chat-edge[data-edge="e"],
+.chat-edge[data-edge="w"] {
+  top: 6px;
+  bottom: 6px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.chat-edge[data-edge="e"] {
+  right: -3px;
+}
+.chat-edge[data-edge="w"] {
+  left: -3px;
+}
+.chat-edge[data-edge="se"] {
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}
+
+/* W12: the agent's marks on the Workbench's own elements (a word as well as a colour), and the few
+   drawn as an overlay (arrow, spotlight, checklist). */
+.pb-mark:not(g) {
+  outline: 2px solid var(--agent, #e8a317);
+  outline-offset: 2px;
+  position: relative;
+}
+.pb-mark.wbg-border:not(g) {
+  outline-style: dashed;
+}
+.pb-mark.wbg-magnifier:not(g) {
+  outline-width: 3px;
+  font-size: 1.15em;
+}
+g.pb-mark > .blocklyPath {
+  stroke: var(--agent, #e8a317);
+  stroke-width: 3px;
+}
+g.wbg-border > .blocklyPath {
+  stroke-dasharray: 6 3;
+}
+g.wbg-magnifier {
+  filter: drop-shadow(0 0 4px var(--agent, #e8a317));
+}
+span.pb-mark-word {
+  margin-left: 0.4em;
+  padding: 0 0.35em;
+  border-radius: 4px;
+  font-size: 0.75em;
+  font-weight: 600;
+  background: var(--agent, #e8a317);
+  color: #111;
+  white-space: nowrap;
+}
+span.pb-mark-word.pb-mark-card {
+  display: inline-flex;
+  gap: 0.3em;
+  align-items: center;
+  white-space: normal;
+}
+text.pb-mark-word {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--agent, #e8a317);
+}
+#wb-guide {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+}
+#wb-guide .wbg {
+  position: fixed;
+}
+#wb-guide .wbg-spotlight {
+  border-radius: 6px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  outline: 2px solid var(--agent, #e8a317);
+}
+#wb-guide .wbg-arrow {
+  height: 0;
+  border-top: 3px solid var(--agent, #e8a317);
+  transform-origin: 0 0;
+}
+#wb-guide .wbg-arrow::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -8px;
+  border: 7px solid transparent;
+  border-left: 10px solid var(--agent, #e8a317);
+}
+#wb-guide .wbg-checklist {
+  right: 12px;
+  bottom: 40px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--panel, var(--bg));
+  border: 2px solid var(--agent, #e8a317);
+  border-radius: 8px;
+}
+#wb-guide .pb-mark-word {
+  position: absolute;
+  top: -1.4em;
+  left: 0;
+}
+body.wbg-pointing,
+body.wbg-pointing * {
+  cursor: crosshair !important;
+}
+
+/* wb.mark styles (Dan, 2026-12-14, 5:31 PM): restyle a mark here; each also carries its word
+   (data-pb-word and the word in the element), never a colour alone. */
+.pb-mark-highlight:not(g) {
+  outline-color: var(--agent, #e8a317);
+}
+.pb-mark-point:not(g) {
+  outline-color: #3b8beb;
+  outline-style: dashed;
+}
+.pb-mark-warn:not(g) {
+  outline-color: #e5484d;
+  outline-width: 3px;
+}
+.pb-mark-done:not(g) {
+  outline-color: #30a46c;
+}
+g.pb-mark-point > .blocklyPath {
+  stroke: #3b8beb;
+  stroke-dasharray: 6 3;
+}
+g.pb-mark-warn > .blocklyPath {
+  stroke: #e5484d;
+  stroke-width: 4px;
+}
+g.pb-mark-done > .blocklyPath {
+  stroke: #30a46c;
+}
+span.pb-mark-word.pb-mark-point {
+  background: #3b8beb;
+  color: #fff;
+}
+span.pb-mark-word.pb-mark-warn {
+  background: #e5484d;
+  color: #fff;
+}
+span.pb-mark-word.pb-mark-done {
+  background: #30a46c;
+  color: #fff;
+}
+text.pb-mark-word.pb-mark-point {
+  fill: #3b8beb;
+}
+text.pb-mark-word.pb-mark-warn {
+  fill: #e5484d;
+}
+text.pb-mark-word.pb-mark-done {
+  fill: #30a46c;
+}

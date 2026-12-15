@@ -46,6 +46,7 @@
       'Alt+Shift+3',
     ),
     C('view.chat', 'Show or hide the Chat', 'View', 'wb.layout', { do: 'toggle:chat' }, 'Alt+Shift+4'),
+    C('view.chat-dock', 'Dock the Chat', 'View', 'wb.layout', { click: '#chat-dock' }),
     C('view.theme.light', 'Theme: light', 'View', 'wb.layout', { do: 'theme:light' }),
     C('view.theme.dark', 'Theme: dark', 'View', 'wb.layout', { do: 'theme:dark' }),
     C('view.theme.system', 'Theme: system', 'View', 'wb.layout', { do: 'theme:system' }),

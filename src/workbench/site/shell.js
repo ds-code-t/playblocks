@@ -46,12 +46,26 @@
       for (const p of ['explorer', 'inspector', 'chat'])
         if (raw[p] && typeof raw[p].size === 'number')
           out[p] = { size: raw[p].size, collapsed: !!raw[p].collapsed };
+      if (raw.chat) out.chat = { ...out.chat, ...floatOf(raw.chat) };
       for (const k of ['explorerMode', 'inspectorTab', 'theme', 'density'])
         if (typeof raw[k] === 'string') out[k] = raw[k];
       return out;
     } catch {
       return clone(DEFAULTS);
     }
+  }
+  // W13: the Chat floats (moved, sized) or docks, and may be anchored near a block, row or control.
+  // Kept with the layout in browser storage, never in the project.
+  function floatOf(c) {
+    const out = {};
+    if (typeof c.floating === 'boolean') out.floating = c.floating;
+    for (const k of ['x', 'y', 'w', 'h'])
+      if (typeof c[k] === 'number' && Number.isFinite(c[k])) out[k] = Math.round(c[k]);
+    if (typeof c.anchor === 'string' && c.anchor.startsWith('wb:')) out.anchor = c.anchor;
+    if (c.anchor === null || c.anchor === '') out.anchor = null;
+    if (typeof out.w === 'number') out.w = Math.max(240, Math.min(1400, out.w));
+    if (typeof out.h === 'number') out.h = Math.max(120, Math.min(1000, out.h));
+    return out;
   }
   let layout = loadLayout();
   const listeners = [];
@@ -91,6 +105,14 @@
         if (typeof patch[p].size === 'number') layout[p].size = clamp(p, patch[p].size);
         if (typeof patch[p].collapsed === 'boolean') layout[p].collapsed = patch[p].collapsed;
       }
+    if (patch.chat) {
+      const f = floatOf(patch.chat);
+      Object.assign(layout.chat, f);
+      // Docking ends floating and anchoring; anchoring floats it.
+      if (f.floating === false) delete layout.chat.anchor;
+      if (f.anchor) layout.chat.floating = true;
+      if (f.anchor === null) delete layout.chat.anchor;
+    }
     for (const k of ['explorerMode', 'inspectorTab', 'theme', 'density'])
       if (typeof patch[k] === 'string') layout[k] = patch[k];
     save();

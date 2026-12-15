@@ -4964,6 +4964,9 @@
         layout: window.pbShell?.state() ?? null,
         tabs: window.pbTabs?.state() ?? null,
         explorer: window.pbExplorer?.state() ?? null,
+        // W12: the agent's marks in this window (a word and a kind each), as guide.list gives them.
+        marks: window.pbGuide?.list() ?? [],
+        markable: window.pbGuide?.names() ?? [],
         search: window.pbSearch?.state() ?? null,
         definition: window.pbDefEditor?.state() ?? null,
         master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
@@ -5080,6 +5083,7 @@
     if (!b) throw new Error(`no block says "${spec}"`);
     return b;
   }
+  window.pbFindBlock = findBlock;
   function flash(b) {
     const svg = b.getSvgRoot();
     svg.classList.remove('pb-flash');
@@ -5222,6 +5226,9 @@
         result = await window.pbSearch.drive(e);
       } else if (e.action === 'tab') {
         result = await window.pbTabs.drive(e);
+      } else if (e.action === 'guide') {
+        // W12: placements, marks, a question card or pointing in this window (site/wbguide.js).
+        result = await window.pbGuide.drive(e);
       } else if (window.pbGuiHandlers?.[e.action]) {
         // Window parts that register their own handler (tutorial.js, scratch.js).
         result = await window.pbGuiHandlers[e.action](e);
@@ -5254,6 +5261,8 @@
       }
     }
     if (e.type === 'wb' && e.id) onGui(e);
+    // W12: a question card in this window goes when its question is answered (here or in Chat).
+    if (e.type === 'answered' && e.qid) window.pbGuide?.answered(e.qid);
     if (e.type === 'palette') {
       palette = e.palette || [];
       drawPalette();

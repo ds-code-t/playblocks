@@ -129,6 +129,15 @@
 
   // ---- the rest of the window: menus, Explorer rows, tabs, Inspector tabs, chat, dialogs ----
   const REGIONS = [
+    // A control by its command (wb.mark button:<command>); later kinds (a menu item, a chip) win.
+    [
+      'button',
+      'button[data-command]:not([role=menuitem])',
+      (el) => ({
+        label: el.getAttribute('aria-label') || el.title || el.textContent,
+        id: el.dataset.command,
+      }),
+    ],
     [
       'menu',
       '#menubar .menu',
@@ -205,6 +214,16 @@
     ['panel', '#explorer, main, #side, #chat-panel', (el) => ({ id: el.id || el.tagName.toLowerCase() })],
   ];
   function stampRegions() {
+    // A command's own control (File > Save's #save): named button:<command> too.
+    for (const c of window.pbCommands ?? []) {
+      const el = c.click ? document.querySelector(c.click) : null;
+      if (el && !el.hasAttribute('data-command'))
+        setAttrs(el, {
+          pb: 'button',
+          id: c.id,
+          label: clip(el.getAttribute('aria-label') || el.title || el.textContent),
+        });
+    }
     for (const [kind, sel, read] of REGIONS)
       for (const el of document.querySelectorAll(sel)) {
         const a = read(el);
@@ -240,7 +259,7 @@
   };
   const partOf = (el, deep) => {
     const p = { kind: el.getAttribute('data-pb') };
-    for (const k of ['id', 'type', 'label', 'value', 'field', 'block', 'ws'])
+    for (const k of ['id', 'type', 'label', 'value', 'field', 'block', 'ws', 'mark', 'word'])
       if (el.hasAttribute(`data-pb-${k}`)) p[k] = el.getAttribute(`data-pb-${k}`);
     if (el.hasAttribute('data-pb-selected')) p.selected = true;
     if (el.hasAttribute('data-pb-open')) p.open = true;
