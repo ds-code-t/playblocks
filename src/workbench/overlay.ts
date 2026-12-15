@@ -141,6 +141,26 @@ export function installOverlay(): void {
     const v = (el as HTMLInputElement).value;
     return agentTyped.has(el) && agentTyped.get(el) === v;
   };
+  // The person's own text since the recording started: a field's text is recorded only when the
+  // person changed it (an input the agent did not make) after the start. Text typed before the
+  // start, before this recorder was on the page, or by the agent is never recorded. Each start is
+  // a new generation; a field remembers the generation of the person's last input into it.
+  let recGen = 0;
+  const personTyped = new WeakMap<Element, number>();
+  document.addEventListener(
+    'input',
+    (e) => {
+      if (e.isTrusted && !w.__pbAgentActing) personTyped.set(e.target as Element, recGen);
+    },
+    true,
+  );
+  const typedSinceStart = (el: Element) => personTyped.get(el) === recGen;
+  /** The recording state the Workbench sent; a start (off to on) begins a new generation. */
+  let recSeen: boolean | undefined;
+  const recordingIs = (on: boolean) => {
+    if (recSeen === false && on) recGen++;
+    recSeen = on;
+  };
   // Shared control: while the agent drives, the person's input on the page is held back (in the
   // top page and in every frame, R9-2). The agent's own input is marked with __pbAgentActing.
   const SHIELDED = [
@@ -225,7 +245,9 @@ export function installOverlay(): void {
     // Who drives, sent by the Workbench to every frame (R9-2: the shield held only the top page).
     let control = '';
     w.__pbFromHost = (msg: any) => {
-      if (msg?.type === 'state' && typeof msg.control === 'string') control = msg.control;
+      if (msg?.type !== 'state') return;
+      if (typeof msg.control === 'string') control = msg.control;
+      if (typeof msg.recording === 'boolean') recordingIs(msg.recording);
     };
     installShield(
       () => control === 'agent' && !agentActing(),
@@ -262,7 +284,7 @@ export function installOverlay(): void {
           });
         else if (el.type === 'checkbox' || el.type === 'radio')
           send({ type: 'rec', action: el.checked ? 'check' : 'uncheck', el: keep(el), frame: true });
-        else if (flushed.get(el) !== el.value && !byAgent(el))
+        else if (flushed.get(el) !== el.value && typedSinceStart(el) && !byAgent(el))
           send({
             type: 'rec',
             action: 'fill',
@@ -284,7 +306,13 @@ export function installOverlay(): void {
           (t instanceof HTMLInputElement &&
             !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(t.type)) ||
           t instanceof HTMLTextAreaElement;
-        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value && !byAgent(t)) {
+        if (
+          typed &&
+          t.value !== t.defaultValue &&
+          flushed.get(t) !== t.value &&
+          typedSinceStart(t) &&
+          !byAgent(t)
+        ) {
           flushed.set(t, t.value);
           send({
             type: 'rec',
@@ -302,7 +330,8 @@ export function installOverlay(): void {
     w.__pbRecFlush = () => {
       if (agentActing()) return;
       const t = focusedField();
-      if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || byAgent(t)) return;
+      if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || !typedSinceStart(t) || byAgent(t))
+        return;
       flushed.set(t, t.value);
       send({
         type: 'rec',
@@ -1345,8 +1374,14 @@ export function installOverlay(): void {
       if (!state.recording) return;
       // Already recorded when Tab or Enter left the field (so the steps keep their order).
       if (flushed.get(el) === el.value) return;
-      // The agent typed this and the person did not change it.
-      if (tag !== 'select' && el.type !== 'checkbox' && el.type !== 'radio' && byAgent(el)) return;
+      // Text the person did not change since the start, or that the agent typed, is not theirs.
+      if (
+        tag !== 'select' &&
+        el.type !== 'checkbox' &&
+        el.type !== 'radio' &&
+        (!typedSinceStart(el) || byAgent(el))
+      )
+        return;
       if (tag === 'select')
         send({
           type: 'rec',
@@ -1378,7 +1413,13 @@ export function installOverlay(): void {
           (t instanceof HTMLInputElement &&
             !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(t.type)) ||
           t instanceof HTMLTextAreaElement;
-        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value && !byAgent(t)) {
+        if (
+          typed &&
+          t.value !== t.defaultValue &&
+          flushed.get(t) !== t.value &&
+          typedSinceStart(t) &&
+          !byAgent(t)
+        ) {
           flushed.set(t, t.value);
           send({
             type: 'rec',
@@ -1398,7 +1439,8 @@ export function installOverlay(): void {
   w.__pbRecFlush = () => {
     if (w.__pbAgentActing || !state.recording) return;
     const t = focusedField();
-    if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || byAgent(t)) return;
+    if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || !typedSinceStart(t) || byAgent(t))
+      return;
     flushed.set(t, t.value);
     send({ type: 'rec', action: 'fill', el: remember(t), value: secret(t) ? '{{secret:value}}' : t.value });
   };
@@ -1410,6 +1452,7 @@ export function installOverlay(): void {
         state.msgs = msg.messages ?? state.msgs;
         state.control = msg.control ?? state.control;
         state.recording = !!msg.recording;
+        recordingIs(state.recording);
         if (msg.palette) {
           state.palette = msg.palette;
           renderPalette();

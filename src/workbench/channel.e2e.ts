@@ -315,3 +315,27 @@ test("the agent's find does not see text that is only in PlayBlocks' own panel",
   const found = await all('find', 'text=zebra');
   assert.equal(found.length, 0, 'panel text is not part of the page');
 });
+
+test("record stop holds only the person's input after record start, never the agent's typing before it", async (t) => {
+  const { agent, all, page } = await setup(t);
+  // The agent types into the field three ways before the recording and before the recorder is on
+  // the page: a step, a batch and a human-mode step; the field keeps focus.
+  await agent('step', 'enter "ada@x.io" into the "Name" Textbox');
+  await agent('batch', JSON.stringify([['step', 'enter "bob@x.io" into the "Name" Textbox']]));
+  await agent('step', 'enter "cy@x.io" into the "Name" Textbox', '--surface', 'agent-human');
+  // In human mode `enter` types where its click left the caret, as a person does.
+  const typed = await page.inputValue('#name');
+  assert.ok(typed.includes('cy@x.io'), typed);
+  await agent('overlay', 'inject');
+  await page.waitForFunction(() => !!(window as any).__pbOverlay?.host);
+  await agent('record', 'start');
+  const steps = (await all('record', 'stop')) as string[];
+  assert.deepEqual(steps, [], JSON.stringify(steps));
+  // The person's own typing after the start is still recorded, with the field's real value.
+  await agent('record', 'start');
+  await page.click('#name');
+  await page.keyboard.press('End');
+  await page.keyboard.type('.uk');
+  const mine = (await all('record', 'stop')) as string[];
+  assert.deepEqual(mine, [`enter "${typed}.uk" into the "Name" Textbox`], JSON.stringify(mine));
+});

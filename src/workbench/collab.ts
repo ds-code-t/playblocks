@@ -609,7 +609,10 @@ export class Collab extends EventEmitter {
     }
   }
 
-  /** Who drives, to the page's child frames, whose shield holds the person's input there. */
+  /**
+   * Who drives and whether a recording runs, to the page's child frames: their shield holds the
+   * person's input there, and their recorder keeps only text typed since the recording started.
+   */
   async toFrames(s: Session, only?: Frame): Promise<void> {
     if (!s.page || s.page.isClosed()) return;
     const main = s.page.mainFrame();
@@ -617,7 +620,11 @@ export class Collab extends EventEmitter {
     await Promise.all(
       frames.map((f) =>
         f
-          .evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'state', control: this.control })
+          .evaluate((m) => (window as any).__pbFromHost?.(m), {
+            type: 'state',
+            control: this.control,
+            recording: this.recording,
+          })
           .catch(() => {}),
       ),
     );
