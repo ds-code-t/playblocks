@@ -80,20 +80,36 @@
     return node;
   }
 
-  async function open(type, opts = {}) {
-    const [d] = await call('categories.show', { name: type });
-    at = { type: d.name, path: opts.path ?? [], profile: opts.profile, readOnly: !!opts.readOnly, def: d };
-    panel.hidden = false;
-    if (!ws)
+  /** The editor's one workspace, made on first use; its root block says what it holds. */
+  function fresh() {
+    if (!ws) {
       ws = window.Blockly.inject('def-ws', {
         theme: window.pbTheme,
         readOnly: false,
         zoom: { controls: true, startScale: 0.9 },
         trashcan: false,
       });
+      window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
+      // A click on an entry of a collection opens it.
+      ws.addChangeListener((e) => {
+        if (e.type !== window.Blockly.Events.CLICK || !e.blockId) return;
+        const b = ws.getBlockById(e.blockId);
+        if (b?.type === 'pb_defline' && b.data)
+          openNode(JSON.parse(b.data)).catch((err) => status(err.message, true));
+      });
+    }
     window.pbSelection?.attach(ws, 'definition');
+    ws.options.readOnly = false;
     ws.clear();
     window.Blockly.svgResize(ws);
+    return ws;
+  }
+
+  async function open(type, opts = {}) {
+    const [d] = await call('categories.show', { name: type });
+    at = { type: d.name, path: opts.path ?? [], profile: opts.profile, readOnly: !!opts.readOnly, def: d };
+    panel.hidden = false;
+    fresh();
     let root;
     if (!at.path.length) {
       root = ws.newBlock('pb_typedef');
@@ -118,6 +134,11 @@
       root.setMovable(false);
     }
     root.moveBy(16, 16);
+    window.pbBlocks.setRoot(ws, root);
+    // Variants left loose are kept with the type (parked:), never used; they lie greyed beside it.
+    for (const [k, v] of (d.parked ?? []).entries()) variantBlock(v, k);
+    window.pbBlocks.placeLoose(ws);
+    window.pbBlocks.refreshParked(ws);
     ws.options.readOnly = at.readOnly;
     $('#def-title').textContent = at.path.length ? `Variant ${at.path.at(-1)}` : `Element type ${d.name}`;
     $('#def-where').textContent = at.readOnly
@@ -136,16 +157,7 @@
   function openEntry(e) {
     at = { entry: e, type: null, path: [], readOnly: true };
     panel.hidden = false;
-    if (!ws)
-      ws = window.Blockly.inject('def-ws', {
-        theme: window.pbTheme,
-        readOnly: false,
-        zoom: { controls: true, startScale: 0.9 },
-        trashcan: false,
-      });
-    window.pbSelection?.attach(ws, 'definition');
-    ws.clear();
-    window.Blockly.svgResize(ws);
+    fresh();
     const b = ws.newBlock('pb_defentry');
     b.setFieldValue(e.kind, 'KIND');
     b.setFieldValue(e.key, 'KEY');
@@ -155,6 +167,7 @@
     b.initSvg();
     b.render();
     b.moveBy(16, 16);
+    window.pbBlocks.setRoot(ws, b);
     ws.options.readOnly = true;
     $('#def-title').textContent = `${e.kind} ${e.key}`;
     $('#def-where').textContent = `read only here: change it in ${e.file || e.from}`;
@@ -165,10 +178,69 @@
     return state();
   }
 
+  /**
+   * A profile's collection, as the Definitions explorer opens a profile or a kind: its root says
+   * whose collection it is, one line per kind (a profile) or per entry (a kind); read only, a click
+   * on a line opens it.
+   */
+  async function openCollection(n, opts = {}) {
+    const [r] = await call('defs.tree', { at: n.pointer, ...(opts.inherited ? { inherited: true } : {}) });
+    const lines = r.nodes.filter((x) => x.kind === 'entry' || x.kind === 'group');
+    at = { collection: n, type: null, path: [], readOnly: true, count: lines.length };
+    panel.hidden = false;
+    fresh();
+    const root = ws.newBlock('pb_collection');
+    root.initSvg();
+    root.render();
+    let prev = null;
+    for (const x of lines) {
+      const b = ws.newBlock('pb_defline');
+      b.setFieldValue(x.kind === 'group' ? 'kind' : x.defKind, 'KIND');
+      b.setFieldValue(x.name, 'KEY');
+      b.setFieldValue(
+        x.kind === 'group'
+          ? `${x.counts?.own ?? 0} own, ${x.counts?.overriding ?? 0} overriding, ${x.counts?.inherited ?? 0} inherited`
+          : (x.mark ?? ''),
+        'MARK',
+      );
+      b.data = JSON.stringify(x);
+      b.initSvg();
+      b.render();
+      (prev ? prev.nextConnection : root.getInput('BODY').connection).connect(b.previousConnection);
+      prev = b;
+    }
+    root.moveBy(16, 16);
+    const whose = opts.profile ?? n.name;
+    const label =
+      n.kind === 'group'
+        ? `${whose} · ${n.name}: ${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}`
+        : `Profile ${n.name}: ${lines.length} ${lines.length === 1 ? 'kind' : 'kinds'}`;
+    window.pbBlocks.setRoot(ws, root, label);
+    ws.options.readOnly = true;
+    $('#def-title').textContent = label;
+    $('#def-where').textContent = 'read only: click a line to open it';
+    $('#def-parent').hidden = true;
+    $('#def-save').disabled = true;
+    $('#def-note').textContent = '';
+    window.pbReportGui?.();
+    return state();
+  }
+  /** Open a line of a collection: a kind as its own collection, an entry as its definition. */
+  async function openNode(x) {
+    if (x.kind === 'group') return openCollection(x, { profile: at?.collection?.name });
+    return window.pbDefs?.openEntry(x);
+  }
+
   async function save() {
     if (!at || at.readOnly) return;
     const d = at.def;
-    const top = ws.getTopBlocks(false)[0];
+    const top = window.pbBlocks.rootOf(ws);
+    // Variant blocks left loose stay with the type, never used (parked:).
+    const parked = window.pbBlocks.looseOf(ws).flatMap((t) => {
+      const out = [];
+      for (let b = t; b; b = b.getNextBlock()) if (b.type === 'pb_variant') out.push(readVariant(b));
+      return out;
+    });
     let variants = structuredClone(d.variants ?? []);
     let plural = d.plurals?.[0];
     let where = d.settings?.where;
@@ -198,6 +270,7 @@
         ...(aliases.length ? { aliases } : {}),
         ...(plural ? { plural } : {}),
         ...(variants.length ? { variants } : {}),
+        ...(parked.length ? { parked } : {}),
         ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
       });
       $('#def-note').textContent = 'Saved: every type still resolves.';
@@ -231,8 +304,18 @@
     }
   });
   function state() {
-    if (at?.entry) return { entry: at.entry.key, kind: at.entry.kind, readOnly: true };
-    return at ? { type: at.type, path: at.path, profile: at.profile ?? null, readOnly: at.readOnly } : null;
+    if (!at) return null;
+    const root = window.pbBlocks.rootOf(ws)?.toString() ?? null;
+    if (at.collection) return { collection: at.collection.pointer, entries: at.count, readOnly: true, root };
+    if (at.entry) return { entry: at.entry.key, kind: at.entry.kind, readOnly: true, root };
+    return {
+      type: at.type,
+      path: at.path,
+      profile: at.profile ?? null,
+      readOnly: at.readOnly,
+      root,
+      parked: window.pbBlocks.looseOf(ws).length,
+    };
   }
-  window.pbDefEditor = { open, openEntry, openRef, save, close, state };
+  window.pbDefEditor = { open, openEntry, openCollection, openRef, save, close, state };
 })();

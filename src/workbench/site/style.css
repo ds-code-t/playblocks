@@ -1199,6 +1199,11 @@ table.launch .tag.from-master {
 }
 
 /* Full mode and picked blocks (2026-12-04; meanings in styles.js, the style dictionary). */
+/* A parked stack: loose beside the root block, kept in the file, never run (styles.js "parked"). */
+g.pb-parked {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
 g.pb-full > .blocklyPath {
   stroke: #e0a03a;
   stroke-width: 2px;

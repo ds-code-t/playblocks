@@ -41,6 +41,19 @@
     if (!ws) return;
     store.set(window.Blockly.serialization.workspaces.save(ws));
   }
+  /** The scratch area's root: the steps inside it are the ones tried; it is there even when cleared. */
+  function root() {
+    const B = window.pbBlocks;
+    let r = ws.getTopBlocks(false).find((t) => t.type === 'pb_holder');
+    if (!r) {
+      r = ws.newBlock('pb_holder');
+      r.initSvg();
+      r.render();
+      r.moveBy(16, 16);
+    }
+    B.setRoot(ws, r, 'Scratch area · not saved');
+    return r;
+  }
   function ensure() {
     if (ws) return ws;
     ws = window.Blockly.inject('scratch-ws', {
@@ -51,6 +64,8 @@
       move: { scrollbars: true, drag: true, wheel: false },
     });
     window.pbBlocks.enableNesting?.(ws);
+    // Everything on it is kept as it lies (browser storage), loose values too.
+    window.pbBlocks.watchRoot(ws, { keepsLoose: true });
     const saved = store.get();
     if (saved)
       try {
@@ -58,6 +73,7 @@
       } catch {
         store.set(null);
       }
+    root();
     ws.addChangeListener((e) => {
       if (e.isUiEvent) return;
       keep();
@@ -65,12 +81,12 @@
     });
     return ws;
   }
-  /** The sentence steps on the scratch area, top to bottom (a typed step's text; a sentence step
-      or run block keeps its sentence once it has one). */
+  /** The sentence steps in the scratch area's root, top to bottom (a typed step's text; a sentence
+      step or run block keeps its sentence once it has one). A block left loose beside it is not tried. */
   function sentences() {
     if (!ws) return [];
     const out = [];
-    for (const b of ws.getAllBlocks(true)) {
+    for (const b of root().getDescendants(true)) {
       let s;
       if (b.type === 'pb_step') s = b.getFieldValue('SENTENCE');
       else if (b.type === 'pb_phrase' || b.type === 'pb_run')
@@ -106,6 +122,7 @@
   }
   function clear() {
     ensure().clear();
+    root();
     store.set(null);
     $('#scratch-note').textContent = 'Cleared.';
     return state();

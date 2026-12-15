@@ -98,6 +98,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 ## The Workbench and agents
 
 - Saving writes back byte for byte everything that was not edited, comments and layout included.
+- Every work area says what it holds through its one root block. Nothing on a canvas is lost on save: a block left loose beside the root is kept in the file, parked, and never runs; a value lives only in a slot.
 - The Workbench reads the project's code; it never runs it.
 - The work area shows one test at a time; switching tests never loses edits. Layout (where panels sit) is personal, kept in browser storage, never in the project.
 - Confirmations show inside the definition or the Inspector, never as a modal popup.

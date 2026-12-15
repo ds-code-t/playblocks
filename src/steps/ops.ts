@@ -932,6 +932,10 @@ export const categoriesSetOp = defineOp({
       type: 'string',
       desc: "the profile's own type (profiles/<name>/types.selectors.yaml); the project's otherwise",
     },
+    parked: {
+      type: 'json',
+      desc: 'variants kept with the type but never used (blocks left loose in the definition editor): a list like variants',
+    },
   },
   async run(
     i: {
@@ -946,9 +950,12 @@ export const categoriesSetOp = defineOp({
       routes?: string[];
       words?: Record<string, string>;
       profile?: string;
+      parked?: unknown[];
     },
     ctx,
   ) {
+    if (i.parked !== undefined && !Array.isArray(i.parked))
+      throw new PbError('E_INPUT', 'parked is a list of variants');
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
     // What a type name may hold.
@@ -972,7 +979,15 @@ export const categoriesSetOp = defineOp({
           ]
         : undefined;
     const simple =
-      i.query && !i.where && !i.aliases?.length && !variants && !i.plural && !i.routes && !i.words && !i.keep;
+      i.query &&
+      !i.where &&
+      !i.aliases?.length &&
+      !variants &&
+      !i.plural &&
+      !i.routes &&
+      !i.words &&
+      !i.keep &&
+      !i.parked?.length;
     // Editing a built-in makes the project's own copy, with a short history (principle 20).
     const base = builtinCategory(i.name);
     const copied =
@@ -1006,6 +1021,7 @@ export const categoriesSetOp = defineOp({
                 ...(variants ? { variants } : {}),
                 ...(i.routes ? { routes: i.routes } : {}),
                 ...(i.words ? { words: i.words } : {}),
+                ...(i.parked?.length ? { parked: i.parked } : {}),
                 ...(copied ? { copied } : {}),
               },
         );

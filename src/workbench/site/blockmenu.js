@@ -1,7 +1,8 @@
 /* The block menu with search (GUI plan W2, 4.5): the same block catalog as the toolbox, with a
    search box and the recently used blocks on top. Search narrows only while text is typed (batch
    32: the toolbox never hides anything on its own; Q7). A click adds the block after the selected
-   step when it fits there, else in view. */
+   step when it fits there, else at the end of the work area's root block; a value goes in a free
+   slot of the selected block. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const catalog = () => window.pbBlockCatalog ?? { groups: [], blocks: [] };
@@ -64,13 +65,38 @@
     b.initSvg();
     b.render();
     const sel = window.Blockly.getSelected?.();
-    if (sel?.nextConnection && b.previousConnection && sel.workspace === ws) {
-      const after = sel.nextConnection.targetBlock();
-      sel.nextConnection.connect(b.previousConnection);
+    const mine = sel?.workspace === ws ? sel : null;
+    if (b.outputConnection) {
+      // A value lives in a slot: the selected block's first free one that takes it.
+      const slot = mine?.inputList
+        .map((x) => x.connection)
+        .find(
+          (c) =>
+            c &&
+            !c.targetBlock() &&
+            c.type === window.Blockly.ConnectionType.INPUT_VALUE &&
+            ws.connectionChecker.canConnect(c, b.outputConnection, false),
+        );
+      if (!slot) {
+        b.dispose(false);
+        throw new Error('A value goes in a slot: select the block it belongs in first');
+      }
+      slot.connect(b.outputConnection);
+    } else if (mine?.nextConnection && b.previousConnection) {
+      const after = mine.nextConnection.targetBlock();
+      mine.nextConnection.connect(b.previousConnection);
       if (after && b.nextConnection) b.nextConnection.connect(after.previousConnection);
     } else {
-      const m = ws.getMetricsManager?.().getViewMetrics?.(true);
-      if (m) b.moveBy(m.left + 40, m.top + 40);
+      // Nothing selected: at the end of the work area's root block, where it is used.
+      const body = window.pbBlocks.rootOf(ws)?.getInput('BODY')?.connection;
+      if (body && b.previousConnection) {
+        let last = body.targetBlock();
+        while (last?.getNextBlock()) last = last.getNextBlock();
+        (last ? last.nextConnection : body).connect(b.previousConnection);
+      } else {
+        const m = ws.getMetricsManager?.().getViewMetrics?.(true);
+        if (m) b.moveBy(m.left + 40, m.top + 40);
+      }
     }
     b.select?.();
     remember(type);
@@ -95,7 +121,11 @@
   $('#block-menu-list')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-block]');
     if (!b) return;
-    add(b.dataset.block);
+    try {
+      add(b.dataset.block);
+    } catch (err) {
+      window.pbApp?.status(err.message, true);
+    }
     toggle(false);
   });
   window.pbBlockMenu = { add, toggle };

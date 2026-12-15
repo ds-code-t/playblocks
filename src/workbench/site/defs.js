@@ -344,8 +344,8 @@
     list.push(...entryActions(n, profile));
     actions(box, list);
   }
-  /** Open an entry in Blockly: an element type in its editor, any other entry as its definition block. */
-  function openEntry(n) {
+  /** One entry in Blockly: an element type in its editor, any other entry as its definition block. */
+  function openOne(n) {
     const { profile } = profileOf(n);
     if (n.kind !== 'entry' || n.mark === 'removed') return;
     if (n.defKind === 'type')
@@ -392,6 +392,18 @@
     }
     await inspect(n);
     await openEntry(n);
+  }
+  /**
+   * Open an entry in Blockly: an element type in its editor, any other entry as its definition
+   * block; a profile or a kind as that profile's collection.
+   */
+  function openEntry(n) {
+    if (n.kind === 'profile' || n.kind === 'group')
+      return window.pbDefEditor.openCollection(n, {
+        inherited: showInherited,
+        profile: profileName(profileOf(n).profile === SHIPPED ? SHIPPED : profileOf(n).profile),
+      });
+    return openOne(n);
   }
   function wire() {
     const t = tree();

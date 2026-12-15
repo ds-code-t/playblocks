@@ -121,6 +121,8 @@ defineStep('set the {theme} theme', {
     b.setFieldValue('click the "{{size}}" Button', 'SENTENCE');
     b.initSvg();
     b.render();
+    // Into the new step's root block: what it holds is the step's body.
+    w.pbBlocks.rootOf(ws).getInput('BODY').connection.connect(b.previousConnection);
   });
   await page.click('#builder-save');
   await page.waitForFunction(() => /Saved blocks\//.test(document.querySelector('#status')!.textContent!));

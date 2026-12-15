@@ -1016,7 +1016,8 @@ export function parseStatement(stmt: string): Block {
     }
     if ((m = RE.parked.exec(code))) {
       const p = tryBody(m, RE.closeTest);
-      if (p) return container({ kind: 'parked', body: p.body, head: p.head, tail: p.tail, close: p.close }, stmt);
+      if (p)
+        return container({ kind: 'parked', body: p.body, head: p.head, tail: p.tail, close: p.close }, stmt);
     }
     if ((m = RE.describe.exec(code))) {
       const p = tryBody(m, RE.closeTest);
@@ -1175,7 +1176,8 @@ function unparkInside(b: Block): void {
   for (const list of [c.body, c.else, c.question]) {
     if (!list) continue;
     list.forEach((x, k) => {
-      if (x.kind === 'parked') list[k] = container({ kind: 'code', code: lead(x.raw!).code.replace(/\s+$/, '') }, x.raw!);
+      if (x.kind === 'parked')
+        list[k] = container({ kind: 'code', code: lead(x.raw!).code.replace(/\s+$/, '') }, x.raw!);
       else unparkInside(x);
     });
   }

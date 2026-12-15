@@ -8,11 +8,6 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Phase 5. The Workbench around it
-
-- Every workspace has one root block that says what it is (a test, an element type, a profile's collection), always there, never deletable.
-- Loose blocks are kept in the file, in git, inside `parked(...)`: never run, never shown as a test, drawn greyed in the Workbench.
-
 ## Phase 7. The leftover check
 
 In `npm run check`, so nothing old or undefined survives:

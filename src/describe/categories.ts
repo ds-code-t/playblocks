@@ -240,6 +240,8 @@ export interface Category {
   narrowedTo?: string;
   /** A built-in profile or profile it came from (logged when it decides a find). */
   pack?: string;
+  /** Variant blocks left loose in the definition editor: kept in the file, never read as variants. */
+  parked?: unknown[];
 }
 
 let version: string | undefined;
@@ -981,6 +983,7 @@ export function typeDefinition(name: string): Record<string, unknown> | undefine
     ...(r.severity ? { severity: r.severity } : {}),
     ...(raw.copied ? { copied: raw.copied } : {}),
     ...(raw.pack ? { pack: raw.pack } : {}),
+    ...(raw.parked?.length ? { parked: raw.parked } : {}),
   };
 }
 

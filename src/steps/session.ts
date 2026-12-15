@@ -687,6 +687,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'waitFor',
         'defaultValue',
         'content',
+        // Variant blocks left loose in the definition editor: kept in the file, never read as variants.
+        'parked',
       ];
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),

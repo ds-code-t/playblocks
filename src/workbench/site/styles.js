@@ -95,6 +95,11 @@ globalThis.pbStyleDictionary = {
       look: 'faint text with "from …"',
       help: 'A setting or hook this block does not set itself: it comes from the block named, the master block, or the launch block. Pin here copies it onto the block.',
     },
+    parked: {
+      label: 'Parked',
+      look: 'greyed, lying loose beside the root block',
+      help: 'Left loose beside the root block: kept in the file inside parked(...), it never runs and is never a test. Drag it into the root block to use it again.',
+    },
     disabled: {
       label: 'Switched off',
       look: 'faded',

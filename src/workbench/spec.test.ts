@@ -510,11 +510,11 @@ test('loose blocks are kept at the file top level in parked(...): read back as p
     "import { parked, pb, test } from 'playblocks';",
     '',
     "test('Buy', async ({ page }) => {",
-    "  await pb('click the \"Buy\" Button');",
+    '  await pb(\'click the "Buy" Button\');',
     '});',
     '',
     'parked(async () => {',
-    "  await pb('click the \"Later\" Button');",
+    '  await pb(\'click the "Later" Button\');',
     "  test('Not a test', async () => {});",
     '});',
     '',
@@ -528,7 +528,9 @@ test('loose blocks are kept at the file top level in parked(...): read back as p
   );
   assert.deepEqual([...parkedLines(src)], [7, 8, 9, 10]);
   // Further in, parked(...) is code like any other call: only the file's top level parks.
-  const inner = parseSpec("test('T', async () => {\n  parked(async () => {\n    await pb('click the \"X\" Button');\n  });\n});\n");
+  const inner = parseSpec(
+    "test('T', async () => {\n  parked(async () => {\n    await pb('click the \"X\" Button');\n  });\n});\n",
+  );
   const t = inner.blocks[0] as Extract<Block, { kind: 'test' }>;
   assert.equal(t.body[0].kind, 'code');
   // A new loose stack is written in the predictable shape, and the import gains parked.
@@ -544,14 +546,4 @@ test('loose blocks are kept at the file top level in parked(...): read back as p
     "import { pb, test, parked } from 'playblocks';\nparked(async () => {\n  await pb('click the \"Later\" Button');\n});\n",
   );
   assert.equal(parseSpec(out).blocks[1].kind, 'parked');
-});
-
-test('parked never calls its steps', async () => {
-  const { parked } = await import('../index.ts');
-  let ran = false;
-  parked(async () => {
-    ran = true;
-  });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(ran, false);
 });

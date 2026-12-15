@@ -36,14 +36,40 @@
     return list.find((t) => t.label === name) ?? list.find((t) => t.title === name) ?? null;
   }
 
-  /** The blocks the canvas loads for a test: the groups on its path holding only it. */
+  /**
+   * The blocks the canvas loads for a test: the groups on its path holding only it, and the file's
+   * parked blocks, which every view of the file shows loose beside its root.
+   */
   function view(model, path) {
     const one = (list, depth) => {
       const b = list[path[depth]];
       if (depth === path.length - 1) return [b];
       return [{ ...b, body: one(b.body, depth + 1) }];
     };
-    return { ...model, blocks: one(model.blocks, 0) };
+    return { ...model, blocks: [...one(model.blocks, 0), ...(model.blocks ?? []).filter(isParked)] };
+  }
+  const isParked = (b) => b.kind === 'parked';
+
+  /**
+   * A file's top level with the canvas's parked blocks put in: each that came from the file goes back
+   * after as many other blocks as stood before it there (so an unchanged file is written as it was),
+   * and a new one goes at the end. `old` is the top level as it was; `list` the new one.
+   */
+  function placeParked(old, list) {
+    const loose = list.filter(isParked);
+    const out = list.filter((b) => !isParked(b));
+    const placed = [];
+    let before = 0;
+    for (const b of old ?? []) {
+      if (!isParked(b)) {
+        before++;
+        continue;
+      }
+      const k = loose.findIndex((p) => p.raw !== undefined && p.raw === b.raw);
+      if (k >= 0) placed.push([before, loose.splice(k, 1)[0]]);
+    }
+    for (const [at, p] of placed.reverse()) out.splice(Math.min(at, out.length), 0, p);
+    return [...out, ...loose];
   }
 
   /**
@@ -68,10 +94,18 @@
       out.splice(at, 1, ...saved.slice(0, k), inner, ...saved.slice(k + 1));
       return out;
     };
-    return { ...model, blocks: put(model.blocks ?? [], saved, 0) };
+    const merged = put(
+      model.blocks ?? [],
+      saved.filter((b) => !isParked(b)),
+      0,
+    );
+    return {
+      ...model,
+      blocks: placeParked(merged, [...merged.filter((b) => !isParked(b)), ...saved.filter(isParked)]),
+    };
   }
 
-  const api = { SETUP, tests, pick, view, merge };
+  const api = { SETUP, tests, pick, view, merge, placeParked };
   if (typeof window !== 'undefined') window.pbTestView = api;
   if (typeof globalThis !== 'undefined') globalThis.pbTestView = api;
 })();

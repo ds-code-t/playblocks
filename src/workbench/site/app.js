@@ -72,6 +72,7 @@
   });
   window.pbWorkspace = ws;
   window.pbBlocks.enableNesting?.(ws);
+  window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
     try {
       ws.setTheme(themeNow());
@@ -1397,19 +1398,26 @@
       });
     qws.clear();
     Blockly.svgResize(qws);
+    window.pbBlocks.watchRoot(qws, { note: (m) => ($('#query-note').textContent = m) });
+    // The root says what the area holds: the query, the one block in its slot.
+    const root = qws.newBlock('pb_queryroot');
+    root.initSvg();
+    root.render();
+    root.moveBy(20, 20);
+    window.pbBlocks.setRoot(qws, root);
     if (initial) {
       try {
         const [r] = await call('select.parse', { q: initial });
         const top = window.pbBlocks.queryToBlocks(qws, r.tree);
-        top.moveBy(20, 20);
+        root.getInput('QUERY').connection.connect(top.outputConnection);
         window.pbQueryParts.keepAll(qws);
       } catch (e) {
         status(e.message, true);
       }
     }
     const text = () => {
-      const tops = qws.getTopBlocks(true);
-      const tree = tops.length ? window.pbBlocks.blocksToQuery(tops[0]) : undefined;
+      const top = root.getInputTargetBlock('QUERY');
+      const tree = top ? window.pbBlocks.blocksToQuery(top) : undefined;
       return tree ? window.pbBlocks.formatQuery(tree) : '';
     };
     const show = () => {
@@ -2721,16 +2729,29 @@
         zoom: { startScale: 0.75 },
       });
     else bws.clear();
+    window.pbBlocks.watchRoot(bws, { note: (m) => status(m) });
+    // The root holds the new step's steps; it is not written itself.
+    const broot = bws.newBlock('pb_holder');
+    broot.initSvg();
+    broot.render();
+    broot.moveBy(16, 16);
+    window.pbBlocks.setRoot(bws, broot, 'the new step does');
     window.pbBuilderWorkspace = bws;
     $('#builder-save').onclick = async () => {
       let body = st.body;
       if (st.kind === 'step') {
-        const tops = bws.getTopBlocks(true).filter((b) => !b.outputConnection);
-        const blocks = tops.flatMap((t) => {
-          const out = [];
-          for (let b = t; b; b = b.getNextBlock()) out.push(window.pbBlocks.toModel(b));
-          return out;
-        });
+        // A block left loose is never dropped: it goes into the step or is deleted first.
+        const loose = window.pbBlocks.looseOf(bws).length;
+        if (loose) {
+          status(
+            `${loose} ${loose === 1 ? 'block lies' : 'blocks lie'} loose beside the new step: put ${loose === 1 ? 'it' : 'them'} in the step or delete ${loose === 1 ? 'it' : 'them'} first`,
+            true,
+          );
+          return;
+        }
+        const blocks = [];
+        for (let b = broot.getInputTargetBlock('BODY'); b; b = b.getNextBlock())
+          blocks.push(window.pbBlocks.toModel(b));
         const [{ text }] = await call('spec.emit', {
           model: { blocks: blocks.map((m) => ({ ...m, raw: undefined })), trailer: '' },
         });
@@ -3125,11 +3146,15 @@
     }
     return t;
   }
-  /** Draw the current view of state.full on the canvas. */
+  /**
+   * Draw the current view of state.full on the canvas. Its root block says what it holds: the test,
+   * or the file's setup; the file's parked blocks lie loose beside it, greyed.
+   */
   async function showView() {
     const m = state.full;
+    const B = window.pbBlocks;
     if (state.test === TV.SETUP) {
-      await window.pbBlocks.load(ws, m);
+      await B.load(ws, m);
       // The file's setup: each test is one locked line here; open it from the test bar to edit it.
       Blockly.Events.disable();
       try {
@@ -3140,17 +3165,38 @@
             b.setDeletable(false);
             b.setEditable(false);
           }
+        const root = ws.newBlock('pb_file');
+        root.initSvg();
+        root.render();
+        let last = null;
+        for (const t of ws.getTopBlocks(true)) {
+          if (t === root || t.outputConnection || !t.previousConnection || B.getData(t).parked) continue;
+          (last ? last.nextConnection : root.getInput('BODY').connection).connect(t.previousConnection);
+          last = t;
+          while (last.getNextBlock()) last = last.getNextBlock();
+        }
+        B.setRoot(ws, root, `File setup · ${state.file}`);
       } finally {
         Blockly.Events.enable();
       }
-    } else await window.pbBlocks.load(ws, TV.view(m, state.test.path));
+    } else {
+      await B.load(ws, TV.view(m, state.test.path));
+      // The test is the root; the groups it sits in hold it, so they stay too.
+      let t = ws.getTopBlocks(true).find((x) => !B.getData(x).parked && !x.outputConnection);
+      while (t && t.type === 'pb_describe') t = t.getInputTargetBlock('BODY');
+      if (t) B.setRoot(ws, t);
+    }
     await frameMaster();
+    B.placeLoose(ws);
+    B.refreshParked(ws);
     drawTestBar();
   }
   /** The whole file as it stands now, with the canvas's edits put in at the test's place. */
   function fullModel() {
     const saved = window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
-    if (!state.full || state.test === TV.SETUP || !state.test) return saved;
+    if (!state.full || !state.test) return saved;
+    // Parked blocks that came from the file go back where they stood; new ones at the end.
+    if (state.test === TV.SETUP) return { ...saved, blocks: TV.placeParked(state.full.blocks, saved.blocks) };
     return { ...TV.merge(state.full, state.test.path, saved.blocks), trailer: state.trailer };
   }
   /** Another test of the open file (or its setup): the canvas's edits stay in the file's model. */
@@ -3475,10 +3521,14 @@
   // on is drawn strongest and the two before it dimmer (the trail); agents read it with trail.state.
   // The selection's steps and the bar's buttons come from playsel.js (unit-tested): only what is
   // nested inside a block counts as its own, never the steps after it.
+  // A parked block never runs: a play leaves out what is loose beside the root.
   const stepsOf = (ids) =>
     window.pbPlaySel.stepsOf(
       (id) => ws.getBlockById(id),
-      ids,
+      ids.filter((id) => {
+        const b = ws.getBlockById(id);
+        return b && !window.pbBlocks.isLoose(ws, b.getRootBlock());
+      }),
       (b) => logView.sentenceOf(b),
     );
   const mainSelection = () => window.pbSelection?.editors?.get('canvas')?.sel?.state?.().ids ?? [];
@@ -4128,6 +4178,7 @@
       for (const t of ws.getTopBlocks(true)) {
         if (t === m || t.type === 'pb_pwconfig' || t.outputConnection || !t.previousConnection) continue;
         if (window.pbBlocks.getData(t).file) continue; // a split file's blocks stay beside it
+        if (window.pbBlocks.isLoose(ws, t)) continue; // parked blocks lie loose beside the root
         (last ? last.nextConnection : body).connect(t.previousConnection);
         last = t;
         while (last.getNextBlock()) last = last.getNextBlock();
@@ -4822,6 +4873,29 @@
       ...ws.getTopBlocks(false).map((t) => t.getRelativeToSurfaceXY().x + t.getHeightWidth().width),
     );
     await window.pbBlocks.load(ws, model, { append: true, file, dx: right + 120 });
+    // The second file has a root of its own, holding the whole file.
+    const B = window.pbBlocks;
+    Blockly.Events.disable();
+    try {
+      const tops = ws
+        .getTopBlocks(true)
+        .filter((t) => B.getData(t).file === file && !B.getData(t).parked && t.previousConnection);
+      const root = ws.newBlock('pb_file');
+      root.initSvg();
+      root.render();
+      B.setData(root, { file });
+      let last = null;
+      for (const t of tops) {
+        (last ? last.nextConnection : root.getInput('BODY').connection).connect(t.previousConnection);
+        last = t;
+        while (last.getNextBlock()) last = last.getNextBlock();
+      }
+      root.moveBy(right + 120, 20);
+      B.setRoot(ws, root, `File ${file}`);
+      B.placeLoose(ws);
+    } finally {
+      Blockly.Events.enable();
+    }
     status(`Opened ${file} beside ${state.file}; Save writes both`);
   }
   window.pbOpenSplit = openSplit;
@@ -4853,8 +4927,26 @@
       });
     try {
       const [model] = await call('spec.open', { file });
-      const own = model.blocks.filter((b) => b.kind !== 'flow' || b.name === def?.name || b.title === name);
-      await window.pbBlocks.load(rws, { ...model, blocks: own.length ? own : model.blocks });
+      const flows = model.blocks.filter(
+        (b) => b.kind === 'flow' && (b.name === def?.name || b.title === name),
+      );
+      await window.pbBlocks.load(rws, { ...model, blocks: flows.length === 1 ? flows : model.blocks });
+      // The root is the flow; without one to name, the whole file is held by its root.
+      const tops = rws.getTopBlocks(true).filter((t) => !t.outputConnection);
+      if (flows.length === 1 && tops[0]) window.pbBlocks.setRoot(rws, tops[0]);
+      else {
+        const root = rws.newBlock('pb_file');
+        root.initSvg();
+        root.render();
+        let last = null;
+        for (const t of tops) {
+          if (!t.previousConnection) continue;
+          (last ? last.nextConnection : root.getInput('BODY').connection).connect(t.previousConnection);
+          last = t;
+          while (last.getNextBlock()) last = last.getNextBlock();
+        }
+        window.pbBlocks.setRoot(rws, root, `File ${file} (read only)`);
+      }
     } catch {
       rws.clear();
     }
@@ -5107,9 +5199,17 @@
     if (st.anchor === b.id) out.push('anchor');
     if (st.highlights.includes(b.id)) out.push('highlighted');
     if (window.pbBlocks.getData(b)?.skip || b.isEnabled?.() === false) out.push('disabled');
+    if (window.pbBlocks.isLoose(ws, b.getRootBlock())) out.push('parked');
     return out;
   };
   window.pbStylesOf = stylesOf;
+  /** What the canvas's root block says it holds. */
+  function rootState() {
+    const r = window.pbBlocks.rootOf(ws);
+    if (!r) return null;
+    if (r.type === 'pb_file') return { kind: 'file setup', file: state.file };
+    return { kind: 'test', title: r.getFieldValue('TITLE'), label: viewName() ?? null };
+  }
   // A change the person made (selection) is also an event the agent can wait for (events.wait).
   const reportGui = (event) =>
     call('wb.report', {
@@ -5140,6 +5240,9 @@
         master: state.master?.m && !state.master.m.isDisposed?.() ? { open: !state.master.m.slim_ } : null,
         // One test per work area: the test the canvas holds, and the file's tests.
         test: state.file ? (viewName() ?? null) : null,
+        // The canvas's root block (what the work area holds) and the loose stacks parked beside it.
+        root: rootState(),
+        parked: window.pbBlocks.looseOf(ws).map((t) => blockText(t) || t.type),
         tests: state.full ? TV.tests(state.full).map((t) => t.label) : [],
         menu: window.pbShell?.openMenuName() ?? null,
         dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || 'unnamed'),

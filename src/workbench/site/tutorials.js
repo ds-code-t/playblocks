@@ -34,6 +34,9 @@
     pb_code: 'Plain TypeScript the blocks cannot show as words: it runs as written.',
   };
 
+  /** Values: they go in a slot, not among the steps. */
+  const VALUES = new Set(['pb_pill', 'pb_pos', 'pb_reach']);
+
   /** The block kinds and what they are for, from the one block catalog. */
   const catalog = () =>
     globalThis.pbBlockCatalog ??
@@ -55,7 +58,7 @@
         },
         {
           title: 'Find it',
-          text: `In the scratch area's block list on its left, open "${group}" and drag "${b.name}" onto the scratch area.`,
+          text: `In the scratch area's block list on its left, open "${group}" and drag "${b.name}" ${VALUES.has(b.type) ? 'onto the scratch area' : 'into the "Scratch area" block, where the steps tried live'}.`,
           target: '#scratch-panel',
           until: { scratchBlock: b.type },
         },
@@ -93,7 +96,7 @@
       },
       {
         title: 'Add a typed step',
-        text: 'In the scratch area\'s block list on its left, open "Steps", find "typed step" and drag it onto the scratch area.',
+        text: 'In the scratch area\'s block list on its left, open "Steps", find "typed step" and drag it into the "Scratch area" block, where the steps tried live.',
         target: '#scratch-panel',
         until: { scratchBlock: 'pb_step' },
       },

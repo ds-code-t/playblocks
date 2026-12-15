@@ -88,10 +88,13 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   await page.click('#tutorial-next');
   // Placing a typed step and writing a click (as a drag and typing would) moves it on.
   await page.evaluate(() => {
-    const ws = (window as any).pbScratch.ws();
+    const w = window as any;
+    const ws = w.pbScratch.ws();
     const b = ws.newBlock('pb_step');
     b.initSvg();
     b.render();
+    // Into the scratch area's root: the steps tried live there.
+    w.pbBlocks.rootOf(ws).getInput('BODY').connection.connect(b.previousConnection);
   });
   await page.waitForFunction(() =>
     /step 6 of 9/.test(document.querySelector('#tutorial-where')!.textContent!),
@@ -116,7 +119,14 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   await page.waitForSelector('body[data-ready]');
   await page.click('#menu-help');
   await page.click('#help-scratch');
-  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().blocks), ['pb_step']);
+  // Its root block and the step inside it.
+  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().blocks), [
+    'pb_holder',
+    'pb_step',
+  ]);
+  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().sentences), [
+    'click the "Save" Button',
+  ]);
   assert.equal(
     await page.evaluate(() => JSON.parse(localStorage.getItem('pb.tutorial.v1')!).workbench.done),
     true,
@@ -130,7 +140,8 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   assert.ok((await card(page)).waiting);
   await page.click('#tutorial-stop');
   await page.click('#scratch-clear');
-  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().blocks), []);
+  // Cleared: only its root block stays.
+  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().blocks), ['pb_holder']);
 
   assert.deepEqual(files(dir), before, 'nothing is written under the project');
 });

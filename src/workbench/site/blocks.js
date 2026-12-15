@@ -1979,6 +1979,159 @@ window.pbBlocks = (() => {
     },
   };
 
+  // ---- the root block and parked blocks ----
+  // Every work area has one root block that says what it holds (a test, a file's setup, an element
+  // type, a profile's collection): always there, never deleted. A block left loose beside it is
+  // parked: kept in the file at its top level inside parked(...), drawn greyed, never run.
+  B.Blocks.pb_file = {
+    init() {
+      this.setColour('#4b5563');
+      this.setTooltip(
+        "A file's setup: everything it holds outside its tests (hooks, code, groups), each test one locked line. The root of this work area; it is not written into the file.",
+      );
+      this.appendDummyInput('T').appendField(new B.FieldLabel(''), 'LABEL');
+      this.appendStatementInput('BODY').setCheck(null);
+      this.setPreviousStatement(true);
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+  };
+  // A root that holds steps and is never saved: the scratch area, a new step's body.
+  B.Blocks.pb_holder = {
+    init() {
+      this.setColour('#4b5563');
+      this.setTooltip('The root of this work area: what it says is what the steps inside belong to.');
+      this.appendDummyInput('T').appendField(new B.FieldLabel(''), 'LABEL');
+      this.appendStatementInput('BODY').setCheck(null);
+      this.setDeletable(false);
+    },
+  };
+  // A profile's collection, as the Definitions explorer opens a profile or a kind: read only, one
+  // line per entry; a click on an entry opens it.
+  B.Blocks.pb_collection = {
+    init() {
+      this.setColour('#6b6f7b');
+      this.setTooltip(
+        "A profile's collection of definitions: one line per entry. Click an entry to open it.",
+      );
+      this.appendDummyInput('T').appendField(new B.FieldLabel(''), 'LABEL');
+      this.appendStatementInput('BODY').setCheck('pb_defline');
+      this.setDeletable(false);
+    },
+  };
+  B.Blocks.pb_defline = {
+    init() {
+      this.setColour('#8a8f9c');
+      this.appendDummyInput('T')
+        .appendField(new B.FieldLabel(''), 'KIND')
+        .appendField(new B.FieldLabel(''), 'KEY')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'MARK');
+      this.setPreviousStatement(true, 'pb_defline');
+      this.setNextStatement(true, 'pb_defline');
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+  };
+  // A query builder's root: the query is the one block in its slot.
+  B.Blocks.pb_queryroot = {
+    init() {
+      this.setColour('#4b5563');
+      this.setTooltip('The query: the one block in its slot is what it finds.');
+      this.appendValueInput('QUERY').appendField('the query');
+      this.setDeletable(false);
+    },
+  };
+  /** The work area's root: says what it holds; it and the blocks it sits in cannot be deleted. */
+  function setRoot(ws, root, label) {
+    if (label !== undefined && root.getField('LABEL')) root.setFieldValue(label, 'LABEL');
+    root.setDeletable(false);
+    root.pbRoot_ = true;
+    (ws.pbRoots ??= new Set()).add(root);
+    for (let p = root.getParent(); p && p.type !== 'pb_master'; p = p.getParent()) {
+      p.setDeletable(false);
+      p.setMovable(false);
+    }
+    // A test stays in the master block's body, where the canvas frames it.
+    if (root.getParent() || root.type === 'pb_test') root.setMovable(false);
+    refreshParked(ws);
+    // Undo never takes the root away: the work area starts from it.
+    ws.clearUndo?.();
+    return root;
+  }
+  const rootsOf = (ws) => [...(ws.pbRoots ?? [])].filter((r) => !r.isDisposed?.() && r.workspace === ws);
+  /** The first root of the work area (the main one; a split file adds its own). */
+  const rootOf = (ws) => rootsOf(ws)[0] ?? null;
+  const FRAMES = new Set(['pb_master', 'pb_pwconfig', 'pb_defaults']);
+  /** A top block left loose beside the root: parked, never run. A value pill is never loose. */
+  function isLoose(ws, top) {
+    if (!top || top.getParent() || top.outputConnection || FRAMES.has(top.type)) return false;
+    const roots = rootsOf(ws);
+    if (!roots.length) return false;
+    return !roots.some((r) => r.getRootBlock() === top);
+  }
+  const looseOf = (ws) => ws.getTopBlocks(true).filter((t) => isLoose(ws, t));
+  /** Grey every loose stack; a block put back into the root is drawn as usual again. */
+  function refreshParked(ws) {
+    for (const b of ws.getAllBlocks(false))
+      b.getSvgRoot?.()?.classList.toggle('pb-parked', !b.getParent() && isLoose(ws, b));
+  }
+  /** Lay the loose stacks out to the right of everything else. */
+  function placeLoose(ws) {
+    const loose = looseOf(ws);
+    if (!loose.length) return;
+    const others = ws.getTopBlocks(false).filter((t) => !loose.includes(t));
+    let x = 20;
+    for (const t of others) x = Math.max(x, t.getRelativeToSurfaceXY().x + t.getHeightWidth().width + 60);
+    let y = 16;
+    for (const t of loose) {
+      const xy = t.getRelativeToSurfaceXY();
+      t.moveBy(x - xy.x, y - xy.y);
+      y += t.getHeightWidth().height + 24;
+    }
+  }
+  /**
+   * Watch a work area that has a root: loose stacks are greyed as they come and go, and a value pill
+   * dropped loose goes back to the slot it came from (one from the toolbox is taken off again), so
+   * nothing loose is ever lost on save. A work area that keeps everything as it lies (the scratch
+   * area, kept whole in browser storage) says so with keepsLoose.
+   */
+  function watchRoot(ws, opts = {}) {
+    if (ws.pbWatched) return;
+    ws.pbWatched = true;
+    const slotOf = new Map();
+    let queued = false;
+    ws.addChangeListener((e) => {
+      if (e.type === B.Events.BLOCK_MOVE && e.oldParentId && !e.newParentId) {
+        const b = ws.getBlockById(e.blockId);
+        if (b?.outputConnection) slotOf.set(e.blockId, { parent: e.oldParentId, input: e.oldInputName });
+      }
+      if (e.type === B.Events.BLOCK_DRAG && !e.isStart) {
+        const b = ws.getBlockById(e.blockId);
+        if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
+          const was = slotOf.get(b.id);
+          const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
+          if (conn && !conn.targetBlock()) conn.connect(b.outputConnection);
+          else {
+            b.dispose(false);
+            opts.note?.('A value goes in a slot: drop it on one');
+          }
+        }
+        slotOf.delete(e.blockId);
+      }
+      if (e.isUiEvent || queued) return;
+      queued = true;
+      setTimeout(() => {
+        queued = false;
+        if (!ws.isDisposed?.()) refreshParked(ws);
+      }, 0);
+    });
+  }
+  /** A loose stack as the file keeps it: parked(async () => { ... }), its text kept when it came from the file. */
+  function parkedModel(top) {
+    const d = getData(top).parked;
+    return { kind: 'parked', ...(d ?? {}), body: listFrom(top) };
+  }
+
   // One setting as a block of one field: a toggle, a number, a drop-down or text; a value that is a
   // whole map shows as text, changed in its file. On the defaults block it is locked: copy to change.
   B.Blocks.pb_setting = {
@@ -2714,6 +2867,11 @@ window.pbBlocks = (() => {
   function listFrom(first) {
     const out = [];
     for (let b = first; b; b = b.getNextBlock()) {
+      // A file's root is not written: the file is what it holds.
+      if (b.type === 'pb_file') {
+        out.push(...listFrom(b.getInputTargetBlock('BODY')));
+        continue;
+      }
       const d = getData(b);
       // A step's given lines go back as their own lines just above it.
       out.push(...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop) : [toModel(b)]));
@@ -2943,11 +3101,31 @@ window.pbBlocks = (() => {
     if (!opts.append) {
       ws.clear();
       ws.pbHeaders = new Map();
+      ws.pbRoots = new Set();
     }
     // The file header (imports, comments) is not a block: kept aside, put back on save.
     const { header, body } = window.pbHeader.split(model.blocks);
     (ws.pbHeaders ??= new Map()).set(opts.file ?? null, header);
-    const tops = (window.pbFused ? window.pbFused.fold(body) : body).map((m) => toBlockly(ws, m));
+    const tops = [];
+    for (const m of window.pbFused ? window.pbFused.fold(body) : body) {
+      if (m.kind !== 'parked') {
+        tops.push(toBlockly(ws, m));
+        continue;
+      }
+      // A parked block is a loose stack again, greyed; its text is kept for an unchanged save.
+      let first = null;
+      let last = null;
+      for (const x of window.pbFused ? window.pbFused.fold(m.body ?? []) : (m.body ?? [])) {
+        const b = toBlockly(ws, x);
+        if (last) last.nextConnection.connect(b.previousConnection);
+        else first = b;
+        last = b;
+      }
+      if (!first) continue;
+      const { raw, sig, head, tail, close } = m;
+      setData(first, { ...getData(first), parked: { raw, sig, head, tail, close } });
+      tops.push(first);
+    }
     if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();
@@ -2979,7 +3157,9 @@ window.pbBlocks = (() => {
             ? listFrom(t.getInputTargetBlock('BODY'))
             : t.type === 'pb_pwconfig' || t.type === 'pb_defaults'
               ? []
-              : listFrom(t),
+              : isLoose(ws, t)
+                ? [parkedModel(t)]
+                : listFrom(t),
         ),
       ],
       trailer,
@@ -3402,6 +3582,14 @@ window.pbBlocks = (() => {
     info,
     aboutOf,
     load,
+    setRoot,
+    rootOf,
+    rootsOf,
+    isLoose,
+    looseOf,
+    refreshParked,
+    placeLoose,
+    watchRoot,
     fromModel: toBlockly,
     foldOrUnfold,
     save,

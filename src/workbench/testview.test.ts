@@ -105,3 +105,38 @@ test('a test added beside the current one goes in at its place; a removed test i
   );
   assert.deepEqual(plain(tv.merge(m, [2], [])).blocks.length, 4, 'the whole test removed');
 });
+
+test("a file's parked blocks show in every view and go back where they were; new ones go at the end", () => {
+  const parked = (raw: string, s: string) => ({ kind: 'parked', raw, body: [step(s)] });
+  const m = model();
+  m.blocks.splice(3, 0, parked('\n\nparked(...p1)', 'p1') as never);
+  assert.deepEqual(plain(tv.tests(m)).length, 3, 'a parked block is never a test');
+  const v = tv.view(m, [4, 0]);
+  assert.deepEqual(
+    plain(v.blocks).map((b: { kind: string }) => b.kind),
+    ['describe', 'parked'],
+    'the test inside its group, and the file parked block beside it',
+  );
+  // Saved unchanged: the parked block stays between test one and the group.
+  const same = tv.merge(m, [4, 0], plain(v.blocks));
+  assert.deepEqual(
+    plain(same.blocks).map((b: { kind: string }) => b.kind),
+    ['code', 'code', 'test', 'parked', 'describe', 'code'],
+  );
+  // A new loose stack goes at the end; one taken back into a test is gone from the top level.
+  const more = tv.merge(m, [4, 0], [plain(v.blocks)[0], parked(undefined as never, 'p2')]);
+  assert.deepEqual(
+    plain(more.blocks).map((b: { kind: string; body?: { sentence: string }[] }) =>
+      b.kind === 'parked' ? `parked ${b.body![0].sentence}` : b.kind,
+    ),
+    ['code', 'code', 'test', 'describe', 'code', 'parked p2'],
+  );
+  // The setup view places them the same way.
+  const top = plain(m.blocks).filter((b: { kind: string }) => b.kind !== 'parked');
+  assert.deepEqual(
+    plain(tv.placeParked(m.blocks, [...top, parked('\n\nparked(...p1)', 'p1')])).map(
+      (b: { kind: string }) => b.kind,
+    ),
+    ['code', 'code', 'test', 'parked', 'describe', 'code'],
+  );
+});

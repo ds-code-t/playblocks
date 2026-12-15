@@ -1718,7 +1718,7 @@ export const wbDialog = defineOp({
 export const wbAdd = defineOp({
   name: 'wb.add',
   summary:
-    'Add a whole block to the open canvas by its kind (wb.blocks lists them), after the selected step or in view (G6)',
+    'Add a whole block to the open canvas by its kind (wb.blocks lists them): after the selected step, else at the end of the root block; a value goes in a free slot of the selected block',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1900,7 +1900,7 @@ export const wbTab = defineOp({
 export const wbState = defineOp({
   name: 'wb.state',
   summary:
-    'What the Workbench window shows now: the file, the view, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
+    'What the Workbench window shows now: the file, the view, the root block and the blocks parked beside it, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
   tags: COLLAB_READ,
   host: 'session',
   params: {
