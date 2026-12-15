@@ -3,7 +3,7 @@
 status: active
 purpose: Grok GUI test round 2 (docs/review/grok-gui-test-2026-12-14.md Round 2) on Windows Chrome; writes docs/review/gui-test-2026-12-14-r2.md only
 started: 2026-12-15T00:53:02Z
-last seen: 2026-12-15T00:53:04Z
+last seen: 2026-12-15T01:00:01Z
 inbox mark: 2026-12-15T00:53:02Z
 
 ## Log
@@ -43,3 +43,4 @@ inbox mark: 2026-12-15T00:53:02Z
 - 2026-12-14T22:22:55Z ended: GUI test round reported in docs/review/gui-test-2026-12-14.md; claim released
 - 2026-12-15T00:53:02Z started: Grok GUI test round 2 (docs/review/grok-gui-test-2026-12-14.md Round 2) on Windows Chrome; writes docs/review/gui-test-2026-12-14-r2.md only
 - 2026-12-15T00:53:04Z claimed grok-gui-test-r2-2026-12-14
+- 2026-12-15T01:00:01Z r2: TPHS offline, using Casita clone; e2e done (8 files fail), driver running
