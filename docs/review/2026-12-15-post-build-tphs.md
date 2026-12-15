@@ -128,7 +128,7 @@ Claude fix session `fix-1215b` ran from 10:55 to 11:17 MST. Each commit was read
 |---|---|---|
 | B7 | `99c62de5` (10:58) | the test expects `ax.json` in every mode and checks it holds the page's accessibility tree (root, button, textbox, parents) |
 | B8 | `aed07479` (10:58) | the expectation names `INITIATOR`, as the fixture does |
-| B9 | `c7568b08` and `583f43da` (11:17) | stopping a session whose page crashed closes first and detaches after, so `session stop` and `host stop` return (`src/agent/sessions.ts`). `tempDir` runs its cleanup after every cleanup the test registers later, so a test's own `session stop` no longer starts a new host in a folder already removed (`scripts/testkit.ts`, checked by `scripts/testkit.test.ts`). `scripts/e2e-windows-chrome.mjs` runs `scripts/check-leaks.ts` at the end, after a failed part too |
+| B9 | `c7568b08` and `583f43da` (11:17) | stopping a session whose page crashed closes first and detaches after, so `session stop` and `host stop` return (`src/agent/sessions.ts`). `tempDir` runs its cleanup after every cleanup the test registers later, so a test's own `session stop` runs before the folder is removed and starts no new host there (`scripts/testkit.ts`, checked by `scripts/testkit.test.ts`). `scripts/e2e-windows-chrome.mjs` runs `scripts/check-leaks.ts` at the end, after a failed part too |
 
 Before the second run, the last Notepad tab holding exactly "hello from PlayBlocks" was discarded (11:19 MST), so Notepad starts clean on TPHS.
 
