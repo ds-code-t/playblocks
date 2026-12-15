@@ -91,7 +91,7 @@ export const testRun = defineOp({
       const ran = existsSync(ranLog) ? readFileSync(ranLog, 'utf8').split('\n').filter(Boolean).length : 0;
       if (ran === 0)
         throw new PbError('E_NOT_FOUND', 'no step ran: none matched --from or --only', {
-          possibleCause: `each --only item must be a whole step sentence as written in the test (asked: ${JSON.stringify(only ?? [])}${from ? `, from ${JSON.stringify(from)}` : ''}); on the command line give several as a JSON list, --only '["save \\"1\\" as \\"a\\"", "..."]', or repeat --only`,
+          possibleCause: `this may be because each --only item must be a whole step sentence as written in the test (asked: ${JSON.stringify(only ?? [])}${from ? `, from ${JSON.stringify(from)}` : ''}); on the command line give several as a JSON list, --only '["save \\"1\\" as \\"a\\"", "..."]', or repeat --only`,
         });
       return r;
     };

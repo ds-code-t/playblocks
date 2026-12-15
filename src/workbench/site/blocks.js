@@ -336,8 +336,8 @@ window.pbBlocks = (() => {
     ['collapse', 'collapse', () => ({ verb: 'collapse', target: EL() })],
     ['minimize', 'minimize', () => ({ verb: 'minimize', target: EL('Window') })],
     ['maximize', 'maximize', () => ({ verb: 'maximize', target: EL('Window') })],
-    ['accept the next Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
-    ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
+    ['accept the Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
+    ['dismiss the Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
     ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
     [
       "set the browser's",

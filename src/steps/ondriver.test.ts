@@ -167,7 +167,7 @@ test('a picture operand on the desktop is scored: one red Danger button, not 7 (
   });
 });
 
-test('a desktop dialog already open is answered by "the next Dialog"; "the Dialog" needs one (Casita retest 3)', async () => {
+test('a desktop dialog already open is answered by "the Dialog"; with none open the step fails clearly', async () => {
   const withDialog = {
     v: 1,
     kind: 'desktop',
@@ -193,13 +193,9 @@ test('a desktop dialog already open is answered by "the next Dialog"; "the Dialo
     },
   } as unknown as Driver;
   const h = driverHost(driver, process.cwd());
-  await runOnDriver(h, 'dismiss the next Dialog', { mode: 'human' });
+  await runOnDriver(h, 'dismiss the Dialog', { mode: 'human' });
   assert.deepEqual(keys, ['Escape']);
   assert.equal(h.armed, undefined);
-  // No dialog open: "the next" waits for the next step; plain "the Dialog" fails clearly.
-  await runOnDriver(h, 'accept the next Dialog', { mode: 'human' });
-  assert.equal((h as { armed?: { action: string } }).armed?.action, 'accept');
-  h.armed = undefined;
   await assert.rejects(
     runOnDriver(h, 'accept the Dialog', { mode: 'human', dialogWait: 300 }),
     /no dialog is open to accept/,
@@ -417,4 +413,26 @@ test('closing the session window is not done when it only renames', async () => 
     }),
     /did not become closed/,
   );
+});
+
+test('a live session reads `next` and `previous` from `it`, as a test run does', async () => {
+  const page = {
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 400, height: 300 },
+    html: `<html><body>
+      <button data-pb-id="a" data-pb-box="10,10,60,20">A</button>
+      <button data-pb-id="b" data-pb-box="80,10,60,20">B</button>
+      <button data-pb-id="c" data-pb-box="150,10,60,20">C</button></body></html>`,
+  };
+  const acted: string[] = [];
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => page,
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  await runOnDriver(h, 'click the "B" Button, then click the next Button', { mode: 'full' });
+  await runOnDriver(h, 'click the "B" Button, then click the previous Button', { mode: 'full' });
+  assert.deepEqual(acted, ['b', 'c', 'b', 'a']);
 });

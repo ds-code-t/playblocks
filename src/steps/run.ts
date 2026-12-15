@@ -6313,10 +6313,25 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
-    case 'dialog':
-      if (!ctx.session) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
-      ctx.session.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
-      return;
+    case 'dialog': {
+      // On its own (no phrase before it in the sentence to open it): the answer for a dialog that
+      // opens within the step's wait (Dan, 2026-12-14 9:40 PM). A dialog the step before opened was
+      // already answered the moment it opened (a test answers dialogs at once): say so.
+      const s = ctx.session;
+      if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
+      const seen = s.dialogs ?? 0;
+      s.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
+      const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
+      while (s.armed && Date.now() < end) await sleep(100);
+      if (!s.armed) return;
+      s.armed = undefined;
+      throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
+        possibleCause:
+          seen && s.lastDialogBy === 'default'
+            ? `a dialog opened earlier ("${s.lastDialog}") and was dismissed at once; write the step that opens it and the answer in one sentence: click the "Delete" Button, then ${a.dialog} the Dialog, or answer every dialog with a trigger on "page blocked"`
+            : 'this may be because nothing opened a dialog: the step that opens it goes before the answer, in the same sentence',
+      });
+    }
     case 'switch':
       if (a.kind === 'app') {
         const app = await findApp(ctx.ti, a.app ?? { name: text(a.value) }, {
@@ -6349,9 +6364,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           await target.waitForLoadState();
           s.current = target;
         } else {
-          const prev = [...s.history].reverse().find((p) => p !== s.current && s.pages.includes(p));
-          if (!prev) throw new PbError('E_NOT_FOUND', 'there is no previous tab');
-          s.current = prev;
+          // A position from the current tab: the one to its right (next) or to its left (previous),
+          // in the order the tabs opened.
+          const at = s.pages.indexOf(s.current);
+          const t = s.pages[a.tab === 'next' ? at + 1 : at - 1];
+          if (at < 0 || !t)
+            throw new PbError('E_NOT_FOUND', `there is no tab ${a.tab === 'next' ? 'after' : 'before'} this one`, {
+              possibleCause: `this may be because the tabs are in the order they opened (${s.pages.length} open)`,
+            });
+          s.current = t;
         }
         s.history.push(s.current);
         await s.current.bringToFront();
@@ -6913,7 +6934,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
     // every / all with nothing to act on is an error, as with "repeat for every" (2026-12-05
-    // judgment call from docs/research/zero-matches.md: the same word means the same thing).
+    // judgment call: the same word means the same thing).
     if (d.every && n === 0)
       throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
         possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
@@ -6934,7 +6955,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 /**
  * A check on several elements (Dan, voice, 2026-12-04 15:36 to 16:01, locked): each element is
  * checked on its own, then the quantity judges: every / all (each one, and at least one: changed
- * 2026-12-05, docs/research/zero-matches.md), a
+ * 2026-12-05), a
  * plural (more than one, each one), any (at least one), no (none), exactly N (that many). It looks
  * again until it holds or the wait runs out, like any check.
  */
@@ -6971,7 +6992,7 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     for (let i = 0; i < n; i++)
       if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
         ok++;
-    // every / all needs something to check (2026-12-05 judgment call, docs/research/zero-matches.md):
+    // every / all needs something to check (2026-12-05 judgment call):
     // a page that has not drawn its checkboxes yet must not pass "every Checkbox is checked".
     const holds = d.every
       ? (n > 0 && ok === n) || (n === 0 && (currentSettings().emptyEvery ?? 'fail') !== 'fail')

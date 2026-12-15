@@ -161,7 +161,7 @@ async function task(cwd: string, url: string) {
     ['step', 'enter "ada@x.io" into the "Email" Textbox'],
     ['step', 'click the "Save" Button'],
     ['snap.diff'],
-    ['step', 'dismiss the next Dialog, then click the last "Delete" Button'],
+    ['step', 'click the last "Delete" Button, then dismiss the Dialog'],
     ['snap'],
     ['state.digest'],
   ]);
@@ -176,7 +176,7 @@ async function task(cwd: string, url: string) {
         ['step', 'click the "Save" Button', '--diff'],
       ]),
     ],
-    ['step', 'dismiss the next Dialog, then click the last "Delete" Button', '--diff'],
+    ['step', 'click the last "Delete" Button, then dismiss the Dialog', '--diff'],
     ['state.digest'],
   ]);
   await run('batch and --diff, lean', [
@@ -190,7 +190,7 @@ async function task(cwd: string, url: string) {
         ['step', 'click the "Save" Button', '--diff'],
       ]),
     ],
-    ['step', 'dismiss the next Dialog, then click the last "Delete" Button', '--diff'],
+    ['step', 'click the last "Delete" Button, then dismiss the Dialog', '--diff'],
     ['state.digest'],
   ]);
 }

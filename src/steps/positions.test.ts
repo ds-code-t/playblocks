@@ -1,0 +1,58 @@
+// `next` and `previous` are positions from `it`; dialog steps answer the dialog that is open or that
+// the phrase before opens; a "page blocked" trigger answers page dialogs the moment they open.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { bindLine } from './bind.ts';
+import { dialogAnswerOf } from './blocked.ts';
+import { stepEngine } from './core.ts';
+import { checkTriggers } from './triggers.ts';
+
+const plan = (line: string) => bindLine(line, stepEngine()).actions as unknown as Record<string, unknown>[];
+const filterOf = (a: Record<string, unknown>) =>
+  (a.lex as { query: { filters: { word: string; object: { kind: string } }[] } }).query.filters[0];
+
+test('next is the thing after it; previous is the last one before it', () => {
+  const next = plan('click the "A" Button, then click the next Button')[1];
+  assert.equal(filterOf(next).word, 'after');
+  assert.equal(filterOf(next).object.kind, 'it');
+  const prev = plan('click the "A" Button, then click the previous Button')[1];
+  assert.equal(filterOf(prev).word, 'before');
+  assert.match((prev.lex as { text: string }).text, /^the last Button before it$/);
+});
+
+test('next and previous tabs are positions from the current tab', () => {
+  assert.deepEqual(plan('switch to the next Tab'), [{ verb: 'switch', kind: 'tab', tab: 'next' }]);
+  assert.deepEqual(plan('switch to the previous Tab'), [{ verb: 'switch', kind: 'tab', tab: 'previous' }]);
+  assert.deepEqual(plan('switch to the new Tab'), [{ verb: 'switch', kind: 'tab', tab: 'new' }]);
+});
+
+test('a dialog step answers now; a Dialog has no position', () => {
+  assert.deepEqual(plan('click the "Delete" Button, then accept the Dialog')[1], {
+    verb: 'dialog',
+    dialog: 'accept',
+    now: true,
+  });
+  assert.deepEqual(plan('answer "Ava" to the Dialog'), [
+    { verb: 'dialog', dialog: 'accept', value: 'Ava', now: true },
+  ]);
+  assert.deepEqual(plan('dismiss the Dialog'), [{ verb: 'dialog', dialog: 'dismiss', now: true }]);
+  for (const line of [
+    'accept the next Dialog',
+    'dismiss the previous Dialog',
+    'answer "Ava" to the next Dialog',
+  ])
+    assert.throws(() => plan(line), /a Dialog has no position/, line);
+});
+
+test('a "page blocked" trigger answers with its one dialog phrase', () => {
+  checkTriggers({ yes: { on: 'page blocked', step: 'accept the Dialog' } }, 'test');
+  assert.throws(() => checkTriggers({ bad: { on: 'page blocked' } }, 'test'));
+  assert.deepEqual(dialogAnswerOf({ on: 'page blocked', step: 'accept the Dialog' } as never), {
+    action: 'accept',
+  });
+  assert.deepEqual(dialogAnswerOf({ on: 'page blocked', step: 'answer "Ava" to the Dialog' } as never), {
+    action: 'accept',
+    text: 'Ava',
+  });
+  assert.equal(dialogAnswerOf({ on: 'page blocked', step: 'click the "OK" Button' } as never), undefined);
+});

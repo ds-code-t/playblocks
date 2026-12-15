@@ -157,6 +157,9 @@ export interface Session {
   /** Pages in the order they were switched to (for "the previous Tab"). */
   history: Page[];
   armed?: { action: 'accept' | 'dismiss'; text?: string };
+  /** How many page dialogs opened, and who answered the last: the step, a trigger, or the default. */
+  dialogs?: number;
+  lastDialogBy?: 'step' | 'trigger' | 'default';
   lastDialog?: string;
   /** Properties given when it opened or set since (Screen size, Device, ...), as written. */
   props?: Record<string, string>;
@@ -187,12 +190,25 @@ function stateOf(info: TestInfo | undefined): TestState {
   return s;
 }
 
+/** A dialog's standing answer from a "page blocked" trigger (triggers.ts sets it). */
+export type BlockedAnswer = (d: {
+  type: string;
+  message: string;
+}) => { action: 'accept' | 'dismiss'; text?: string } | undefined;
+let blockedAnswer: BlockedAnswer = () => undefined;
+export function onPageBlocked(f: BlockedAnswer): void {
+  blockedAnswer = f;
+}
+
 function watch(page: Page, s: Session): void {
   if ((page as Page & { __pbWatched?: boolean }).__pbWatched) return;
   (page as Page & { __pbWatched?: boolean }).__pbWatched = true;
   page.on('dialog', async (d: Dialog) => {
     s.lastDialog = d.message();
-    const arm = s.armed;
+    s.dialogs = (s.dialogs ?? 0) + 1;
+    // The answer armed by the step, else a "page blocked" trigger's standing answer, else dismiss.
+    const arm = s.armed ?? blockedAnswer({ type: d.type(), message: d.message() });
+    s.lastDialogBy = s.armed ? 'step' : arm ? 'trigger' : 'default';
     s.armed = undefined;
     try {
       if (arm?.action === 'accept') await d.accept(arm.text);
@@ -340,7 +356,7 @@ export interface BrowserPick {
   key?: string;
   name?: string;
   index?: number;
-  which?: 'new' | 'previous';
+  which?: 'new' | 'next' | 'previous';
   user?: string;
 }
 
@@ -355,9 +371,19 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
   if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
   else if (pick.index !== undefined) s = all[pick.index - 1];
   else if (pick.which === 'new') s = all.at(-1);
-  else if (pick.which === 'previous')
-    s = [...st.focused].reverse().find((b) => b !== st.focus && all.includes(b));
-  else if (pick.user) s = [...all].reverse().find((b) => b.openedBy === pick.user);
+  else if (pick.which === 'next' || pick.which === 'previous') {
+    // A position from the browser in use (Dan, 2026-12-14 9:38 PM): the one opened after it, or before.
+    const at = st.focus ? all.indexOf(st.focus) : -1;
+    s = all[pick.which === 'next' ? at + 1 : at - 1];
+    if (at < 0 || !s)
+      throw new PbError(
+        'E_NOT_FOUND',
+        `there is no browser ${pick.which === 'next' ? 'after' : 'before'} this one`,
+        {
+          possibleCause: `this may be because browsers are in the order they opened (${all.length} open)`,
+        },
+      );
+  } else if (pick.user) s = [...all].reverse().find((b) => b.openedBy === pick.user);
   else if (pick.name !== undefined) {
     const want = pick.name.toLowerCase();
     s = all.find((b) => b.name?.toLowerCase() === want);

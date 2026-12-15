@@ -1591,7 +1591,7 @@
     ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any'], 'Joiners and pauses'],
     [
       'dialogWait',
-      'How long "accept the next Dialog" waits for a desktop dialog, ms',
+      'How long "accept the Dialog" waits for a desktop dialog, ms',
       'number',
       'Joiners and pauses',
     ],

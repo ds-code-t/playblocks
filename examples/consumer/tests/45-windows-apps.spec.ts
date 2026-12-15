@@ -96,9 +96,9 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('select "Green" from the "Colour" Combobox');
     await pb('click the "Save" Button, then ensure the "Status" Text is "Saved Ada (agreed) Green"');
     // A modal dialog is a window in the app's tree: accepted with Enter, dismissed with Escape.
-    await pb('dismiss the next Dialog, then click the "Delete" Button');
+    await pb('click the "Delete" Button, then dismiss the Dialog');
     await pb('ensure the "Status" Text is "Kept"');
-    await pb('accept the next Dialog, then click the "Delete" Button');
+    await pb('click the "Delete" Button, then accept the Dialog');
     await pb('ensure the "Status" Text is "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
     // A query belongs in a type's definition (2026-12-13 01:01): the Red Button is defined by it.

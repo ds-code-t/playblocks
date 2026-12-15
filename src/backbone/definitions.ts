@@ -1334,7 +1334,7 @@ export const WORDS: WordDef[] = [
   word('position', 'first'),
   word('position', 'last'),
   ...many('position', 'next, previous, new, other', {
-    note: 'Read by the older reader in front of a type (`the next Dialog`); sorted here as positions by job. Not decided by Dan.',
+    note: '`next` is the thing after `it` on the page, `previous` the one before it (`click the next Button`); for a Tab or a Browser, the one to the right or left of the current one. `new` is the tab or browser opened last; `other` the one that is not current.',
   }),
   rel('in', 'Any', 'inclusion'),
   rel('of', 'Thing', 'inclusion'),
@@ -1476,7 +1476,7 @@ export const WORDS: WordDef[] = [
   ...['go offline', 'go online', 'audit the page'].map((k) => verb(k, [does('-')], 'flow', { note: OLDER })),
   verb('block requests to', [does('Text')], 'flow', { note: OLDER }),
   verb('answer', [puts('Text', 'with', 'Value'), puts('Text', 'to', 'Thing')], 'flow', {
-    note: '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the next Dialog`: the answer a prompt gets.',
+    note: '`answer "/api/orders" with "{{orders}}"`: the page\'s calls to that address get this answer; `with a "500" status` answers with a status. `answer "Ava" to the Dialog`: the answer a prompt gets.',
   }),
   verb('stop answering', [does('Text')], 'flow'),
   verb('advance', [puts('Thing', 'by', 'Value')], 'flow', { note: '`advance the Clock by 2 minutes`.' }),

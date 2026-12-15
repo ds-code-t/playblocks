@@ -1,0 +1,53 @@
+// The "page blocked" trigger's answers (Dan, 2026-12-14 9:40 to 9:44 PM): a dialog that freezes the
+// page (alert, confirm, prompt, "leave this page?") is answered the moment it opens by the first
+// "page blocked" trigger in force whose step is one dialog phrase. Kept apart from triggers.ts,
+// which settings.ts imports, so reading the step does not import the grammar into that cycle.
+import { recordEvent } from '../records/index.ts';
+import { resolve } from '../template/index.ts';
+import { parseSentence } from './grammar.ts';
+import { onPageBlocked } from './session.ts';
+import type { TriggerItem } from './triggers.ts';
+
+/** The answer a "page blocked" trigger gives: its step read as one dialog phrase. */
+export function dialogAnswerOf(
+  item: TriggerItem,
+): { action: 'accept' | 'dismiss'; text?: string } | undefined {
+  const sentence = (item as { step?: string }).step;
+  if (typeof sentence !== 'string') return undefined;
+  try {
+    const actions = parseSentence(sentence).actions;
+    const a = actions.length === 1 ? actions[0] : undefined;
+    if (!a || a.verb !== 'dialog' || !a.dialog) return undefined;
+    return { action: a.dialog, ...(a.value !== undefined ? { text: String(resolve(a.value)) } : {}) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** For one test: the "page blocked" triggers in force answer its page dialogs. */
+export function answerBlockedPages(inForce: { name: string; item: TriggerItem }[]): void {
+  const answers = inForce.filter((x) => x.item.on === 'page blocked');
+  const fired = new Set<string>();
+  onPageBlocked((d) => {
+    for (const { name, item } of answers) {
+      if (item.once && fired.has(name)) continue;
+      const a = dialogAnswerOf(item);
+      if (!a) {
+        recordEvent({
+          type: 'log',
+          level: 'warn',
+          msg: `trigger "${name}": its step is not one dialog phrase (accept the Dialog, dismiss the Dialog, answer "…" to the Dialog)`,
+        });
+        continue;
+      }
+      fired.add(name);
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `trigger: ${name} (page blocked: ${d.type} "${d.message}"): ${a.action}`,
+      });
+      return a;
+    }
+    return undefined;
+  });
+}

@@ -19,11 +19,9 @@ test('history, tabs and dialogs', async ({ page }) => {
   await pb('ensure the Dialog is "Saved!"');
   await pb('click the "Confirm me" Button and accept the Dialog');
   await pb('ensure the "yes" Text is visible');
-  await pb('dismiss the next Dialog');
-  await pb('click the "Confirm me" Button');
+  await pb('click the "Confirm me" Button, then dismiss the Dialog');
   await pb('ensure the "no" Text is visible');
-  await pb('answer "Ava" to the next Dialog');
-  await pb('click the "Prompt me" Button');
+  await pb('click the "Prompt me" Button, then answer "Ava" to the Dialog');
   await pb('ensure the "hi Ava" Text is visible');
   await pb('navigate to "' + site + '/phrases-second.html", then go back');
   await pb('ensure the title is "Main", then go forward, then reload the page');

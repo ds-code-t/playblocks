@@ -212,7 +212,7 @@ export const ADDED: Record<string, string> = {
   advance:
     'A verb with `by`: `advance the Clock by 2 minutes`. the grammar core (2026-12-13), a call for review.',
   answer:
-    'A verb: `answer "/api" with "{{orders}}"` (a page call), `answer "Ava" to the next Dialog` (a prompt). the grammar core (2026-12-13), a call for review.',
+    'A verb: `answer "/api" with "{{orders}}"` (a page call), `answer "Ava" to the Dialog` (a prompt). the grammar core (2026-12-13), a call for review.',
   'stop answering': 'A verb: `stop answering "/api"`. the grammar core (2026-12-13), a call for review.',
   use: 'A verb: `use the "{{keys}}" Passkeys`. the grammar core (2026-12-13), a call for review.',
   track:
@@ -507,19 +507,14 @@ export const OLDER: Older[] = [
   },
   {
     text: 'new / previous / next / other',
-    now: ['switch to the previous Tab', 'click the next Dialog', 'click the new Tab', 'click the other Tab'],
-    call: 'In as position words, by their job (`last` is one). Not decided by Dan.',
+    now: ['switch to the previous Tab', 'click the next Button', 'click the new Tab', 'click the other Tab'],
+    call: 'Position words: `next` is after `it`, `previous` before it; for tabs and browsers, right and left of the current one.',
   },
   {
     text: "Alice's Browser",
     now: ['switch to the "Alice" Browser'],
     out: ['switch to Alice’s Browser'],
     call: 'Out as written: the possessive is parked. A name in front of the type says the same.',
-  },
-  {
-    text: 'accept the next Dialog',
-    now: ['accept the next Dialog'],
-    call: 'In without the answer. With `with "Ava"` the line reads, but as a filter (the Dialog that has "Ava"), not as the answer to give: the answer needs another word (question 7 of the report).',
   },
   {
     text: 'has an error',

@@ -4,7 +4,7 @@
 import type { Action, Driver } from '../driver/index.ts';
 import { defineOp, PbError, raceSignal } from '../registry/index.ts';
 import { diffOutlines, outline, type SNode } from '../snapshot/index.ts';
-import { type DriverHost, runOnDriver as runOnHost } from '../steps/index.ts';
+import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
 import { blockedBy, dialogLine, type Session, type SessionManager } from './sessions.ts';
@@ -114,7 +114,7 @@ async function runWithReceipt(
     if (!s.watch) return;
     timer = setInterval(() => {
       if (!s.watch?.openDialog || answering) return;
-      // An answer armed by "dismiss the next Dialog" is given at once, and the step goes on.
+      // An answer armed by a dialog phrase (`click …, then dismiss the Dialog`) is given at once, and the step goes on.
       if (s.armed) {
         answering = true;
         void answerArmed(s)
@@ -192,7 +192,24 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
     set armed(v) {
       s.armed = v;
     },
+    get answeredEarly() {
+      return s.answeredEarly;
+    },
+    set answeredEarly(v) {
+      s.answeredEarly = v;
+    },
   };
+}
+
+/** The answer a sentence's first phrase gives, when that phrase answers a dialog. */
+function firstDialogPhrase(sentence: string): { action: 'accept' | 'dismiss'; text?: string } | undefined {
+  try {
+    const a = parseSentence(sentence).actions[0];
+    if (a?.verb !== 'dialog' || !a.dialog) return undefined;
+    return { action: a.dialog, ...(a.value !== undefined ? { text: a.value } : {}) };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Answer the open page dialog with the armed answer, if one is armed. Returns what was done. */
@@ -257,8 +274,19 @@ export const stepOp = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
+    // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to
+    // the Dialog`) answers it before anything else; then the page is free for the rest (Dan,
+    // 2026-12-14 9:40 PM: a dialog step answers the dialog that is open).
+    if (s.watch?.openDialog && !s.armed) {
+      const first = firstDialogPhrase(i.sentence);
+      if (first) {
+        s.armed = first;
+        s.answeredEarly = true;
+      }
+    }
     // A dialog already open, with an answer armed by an earlier step, is answered first.
     const early = await answerArmed(s).catch(() => undefined);
+    if (!early) s.answeredEarly = false;
     blockedBy(s);
     // A lean session leaves counters off unless the call asks for them.
     const c = String(i.counters ?? (s.lean ? 'false' : 'short'));

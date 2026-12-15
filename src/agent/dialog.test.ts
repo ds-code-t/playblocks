@@ -123,7 +123,7 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
   assert.equal(acts.length, 1, `acted on ${acts.join(', ')}`);
 });
 
-test('"dismiss the next Dialog, then click" answers the confirm as it opens and goes on (proposal 1)', async () => {
+test('"click …, then dismiss the Dialog" answers the confirm the click opens and goes on', async () => {
   const { Snapshot } = await import('../snapshot/index.ts');
   const page = new Snapshot({
     v: 1,
@@ -171,7 +171,7 @@ test('"dismiss the next Dialog, then click" answers the confirm as it opens and 
   };
   const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;
   const reply = (await stepOp.run(
-    { sentence: 'dismiss the next Dialog, then click the "Delete" Button', timeout: 3000, counters: 'false' },
+    { sentence: 'click the "Delete" Button, then dismiss the Dialog', timeout: 3000, counters: 'false' },
     ctx,
   )) as [{ blocked?: string; dialogs?: string[] }, string];
   assert.deepEqual(answers, ['dismiss']);

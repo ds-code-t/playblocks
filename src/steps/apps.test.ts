@@ -86,16 +86,16 @@ test('drag, tabs and dialogs on a desktop app', async () => {
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+W'] });
   await runOnDriver(h, 'switch to the next Tab');
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+Tab'] });
-  // No dialog appears in the recording: the answer stays armed, nothing is pressed.
-  // How long it looks is the dialogWait setting (Dan, voice, 17:30), not the step timeout.
+  // No dialog appears after the click: the answer fails once the dialogWait setting runs out (not
+  // the step timeout), and the click was made.
   const t0 = Date.now();
-  await runOnDriver(h, 'accept the next Dialog, then click the "File" Menu Item', {
-    timeout: 5000,
-    dialogWait: 300,
-  });
+  await assert.rejects(
+    runOnDriver(h, 'click the "File" Menu Item, then accept the Dialog', { timeout: 5000, dialogWait: 300 }),
+    /no dialog is open to accept/,
+  );
   assert.ok(Date.now() - t0 < 2500, `looked ${Date.now() - t0} ms`);
-  assert.equal(h.armed?.action, 'accept');
-  assert.equal(b.calls.at(-1)?.fn, 'click');
+  assert.equal(h.armed, undefined);
+  assert.ok(b.calls.some((c) => c.fn === 'click'));
 });
 
 test('apps: open, find by title, switch, close; launched ones close at the end, found ones stay', async () => {

@@ -155,14 +155,14 @@ try {
     await click(await aim('#alert'));
     const snap = await A('snap', '--max', '5');
     const chat = await A('chat', 'send', 'after alert');
-    const step = await A('step', 'accept the next Dialog');
-    // The agent answers the open alert as its reply says (the page stays blocked until then).
-    const answer = await A('dialog', 'accept');
+    // The agent answers the open alert with a step (the page stays blocked until then).
+    const step = await A('step', 'accept the Dialog');
+    const answer = step;
     const after = await A('chat', 'send', 'after the alert closed');
-    const ok = snap.ok && chat.ok && answer.ok && after.ok;
+    const ok = snap.ok && chat.ok && step.ok && after.ok;
     return {
       result: ok ? 'pass' : 'fail',
-      evidence: `snap ${snap.ok ? 'ok' : snap.err?.code}; chat send ${chat.ok ? 'ok' : chat.err?.code}; step accept ${step.ok ? 'ok' : `${step.err?.code} ${step.err?.msg}`}; dialog accept ${answer.ok ? 'ok' : `${answer.err?.code} ${answer.err?.msg}`}; chat send after ${after.ok ? 'ok' : after.err?.code}`,
+      evidence: `snap ${snap.ok ? 'ok' : snap.err?.code}; chat send ${chat.ok ? 'ok' : chat.err?.code}; step accept ${step.ok ? 'ok' : `${step.err?.code} ${step.err?.msg}`}; chat send after ${after.ok ? 'ok' : after.err?.code}`,
       notes: 'P: headless, so what the person sees of the alert is not observable here',
     };
   });

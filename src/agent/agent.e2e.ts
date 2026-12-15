@@ -69,10 +69,10 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const ex = await cli('find.explain', 'role=button AND NOT text=Nope');
     assert.ok(ex.ok, JSON.stringify(ex.err));
     assert.match((ex.items![0] as { text: string }).text, /read as: \(role=button AND \(NOT text=Nope\)\)/);
-    // A live session answers page dialogs now (A38, Phase 65 to 70): the step sets up the answer
-    // for the next dialog, and nothing is open, so nothing is blocked.
-    const armed = await cli('step', 'accept the next Dialog');
-    assert.ok(armed.ok, JSON.stringify(armed.err));
+    // A dialog step with no dialog open and none opening fails clearly, and nothing is left blocked.
+    const none = await cli('step', 'accept the Dialog', '--timeout', '500');
+    assert.equal(none.ok, false);
+    assert.equal(none.err?.code, 'E_NOT_FOUND');
     assert.equal(((await cli('session', 'list')).items as { blocked?: string }[])[0].blocked, undefined);
     // A collapsed section is expanded the way a person would.
     const inside = await cli('act', 'click', 'the "Inside" Button');

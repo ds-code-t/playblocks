@@ -74,7 +74,9 @@ export interface Session {
   lean?: boolean;
   /** The last plain screenshot this session took: screenshot.diff's default other side. */
   lastScreen?: string;
-  /** An answer armed by "accept|dismiss the next Dialog" for the next page dialog (live step). */
+  /** The step's dialog phrase answered the dialog that was open before the sentence ran. */
+  answeredEarly?: boolean;
+  /** An answer armed by a dialog step (or the phrase before it) for the page dialog (live step). */
   armed?: { action: 'accept' | 'dismiss'; text?: string };
   /** Locals from the last uncaught pause. The pageerror row consumes them. */
   exceptionLocals?: string;

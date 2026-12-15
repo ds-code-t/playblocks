@@ -423,10 +423,20 @@ function thingOf(r: N, c: BindCtx): Operand {
       t.count = { word: COUNT_OF[str(det.word) ?? ''] ?? (det.word as never), n: Number(det.count) };
   }
   if (r.number === 'many') t.plural = true;
-  if (isNode(r.position)) {
+  // `next` and `previous` are positions from "it" (Dan, 2026-12-14 9:34 to 9:38 PM, locked):
+  // `the next Button` is the first Button after it, `the previous Button` the last one before it.
+  const word = isNode(r.position) && idOf(r.position) === 'position.end' ? str(r.position.word) : undefined;
+  if (word === 'next' || word === 'previous') {
+    t.filters.push({
+      kind: 'couple',
+      word: word === 'next' ? 'after' : 'before',
+      object: { kind: 'it', word: 'it' },
+    });
+    if (word === 'previous') t.position = { n: 1, fromEnd: true };
+  } else if (isNode(r.position)) {
     const pos = positionOf(r.position, c.line);
     if (!pos)
-      throw cannot(r, c.line, `"${r.position.word}" says which one only for a Tab, a Window or a Dialog`);
+      throw cannot(r, c.line, `"${r.position.word}" says which one only for a Tab, a Window or a Browser`);
     if (t.quant === 'every' && !pos.to) t.nth = pos;
     else t.position = pos;
   }
@@ -1257,6 +1267,19 @@ const typeOf = (r: Reading | undefined): string | undefined =>
   isNode(r) && idOf(r) === 'noun.thing' ? str(r.type) : undefined;
 const nameOf = (r: Reading | undefined): string | undefined =>
   isNode(r) && r.name !== undefined ? textOf(r.name as string) : undefined;
+/**
+ * A dialog step names the dialog that is open, or the one the phrase before it opens. A dialog
+ * has no position on the page, so `next` and `previous` do not apply to it; a standing answer for
+ * every dialog is a trigger on the page being blocked.
+ */
+function dialogPosition(n: N, line: string, verb: string) {
+  return cannot(
+    n,
+    line,
+    `a Dialog has no position: write the step that opens it, then \`${verb === 'answer' ? 'answer "…" to' : verb} the Dialog\` (\`click the "Delete" Button, then ${verb === 'answer' ? 'answer "Ava" to' : verb} the Dialog\`), or answer every dialog with a trigger on "page blocked"`,
+  );
+}
+
 const positionWord = (r: Reading | undefined): string | undefined =>
   isNode(r) && isNode(r.position) ? str(r.position.word) : undefined;
 
@@ -1364,11 +1387,12 @@ function place(r: Reading | undefined, verb: StepAction['verb'], v: VerbInput): 
       return {
         verb,
         kind: t === 'Tab' ? 'tab' : t === 'Window' ? 'window' : 'browser',
-        // `the next Tab` is the one just opened (the older reader's reading).
-        ...(pos === 'new' || pos === 'next'
+        // `the new Tab` is the one just opened; `next` and `previous` are positions from the current
+        // one (Dan, 2026-12-14 9:38 PM, locked): the tab to its right, the tab to its left.
+        ...(pos === 'new'
           ? { tab: 'new' as const }
-          : pos === 'previous'
-            ? { tab: 'previous' as const }
+          : pos === 'next' || pos === 'previous'
+            ? { tab: pos }
             : {}),
         ...(name !== undefined ? { value: name } : {}),
         ...(isNode(r) && isNode(r.position) && idOf(r.position) === 'position.nth'
@@ -1409,10 +1433,12 @@ defineBinder('open', (v) => {
 for (const k of ['accept', 'dismiss'] as const)
   defineBinder(k, (v) => {
     if (typeOf(v.a) === 'Dialog') {
+      if (positionWord(v.a) === 'next' || positionWord(v.a) === 'previous')
+        throw dialogPosition(v.node, v.ctx.line, k);
       // An answer to a prompt is its own step: `with "Ava"` here would only describe the Dialog.
-      if (isNode(v.a) && many((v.a as N).filters).length && positionWord(v.a) === 'next')
-        throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the next Dialog`');
-      return { verb: 'dialog', dialog: k, ...(positionWord(v.a) === 'next' ? {} : { now: true }) };
+      if (isNode(v.a) && many((v.a as N).filters).length)
+        throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the Dialog`');
+      return { verb: 'dialog', dialog: k, now: true };
     }
     return { verb: k === 'accept' ? 'click' : 'close', ...el(v.a, v.ctx) };
   });
@@ -1664,14 +1690,12 @@ defineBinder('block requests to', (v) => ({ verb: 'network', net: 'block', value
 defineBinder('stop answering', (v) => ({ verb: 'network', net: 'stop', value: slotText(v.a) }));
 defineBinder('answer', (v) => {
   const b = need(v.b, v, 'the answer');
-  // `answer "Ava" to the next Dialog`: the answer a prompt gets.
-  if (v.link === 'to')
-    return {
-      verb: 'dialog',
-      dialog: 'accept',
-      value: slotText(v.a),
-      ...(positionWord(b) === 'next' ? {} : { now: true }),
-    };
+  // `answer "Ava" to the Dialog`: the answer a prompt gets.
+  if (v.link === 'to') {
+    if (positionWord(b) === 'next' || positionWord(b) === 'previous')
+      throw dialogPosition(v.node, v.ctx.line, 'answer');
+    return { verb: 'dialog', dialog: 'accept', value: slotText(v.a), now: true };
+  }
   if (isNode(b) && idOf(b) === 'noun.value' && b.type === 'status')
     return { verb: 'network', net: 'answer', value: slotText(v.a), status: Number(nameOf(b)) };
   return { verb: 'network', net: 'answer', value: slotText(v.a), input: slotText(b) };

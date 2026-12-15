@@ -36,6 +36,10 @@ export const TRIGGER_ON = [
   'test time',
   'loop',
   'signal',
+  // The page is blocked (Dan, 2026-12-14 9:40 to 9:44 PM): a dialog that freezes it (alert,
+  // confirm, prompt, "leave this page?"). It fires the moment one opens, not at a safe point: the
+  // page answers nothing until then. Its step is the answer: accept, dismiss or answer "…" to the Dialog.
+  'page blocked',
 ] as const;
 export type TriggerOn = (typeof TRIGGER_ON)[number];
 
@@ -120,6 +124,11 @@ export function checkTriggers(v: unknown, where: string): void {
       throw new PbError('E_INPUT', `trigger "${name}" in ${where}: ${t.on} needs over (ms)`);
     if (t.onLimit && !['fail', 'end step'].includes(t.onLimit))
       throw new PbError('E_INPUT', `trigger "${name}" in ${where}: onLimit is fail or end step`);
+    if (t.on === 'page blocked' && typeof (t as { step?: unknown }).step !== 'string')
+      throw new PbError(
+        'E_INPUT',
+        `trigger "${name}" in ${where}: page blocked answers with one step: accept the Dialog, dismiss the Dialog, or answer "…" to the Dialog`,
+      );
     if (t.reach && !['this', 'nested', 'after'].includes(t.reach))
       throw new PbError('E_INPUT', `trigger "${name}" in ${where}: reach is this, nested or after`);
   }
@@ -240,7 +249,7 @@ export async function fireTriggersAt(
   states.set(ti, st);
   const t0 = started.get(ti) ?? Date.now();
   for (const { name, item } of list) {
-    if (['step time', 'test time', 'loop'].includes(item.on)) continue;
+    if (['step time', 'test time', 'loop', 'page blocked'].includes(item.on)) continue;
     let s = st.get(name);
     if (!s) {
       const base = phraseStart.get(ti);

@@ -34,6 +34,7 @@ import { releaseTestLocks } from './lock.ts';
 import { currentSettings, triggersInForce } from './settings.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
+import { answerBlockedPages } from './blocked.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
@@ -162,10 +163,12 @@ export const test = dataTest.extend<StepFixtures>({
       await remoteTestStart(info);
       pruneOldRecords(info);
       // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
-      triggerTestStart(info);
       const testScope = getTestScope(info)!;
       {
         const { triggers, definedAt } = triggersInForce(testScope);
+        const placed = triggersHere(triggers, definedAt, testScope);
+        triggerTestStart(info);
+        answerBlockedPages(placed);
         const dogs = triggersHere(triggers, definedAt, testScope).filter((x) => x.item.on === 'test time');
         if (dogs.length) watchStep(testScope, dogs, info);
       }

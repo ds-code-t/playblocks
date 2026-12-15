@@ -318,7 +318,7 @@ function safePath(cwd: string, file: string): string {
   if (relative(resolve(cwd), p).split(sep).includes('node_modules'))
     throw new PbError('E_INPUT', `${file} is an installed package's file, not the project's`, {
       possibleCause:
-        "PlayBlocks' own definitions are not edited from a project; copy one into a project profile to override it (profile.entry <profile> --section … --key … --action copy)",
+        "this may be because PlayBlocks' own definitions are not edited from a project; copy one into a project profile to override it (profile.entry <profile> --section … --key … --action copy)",
     });
   return p;
 }

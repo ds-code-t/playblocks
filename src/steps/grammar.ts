@@ -384,7 +384,7 @@ export interface StepAction {
   /** wait for loading to finish */
   loading?: boolean;
   /** switch to: new, previous, or a titled Tab/Window (in target). */
-  tab?: 'new' | 'previous';
+  tab?: 'new' | 'next' | 'previous';
   /** What switch/close acts on. */
   kind?: 'tab' | 'window' | 'app' | 'browser' | 'element';
   /** switch to the 2nd Browser: its place in the order browsers were opened (1-based). */
@@ -404,11 +404,11 @@ export interface StepAction {
   place?: 'app' | 'page';
   /** log: the level (trace, debug, info, warn, error; error fails the step). */
   level?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
-  /** dialog: accept or dismiss the next dialog; value is the prompt text. */
+  /** dialog: accept or dismiss the dialog that is open or that the phrase before opens; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
   /**
-   * "dismiss the Dialog" (no "next"): answer the dialog open now (desktop), waiting briefly for one.
-   * "the next Dialog" answers the one the next action opens, or one already open.
+   * Always set on a dialog step (Dan, 2026-12-14 9:40 PM): the dialog open now, or the one the phrase
+   * before it opens (that phrase arms the answer), or one that opens within the step's wait.
    */
   now?: boolean;
   /** run "key" with "{{order}}": the input passed to the flow. */
@@ -756,9 +756,9 @@ export const VERBS: VerbSig[] = [
   {
     verb: 'dialog',
     words: ['accept', 'dismiss'],
-    slots: [{ joiner: 'the next Dialog' }],
+    slots: [{ joiner: 'the Dialog' }],
     drivers: ['browser', 'desktop'],
-    example: 'accept the next Dialog',
+    example: 'accept the Dialog',
   },
   {
     verb: 'open',
@@ -4090,7 +4090,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'collapse', example: 'collapse the "Details" Section' },
   { verb: 'minimize', example: 'minimize the "Chat" Window' },
   { verb: 'maximize', example: 'maximize the "Chat" Window' },
-  { verb: 'dialog', example: 'accept the next Dialog' },
+  { verb: 'dialog', example: 'accept the Dialog' },
   { verb: 'open', example: 'open the "Notepad" App' },
   { verb: 'clip', example: 'ensure the "Checkout" Clip likeness is at least 80' },
   { verb: 'frozen', example: 'ensure the "Receipt" Frozen Page likeness is at least 70' },
@@ -4169,7 +4169,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'click', example: 'click the "Seven" Button in the "Calculator" App' },
   { verb: 'close', example: 'close the App' },
   { verb: 'close', example: 'close the "Notepad" App' },
-  { verb: 'dialog', example: 'answer "Ava" to the next Dialog' },
+  { verb: 'dialog', example: 'answer "Ava" to the Dialog' },
   { verb: 'if', example: 'if the "Accept cookies" Button is visible then click it' },
   { verb: 'repeat', example: 'for every "Order" Row, click it' },
   { verb: 'repeat', example: '3 times, click the "Add" Button' },
@@ -4197,7 +4197,7 @@ export const PHRASES: { verb: string; example: string }[] = [
     example:
       'click the "Menu" Button, then if "{{note}}" has a value then enter "{{note}}" into the "Note" Textbox',
   },
-  { verb: 'dialog', example: 'dismiss the next Dialog' },
+  { verb: 'dialog', example: 'dismiss the Dialog' },
   { verb: 'click', example: 'click every "Remove" Button' },
   { verb: 'click', example: 'click the Button starting with "Sav"' },
   { verb: 'assert', example: 'verify the "Total" Text contains "12"' },
@@ -4321,7 +4321,7 @@ export const LEGACY_PHRASES: { verb: string; example: string }[] = [
   { verb: 'click', example: 'click the "Seven" Button in the "Calculator" App' },
   { verb: 'close', example: 'close the App' },
   { verb: 'close', example: 'close the "Notepad" App' },
-  { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
+  { verb: 'dialog', example: 'accept the Dialog with "Ava"' },
   { verb: 'if', example: 'if the "Accept cookies" Button is visible, click it' },
   // The locked grammar (batches 17 to 28).
   { verb: 'repeat', example: 'for every "Order" Row, click it' },
@@ -4342,7 +4342,7 @@ export const LEGACY_PHRASES: { verb: string; example: string }[] = [
     example:
       'click the "Menu" Button, then if {{note}} has a value, enter "{{note}}" into the "Note" Textbox',
   },
-  { verb: 'dialog', example: 'dismiss the next Dialog' },
+  { verb: 'dialog', example: 'dismiss the Dialog' },
   { verb: 'click', example: 'click every "Remove" Button' },
   { verb: 'click', example: 'click the Button starting with "Sav"' },
   { verb: 'assert', example: 'verify the "Total" Text contains "12"' },
@@ -4455,7 +4455,7 @@ export const VERB_HELP: Record<string, string> = {
     'Minimize a window or panel (its type says how; its Minimize button by default); it ends minimized.',
   maximize:
     'Maximize a window or panel (its type says how; its Maximize button by default); it ends maximized.',
-  dialog: 'Accept or dismiss the next dialog, optionally answering it.',
+  dialog: 'Accept or dismiss the dialog that is open, or the one the phrase before opens; answer a prompt with text.',
   open: 'Open a browser for a user ("in Alice\'s Browser"), a desktop app, or an element (its type says how; a dialog is shown, a disclosure opened); an element ends visible.',
   context: 'Run the following steps inside a frame or region.',
   run: 'Run a named step or flow.',

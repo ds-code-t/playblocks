@@ -51,8 +51,10 @@ export interface DriverHost {
   snap(): Promise<Snapshot>;
   /** Give input: the place to take turns (the desktop lock) or check shared control. */
   input<T>(fn: () => Promise<T>): Promise<T>;
-  /** "accept the next Dialog" on a desktop: what to do with the next dialog that opens. */
+  /** A dialog phrase on a desktop: the answer for the dialog that opens. */
   armed?: { action: 'accept' | 'dismiss'; text?: string };
+  /** A dialog the step's host answered before the sentence ran (it was open already). */
+  answeredEarly?: boolean;
 }
 
 /** What carries over from one phrase to the next in a sentence (or a pb() call). */
@@ -67,7 +69,7 @@ export interface DriverRunOptions {
   mode?: 'human' | 'full';
   /** ms for waits and checks. */
   timeout?: number;
-  /** ms "accept/dismiss the next Dialog" waits for a desktop dialog (the dialogWait setting; 3000). */
+  /** ms a dialog phrase waits for a desktop dialog (the dialogWait setting; 3000). */
   dialogWait?: number;
   /** Resolve a value as written ({{templates}}); the Workbench passes values through as they are. */
   text?: (v: string) => string;
@@ -437,6 +439,7 @@ export async function runOnDriver(
   const timeout = opts.timeout ?? 5000;
   const T = (v: string | undefined) => (v === undefined ? '' : opts.text ? opts.text(v) : v);
   const actions = typeof sentence === 'string' ? parseSentence(sentence).actions : sentence;
+  const lexicon = actions.some((a) => a.lex?.query) ? await import('../lexicon/index.ts') : undefined;
   const st = opts.state ?? {};
   const done: string[] = [];
   const saved: Record<string, string> = {};
@@ -463,6 +466,26 @@ export async function runOnDriver(
     );
   const desc = (a: StepAction, t = a.target): string => {
     if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
+    // A description the locked grammar reads with "it" in it (`the Button after it`, and `the next
+    // Button`, which is the same): "it" is the element the step before found. Without this the
+    // live runner acted on "it" itself (2026-12-14 evening: `click the Button after it` clicked B
+    // again, where a test run clicks C).
+    if ('it' in t && t === a.target && a.lex?.query && lexicon && hasIt(a.lex.query)) {
+      if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+      if (/^(w\d+)?(f\d+)*n\d+$/.test(st.prev))
+        throw new PbError(
+          'E_UNSUPPORTED',
+          `"${a.lex.text}" needs the step before to describe its element, not a ref`,
+          {
+            possibleCause:
+              'the step before may have acted on a ref (n12): describe that element in words instead',
+          },
+        );
+      const mark = '\u0001it\u0001';
+      const written = lexicon.writeOperand(withIt(a.lex.query, mark) as never);
+      st.prev = written.split(`"${mark}"`).join(st.prev);
+      return st.prev;
+    }
     st.prev = words(t);
     return st.prev;
   };
@@ -534,7 +557,7 @@ export async function runOnDriver(
         if (Date.now() > end)
           throw new PbError('E_STATE', `${q} is disabled`, {
             possibleCause:
-              'a dialog in front of it may need an answer first (accept or dismiss the next Dialog), or wait until it is enabled',
+              'a dialog in front of it may need an answer first (accept or dismiss the Dialog), or it may still be disabled',
           });
         await sleep(200);
         n = await target(q);
@@ -683,7 +706,14 @@ export async function runOnDriver(
       msg: `${said}: it is ${state === 'gone' ? 'closed' : state}`,
     });
   };
-  for (const a of actions) {
+  for (const [i, a] of actions.entries()) {
+    // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
+    // click opens is answered the moment it opens (Dan, 2026-12-14 9:40 PM; as a test run does).
+    const after = actions[i + 1];
+    if (after?.verb === 'dialog' && a.verb !== 'dialog' && h.kind !== 'desktop') {
+      h.armed = { action: after.dialog!, text: after.value !== undefined ? T(after.value) : undefined };
+      (after as { preArmed?: boolean }).preArmed = true;
+    }
     // Named under the hood (call 19): allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {
@@ -839,28 +869,36 @@ export async function runOnDriver(
         // the answer is armed on the host, and the agent's step answers the next page dialog the
         // moment it opens (Grok report proposal 1). An open dialog is answered with `dialog`.
         if (h.kind !== 'desktop') {
-          if (a.now)
-            throw new PbError(
-              'E_UNSUPPORTED',
-              `"${a.dialog} the Dialog" answers one that is open: use dialog ${a.dialog}`,
-              {
-                possibleCause: `"${a.dialog} the next Dialog" arms the answer for the dialog the next phrase opens, so it may need a phrase after it`,
-              },
-            );
-          h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+          // The dialog open now (answered by the host before the sentence ran), the one the phrase
+          // before opened (armed before it), or one that opens within the step's wait.
+          if (h.answeredEarly) {
+            h.answeredEarly = false;
+            break;
+          }
+          if (!(a as { preArmed?: boolean }).preArmed)
+            h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+          const end = Date.now() + timeout;
+          while (h.armed && Date.now() < end) await sleep(100);
+          if (h.armed) {
+            h.armed = undefined;
+            throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
+              possibleCause:
+                'this may be because the step that opens it goes after the answer; it goes before the answer, in the same sentence: click the "Delete" Button, then accept the Dialog',
+            });
+          }
           break;
         }
         h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
-        // A dialog already open is answered now (Casita retest 3: "dismiss the next Dialog" with
-        // the Confirm box already up passed in 4 ms and left it open). "dismiss the Dialog" (no
-        // "next") waits for one and fails when none shows.
+        // A dialog already open is answered now; otherwise the step waits for one and fails when
+        // none shows.
         if (await dialogOpen()) await answerDialog();
         else if (a.now) {
           await answerDialog();
           if (h.armed) {
             h.armed = undefined;
             throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
-              possibleCause: `this may be because "${a.dialog} the next Dialog" answers the one the next step opens`,
+              possibleCause:
+                'this may be because nothing opened one: the step that opens it goes before the answer, in the same sentence',
             });
           }
         }
@@ -1112,4 +1150,21 @@ function noteInput(
     ...(action.key ? { key: action.key } : {}),
     ...(action.text !== undefined ? { chars: action.text.length } : {}),
   });
+}
+
+/** Whether a locked-grammar operand refers to "it" anywhere (a relation's other side). */
+function hasIt(q: unknown): boolean {
+  if (!q || typeof q !== 'object') return false;
+  const o = q as { kind?: string; word?: string };
+  if (o.kind === 'it' && o.word !== 'them') return true;
+  return Object.values(q).some((v) => (Array.isArray(v) ? v.some(hasIt) : typeof v === 'object' && hasIt(v)));
+}
+
+/** The operand with each "it" written as a quoted mark, put back as the earlier element's words. */
+function withIt(q: unknown, mark: string): unknown {
+  if (!q || typeof q !== 'object') return q;
+  if (Array.isArray(q)) return q.map((x) => withIt(x, mark));
+  const o = q as { kind?: string; word?: string };
+  if (o.kind === 'it' && o.word !== 'them') return { kind: 'value', quote: 'double', text: mark };
+  return Object.fromEntries(Object.entries(q).map(([k, v]) => [k, withIt(v, mark)]));
 }

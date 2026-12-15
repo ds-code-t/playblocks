@@ -1923,7 +1923,7 @@ export const OPEN: { topic: string; source: string; proposal?: string }[] = [
   { topic: 'the level words of `log`, as adverbs', source: '2026-12-12 13:45 to 14:22' },
   {
     topic:
-      'may a verb use a grammar word as its own slot word (`accept the next Dialog with "Ava"`, `track it as a "case"`, `press … for Mac`)',
+      'may a verb use a grammar word as its own slot word (`track it as a "case"`, `press … for Mac`)',
     source: '2026-12-13 00:53; review question 19',
   },
   {
@@ -2103,18 +2103,13 @@ export const UNCOVERED: Uncovered[] = [
   },
   {
     text: 'new / previous / next / other',
-    what: '`switch to the previous Tab`, `the new Tab`, `the next Dialog`',
-    fits: 'words in front of a type with no entry: positions by job (`last` is one), or states',
+    what: '`switch to the previous Tab`, `the new Tab`, `click the next Button`',
+    fits: 'positions: `next` after `it`, `previous` before it; tabs and browsers by their order'
   },
   {
     text: "Alice's Browser",
     what: '`switch to Alice’s Browser`, `in User Mary Ann’s Browser`',
     fits: 'the possessive (parked)',
-  },
-  {
-    text: 'accept the next Dialog',
-    what: '`accept the next Dialog with "Ava"`: arms an answer before the dialog is there',
-    fits: '`with` as a slot word; `the next` has no entry',
   },
   {
     text: 'has an error',

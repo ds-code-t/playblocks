@@ -70,8 +70,8 @@ export interface Settings {
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
   /**
-   * How long `accept/dismiss the next Dialog` waits for a desktop dialog after the phrase that
-   * follows it, in ms (Dan, voice, 2026-12-04 17:30, locked: an ordinary setting, 3 s by default).
+   * How long `accept the Dialog` (or dismiss) waits for a desktop dialog to open, in ms (3 s by
+   * default).
    */
   dialogWait: number;
   /**
@@ -583,7 +583,7 @@ export const SETTINGS_HELP: Record<string, string> = {
   maskShortValues:
     'Also mask values shorter than 3 characters inside free text (logs, page text); off by default, since masking every "4" wrecks the logs.',
   dialogWait:
-    'How long "accept the next Dialog" (or dismiss) waits for a desktop dialog after the next phrase before leaving the answer for a later one (ms).',
+    'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
   intrusiveness:
