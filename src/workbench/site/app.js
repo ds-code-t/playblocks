@@ -1440,6 +1440,7 @@
         const [r] = await call('select.parse', { q: initial });
         const top = window.pbBlocks.queryToBlocks(qws, r.tree);
         top.moveBy(20, 20);
+        window.pbQueryParts.keepAll(qws);
       } catch (e) {
         status(e.message, true);
       }

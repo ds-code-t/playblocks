@@ -45,3 +45,32 @@ test('every query block uses it', () => {
     assert.ok(js.includes(b), b);
   assert.match(js, /const group = \(word, colour\) => \(\{\n {4}onchange: keepInQuery/);
 });
+
+// Locally run e2e (canvasclean, 1 in 3 runs): a read right after the query was built found a part
+// still movable, because onchange waits for the events. keepAll applies the rule at once.
+test('keepAll applies the rule to every part of a new query at once', () => {
+  const window: { pbQueryParts?: { keepInQuery(this: unknown): void; keepAll(ws: unknown): void } } = {};
+  runInNewContext(site('queryparts.js'), { window });
+  const qp = window.pbQueryParts!;
+  const mk = (parent: unknown) => {
+    let movable = true;
+    return {
+      workspace: {},
+      isInFlyout: false,
+      onchange: qp.keepInQuery,
+      getParent: () => parent,
+      isMovable: () => movable,
+      setMovable(v: boolean) {
+        movable = v;
+      },
+    };
+  };
+  const top = mk(null);
+  const a = mk(top);
+  const b = mk(a);
+  qp.keepAll({ getAllBlocks: () => [top, a, b] });
+  assert.deepEqual(
+    [top, a, b].map((x) => x.isMovable()),
+    [true, false, false],
+  );
+});

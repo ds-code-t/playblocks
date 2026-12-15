@@ -63,6 +63,8 @@ test('wb.snap shows the window in tagged parts; --since answers "same" until the
   assert.ok(Array.isArray(deep.blocks));
   assert.equal(deep.saved, 'wb.html');
   // CSS on a saved snapshot is written css=… (a bare query is read as an element description).
-  const q = await agent('snapshot.query', 'wb.html', 'css=[data-pb=block]');
-  assert.ok(JSON.stringify(q).includes('click the'), JSON.stringify(q).slice(0, 300));
+  // The saved window holds the step's block part with its label (a match names its element by
+  // role and accessible name, which a Blockly block has none of, so the label is in the query).
+  const q = await agent('snapshot.query', 'wb.html', 'css=[data-pb=block][data-pb-label*="click the"]');
+  assert.ok(q?.ref, JSON.stringify(q));
 });

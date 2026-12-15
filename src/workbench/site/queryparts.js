@@ -9,6 +9,11 @@
     const inside = !!this.getParent();
     if (this.isMovable() === inside) this.setMovable(!inside);
   }
-  const api = { keepInQuery };
+  /** Every part of a workspace at once, right after a query is built (Blockly runs onchange only
+   * once its events fire, a moment later: a read right after the build saw parts still movable). */
+  function keepAll(ws) {
+    for (const b of ws.getAllBlocks(false)) if (b.onchange === keepInQuery) keepInQuery.call(b);
+  }
+  const api = { keepInQuery, keepAll };
   if (typeof window !== 'undefined') window.pbQueryParts = api;
 })();
