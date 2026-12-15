@@ -170,7 +170,7 @@ import {
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
-import { maybePause } from './breakpoints.ts';
+import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
@@ -7151,8 +7151,22 @@ export async function pb(
   const ti = info();
   const ctx = await newCtx(opts, ti, allActions(plan.actions)[0]);
   ctx.sentence = sentence;
-  // A Workbench run may stop here first (a breakpoint, or stepping).
-  await maybePause(sentence, ti, ctx.page);
+  // A Workbench run may play only part of the test (from the playhead, or the selection): a step
+  // outside it is skipped and logged; after the selection's last step the test ends (Q19).
+  const verdict = scopeVerdict(sentence);
+  if (verdict === 'skip') {
+    recordEvent({ type: 'deep', kind: 'skipped', msg: `not in the selection: ${sentence}` });
+    return undefined;
+  }
+  if (verdict === 'end') ti?.skip(true, 'the selection has run to its end');
+  noteStep(sentence, ti);
+  // A Workbench run may stop here first (a breakpoint, stepping, or a pause or stop asked from outside).
+  const asked = takeRequest();
+  if (asked === 'stop')
+    throw new PbError('E_STATE', `stopped from the Workbench before: ${sentence}`, {
+      possibleCause: 'this may be because the person or the agent pressed Stop',
+    });
+  await maybePause(sentence, ti, ctx.page, asked === 'pause');
   if (opts.reuse === 'run') {
     if (!opts.name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {

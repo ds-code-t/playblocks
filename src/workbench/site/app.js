@@ -9,7 +9,7 @@
     $('#status').textContent = t || '';
     $('#status').className = bad ? 'bad' : '';
   };
-  const state = { file: '', trailer: '', recorded: [] };
+  const state = { file: '', trailer: '', recorded: [], running: false };
   // CodeMirror editors over the two text areas; the text areas keep the value.
   const cm = window.pbCodeMirror;
   const editors = cm ? { edit: cm.attach($('#editor-text')), code: cm.attach($('#code-text')) } : {};
@@ -119,6 +119,14 @@
       s.block && (s.block.type === 'pb_code' || s.block.type === 'pb_data') ? 'enabled' : 'hidden',
     callback: (s) => editText(s.block),
     weight: 0,
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_play_from',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Play from here (put the playhead here)',
+    preconditionFn: (s) => (s.block && !s.block.outputConnection && window.pbPlayFrom ? 'enabled' : 'hidden'),
+    callback: (s) => window.pbPlayFrom?.(s.block),
+    weight: 1,
   });
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_view_code',
@@ -3471,10 +3479,81 @@
     } catch {}
   };
 
-  $('#run').addEventListener('click', async () => {
-    status(`Running ${state.file}…`);
+  // ---- play from a block, play the selection, pause and stop, the trail (Q19, locked 2026-12-14) ----
+  // The play bar sits at the top selected block: Play runs from there (the playhead), Play selection
+  // runs only the selected steps top to bottom and stops after the last (a selected parent counts
+  // its children), Pause and Stop act on the whole run between steps. While a run goes the step it is
+  // on is drawn strongest and the two before it dimmer (the trail); agents read it with trail.state.
+  const stepsOf = (ids) => {
+    const out = [];
+    const seen = new Set();
+    const visit = (b) => {
+      if (!b || seen.has(b.id)) return;
+      seen.add(b.id);
+      const s = logView.sentenceOf(b);
+      if (s) out.push(s);
+      for (const c of b.getChildren(true)) if (!c.outputConnection) visit(c);
+    };
+    for (const id of ids) visit(ws.getBlockById(id));
+    return out;
+  };
+  const mainSelection = () => window.pbSelection?.editors?.get('canvas')?.sel?.state?.().ids ?? [];
+  const playBar = $('#play-bar');
+  const placePlayBar = () => {
+    if (!playBar) return;
+    const ids = mainSelection();
+    const top = ids.map((id) => ws.getBlockById(id)).find(Boolean);
+    if (!top || !stepsOf([top.id]).length) {
+      playBar.hidden = !state.running;
+      return;
+    }
+    const r = top.getSvgRoot().getBoundingClientRect();
+    playBar.style.left = `${Math.max(0, r.left)}px`;
+    playBar.style.top = `${Math.max(0, r.top - 30)}px`;
+    playBar.hidden = false;
+    $('#play-sel').hidden = ids.length < 2 && !top.getChildren(true).some((c) => !c.outputConnection);
+  };
+  ws.addChangeListener(() => setTimeout(placePlayBar, 0));
+  const drawTrail = async () => {
+    try {
+      const [t] = await call('trail.state', {});
+      for (const { b } of logView.stepBlocks())
+        b.getSvgRoot()?.classList.remove('pb-trail-0', 'pb-trail-1', 'pb-trail-2');
+      (t.trail ?? []).forEach((x, k) => {
+        const hit = logView.stepBlocks().find(({ b }) => logView.sentenceOf(b) === x.sentence);
+        hit?.b.getSvgRoot()?.classList.add(`pb-trail-${k}`);
+      });
+    } catch {}
+  };
+  $('#play-from')?.addEventListener('click', () => {
+    const [first] = stepsOf(mainSelection().slice(0, 1));
+    if (first) runWith({ from: first }, `from "${first}"`);
+  });
+  $('#play-sel')?.addEventListener('click', () => {
+    const only = stepsOf(mainSelection());
+    if (only.length) runWith({ only, from: only[0] }, `${only.length} selected step(s)`);
+  });
+  $('#play-pause')?.addEventListener('click', () =>
+    call('pause.request', { action: 'pause' }).catch(() => {}),
+  );
+  $('#play-stop')?.addEventListener('click', () => call('pause.request', { action: 'stop' }).catch(() => {}));
+  // A playhead set without running (the block's right-click item): the next Play starts there.
+  window.pbPlayFrom = (b) => {
+    const [first] = stepsOf([b.id]);
+    if (first) return runWith({ from: first }, `from "${first}"`);
+  };
+
+  $('#run').addEventListener('click', () => runWith({}, ''));
+  async function runWith(scope, what) {
+    if (state.running) return;
+    state.running = true;
+    if (playBar) playBar.hidden = false;
+    status(`Running ${state.file}${what ? ` (${what})` : ''}…`);
     // While the run goes, the log view follows it: each step lights up as it runs.
-    const timer = setInterval(() => logView.live(), 1500);
+    const timer = setInterval(() => {
+      logView.live();
+      drawTrail();
+    }, 1000);
     const pauses = setInterval(watchPause, 500);
     try {
       // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
@@ -3487,19 +3566,28 @@
         workbench: true,
         ...(rows ? { rows } : {}),
         ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
+        ...scope,
       });
       status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
     } catch (e) {
       status(e.message, true);
     } finally {
+      state.running = false;
       clearInterval(timer);
       clearInterval(pauses);
       for (const { b } of logView.stepBlocks())
-        b.getSvgRoot()?.classList.remove('pb-running', 'pb-trigger-now');
+        b.getSvgRoot()?.classList.remove(
+          'pb-running',
+          'pb-trigger-now',
+          'pb-trail-0',
+          'pb-trail-1',
+          'pb-trail-2',
+        );
       $('#pause-bar').hidden = true;
+      placePlayBar();
       if (logView.mode !== 'off') await logView.refresh();
     }
-  });
+  }
 
   // ---- the value-style dictionary (Dan, 2026-12-03, voice): where a value comes from, whether it can change ----
   let styleFacts;

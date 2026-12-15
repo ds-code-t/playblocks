@@ -907,3 +907,31 @@ header#topbar > * {
     animation: none;
   }
 }
+
+/* The play bar at the top selected block, and the execution trail (Q19): the step running now
+   strongest, the two before it dimmer. A word (title) goes with the colour. */
+#play-bar {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  gap: 4px;
+  padding: 2px 4px;
+  background: var(--panel, #fff);
+  border: 1px solid #888;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.pb-trail-0 > .blocklyPath {
+  stroke: #e65100 !important;
+  stroke-width: 4px !important;
+}
+.pb-trail-1 > .blocklyPath {
+  stroke: #e65100 !important;
+  stroke-width: 2.5px !important;
+  stroke-opacity: 0.6;
+}
+.pb-trail-2 > .blocklyPath {
+  stroke: #e65100 !important;
+  stroke-width: 1.5px !important;
+  stroke-opacity: 0.35;
+}

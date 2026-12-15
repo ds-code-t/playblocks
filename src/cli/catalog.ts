@@ -120,6 +120,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   workbench: 'workbench',
   project: 'workbench',
   defs: 'workbench',
+  trail: 'workbench',
   valuetypes: 'workbench',
   parse: 'steps',
   phrases: 'steps',

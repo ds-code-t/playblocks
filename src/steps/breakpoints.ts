@@ -109,3 +109,80 @@ export async function maybePause(
       possibleCause: 'this may be because the run stops at a breakpoint by design',
     });
 }
+
+// ---- Play from a block, play a selection, pause and stop from outside, the execution trail ----
+// (Dan, voice, 2026-12-14 about 4:05 to 4:20 PM, locked 4:44 PM: Q19 and the playhead.) Like
+// breakpoints, all of it comes from the Workbench for its own runs (PLAYBLOCKS_SCOPE and files in
+// .playblocks/) and is never written in a test file, so a plain run never sees it.
+
+/** Which steps a Workbench run plays: `from` a step on, or `only` the selected steps, in order. */
+export interface RunScope {
+  from?: string;
+  only?: string[];
+}
+
+let scopeState: { raw: string; scope: RunScope; started: boolean; left: string[] } | undefined;
+function runScope() {
+  const raw = process.env.PLAYBLOCKS_SCOPE ?? '';
+  if (scopeState?.raw === raw) return scopeState;
+  let scope: RunScope = {};
+  try {
+    scope = raw ? (JSON.parse(raw) as RunScope) : {};
+  } catch {
+    scope = {};
+  }
+  scopeState = { raw, scope, started: !scope.from, left: [...(scope.only ?? [])] };
+  return scopeState;
+}
+
+/**
+ * Before each step: run it, skip it (not selected, or before the playhead; the next step runs on
+ * the page as it is), or end the test (the selection has all run, like a small flow).
+ */
+export function scopeVerdict(sentence: string): 'run' | 'skip' | 'end' {
+  const st = runScope();
+  if (!st.raw) return 'run';
+  if (!st.started) {
+    if (sentence !== st.scope.from) return 'skip';
+    st.started = true;
+  }
+  if (!st.scope.only) return 'run';
+  if (!st.left.length) return 'end';
+  const k = st.left.indexOf(sentence);
+  if (k < 0) return 'skip';
+  st.left.splice(k, 1);
+  return 'run';
+}
+
+const workbenchRun = () => process.env.PLAYBLOCKS_RUN_KIND === 'workbench';
+export const pauseRequestFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'pause-request.json');
+export const trailFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'trail.json');
+
+/** A pause or a stop asked from outside, between steps (no breakpoint needed). */
+export function takeRequest(cwd = process.cwd()): 'pause' | 'stop' | undefined {
+  if (!workbenchRun()) return undefined;
+  const f = pauseRequestFile(cwd);
+  if (!existsSync(f)) return undefined;
+  let action: string | undefined;
+  try {
+    action = String((JSON.parse(readFileSync(f, 'utf8')) as { action?: string }).action ?? '');
+  } catch {
+    action = 'pause';
+  }
+  rmSync(f, { force: true });
+  return action === 'stop' ? 'stop' : 'pause';
+}
+
+/** The execution trail: the step running now and the two before it, for the Workbench to draw. */
+export function noteStep(sentence: string, ti: TestInfo | undefined, cwd = process.cwd()): void {
+  if (!workbenchRun()) return;
+  let trail: { sentence: string; test?: string; at: string }[] = [];
+  try {
+    trail = (JSON.parse(readFileSync(trailFile(cwd), 'utf8')) as { trail: typeof trail }).trail ?? [];
+  } catch {}
+  trail = [{ sentence, test: ti?.title, at: new Date().toISOString() }, ...trail].slice(0, 3);
+  try {
+    mkdirSync(join(cwd, '.playblocks'), { recursive: true });
+    writeFileSync(trailFile(cwd), JSON.stringify({ running: true, file: ti?.file, trail }));
+  } catch {}
+}

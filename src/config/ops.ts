@@ -42,6 +42,14 @@ export const testRun = defineOp({
       type: 'boolean',
       desc: 'a Workbench run: Workbench-only hooks and audits take part (sets PLAYBLOCKS_RUN_KIND=workbench; always on when the Workbench starts the run)',
     },
+    from: {
+      type: 'string',
+      desc: 'Workbench runs: play from this step (its sentence) on; the steps before it are skipped, and it runs on the page as it is (the playhead)',
+    },
+    only: {
+      type: 'strings',
+      desc: 'Workbench runs: play only these steps (their sentences, in order) and end the test after the last (a selection)',
+    },
   },
   run(
     i: {
@@ -55,10 +63,12 @@ export const testRun = defineOp({
       breakpoints?: string;
       baseUrl?: string;
       workbench?: boolean;
+      from?: string;
+      only?: string[];
     },
     ctx,
   ) {
-    const { rows, breakpoints, baseUrl, workbench, ...rest } = i;
+    const { rows, breakpoints, baseUrl, workbench, from, only, ...rest } = i;
     // Every run the Workbench starts is a Workbench run (Dan, 2026-12-03); a plain CLI or CI run is not.
     const wb = workbench ?? (ctx.surface === 'gui' || ctx.surface === 'gui-human');
     // A Workbench run's launch block ends with the person's own choices (2026-12-04, locked); what
@@ -80,6 +90,14 @@ export const testRun = defineOp({
           ...process.env,
           ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
           ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
+          ...(from || only?.length
+            ? {
+                PLAYBLOCKS_SCOPE: JSON.stringify({
+                  ...(from ? { from } : {}),
+                  ...(only?.length ? { only } : {}),
+                }),
+              }
+            : {}),
           ...(base ? { PLAYBLOCKS_BASE_URL: base } : {}),
           ...(own.settings ? { PLAYBLOCKS_LAUNCH: JSON.stringify(own.settings) } : {}),
           ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),

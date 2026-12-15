@@ -1324,6 +1324,48 @@ export const pauseState = defineOp({
   },
 });
 
+/**
+ * Pause or stop a running Workbench test between steps, no breakpoint needed (Dan, voice, 2026-12-14
+ * about 4:10 PM, locked 4:44 PM: pause and stop act on the whole run). Pause stops before the next
+ * step as a breakpoint does (pause.resume goes on); stop ends the test before its next step.
+ */
+export const pauseRequest = defineOp({
+  name: 'pause.request',
+  summary: 'Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside',
+  tags: SPEC_WRITE,
+  params: {
+    action: { type: 'string', required: true, pos: 0, enum: ['pause', 'stop'], desc: 'pause or stop' },
+  },
+  run(i: { action: 'pause' | 'stop' }, ctx) {
+    mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
+    writeFileSync(join(ctx.cwd, '.playblocks', 'pause-request.json'), JSON.stringify({ action: i.action }));
+    return { asked: i.action };
+  },
+});
+
+/** The execution trail of a Workbench run: the step running now and the two before it (m35). */
+export const runTrail = defineOp({
+  name: 'trail.state',
+  summary:
+    'The step a Workbench run is on now and the two before it (the execution trail), and whether it is paused',
+  tags: SPEC_READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    const read = (f: string) => {
+      try {
+        return JSON.parse(readFileSync(join(ctx.cwd, '.playblocks', f), 'utf8'));
+      } catch {
+        return undefined;
+      }
+    };
+    const t = read('trail.json') as
+      | { file?: string; trail?: { sentence: string; test?: string }[] }
+      | undefined;
+    const paused = read('paused.json') as { sentence?: string } | undefined;
+    return { trail: t?.trail ?? [], ...(t?.file ? { file: t.file } : {}), paused: paused?.sentence ?? null };
+  },
+});
+
 /** Go on from a breakpoint: continue, step (stop at the next step) or stop the test. */
 export const pauseResume = defineOp({
   name: 'pause.resume',
@@ -2750,6 +2792,8 @@ export const ops: OpDef[] = [
   flowsTests,
   pauseState,
   pauseResume,
+  pauseRequest,
+  runTrail,
   makeValues,
   reservedList,
   fieldsSuggest,
