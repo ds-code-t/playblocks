@@ -6,7 +6,6 @@ import { PbError } from '../registry/index.ts';
 import type { Hint, Operand, ParseOptions } from './query.ts';
 import { parseQuery } from './query.ts';
 import { QUANTITY } from './quantity.ts';
-import { singularOf } from './forms.ts';
 
 // ---------- loops and waits (batch 28) ----------
 
@@ -238,128 +237,6 @@ export function checkItReach(
     if (st.children?.length) out.push(...checkItReach(st.children, subjectOfHeader(st.sentence)));
   }
   return out;
-}
-
-// ---------- the sentence normaliser (batch 26; judgment call 5) ----------
-
-/**
- * The normaliser's table: forms built before batch 17 that still parse, rewritten to the locked
- * form with a quiet hint. Each entry rewrites only where the result reads the same.
- */
-const TABLE: {
-  re: RegExp;
-  to: string | ((...m: string[]) => string);
-  toText?: string;
-  why: string;
-  from: string;
-}[] = [
-  {
-    re: /^(\s*)repeat\s+for\s+(every|any)\b/i,
-    to: (_m, sp, q) => `${sp}for ${q.toLowerCase()}`,
-    from: 'repeat for every',
-    why: '"repeat for every|any" is now "for every|any" (batch 28)',
-  },
-  // `that contains` and `that is containing` are dropped with no hint (2026-12-12 03:15).
-  {
-    // all is every (batch 25; round 2 finding 3: rewritten, not only hinted); `all of (…)` lists stay.
-    re: /(^|\s)all\s+(?:the\s+)?(?=[A-Z])/g,
-    to: (_m, sp) => `${sp}every `,
-    toText: 'every',
-    from: 'all',
-    why: 'the quantifiers are every, any and no (batch 25)',
-  },
-  {
-    re: /\bnone\s+of\s+the\s+/gi,
-    to: 'no ',
-    from: 'none of the',
-    why: 'the quantifiers are every, any and no (batch 25)',
-  },
-];
-
-/** Hints only: forms that still parse as they are, with what they would be written as. */
-const HINT_ONLY: { re: RegExp; from: string; to: string; why: string }[] = [
-  {
-    re: /\bwithout\b/i,
-    from: 'without',
-    to: 'not with',
-    why: 'no "without" keyword: it is "not with" (lexicon, negation)',
-  },
-  {
-    re: /\bwhose\b/i,
-    from: 'whose',
-    to: 'with',
-    why: '"whose" is not a built-in word: Row with a red Cell (lexicon, "No whose")',
-  },
-  {
-    re: /(^|\s)[a-z][a-z0-9]*_[A-Z]/,
-    from: 'variant_Type',
-    to: "the type's own name",
-    why: 'no variant syntax (batch 15, G161): a variant is a type of its own that builds on another (Searchable-Dropdown)',
-  },
-  // `is "x"` is no longer hinted towards `equals "x"`: `is` with a value is a comparison word of its
-  // own (Dan, locked 2026-12-11 23:08).
-];
-
-/** Run fn on the parts of text outside double quotes and {{ }}. */
-function outsideQuotes(text: string, fn: (part: string) => string): string {
-  return text
-    .split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/)
-    .map((part, k) => (k % 2 ? part : fn(part)))
-    .join('');
-}
-
-/**
- * Normalise a typed sentence (batch 26, judgment call 5): old forms rewritten to the locked ones
- * where the result reads the same, the rest only hinted. Words with meaning are kept; an unknown
- * word is never erased.
- */
-export function normaliseSentence(sentence: string): { text: string; hints: Hint[] } {
-  const hints: Hint[] = [];
-  let text = sentence;
-  for (const row of TABLE) {
-    const next = outsideQuotes(text, (p) =>
-      p.replace(row.re, (...m) => (typeof row.to === 'string' ? row.to : row.to(...(m as string[])))),
-    );
-    if (next !== text) {
-      hints.push({
-        from: row.from,
-        to: typeof row.to === 'string' ? row.to : (row.toText ?? 'for'),
-        why: row.why,
-      });
-      text = next;
-    }
-  }
-  // After every, any and no the type is singular and the claim agrees (batch 25): `no Rows are` is
-  // `no Row is`.
-  text = outsideQuotes(text, (p) =>
-    p.replace(
-      /(?<!\b(?:with|has|have|containing|contains|contain|in|of|without)\s+)\b(every|any|no)\s+((?:[A-Z][\w-]*\s+)*)([A-Z][\w-]*)/g,
-      (m, q: string, lead: string, last: string) => {
-        const one = singularOf(last);
-        if (!one || one.unsure || one.word === last) return m;
-        return `${q} ${lead}${one.word}`;
-      },
-    ),
-  );
-  text = outsideQuotes(text, (p) =>
-    p.replace(
-      /(?<!\b(?:with|has|have|containing|contains|contain|in|of|without)\s+)\b((?:every|any|no)\s+(?:[A-Z][\w-]*\s+)*[A-Z][\w-]*)\s+are\b/g,
-      '$1 is',
-    ),
-  );
-  const parts = text.split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/);
-  for (const h of HINT_ONLY) {
-    const hit = parts.some((p, k) => k % 2 === 0 && h.re.test(p));
-    if (hit) hints.push({ from: h.from, to: h.to, why: h.why });
-  }
-  const noop = noAction(text);
-  if (noop && !/\{\{/.test(text))
-    hints.push({
-      from: noop.why === 'not' ? 'do not' : 'no',
-      to: '',
-      why: 'this action runs on nothing, so nothing is done (batch 28)',
-    });
-  return { text, hints };
 }
 
 /** The query of an action's object, read with filter forms only (a claim form there is read as its filter). */

@@ -1,4 +1,4 @@
-// Reserved objects (Dan, 2026-12-03, locked): JSONata variables in capitals. $SYSTEM is the
+// Reserved objects (Dan, 2026-12-03, locked): JSONata variables in capitals. $INITIATOR is the
 // machine and the run, worked out once; $BROWSERS and $BROWSER are live (kept 250 ms, the
 // liveCache setting). A project adds its own with defineConstant and defineLive.
 import { expect } from '@playwright/test';
@@ -9,8 +9,8 @@ let reads = 0;
 defineLive('COUNTER', () => ++reads, { cache: 0 });
 
 test('the system, the browsers and a project constant read like any other value', async () => {
-  await pb('ensure "{{$SYSTEM.os.name}}" is not ""');
-  await pb('ensure "{{$SYSTEM.run.startedAt}}" is not ""');
+  await pb('ensure "{{$INITIATOR.os.name}}" is not ""');
+  await pb('ensure "{{$INITIATOR.run.startedAt}}" is not ""');
   await pb('navigate to the "Account" Page');
   await pb('ensure "{{$BROWSER.tab.title}}" is "Account"');
   await pb('User "Alice" opens a new Browser as "Alice main"');
@@ -26,7 +26,7 @@ test('the system, the browsers and a project constant read like any other value'
 });
 
 test('a reserved name is defined once, in capitals', () => {
-  expect(() => defineConstant('SYSTEM', () => 1)).toThrow(/PlayBlocks' own/);
+  expect(() => defineConstant('INITIATOR', () => 1)).toThrow(/PlayBlocks' own/);
   expect(() => defineLive('cart', () => 1)).toThrow(/capitals/);
   expect(() => defineConstant('BUILD', () => 2)).toThrow(/already defined/);
 });

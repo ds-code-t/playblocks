@@ -166,15 +166,15 @@ for (const which of ['chromium', 'firefox'] as const) {
     await assert.rejects(runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 }));
     await runSentence(page, 'ensure the "One" Link is displayed', { timeout: 500 });
     assert.equal(await (await locate(page, parseDescription('the Links that are not displayed'))).count(), 1);
-    // Platform packs by the page's markers, pinned off and back by the platformPacks setting.
+    // Platform packs by the page's markers, pinned off and back by the builtInProfiles setting.
     await page.setContent(
       '<div class="alert alert-danger" id="bs">Oops</div><button class="btn">x</button><nav class="navbar"></nav>',
     );
     assert.ok((await ensurePacks(page)).includes('bootstrap'));
     assert.equal(await idOf(page, 'the Error banner'), 'bs');
-    settings({ platformPacks: { bootstrap: 'off' } });
+    settings({ builtInProfiles: { bootstrap: 'off' } });
     assert.ok(!(await ensurePacks(page)).includes('bootstrap'));
-    settings({ platformPacks: { bootstrap: 'auto' } });
+    settings({ builtInProfiles: { bootstrap: 'auto' } });
     await page.setContent(CATALOG);
     // An empty set names the filter that emptied it.
     const e = await runSentence(page, 'click the "One" Link that is invisible', { timeout: 500 }).catch(

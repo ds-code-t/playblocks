@@ -100,7 +100,7 @@ test('profile folders: an unsettled clash between includes is red, and settled f
     'p.spec.ts': SPEC,
     'profiles/Pega/types.selectors.yaml': 'categories:\n  Field: css=.pega\n',
     'profiles/Common/types.selectors.yaml': 'categories:\n  Field: css=.common\n',
-    'profiles/Claims/profile.yaml': 'includes: [Pega, Common]\n',
+    'profiles/Claims/profile.ts': "export default profile({ includes: ['Pega', 'Common'] });\n",
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -123,7 +123,7 @@ test('profile folders: an unsettled clash between includes is red, and settled f
   await page.waitForFunction(() =>
     /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  // The old profile.yaml became the block, profile.ts (G155).
+  // The winner is written on the profile block, profile.ts.
   assert.match(
     readFileSync(join(dir, 'profiles/Claims/profile.ts'), 'utf8'),
     /winners: \{\n\s+field: 'Common'/,

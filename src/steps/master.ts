@@ -1,7 +1,7 @@
 // The master block (Dan, voice, 2026-12-04 16:10 to 16:22, locked): PlayBlocks' global settings
 // are one block, saved as a flow in `pb_settings/master.ts` at the project root. Its header holds
 // the settings as plain values; its body runs at the start of every test, inside the master block,
-// for what depends on something (a value on Windows only: an ordinary condition reading $SYSTEM),
+// for what depends on something (a value on Windows only: an ordinary condition reading $INITIATOR),
 // hooks and triggers. Every test and flow runs as if nested inside it, so its settings, hooks and
 // triggers cascade like any parent block's. `playblocks.settings.yaml`, `byOs` and `byDriver` are
 // gone; nothing PlayBlocks reads as a setting lives outside this block or a block's own settings.

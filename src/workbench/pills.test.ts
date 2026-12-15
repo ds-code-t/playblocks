@@ -152,7 +152,7 @@ test('"as JSON text" is the outermost wrapper of a pill (Dan, 2026-12-03)', () =
 
 test('reserved objects are their own pills, written back unchanged', () => {
   for (const [text, label] of [
-    ['{{$SYSTEM.os.version}}', 'SYSTEM › os.version'],
+    ['{{$INITIATOR.os.version}}', 'INITIATOR › os.version'],
     ['{{$BROWSERS[owner = "alice"].tab.title}}', 'BROWSERS › [owner = "alice"].t…'],
     ['{{$BUILD}}', 'BUILD'],
   ]) {
@@ -183,7 +183,7 @@ test('the value-style dictionary: where a value comes from and whether it can ch
   S.known.secrets.add('pw');
   S.known.dataKeys.add('users');
   const cases: [string, string][] = [
-    ['{{$SYSTEM.os.name}}', 'run-constant'],
+    ['{{$INITIATOR.os.name}}', 'run-constant'],
     ['{{$BUILD.version}}', 'run-constant'],
     ['{{$BROWSER.tab.title}}', 'live'],
     ['{{$CART}}', 'live'],

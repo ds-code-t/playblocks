@@ -46,7 +46,7 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
-import { normaliseSentence, pluralOf, singularOf, subjectOfHeader } from '../lexicon/index.ts';
+import { pluralOf, subjectOfHeader } from '../lexicon/index.ts';
 import { categoryNames, typeDefinition } from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -130,9 +130,6 @@ function annotateSteps(model: SpecModel): void {
       b.phrase = { actions: p.actions, raw: p.raw };
       const shown = groupShown(p.actions);
       if (shown.lines.length) b.phrase.shown = shown;
-      // Older forms read with a quiet hint (batch 26): the normaliser's, the Workbench shows them.
-      const hints = stepHints(b.sentence);
-      if (hints.length) b.phrase.hints = hints;
       // Slots and declared slots ('{{x}}', 'Category: {{x}}', batch 17): the parser reads their
       // text, the blocks draw them as placeholder pills and write their quotes back.
       const slots = stepSlots(b.sentence);
@@ -141,38 +138,6 @@ function annotateSteps(model: SpecModel): void {
       b.invalid = (e as Error).message;
     }
   });
-}
-
-/** The normaliser's hints for a sentence (older forms read as the locked ones), or none. */
-export function stepHints(sentence: string): { from: string; to: string; why: string; text: string }[] {
-  try {
-    const n = normaliseSentence(sentence);
-    // `no` and `do not` with an action have their own quiet label (the no-action label).
-    const hints = n.hints.filter((h) => !(h.to === '' && (h.from === 'no' || h.from === 'do not')));
-    let text = n.text;
-    // Where the normaliser reads a word as another but leaves the text as typed (`all` read as
-    // `every`), the locked form swaps that word, outside quotes, and only if the result still reads.
-    for (const h of hints) {
-      if (!/^[a-z][a-z ]*$/i.test(h.from) || !/^[a-z][a-z ]*$/i.test(h.to)) continue;
-      let swapped = text.replace(/"[^"]*"|'[^']*'|\{\{[\s\S]*?\}\}|[^"'{]+/g, (part) =>
-        /^["'{]/.test(part) ? part : part.replace(new RegExp(`\\b${h.from}\\b`), h.to),
-      );
-      if (swapped === text) continue;
-      // every and any wrap a singular type (every Row), as the blocks write them.
-      if (h.to === 'every' || h.to === 'any')
-        swapped = swapped.replace(
-          new RegExp(`\\b${h.to} ([A-Z][\\w-]*)`),
-          (_m, w: string) => `${h.to} ${singularOf(w)?.word ?? w}`,
-        );
-      try {
-        parseSentence(swapped);
-        text = swapped;
-      } catch {}
-    }
-    return hints.map((h) => ({ ...h, text }));
-  } catch {
-    return [];
-  }
 }
 
 /** A step's slot forms, parsed only (nothing resolves): what the slot holds and its category. */
@@ -921,7 +886,7 @@ export const fieldsSuggest = defineOp({
 
 const BUILT_IN_RESERVED = [
   {
-    name: 'SYSTEM',
+    name: 'INITIATOR',
     kind: 'constant',
     builtIn: true,
     example: 'os.version',
@@ -960,7 +925,7 @@ const BUILT_IN_RESERVED = [
 export const reservedList = defineOp({
   name: 'reserved.list',
   summary:
-    "The reserved objects: PlayBlocks' own ($SYSTEM, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it",
+    "The reserved objects: PlayBlocks' own ($INITIATOR, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it",
   tags: SPEC_READ,
   params: {},
   run(_i: Record<string, never>, ctx) {

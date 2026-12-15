@@ -13,7 +13,7 @@
 // A type built on another places the built-in reference (CS 36, principle 20): a variant
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
-// page. The `extends`, `also` and `only` keywords are gone (CS 36); `migrateCategory` rewrites them.
+// page.
 import { pluralOf } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
@@ -236,10 +236,6 @@ export interface Category {
   narrowedTo?: string;
   /** A built-in profile or profile it came from (logged when it decides a find). */
   pack?: string;
-  /** Old keywords, refused since CS 36: see migrateCategory. */
-  extends?: string;
-  also?: string;
-  only?: string;
 }
 
 let version: string | undefined;
@@ -362,35 +358,6 @@ function names(): Map<string, { own: string; plural: boolean }> {
 }
 
 /**
- * The definition block form of the old keywords (CS 36): `extends X` becomes the reference
- * `{ usual: X }`, `also Q` a second variant, `only Q` a keep on every variant.
- */
-export function migrateCategory(def: Partial<Category>): Partial<Category> {
-  if (!def.extends && !def.also && !def.only) return def;
-  const { extends: base, also, only, ...rest } = def;
-  const own = categoryQuery({
-    roles: rest.roles ?? [],
-    ...(rest.css ? { css: rest.css } : {}),
-    ...(rest.query ? { query: rest.query } : {}),
-  });
-  const variants: Variant[] = [
-    ...(base ? [{ usual: key(base), version: catalogVersion() }] : []),
-    ...(own && !base ? [{ query: own }] : []),
-    ...(also ? [{ query: also }] : []),
-  ].map((v) => (only ? { ...v, keep: only } : v));
-  return {
-    ...rest,
-    roles: [],
-    css: undefined,
-    query: undefined,
-    variants: variants.length ? variants : [{ query: only ?? '' }],
-  };
-}
-
-const MIGRATE_FIX =
-  'write a reference instead: variants: [{ usual: Checkbox }, { query: "role=switch" }], and keep: "<query>" on a variant for "only"';
-
-/**
  * Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }).
  * With aliases, a declared plural, routes, word slots, and variants (references and queries).
  */
@@ -418,14 +385,6 @@ export function registerCategory(
     Category,
     'roles'
   > & { roles?: string[] };
-  if (cat.extends !== undefined || cat.also !== undefined || cat.only !== undefined)
-    throw new PbError(
-      'E_INPUT',
-      `category "${name}": extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
-      {
-        possibleCause: `the type may still use the old form (${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))})`,
-      },
-    );
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
   checkVariants(name, cat.variants ?? []);
@@ -898,14 +857,6 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
   profileTypes.clear();
   for (const t of types) {
     const def = t.def as Category;
-    if (def.extends !== undefined || def.also !== undefined || def.only !== undefined)
-      throw new PbError(
-        'E_INPUT',
-        `profile type "${t.name}" (${t.from}): extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
-        {
-          possibleCause: `the type may still use the old form (${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))})`,
-        },
-      );
     const variants = def.variants ? variantList(def.variants as Variants) : undefined;
     if (variants) checkVariants(t.name, variants);
     checkSlots(t.name, def);

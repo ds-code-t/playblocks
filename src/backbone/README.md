@@ -24,21 +24,21 @@ npm run backbone                        # after changing a shipped definition: p
 
 ## Files
 
-| File               | What it is                                                                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `language.ts`      | The template language: what a kind, a template and a word are, the pattern syntax, the forms made from a key. The one locked layer, with `lr.ts`.   |
-| `lr.ts`            | The parser generator: LALR(1) tables (default) or canonical LR(1), every conflict reported with the words that lead to it. No dependencies.         |
-| `compile.ts`       | Definitions into one grammar over written words; the checks on the definitions themselves (complete, narrowed, one spelling one word).              |
-| `engine.ts`        | `build` (tables, joiner classes, names, conflicts in words) and `read` (words, parse, attach), with the nearest lines that read for a refused line. |
-| `scope.ts`         | `scopes`: what each step of a reading stands under (openers, conditions, mode words), and what a line hands down.                                   |
-| `definitions.ts`   | PlayBlocks' own kinds, templates and words, written as a project would write them.                                                                  |
-| `types.ts`         | The names of the catalog's element types: a copy, kept in step by `catalog.test.ts`.                                                                |
-| `project.ts`       | A project's own definitions on top of the shipped ones: what it may change, the merged proof, the proof kept beside its file.                       |
-| `examples.ts`      | The example sentences, and the sentences that must be refused.                                                                                      |
-| `prove.ts`         | The proof run, its hash, and the kept proof (`proof.json`).                                                                                         |
-| `lookup.ts`        | The lookup.                                                                                                                                         |
-| `report.ts`        | The generated page.                                                                                                                                 |
-| `ops.ts`           | The five commands.                                                                                                                                  |
+| File             | What it is                                                                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language.ts`    | The template language: what a kind, a template and a word are, the pattern syntax, the forms made from a key. The one locked layer, with `lr.ts`.   |
+| `lr.ts`          | The parser generator: LALR(1) tables (default) or canonical LR(1), every conflict reported with the words that lead to it. No dependencies.         |
+| `compile.ts`     | Definitions into one grammar over written words; the checks on the definitions themselves (complete, narrowed, one spelling one word).              |
+| `engine.ts`      | `build` (tables, joiner classes, names, conflicts in words) and `read` (words, parse, attach), with the nearest lines that read for a refused line. |
+| `scope.ts`       | `scopes`: what each step of a reading stands under (openers, conditions, mode words), and what a line hands down.                                   |
+| `definitions.ts` | PlayBlocks' own kinds, templates and words, written as a project would write them.                                                                  |
+| `types.ts`       | The names of the catalog's element types: a copy, kept in step by `catalog.test.ts`.                                                                |
+| `project.ts`     | A project's own definitions on top of the shipped ones: what it may change, the merged proof, the proof kept beside its file.                       |
+| `examples.ts`    | The example sentences, and the sentences that must be refused.                                                                                      |
+| `prove.ts`       | The proof run, its hash, and the kept proof (`proof.json`).                                                                                         |
+| `lookup.ts`      | The lookup.                                                                                                                                         |
+| `report.ts`      | The generated page.                                                                                                                                 |
+| `ops.ts`         | The five commands.                                                                                                                                  |
 
 Tests: `backbone.test.ts` (the proof, clashes, variants, attach, lookup, commands), `rules.test.ts` (how-many words, groups, names, `save`), `scope.test.ts`, `hints.test.ts`, `project.test.ts`, `catalog.test.ts`.
 

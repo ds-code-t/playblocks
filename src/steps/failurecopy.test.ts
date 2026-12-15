@@ -23,9 +23,10 @@ test('visibility and reveal: settings with defaults, set one part at a time', as
   assert.throws(() => checkSettings({ reveal: { teleport: true } }, 'a test'), /reveal.teleport/);
 });
 
-test('the old name failureCopy still works and is read as failureDiagnosis', async () => {
+test('failureDiagnosis is checked; an unknown setting name is refused', async () => {
   const { checkSettings, settingsWithSources } = await import('./settings.ts');
-  assert.deepEqual(checkSettings({ failureCopy: 'off' }, 'a test'), { failureCopy: 'off' });
+  assert.deepEqual(checkSettings({ failureDiagnosis: 'off' }, 'a test'), { failureDiagnosis: 'off' });
+  assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
   assert.throws(() => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'), /on, off or/);
   assert.equal(typeof settingsWithSources, 'function');
 });

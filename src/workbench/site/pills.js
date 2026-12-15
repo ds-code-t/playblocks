@@ -217,7 +217,7 @@
     // The repeat's special pills (Dan, 2026-12-03, locked): the current item and the loop count.
     const loop = /^\$(current|loop)((?:\.[\s\S]*)?)$/.exec(core);
     if (loop) return { kind: loop[1], path: loop[2].replace(/^\./, '') };
-    // Reserved objects (Dan, 2026-12-03, locked): $SYSTEM, $BROWSERS, $BROWSER and a project's own.
+    // Reserved objects (Dan, 2026-12-03, locked): $INITIATOR, $BROWSERS, $BROWSER and a project's own.
     const reserved = /^\$([A-Z][A-Z0-9_]*)((?:[.[][\s\S]*)?)$/.exec(core);
     if (reserved) return { kind: 'reserved', name: reserved[1], path: reserved[2].replace(/^\./, '') };
     const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
@@ -321,7 +321,7 @@
       case 'loop':
         return '{{$loop}}';
       case 'reserved':
-        return `{{$${p.name || 'SYSTEM'}${p.path ? (p.path.startsWith('[') ? p.path : `.${p.path}`) : ''}}}`;
+        return `{{$${p.name || 'INITIATOR'}${p.path ? (p.path.startsWith('[') ? p.path : `.${p.path}`) : ''}}}`;
       case 'file':
         // A file path is not a name, so a file pill carries no defaults (the data tree does).
         return `{{file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}}}`;
@@ -576,7 +576,7 @@
     if (p.kind === 'reserved') {
       const k =
         known.reserved[p.name] ??
-        (p.name === 'SYSTEM' ? 'constant' : /^BROWSERS?$/.test(p.name) ? 'live' : '');
+        (p.name === 'INITIATOR' ? 'constant' : /^BROWSERS?$/.test(p.name) ? 'live' : '');
       return k === 'live' ? 'live' : k === 'constant' ? 'run-constant' : 'normal';
     }
     if (p.kind === 'file' || p.kind === 'key') return 'external';

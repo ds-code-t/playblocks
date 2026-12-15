@@ -8,7 +8,6 @@
 //     winners: { Field: 'Pega' }, // or a winner for one type
 //   });
 //
-// The old profiles/<Name>/profile.yaml is still read and is migrated by the profile commands.
 // The profile in force is the inherited setting `profile` (master block or any block below). The
 // order (batches 10 and 11, G156): PlayBlocks' default profile, the project's default profile
 // (profiles/default/), a loaded profile (built-in ones too), nested profiles, the project's edits. An unsettled
@@ -16,16 +15,7 @@
 // it red on the profile's settings block. A copy (`profile.include --copy`) writes the included
 // folder's types into the profile, each stamped with where it came from (principle 20).
 import { BUILTIN_CAUSES } from './causes.ts';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import {
@@ -70,13 +60,9 @@ const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 export const PROFILES_DIR = 'profiles';
 export const PROFILE_FILE = 'profile.ts';
-/** The settings block's old file (batch 5): still read; the profile commands migrate it. */
-export const OLD_PROFILE_FILE = 'profile.yaml';
-
-/** A profile folder's settings block file, new or old, or undefined. */
+/** A profile folder's settings block file, or undefined. */
 function blockFileIn(dir: string): string | undefined {
-  for (const n of [PROFILE_FILE, OLD_PROFILE_FILE]) if (existsSync(join(dir, n))) return join(dir, n);
-  return undefined;
+  return existsSync(join(dir, PROFILE_FILE)) ? join(dir, PROFILE_FILE) : undefined;
 }
 
 const PROFILE_INTRO =
@@ -136,7 +122,7 @@ export function profileSettings(cwd: string, name: string): Record<string, unkno
   if (!dir) return {};
   const f = blockFileIn(dir);
   if (!f) return {};
-  const v = f.endsWith('.ts') ? readBlockFile(f, 'profile', posix(relative(cwd, f)))?.header : parse(f);
+  const v = readBlockFile(f, 'profile', posix(relative(cwd, f)))?.header;
   if (v === null || v === undefined) return {};
   if (typeof v !== 'object' || Array.isArray(v))
     throw new PbError('E_INPUT', `${posix(relative(cwd, f))} is a map of settings`, {
@@ -177,7 +163,7 @@ export function readProfileFolder(cwd: string, name: string): ProfileFolder | un
         `profiles/${real}/${PROFILE_FILE}: cannot read the include ${JSON.stringify(x)}`,
         {
           possibleCause:
-            'the include may be written in another form (a profile folder name, builtin:<name> (pack:<name> is still read), { profile: <name> } or { builtIn: <name>, version: <x.y.z> })',
+            'the include may be written in another form (a profile folder name, builtin:<name>, { profile: <name> } or { builtIn: <name>, version: <x.y.z> })',
         },
       );
     return r;
@@ -670,34 +656,7 @@ function writeSettings(cwd: string, name: string, s: Record<string, unknown>): s
   mkdirSync(dir, { recursive: true });
   const f = join(dir, PROFILE_FILE);
   writeBlockFile(f, 'profile', s, PROFILE_INTRO, posix(relative(cwd, f)));
-  // The old YAML block is replaced by the new one (G155 migration).
-  if (existsSync(join(dir, OLD_PROFILE_FILE))) rmSync(join(dir, OLD_PROFILE_FILE));
   return posix(relative(cwd, f));
-}
-
-/**
- * Migrate every profile's old settings file (profile.yaml) into its block, profile.ts (batch 11,
- * G155). Run by the profile commands; returns what it moved.
- */
-export function migrateProfileBlocks(cwd: string): string[] {
-  const moved: string[] = [];
-  const walk = (dir: string, depth: number) => {
-    if (depth > 5 || !existsSync(dir)) return;
-    for (const n of readdirSync(dir)) {
-      const d = join(dir, n);
-      if (n.startsWith('.') || !statSync(d).isDirectory()) continue;
-      const old = join(d, OLD_PROFILE_FILE);
-      if (existsSync(old) && !existsSync(join(d, PROFILE_FILE))) {
-        const name = posix(relative(join(cwd, PROFILES_DIR), d));
-        const s = profileSettings(cwd, name);
-        writeSettings(cwd, name, s);
-        moved.push(`${posix(relative(cwd, old))} -> ${posix(relative(cwd, join(d, PROFILE_FILE)))}`);
-      }
-      walk(d, depth + 1);
-    }
-  };
-  walk(join(cwd, PROFILES_DIR), 0);
-  return moved;
 }
 
 /** Settle a clash on the profile's settings block: a winner for one type, or the includes' order. */
@@ -818,31 +777,6 @@ export function setTrustInForce(t: ProfileTrust): void {
   trustNow = t;
 }
 
-/**
- * Migrate apps/<App>/profile/structure.yaml (what profile.learn wrote before CS 46) into the
- * profile's block: profiles/<App>/profile.yaml `attributes: { trust, distrust }` from its verdicts,
- * the evidence under `learned:`; the old file is removed. Returns what it moved.
- */
-export function migrateStructureFiles(cwd: string): string[] {
-  const apps = join(cwd, 'apps');
-  if (!existsSync(apps)) return [];
-  const moved: string[] = [];
-  for (const app of readdirSync(apps)) {
-    const old = join(apps, app, 'profile', 'structure.yaml');
-    if (!existsSync(old)) continue;
-    const findings = YAML.parse(readFileSync(old, 'utf8')) as LearnedLike | null;
-    if (findings) writeLearned(cwd, app, findings);
-    rmSync(old);
-    try {
-      rmdirSync(join(apps, app, 'profile'));
-    } catch {
-      // the folder holds other files: kept
-    }
-    moved.push(`${posix(relative(cwd, old))} -> ${PROFILES_DIR}/${app}/${PROFILE_FILE}`);
-  }
-  return moved;
-}
-
 /** What profile.learn finds (the snapshot module's StructureFindings, as plain data). */
 export interface LearnedLike {
   environments: string[];
@@ -911,25 +845,20 @@ export function warnIfDistrusted(what: string): void {
 
 /** The profile builder's catalog map, a block (G155): profiles/<App>/catalog-map.ts. */
 export const CATALOG_MAP_FILE = 'catalog-map.ts';
-/** Its old file (batch 5): still read, replaced when the map is made again. */
-export const OLD_CATALOG_MAP_FILE = 'catalog-map.yaml';
-
-/** A profile's catalog map file, new or old, or undefined. */
+/** A profile's catalog map file, or undefined. */
 export function catalogMapFile(cwd: string, name: string): string | undefined {
   const dir = dirOf(cwd, name) ?? join(cwd, PROFILES_DIR, name);
-  for (const n of [CATALOG_MAP_FILE, OLD_CATALOG_MAP_FILE]) if (existsSync(join(dir, n))) return join(dir, n);
-  return undefined;
+  return existsSync(join(dir, CATALOG_MAP_FILE)) ? join(dir, CATALOG_MAP_FILE) : undefined;
 }
 
 /** A profile's catalog map as written, or undefined. */
 export function readCatalogMap(cwd: string, name: string): Record<string, unknown> | undefined {
   const f = catalogMapFile(cwd, name);
   if (!f) return undefined;
-  if (f.endsWith('.ts')) return readBlockFile(f, 'catalogMap', posix(relative(cwd, f)))?.header;
-  return (YAML.parse(readFileSync(f, 'utf8')) ?? {}) as Record<string, unknown>;
+  return readBlockFile(f, 'catalogMap', posix(relative(cwd, f)))?.header;
 }
 
-/** Write a profile's catalog map block, replacing an old YAML one; returns the file. */
+/** Write a profile's catalog map block; returns the file. */
 export function writeCatalogMap(cwd: string, name: string, map: Record<string, unknown>): string {
   const dir = dirOf(cwd, name) ?? join(cwd, PROFILES_DIR, name);
   const f = join(dir, CATALOG_MAP_FILE);
@@ -941,7 +870,6 @@ export function writeCatalogMap(cwd: string, name: string, map: Record<string, u
     `// The catalog mapped onto ${name} (profile.map; rerun with --again after an upgrade). A block (G155).\n`,
     posix(relative(cwd, f)),
   );
-  if (existsSync(join(dir, OLD_CATALOG_MAP_FILE))) rmSync(join(dir, OLD_CATALOG_MAP_FILE));
   return f;
 }
 
@@ -1097,7 +1025,7 @@ function layerName(from: string, me: string): string {
   if (m) {
     const parts = m[1].split(' > ');
     const tail = parts.at(-1)!;
-    return /^pack:/i.test(tail) ? `builtin:${tail.slice(5)}` : parts.length > 1 ? tail : me;
+    return /^builtin:/i.test(tail) ? tail : parts.length > 1 ? tail : me;
   }
   return from;
 }
@@ -1148,7 +1076,7 @@ export function changeEntry(
     case 'conditional':
       if (!o.when)
         throw new PbError('E_INPUT', 'a conditional needs its condition', {
-          possibleCause: 'the condition may be missing (when: \'{{$SYSTEM.os = "windows"}}\')',
+          possibleCause: 'the condition may be missing (when: \'{{$INITIATOR.os = "windows"}}\')',
         });
       entries[ek] = { when: o.when };
       break;

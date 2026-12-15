@@ -204,16 +204,12 @@ test('G129, G145, G146: Main Area, look everywhere, built-in profiles per frame'
     assert.ok(profilesPerFrame().some((f) => f.frame.includes('PegaGadget0Ifr') && f.on.includes('pega')));
     await ok('click the "Submit" Button');
     assert.equal(await page.frameLocator('#PegaGadget0Ifr').locator('button').textContent(), 'Done');
-    // Pinned off by the new setting name, and by the old one.
+    // Pinned off by the setting.
     settings({ builtInProfiles: { pega: 'off' } });
     await page.setContent(`${pega}<b>x</b>`);
     await ensurePacks(page);
     assert.ok(!packsNow().includes('pega'));
-    settings({ builtInProfiles: {}, platformPacks: { pega: 'off' } } as never);
-    await page.setContent(`${pega}<i>x</i>`);
-    await ensurePacks(page);
-    assert.ok(!packsNow().includes('pega'));
-    settings({ builtInProfiles: {}, platformPacks: {} } as never);
+    settings({ builtInProfiles: {} });
     // Markers inside shadow roots count; a weak marker alone switches nothing on.
     await page.setContent(
       `<div id="h"></div><div data-id="r1"></div><div data-id="r2"></div><div class="ms-Grid"></div>`,

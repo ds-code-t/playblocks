@@ -1,7 +1,7 @@
 import { networkDoctor } from '../config/index.ts';
 import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
@@ -248,7 +248,7 @@ export const settingsNetworkOp = defineOp({
 export const profileLearnOp = defineOp({
   name: 'profile.learn',
   summary:
-    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts; an old profile.yaml is migrated): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before. An old apps/<App>/profile/structure.yaml is migrated",
+    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a frozen page)' },
@@ -261,10 +261,7 @@ export const profileLearnOp = defineOp({
   },
   async run(i: { files: string[]; app: string; env: string }, ctx) {
     const { learnStructure, loadSnapshot, mergeFindings } = await import('../snapshot/index.ts');
-    const { migrateProfileBlocks, migrateStructureFiles, profileSettings, writeLearned } = await import(
-      './profiles.ts'
-    );
-    const migrated = [...migrateProfileBlocks(ctx.cwd), ...migrateStructureFiles(ctx.cwd)];
+    const { profileSettings, writeLearned } = await import('./profiles.ts');
     const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
     const old = profileSettings(ctx.cwd, i.app).learned as Parameters<typeof mergeFindings>[0] | undefined;
     const merged = mergeFindings(old, learnStructure(shots));
@@ -278,7 +275,6 @@ export const profileLearnOp = defineOp({
       attributes: merged.attributes.map((a) => `${a.key}: ${a.verdict} (${a.why})`),
       groups: merged.groups.length,
       sections: merged.sections.length,
-      ...(migrated.length ? { migrated } : {}),
     };
   },
 });
@@ -291,12 +287,8 @@ export const profileListOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { migrateProfileBlocks, migrateStructureFiles, profileNames, readProfileFolder, showProfile } =
-      await import('./profiles.ts');
+    const { profileNames, readProfileFolder, showProfile } = await import('./profiles.ts');
     const { includeName } = await import('../describe/index.ts');
-    // Old profile.yaml files become blocks (G155); what profile.learn wrote before CS 46 moves too.
-    migrateProfileBlocks(ctx.cwd);
-    migrateStructureFiles(ctx.cwd);
     return profileNames(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
       let clashes: unknown[] = [];
@@ -360,7 +352,7 @@ export const profileSettleOp = defineOp({
 export const profileIncludeOp = defineOp({
   name: 'profile.include',
   summary:
-    'Include another profile folder or a built-in profile (builtin:pega; pack:pega is still read) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
+    'Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (made when missing)' },
@@ -526,7 +518,7 @@ export const profileEntryOp = defineOp({
     action: { type: 'string', required: true, desc: 'copy, delete, conditional, repoint or reset' },
     when: {
       type: 'string',
-      desc: 'the condition of a conditional, a template: \'{{$SYSTEM.os = "windows"}}\'',
+      desc: 'the condition of a conditional, a template: \'{{$INITIATOR.os = "windows"}}\'',
     },
     from: { type: 'string', desc: 'the layer a re-pointed entry inherits from' },
   },

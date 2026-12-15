@@ -10,7 +10,6 @@ export {
   catalogVersion,
   categoryList,
   type Holds,
-  migrateCategory,
   packsInForce,
   setPackTypes,
   setProfileTypes,

@@ -178,8 +178,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
   {
     group: 'grammar',
-    summary:
-      'The grammar: prove it, look a word up, read a line, list the templates and words',
+    summary: 'The grammar: prove it, look a word up, read a line, list the templates and words',
     ops: ['grammar'],
   },
   {

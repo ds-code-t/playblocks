@@ -1516,20 +1516,6 @@ window.pbBlocks = (() => {
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
-      // The normaliser's hints for older forms (batch 26; up-front call 5): quiet, never a warning.
-      // "Write it in the locked form" (right-click) rewrites the step.
-      if (this.lexHints_?.length) {
-        const h = this.lexHints_;
-        const f = new B.FieldLabelSerializable(
-          `ⓘ older form: ${h[0].from} → ${h[0].to}${h.length > 1 ? ` (+${h.length - 1})` : ''}`,
-          'pb-hint',
-        );
-        f.setTooltip?.(
-          `${h.map((x) => `"${x.from}" reads as "${x.to}": ${x.why}`).join('\n')}\n\nA hint, not a warning: the step runs as it is. Right-click: Write it in the locked form.`,
-        );
-        this.appendDummyInput('HINTS').appendField(f, 'HINTLABEL');
-        if (this.getInput('THEN')) this.moveInputBefore('HINTS', 'THEN');
-      }
       // A hood phrase with no pill of its own outlines the step (CS 27).
       this.hood_ = hoodText;
       const markHood = () => {
@@ -2233,7 +2219,6 @@ window.pbBlocks = (() => {
           break;
         }
         if (phrase) {
-          if (phrase.hints?.length) b.lexHints_ = phrase.hints;
           if (phrase.slots?.length) b.slots_ = phrase.slots;
           // Set before loadExtraState: that call rebuilds the rows at once.
           if (phrase.shown?.lines?.length) b.shown_ = phrase.shown;

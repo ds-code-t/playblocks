@@ -66,12 +66,11 @@ test('round trip', () => {
   }
 });
 
-test('element types: aliases, declared plurals (nothing guessed), references instead of extends (CS 36)', async () => {
+test('element types: aliases, declared plurals (nothing guessed), references to other types', async () => {
   const {
     activeVariants,
     categoryWord,
     getCategory,
-    migrateCategory,
     registerCategory,
     removeCategory,
     suggestPlural,
@@ -110,17 +109,6 @@ test('element types: aliases, declared plurals (nothing guessed), references ins
   } finally {
     unregisterCategory('Slow menu item');
   }
-  // The old keywords are refused, with the reference that replaces them.
-  assert.throws(
-    () => registerCategory('Odd', { extends: 'Button', only: 'css=.x' }),
-    /extends, also and only are gone/,
-  );
-  assert.deepEqual(
-    migrateCategory({ roles: [], extends: 'Checkbox', also: 'role=switch' }).variants?.map(
-      (v) => v.usual ?? v.query,
-    ),
-    ['checkbox', 'role=switch'],
-  );
   assert.throws(
     () => registerCategory('Odd', { variants: [{ usual: 'Nothing' }] }),
     /refers to "Nothing", which is no element type/,

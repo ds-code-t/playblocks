@@ -99,7 +99,6 @@ export {
   type Limits,
   type LoopHead,
   noAction,
-  normaliseSentence,
   LOOP_START,
   parseLoopHead,
   parseWaitUntil,

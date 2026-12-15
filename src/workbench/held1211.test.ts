@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';
 import { invoke, SURFACES } from '../registry/index.ts';
 import { compareWords, parseSentence, pathWords, withFailureSlot, writeSentence } from '../steps/index.ts';
-import { groupShown, stepHints } from './ops.ts';
+import { groupShown } from './ops.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
 const SENTENCES = [
@@ -39,10 +39,9 @@ const SPEC = [
   '',
 ].join('\n');
 
-test('every held form reads, with no hint, and is written back as typed', () => {
+test('every held form reads and is written back as typed', () => {
   for (const s of SENTENCES) {
     const p = parseSentence(s);
-    assert.deepEqual(stepHints(s), [], s);
     assert.equal(withFailureSlot(s, writeSentence(p.actions, p.raw, p.actions)), s, s);
   }
 });

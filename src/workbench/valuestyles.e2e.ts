@@ -26,7 +26,7 @@ test('p', async ({ page }) => {
   await pb('set the Browser "Screen size" setting to "375x812"');
   await pb('save "qa" kept constant as "env"');
   await pb('ensure "{{env}}" is "qa"');
-  await pb('ensure "{{users.ada.email}}" is "{{$SYSTEM.user}}"');
+  await pb('ensure "{{users.ada.email}}" is "{{$INITIATOR.user}}"');
   await pb('ensure "{{$BROWSER.tab.title}}" is "x"');
 });
 `;

@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../describe/index.ts';
-import { checkItReach, closest, normaliseSentence } from '../lexicon/index.ts';
+import { checkItReach, closest } from '../lexicon/index.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
@@ -169,24 +169,6 @@ defineHint({
 });
 
 // ---------- the locked grammar (batches 17 to 28) ----------
-
-// Typed text normalised like the blocks (batch 26, judgment call 5): an old form still reads, and a
-// quiet hint says what it is written as now. Words with no meaning are dropped, meaningful ones kept.
-defineHint({
-  id: 'locked-form',
-  about: 'an older form that still reads, and how it is written now',
-  check(steps, i) {
-    const s = steps[i];
-    const hints = [...normaliseSentence(s.sentence).hints, ...s.actions.flatMap((a) => a.lex?.hints ?? [])];
-    if (!hints.length) return undefined;
-    const h = hints[0];
-    const rewritten = normaliseSentence(s.sentence).text;
-    return {
-      message: `${h.from}${h.to ? ` is written ${h.to}` : ''}: ${h.why}${hints.length > 1 ? ` (and ${hints.length - 1} more)` : ''}`,
-      ...(rewritten !== s.sentence ? { fix: { label: 'rewrite', replace: true, sentence: rewritten } } : {}),
-    };
-  },
-});
 
 // Spell check from the same word list (batch 20): an unknown type name is flagged with the closest
 // known one; quoted values and template slots are never checked.

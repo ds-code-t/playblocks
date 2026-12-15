@@ -244,7 +244,6 @@ import {
   writeOperand as lexWriteOperand,
   definitionOf,
   Evaluator,
-  normaliseSentence,
   useProfilesInForce,
   withData,
 } from '../lexicon/index.ts';
@@ -7207,18 +7206,6 @@ export async function pb(
   if (plan.ifItFails) {
     const late = failureSlot(plan.sentence);
     if (late) return pb(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then);
-  }
-  // Typed text normalised like the blocks (batch 26, judgment call 5): an older form runs as it
-  // reads, with a quiet hint in the detailed log of how it is written now.
-  {
-    const typed = normaliseSentence(sentence);
-    const hints = [...typed.hints, ...plan.actions.flatMap((a) => a.lex?.hints ?? [])];
-    if (hints.length)
-      recordEvent({
-        type: 'deep',
-        kind: 'hint',
-        msg: hints.map((h) => `${h.from} -> ${h.to || '(dropped)'}: ${h.why}`).join('; '),
-      });
   }
   const ti = info();
   const ctx = await newCtx(opts, ti, allActions(plan.actions)[0]);

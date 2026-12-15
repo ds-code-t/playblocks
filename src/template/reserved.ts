@@ -1,5 +1,5 @@
 // Reserved objects (Dan, 2026-12-03, locked at 15:49): JSONata variables in capitals, read with the
-// normal syntax and never clashing with data. `{{$SYSTEM.os.version}}` is a constant, worked out
+// normal syntax and never clashing with data. `{{$INITIATOR.os.version}}` is a constant, worked out
 // once at the start of the run and the same in every worker. `{{$BROWSERS}}` and `{{$BROWSER}}` are
 // live: worked out again when read, with a short cache (the liveCache setting, 250 ms by default).
 // Projects add their own the same way: defineConstant('BUILD', fn) is read as {{$BUILD.version}},
@@ -134,7 +134,7 @@ export function resetReserved(): void {
   }
 }
 
-// ---------- $SYSTEM ----------
+// ---------- $INITIATOR ----------
 
 const SECRET = /pass|secret|token|key|auth|cred|cookie|session|private/i;
 
@@ -179,7 +179,7 @@ export function systemFacts(): Record<string, unknown> {
   return facts;
 }
 
-/** Freeze $SYSTEM for the run: done in the main process before workers start (defineConfig). */
+/** Freeze $INITIATOR for the run: done in the main process before workers start (defineConfig). */
 export function freezeSystem(): void {
   if (process.env.PLAYBLOCKS_SYSTEM) return;
   process.env.PLAYBLOCKS_RUN_STARTED ??= new Date().toISOString();
@@ -190,7 +190,7 @@ export function freezeSystem(): void {
 /**
  * $INITIATOR (Dan, 2026-12-06, design part 7): the computer that starts the run, in the same shape
  * as a machine (name, os with its version and label, ip, screens, scaling, session), plus what
- * $SYSTEM always had (user, host, cpus, memoryGb, node, ci, vars, run). Screens and the session are
+ * $INITIATOR always had (user, host, cpus, memoryGb, node, ci, vars, run). Screens and the session are
  * worked out once in the run's main process (PLAYBLOCKS_INITIATOR_FACTS).
  */
 export function initiatorValue(): Record<string, unknown> {
@@ -216,17 +216,3 @@ export function initiatorValue(): Record<string, unknown> {
 }
 
 defineBuiltIn('INITIATOR', 'constant', initiatorValue);
-// "system" was the old name of the initiator (2026-12-06): still read, with a note once.
-let systemSaid = false;
-defineBuiltIn('SYSTEM', 'constant', () => {
-  if (!systemSaid) {
-    systemSaid = true;
-    process.emitWarning(
-      '$SYSTEM is now $INITIATOR (the computer that starts the run); $SYSTEM still works as its alias',
-      {
-        code: 'PLAYBLOCKS_DEPRECATED',
-      },
-    );
-  }
-  return initiatorValue();
-});

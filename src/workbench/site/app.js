@@ -164,7 +164,7 @@
     current: 'Inside a repeat over a list: the item of this pass. A path reaches into it (current item.id).',
     loop: 'Inside a repeat: which pass this is, counting from 1.',
     reserved:
-      'A reserved object, in capitals: $SYSTEM (the machine and the run, fixed for the run), $BROWSERS and $BROWSER (live: the open browsers, the one in focus), or one the project defines with defineConstant or defineLive.',
+      'A reserved object, in capitals: $INITIATOR (the machine and the run, fixed for the run), $BROWSERS and $BROWSER (live: the open browsers, the one in focus), or one the project defines with defineConstant or defineLive.',
   };
   const OPTION_HELP = {
     layers:
@@ -288,7 +288,7 @@
             else if (k === 'value') Object.assign(st, { kind: 'value', type: 'text', value: v });
             else if (k === 'file') Object.assign(st, { kind: 'file', path: '', reach: '' });
             else if (k === 'current' || k === 'loop') Object.assign(st, { kind: k, path: '' });
-            else if (k === 'reserved') Object.assign(st, { kind: k, name: 'SYSTEM', path: '' });
+            else if (k === 'reserved') Object.assign(st, { kind: k, name: 'INITIATOR', path: '' });
             else if (k === 'ref')
               Object.assign(st, { kind: 'ref', layers: null, base: v, wraps: [], pick: '' });
             else Object.assign(st, { kind: k, base: v });
@@ -308,7 +308,7 @@
               ['step', 'a step inline'],
               ['current', 'current item (in a repeat)'],
               ['loop', 'loop count (in a repeat, from 1)'],
-              ['reserved', 'reserved object ($SYSTEM, $BROWSER, ...)'],
+              ['reserved', 'reserved object ($INITIATOR, $BROWSER, ...)'],
               ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
             ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
           </select>
@@ -1341,43 +1341,6 @@
     ev.stopPropagation();
     openPicker({ after: b, adds: addsOf(b) });
   });
-  // An older form read with a hint (batch 26): rewrite the step as the normaliser writes it.
-  Blockly.ContextMenuRegistry.registry.register({
-    id: 'pb_locked_form',
-    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: 'Write it in the locked form',
-    preconditionFn: (s) =>
-      s.block?.type === 'pb_phrase' && s.block.lexHints_?.length ? 'enabled' : 'hidden',
-    callback: (s) => rewriteLocked(s.block).catch((e) => status(e.message, true)),
-    weight: 3,
-  });
-  async function rewriteLocked(b) {
-    const text = b.lexHints_?.[0]?.text;
-    if (!text) return;
-    if (text === window.pbBlocks.getData(b).sentence) {
-      status('This step reads the same in the locked form; nothing to rewrite');
-      return;
-    }
-    const [r] = await call('parse', { sentence: text, raw: true });
-    b.lexHints_ = undefined;
-    window.pbBlocks.setData(b, {
-      ...window.pbBlocks.getData(b),
-      sentence: text,
-      phrase: { actions: r.actions, raw: r.raw ?? { phrases: [text], joins: [] } },
-    });
-    const was = JSON.stringify(b.saveExtraState());
-    b.loadExtraState({ actions: r.actions, joins: r.raw?.joins ?? [] });
-    Blockly.Events.fire(
-      new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
-        b,
-        'mutation',
-        null,
-        was,
-        JSON.stringify(b.saveExtraState()),
-      ),
-    );
-    status(`Written in the locked form: ${text}`);
-  }
   // "/" anywhere outside a text field, or Enter on a selected step, opens the picker.
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
@@ -1896,7 +1859,7 @@
       const raw = getPath(own, k);
       const mine =
         raw && typeof raw === 'object'
-          ? k === 'audit' || k === 'failureDiagnosis' || k === 'failureCopy'
+          ? k === 'audit' || k === 'failureDiagnosis'
             ? 'on'
             : k === 'publish'
               ? raw.to
@@ -3978,7 +3941,7 @@
                   <button type="button" data-act="conditional" @click=${() => {
                     const when = prompt(
                       'Hold this entry only while this condition is true (a template):',
-                      e.entry?.when ?? "{{$SYSTEM.os = 'windows'}}",
+                      e.entry?.when ?? "{{$INITIATOR.os = 'windows'}}",
                     );
                     if (when) act(e, 'conditional', { when });
                   }} title="Wrap it in a conditional">If…</button>
@@ -4643,12 +4606,7 @@
         const list = await call('hints', { sentences, off: [...hintStore.off] });
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
-            (h) =>
-              h.step === i &&
-              !hintStore.dismissed.has(`${h.id}|${sentences[i]}`) &&
-              // Older forms and no-action phrases are quiet on a phrase block (batches 26 and 28):
-              // its own grey label says them, never the warning icon.
-              !(h.id === 'locked-form' && b.type === 'pb_phrase'),
+            (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),
           );
           b.hints_ = mine;
           b.setWarningText?.(

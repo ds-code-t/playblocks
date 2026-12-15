@@ -135,9 +135,7 @@ test('defs.tree reads the Definitions tree with marks; defs.usage counts what an
       ['near removed', 'acting:verify overrides'],
     );
     assert.ok(
-      (await run('defs.tree', 'grammar/verb')).nodes.some(
-        (n) => n.name === 'click' && n.mark === 'locked',
-      ),
+      (await run('defs.tree', 'grammar/verb')).nodes.some((n) => n.name === 'click' && n.mark === 'locked'),
     );
     assert.ok(
       (await run('defs.tree', '--find', 'thing')).nodes.some(

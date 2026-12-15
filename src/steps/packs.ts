@@ -49,7 +49,7 @@ export async function ensurePacks(page: Page | undefined): Promise<string[]> {
   let pins: Record<string, 'auto' | 'on' | 'off'> = {};
   try {
     const st = currentSettings();
-    pins = { ...(st.platformPacks ?? {}), ...(st.builtInProfiles ?? {}) };
+    pins = { ...(st.builtInProfiles ?? {}) };
   } catch {
     // outside a run: no pins
   }

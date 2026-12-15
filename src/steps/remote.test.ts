@@ -104,9 +104,9 @@ test('the desktop scan: direct steps, flows called by name or variable, and what
   assert.match(partNeeds(scan, only.part).may[0], /run "Nowhere" \(not found by the scan\)/);
 });
 
-test('$INITIATOR has the machine shape, and $SYSTEM is its alias with a note', () => {
+test('$INITIATOR has the machine shape', () => {
   const i = resolve('{{$INITIATOR}}') as Record<string, unknown>;
   for (const k of ['name', 'os', 'ip', 'screens', 'scaling', 'session', 'host', 'run']) assert.ok(k in i, k);
-  assert.equal(resolve('{{$SYSTEM.name}}'), i.name);
+  assert.equal(resolve('{{$INITIATOR.name}}'), i.name);
   resetTree();
 });

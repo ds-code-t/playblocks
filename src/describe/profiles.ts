@@ -29,7 +29,7 @@ export interface ProfileFolder {
   includes: IncludeRef[];
   /** The includes list's order sets priority (the first wins). */
   ordered?: boolean;
-  /** A winner per type, by include name ("Pega", "pack:pega"). */
+  /** A winner per type, by include name ("Pega", "builtin:pega"). */
   winners?: Record<string, string>;
 }
 
@@ -37,7 +37,7 @@ export interface ProfileFolder {
 export interface ProfileType {
   name: string;
   def: Partial<Category>;
-  /** The chain of folders it came through: ["Claims", "Pega"], or ["Claims", "pack:pega"]. */
+  /** The chain of folders it came through: ["Claims", "Pega"], or ["Claims", "builtin:pega"]. */
   from: string[];
   file: string;
 }
@@ -62,16 +62,15 @@ const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** The name an include is known by on the settings block. */
 export function includeName(r: IncludeRef): string {
-  return r.pack ? `pack:${key(r.pack)}` : (r.profile ?? '');
+  return r.pack ? `builtin:${key(r.pack)}` : (r.profile ?? '');
 }
 
-/** Read an include as written: "Pega", "pack:pega", { profile }, { pack, version }. */
+/** Read an include as written: "Pega", "builtin:pega", { profile }, { pack, version }. */
 export function readInclude(v: unknown): IncludeRef | undefined {
   if (typeof v === 'string') {
     const t = v.trim();
     if (!t) return undefined;
-    // "builtin:pega" (batch 11, G146: built-in profiles, not packs); "pack:pega" is still read.
-    const b = /^(?:pack|built-?in):\s*(.+)$/i.exec(t);
+    const b = /^builtin:\s*(.+)$/i.exec(t);
     return b ? { pack: b[1].trim() } : { profile: t };
   }
   if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -161,12 +160,7 @@ export function resolveProfile(
     }
     const w = winners[t];
     const pick = w
-      ? have.find(
-          (i) =>
-            key(i.include) === key(w) ||
-            key(i.include) === key(`pack:${w}`) ||
-            key(i.include) === key(w.replace(/^built-?in:/i, 'pack:')),
-        )
+      ? have.find((i) => key(i.include) === key(w) || key(i.include) === key(`builtin:${w}`))
       : folder.ordered
         ? have[0]
         : undefined;

@@ -23,7 +23,7 @@ globalThis.pbStyleDictionary = {
       glyph: '◆',
       dash: '',
       width: 3,
-      help: 'Set once when the run starts and the same in every test and worker ($SYSTEM, defineConstant).',
+      help: 'Set once when the run starts and the same in every test and worker ($INITIATOR, defineConstant).',
     },
     constant: {
       label: 'Constant',

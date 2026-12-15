@@ -20,7 +20,6 @@ import {
   noAction,
   normaliseCheck,
   normaliseQuery,
-  normaliseSentence,
   type Operand,
   parseCheck,
   parseLoopHead,
@@ -883,16 +882,6 @@ describe('loops, waits and limits (batch 28)', () => {
     const bad = checkItReach([{ sentence: 'repeat 3 times:', children: [{ sentence: 'click it' }] }]);
     assert.equal(bad.length, 1);
     assert.match(bad[0].message, /nothing to point at/);
-  });
-  test('the sentence normaliser (judgment call 5)', () => {
-    const r = normaliseSentence('repeat for every "Order" Rows: click it');
-    assert.equal(r.text, 'for every "Order" Rows: click it');
-    assert.equal(normaliseSentence('click the Row containing "x"').hints.length, 0);
-    // is with a value is a word of its own (locked 2026-12-11 23:08): no hint towards equals.
-    assert.equal(normaliseSentence('ensure the "Name" Textbox is "Ada"').hints.length, 0);
-    assert.equal(normaliseSentence('ensure the Textbox contains "is "').hints.length, 0);
-    assert.ok(normaliseSentence('click no Button').hints.some((h) => /nothing is done/.test(h.why)));
-    assert.equal(normaliseSentence('click {{which}} Button').hints.length, 0);
   });
 });
 

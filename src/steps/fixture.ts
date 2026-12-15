@@ -92,17 +92,8 @@ function pruneOldRecords(info: TestInfo): void {
     : join(root, RESULTS_DIR);
   const s = currentSettings();
   try {
-    // The utilities block's clean-up rules (D5 10, G122); the master block's old keepRuns settings
-    // only where there is no utilities block (deprecated).
-    const r = cleanUp(root, dir, 'run', {
-      launch: id,
-      fallback: { days: s.keepRunsDays, size: s.keepRunsSize },
-    });
-    if (r?.rules.from === 'master (deprecated)')
-      process.emitWarning(
-        'keepRunsDays and keepRunsSize on the master block are deprecated: put the clean-up rules on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } }))',
-        { code: 'PLAYBLOCKS_DEPRECATED' },
-      );
+    // The utilities block's clean-up rules.
+    cleanUp(root, dir, 'run', { launch: id });
   } catch (e) {
     process.emitWarning(`old run records were not pruned: ${(e as Error).message}`, {
       code: 'PLAYBLOCKS_PRUNE',

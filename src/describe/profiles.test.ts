@@ -40,7 +40,7 @@ test('profiles: own definitions win, includes resolve, a clash is named until se
   const by = Object.fromEntries(r.types.map((t) => [t.name, t]));
   assert.deepEqual(by['case card'].from, ['Claims']);
   assert.deepEqual(by.toast.from, ['Claims', 'Pega']);
-  assert.deepEqual(by.section.from, ['Claims', 'Pega', 'pack:pega']);
+  assert.deepEqual(by.section.from, ['Claims', 'Pega', 'builtin:pega']);
   // A winner per type settles it.
   folders.claims.winners = { Field: 'Common' };
   assert.equal(
@@ -71,7 +71,8 @@ test('profiles: a pinned pack notes the version; loops and unknown packs fail', 
   folders.pega.includes = [{ profile: 'Claims' }];
   assert.throws(() => resolveProfile('Claims', read, packs, '1.0.0'), /loop: Claims > Pega > Claims/);
   folders.pega.includes = [{ pack: 'pega' }];
-  assert.deepEqual(readInclude('pack:pega'), { pack: 'pega' });
+  assert.deepEqual(readInclude('builtin:pega'), { pack: 'pega' });
+  assert.deepEqual(readInclude('pack:pega'), { profile: 'pack:pega' });
   assert.deepEqual(readInclude({ profile: 'Common' }), { profile: 'Common' });
   assert.equal(readInclude({ profile: 'A', pack: 'b' }), undefined);
 });

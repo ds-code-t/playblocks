@@ -12,49 +12,19 @@
 //   });
 //
 // Its header is read without running the file, so a CI job reads it without loading the project.
-// The old pb_settings/utilities.yaml is still read; `records clean` and the Workbench migrate it.
 //
 // Pinned runs (`records pin`), the newest launch and the running one are always kept. With no
 // background service, it runs on triggers: when a test run starts, when the Workbench opens, when
 // the dashboard opens, when the ledger is used, and by `playblocks records clean` for a scheduled
 // CI job. The dashboard's own published history stays with its admin page (retention.json).
-import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { readBlockFile, writeBlockFile } from '../data/index.ts';
+import { existsSync } from 'node:fs';
+import { readBlockFile } from '../data/index.ts';
 import { join, resolve } from 'node:path';
 import { RESULTS_DIR } from './model.ts';
-import { lazyModule, PbError } from '../registry/index.ts';
+import { PbError } from '../registry/index.ts';
 import { KEEP_RUNS_DAYS, KEEP_RUNS_SIZE, parseSize, pruneOnce, pruneRecords } from './prune.ts';
-import type * as YAMLTypes from 'yaml';
-
-const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 export const UTILITIES_FILE = 'pb_settings/utilities.ts';
-/** The utilities block's old file (batch 7): still read, migrated by `records clean` and the Workbench. */
-export const OLD_UTILITIES_FILE = 'pb_settings/utilities.yaml';
-
-function readOld(root: string): unknown {
-  try {
-    return YAML.parse(readFileSync(join(root, OLD_UTILITIES_FILE), 'utf8'));
-  } catch (e) {
-    throw new PbError('E_CONFIG', `cannot read ${OLD_UTILITIES_FILE}: ${(e as Error).message}`);
-  }
-}
-
-/** Move an old utilities.yaml into the block file (G155); returns what it moved, if anything. */
-export function migrateUtilities(root: string): string | undefined {
-  const old = join(root, OLD_UTILITIES_FILE);
-  if (!existsSync(old) || existsSync(join(root, UTILITIES_FILE))) return undefined;
-  const v = (readOld(root) ?? {}) as Record<string, unknown>;
-  writeBlockFile(
-    join(root, UTILITIES_FILE),
-    'utilities',
-    v,
-    '// The utilities block (batch 7, D5 10; a block since batch 11, G155): upkeep outside the run chain.\n',
-    UTILITIES_FILE,
-  );
-  rmSync(old);
-  return `${OLD_UTILITIES_FILE} -> ${UTILITIES_FILE}`;
-}
 export const CLEAN_TRIGGERS = ['run', 'workbench', 'dashboard', 'ledger'] as const;
 export type CleanTrigger = (typeof CLEAN_TRIGGERS)[number];
 
@@ -66,35 +36,16 @@ export interface CleanUpRules {
 
 export interface UtilitiesBlock {
   cleanUp: CleanUpRules;
-  /** Where the rules came from: the utilities block, the master block's old settings, or defaults. */
-  from: 'utilities' | 'master (deprecated)' | 'defaults';
+  /** Where the rules came from: the utilities block, or defaults. */
+  from: 'utilities' | 'defaults';
 }
 
-/**
- * The utilities block as written (its clean-up rules over the defaults). `fallback` is what the
- * master block still sets under the old names keepRunsDays and keepRunsSize (deprecated, read with
- * a note) when the project has no utilities block.
- */
-export function readUtilities(
-  root: string,
-  fallback?: { days?: number; size?: number | string },
-): UtilitiesBlock {
+/** The utilities block as written: its clean-up rules over the defaults. */
+export function readUtilities(root: string): UtilitiesBlock {
   const f = join(root, UTILITIES_FILE);
   const base: CleanUpRules = { days: KEEP_RUNS_DAYS, size: KEEP_RUNS_SIZE, on: [...CLEAN_TRIGGERS] };
-  const has = existsSync(f) || existsSync(join(root, OLD_UTILITIES_FILE));
-  if (!has) {
-    if (fallback && (fallback.days !== undefined || fallback.size !== undefined))
-      return {
-        cleanUp: {
-          ...base,
-          ...(fallback.days !== undefined ? { days: fallback.days } : {}),
-          ...(fallback.size !== undefined ? { size: fallback.size } : {}),
-        },
-        from: 'master (deprecated)',
-      };
-    return { cleanUp: base, from: 'defaults' };
-  }
-  const v: unknown = existsSync(f) ? readBlockFile(f, 'utilities', UTILITIES_FILE)?.header : readOld(root);
+  if (!existsSync(f)) return { cleanUp: base, from: 'defaults' };
+  const v: unknown = readBlockFile(f, 'utilities', UTILITIES_FILE)?.header;
   const c = ((v ?? {}) as { cleanUp?: Record<string, unknown> }).cleanUp ?? {};
   const bad = (what: string) =>
     new PbError('E_CONFIG', `${UTILITIES_FILE}: cleanUp.${what}`, {
@@ -143,9 +94,9 @@ export function cleanUp(
   root: string,
   resultsDir: string,
   trigger: CleanTrigger | 'command',
-  o: { launch?: string; fallback?: { days?: number; size?: number | string } } = {},
+  o: { launch?: string } = {},
 ): { removed: string[]; rules: UtilitiesBlock } | undefined {
-  const rules = readUtilities(root, o.fallback);
+  const rules = readUtilities(root);
   if (trigger !== 'command' && !rules.cleanUp.on.includes(trigger)) return undefined;
   const opts = { days: rules.cleanUp.days, size: rules.cleanUp.size };
   if (trigger === 'run' && o.launch) return { removed: pruneOnce(resultsDir, o.launch, opts), rules };

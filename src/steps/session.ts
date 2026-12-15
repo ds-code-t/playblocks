@@ -650,16 +650,6 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         where?: string;
         variants?: unknown[];
       };
-      if (def && (def.extends !== undefined || def.also !== undefined || def.only !== undefined)) {
-        const { migrateCategory } = await import('../describe/index.ts');
-        throw new PbError(
-          'E_INPUT',
-          `${e.file}: category "${name}" uses extends, also or only, which are gone (CS 36): a type built on another places the built-in reference`,
-          {
-            possibleCause: `the type may still use the old form (${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))})`,
-          },
-        );
-      }
       if (typeof def?.query !== 'string' && !Array.isArray(def?.variants) && typeof def?.css !== 'string')
         throw new PbError(
           'E_INPUT',

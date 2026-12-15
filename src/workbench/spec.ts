@@ -38,8 +38,6 @@ export type Block =
         actions: unknown[];
         raw: { phrases: string[]; joins: string[] };
         edited?: unknown[];
-        /** The normaliser's hints for older forms (batch 26), with the sentence in the locked form. */
-        hints?: { from: string; to: string; why: string; text: string }[];
         /** Slots and declared slots in the sentence (batch 17), drawn as placeholder pills. */
         slots?: {
           form: 'slot' | 'declared';

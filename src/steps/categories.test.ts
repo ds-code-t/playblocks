@@ -1,7 +1,6 @@
 // Element types as definition blocks (batch 5, G106 to G108): the project's own copy of a built-in
 // type keeps its short history, a type built on another places the built-in reference, a built-in
-// type can be removed and reset, and the old extends/also/only keywords are refused with the
-// reference that replaces them.
+// type can be removed and reset.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,17 +50,11 @@ test('categories.set, categories.show, categories.remove and categories.reset (b
   assert.equal(getCategory('Card'), undefined);
   await categoriesResetOp.run({ name: 'Card' }, ctx);
   assert.ok(getCategory('Card'));
-  // The old keywords in a file are refused, with the reference that replaces them.
+  // A type in a file with no way to find it is refused.
   writeFileSync(
-    join(cwd, 'old.selectors.yaml'),
-    YAML.stringify({ categories: { Toggle2: { extends: 'Checkbox', also: 'role=switch' } } }),
+    join(cwd, 'bad.selectors.yaml'),
+    YAML.stringify({ categories: { Toggle2: { plural: 'Toggles' } } }),
   );
   resetCatalog();
-  await assert.rejects(loadSelectorFiles(cwd), /extends, also or only, which are gone[\s\S]*/);
-  await assert.rejects(
-    loadSelectorFiles(cwd).catch((e: { possibleCause?: string }) => {
-      throw new Error(e.possibleCause);
-    }),
-    /"usual":"checkbox"/,
-  );
+  await assert.rejects(loadSelectorFiles(cwd), /needs a query, a css selector or variants/);
 });

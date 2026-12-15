@@ -41,7 +41,7 @@ export function layers(project: Plain, projectSource = 'project'): Layer[] {
  *   export default defineConfig({ timeout: 60_000 });
  */
 export function defineConfig<T extends object>(project: T = {} as T): T {
-  // $SYSTEM is worked out once, here in the main process, so every worker sees the same values.
+  // $INITIATOR is worked out once, here in the main process, so every worker sees the same values.
   freezeSystem();
   const { merged } = mergeLayers(layers(project as Plain));
   withRunHooks(merged, rawProject(project));

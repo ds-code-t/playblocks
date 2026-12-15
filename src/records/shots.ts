@@ -25,8 +25,6 @@ export interface Pic {
 export interface VisualSettings {
   /** A change at or above this share of the screen is flagged big; unset (the default): no flag, the share is shown. */
   bigChange?: number;
-  /** Kept for old settings files: every byte-different picture is kept now (item 33, exact repeats only). */
-  keepExact: boolean;
   /** Boxes [x, y, w, h] (CSS pixels) never compared (a project's known volatile areas). */
   ignore: [number, number, number, number][];
   /** A cell changes at this brightness difference (of 255) ... */
@@ -45,7 +43,6 @@ export interface VisualSettings {
 }
 
 export const VISUAL_DEFAULTS: VisualSettings = {
-  keepExact: true,
   ignore: [],
   cellBrightness: 24,
   cellColour: 36,
@@ -345,7 +342,7 @@ export interface ShotRow {
   at?: number;
   /** The picture shown at this step (the earlier one's id when it looks the same). */
   img: string;
-  /** This step's own file, when it was byte-different but looked the same (kept only with keepExact). */
+  /** This step's own file, when it was byte-different but looked the same . */
   own?: string;
   /** Share of the screen changed since the step before, 0 to 1. */
   chg: number;

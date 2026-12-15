@@ -42,7 +42,7 @@ test('a profile that distrusts ids: fallbacks logged for review, a distrusted at
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'trust.spec.ts': SPEC,
-    'profiles/Shop/profile.yaml': 'attributes:\n  distrust: [id]\n',
+    'profiles/Shop/profile.ts': "export default profile({ attributes: { distrust: ['id'] } });\n",
   });
   const r = await runTests(dir, {});
   const text = walk(dir)

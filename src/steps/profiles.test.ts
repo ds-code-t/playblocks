@@ -2,7 +2,7 @@
 // includes by reference or copy, its own definitions first, a clash between includes a hard failure
 // until settled (profile.settle), and the profile in force through the `profile` setting.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import YAML from 'yaml';
@@ -37,7 +37,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   );
   put('profiles/Common/types.selectors.yaml', 'categories:\n  Field: css=.common-field\n');
   put('profiles/Claims/types.selectors.yaml', 'categories:\n  Claim row: css=tr.claim\n');
-  put('profiles/Claims/profile.yaml', 'includes: [Pega, Common]\n');
+  put('profiles/Claims/profile.ts', "export default profile({ includes: ['Pega', 'Common'] });\n");
   // The catalog leaves a profile's types to the profile (two folders may both have types.selectors.yaml).
   assert.ok(!catalogKeys(cwd).some((k) => k.file.startsWith('profiles/')));
 
@@ -60,8 +60,6 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
     clashes: unknown[];
   };
   assert.equal(settled.clashes.length, 0);
-  // The old profile.yaml (as written before G155) became the block, profile.ts.
-  assert.ok(!existsSync(join(cwd, 'profiles/Claims/profile.yaml')));
   assert.deepEqual(header(join(cwd, 'profiles/Claims/profile.ts'), 'profile').winners, {
     Field: 'Common',
   });
@@ -83,7 +81,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   assert.notEqual(getCategory('Field')?.query, 'css=.common-field');
 
   // Include a shipped pack by reference, pinned; or a folder as a copy, stamped.
-  await profileIncludeOp.run({ name: 'Claims', from: 'pack:pega', version: '0.0.1' }, ctx);
+  await profileIncludeOp.run({ name: 'Claims', from: 'builtin:pega', version: '0.0.1' }, ctx);
   const s = header(join(cwd, 'profiles/Claims/profile.ts'), 'profile');
   assert.deepEqual(s.includes, ['Pega', 'Common', { pack: 'pega', version: '0.0.1' }]);
   // The pack's Field now clashes with Common's and Pega's, but the winner line still settles it.
@@ -151,26 +149,19 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
   assert.deepEqual(third.changes, ['button: overridden, 1 elements -> overridden, 2 elements']);
 });
 
-test('trust in attributes on the profile block: migrated from structure.yaml, kept where the person put it (G119)', async (t) => {
-  const { migrateStructureFiles, profileTrust, writeLearned, trustedKeys } = await import('./profiles.ts');
+test('trust in attributes on the profile block: learned, kept where the person put it (G119)', async (t) => {
+  const { profileTrust, writeLearned, trustedKeys } = await import('./profiles.ts');
   const cwd = tempDir(t, 'pb-trust-');
   t.after(() => ensureProfile('', cwd));
-  mkdirSync(join(cwd, 'apps', 'Shop', 'profile'), { recursive: true });
-  writeFileSync(
-    join(cwd, 'apps', 'Shop', 'profile', 'structure.yaml'),
-    YAML.stringify({
-      environments: ['dev'],
-      attributes: [
-        { key: 'data-testid', verdict: 'strong', why: 'unique' },
-        { key: 'id', verdict: 'unsafe', why: 'generated' },
-      ],
-      groups: [],
-      sections: [],
-    }),
-  );
-  assert.deepEqual(migrateStructureFiles(cwd), [
-    'apps/Shop/profile/structure.yaml -> profiles/Shop/profile.ts',
-  ]);
+  writeLearned(cwd, 'Shop', {
+    environments: ['dev'],
+    attributes: [
+      { key: 'data-testid', verdict: 'strong', why: 'unique' },
+      { key: 'id', verdict: 'unsafe', why: 'generated' },
+    ],
+    groups: [],
+    sections: [],
+  });
   assert.deepEqual(profileTrust(cwd, 'Shop'), { trust: ['data-testid'], distrust: ['id'] });
   const block = readBlockFile(join(cwd, 'profiles', 'Shop', 'profile.ts'), 'profile')?.header as {
     learned: Record<string, unknown> & { environments: string[] };

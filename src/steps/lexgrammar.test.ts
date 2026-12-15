@@ -16,17 +16,10 @@ test('one quantified slot per step (batch 28)', () => {
   parseSentence('drag every Card to the "Archive" Region');
 });
 
-test('hints: older forms, spelling, and it under a subjectless header (batch 20, 26)', async () => {
+test('hints: spelling, and it under a subjectless header (batch 20)', async () => {
   const { hintsFor } = await import('./hints.ts');
-  const h = hintsFor([
-    'repeat for every "Order" Rows: click it',
-    'click the "Go" Chekbox',
-    'repeat 3 times:',
-    'click it',
-  ]);
+  const h = hintsFor(['click the "Go" Button', 'click the "Go" Chekbox', 'repeat 3 times:', 'click it']);
   const ids = h.map((x) => `${x.id}@${x.step}`);
-  assert.ok(ids.includes('locked-form@0'), ids.join());
-  assert.ok(h.find((x) => x.id === 'locked-form')?.fix?.sentence.startsWith('for every'));
   assert.ok(
     h.some((x) => x.id === 'spelling' && /Checkbox/.test(x.message)),
     ids.join(),

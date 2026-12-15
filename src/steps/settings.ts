@@ -112,14 +112,6 @@ export interface Settings {
   /** The comparison modifier where a comparison names none (lexicon row 3): normal by default. */
   comparison: string;
   /**
-   * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
-   * (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })). Still read, with a note, where a
-   * project has no utilities block.
-   */
-  keepRunsDays?: number;
-  /** Deprecated with keepRunsDays (the utilities block's cleanUp.size). */
-  keepRunsSize?: number | string;
-  /**
    * The publish block (Dan, voice, 2026-12-05 10:20 to 10:27, locked): when the block that sets it
    * finishes (the run, for the master or launch block), its results are added to the target: a
    * GitHub Pages repository or a folder. Off by default; there is never a default target.
@@ -158,8 +150,6 @@ export interface Settings {
    * what the frame shows (auto), or pinned on or off by name: { pega: 'on', salesforce: 'off' }.
    */
   builtInProfiles: Record<string, 'auto' | 'on' | 'off'>;
-  /** The old name of builtInProfiles (still read, with a note). */
-  platformPacks?: Record<string, 'auto' | 'on' | 'off'>;
   /**
    * The profile in force (batch 5, item 10, G116): a folder under profiles/ whose element types,
    * with what it includes, sit above the project's own. Empty: none.
@@ -184,8 +174,6 @@ export interface Settings {
    * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
    */
   services: Record<string, Record<string, unknown>>;
-  /** The old name of failureDiagnosis: still read, with a deprecation note (2026-12-06). */
-  failureCopy?: 'on' | 'off' | { budgetMs?: number; cut?: number };
   /**
    * The run's name (Dan, voice, 2026-12-06 13:06, locked; as in ReportPortal): set on the master
    * block, recorded on the launch, every run record, the ledger and the dashboard. Default: the
@@ -213,7 +201,7 @@ export interface Settings {
   signals: Record<string, SignalDef | 'off'>;
   /** When signals are scanned: passed tests at the end (end) or only later (later, default); the budget per failed test. */
   signalScan: Partial<SignalScan>;
-  /** Screenshots compared step by step: { bigChange, keepExact, ignore: [[x, y, w, h]], ... }. */
+  /** Screenshots compared step by step: { bigChange, ignore: [[x, y, w, h]], ... }. */
   visual: Partial<VisualSettings>;
   /**
    * The ReportPortal block (Dan, 2026-12-06, locked): results stream live to a ReportPortal server
@@ -527,10 +515,6 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The comparison modifier a comparison uses when it names none (lexicon row 3): normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own after the value: containing "x" ignoring case.',
   namedFallback:
     'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
-  keepRunsDays:
-    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
-  keepRunsSize:
-    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
   publish:
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:
@@ -552,14 +536,13 @@ export const SETTINGS_HELP: Record<string, string> = {
   health:
     'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
   failureDiagnosis:
-    "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it. Formerly failureCopy (still read, with a note).",
+    "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
   pictureReach:
     "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
   names:
     "Names inside attributes (id, name, title, href, src): { prefixes: [] (your own prefixes dropped from the front, such as cx; the general list px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi and the consonant-pair pattern (pxTable, czButton) are on the global built-in profile, each platform's own on its built-in profile), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.",
   builtInProfiles:
     'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
-  platformPacks: 'Deprecated name of builtInProfiles (still read, with a note).',
   profile:
     "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
   secretFields:
@@ -570,8 +553,6 @@ export const SETTINGS_HELP: Record<string, string> = {
     "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
   completeCopy:
     "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
-  failureCopy:
-    "Deprecated name of failureDiagnosis (still read). When a test fails, keep the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
   desktopGuide:
     'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
   humanMode:
@@ -799,15 +780,7 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, patch as Record<string, unknown>);
 }
 
-const KEYS = new Set([
-  ...Object.keys(SETTINGS_DEFAULTS),
-  'waitTime',
-  'failureCopy',
-  'platformPacks',
-  'launchName',
-  'runOn',
-  'autoScroll',
-]);
+const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName', 'runOn', 'autoScroll']);
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
@@ -960,7 +933,7 @@ function check(p: unknown, where: string): SettingsPatch {
     }
     if (k === 'launchName' && (typeof v !== 'string' || !v.trim() || v.length > 200))
       throw new PbError('E_INPUT', `setting "launchName" in ${where} is a name (1 to 200 characters)`);
-    if (k === 'failureDiagnosis' || k === 'failureCopy') {
+    if (k === 'failureDiagnosis') {
       const ok =
         v === 'on' ||
         v === 'off' ||
@@ -990,7 +963,7 @@ function check(p: unknown, where: string): SettingsPatch {
           `setting "names" in ${where} is { prefixes: [words], noise: [words], iconPictures: true | false }`,
         );
     }
-    if (k === 'builtInProfiles' || k === 'platformPacks') {
+    if (k === 'builtInProfiles') {
       if (
         v === null ||
         typeof v !== 'object' ||
@@ -1227,17 +1200,10 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     bench,
     services,
     names,
-    platformPacks,
     builtInProfiles,
     secretFields,
     ...rest
   } = p;
-  if (platformPacks !== undefined) deprecated('platformPacks', 'builtInProfiles');
-  if (rest.failureCopy !== undefined) {
-    deprecated('failureCopy', 'failureDiagnosis');
-    if (rest.failureDiagnosis === undefined) rest.failureDiagnosis = rest.failureCopy;
-    delete rest.failureCopy;
-  }
   return {
     ...into,
     ...rest,
@@ -1259,7 +1225,6 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     names: { ...(into.names ?? SETTINGS_DEFAULTS.names), ...(names ?? {}) } as Settings['names'],
     builtInProfiles: {
       ...(into.builtInProfiles ?? {}),
-      ...(platformPacks ?? {}),
       ...(builtInProfiles ?? {}),
     },
     // Secret-looking fields: hide and the definitions list, each replaced as a whole when set.
@@ -1304,16 +1269,6 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     triggers: mergeTriggers(into.triggers ?? {}, triggers),
     focus: { ...into.focus, ...(focus ?? {}) },
   } as Settings;
-}
-
-const deprecatedSaid = new Set<string>();
-/** An old setting name still works; it says so once per process. */
-function deprecated(old: string, now: string): void {
-  if (deprecatedSaid.has(old)) return;
-  deprecatedSaid.add(old);
-  process.emitWarning(`the setting "${old}" is now called "${now}"; the old name still works`, {
-    code: 'PLAYBLOCKS_DEPRECATED',
-  });
 }
 
 /** Named items (health checks): a later map adds or replaces by name; 'off' switches one off. */
