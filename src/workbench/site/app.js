@@ -3510,9 +3510,13 @@
       playBar.hidden = !state.running;
       return;
     }
+    // Beside the block's first line, to its right, so it never covers the step above or below it
+    // (Grok r4: placed above the block, it took the click meant for the step before).
     const r = top.getSvgRoot().getBoundingClientRect();
-    playBar.style.left = `${Math.max(0, r.left)}px`;
-    playBar.style.top = `${Math.max(0, r.top - 30)}px`;
+    const bar = playBar.getBoundingClientRect();
+    const right = r.right + 6;
+    playBar.style.left = `${right + bar.width > window.innerWidth ? Math.max(0, r.left - bar.width - 6) : right}px`;
+    playBar.style.top = `${Math.max(0, r.top)}px`;
     playBar.hidden = false;
     // Play selection shows for two or more steps (one block with steps nested in it counts).
     $('#play-sel').hidden = !window.pbPlaySel.buttons(stepsOf(ids)).selection;
@@ -4998,15 +5002,20 @@
   // bar's stacking: a tall menu placed at the top of the window had its first items ("Show me how")
   // hidden under the top bar (Grok r3, HCR 72). After any menu opens, it is moved below the top
   // bar and, if it is still too tall, it scrolls.
+  // The menu lives inside the canvas and is clipped to it (and drawn under the tab strip above
+  // it: Grok r4), so it is kept inside the canvas's own box: never above its top, and scrolling
+  // when it is taller than the canvas.
   const fitMenus = () => {
-    const bar = $('#topbar')?.getBoundingClientRect().bottom ?? 0;
     for (const div of document.querySelectorAll('.blocklyWidgetDiv, .blocklyDropDownDiv')) {
       if (getComputedStyle(div).display === 'none') continue;
+      const host = (div.closest('.injectionDiv') ?? div.parentElement)?.getBoundingClientRect();
+      if (!host) continue;
+      const top = Math.max(host.top, $('#topbar')?.getBoundingClientRect().bottom ?? 0) + 2;
       const r = div.getBoundingClientRect();
-      if (r.height && r.top < bar + 2)
-        div.style.top = `${(Number.parseFloat(div.style.top) || 0) + (bar + 2 - r.top)}px`;
+      if (r.height && r.top < top)
+        div.style.top = `${(Number.parseFloat(div.style.top) || 0) + (top - r.top)}px`;
       const menu = div.querySelector('.blocklyMenu, .blocklyContextMenu') ?? div;
-      menu.style.maxHeight = `${Math.max(120, window.innerHeight - bar - 12)}px`;
+      menu.style.maxHeight = `${Math.max(120, host.bottom - Math.max(top, r.top) - 6)}px`;
       menu.style.overflowY = 'auto';
     }
   };

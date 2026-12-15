@@ -284,3 +284,15 @@ test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a p
   selected = ['S', 'M'];
   assert.equal(onCanvas.preconditionFn({}), 'hidden', 'only for one selected block');
 });
+
+// Grok r4: a card that talks about the tab strip shows it, even with no file open, and the style
+// that shows it is there (an empty strip is otherwise hidden).
+test('every card that talks about the tabs shows the tab strip while it is up', () => {
+  for (const t of tutorials())
+    for (const s of t.steps as { text: string; target?: string; show?: string[] }[])
+      if (/\btabs above\b/.test(s.text)) assert.ok(s.target === '#tabs' || s.show?.includes('#tabs'), s.text);
+  const css = readFileSync(join(import.meta.dirname, 'site', 'shell.css'), 'utf8');
+  assert.match(css, /#tabs\.pb-tut-show:empty[^{]*\{\s*display: flex/);
+  const js = readFileSync(join(import.meta.dirname, 'site', 'tutorial.js'), 'utf8');
+  assert.match(js, /s\.show \?\? \[\]\) \$\(sel\)\?\.classList\.add\('pb-tut-show'\)/);
+});

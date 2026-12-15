@@ -7246,7 +7246,12 @@ export async function pb(
     recordEvent({ type: 'deep', kind: 'skipped', msg: `not in the selection: ${sentence}` });
     return undefined;
   }
-  if (verdict === 'end') ti?.skip(true, 'the selection has run to its end');
+  // After the selection's last step the rest of the test's steps do nothing, so a selection that
+  // ran reports passed (Grok r4: ending the test by skipping it reported "skipped" for a good run).
+  if (verdict === 'end') {
+    recordEvent({ type: 'deep', kind: 'skipped', msg: `after the selection: ${sentence}` });
+    return undefined;
+  }
   noteStep(sentence, ti);
   // A Workbench run may stop here first (a breakpoint, stepping, or a pause or stop asked from outside).
   const asked = takeRequest();

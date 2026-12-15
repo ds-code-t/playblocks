@@ -57,11 +57,21 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
         if (t.startsWith('[')) {
           try {
             const a = JSON.parse(t);
-            if (Array.isArray(a)) return a.map(String);
+            if (Array.isArray(a))
+              return a
+                .map((x) =>
+                  String(x)
+                    .trim()
+                    .replace(/\s*,\s*$/, ''),
+                )
+                .filter(Boolean);
           } catch {}
           throw new PbError('E_INPUT', `${name}: a list of sentences must be a JSON list of strings`);
         }
-        return t ? [t] : [];
+        // A trailing comma (the old way to keep a one-item list whole on Windows) is not part of
+        // the sentence: no step ends in a comma (Grok r4).
+        const one = t.replace(/\s*,\s*$/, '');
+        return one ? [one] : [];
       }
       if (typeof v === 'string') return v.split(',').filter(Boolean);
       if (Array.isArray(v)) return v.map(String);

@@ -31,3 +31,13 @@ test('an ordinary list still splits at commas, adds repeated flags, and keeps th
   assert.deepEqual(read(['--tags', 'a', '--tags', 'b'], 'linux').tags, ['a', 'b']);
   assert.deepEqual(read(['--tags', 'Yes No'], 'win32').tags, ['Yes', 'No']);
 });
+
+test('a sentence ending in a comma (the old Windows habit) is the sentence without it', () => {
+  for (const os of ['win32', 'linux']) {
+    assert.deepEqual(read(['--only', 'save "3" as "c",'], os).only, ['save "3" as "c"'], os);
+    assert.deepEqual(read(['--only', 'save "2" as "b",', '--only', 'save "3" as "c"'], os).only, [
+      'save "2" as "b"',
+      'save "3" as "c"',
+    ]);
+  }
+});

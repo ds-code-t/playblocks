@@ -35,7 +35,11 @@ test('the selected steps play, with what is nested in them, never the steps afte
   const ps = load();
   const get = blocks();
   const sentence = (x: B) => x.s;
-  assert.deepEqual([...ps.stepsOf(get, ['c', 'd'], sentence)], ['c', 'd'], 'two of five selected: only those two');
+  assert.deepEqual(
+    [...ps.stepsOf(get, ['c', 'd'], sentence)],
+    ['c', 'd'],
+    'two of five selected: only those two',
+  );
   assert.deepEqual([...ps.stepsOf(get, ['c'], sentence)], ['c'], 'one step is not a parent of the next');
   assert.deepEqual([...ps.stepsOf(get, ['b'], sentence)], ['b', 'n1', 'n2'], 'a parent counts its children');
   assert.deepEqual([...ps.stepsOf(get, ['b', 'n1'], sentence)], ['b', 'n1', 'n2'], 'each once');

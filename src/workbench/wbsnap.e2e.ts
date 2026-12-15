@@ -41,8 +41,12 @@ test('wb.snap shows the window in tagged parts; --since answers "same" until the
   const t0 = Date.now();
   const s = await agent('wb.snap');
   const ms = Date.now() - t0;
-  const parts = s.parts as { kind: string; label?: string; selected?: boolean }[];
-  const step = parts.find((p) => p.kind === 'block' && /click the "Save" Button/.test(p.label ?? ''));
+  const parts = s.parts as { kind: string; type?: string; label?: string; selected?: boolean }[];
+  // The step itself: the test block that holds it has the step's words in its label too, and comes
+  // first in the page (Grok r4 read the test block's part).
+  const step = parts.find(
+    (p) => p.kind === 'block' && p.type === 'pb_phrase' && /click the "Save" Button/.test(p.label ?? ''),
+  );
   assert.ok(step, JSON.stringify(parts.slice(0, 20)));
   assert.equal(step.selected, true);
   assert.ok(parts.some((p) => p.kind === 'tab'));

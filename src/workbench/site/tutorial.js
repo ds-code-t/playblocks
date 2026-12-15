@@ -53,6 +53,7 @@
   }
   function unmark() {
     for (const el of document.querySelectorAll('.pb-tut-target')) el.classList.remove('pb-tut-target');
+    for (const el of document.querySelectorAll('.pb-tut-show')) el.classList.remove('pb-tut-show');
   }
   function draw() {
     clearInterval(timer);
@@ -65,6 +66,9 @@
     }
     const s = t.steps[run.step];
     if (s.scratch) window.pbScratch?.open();
+    // Parts the card talks about besides its target are shown while it is up (the tab strip even
+    // with no file open: Grok r4).
+    for (const sel of s.show ?? []) $(sel)?.classList.add('pb-tut-show');
     const target = s.target ? $(s.target) : null;
     if (target) {
       window.pbShell?.reveal(target);

@@ -119,7 +119,12 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   await agent('wb.layout', '--chat', '{"anchor": "wb:block:#1"}');
   await page.waitForTimeout(200);
   const a = (await chat.boundingBox())!;
-  const blk = (await page.locator('g.blocklyDraggable').first().boundingBox())!;
+  // The block the Chat is anchored to (wb:block:#1, the first step), not whichever draggable comes
+  // first in the page (Grok r4: that one was a hidden block with no box).
+  const blk = await page.evaluate(() => {
+    const r = (window as any).pbFindBlock('#1').getSvgRoot().getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
   const overlaps =
     a.x < blk.x + blk.width && blk.x < a.x + a.width && a.y < blk.y + blk.height && blk.y < a.y + a.height;
   assert.ok(!overlaps, 'the anchored Chat never covers its block');
