@@ -1,28 +1,18 @@
 # Open items
 
-Everything still open, easiest first within each section. Strike an item in the same commit that closes it. Nothing here is history: a closed item is deleted, and `git log` says when and why.
-
-## Being built now (locked 2026-12-14 evening)
-
-The design is in `docs/design.md`; these are the parts not built yet.
-
-1. `next` and `previous` as positions (`after it`, `before it`; tabs to the right and left of the current one). Dialog steps answer the dialog that is open or that the phrase before opens. The `page blocked` trigger answers a dialog the moment it opens.
-2. The leftover check in `npm run check`: every word in a step sentence is defined by the grammar, no retired form remains, and no file points to a file that does not exist.
-3. `given` lines: they stack above a step and fuse into it. `whenever` lines: they stack and fuse into one block that wraps the steps nested under it, collapsible to one line. Hooks become `whenever` conditions.
-4. Settings and profiles are one thing. A block's own settings are an unnamed profile; the master block is the root profile; run-wide settings are allowed only on the root profile and the launch block; simple settings are one-field blocks; a locked PlayBlocks defaults block sits above the master. Signals, secret fields and services are defined in profiles. Triggers are `whenever` blocks.
-5. Every workspace has one root block that cannot be deleted; opening an entry is the same click everywhere. The Definitions tree is profile > group > entry. Loose blocks are kept in the file inside `parked(...)`, never run, shown greyed.
-6. A recording's stop collects late events. `state.digest` in human mode holds only what a person can see.
+Everything still open, easiest first within each section. Strike an item in the same commit that closes it. Nothing here is history: a closed item is deleted, and `git log` says when and why. The next body of work is `docs/plan.md`.
 
 ## To decide with Dan
 
-- Q1 of the GUI plan.
+- Whether "Edit the original" is offered for a definition shipped with PlayBlocks. Recommended: no (editing makes a copy; the installed package is never written to). It stays offered, behind a warning, for a definition a project profile owns.
 - Whether `where` (`the Cell where the text is "Ann"`) is needed beside `with`. Change nothing until Dan decides; look at it after the GUI and direct-use testing.
-- `letters only` as a comparison adverb (a grammar decision; the Workbench menus offer every adverb the grammar has).
+- `letters only` as a comparison adverb.
 - Rows answering to their first cell; a lookalike in a renamed row (today a row matches its whole name, and a lookalike in a renamed row is reported gone).
 - Data: expressions beyond plain JSONata, get-and-save chaining.
 - Calls: WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters.
 - Overlays on desktop apps through a see-through window.
-- Workbench: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness.
+- Workbench: dashboard versions and links; business entities; Workbench settings; the Windows by-path slowness.
+- The address city check needs ZIP-to-city data; GeoNames is CC BY 4.0, which is not on the licence list.
 
 ## Features with no wording in the grammar: give each a wording or remove the feature
 
@@ -39,17 +29,59 @@ The runner still has these, but no step sentence reaches them:
 - Actor sentences: `User Alice clicks the "Save" Button`.
 - Durations in other units: `wait 250 milliseconds`, `wait 2 hours`.
 
-## To build
+## Locked, not built
 
-- A phase before the GUI work: `spec.tree` and `spec.scope` (block structure and scope for agents), `grammar.card` and `grammar.suggest` (the grammar at a glance, rough words to exact words); then the plan's GUI phases (play and the playhead, no modal confirmations, one rule for opening parts, the light snapshot with a change counter).
-- The launch block sits between the master block and every test, edited in place in the frame (today a form in the Profiles dialog).
-- A nested profile's element types say which profile defines them in `profile.effective`.
-- A size and time budget for `wb.snap`, set from a measured Windows run.
+Value types and the grammar's definitions (these fold into `docs/plan.md`, phase 1):
+
+- Tolerance, `about`, a format for comparison and a default unit as parts of a value type's definition: `10:05:30 equals 10:05` as minute-time; `the Price is about $10`. Only `within N` exists today.
+- Conversions from definitions: each variant maps to its parent and back, siblings convert through the parent, any type converts to any other through its text and the target's recogniser (`{{c}} hex`, `{{x}} date text`). Today `convert()` is a fixed switch.
+- Units as variants of their value type for sizes, lengths, money and percentages, as duration already does.
+- The colour value type: RGB plus transparency, compared by perceptual distance, the nearest CSS colour name on request, a swatch block with a picker.
+- Word tags: many per word, a tag library per profile, a "shown in menus" switch, hidden locked tags such as `metadata` that `it` and `them` skip.
+- Caching chosen in each definition: once per loop pass, per parent step, per test, or for a time.
+
+The editor:
+
+- The look of nesting and folding: thin walls at rest, a click thickens a piece and its containers, a double-click folds a piece into a pill, a line's nested steps fold behind an arrow ("2 steps").
+- Per-term allow-lists: defining a term shows the editor's menus with a check box on each entry; both sides must allow a pairing; a refused one is greyed with its reason ("the Textbox does not accept checked").
+- A typed word that matches nothing offers "define 'Promo banner' in …", starting at the current flow and warning for a wider scope; until defined, the step is marked and does not run. Words defined outside the current scope show as greyed suggestions with where they live.
+- With a block selected, toolbox blocks that cannot attach are greyed with the reason; while dragging, the slots that would take the block light up.
+- The query view: clicking a query draws what it means (nested boxes for `in` and `with`, the picked item lit, the claim last); a whole query in a slot is one selectable, outlined entity.
+- Dead-code shading: a step that can never run (under `for no`, an else after `if true`) is shaded, with the reason on hover.
+- Unused names: a name given with `as` that nothing uses is flagged.
+- Deltas on references: the pill keeps its own colour; editing asks "change just here / make my own copy / edit the original"; the changes show as a tree (the library side exists).
+- A lock block that wraps steps, with its key, slots, gap and weight (the runtime exists).
+- Snapshot provenance shown as colours in the overlay (a node from pixels or a suspect node tinted).
+- Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
 - Removing a part of a long query in place with × on hover.
+
+Agents and the Workbench window:
+
+- A size and time budget for `wb.snap`, set from a measured Windows run.
+- A nested profile's element types say which profile defines them in `profile.effective`.
 - Marks on the dashboard and ledger pages (`wb.mark` reaches only the Workbench window).
 - `guide.walkthrough` and `demo` with `wb:` targets in the Workbench window.
 - The agent's lock-out of the Workbench window (it covers the page only).
 - A chat message that carries its own anchor.
+
+Capture, records and runs:
+
+- Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
+- The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
+- The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.
+- Composite C7: facts cached per node with a dirty bit and a generation; evaluation stops early when nothing changed.
+- A heap safety valve: when memory runs low, the largest saved values move to disk; the threshold is a setting.
+- Large files from a remote machine: the fingerprint first, the file only when the starting machine lacks it.
+- Live reporting: a block that sends results to an always-on dashboard server as they happen.
+- Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
+- Certificate tools for agents: read the machine's proxy and certificate settings and fetch the chain a site serves (read-only); trusting a fetched certificate needs a person's approval and is recorded.
+
+Platforms:
+
+- OCR on macOS through Vision, and PP-OCR as an optional download (only Windows OCR exists).
+- The macOS "system" proxy reads the Mac's own network settings.
+- Firefox closed shadow roots through WebDriver BiDi `locateNodes`.
+- Small experiments: Wayland on Linux, Firefox's WebDriver BiDi, Mac CI permissions.
 
 ## To run by hand (Windows, attended)
 
@@ -64,3 +96,4 @@ The runner still has these, but no step sentence reaches them:
 
 - Mac and Linux desktop control: the Mac backend's first real run, a Linux and Mac full regression, composite C5 on Linux and the Mac helper's bulk read.
 - Split `src/steps/run.ts` and `grammar.ts` by verb family; features short of a test on every surface.
+- Code comments still carry dates, batch numbers and decision labels ("batch 26", "G116", "held 2026-12-12"). They are history; rewrite each comment to say what the code does when the file is next touched.

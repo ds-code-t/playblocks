@@ -241,7 +241,7 @@ What a project may do, and what it may not:
 - not take out or replace a word marked fixed (`is`, `does`, `it`, `anything`, `return`, `fail the test`, and the types `Element`, `Active Element`, `Match`, `Data`, `Loading`, `Root Context`, `Default Context`), nor a word of a structure kind;
 - not give a kind or a template under a name that is taken.
 
-The shipped example lines are read with the project's set too. A line whose outcome changed (a shipped line that no longer reads because the project took a word out; a refused line that now reads because the project added a name) is listed for the project to see, and is not a failure.
+The shipped example lines are read with the project's set too. A line whose outcome changed (a shipped line that stops reading because the project took a word out; a refused line that now reads because the project added a name) is listed for the project to see, and is not a failure.
 
 ## 7. The rules that fell out
 

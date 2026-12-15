@@ -1,4 +1,4 @@
-// Module boundary check. See docs/design.md "Package layout".
+// Module boundary check. The rules are in src/modules.json.
 // Rules:
 //  1. A file may import another module only through that module's index.ts (or a file the
 //     module lists under "entries" in modules.json).

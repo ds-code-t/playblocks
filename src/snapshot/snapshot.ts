@@ -465,8 +465,7 @@ export class Snapshot {
   }
 
   /**
-   * What a person does to show a hidden container (docs/design.md, "The composite from a clean
-   * sheet": multi-step reveals): the control that names it (aria-controls on an expand button or a
+   * What a person does to show a hidden container (multi-step reveals): the control that names it (aria-controls on an expand button or a
    * tab), a :hover rule, a tab panel's tab by order, or an expand button just before it.
    */
   #revealer(el: Element): RevealAction | undefined {

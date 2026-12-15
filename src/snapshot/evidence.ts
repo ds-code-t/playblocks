@@ -1,4 +1,4 @@
-// The evidence view (K1, K6; docs/design.md, "The composite from a clean sheet"): for one node,
+// The evidence view (K1, K6): for one node,
 // every source's claim per field, the facts its level was worked out from, the level with its
 // reason, and what could not be checked ("can't tell yet"). Read by failure explanations, agents
 // and the Workbench; computed on request, never stored.

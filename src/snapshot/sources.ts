@@ -1,4 +1,4 @@
-// Sources of the composite (composite rebuild C3; docs/design.md, "The rebuild"). Every input that
+// Sources of the composite (composite rebuild C3). Every input that
 // says something about what is on screen is a named source: what it covers, how costly it is, and
 // which other sources it is derived from. Agreement between a source and one derived from it is
 // not independent evidence (Chromium's accessibility tree is computed from the DOM; OCR reads the

@@ -1,4 +1,4 @@
-// Spaces (K2; docs/design.md, "The composite from a clean sheet"): every box of a snapshot is in a
+// Spaces (K2): every box of a snapshot is in a
 // space, and the spaces form one tree with a transform from each space to its parent: the screen,
 // a window or viewport, nested frames, web pages grafted into a desktop window. The same shape
 // holds on every surface, so a box can be mapped from any space to any other. Worked out from the

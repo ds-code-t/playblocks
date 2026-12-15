@@ -1,4 +1,4 @@
-// Recipes for the kinds of composite (K5; docs/design.md, "The composite from a clean sheet"):
+// Recipes for the kinds of composite (K5):
 // every kind of composite has the same structure; a recipe only says how much to gather. A recipe
 // is an ordinary setting (`composite`, principle 18): set on the master block or any block below,
 // inherited, overridden. Drivers read the parts that apply to them and ignore the rest.

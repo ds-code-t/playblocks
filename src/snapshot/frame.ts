@@ -1,4 +1,4 @@
-// The frame of reference (composite rebuild, step C2; docs/design.md, "The rebuild"). A snapshot's
+// The frame of reference (composite rebuild, step C2). A snapshot's
 // boxes are in its own units (CSS pixels relative to the viewport for a page, window pixels for a
 // desktop window). Everything that maps them somewhere else (a picture, a nested frame, the
 // screen) goes through one small transform: scale, then shift. Nested spaces compose; the

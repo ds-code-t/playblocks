@@ -1,4 +1,4 @@
-// One capture per page per moment (composite rebuild C4 and C7; docs/design.md, "The rebuild").
+// One capture per page per moment (composite rebuild C4 and C7).
 // Picture queries, the closed-root and canvas stand-ins and {{page: ...}} read the same composite
 // snapshot instead of each capturing the page again. A capture is reused while the page has not
 // changed: the same URL, scroll and viewport, and the same change count (a counter in the page

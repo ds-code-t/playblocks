@@ -12,7 +12,6 @@ Why these cannot run in CI: GitHub's Windows runner gives UI Automation an app's
 | A-W02 | Desktop controls in a running app: typing, `accept/dismiss the next Dialog` (with the dialog wait setting), drag, tabs | `examples/consumer/tests/45-windows-apps.spec.ts`, run on the PC with a screen |
 | A-W03 | Picture operands (colour and image) on a desktop window | `examples/consumer/tests/45-windows-apps.spec.ts`; `gaps.md` G3 |
 | A-W04 | Locks: two runs sharing one desktop wait for each other (the machine lock, held for the whole test) | `docs/plan.md`, "Locks and throttling" |
-| A-W05 | Round 7's retest list | `docs/review/build-2026-12-04.md` |
 
 ## Mac (a real Mac, a person to grant permissions)
 

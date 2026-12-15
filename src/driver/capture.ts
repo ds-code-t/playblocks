@@ -371,7 +371,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     const displayNone = cs.display === 'none';
     if (displayNone) parts.push(' data-pb-display="none"');
-    // Facts for the visibility filter chain (docs/design.md, "The composite from a clean sheet");
+    // Facts for the visibility filter chain;
     // the snapshot works out levels from them. Computed visibility is inherited, so a child that
     // says visible inside a hidden parent is marked "0" and shows again; opacity multiplies down.
     const parentVis = el.parentElement ? getComputedStyle(el.parentElement).visibility : 'visible';

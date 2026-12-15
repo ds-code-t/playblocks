@@ -1,4 +1,4 @@
-// The merge engine (composite rebuild C3; docs/design.md, "The rebuild"). A capture's tree is the
+// The merge engine (composite rebuild C3). A capture's tree is the
 // spine; every other source hands in records, and this merges them in one place:
 //   1. match each record to a node: by native id (ref or native path), then by box overlap;
 //   2. resolve each field through the policy table (policy.ts), keeping conflicts as alternatives;
