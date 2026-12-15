@@ -3,7 +3,7 @@
 status: active
 purpose: Remove the GitHub runner from the machine installer and whole-run launch (Dan, voice 2026-12-15); note the branch-clone launcher as an open item
 started: 2026-12-15T17:59:18Z
-last seen: 2026-12-15T18:09:04Z
+last seen: 2026-12-15T18:39:47Z
 inbox mark: 2026-12-15T17:59:18Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-15T17:59:18Z
 - 2026-12-15T17:59:44Z claimed remove-gh-runner
 - 2026-12-15T18:08:48Z released remove-gh-runner: GitHub runner, workflow template and machines.run removed (692d623); branch-clone launcher noted under Tech debt
 - 2026-12-15T18:09:04Z Research only: scanning shipped code for Windows security-tool triggers (no changes)
+- 2026-12-15T18:39:47Z claimed win-helper-branch
