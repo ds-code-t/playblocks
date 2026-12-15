@@ -4444,7 +4444,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
  * waits here, per scope, for the next ordinary step in the same scope, which takes it into its own
  * definitions (its `defines`); several chain onto that one step. `<: "x" is <thing>` belongs to the
  * step before it, which has already run, so it joins its scope's definitions for the steps after it
- * and never runs by itself (judgment call A69).
+ * and never runs by itself (judgment call A77).
  */
 const pendingFused = new WeakMap<Scope, Record<string, unknown>>();
 /** A fused definition of a thing: the find it does when a step first uses its name. */
