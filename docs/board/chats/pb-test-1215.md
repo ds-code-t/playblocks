@@ -3,7 +3,7 @@
 status: active
 purpose: post-build testing on TPHS
 started: 2026-12-15T17:05:09Z
-last seen: 2026-12-15T17:38:27Z
+last seen: 2026-12-15T17:54:17Z
 inbox mark: 2026-12-15T17:35:18Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-15T17:35:18Z
 - 2026-12-15T17:15:52Z claimed review-1215-post-build
 - 2026-12-15T17:15:58Z Judgement calls (Dan may overturn): report in docs/review as Dan asked despite AGENTS no-archive rule; B3 phase68 test changes with the A45 screenshot.diff default (keeps refusal when nothing to compare); B4 fix code so live sessions run Chrome without --disable-back-forward-cache, saved runs keep Playwright defaults
 - 2026-12-15T17:38:27Z B1-B5 fixes verified on main and retested on TPHS (HCR 6/6, touched e2e 20/20); full Windows+Chrome regression running
+- 2026-12-15T17:54:17Z regression run: 2 stale e2e assertions + e2e host/temp leaks found; starting Claude fix-1215b
