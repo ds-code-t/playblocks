@@ -1690,11 +1690,11 @@ export const wbHighlight = defineOp({
 export const wbMenu = defineOp({
   name: 'wb.menu',
   summary:
-    'Open a top-bar menu (file, view, run, settings) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
+    'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
   tags: COLLAB,
   host: 'session',
   params: {
-    open: { type: 'string', pos: 0, enum: ['file', 'view', 'run', 'settings'] },
+    open: { type: 'string', pos: 0, enum: ['file', 'view', 'run', 'settings', 'help'] },
     close: { type: 'boolean' },
   },
   run: (i: { open?: string; close?: boolean }, ctx) => {

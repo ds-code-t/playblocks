@@ -5222,6 +5222,9 @@
         result = await window.pbSearch.drive(e);
       } else if (e.action === 'tab') {
         result = await window.pbTabs.drive(e);
+      } else if (window.pbGuiHandlers?.[e.action]) {
+        // Window parts that register their own handler (tutorial.js, scratch.js).
+        result = await window.pbGuiHandlers[e.action](e);
       } else throw new Error(`unknown action ${e.action}`);
       window.pbAgentCue?.(e);
       status(

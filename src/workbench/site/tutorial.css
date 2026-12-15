@@ -1,0 +1,69 @@
+/* The tutorial card and highlight, and the scratch area (W14). In-window, never a modal (Q27). */
+.tutorial-card {
+  position: fixed;
+  z-index: 40;
+  width: 320px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--accent, #4f8cff);
+  border-radius: 8px;
+  background: var(--raised, #1d2230);
+  color: inherit;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+.tutorial-card h3 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+.tutorial-card p {
+  margin: 0 0 0.5rem;
+}
+.tutorial-card menu {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+}
+.tutorial-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tutorial-list button {
+  width: 100%;
+  margin: 0.1rem 0;
+  text-align: left;
+}
+.pb-tut-target {
+  outline: 2px solid var(--accent, #4f8cff) !important;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+#scratch-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #141821);
+  border-top: 2px dashed var(--accent, #4f8cff);
+}
+#scratch-panel[hidden] {
+  display: none;
+}
+#scratch-panel > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+}
+#scratch-panel .spacer {
+  flex: 1;
+}
+#scratch-ws {
+  flex: 1;
+  min-height: 240px;
+}

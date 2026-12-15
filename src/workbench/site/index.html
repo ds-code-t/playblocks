@@ -6,6 +6,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="tutorial.css">
 <!--config-->
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
@@ -56,6 +57,12 @@
         <button type="button" role="menuitem" data-command="settings.definitions">Definitions…</button>
         <button type="button" role="menuitem" data-command="settings.shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
       </div></div>
+    <div class="menu" data-menu="help"><button type="button" class="menu-btn" id="menu-help" role="menuitem" aria-haspopup="menu" aria-expanded="false">Help</button>
+      <div class="menu-list" role="menu" aria-labelledby="menu-help" hidden>
+        <button id="help-tutorial" type="button" role="menuitem" title="A short walk through the Workbench that builds one click step, one step at a time">Tutorial: build your first test</button>
+        <button id="help-tutorials" type="button" role="menuitem" title="Every tutorial, including one for each kind of block">All tutorials…</button>
+        <button id="help-scratch" type="button" role="menuitem" title="A canvas to try blocks on; never saved into the project, kept in this browser until you clear it">Scratch area (not saved)</button>
+      </div></div>
   </div>
   <search id="search-box">
     <input id="search" type="search" placeholder="Search tests, flows, data, definitions… (Ctrl+K; > for commands)" role="combobox" aria-label="Search" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
@@ -89,7 +96,7 @@
   </nav>
   <section id="explorer" class="panel" aria-label="Explorer">
     <div class="panel-head"><div id="explorer-modes" role="tablist" aria-label="Explorer mode">
-      <button type="button" role="tab" data-mode="tests" aria-selected="true">Tests</button><button type="button" role="tab" data-mode="data" aria-selected="false">Data</button><button type="button" role="tab" data-mode="files" aria-selected="false">Files</button><button type="button" role="tab" data-mode="definitions" aria-selected="false">Definitions</button></div>
+      <button type="button" role="tab" data-mode="tests" aria-selected="true" title="Tests: your test files, reusable flows, suites and categories">Tests</button><button type="button" role="tab" data-mode="data" aria-selected="false" title="Data: every data file of the project as one tree by key">Data</button><button type="button" role="tab" data-mode="files" aria-selected="false" title="Files: every file of the project, as on disk">Files</button><button type="button" role="tab" data-mode="definitions" aria-selected="false" title="Definitions: element types, value types, words and profiles">Definitions</button></div>
       <button type="button" class="collapse" data-command="view.explorer" aria-label="Collapse the Explorer">«</button></div>
     <input id="explorer-filter" type="search" placeholder="Filter…" aria-label="Filter the Explorer">
     <nav id="files" aria-label="Tests" data-mode="tests"><h2>Tests</h2><ul id="file-list"></ul>
@@ -103,11 +110,11 @@
   </section>
   <hr class="splitter" data-panel="explorer" aria-orientation="vertical" aria-label="Resize the Explorer" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
   <main aria-label="Canvas">
-    <div id="tabs" role="tablist" aria-label="Open items"></div>
+    <div id="tabs" role="tablist" aria-label="Open items" title="Canvas tabs: the files you have open; a dot means unsaved edits"></div>
     <nav id="frame" aria-label="Settings frame" hidden></nav>
     <div id="canvas-bar" role="toolbar" aria-label="Canvas">
       <span id="file-name" class="muted">no file open</span>
-      <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
+      <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true" title="Steps: the open file as blocks you edit">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
       <button id="code" type="button" disabled>Code</button>
       <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
       <select id="log-run" hidden title="The run the log view shows"></select>
@@ -163,7 +170,7 @@
   <div id="rightcol">
     <aside id="side" class="panel" aria-label="Inspector">
       <div class="panel-head"><div id="inspector-tabs" role="tablist" aria-label="Inspector">
-        <button type="button" role="tab" id="itab-page" data-tab="page" aria-controls="ipanel-page" aria-selected="true">Page</button><button type="button" role="tab" id="itab-control" data-tab="control" aria-controls="ipanel-control" aria-selected="false">Control &amp; Record</button><button type="button" role="tab" id="itab-refs" data-tab="refs" aria-controls="ipanel-refs" aria-selected="false">Palette &amp; References</button><button type="button" role="tab" id="itab-defs" data-tab="defs" aria-controls="ipanel-defs" aria-selected="false">Definitions</button><button type="button" role="tab" id="itab-info" data-tab="info" aria-controls="ipanel-info" aria-selected="false">Block info</button></div>
+        <button type="button" role="tab" id="itab-page" data-tab="page" aria-controls="ipanel-page" aria-selected="true" title="Page: the open browser sessions, the page outline, snapshots and audits">Page</button><button type="button" role="tab" id="itab-control" data-tab="control" aria-controls="ipanel-control" aria-selected="false" title="Control &amp; Record: who drives the page, and recording what you do into steps">Control &amp; Record</button><button type="button" role="tab" id="itab-refs" data-tab="refs" aria-controls="ipanel-refs" aria-selected="false" title="Palette &amp; References: elements you picked on the page, and the values and data the file uses">Palette &amp; References</button><button type="button" role="tab" id="itab-defs" data-tab="defs" aria-controls="ipanel-defs" aria-selected="false" title="Definitions: the definition the selected block or word uses">Definitions</button><button type="button" role="tab" id="itab-info" data-tab="info" aria-controls="ipanel-info" aria-selected="false" title="Block info: what the selected block is and what it does">Block info</button></div>
         <button type="button" class="collapse" data-command="view.inspector" aria-label="Collapse the Inspector">»</button></div>
       <section id="ipanel-page" role="tabpanel" aria-labelledby="itab-page" data-tab="page"><h2>Sessions</h2>
         <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
@@ -296,5 +303,8 @@
 <script src="surfacesnap.js"></script>
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
+<script src="tutorials.js"></script>
+<script src="scratch.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>
