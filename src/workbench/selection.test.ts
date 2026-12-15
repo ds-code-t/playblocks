@@ -134,7 +134,7 @@ test("defs.tree lists PlayBlocks' own definitions with the file of each, and --f
       (await nodes('defs.tree', '--find', 'button')).some((n) => n.pointer === 'PlayBlocks/type/Button'),
     );
     const blocks = await run('wb.blocks', 'click');
-    const phrase = (blocks.blocks as { type: string; why?: string }[]).find((b) => b.type === 'pb_phrase');
+    const phrase = (blocks.blocks as { type: string; why?: string }[]).find((b) => b.type === 'sb_do');
     assert.match(String(phrase?.why), /"click" is a verb/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

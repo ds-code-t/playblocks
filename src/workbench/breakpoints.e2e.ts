@@ -48,7 +48,7 @@ test('a Workbench run stops at a breakpoint and goes on', async (t) => {
       pbWorkspace: { getAllBlocks: (o: boolean) => { id: string; type: string }[] };
       pbBreakpoints: Set<string>;
     };
-    const steps = w.pbWorkspace.getAllBlocks(true).filter((b) => b.type === 'pb_phrase');
+    const steps = w.pbWorkspace.getAllBlocks(true).filter((b) => b.type === 'pb_line');
     w.pbBreakpoints.add(steps[1].id);
   });
   await page.click('#run');

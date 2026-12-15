@@ -45,7 +45,7 @@ test('p', async ({ page }) => {
 const run = (page: Page, fn: string) => page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
 const all = `ws.getTopBlocks(true).flatMap((t) => t.getDescendants(true))`;
 const first = (type: string) => `${all}.find((x) => x.type === '${type}')`;
-const phrases = `${all}.filter((x) => x.type === 'pb_phrase')`;
+const phrases = `${all}.filter((x) => x.type === 'pb_line')`;
 const menu = (id: string, block: string) =>
   `window.Blockly.ContextMenuRegistry.registry.getItem('${id}').callback({ block: ${block} });`;
 
@@ -82,13 +82,12 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   const opened = (await run(
     page,
     `const p = ${phrases}[0], l = ${first('pb_log')}, i = ${first('pb_if')}, tb = ${first('pb_table')};
-     const g = ${phrases}.find((x) => x.actions_[0].verb === 'get');
      return {
        fails: window.pbBlocks.getData(p).ifItFails, label: p.getFieldValue('FAILSLABEL'),
        msg: l.getFieldValue('MESSAGE'), failed: l.getFieldValue('FAILED'),
        when: window.pbBlocks.getData(i).trueWhen, cond: i.getFieldValue('COND'), whenLabel: i.getFieldValue('WHENLABEL'),
        table: tb.getFieldValue('PREVIEW'), name: tb.getFieldValue('NAME'),
-       what: g.getFieldValue('R0_WHAT'), from: g.getInputTargetBlock('R0_FROM').text_,
+       get: ${phrases}.find((x) => /^save every/.test(x.sentence_())).sentence_(),
      };`,
   )) as Record<string, string>;
   assert.equal(opened.fails, 'ignore');
@@ -100,8 +99,7 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   assert.match(opened.whenLabel, /is true/);
   assert.match(opened.table, /name \| role.*1 row/);
   assert.equal(opened.name, 'users');
-  assert.equal(opened.what, '"ref" matching "R-(\\\\d+)"');
-  assert.equal(opened.from, '{{email}}');
+  assert.equal(opened.get, 'save every /R-(\\d+)/ Match in "{{email}}" as "ref"');
 
   // Unchanged blocks save byte for byte.
   assert.equal(await save(page, dir), SPEC);
@@ -115,20 +113,12 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
     null,
     'the label goes away on "stop"',
   );
-  // The get row: what to collect is typed as the sentence says it.
-  await run(
-    page,
-    `const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); g.setFieldValue('the "email" property', 'R0_WHAT');`,
-  );
   let text = await save(page, dir);
   assert.ok(text.includes(`await pb('click the "Save" Button', { timeout: 300 });`), text);
   assert.ok(text.includes(`}, { failed: 'no buy', ifItFails: 'soft' });`), text);
   assert.ok(text.includes('if (hasValue(ok)) {'), text);
-  // The get block in the grammar's wording: every '**.email' Data in it.
-  assert.match(
-    text,
-    /await pb\((?:'get every \\'\*\*\.email\\' Data in "\{\{email\}\}"'|"get every '\*\*\.email' Data in \\"\{\{email\}\}\\"")\);/,
-  );
+  // An untouched step is written back as it was.
+  assert.ok(text.includes(`await pb('save every /R-(\\\\d+)/ Match in "{{email}}" as "ref"');`), text);
   // The import gains what the blocks now write.
   assert.match(text, /import \{ test, pb, log, isTrue, table, hasValue \} from 'playblocks';/);
 
@@ -161,36 +151,6 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   await page.waitForTimeout(100);
   text = await save(page, dir);
   assert.ok(text.includes('["Ada"]'), text);
-
-  // The raw JSONata pill: passed exactly as written, parentheses added when it would read as a path.
-  const fromText = `${phrases}.find((x) => x.actions_[0].verb === 'get').getInputTargetBlock('R0_FROM').text_`;
-  const original = String(await run(page, `return ${fromText};`));
-  await run(
-    page,
-    `const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); window.pbEditPill(g.getInputTargetBlock('R0_FROM'));`,
-  );
-  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
-  assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
-  await page.selectOption('#pill-kind', 'expr');
-  // Two changes in one visit, each in the block before the next.
-  await page.fill('#pill-value', 'price');
-  await page.waitForFunction(
-    `(() => { const ws = window.pbWorkspace; return ${fromText} === '{{(price)}}'; })()`,
-  );
-  await page.fill('#pill-value', 'price * qty');
-  await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent === '{{(price * qty)}}');
-  // No Cancel: Esc shrinks the pill, and Ctrl+Z takes the whole visit back in one step.
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#pill-magnifier[hidden]', { state: 'attached' });
-  await page.keyboard.press('Control+z');
-  await page.waitForFunction(
-    `(() => { const ws = window.pbWorkspace; const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); return !String(g.getInputTargetBlock('R0_FROM').text_).includes('price * qty'); })()`,
-  );
-  assert.equal(
-    await run(page, `return ${fromText};`),
-    original,
-    'the whole visit is taken back, not only its last change',
-  );
 
   // A new log container and table block from the toolbox write the package's forms.
   await run(

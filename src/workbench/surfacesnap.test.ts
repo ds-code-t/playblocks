@@ -47,7 +47,7 @@ function page() {
   };
   const step = {
     id: 'S1',
-    type: 'pb_phrase',
+    type: 'pb_line',
     inputList: [],
     getSvgRoot: () => document.querySelector('#b1'),
     toString: () => 'save "{{users}}" as "people"',
@@ -100,7 +100,7 @@ test('every part an agent needs is tagged: blocks, pills, tabs, menus, chat, que
   const b1 = document.querySelector('#b1')!;
   assert.equal(b1.getAttribute('data-pb'), 'block');
   assert.equal(b1.getAttribute('data-pb-id'), 'S1');
-  assert.equal(b1.getAttribute('data-pb-type'), 'pb_phrase');
+  assert.equal(b1.getAttribute('data-pb-type'), 'pb_line');
   assert.equal(b1.getAttribute('data-pb-label'), 'save "{{users}}" as "people"');
   assert.ok(b1.hasAttribute('data-pb-selected'), 'the selected block says so');
   assert.equal(document.querySelector('#f1')!.getAttribute('data-pb-value'), 'people');

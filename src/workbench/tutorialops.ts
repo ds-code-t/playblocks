@@ -36,6 +36,49 @@ export function tutorials(): Tutorial[] {
   return JSON.parse(JSON.stringify(box.globalThis.pbTutorials!.all()));
 }
 
+/** The shipped examples gallery, read as the page reads it (site/gallery.js). */
+export function galleryExamples(): {
+  id: string;
+  blocks: string[];
+  title: string;
+  about: string;
+  lines: string[];
+}[] {
+  const box: { globalThis: { pbGallery?: { all(): unknown[] } } } = { globalThis: {} };
+  runInNewContext(readFileSync(join(import.meta.dirname, 'site', 'gallery.js'), 'utf8'), box);
+  return JSON.parse(JSON.stringify(box.globalThis.pbGallery!.all()));
+}
+
+export const galleryList = defineOp({
+  name: 'gallery.list',
+  summary:
+    'The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one',
+  tags: READ,
+  params: { block: { type: 'string', desc: 'only the examples of this block type, e.g. sb_if' } },
+  run: (i: { block?: string }) => galleryExamples().filter((e) => !i.block || e.blocks.includes(i.block)),
+});
+
+export const galleryOpen = defineOp({
+  name: 'gallery.open',
+  summary:
+    "Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run",
+  tags: TAGS,
+  host: 'session',
+  params: {
+    block: { type: 'string', desc: 'a block type, e.g. sb_if' },
+    example: { type: 'string', desc: 'an example id from gallery.list' },
+    run: { type: 'boolean', desc: 'play the example and return what each line did' },
+  },
+  run: (i: { block?: string; example?: string; run?: boolean }, ctx) => {
+    if (i.example && !galleryExamples().some((e) => e.id === i.example))
+      throw new PbError('E_INPUT', `no example "${i.example}" (gallery.list names them)`);
+    return collabOf(ctx).gui({
+      action: 'scratch',
+      ...(i.example ? { example: i.example, run: !!i.run } : { gallery: i.block ?? '' }),
+    });
+  },
+});
+
 export const tutorialList = defineOp({
   name: 'tutorial.list',
   summary:
@@ -69,7 +112,7 @@ export const tutorialStart = defineOp({
       type: 'string',
       required: true,
       pos: 0,
-      desc: 'the tutorial id, e.g. workbench or block:pb_phrase',
+      desc: 'the tutorial id, e.g. workbench or block:pb_line',
     },
     step: { type: 'number', desc: 'start at this step, counted from 1' },
   },
@@ -147,6 +190,8 @@ export const scratchClear = defineOp({
 });
 
 export const tutorialOps = [
+  galleryList,
+  galleryOpen,
   tutorialList,
   tutorialStart,
   tutorialState,

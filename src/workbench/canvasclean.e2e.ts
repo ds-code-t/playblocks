@@ -53,14 +53,14 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
   // No info icon; hover and click give Block info.
   const info = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
-    const phrase = ws.getAllBlocks(true).find((b: any) => b.type === 'pb_phrase');
+    const phrase = ws.getAllBlocks(true).find((b: any) => b.type === 'pb_line');
     const fields = phrase.inputList.flatMap((i: any) => i.fieldRow.map((f: any) => f.name ?? ''));
     const tip = typeof phrase.tooltip === 'function' ? phrase.tooltip() : phrase.tooltip;
     return { fields, tip, id: phrase.id };
   });
   assert.ok(!info.fields.some((n: string) => /_INFO$/.test(n)), JSON.stringify(info.fields));
   // The short line, then what its first word is, from the registry of definitions.
-  assert.match(info.tip, /^sentence step: click \(pb_phrase\)\nClicks it with the mouse/);
+  assert.match(info.tip, /^step: click \(pb_line\)\nClicks it with the mouse/);
   await page.evaluate(() => (window as any).pbShell.set({ inspector: { collapsed: false } }));
   await page.evaluate((id) => {
     const ws = (window as any).pbWorkspace;

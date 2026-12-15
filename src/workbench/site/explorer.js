@@ -1,6 +1,6 @@
-/* The Explorer's modes (GUI plan W3, W4): Tests (tests, flows, suites, data files, categories),
-   Data (every data file as one tree by key, values edited in place), Files (the project folder) and
-   Definitions (defs.js fills it, W6). One filter box narrows the mode that shows. Each tree is a
+/* The Explorer's modes, one kind of thing each (Dan, 2026-12-15): Tests (the test files and their
+   suites), Flows, Types (element types), Data (every data file as one tree by key, values edited in
+   place), Definitions (defs.js fills it, W6) and Files (the project folder). One filter box narrows the mode that shows. Each tree is a
    WAI-ARIA tree: arrow keys move, Right opens, Left closes, Enter opens or edits. */
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -88,7 +88,7 @@
     });
   }
 
-  // ---- Tests mode: the flows list (the other lists are drawn by app.js) ----
+  // ---- Flows mode (the Tests and Types lists are drawn by app.js) ----
   let files = null;
   async function projectFiles(fresh = false) {
     if (!files || fresh) files = (await call('project.files'))[0];
@@ -364,7 +364,8 @@
       return filter();
     }
     const drawing = (async () => {
-      if (m === 'tests') await listFlows();
+      if (m === 'flows') await listFlows();
+      else if (m === 'types') await window.pbApp?.listCategories?.();
       else if (m === 'data') await drawData();
       else if (m === 'files') await drawFiles();
       else if (m === 'definitions') await window.pbDefs?.draw();

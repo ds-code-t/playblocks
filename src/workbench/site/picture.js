@@ -30,7 +30,7 @@
   const status = (t, bad) => app()?.status(t, bad);
   const ws = () => window.pbWorkspace;
 
-  const STEP_TYPES = new Set(['pb_phrase', 'pb_step', 'pb_run']);
+  const STEP_TYPES = new Set(['pb_line', 'pb_step', 'pb_run']);
   /** A step block's sentence (phrase blocks keep it in their data). */
   const sentenceOf = (b) => (b && STEP_TYPES.has(b.type) ? window.pbLogView.sentenceOf(b) : undefined);
 

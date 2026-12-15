@@ -1,0 +1,1278 @@
+/* Sentence blocks (Dan, 2026-12-15): a step is a line of phrases, each phrase a block that can stand
+   anywhere in the line, and every thing it acts on or checks is one query object with its parts
+   clipped on. The server cuts each line by the grammar's one reading (`sentence.read`, the
+   backbone's `readPieces`); joining the blocks' text gives the line back exactly, so an untouched
+   line is saved as it was. Every offer in a menu is a line the grammar reads (principle 24): the
+   editor asks the grammar first and greys what it refuses, with the grammar's reason.
+
+   pb_line   one step: its phrases in a row; a colon at the end nests steps under it (the C).
+   sb_do     an action phrase (`click …`), sb_check a check (`ensure … is visible`), sb_if (`if …`),
+             sb_else, sb_within (`in the 2nd Row`), sb_other (a phrase kept as its words).
+   sb_query  a thing on the page or a value of a type: its head (`the 2nd "Save" Button`) and the
+             parts clipped onto it (`with the "x" Text`). Folded to one tidy pill when it has
+             parts; a click opens it in place, one at a time in a line.
+   sb_value  a value as written (`"Ada"`, `{{order.id}}`, `3`). */
+window.pbSentence = (() => {
+  const B = Blockly;
+  const call = (op, input) => window.pbApi.call(op, input);
+  const data = (b) => window.pbBlocks.getData(b);
+  const setData = (b, d) => window.pbBlocks.setData(b, d);
+  const schema = () => window.pbSchema || {};
+  const words = (k) => schema().grammar?.[k] || [];
+
+  const HUE = { do: 140, check: 28, if: 48, else: 48, within: 185, other: '#7c8591' };
+  const KIND_NAME = {
+    do: 'action',
+    check: 'check',
+    if: 'if',
+    else: 'else',
+    within: 'within',
+    other: 'phrase',
+  };
+  const PHRASES = Object.keys(HUE).map((k) => `sb_${k}`);
+  const isPhrase = (b) => !!b && PHRASES.includes(b.type);
+  const isLine = (b) => b?.type === 'pb_line';
+
+  // ---- text of the blocks ----
+  function operandText(b) {
+    if (!b) return '"…"';
+    if (b.type === 'sb_value') return b.getFieldValue('V') ?? '';
+    if (b.type === 'sb_query') return queryText(b);
+    return '';
+  }
+  function queryText(b) {
+    const f = (n) => (b.getField(n) ? b.getFieldValue(n) : '');
+    const head = b.parts_ ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ') : f('HEAD');
+    return (
+      head +
+      b.filters_
+        .map((x, k) => `${f(`FW${k}`)}${operandText(b.getInputTargetBlock(`F${k}`))}${x.rest ?? ''}`)
+        .join('')
+    );
+  }
+  function phraseText(b) {
+    let out = '';
+    b.tpl_.forEach((x, i) => {
+      out +=
+        x.slot !== undefined
+          ? operandText(b.getInputTargetBlock(`X${x.slot}`))
+          : (b.getFieldValue(`W${i}`) ?? '');
+    });
+    return out;
+  }
+  /** A line's phrase blocks, in order (each sits in its own slot, side by side). */
+  function phrasesOf(line) {
+    const out = [];
+    for (let k = 0; line.getInput(`P${k}`); k++) {
+      const p = line.getInputTargetBlock(`P${k}`);
+      if (p) out.push({ k, p });
+    }
+    return out;
+  }
+  const lastPhrase = (line) => phrasesOf(line).at(-1)?.p;
+  /** The phrases with the joins between them, as the line says them. */
+  function bodyText(line) {
+    return phrasesOf(line)
+      .map(({ k, p }, i) => (i ? (line.getField(`J${k}`)?.getValue() ?? ', then ') : '') + phraseText(p))
+      .join('');
+  }
+  function lineText(line) {
+    return `${line.lead_ ?? ''}${bodyText(line)}${line.tail_ ?? ''}`;
+  }
+
+  // ---- the words a menu offers, from the grammar in force ----
+  const JOINS = [', then ', ', ', ' then ', ' and ', '; ', ' '];
+  /** Claims a check can make, each with whether it compares with a value. */
+  function claims() {
+    const states = (schema().states || []).slice(0, 24).map((s) => [` is ${s}`, false]);
+    const ops = (schema().ops || []).flatMap((o) => (o.words || []).map((w) => [` ${w} `, true]));
+    const all = [...states, [' is ', true], ...ops, [' exists', false], [' does not exist', false]];
+    const seen = new Set();
+    return all.filter(([w]) => !seen.has(w.trim()) && seen.add(w.trim()));
+  }
+  const relationWords = () => [...words('relation'), ...words('claimverb').filter((w) => w === 'with')];
+  const filterWords = () => {
+    const out = new Set(['with', 'without', 'containing']);
+    for (const w of relationWords()) out.add(w);
+    return [...out].map((w) => ` ${w} `);
+  };
+  const DETS = () => [...new Set(['the', 'a', ...words('quantifier'), 'all'])];
+  const POSITIONS = () => [
+    ...['1st', '2nd', '3rd', '4th', '5th'],
+    ...words('position').filter((w) => ['first', 'last', 'next', 'previous'].includes(w)),
+  ];
+  const TYPES = () => words('type');
+  const VERBS = () => words('verb');
+
+  /** A dropdown that keeps any value it is given and offers the grammar's words. */
+  function openDropdown(options, current, onPick) {
+    const gen = function () {
+      const v = this.getValue?.() ?? current;
+      const opts = options();
+      const list = opts.map((o) => (Array.isArray(o) ? o : [o.trim() || o, o]));
+      if (v !== undefined && !list.some((o) => o[1] === v)) list.unshift([String(v).trim() || String(v), v]);
+      return list.map(([label, val]) => [refused(this, val) ? `⊘ ${label}` : label, val]);
+    };
+    const f = new B.FieldDropdown(gen);
+    if (current !== undefined) f.setValue(current);
+    // The validator is set after the first value, so building a block never counts as a change.
+    if (onPick)
+      f.setValidator(function (v) {
+        if (v === this.getValue()) return v;
+        return onPick(v) ?? v;
+      });
+    return f;
+  }
+  /** What the grammar said about an offer, when the editor asked it before the menu opened. */
+  function refused(field, value) {
+    const b = field?.getSourceBlock?.();
+    return b?.refusals_?.[field.name]?.[value];
+  }
+
+  // ---- blocks ----
+  function decorate(b) {
+    setTimeout(() => {
+      if (!b.rendered || b.isDeadOrDying?.()) return;
+      const root = b.getSvgRoot();
+      root?.classList.add(`sb-${b.type.replace(/^sb_|^pb_/, '')}`);
+      for (const inp of b.inputList)
+        for (const f of inp.fieldRow) {
+          const g = f.getSvgRoot?.();
+          if (!g) continue;
+          if (f.name?.startsWith('W') && b.tpl_?.[Number(f.name.slice(1))]?.joint)
+            g.classList.add('sb-joint');
+          if (f.name === 'W0' && b.type === 'sb_do') g.classList.add('sb-verb');
+          if (f.name === 'JOIN') g.classList.add('sb-join');
+          if (f.name === 'TAIL') g.classList.add('sb-tail');
+          if (f.name === 'GHOSTELSE') g.classList.add('sb-ghost-else');
+        }
+    });
+  }
+
+  /** A phrase: its words and its slots in a row, then the join and the next phrase. */
+  function phraseDef(kind) {
+    return {
+      init() {
+        this.tpl_ = [];
+        this.setOutput(true, 'Phrase');
+        this.setInputsInline(true);
+        this.setColour(HUE[kind]);
+        this.setTooltip(`${KIND_NAME[kind]} phrase: right-click for more, or drop another phrase after it`);
+      },
+      saveExtraState() {
+        return { tpl: this.tpl_ };
+      },
+      loadExtraState(st) {
+        this.setTemplate_(st.tpl ?? []);
+        if (st.build) buildSlots(this, st.build);
+      },
+      /** Lay out the words and slots; children already in slots stay. */
+      setTemplate_(tpl) {
+        const kept = {};
+        for (const x of this.tpl_)
+          if (x.slot !== undefined) {
+            const c = this.getInputTargetBlock(`X${x.slot}`);
+            if (c) {
+              kept[x.slot] = c;
+              c.outputConnection.disconnect();
+            }
+          }
+        for (const inp of [...this.inputList]) this.removeInput(inp.name);
+        this.tpl_ = tpl;
+        let row = null;
+        tpl.forEach((x, i) => {
+          if (x.slot !== undefined) {
+            row = this.appendValueInput(`X${x.slot}`).setCheck('Operand');
+            const pending = this.pendingWords_ ?? [];
+            for (const [f, n] of pending) row.appendField(f, n);
+            this.pendingWords_ = [];
+            row = null;
+            return;
+          }
+          const f =
+            x.joint && kind !== 'other'
+              ? openDropdown(claimOptions, x.text, (v) => this.jointChanged_(i, v))
+              : i === 0 && kind === 'do'
+                ? openDropdown(
+                    () => VERBS().map((v) => `${v} `),
+                    x.text,
+                    (v) => {
+                      later(() => lineChanged(this));
+                      return v;
+                    },
+                  )
+                : new B.FieldLabelSerializable(x.text);
+          (this.pendingWords_ ??= []).push([f, `W${i}`]);
+        });
+        if (this.pendingWords_?.length) {
+          const tail = this.appendDummyInput('WORDS');
+          for (const [f, n] of this.pendingWords_) tail.appendField(f, n);
+        }
+        this.pendingWords_ = [];
+        for (const [slot, c] of Object.entries(kept)) {
+          const inp = this.getInput(`X${slot}`);
+          if (inp) inp.connection.connect(c.outputConnection);
+          else c.dispose(false);
+        }
+        decorate(this);
+      },
+      /** A new claim: a value slot after it when it compares with one, none when it does not. */
+      jointChanged_(i, v) {
+        if (this.tpl_[i]?.text === v) return v;
+        const takes = claims().find(([w]) => w === v)?.[1];
+        const tpl = this.tpl_.map((x, k) => (k === i ? { ...x, text: v } : x));
+        const after = tpl[i + 1];
+        later(() => {
+          if (takes && after?.slot === undefined) {
+            const slot = Math.max(-1, ...tpl.filter((x) => x.slot !== undefined).map((x) => x.slot)) + 1;
+            tpl.splice(i + 1, 0, { slot });
+            this.setTemplate_(tpl);
+            const v2 = this.workspace.newBlock('sb_value');
+            v2.setFieldValue('"…"', 'V');
+            v2.initSvg?.();
+            v2.render?.();
+            this.getInput(`X${slot}`).connection.connect(v2.outputConnection);
+          } else if (takes === false && after?.slot !== undefined) {
+            this.getInputTargetBlock(`X${after.slot}`)?.dispose(false);
+            tpl.splice(i + 1, 1);
+            this.setTemplate_(tpl);
+          }
+          lineChanged(this);
+        });
+        return v;
+      },
+      toString() {
+        return phraseText(this);
+      },
+    };
+  }
+  const claimOptions = () => claims().map(([w]) => w);
+  for (const kind of Object.keys(HUE)) B.Blocks[`sb_${kind}`] = phraseDef(kind);
+
+  B.Blocks.sb_value = {
+    init() {
+      this.setOutput(true, 'Operand');
+      this.setColour('#8a94a6');
+      this.appendDummyInput('VAL').appendField(
+        new B.FieldTextInput('"…"', (v) => {
+          later(() => lineChanged(this));
+          return v;
+        }),
+        'V',
+      );
+      this.setTooltip('A value as written: "text", a number, or {{a reference}}');
+      // The value without its quotes (`{{x}}` for `"{{x}}"`): what the log view matches a run's values to.
+      Object.defineProperty(this, 'text_', {
+        get: () => String(this.getFieldValue('V') ?? '').replace(/^(["'\u201c])([\s\S]*)["'\u201d]$/, '$2'),
+        configurable: true,
+      });
+    },
+    /** Log view: the value it resolved to in the run, shown after it (undefined shows the value alone). */
+    showResolved_(info) {
+      this.resolved_ = info;
+      if (!info) {
+        if (this.getInput('RES')) this.removeInput('RES');
+        this.setTooltip('A value as written: "text", a number, or {{a reference}}');
+        return;
+      }
+      const shown = typeof info.value === 'string' ? `"${info.value}"` : JSON.stringify(info.value);
+      if (!this.getInput('RES')) this.appendDummyInput('RES').appendField(new B.FieldLabel(''), 'LABEL');
+      this.setFieldValue(shown.length > 34 ? `${shown.slice(0, 32)}…` : shown, 'LABEL');
+      this.setTooltip(
+        `${this.text_} = ${JSON.stringify(info.value)} (from ${info.layers?.join(', ') || 'text'})`,
+      );
+    },
+    toString() {
+      return this.getFieldValue('V');
+    },
+  };
+
+  /** The query object: its head by part, and the parts clipped onto it. */
+  B.Blocks.sb_query = {
+    init() {
+      this.parts_ = true;
+      this.head_ = {};
+      this.filters_ = [];
+      this.setOutput(true, 'Operand');
+      this.setInputsInline(true);
+      this.setColour('#2563eb');
+      this.setTooltip(
+        'A thing on the page (or a value of a type): right-click to clip on a position, a name, or "with …"',
+      );
+      this.layout_();
+    },
+    saveExtraState() {
+      const f = (n) => (this.getField(n) ? this.getFieldValue(n) : undefined);
+      return {
+        parts: this.parts_,
+        head: this.parts_
+          ? { det: f('DET'), pos: f('POS'), name: f('NAME'), type: f('TYPE') }
+          : { text: f('HEAD') },
+        filters: this.filters_.map((x, k) => ({ word: f(`FW${k}`) ?? x.word, rest: x.rest ?? '' })),
+      };
+    },
+    loadExtraState(st) {
+      this.parts_ = st.parts;
+      this.head_ = st.head ?? {};
+      this.filters_ = st.filters ?? [];
+      this.layout_();
+      if (st.build) buildFilters(this, st.build);
+    },
+    /** Lay the query out from parts_, head_ and filters_; filled filter slots stay. */
+    layout_() {
+      const kept = this.filters_.map((_, k) => {
+        const c = this.getInputTargetBlock?.(`F${k}`);
+        if (c) c.outputConnection.disconnect();
+        return c;
+      });
+      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      const head = this.appendDummyInput('HEADROW');
+      const changed = (v) => {
+        later(() => lineChanged(this));
+        return v;
+      };
+      if (this.parts_) {
+        const h = this.head_;
+        if (h.det !== undefined) head.appendField(openDropdown(DETS, h.det, changed), 'DET');
+        if (h.pos !== undefined) head.appendField(openDropdown(POSITIONS, h.pos, changed), 'POS');
+        if (h.name !== undefined) head.appendField(new B.FieldTextInput(h.name, changed), 'NAME');
+        if (h.type !== undefined) head.appendField(openDropdown(TYPES, h.type, changed), 'TYPE');
+      } else head.appendField(new B.FieldTextInput(this.head_.text ?? '', changed), 'HEAD');
+      this.filters_.forEach((x, k) => {
+        const inp = this.appendValueInput(`F${k}`).setCheck('Operand');
+        inp.appendField(openDropdown(filterWords, x.word, changed), `FW${k}`);
+        if (kept[k]) inp.connection.connect(kept[k].outputConnection);
+        if (x.rest)
+          this.appendDummyInput(`FR${k}`).appendField(new B.FieldLabelSerializable(x.rest), `FRT${k}`);
+      });
+      for (let k = this.filters_.length; k < kept.length; k++) kept[k]?.dispose(false);
+      decorate(this);
+    },
+    /** The head's text, for the folded pill: `the "Save" Button  +1`. */
+    toString() {
+      const f = (n) => (this.getField(n) ? this.getFieldValue(n) : '');
+      const head = this.parts_
+        ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ')
+        : f('HEAD');
+      const n = this.filters_.length;
+      return n ? `${head}  +${n} ${n === 1 ? 'part' : 'parts'}` : head;
+    },
+  };
+
+  /** One step: its phrases in a row, a colon and the steps nested under it. */
+  B.Blocks.pb_line = {
+    init() {
+      this.lead_ = '';
+      this.tail_ = '';
+      this.colon_ = false;
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setInputsInline(true);
+      this.setColour(HUE.do);
+      this.setTooltip(
+        'A step: its phrases side by side. Drop a phrase in the empty slot at its end; a colon nests steps under it.',
+      );
+      this.appendDummyInput('END').appendField(new B.FieldLabelSerializable(''), 'TAIL');
+      this.setSlots_([]);
+    },
+    saveExtraState() {
+      return {
+        lead: this.lead_,
+        tail: this.tail_,
+        colon: this.colon_,
+        joins: phrasesOf(this)
+          .slice(1)
+          .map(({ k }) => this.getField(`J${k}`)?.getValue() ?? ', then '),
+      };
+    },
+    loadExtraState(st) {
+      this.lead_ = st.lead ?? '';
+      this.tail_ = st.tail ?? '';
+      this.colon_ = !!st.colon;
+      if (st.build) buildLine(this, st.build);
+      else this.setSlots_(st.joins ?? [], (st.joins?.length ?? -1) + 1);
+      this.refresh_();
+    },
+    /**
+     * One slot per phrase with the join in front of it, and one empty slot at the end that takes a
+     * dropped phrase. `count` slots are made for phrases (their blocks come in after).
+     */
+    setSlots_(joins, count = joins.length + 1) {
+      for (const inp of [...this.inputList]) if (/^P\d+$/.test(inp.name)) this.removeInput(inp.name);
+      const n = Math.max(0, count);
+      for (let k = 0; k <= n; k++) {
+        const inp = this.appendValueInput(`P${k}`).setCheck('Phrase');
+        // A grip at the start of the line: what to grab to move the whole step.
+        if (!k) inp.appendField(new B.FieldLabel('⠿', 'sb-grip'), 'GRIP');
+        if (k)
+          inp.appendField(
+            openDropdown(
+              () => JOINS,
+              joins[k - 1] ?? ', then ',
+              (v) => {
+                later(() => lineChanged(this));
+                return v;
+              },
+            ),
+            `J${k}`,
+          );
+        this.moveInputBefore(`P${k}`, 'END');
+      }
+      this.slotsShown_();
+    },
+    /** Only joins between two phrases show; the last slot is an empty place to drop one. */
+    slotsShown_() {
+      const filled = phrasesOf(this).map(({ k }) => k);
+      for (let k = 1; this.getInput(`P${k}`); k++)
+        this.getField(`J${k}`)?.setVisible(filled.includes(k) && filled.some((j) => j < k));
+    },
+    /** Close gaps and keep one empty slot at the end, after a phrase was dropped in or taken out. */
+    tidy_() {
+      const ps = phrasesOf(this);
+      const joins = ps
+        .slice(1)
+        .map(
+          ({ k }) =>
+            this.getField(`J${k}`)?.getValue() ?? defaultJoin(ps[ps.findIndex((x) => x.k === k) - 1]?.p),
+        );
+      const lastK = (() => {
+        let k = 0;
+        while (this.getInput(`P${k + 1}`)) k++;
+        return k;
+      })();
+      const tight = ps.every(({ k }, i) => k === i) && lastK === ps.length;
+      // A line whose last phrase was dragged away, with nothing nested under it, goes too.
+      if (!ps.length && !this.getInputTargetBlock('THEN') && !this.isInFlyout) {
+        later(() => {
+          if (!phrasesOf(this).length && !this.getInputTargetBlock('THEN') && !this.isDeadOrDying?.())
+            this.dispose(true);
+        });
+        return;
+      }
+      if (tight) {
+        this.slotsShown_();
+        return;
+      }
+      for (const { p } of ps) p.outputConnection.disconnect();
+      this.setSlots_(joins, ps.length);
+      for (const [i, { p }] of ps.entries()) this.getInput(`P${i}`).connection.connect(p.outputConnection);
+      this.slotsShown_();
+    },
+    sentence_() {
+      return lineText(this);
+    },
+    /**
+     * The colon and its C: a line whose last phrase is an if, an else or an `in …` with nothing
+     * after it always ends in a colon (the steps under it are what it guards); any other line has
+     * one only when it holds nested steps or was written with one.
+     */
+    refresh_() {
+      const last = lastPhrase(this);
+      const opener = last && ['sb_if', 'sb_else', 'sb_within'].includes(last.type);
+      const nested = !!this.getInputTargetBlock('THEN');
+      // The colon passes on what the line found or holds; steps nested under a plain action have
+      // none (they run after it, inside its step).
+      const colon = opener || this.colon_;
+      const showThen = colon || nested || this.nest_;
+      const typed = this.tail_ ?? '';
+      let tail = typed;
+      if (colon && !/:\s*$/.test(typed)) tail = last?.type === 'sb_if' ? ' then:' : ':';
+      if (!colon && /:\s*$/.test(typed)) tail = typed.replace(/\s*(then\s*)?:\s*$/, '');
+      this.tail_ = tail;
+      this.setFieldValue(tail.trim(), 'TAIL');
+      if (showThen && !this.getInput('THEN')) {
+        this.appendStatementInput('THEN');
+        if (this.getInput('GHOST')) this.moveInputBefore('THEN', 'GHOST');
+      }
+      // While a block is dragged other steps may open an L to take it; an empty one closes after.
+      if (!showThen && this.getInput('THEN') && !nested && !this.workspace.isDragging?.())
+        this.removeInput('THEN');
+      this.ghostElse_(last?.type === 'sb_if' && colon);
+      decorate(this);
+      // Under the hood (human mode reaches past what a person sees): a light bluish outline and why.
+      const hood = data(this).hood;
+      setTimeout(() => {
+        const g = this.getSvgRoot?.();
+        if (!g) return;
+        g.classList.toggle('pb-hood-step', !!hood);
+        if (hood) g.setAttribute('data-pb-hood', hood);
+        else g.removeAttribute('data-pb-hood');
+        if (hood) this.setTooltip(`Under the hood: ${hood}`);
+      });
+    },
+    /** The faint "+ else" at the foot of an if's C: a click adds the else line beneath. */
+    ghostElse_(show) {
+      const next = this.getNextBlock();
+      const hasElse = isLine(next) && next.getInputTargetBlock('P0')?.type === 'sb_else';
+      const want = show && !hasElse;
+      if (want && !this.getInput('GHOST')) {
+        this.appendDummyInput('GHOST').appendField(
+          new B.FieldImage(GHOST_ELSE, 70, 22, '+ else'),
+          'GHOSTELSE',
+        );
+      } else if (!want && this.getInput('GHOST')) this.removeInput('GHOST');
+      if (this.getInput('GHOST')) this.moveInputBefore('GHOST', null);
+    },
+    /** Put a phrase into the line at a place; the phrases from there move one along. */
+    insertAt_(b, at) {
+      const ps = phrasesOf(this).map(({ p }) => p);
+      const joins = phrasesOf(this)
+        .slice(1)
+        .map(({ k }) => this.getField(`J${k}`)?.getValue() ?? ', then ');
+      ps.splice(at, 0, b);
+      joins.splice(Math.max(0, at - 1), 0, defaultJoin(ps[at - 1]));
+      this.tidying_ = true;
+      try {
+        for (const p of ps) if (p !== b) p.outputConnection.disconnect();
+        this.setSlots_(joins, ps.length);
+        for (const [i, p] of ps.entries()) this.getInput(`P${i}`).connection.connect(p.outputConnection);
+        this.slotsShown_();
+      } finally {
+        this.tidying_ = false;
+      }
+    },
+    onchange(e) {
+      if (this.isInFlyout || e.isUiEvent || this.tidying_) return;
+      // A phrase dropped on a filled slot goes in front of the one there, which moves one along.
+      // (A phrase the person drags out is theirs to place; one pushed out by a drop comes back.)
+      if (
+        e.type === B.Events.BLOCK_MOVE &&
+        e.oldParentId === this.id &&
+        !e.newParentId &&
+        /^P\d+$/.test(String(e.oldInputName)) &&
+        e.blockId !== this.workspace.pbDraggedId
+      ) {
+        const bumped = this.workspace.getBlockById(e.blockId);
+        const at = Number(String(e.oldInputName).slice(1));
+        if (isPhrase(bumped)) {
+          later(() => {
+            const taker = this.getInputTargetBlock(`P${at}`);
+            if (!bumped.getParent() && taker && taker !== bumped) {
+              B.Events.setGroup(e.group || true);
+              this.insertAt_(bumped, at + 1);
+              this.refresh_();
+              render(this);
+              B.Events.setGroup(false);
+              lineChanged(this);
+            }
+          });
+          return;
+        }
+      }
+      if (e.type === B.Events.BLOCK_MOVE || e.type === B.Events.BLOCK_CHANGE) {
+        const touches = e.blockId && this.workspace.getBlockById(e.blockId);
+        const mine = e.newParentId === this.id || e.oldParentId === this.id;
+        if (
+          !touches ||
+          mine ||
+          touches === this ||
+          this.getDescendants(false).includes(touches) ||
+          touches === this.getNextBlock()
+        ) {
+          this.tidying_ = true;
+          try {
+            if (mine && !this.workspace.isDragging?.()) this.tidy_();
+            this.refresh_();
+          } finally {
+            this.tidying_ = false;
+          }
+          lineChanged(this);
+        }
+      }
+    },
+  };
+  const GHOST_ELSE =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="70" height="22"><rect x="1" y="1" width="68" height="20" rx="10" fill="#fff8d6" fill-opacity="0.35" stroke="#a16207" stroke-width="1.5" stroke-dasharray="4 3"/><text x="35" y="15.5" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#a16207" text-anchor="middle">+ else</text></svg>',
+    );
+
+  // ---- building blocks from the server's pieces ----
+  function newBlock(ws, type) {
+    const b = ws.newBlock(type);
+    return b;
+  }
+  function operandBlock(ws, piece) {
+    if (piece.t === 'query') {
+      const q = piece.q;
+      const b = newBlock(ws, 'sb_query');
+      b.loadExtraState({
+        parts: q.parts,
+        head: q.parts
+          ? {
+              ...(q.det !== undefined ? { det: q.det } : {}),
+              ...(q.pos !== undefined ? { pos: q.pos } : {}),
+              ...(q.name !== undefined ? { name: q.name } : {}),
+              ...(q.type !== undefined ? { type: q.type } : {}),
+            }
+          : { text: q.head },
+        filters: q.filters.map((f) => ({ word: f.word, rest: f.rest })),
+        build: q.filters.map((f) => f.obj),
+      });
+      return b;
+    }
+    const b = newBlock(ws, 'sb_value');
+    b.setFieldValue(piece.text, 'V');
+    return b;
+  }
+  function buildFilters(q, objs) {
+    objs.forEach((o, k) => {
+      if (!o || (o.t === 'value' && !o.text)) return;
+      const c = operandBlock(q.workspace, o);
+      q.getInput(`F${k}`)?.connection.connect(c.outputConnection);
+    });
+  }
+  function templateOf(pieces) {
+    let slot = 0;
+    return pieces.map((p) =>
+      p.t === 'word' ? { text: p.text, ...(p.joint ? { joint: true } : {}) } : { slot: slot++ },
+    );
+  }
+  function buildSlots(b, pieces) {
+    pieces
+      .filter((p) => p.t !== 'word')
+      .forEach((p, k) => {
+        const c = operandBlock(b.workspace, p);
+        b.getInput(`X${k}`)?.connection.connect(c.outputConnection);
+      });
+  }
+  function phraseBlock(ws, ph) {
+    const b = newBlock(ws, `sb_${ph.kind}`);
+    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces });
+    return b;
+  }
+  /** Fill a line from its pieces: the phrases chained, the joins between them, the lead and the tail. */
+  function buildLine(line, pieces) {
+    const ws = line.workspace;
+    for (const { p } of phrasesOf(line)) p.dispose(false);
+    line.lead_ = pieces.lead ?? '';
+    line.tail_ = pieces.tail ?? '';
+    line.colon_ = /:\s*$/.test(line.tail_);
+    line.tidying_ = true;
+    try {
+      line.setSlots_(pieces.joins ?? [], pieces.phrases.length);
+      pieces.phrases.forEach((ph, i) => {
+        line.getInput(`P${i}`).connection.connect(phraseBlock(ws, ph).outputConnection);
+      });
+      line.slotsShown_();
+    } finally {
+      line.tidying_ = false;
+    }
+    foldQueries(line);
+  }
+  /** The join a new phrase gets after the one before it. */
+  function defaultJoin(prev) {
+    if (prev?.type === 'sb_if') return ' then ';
+    if (prev?.type === 'sb_else') return ' ';
+    if (prev?.type === 'sb_within') return ', ';
+    return ', then ';
+  }
+  function render(b) {
+    if (!b.workspace.rendered) return;
+    for (const d of b.getDescendants(false)) d.initSvg?.();
+    for (const d of b.getDescendants(false)) d.queueRender?.();
+    b.render?.();
+  }
+
+  // ---- folding: a query with parts is one tidy pill; a click opens it in place ----
+  const LONG = 34;
+  function foldQueries(root) {
+    for (const d of root.getDescendants(false))
+      if (
+        d.type === 'sb_query' &&
+        d.getParent()?.type !== 'sb_query' &&
+        (d.filters_.length || queryText(d).length > LONG)
+      )
+        d.setCollapsed(true);
+  }
+  function lineOf(b) {
+    for (let p = b; p; p = p.getParent()) if (isLine(p)) return p;
+    return null;
+  }
+  /** Open a folded query; every other open query in its line folds again (one zoom at a time). */
+  function zoom(q) {
+    const line = lineOf(q);
+    if (line)
+      for (const d of line.getDescendants(false))
+        if (
+          d !== q &&
+          d.type === 'sb_query' &&
+          !d.isCollapsed() &&
+          d.getParent()?.type !== 'sb_query' &&
+          !q.getDescendants(false).includes(d) &&
+          !d.getDescendants(false).includes(q)
+        )
+          if (d.filters_.length || queryText(d).length > LONG) d.setCollapsed(true);
+    q.setCollapsed(false);
+  }
+
+  // ---- checking with the grammar ----
+  const pending = new Map();
+  /** A line changed: read it again (debounced); a line that does not read is marked with the reason. */
+  function lineChanged(b) {
+    const line = isLine(b) ? b : lineOf(b);
+    if (!line || line.isInFlyout) return;
+    clearTimeout(pending.get(line.id));
+    pending.set(
+      line.id,
+      setTimeout(async () => {
+        pending.delete(line.id);
+        if (line.isDeadOrDying?.() || !line.workspace) return;
+        const text = line.sentence_();
+        // A line as the file has it was read when the file opened.
+        if (text === data(line).sentence) {
+          line.setWarningText(null);
+          line.getSvgRoot?.()?.classList.remove('sb-unread');
+          return;
+        }
+        try {
+          const [r] = await call('sentence.read', { lines: [text] });
+          line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
+          line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
+        } catch {}
+      }, 350),
+    );
+  }
+  const later = (fn) => setTimeout(fn, 0);
+
+  /**
+   * Ask the grammar about each offer before a menu opens: every candidate line is read once, and
+   * an offer whose line does not read is greyed with the grammar's reason.
+   */
+  async function askAbout(block) {
+    const line = lineOf(block);
+    if (!line) return;
+    const text = line.sentence_();
+    const offers = [];
+    const swap = (from, to) => {
+      const i = text.indexOf(from);
+      return i < 0 ? null : text.slice(0, i) + to + text.slice(i + from.length);
+    };
+    if (block.type === 'sb_query') {
+      const now = queryText(block);
+      for (const [label, next] of queryOffers(block)) {
+        const cand = swap(now, next);
+        if (cand) offers.push({ key: label, line: cand });
+      }
+    }
+    if (isPhrase(block)) {
+      const now = phraseText(block);
+      block.tpl_.forEach((x, i) => {
+        if (x.slot !== undefined) return;
+        const list = x.joint
+          ? claimOptions()
+          : i === 0 && block.type === 'sb_do'
+            ? VERBS().map((v) => `${v} `)
+            : [];
+        for (const w of list) {
+          const parts = block.tpl_.map((y, k) =>
+            y.slot !== undefined
+              ? operandText(block.getInputTargetBlock(`X${y.slot}`))
+              : k === i
+                ? w
+                : block.getFieldValue(`W${k}`),
+          );
+          const cand = swap(now, parts.join(''));
+          if (cand) offers.push({ key: `W${i}\u0000${w}`, line: cand });
+        }
+      });
+    }
+    if (!offers.length) return;
+    try {
+      const rs = await call('sentence.read', { lines: offers.map((o) => o.line) });
+      const out = {};
+      offers.forEach((o, k) => {
+        if (rs[k].ok) return;
+        const [field, value] = o.key.includes('\u0000') ? o.key.split('\u0000') : ['MENU', o.key];
+        (out[field] ??= {})[value] = rs[k].message;
+      });
+      block.refusals_ = out;
+    } catch {}
+  }
+  /** What a query offers to clip on: a position, a name, a type, each relation word with a placeholder thing. */
+  function queryOffers(q) {
+    const now = queryText(q);
+    const head = q.parts_ ? q.head_ : null;
+    const out = [];
+    const f = (n) => (q.getField(n) ? q.getFieldValue(n) : undefined);
+    const rebuild = (h) => [h.det, h.pos, h.name, h.type].filter(Boolean).join(' ') + now.slice(headLen(q));
+    if (head) {
+      const h = { det: f('DET'), pos: f('POS'), name: f('NAME'), type: f('TYPE') };
+      if (h.pos === undefined)
+        out.push(['a position (2nd)', rebuild({ ...h, det: h.det ?? 'the', pos: '2nd' })]);
+      if (h.name === undefined) out.push(['a name ("…")', rebuild({ ...h, name: '"Name"' })]);
+      if (h.type === undefined) out.push(['a type (Button)', rebuild({ ...h, type: 'Button' })]);
+    }
+    for (const w of filterWords()) out.push([`${w.trim()} …`, `${now}${w}the "…" Text`]);
+    return out;
+  }
+  const headLen = (q) => {
+    const f = (n) => (q.getField(n) ? q.getFieldValue(n) : '');
+    return (q.parts_ ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ') : f('HEAD'))
+      .length;
+  };
+
+  // ---- changing the structure ----
+  /** Read a new line text and lay the line out again from it (a part clipped on or taken off). */
+  async function relayLine(line, text) {
+    const [r] = await call('sentence.read', { lines: [text] });
+    if (!r.ok) {
+      window.pbStatus?.(`The grammar does not read that: ${r.message}`, true);
+      return false;
+    }
+    B.Events.setGroup(true);
+    try {
+      buildLine(line, r.pieces);
+      line.refresh_();
+      render(line);
+    } finally {
+      B.Events.setGroup(false);
+    }
+    lineChanged(line);
+    return true;
+  }
+  /** A line's outer queries, in order (to open the same one again after the line is laid out anew). */
+  const queriesOf = (line) =>
+    line.getDescendants(true).filter((d) => d.type === 'sb_query' && d.getParent()?.type !== 'sb_query');
+  async function reopen(line, at) {
+    const q = queriesOf(line)[at];
+    if (q) zoom(q);
+  }
+  async function clipOn(q, label) {
+    const line = lineOf(q);
+    if (!line) return;
+    const at = queriesOf(line).indexOf(q);
+    const offer = queryOffers(q).find(([l]) => l === label);
+    if (!offer) return;
+    const why = q.refusals_?.MENU?.[label];
+    if (why) return window.pbStatus?.(`Not here: ${why}`, true);
+    const text = line.sentence_();
+    const now = queryText(q);
+    const i = text.indexOf(now);
+    if (i < 0) return;
+    if (await relayLine(line, text.slice(0, i) + offer[1] + text.slice(i + now.length))) reopen(line, at);
+  }
+  async function takeOff(q, k) {
+    const line = lineOf(q);
+    if (!line) return;
+    const at = queriesOf(line).indexOf(q);
+    const text = line.sentence_();
+    const now = queryText(q);
+    const i = text.indexOf(now);
+    if (i < 0) return;
+    const f = (n) => q.getField(n)?.getValue() ?? '';
+    const after =
+      now.slice(0, headLen(q)) +
+      q.filters_
+        .map((x, j) =>
+          j === k ? '' : f(`FW${j}`) + operandText(q.getInputTargetBlock(`F${j}`)) + (x.rest ?? ''),
+        )
+        .join('');
+    if (await relayLine(line, text.slice(0, i) + after + text.slice(i + now.length))) reopen(line, at);
+  }
+  function addElse(line) {
+    const ws = line.workspace;
+    B.Events.setGroup(true);
+    try {
+      const e = newBlock(ws, 'pb_line');
+      const el = newBlock(ws, 'sb_else');
+      el.loadExtraState({ tpl: [{ text: 'else' }] });
+      e.loadExtraState({ lead: '', tail: ':', colon: true, joins: [] });
+      e.getInput('P0').connection.connect(el.outputConnection);
+      setData(e, { sentence: '' });
+      const next = line.nextConnection.targetBlock();
+      if (next) next.previousConnection.disconnect();
+      line.nextConnection.connect(e.previousConnection);
+      if (next) e.nextConnection.connect(next.previousConnection);
+      render(e);
+      line.refresh_();
+      e.select?.();
+    } finally {
+      B.Events.setGroup(false);
+    }
+  }
+  /** A phrase dropped loose becomes a line of its own, snapped to the nearest step when one is close. */
+  function dropLoose(b) {
+    const ws = b.workspace;
+    const xy = b.getRelativeToSurfaceXY();
+    B.Events.setGroup(true);
+    try {
+      const line = newBlock(ws, 'pb_line');
+      setData(line, { sentence: '' });
+      line.initSvg?.();
+      line.render?.();
+      line.moveBy(xy.x - 14, xy.y);
+      line.getInput('P0').connection.connect(b.outputConnection);
+      line.refresh_();
+      render(line);
+      const near = line.previousConnection.closest(48, { x: 0, y: 0 });
+      if (near?.connection && !near.connection.targetBlock())
+        near.connection.connect(line.previousConnection);
+      else if (near?.connection) {
+        const after = near.connection.targetBlock();
+        near.connection.connect(line.previousConnection);
+        if (after && !after.previousConnection.isConnected())
+          line.nextConnection.connect(after.previousConnection);
+      }
+      lineChanged(line);
+    } finally {
+      B.Events.setGroup(false);
+    }
+  }
+
+  // ---- the context menus ----
+  const REG = B.ContextMenuRegistry.registry;
+  const SCOPE = B.ContextMenuRegistry.ScopeType.BLOCK;
+  const add = (id, text, when, run, weight = 0) => {
+    if (REG.getItem(id)) REG.unregister(id);
+    REG.register({
+      id,
+      scopeType: SCOPE,
+      displayText: typeof text === 'function' ? (s) => text(s.block) : text,
+      preconditionFn: (s) => {
+        const r = when(s.block);
+        return r === true ? 'enabled' : r === 'disabled' ? 'disabled' : 'hidden';
+      },
+      callback: (s) => run(s.block),
+      weight,
+    });
+  };
+  // Clip a part onto a query: each offer the grammar reads.
+  const QUERY_PARTS = ['a position (2nd)', 'a name ("…")', 'a type (Button)'];
+  for (const label of QUERY_PARTS)
+    add(
+      `sb_q_${label}`,
+      `Add ${label}`,
+      (b) =>
+        b?.type === 'sb_query' &&
+        !b.isCollapsed() &&
+        queryOffers(b).some(([l]) => l === label) &&
+        (b.refusals_?.MENU?.[label] ? 'disabled' : true),
+      (b) => clipOn(b, label),
+      -3,
+    );
+  add(
+    'sb_q_filter',
+    'Add a part: with, in, near … ▸',
+    (b) => b?.type === 'sb_query' && !b.isCollapsed(),
+    (b) => openFilterMenu(b),
+    -2,
+  );
+  add(
+    'sb_q_take',
+    (b) => `Take off "${b.getFieldValue?.(`FW${b.filters_.length - 1}`)?.trim() ?? ''} …"`,
+    (b) => b?.type === 'sb_query' && b.filters_?.length > 0 && !b.isCollapsed(),
+    (b) => takeOff(b, b.filters_.length - 1),
+    -1,
+  );
+  add(
+    'sb_q_fold',
+    (b) => (b.isCollapsed() ? 'Open it' : 'Fold it into one pill'),
+    (b) => b?.type === 'sb_query',
+    (b) => (b.isCollapsed() ? zoom(b) : b.setCollapsed(true)),
+    -4,
+  );
+  add(
+    'sb_line_colon',
+    (b) => (b.colon_ || b.nest_ ? 'Nest no steps under it' : 'Nest steps under it'),
+    (b) =>
+      isLine(b) &&
+      !b.getInputTargetBlock('THEN') &&
+      !['sb_if', 'sb_else', 'sb_within'].includes(lastPhrase(b)?.type),
+    async (b) => {
+      if (b.colon_ || b.nest_) {
+        b.colon_ = false;
+        b.nest_ = false;
+      } else {
+        // A colon where the grammar takes one (after a phrase that finds something, or one an
+        // inline if guards): the nested steps act inside it. Otherwise they run after it, in its step.
+        const text = b.sentence_().replace(/\s*$/, '');
+        const [r] = await call('sentence.read', { lines: [`${text}:`] }).catch(() => [{ ok: false }]);
+        if (r.ok) b.colon_ = true;
+        else b.nest_ = true;
+      }
+      b.refresh_();
+      lineChanged(b);
+    },
+    -3,
+  );
+  add(
+    'sb_line_else',
+    'Add an else below',
+    (b) =>
+      isLine(b) &&
+      lastPhrase(b)?.type === 'sb_if' &&
+      !(isLine(b.getNextBlock()) && b.getNextBlock().getInputTargetBlock('P0')?.type === 'sb_else'),
+    (b) => addElse(b),
+    -3,
+  );
+  for (const [kind, text, label] of [
+    ['do', 'click the "Save" Button', 'Add an action after it'],
+    ['check', 'ensure the "Total" Text is visible', 'Add a check after it'],
+    ['if', 'if the "Total" Text is visible', 'Add an if after it'],
+    ['within', 'in the 2nd Row', 'Add "in …" after it'],
+  ])
+    add(
+      `sb_add_${kind}`,
+      label,
+      (b) => isPhrase(b) || isLine(b),
+      (b) => appendPhrase(b, text),
+      -2,
+    );
+
+  // The if around steps in code: an else only when asked for, and taken away again while empty.
+  add(
+    'pb_if_add_else',
+    'Add an else',
+    (b) => b?.type === 'pb_if' && !b.getInput('ELSE'),
+    (b) => b.addElse_(),
+    -3,
+  );
+  add(
+    'pb_if_remove_else',
+    'Remove the empty else',
+    (b) => b?.type === 'pb_if' && !!b.getInput('ELSE') && !b.getInputTargetBlock('ELSE'),
+    (b) => b.removeElse_(),
+    -3,
+  );
+
+  /** The relation words as a small menu at the pointer, each greyed when the grammar refuses it. */
+  function openFilterMenu(q) {
+    const offers = queryOffers(q).filter(([l]) => !QUERY_PARTS.includes(l));
+    const menu = document.createElement('div');
+    menu.className = 'sb-menu';
+    for (const [label] of offers) {
+      const why = q.refusals_?.MENU?.[label];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = label;
+      if (why) {
+        item.disabled = true;
+        item.title = why;
+      }
+      item.onclick = () => {
+        menu.remove();
+        clipOn(q, label);
+      };
+      menu.append(item);
+    }
+    const close = (e) => {
+      if (!menu.contains(e.target)) {
+        menu.remove();
+        document.removeEventListener('pointerdown', close, true);
+      }
+    };
+    const box = q.getSvgRoot().getBoundingClientRect();
+    menu.style.left = `${Math.round(box.left)}px`;
+    menu.style.top = `${Math.round(box.bottom + 4)}px`;
+    document.body.append(menu);
+    setTimeout(() => document.addEventListener('pointerdown', close, true));
+  }
+  async function appendPhrase(b, text) {
+    const line = isLine(b) ? b : lineOf(b);
+    if (!line) return;
+    const join = defaultJoin(lastPhrase(line));
+    const body = `${line.lead_}${bodyText(line)}`;
+    const tail = (line.tail_ ?? '').replace(/\s*(then\s*)?:\s*$/, '');
+    const nested = !!line.getInputTargetBlock('THEN');
+    const textNow = body ? `${body}${tail}${join}${text}` : text;
+    // An if or an `in …` with nothing after it takes the steps nested under it: the colon.
+    const opens = /^(if|in|else)\b/.test(text);
+    await relayLine(line, nested || opens ? `${textNow}${/^if\b/.test(text) ? ' then' : ''}:` : textNow);
+  }
+
+  /** A line's pieces read back from its blocks (the same shape the server cuts), so a test the
+      person switched away from opens again as it was left, edits included. */
+  function operandPieces(b) {
+    if (!b) return { t: 'value', text: '"…"' };
+    if (b.type === 'sb_value') return { t: 'value', text: b.getFieldValue('V') ?? '' };
+    const f = (n) => (b.getField(n) ? b.getFieldValue(n) : undefined);
+    const q = { parts: b.parts_, filters: [] };
+    if (b.parts_) {
+      for (const [k, n] of [
+        ['det', 'DET'],
+        ['pos', 'POS'],
+        ['name', 'NAME'],
+        ['type', 'TYPE'],
+      ])
+        if (f(n) !== undefined) q[k] = f(n);
+      q.head = [q.det, q.pos, q.name, q.type].filter(Boolean).join(' ');
+    } else q.head = f('HEAD') ?? '';
+    b.filters_.forEach((x, k) => {
+      q.filters.push({
+        word: f(`FW${k}`) ?? x.word,
+        obj: operandPieces(b.getInputTargetBlock(`F${k}`)),
+        rest: x.rest ?? '',
+      });
+    });
+    return { t: 'query', q };
+  }
+  function piecesFromBlocks(line) {
+    const ps = phrasesOf(line);
+    return {
+      lead: line.lead_ ?? '',
+      tail: line.tail_ ?? '',
+      joins: ps.slice(1).map(({ k }) => line.getField(`J${k}`)?.getValue() ?? ', then '),
+      phrases: ps.map(({ p }) => ({
+        kind: p.type.replace(/^sb_/, ''),
+        pieces: p.tpl_.map((x, i) =>
+          x.slot !== undefined
+            ? operandPieces(p.getInputTargetBlock(`X${x.slot}`))
+            : { t: 'word', text: p.getFieldValue(`W${i}`) ?? x.text, ...(x.joint ? { joint: true } : {}) },
+        ),
+      })),
+    };
+  }
+
+  /** Make a line block from a sentence (the add-step picker, the scratch area, the gallery). */
+  async function lineFromText(ws, text) {
+    const [r] = await call('sentence.read', { lines: [text] });
+    const line = newBlock(ws, 'pb_line');
+    setData(line, { sentence: '' });
+    if (r.ok) buildLine(line, r.pieces);
+    else {
+      const o = newBlock(ws, 'sb_other');
+      o.loadExtraState({ tpl: [{ text }] });
+      line.getInput('P0').connection.connect(o.outputConnection);
+    }
+    line.refresh_();
+    render(line);
+    return line;
+  }
+  /** Fill a line block from the model spec.open gives (its pieces), keeping its data for a byte-exact save. */
+  function fromModel(line, m) {
+    buildLine(line, m.pieces);
+    line.refresh_();
+  }
+
+  /** The canvas's own wiring: a click opens a folded query, a selected block asks the grammar about its menus. */
+  function watch(ws) {
+    if (ws.pbSentenceWatched) return;
+    ws.pbSentenceWatched = true;
+    // A press on an if's "+ else" adds the else line; it never starts a drag of the line.
+    ws.getParentSvg().addEventListener(
+      'pointerdown',
+      (e) => {
+        const ghost = e.target.closest?.('g.sb-ghost-else');
+        if (!ghost) return;
+        const id = ghost.closest('g.blocklyDraggable[data-id]')?.getAttribute('data-id');
+        const line = id && ws.getBlockById(id);
+        if (!isLine(line)) return;
+        e.stopPropagation();
+        e.preventDefault();
+        addElse(line);
+      },
+      true,
+    );
+    ws.addChangeListener((e) => {
+      if (e.type === B.Events.BLOCK_DRAG) {
+        if (e.isStart) ws.pbDraggedId = e.blockId;
+        else setTimeout(() => (ws.pbDraggedId = null), 60);
+      }
+      if (e.type === B.Events.CLICK && e.blockId) {
+        const b = ws.getBlockById(e.blockId);
+        if (b?.type === 'sb_query' && b.isCollapsed()) zoom(b);
+      }
+      if (e.type === B.Events.SELECTED && e.newElementId) {
+        const b = ws.getBlockById(e.newElementId);
+        if (b && (b.type === 'sb_query' || isPhrase(b))) askAbout(b);
+      }
+    });
+  }
+
+  /** The pieces of the toolbox: each a real block built from a line the grammar reads. */
+  const STARTERS = [
+    ['line', 'click the "Save" Button'],
+    ['do', 'click the "Save" Button'],
+    ['check', 'ensure the "Total" Text is visible'],
+    ['if', 'if the "Total" Text is visible then:'],
+    ['else', 'else'],
+    ['within', 'in the 2nd Row:'],
+    ['query', 'click the "Save" Button'],
+    ['value', 'enter "Ada" into the "Name" Textbox'],
+  ];
+  /** The serialized form of pieces (Blockly's JSON), for the toolbox and anything else that appends blocks. */
+  function operandJson(p) {
+    if (p.t !== 'query') return { type: 'sb_value', fields: { V: p.text } };
+    const q = p.q;
+    const inputs = {};
+    q.filters.forEach((f, k) => {
+      if (f.obj && !(f.obj.t === 'value' && !f.obj.text)) inputs[`F${k}`] = { block: operandJson(f.obj) };
+    });
+    return {
+      type: 'sb_query',
+      extraState: {
+        parts: q.parts,
+        head: q.parts
+          ? Object.fromEntries(
+              Object.entries({ det: q.det, pos: q.pos, name: q.name, type: q.type }).filter(
+                ([, v]) => v !== undefined,
+              ),
+            )
+          : { text: q.head },
+        filters: q.filters.map((f) => ({ word: f.word, rest: f.rest })),
+      },
+      inputs,
+    };
+  }
+  function phraseJson(ph) {
+    const inputs = {};
+    for (const [k, p] of ph.pieces.filter((x) => x.t !== 'word').entries())
+      inputs[`X${k}`] = { block: operandJson(p) };
+    return { type: `sb_${ph.kind}`, extraState: { tpl: templateOf(ph.pieces) }, inputs };
+  }
+  function lineJson(pieces) {
+    const inputs = {};
+    for (const [k, ph] of pieces.phrases.entries()) inputs[`P${k}`] = { block: phraseJson(ph) };
+    return {
+      type: 'pb_line',
+      extraState: {
+        lead: pieces.lead,
+        tail: pieces.tail,
+        colon: /:\s*$/.test(pieces.tail),
+        joins: pieces.joins,
+      },
+      inputs,
+    };
+  }
+  /** Toolbox entries for the main pieces, each built from the grammar's cut of a starter line. */
+  async function toolboxPieces() {
+    const lines = STARTERS.map(([, t]) =>
+      t === 'else' ? 'if {{x}}, click the "A" Button, else click the "B" Button' : t,
+    );
+    const rs = await call('sentence.read', { lines });
+    const out = {};
+    STARTERS.forEach(([k], i) => {
+      const r = rs[i];
+      if (!r.ok) return;
+      const ph = r.pieces.phrases;
+      let json;
+      if (k === 'line') json = lineJson(r.pieces);
+      else if (k === 'query' || k === 'value')
+        json = operandJson(ph[0].pieces.find((x) => (k === 'query' ? x.t === 'query' : x.t === 'value')));
+      else json = phraseJson(k === 'else' ? ph.find((x) => x.kind === 'else') : ph[0]);
+      // Keyed by block type: the step is pb_line, the others sb_<kind>.
+      out[k === 'line' ? 'pb_line' : `sb_${k}`] = { kind: 'block', ...json };
+    });
+    return out;
+  }
+
+  return {
+    piecesFromBlocks,
+    isPhrase,
+    isLine,
+    lineText,
+    queryText,
+    phraseText,
+    fromModel,
+    lineFromText,
+    relayLine,
+    dropLoose,
+    addElse,
+    zoom,
+    watch,
+    lineChanged,
+    toolboxPieces,
+    appendPhrase,
+  };
+})();

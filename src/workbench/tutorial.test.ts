@@ -61,8 +61,8 @@ test('the Workbench tutorial starts with a single click step and names each canv
   const click = wb.steps.findIndex((s) => s.until?.scratchSentence === '^click\\b');
   assert.ok(click > 0, 'it waits for the person to write a click step');
   assert.ok(
-    wb.steps.slice(0, click).some((s) => s.until?.scratchBlock === 'pb_step'),
-    'after placing one typed step',
+    wb.steps.slice(0, click).some((s) => s.until?.scratchBlock === 'pb_line'),
+    'after placing one step',
   );
   // The Explorer modes and Inspector tabs as the window labels them, each named and explained.
   const labels = (list: string) =>
@@ -73,7 +73,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
     ].map((m) => m[1].replace('&amp;', '&'));
   const modes = labels('explorer-modes');
   const itabs = labels('inspector-tabs');
-  assert.deepEqual(modes, ['Tests', 'Data', 'Files', 'Definitions']);
+  assert.deepEqual(modes, ['Tests', 'Flows', 'Types', 'Data', 'Definitions', 'Files']);
   assert.equal(itabs.length, 5);
   for (const l of [...modes, ...itabs]) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
   assert.match(text, /tabs above it are the files you have open/);
@@ -178,7 +178,7 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
         type,
       );
     await run('tutorial.start', { id: 'workbench' });
-    await run('tutorial.start', { id: 'block:pb_phrase', step: 2 });
+    await run('tutorial.start', { id: 'block:pb_line', step: 2 });
     await run('tutorial.state');
     await run('tutorial.next');
     await run('tutorial.back');
@@ -187,10 +187,14 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
     await run('scratch.state');
     await run('scratch.clear');
     await run('scratch.open', { close: true });
+    await run('gallery.open', { block: 'sb_if' });
+    await run('gallery.open', { example: 'if-colon', run: true });
+    await assert.rejects(async () => run('gallery.open', { example: 'nope' }), /no example "nope"/);
+    assert.ok(((await run('gallery.list', { block: 'sb_query' })) as unknown[]).length >= 1);
     await assert.rejects(async () => run('tutorial.start', { id: 'nope' }), /no tutorial "nope"/);
     assert.deepEqual(sent, [
       { action: 'tutorial', start: 'workbench' },
-      { action: 'tutorial', start: 'block:pb_phrase', step: 2 },
+      { action: 'tutorial', start: 'block:pb_line', step: 2 },
       { action: 'tutorial' },
       { action: 'tutorial', next: true },
       { action: 'tutorial', back: true },
@@ -199,6 +203,8 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
       { action: 'scratch' },
       { action: 'scratch', clear: true },
       { action: 'scratch', close: true },
+      { action: 'scratch', gallery: 'sb_if' },
+      { action: 'scratch', example: 'if-colon', run: true },
     ]);
     // Nothing of a tutorial or the scratch area is written under the project.
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }), '');
@@ -214,9 +220,10 @@ test('the page keeps tutorial progress and the scratch area in browser storage o
   assert.match(scratch, /localStorage\.setItem\(KEY/);
   assert.match(tut, /'pb\.tutorial\.v1'/);
   assert.match(scratch, /'pb\.scratch\.v1'/);
-  // The only server call either makes is the ordinary `step` (Try on the page): no file write.
+  // The only server calls either makes run steps on a session (Try on the page, an example played
+  // from the gallery, which starts a session when none is open): no file write.
   const calls = [...`${tut}\n${scratch}`.matchAll(/pbApi\.call\('([\w.]+)'/g)].map((m) => m[1]);
-  assert.deepEqual(calls, ['step']);
+  assert.deepEqual([...new Set(calls)].sort(), ['session.list', 'session.start', 'step']);
   assert.doesNotMatch(`${tut}\n${scratch}`, /fetch\(|showModal|<dialog/);
 });
 

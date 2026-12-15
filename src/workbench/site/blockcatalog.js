@@ -1,78 +1,92 @@
 /* The block catalog (GUI plan W2): every whole block the canvas offers, with its plain-language
    name, its group and one line of help. The one list the block menu, the toolbox and `wb.blocks`
    read (the server runs this file in a sandbox, as it does styles.js), so agents and the menu
-   see the same blocks. The steps' own verbs (action, check, data, flow) stay in the sentence's
-   verb menu, which the grammar fills; they are not separate blocks. */
+   see the same blocks. The phrase blocks are the four kinds of phrase; which verb, claim or part
+   a phrase holds is chosen inside it, from the grammar's own words. */
 (() => {
   const B = (type, name, group, help) => ({ type, name, group, help });
   const catalog = {
+    // The main pieces first (Dan, 2026-12-15): a step, the things it acts on, and the four kinds of
+    // phrase. Everything rarer sits in the lower groups, out of the way until wanted.
     groups: [
-      { id: 'steps', name: 'Steps' },
-      { id: 'structure', name: 'Structure' },
+      { id: 'build', name: 'Build a step' },
+      { id: 'tests', name: 'Tests and groups' },
       { id: 'flows', name: 'Flows and calls' },
-      { id: 'control', name: 'Control' },
-      { id: 'values', name: 'Values and data' },
-      { id: 'code', name: 'Code' },
+      { id: 'more', name: 'More', secondary: true },
     ],
     blocks: [
       B(
-        'pb_phrase',
-        'sentence step',
-        'steps',
-        'A step written as a sentence; its verb menu holds the action, check, data and flow verbs.',
+        'pb_line',
+        'step',
+        'build',
+        'One step: its phrases in a row. A colon at the end nests steps under it.',
       ),
       B(
-        'pb_step',
-        'typed step',
-        'steps',
-        'A step as text: a sentence PlayBlocks reads, or a project step; it can save what it returns.',
+        'sb_query',
+        'thing',
+        'build',
+        'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
       ),
-      B('pb_test', 'test', 'structure', 'A test: its steps run in a fresh browser.'),
-      B('pb_describe', 'group of tests', 'structure', 'A group of tests that share a title.'),
+      B('sb_value', 'value', 'build', 'A value as written: "text", a number, or {{a reference}}.'),
+      B(
+        'sb_do',
+        'action',
+        'build',
+        'An action: click, enter, select … Drop it in a step, or on its own to make one.',
+      ),
+      B(
+        'sb_check',
+        'check',
+        'build',
+        'A check: a thing, the claim in its own colour, and what it is compared with.',
+      ),
+      B(
+        'sb_if',
+        'if',
+        'build',
+        'An if: the rest of the line runs only when it holds; with nothing after it, the steps nested under it do.',
+      ),
+      B('sb_else', 'else', 'build', 'Else: runs when the if before it did not.'),
+      B(
+        'sb_within',
+        'in …',
+        'build',
+        'In a thing: the rest of the line, or the steps nested under it, act inside it.',
+      ),
+      B('pb_test', 'test', 'tests', 'A test: its steps run in a fresh browser.'),
+      B('pb_describe', 'group of tests', 'tests', 'A group of tests that share a title.'),
       B(
         'pb_group',
         'step group',
-        'structure',
+        'tests',
         'A named step that holds other steps; it shows as one step in the report.',
       ),
-      B('pb_screen', 'on the screen', 'structure', 'Steps that run against one screen or app.'),
       B(
         'pb_log',
         'log block',
-        'structure',
+        'tests',
         'Steps inside a log message; or a container that passes its settings to them.',
       ),
+      B('pb_screen', 'on the screen', 'tests', 'Steps that run against one screen or app.'),
       B('pb_flow', 'flow', 'flows', 'A named, reusable set of steps with parameters.'),
-      B('pb_call', 'call a service', 'flows', 'A service call from calls/ (REST, SOAP, SQL).'),
       B('pb_run', 'run a flow or test', 'flows', 'Run a flow or a test by name.'),
-      B('pb_if', 'if, try or verify', 'control', 'Run the steps inside on yes; else runs on no.'),
-      B('pb_loop', 'loop', 'control', 'A loop (for or while) around the steps inside.'),
+      B('pb_call', 'call a service', 'flows', 'A service call from calls/ (REST, SOAP, SQL).'),
+      B('pb_repeat', 'repeat', 'more', 'Repeat the steps inside a number of times or until something holds.'),
       B(
         'pb_whenever',
         'whenever',
-        'control',
+        'more',
         'Triggers, one per row: when a condition happens (the page loads, a step ends, every 5 seconds), its step runs; watched while the steps inside run.',
       ),
-      B(
-        'pb_repeat',
-        'repeat',
-        'control',
-        'Repeat the steps inside a number of times or until something holds.',
-      ),
-      B(
-        'pb_pill',
-        'text value',
-        'values',
-        'A value in quotes (the empty quote): text, a number or a reference.',
-      ),
-      B('pb_pos', 'pick by position', 'values', 'Pick one of a set by its position (#1, the last).'),
-      B('pb_reach', 'reach into a value', 'values', 'Read a member of a value or a thing ( ( ).name ).'),
-      B('pb_table', 'table', 'values', 'A table of rows, saved by the normal save rules.'),
-      B('pb_data', 'data value', 'values', 'A value written in the spec: JSON, XML or YAML.'),
+      B('pb_table', 'table', 'more', 'A table of rows, saved by the normal save rules.'),
+      B('pb_data', 'data value', 'more', 'A value written in the spec: JSON, XML or YAML.'),
+      B('pb_step', 'typed step', 'more', 'A step as text: a project step, or a sentence typed whole.'),
+      B('pb_if', 'if (in code)', 'more', 'A TypeScript if around steps; an else is added from its menu.'),
+      B('pb_loop', 'loop (in code)', 'more', 'A TypeScript loop (for or while) around the steps inside.'),
       B(
         'pb_code',
         'raw code',
-        'code',
+        'more',
         'Code kept exactly as written; read-only when the blocks cannot show it.',
       ),
     ],

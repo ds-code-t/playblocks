@@ -66,7 +66,7 @@ defineStep('set the {theme} theme', {
   await page.evaluate(() => {
     const w = window as any;
     w.Blockly.getFocusManager().focusNode(
-      w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase'),
+      w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_line'),
     );
   });
   await page.keyboard.press('/');
@@ -87,7 +87,7 @@ defineStep('set the {theme} theme', {
   // A phrase row's + adds a phrase after that row.
   await page.evaluate(() => {
     const w = window as any;
-    const b = w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase');
+    const b = w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_line');
     w.pbOpenPicker({ phrase: b, row: 0 });
   });
   await page.waitForSelector('#picker[open]');
@@ -99,7 +99,7 @@ defineStep('set the {theme} theme', {
   // Show as text, then as blocks again.
   await page.evaluate(async () => {
     const w = window as any;
-    await w.pbToggleText(w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase'));
+    await w.pbToggleText(w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_line'));
   });
   const asText = await page.evaluate(() =>
     (window as any).pbWorkspace

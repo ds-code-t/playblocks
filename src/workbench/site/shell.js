@@ -145,7 +145,7 @@
 
   // ---- explorer modes and inspector tabs ----
   function setExplorerMode(mode, remember = true) {
-    const modes = ['tests', 'data', 'files', 'definitions'];
+    const modes = ['tests', 'flows', 'types', 'data', 'definitions', 'files'];
     const m = modes.includes(mode) ? mode : 'tests';
     for (const b of $$('#explorer-modes [role=tab]'))
       b.setAttribute('aria-selected', String(b.dataset.mode === m));

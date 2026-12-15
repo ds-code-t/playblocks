@@ -128,7 +128,7 @@ test('the root block of each work area, and loose blocks parked in the file', as
   // A step taken out of the test and left loose is parked; saving keeps it in the file.
   await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
-    const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase' && /"B"/.test(x.toString()));
+    const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_line' && /"B"/.test(x.toString()));
     b.unplug(true);
     b.moveBy(600, 300);
   });
@@ -181,15 +181,12 @@ test('the root block of each work area, and loose blocks parked in the file', as
   text = readFileSync(join(dir, 'tests', 'm.spec.ts'), 'utf8');
   assert.equal(text, SPEC, 'back as it was');
 
-  // A value pill dragged off its slot and dropped on the empty canvas goes back to its slot.
+  // A thing dragged off its slot and dropped on the empty canvas goes back to its slot.
   const pillBox = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
     const pill = ws
       .getAllBlocks(true)
-      .find(
-        (x: any) =>
-          x.outputConnection && x.getParent()?.type === 'pb_phrase' && /"A"/.test(x.getParent().toString()),
-      );
+      .find((x: any) => x.type === 'sb_query' && x.getParent()?.type === 'sb_do' && /"A"/.test(x.toString()));
     const r = pill.getSvgRoot().getBoundingClientRect();
     return { id: pill.id, parent: pill.getParent().id, x: r.x + 6, y: r.y + r.height / 2 };
   });

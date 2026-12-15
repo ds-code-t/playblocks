@@ -9,8 +9,19 @@
 (() => {
   /** The one practical thing to try with each block kind, in the scratch area. */
   const TRY = {
-    pb_phrase:
-      'It starts as a click on a "Save" Button. Change the verb, the kind of element and its name from its own menus: only valid words are offered.',
+    pb_line:
+      'It starts as a click on a "Save" Button. Drop an action, a check or an if into the empty slot at its end, or right-click it to add one.',
+    sb_query:
+      'Right-click it to clip on a position (2nd), a name, or a part such as "in the Orders Table"; with parts on, it folds into one pill: click to open it.',
+    sb_value: 'Click its text and type: "text" in quotes, a number, or a {{reference}}.',
+    sb_do: 'Pick the action from its first word; drop a thing or a value into its slots.',
+    sb_check:
+      'Pick the claim in the middle (is visible, equals, contains …): a claim that compares takes a value on its right.',
+    sb_if:
+      'Drop it at the end of a step: with nothing after it, it ends in a colon and the steps nested under it run only when it holds. Hover the foot of its C for + else.',
+    sb_else: 'Put it on the line after an if: its nested steps run when the if did not hold.',
+    sb_within:
+      'Name a thing to work inside: the rest of the line, or the steps nested under it, act within it.',
     pb_step:
       'Type a sentence into it, for example click the "Save" Button. The grammar checks the words as you type.',
     pb_test: 'Drag a sentence step inside it: a test is a list of steps that runs in a fresh browser.',
@@ -79,7 +90,7 @@
       },
       {
         title: 'The Explorer',
-        text: 'On the left. Its four modes: "Tests" lists your test files, reusable flows and suites. "Data" shows your data files as one tree by key. "Files" is every file of the project, as on disk. "Definitions" holds element types, value types, words and profiles. Hover a mode for a reminder.',
+        text: 'On the left, one kind of thing per tab: "Tests" lists your test files and their suites (with "New test" at the top). "Flows" lists the reusable flows. "Types" lists the element types a step can name. "Data" shows your data files as one tree by key. "Definitions" holds words, value types, settings and profiles. "Files" is every file of the project, as on disk.',
         target: '#explorer-modes',
       },
       {
@@ -95,14 +106,14 @@
         target: '#scratch-panel',
       },
       {
-        title: 'Add a typed step',
-        text: 'In the scratch area\'s block list on its left, open "Steps", find "typed step" and drag it into the "Scratch area" block, where the steps tried live.',
+        title: 'Add a step',
+        text: 'In the scratch area\'s toolbox on its left, open "Build a step" and drag the first block, "step", into the "Scratch area" block, where the steps tried live.',
         target: '#scratch-panel',
-        until: { scratchBlock: 'pb_step' },
+        until: { scratchBlock: 'pb_line' },
       },
       {
-        title: 'Write a click',
-        text: 'Type into the typed step: click the "Save" Button. A click step names what to click: its text in quotes, then what kind of element it is (Button, Link, Field…).',
+        title: 'A click',
+        text: 'The step clicks the "Save" Button. Its thing is one blue-edged block: "the", the name in quotes, and its type (Button, Link, Field…). Click its name to change it; right-click the thing to clip on a position or "in …".',
         target: '#scratch-panel',
         until: { scratchSentence: '^click\\b' },
       },

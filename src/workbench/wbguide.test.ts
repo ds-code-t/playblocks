@@ -40,10 +40,10 @@ function page() {
     isCollapsed: () => false,
     getChildren: () => [],
   });
-  const step = mk('S1', 'pb_phrase', '#b1', 'open the page');
-  const step2 = mk('S2', 'pb_phrase', '#b2', 'click "Pay"');
+  const step = mk('S1', 'pb_line', '#b1', 'open the page');
+  const step2 = mk('S2', 'pb_line', '#b2', 'click "Pay"');
   const pill = { ...mk('P1', 'pb_pill', '#p1', '"people"'), outputConnection: {} };
-  const def = mk('D1', 'pb_phrase', '#d1', 'a word');
+  const def = mk('D1', 'pb_line', '#d1', 'a word');
   const centred: string[] = [];
   const ws = {
     isFlyout: false,

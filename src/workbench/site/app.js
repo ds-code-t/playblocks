@@ -9,6 +9,7 @@
     $('#status').textContent = t || '';
     $('#status').className = bad ? 'bad' : '';
   };
+  window.pbStatus = status;
   const state = { file: '', trailer: '', recorded: [], running: false };
   // CodeMirror editors over the two text areas; the text areas keep the value.
   const cm = window.pbCodeMirror;
@@ -94,6 +95,7 @@
       }
     });
   window.pbBlocks.enableNesting?.(ws);
+  window.pbSentence.watch(ws);
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
     try {
@@ -997,7 +999,7 @@
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.CLICK && e.blockId) {
       const b = ws.getBlockById(e.blockId);
-      if (b?.type === 'pb_pill' && b.resolved_) {
+      if ((b?.type === 'pb_pill' || b?.type === 'sb_value') && b.resolved_) {
         const set = b.setter_;
         status(
           `${b.text_} = ${JSON.stringify(b.resolved_.value)} (from ${b.resolved_.layers?.join(', ')})${set ? `; set in "${set.step}"` : ''}`,
@@ -1020,10 +1022,6 @@
   async function pickerEntries() {
     const sc = window.pbSchema || {};
     const out = [];
-    for (const [label, key] of window.pbBlocks.MENU) {
-      const fresh = window.pbBlocks.MENU.find((m) => m[1] === key)[2]();
-      out.push({ group: 'Phrase', label, help: window.pbBlocks.aboutOf(label), action: fresh });
-    }
     // The project's own steps and functions, read from source (never run), with their help.
     const projectSteps = [...(sc.steps || [])];
     try {
@@ -1119,6 +1117,15 @@
       ['pb_code', 'code', 'Custom code, kept exactly.'],
     ])
       out.push({ group: 'Control', label, help: h, block: type });
+    // One example of each sentence form, from the grammar's phrase table: last, as there are many
+    // and the list shows the first 80 (typing narrows it).
+    for (const p of sc.phrases || [])
+      out.push({
+        group: 'Phrase',
+        label: p.example,
+        help: window.pbBlocks.aboutOf(p.example),
+        sentence: p.example,
+      });
     return out;
   }
   /** The word list in force for typed steps: the grammar's words, the types, verbs, actors and keys. */
@@ -1277,29 +1284,19 @@
       return;
     }
     const t = pickerTarget || {};
-    let action = e.action;
-    if (!action && e.sentence && !e.text) {
-      try {
-        const [r] = await call('parse', { sentence: e.sentence, raw: true });
-        if (r.actions.length === 1) action = r.actions[0];
-      } catch {}
-    }
-    // A phrase row's +: the new phrase goes after that row.
+    // A phrase added to a step: it joins the line after its last phrase.
     if (t.phrase) {
-      if (!action) {
-        status(`"${e.label}" is not one built-in phrase, so it can't join this sentence`, true);
+      if (!e.sentence || e.text) {
+        status(`"${e.label}" is not a sentence the grammar reads, so it can't join this step`, true);
         return;
       }
-      t.phrase.addPhrase_(t.row, action);
+      await window.pbSentence.appendPhrase(t.phrase, e.sentence);
       return;
     }
     let b;
     if (e.block) b = ws.newBlock(e.block);
-    else if (action) {
-      b = ws.newBlock('pb_phrase');
-      b.loadExtraState({ actions: [action] });
-      window.pbBlocks.setData(b, { sentence: '', phrase: { actions: [], raw: { phrases: [], joins: [] } } });
-    } else {
+    else if (e.sentence && !e.text) b = await window.pbSentence.lineFromText(ws, e.sentence);
+    else {
       b = ws.newBlock('pb_step');
       b.setFieldValue(e.sentence, 'SENTENCE');
     }
@@ -1336,38 +1333,18 @@
     callback: (s) => openPicker({ after: s.block, adds: addsOf(s.block) }),
     weight: 2,
   });
-  /** What can be added inside a block: a phrase after each row, and each row's pieces. */
+  /** What can be added inside a block: on a step line, a phrase after its last one. */
   function addsOf(b) {
-    const out = [];
-    if (b?.type === 'pb_phrase') {
-      for (let i = 0; i < (b.actions_ ?? []).length; i++)
-        out.push({
-          group: `Phrase ${i + 1}`,
-          label: 'a phrase after it…',
-          help: 'Pick or type the phrase; it joins this step after that row.',
-          run: () => openPicker({ phrase: b, row: i }),
-        });
-      for (const [p, m] of Object.entries(b.addMenus_ ?? {})) {
-        const n = Number(/\d+/.exec(p)?.[0] ?? 0) + 1;
-        for (const it of m.items)
-          out.push({
-            group: `Phrase ${n}: ${m.label.replace(/^\+ /, 'add a ')}`,
-            label: it.label,
-            run: () => m.pick(it.key),
-          });
-      }
-    }
-    return out;
+    if (b?.type !== 'pb_line') return [];
+    return [
+      {
+        group: 'This step',
+        label: 'a phrase after it…',
+        help: 'Pick or type the phrase; it joins this step after its last phrase.',
+        run: () => openPicker({ phrase: b }),
+      },
+    ];
   }
-  // A double click on a step block's body (not on one of its fields) opens the same menu.
-  ws.getParentSvg().addEventListener('dblclick', (ev) => {
-    const el = ev.target;
-    if (!(el instanceof SVGElement) || !el.classList.contains('blocklyPath')) return;
-    const b = Blockly.getSelected?.();
-    if (!b || b.type !== 'pb_phrase') return;
-    ev.stopPropagation();
-    openPicker({ after: b, adds: addsOf(b) });
-  });
   // "/" anywhere outside a text field, or Enter on a selected step, opens the picker.
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
@@ -1495,18 +1472,6 @@
       callback: (s) => fn(s.block),
       weight,
     });
-  const replaceBlock = (old, fresh) => {
-    const prev = old.previousConnection?.targetConnection;
-    const next = old.nextConnection?.targetConnection;
-    const xy = old.getRelativeToSurfaceXY();
-    old.dispose(false);
-    fresh.initSvg();
-    fresh.render();
-    if (prev) prev.connect(fresh.previousConnection);
-    else fresh.moveBy(xy.x, xy.y);
-    if (next) fresh.nextConnection.connect(next);
-  };
-  menu('pb_add_phrase', 'Add a phrase', ['pb_phrase'], (b) => b.addPhrase_(), 0);
   // "If it fails" on every step, hidden while it is "stop the test" (a label shows otherwise).
   // The block's data changed: Save sees it (its signature differs), so nothing else is needed.
   const changed = (b) => b.render?.();
@@ -1518,7 +1483,7 @@
     menu(
       `pb_fails_${v}`,
       label,
-      ['pb_step', 'pb_phrase', 'pb_log', 'pb_run'],
+      ['pb_step', 'pb_line', 'pb_log', 'pb_run'],
       (b) => {
         window.pbBlocks.setFails(b, v);
         changed(b);
@@ -1547,10 +1512,10 @@
   menu(
     'pb_pattern_add',
     'Add its patterns to the library',
-    ['pb_phrase'],
+    ['pb_line'],
     async (b) => {
-      const items = b
-        .readActions_()
+      const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
+      const items = plan.actions
         .filter((a) => a.verb === 'get')
         .flatMap((a) => a.get.items)
         .filter((x) => 'match' in x && x.pattern);
@@ -1570,7 +1535,7 @@
   // Defaults, the project's global settings, and any block with settings (a log or container
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
-  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step', 'pb_run'];
+  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_line', 'pb_step', 'pb_run'];
   // Settings are grouped: a few headline settings, then named
   // groups that open in their own panel, on every block. A group shows a marker when anything in it
   // was changed on this block, so an override is never hidden by being tucked away. The fourth
@@ -2333,9 +2298,10 @@
   menu(
     'pb_show_run',
     'Show what it runs',
-    ['pb_phrase'],
+    ['pb_line'],
     async (b) => {
-      const run = b.readActions_().find((a) => a.verb === 'run');
+      const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
+      const run = plan.actions.find((a) => a.verb === 'run');
       if (!run) return status('This step does not run a flow', true);
       const [g] = await call('flows.map');
       const node = g.nodes.find((n) => n.label === run.value && n.file);
@@ -2346,75 +2312,6 @@
     },
     0,
   );
-  menu('pb_remove_phrase', 'Remove the last phrase', ['pb_phrase'], (b) => b.removePhrase_(), 0);
-  menu(
-    'pb_where',
-    'Narrow the element with a query…',
-    ['pb_phrase'],
-    (b) => {
-      const acts = b.readActions_();
-      const i = acts
-        .map((a, k) => (a.target && !('it' in a.target) ? k : -1))
-        .filter((k) => k >= 0)
-        .pop();
-      if (i === undefined) return status('No element in this step to narrow', true);
-      editQuery(acts[i].target.where || '', (q) => {
-        acts[i] = { ...acts[i], target: { ...acts[i].target, ...(q ? { where: q } : {}) } };
-        if (!q) delete acts[i].target.where;
-        b.actions_ = acts;
-        b.updateShape_(i);
-      });
-    },
-    0,
-  );
-  menu(
-    'pb_phrase_text',
-    'Edit as text',
-    ['pb_phrase'],
-    async (b) => {
-      try {
-        const m = window.pbBlocks.toModel(b);
-        const [sentence] = await call('phrases.write', {
-          actions: m.phrase.edited,
-          raw: m.phrase.raw,
-          original: m.phrase.actions,
-        });
-        const t = ws.newBlock('pb_step');
-        t.setFieldValue(sentence, 'SENTENCE');
-        t.setFieldValue(m.saveAs || '', 'SAVEAS');
-        window.pbBlocks.setData(t, { ...window.pbBlocks.getData(b), phrase: undefined });
-        replaceBlock(b, t);
-      } catch (e) {
-        status(e.message, true);
-      }
-    },
-    1,
-  );
-  menu(
-    'pb_text_phrase',
-    'Make a phrase block',
-    ['pb_step'],
-    async (b) => {
-      try {
-        const sentence = b.getFieldValue('SENTENCE');
-        const [plan] = await call('parse', { sentence }, { verbose: true });
-        const t = ws.newBlock('pb_phrase');
-        t.loadExtraState({ actions: plan.actions });
-        const d = window.pbBlocks.getData(b);
-        window.pbBlocks.setData(t, {
-          ...d,
-          sentence,
-          saveAs: b.getFieldValue('SAVEAS') || undefined,
-          phrase: { actions: plan.actions, raw: plan.raw },
-        });
-        replaceBlock(b, t);
-      } catch (e) {
-        status(`Stays a custom step: ${e.message}`, true);
-      }
-    },
-    1,
-  );
-
   // ---- the project's own code (new call 2): open the real TypeScript, save it to the file ----
   async function openDefinition(name) {
     try {
@@ -2472,37 +2369,32 @@
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_as_text',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: (s) => (s.block?.type === 'pb_phrase' ? 'Show as text' : 'Show as blocks'),
+    displayText: (s) => (s.block?.type === 'pb_line' ? 'Show as text' : 'Show as blocks'),
     preconditionFn: (s) =>
-      s.block && (s.block.type === 'pb_phrase' || s.block.type === 'pb_step') ? 'enabled' : 'hidden',
+      s.block && (s.block.type === 'pb_line' || s.block.type === 'pb_step') ? 'enabled' : 'hidden',
     callback: async (s) => toggleText(s.block),
     weight: 4,
   });
   async function toggleText(b) {
     const m = window.pbBlocks.toModel(b);
     let fresh;
-    if (b.type === 'pb_phrase') {
-      const [{ text }] = await call('spec.emit', {
-        model: { blocks: [{ ...m, raw: undefined }], trailer: '' },
-      });
-      const sentence = /pb\((['"`])([\s\S]*)\1\)/.exec(text)?.[2]?.replace(/\\(.)/g, '$1') ?? m.sentence;
+    if (b.type === 'pb_line') {
       fresh = ws.newBlock('pb_step');
-      fresh.setFieldValue(sentence, 'SENTENCE');
+      fresh.setFieldValue(m.sentence, 'SENTENCE');
       fresh.setFieldValue(m.saveAs || '', 'SAVEAS');
+      window.pbBlocks.setData(fresh, { ...window.pbBlocks.getData(b) });
     } else {
-      try {
-        const [plan] = await call('parse', { sentence: m.sentence, raw: true });
-        fresh = ws.newBlock('pb_phrase');
-        fresh.loadExtraState({ actions: plan.actions, joins: plan.raw?.joins ?? [] });
-        window.pbBlocks.setData(fresh, {
-          sentence: m.sentence,
-          saveAs: m.saveAs,
-          phrase: { actions: plan.actions, raw: plan.raw },
-        });
-      } catch (e) {
-        status(`Stays text: ${e.message}`, true);
+      const [r] = await call('sentence.read', { lines: [m.sentence] });
+      if (!r.ok) {
+        status(`Stays text: ${r.message}`, true);
         return;
       }
+      fresh = await window.pbSentence.lineFromText(ws, m.sentence);
+      window.pbBlocks.setData(fresh, {
+        ...window.pbBlocks.getData(b),
+        sentence: m.sentence,
+        saveAs: m.saveAs,
+      });
     }
     for (const d of fresh.getDescendants(false)) d.initSvg();
     fresh.render();
@@ -2747,7 +2639,7 @@
         theme: window.pbTheme,
         toolbox: {
           kind: 'flyoutToolbox',
-          contents: ['pb_phrase', 'pb_step', 'pb_group', 'pb_if', 'pb_code'].map((type) => ({
+          contents: ['pb_line', 'pb_step', 'pb_group', 'pb_if', 'pb_code'].map((type) => ({
             kind: 'block',
             type,
           })),
@@ -2816,75 +2708,6 @@
   window.pbOpenBuilder = openBuilder;
   $('#build').onclick = () => openBuilder();
 
-  // ---- step blocks: phrase rows and plan ----
-  Blockly.ContextMenuRegistry.registry.register({
-    id: 'pb_phrases',
-    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: 'Phrases…',
-    preconditionFn: (s) => (s.block && s.block.type === 'pb_step' ? 'enabled' : 'hidden'),
-    callback: async (s) => {
-      const block = s.block;
-      try {
-        const sentence = block.getFieldValue('SENTENCE');
-        // A custom (project) step is one row; a built-in sentence splits into its phrases.
-        const phrases = await call('parse', { sentence, phrases: true }).catch(() => [
-          { kind: 'action', text: sentence },
-        ]);
-        const box = $('#phrases');
-        const rows = phrases.map((p) => ({ kind: p.kind, label: p.kind, text: p.text }));
-        const drawRows = () =>
-          draw(
-            html`${rows.map(
-              (r, i) =>
-                html`<label class="phrase ${r.kind}"><span>${r.label}</span><input data-i=${i} .value=${r.text} @input=${(
-                  e,
-                ) => {
-                  r.text = e.target.value;
-                }}></label>`,
-            )}`,
-            box,
-          );
-        drawRows();
-        // Every sentence form the grammar reads, from its phrase table.
-        const table = await call('phrases');
-        draw(
-          html`<option value="">choose…</option>${table.map(
-            (p) =>
-              html`<option value=${p.example}>${p.custom ? `project: ${p.example}` : p.example}</option>`,
-          )}`,
-          $('#phrase-add'),
-        );
-        $('#phrase-add').onchange = () => {
-          const v = $('#phrase-add').value;
-          if (!v) return;
-          rows.push(
-            { kind: 'joiner', label: 'joiner', text: 'then' },
-            { kind: 'action', label: 'phrase', text: v },
-          );
-          drawRows();
-          $('#phrase-add').value = '';
-        };
-        $('#phrase-dialog').returnValue = '';
-        $('#phrase-dialog').showModal();
-        $('#phrase-dialog').onclose = () => {
-          if ($('#phrase-dialog').returnValue !== 'ok') return;
-          // Joiner rows become ", then"; quoted values are never touched.
-          let out = '';
-          for (const r of rows) {
-            const t = r.text.trim();
-            if (!t) continue;
-            if (r.kind === 'joiner' && t === 'then') out += ', then';
-            else if (r.kind === 'joiner' && t === ',') out += ',';
-            else out += `${out ? ' ' : ''}${t}`;
-          }
-          block.setFieldValue(out, 'SENTENCE');
-        };
-      } catch (e) {
-        status(`Cannot split: ${e.message}`, true);
-      }
-    },
-    weight: 2,
-  });
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_plan',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
@@ -2906,7 +2729,10 @@
 
   // ---- files ----
   async function listFiles() {
-    const files = await call('spec.list');
+    // Only tests: flows have their own tab.
+    const files = (await call('spec.list')).filter(
+      (f) => !/^flows\//.test(f) && /\.(spec|test)\.[cm]?[jt]s$/.test(f),
+    );
     draw(
       files.length
         ? html`${files.map(
@@ -3116,22 +2942,6 @@
   }
   window.pbEditCategory = editCategory;
 
-  async function listData() {
-    let keys = [];
-    try {
-      keys = (await call('keys.list')).filter((k) => !k.kind || k.kind === 'data');
-    } catch {}
-    draw(
-      keys.length
-        ? html`${keys.map(
-            (k) =>
-              html`<li data-key=${k.key}><button type="button" class="link" title=${k.file ?? ''} @click=${() => openData(k.key)}>${k.key}</button></li>`,
-          )}`
-        : html`<li class="muted">no data files</li>`,
-      $('#data-list'),
-    );
-  }
-
   async function listSuites() {
     let suites = [];
     try {
@@ -3288,6 +3098,7 @@
     state.test = pickTest(model, testName ?? again);
     await showView();
     $('#file-name').textContent = file;
+    $('#start-hint')?.setAttribute('hidden', '');
     for (const id of ['#save', '#code', '#run', '#log', '#split']) $(id).disabled = false;
     state.split = undefined;
     logView.data = undefined;
@@ -3365,7 +3176,7 @@
   async function makeInto(first) {
     const blocks = [];
     for (let b = first; b; b = b.getNextBlock())
-      if (['pb_phrase', 'pb_step', 'pb_run'].includes(b.type)) blocks.push(b);
+      if (['pb_line', 'pb_step', 'pb_run'].includes(b.type)) blocks.push(b);
     const sentences = blocks.map((b) => window.pbBlocks.toModel(b).sentence);
     let values = [];
     let requests = [];
@@ -3447,7 +3258,7 @@
       }
     };
   }
-  menu('pb_make_into', 'Make into…', ['pb_phrase', 'pb_step', 'pb_run'], (b) => makeInto(b), 1);
+  menu('pb_make_into', 'Make into…', ['pb_line', 'pb_step', 'pb_run'], (b) => makeInto(b), 1);
   window.pbMakeInto = makeInto;
 
   // Breakpoints: "Pause here" on a step marks it (red outline); a
@@ -3462,8 +3273,7 @@
     id: 'pb_breakpoint',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
     displayText: (s) => (breakpoints.has(s.block.id) ? 'Remove the pause' : 'Pause here'),
-    preconditionFn: (s) =>
-      ['pb_phrase', 'pb_step', 'pb_run'].includes(s.block?.type) ? 'enabled' : 'hidden',
+    preconditionFn: (s) => (['pb_line', 'pb_step', 'pb_run'].includes(s.block?.type) ? 'enabled' : 'hidden'),
     callback: (s) => {
       if (breakpoints.has(s.block.id)) breakpoints.delete(s.block.id);
       else breakpoints.add(s.block.id);
@@ -3674,8 +3484,19 @@
     // Keys this spec saves as constants or secrets.
     known.constants.clear();
     known.secrets.clear();
-    for (const b of ws.getAllBlocks(false))
-      for (const a of b.actions_ ?? [])
+    const plans = await Promise.all(
+      ws
+        .getAllBlocks(false)
+        .filter((b) => b.type === 'pb_line' && /\bsave\b/.test(b.sentence_()))
+        .map((b) =>
+          call('parse', { sentence: b.sentence_() }).then(
+            ([p]) => p.actions,
+            () => [],
+          ),
+        ),
+    );
+    for (const acts of plans)
+      for (const a of acts)
         if (a.verb === 'save' && a.saveAs) {
           if (a.saveHow?.constant) known.constants.add(a.saveAs);
           if (a.saveHow?.secret) known.secrets.add(a.saveAs);
@@ -4411,6 +4232,7 @@
     sentenceOf(b) {
       const d = window.pbBlocks.getData(b);
       if (b.type === 'pb_run') return d.sentence ?? b.sentence_();
+      if (b.type === 'pb_line') return b.sentence_();
       return b.type === 'pb_step' ? b.getFieldValue('SENTENCE') : d.sentence;
     },
     /** Steps of the spec in order, each with the test it is in. */
@@ -4419,7 +4241,7 @@
       const walk = (b, test) => {
         for (let x = b; x; x = x.getNextBlock()) {
           const t = x.type === 'pb_test' ? x.getFieldValue('TITLE') : test;
-          if (x.type === 'pb_phrase' || x.type === 'pb_step' || x.type === 'pb_run')
+          if (x.type === 'pb_line' || x.type === 'pb_step' || x.type === 'pb_run')
             out.push({ b: x, test: t });
           for (const inp of x.inputList) {
             const c = inp.connection?.targetBlock();
@@ -4517,7 +4339,7 @@
           .map((inp) => inp.connection?.targetBlock())
           .filter((c) => c?.outputConnection)
           .flatMap((c) => c.getDescendants(false))
-          .filter((x) => x.type === 'pb_pill');
+          .filter((x) => x.type === 'pb_pill' || x.type === 'sb_value');
         for (const pill of own) {
           const refs = (pill.text_.match(/\{\{/g) ?? []).length;
           const at = k + refs - 1;
@@ -4996,14 +4818,14 @@
       const b = s.block;
       if (b?.type === 'pb_call' || (b?.type === 'pb_run' && b.getFieldValue('KIND') === 'flow'))
         return 'enabled';
-      return b?.type === 'pb_phrase' && b.actions_.some((a) => a.verb === 'run') ? 'enabled' : 'hidden';
+      return b?.type === 'pb_line' && /^run\b|, then run\b/.test(b.sentence_()) ? 'enabled' : 'hidden';
     },
-    callback: (s) => {
+    callback: async (s) => {
       const b = s.block;
       if (b.type === 'pb_call' || b.type === 'pb_run') return openRunPanel(b.getFieldValue('NAME'));
-      const i = b.actions_.findIndex((a) => a.verb === 'run');
-      const name = window.pbBlocks.pillTextOf(b.getInputTargetBlock(`R${i}_VAL`)) || b.actions_[i].value;
-      return openRunPanel(name);
+      const [plan] = await call('parse', { sentence: b.sentence_() });
+      const run = plan.actions.find((a) => a.verb === 'run');
+      if (run) return openRunPanel(run.value);
     },
     weight: 5,
   });
@@ -5171,25 +4993,22 @@
         : html`<li class="muted">nothing picked yet</li>`,
       $('#palette'),
     );
-  /** Put a picked element into the selected step's first row (its kind and its text). */
-  function usePaletteItem(it) {
-    navigator.clipboard?.writeText(it.phrase || it.name).catch(() => {});
+  /** Put a picked element in place of the selected step's first thing (its query object). */
+  async function usePaletteItem(it) {
+    const phrase = it.phrase || it.name;
+    navigator.clipboard?.writeText(phrase).catch(() => {});
     const b = selectedStep();
-    if (!b || b.type !== 'pb_phrase' || !b.getField('R0_CAT')) {
-      status(`Copied: ${it.phrase || it.name}. Select a step with an element to use it there.`);
+    const q = b?.type === 'pb_line' ? b.getDescendants(true).find((d) => d.type === 'sb_query') : null;
+    if (!q) {
+      status(`Copied: ${phrase}. Select a step with a thing in it to use it there.`);
       return;
     }
-    const cat = it.category || '(any)';
-    const field = b.getField('R0_CAT');
-    const opts = field.getOptions(false).map((o) => o[1]);
-    if (!opts.includes(cat)) {
-      status(`"${cat}" is not a kind this step offers`, true);
-      return;
-    }
-    b.setFieldValue(cat, 'R0_CAT');
-    const pill = b.getInputTargetBlock('R0_TXT');
-    if (pill?.setPill_) pill.setPill_(it.name);
-    status(`The step now uses ${it.phrase || it.name}`);
+    const text = b.sentence_();
+    const now = window.pbSentence.queryText(q);
+    const i = text.indexOf(now);
+    if (i < 0) return;
+    if (await window.pbSentence.relayLine(b, text.slice(0, i) + phrase + text.slice(i + now.length)))
+      status(`The step now uses ${phrase}`);
   }
   window.pbUsePalette = usePaletteItem;
 
@@ -5205,7 +5024,7 @@
           : 'log';
   /** A step's text as a block shows it, to find a block by what it says. */
   const blockText = (b) => {
-    if (b.type === 'pb_phrase' || b.type === 'pb_step' || b.type === 'pb_run')
+    if (b.type === 'pb_line' || b.type === 'pb_step' || b.type === 'pb_run')
       return logView.sentenceOf(b) || window.pbBlocks.toModel(b).sentence || '';
     return ['TITLE', 'MESSAGE', 'NAME', 'COND', 'PREVIEW']
       .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
@@ -5395,7 +5214,7 @@
   function findBlock(spec, w = ws) {
     const steps = w.getAllBlocks(true).filter((b) => !b.outputConnection);
     const nth = /^#(\d+)$/.exec(spec.trim());
-    const phraseSteps = steps.filter((b) => ['pb_phrase', 'pb_step', 'pb_run'].includes(b.type));
+    const phraseSteps = steps.filter((b) => ['pb_line', 'pb_step', 'pb_run'].includes(b.type));
     const b = nth
       ? (phraseSteps.length ? phraseSteps : steps)[Number(nth[1]) - 1]
       : (steps.find((x) => blockText(x) === spec) ??
@@ -5654,12 +5473,19 @@
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
+      // The toolbox's phrase blocks start from lines the grammar reads.
+      window.pbSentence
+        .toolboxPieces()
+        .then((starters) => {
+          window.pbToolbox = window.pbBlocks.toolboxWith(starters);
+          ws.updateToolbox(window.pbToolbox);
+        })
+        .catch(() => {});
     })
     .catch(() => {})
     .then(listFiles)
     .then(listSuites)
     .then(listCategories)
-    .then(listData)
     .then(drawPalette)
     .then(sessions)
     .then(() => {
@@ -5668,6 +5494,27 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
+  // A new test: its name in place at the top of the Tests tab; the file opens at once.
+  async function newTest() {
+    window.pbShell?.setExplorerMode?.('tests');
+    const v = await window.pbInline.form(
+      $('#files'),
+      'New test',
+      [{ name: 'name', label: 'Name', placeholder: 'checkout with a coupon' }],
+      'Make it',
+    );
+    if (!v?.name?.trim()) return;
+    try {
+      const [r] = await call('spec.new', { name: v.name });
+      await listFiles();
+      await open(r.file);
+      status(`Made ${r.file}: drag a step from Build a step into the test.`);
+    } catch (e) {
+      status(e.message, true);
+    }
+  }
+  $('#new-test')?.addEventListener('click', newTest);
+  $('#start-new-test')?.addEventListener('click', newTest);
   window.pbApp = {
     loadFull,
     switchTest,
@@ -5679,7 +5526,6 @@
     listFiles,
     listSuites,
     listCategories,
-    listData,
     openData,
   };
 })();

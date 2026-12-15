@@ -24,7 +24,7 @@ test('a deep wb.snap is cut to the budget and says how to read all of it', () =>
 
 test('the block trees are cut first, in file order, and the parts are kept when that is enough', () => {
   // As the real reply: one editor whose top block holds tests that hold steps.
-  const step = (k: number) => ({ id: `s${k}`, type: 'pb_phrase', label: 'z'.repeat(110), children: [] });
+  const step = (k: number) => ({ id: `s${k}`, type: 'pb_line', label: 'z'.repeat(110), children: [] });
   const tests = [0, 1, 2].map((t) => ({
     id: `t${t}`,
     type: 'pb_test',

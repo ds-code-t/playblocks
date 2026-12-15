@@ -89,7 +89,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
           window as unknown as { pbWorkspace: { getAllBlocks: (o: boolean) => { type: string }[] } }
         ).pbWorkspace
           .getAllBlocks(true)
-          .filter((b) => ['pb_phrase', 'pb_step'].includes(b.type)).length,
+          .filter((b) => ['pb_line', 'pb_step'].includes(b.type)).length,
     );
   const before = await count();
   await frame.locator('a').click();

@@ -57,7 +57,7 @@ test('the repeat block and the if block default', async (t) => {
   // A step's own table hangs off its bottom.
   const label = await run(
     page,
-    `return ${all}.filter((x) => x.type === 'pb_phrase').map((x) => x.getField('TABLELABEL')?.getValue()).filter(Boolean);`,
+    `return ${all}.filter((x) => x.type === 'pb_line').map((x) => x.getField('TABLELABEL')?.getValue()).filter(Boolean);`,
   );
   assert.deepEqual(label, ['▦ table: name · 2 rows']);
 
@@ -121,7 +121,7 @@ test('c', async ({ page }) => {
        asks: i.getInput('QUESTION') ? i.getInputTargetBlock('QUESTION')?.type ?? '' : null }));`,
   )) as unknown[];
   assert.deepEqual(read, [
-    { form: 'try', cond: 'close the popup', asks: 'pb_phrase' },
+    { form: 'try', cond: 'close the popup', asks: 'pb_line' },
     { form: 'if', cond: 'ok', asks: null },
   ]);
   // Switch the plain if to verify: it asks with steps now, under a title.
@@ -135,7 +135,7 @@ test('c', async ({ page }) => {
     `const i = ${all}.filter((x) => x.type === 'pb_if')[1]; i.setFieldValue('the page is ready', 'COND');
      return { inputs: i.inputList.map((x) => x.name).filter(Boolean).join(','), when: window.pbBlocks.getData(i).trueWhen ?? '' };`,
   );
-  assert.deepEqual(switched, { inputs: 'QUESTION,BODY,ELSE', when: '' });
+  assert.deepEqual(switched, { inputs: 'QUESTION,BODY', when: '' });
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'c.spec.ts'), 'utf8');

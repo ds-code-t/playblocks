@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (373)
+## Operation (376)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -99,6 +99,8 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `frozen.accept` | Accept the page a run saw as the check's new saved page (after a frozen-page check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --dir <dir> --attachment <attachment>` |
 | `frozen.page` | One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check) | `npx playblocks frozen.page` |
 | `frozen.steps` | The frozen page of each page step of each test in a spec, as the last run saved them (picture mode) | `npx playblocks frozen.steps <file>` |
+| `gallery.list` | The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one | `npx playblocks gallery.list` |
+| `gallery.open` | Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run | `npx playblocks gallery.open` |
 | `grammar.card` | The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes | `npx playblocks grammar.card --since 3f2a9c1b7d4e` |
 | `grammar.explain` | Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step | `npx playblocks grammar.explain 'verify the "Total" Text loosely contains "40"'` |
 | `grammar.keep` | Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes | `npx playblocks grammar.keep <definitions>` |
@@ -198,7 +200,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `perf.trace` | Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON | `npx playblocks perf.trace <action>` |
 | `phrases` | Every sentence form the step grammar reads, with an example of each (plus project sentences) | `npx playblocks phrases` |
 | `phrases.schema` | The step grammar as data (verbs, slots, states, comparisons, save targets, actors, categories), for building blocks | `npx playblocks phrases.schema` |
-| `phrases.write` | Write step actions back as a sentence (unchanged phrases keep their original text) | `npx playblocks phrases.write --actions <actions>` |
 | `point` | Ask the person to click an element; returns its ref, role, name, and identity | `npx playblocks point [prompt]` |
 | `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective <name>` |
 | `profile.entry` | Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), delete (not there at all), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry) | `npx playblocks profile.entry <name> --section <section> --key <key> --action <action>` |
@@ -276,6 +277,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `select` | Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation | `npx playblocks select <file> <q>` |
 | `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
 | `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
+| `sentence.read` | Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops | `npx playblocks sentence.read <lines>` |
 | `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
 | `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
 | `services.init` | Start the standard service health test: tests/health.spec.ts, and data/services.yaml from the harvest when it is missing | `npx playblocks services.init` |
@@ -311,6 +313,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `snapshot.viewer` | Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page) | `npx playblocks snapshot.viewer <file>` |
 | `spec.emit` | Turn blocks into spec text without saving | `npx playblocks spec.emit --model <model>` |
 | `spec.list` | List spec files in the project | `npx playblocks spec.list` |
+| `spec.new` | Make a new test file with one test in it (tests/<name>.spec.ts); refuses a file that exists | `npx playblocks spec.new <name>` |
 | `spec.open` | Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks) | `npx playblocks spec.open <file>` |
 | `spec.parse` | Turn spec text into blocks | `npx playblocks spec.parse --text <text>` |
 | `spec.save` | Save blocks back to the spec file (unchanged blocks keep their exact text) | `npx playblocks spec.save <file> --model <model>` |
@@ -363,7 +366,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `wb.dashboard` | Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline | `npx playblocks wb.dashboard` |
 | `wb.dialog` | Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs | `npx playblocks wb.dialog <close>` |
 | `wb.done` | The Workbench window finished an action (used by the window itself) | `npx playblocks wb.done --id <id>` |
-| `wb.explorer` | Drive the Explorer: pick its mode (tests, data, files, definitions), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…) | `npx playblocks wb.explorer` |
+| `wb.explorer` | Drive the Explorer: pick its mode (tests, flows, types, data, definitions, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…) | `npx playblocks wb.explorer` |
 | `wb.highlight` | Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away | `npx playblocks wb.highlight [blocks]` |
 | `wb.layout` | Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults | `npx playblocks wb.layout` |
 | `wb.mark` | Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test | `npx playblocks wb.mark <target>` |

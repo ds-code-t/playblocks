@@ -18,7 +18,7 @@ test('no block carries the info icon any more', () => {
 test('hover gives the short line and a click fills Block info, with each word explained by the registry', async () => {
   const listeners: ((e: Record<string, unknown>) => void)[] = [];
   const block = {
-    type: 'pb_phrase',
+    type: 'pb_line',
     tooltip: undefined as unknown,
     setTooltip(t: unknown) {
       this.tooltip = t;
@@ -53,9 +53,9 @@ test('hover gives the short line and a click fills Block info, with each word ex
     pbWorkspace: ws,
     pbBlocks: {
       info: () => ({
-        short: 'sentence step: click (pb_phrase)',
-        name: 'sentence step',
-        type: 'pb_phrase',
+        short: 'step: click (pb_line)',
+        name: 'step',
+        type: 'pb_line',
         actions: [{ verb: 'click', help: 'Clicks it.' }],
         styles: '',
         text: 'click the "Save" Button',
@@ -77,9 +77,9 @@ test('hover gives the short line and a click fills Block info, with each word ex
   };
   runInNewContext(site('blockinfo.js'), { window, document, setTimeout });
   assert.equal(typeof block.tooltip, 'function');
-  assert.equal((block.tooltip as () => string)(), 'sentence step: click (pb_phrase)');
+  assert.equal((block.tooltip as () => string)(), 'step: click (pb_line)');
   for (const f of listeners) f({ type: 'click', blockId: 'b1' });
-  assert.equal(box.children[0].textContent, 'sentence step');
+  assert.equal(box.children[0].textContent, 'step');
   assert.equal(tab, 'info');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(

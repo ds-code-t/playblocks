@@ -64,7 +64,7 @@ test('the work area holds one test; the test bar switches; saving keeps the rest
       const all = ws.getAllBlocks(true);
       return {
         tests: all.filter((b: any) => b.type === 'pb_test').map((b: any) => b.getFieldValue('TITLE')),
-        steps: all.filter((b: any) => b.type === 'pb_phrase').length,
+        steps: all.filter((b: any) => b.type === 'pb_line').length,
       };
     });
   // The first test only, with its one step.
@@ -90,8 +90,8 @@ test('the work area holds one test; the test bar switches; saving keeps the rest
   assert.deepEqual(await canvas(), { tests: ['three'], steps: 1 });
   // An edit here: the step's button becomes "D".
   await page.evaluate(() => {
-    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase');
-    b.getInputTargetBlock('R0_TXT').setPill_('D');
+    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'sb_query');
+    b.setFieldValue('"D"', 'NAME');
   });
   // The agent switches back to "one" with wb.open --test; the edit to "three" is kept in the file.
   await agent('wb.open', 'tests/m.spec.ts', '--test', 'one');

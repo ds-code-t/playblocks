@@ -71,15 +71,17 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   {
     group: 'collab',
-    summary: 'With the person: chat, questions, guides, tutorials, scratch area, pause and the run trail',
-    ops: ['chat', 'ask', 'guide', 'tutorial', 'scratch', 'pause', 'trail'],
+    summary:
+      'With the person: chat, questions, guides, tutorials, the examples gallery, scratch area, pause and the run trail',
+    ops: ['chat', 'ask', 'guide', 'tutorial', 'gallery', 'scratch', 'pause', 'trail'],
   },
   {
     group: 'sentences',
     summary:
-      'The step language: parse and check sentences, run one step, specs, blocks, categories, templates',
+      'The step language: parse and check sentences, a line cut into its blocks, run one step, specs, blocks, categories, templates',
     ops: [
       'parse',
+      'sentence',
       'phrases',
       'hints',
       'step',

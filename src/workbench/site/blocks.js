@@ -145,8 +145,7 @@ window.pbBlocks = (() => {
       ],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
-      message2: 'else %1',
-      args2: [{ type: 'input_statement', name: 'ELSE' }],
+      // No else until one is asked for (right-click ▸ Add an else): an if is not forced to have one.
       previousStatement: null,
       nextStatement: null,
       colour: COLORS.if,
@@ -273,12 +272,28 @@ window.pbBlocks = (() => {
       });
     });
   B.defineBlocksWithJsonArray(defs);
+  // The if block's else is there only when asked for; it is saved with the block.
+  {
+    const base = B.Blocks.pb_if;
+    B.Blocks.pb_if = {
+      ...base,
+      addElse_() {
+        if (!this.getInput('ELSE')) this.appendStatementInput('ELSE').appendField('else');
+      },
+      removeElse_() {
+        if (this.getInput('ELSE') && !this.getInputTargetBlock('ELSE')) this.removeInput('ELSE');
+      },
+      saveExtraState() {
+        return { else: !!this.getInput('ELSE') };
+      },
+      loadExtraState(st) {
+        if (st?.else) this.addElse_();
+      },
+    };
+  }
 
-  // ---- the phrase-step block: a built-in sentence, locked into valid words ----
-  // Each phrase is a row: who (actor), the action, then slots for elements and values. Every
-  // dropdown comes from the grammar's own schema (phrases.schema), so the block can only build
-  // sentences the parser reads. The server writes the sentence back (phrases.write), keeping
-  // unchanged phrases exactly as they were typed.
+  // ---- what the grammar's words mean (phrases.schema), for block info and the add-step picker ----
+  // A step is a line of phrase blocks (sentence.js); its words come from the grammar's own schema.
   const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
   /** What the words at the start of a text are, from the registry (phrases.schema's about): the longest word that fits. */
   const aboutOf = (text) => {
@@ -291,6 +306,8 @@ window.pbBlocks = (() => {
   };
   /** What a runner action is: the explanation of the grammar word its sentence starts with. */
   const actionAbout = (verb) => {
+    const direct = aboutOf(verb);
+    if (direct) return direct;
     const v = (schema().verbs || []).find((x) => x.verb === verb);
     for (const w of v?.words ?? []) {
       const a = aboutOf(w);
@@ -307,345 +324,11 @@ window.pbBlocks = (() => {
       .map((id) => `${dict[id].label} (${dict[id].look}): ${dict[id].help}`);
     return lines.length ? `\n\nHow this block looks:\n${lines.join('\n')}` : '';
   };
-  const EL = (category = 'Button', text = '') => ({ exact: true, states: [], context: [], text, category });
-  const MENU = [
-    ['navigate to', 'navigate', () => ({ verb: 'navigate', value: '' })],
-    ['log in to the App', 'login', () => ({ verb: 'login', value: '', place: 'app' })],
-    ['open a new Browser', 'openbrowser', () => ({ verb: 'open', kind: 'browser', value: '' })],
-    ['go back', 'back', () => ({ verb: 'back' })],
-    ['go forward', 'forward', () => ({ verb: 'forward' })],
-    ['reload the page', 'reload', () => ({ verb: 'reload' })],
-    ['click', 'click', () => ({ verb: 'click', target: EL() })],
-    ['double click', 'dblclick', () => ({ verb: 'dblclick', target: EL() })],
-    ['right click', 'rightclick', () => ({ verb: 'rightclick', target: EL() })],
-    ['hover over', 'hover', () => ({ verb: 'hover', target: EL() })],
-    ['enter', 'enter', () => ({ verb: 'enter', value: '', target: EL('Textbox') })],
-    ['paste', 'paste', () => ({ verb: 'paste', value: '', target: EL('Textbox') })],
-    // enter with no target: where the focus is.
-    ['enter, where the focus is', 'type', () => ({ verb: 'type', value: '' })],
-    // The grammar writes this outcome as `set … to` (the verb key stays overwrite, A36).
-    ['set … to', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
-    ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
-    ['select', 'select', () => ({ verb: 'select', value: '', target: EL('Dropdown') })],
-    ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
-    // The key block: one slot per system; the built-in shortcuts (Select
-    // all, Copy, Paste …) are made from it and can be typed into any press block by name.
-    [
-      'press, by system',
-      'presssys',
-      () => ({
-        verb: 'press',
-        value: 'Meta+A',
-        keysBySystem: { mac: 'Meta+A', windows: 'Control+A', linux: 'Control+A' },
-      }),
-    ],
-    ['scroll to', 'scrollto', () => ({ verb: 'scroll', target: EL('Text') })],
-    ['drag', 'drag', () => ({ verb: 'drag', target: EL('Text'), to: EL('Region') })],
-    ['attach', 'attach', () => ({ verb: 'attach', value: '', target: EL() })],
-    ['wait', 'waitms', () => ({ verb: 'wait', ms: 1000 })],
-    ['wait for', 'waitfor', () => ({ verb: 'wait', target: EL('Text'), gone: false })],
-    ['switch to the new Tab', 'tabnew', () => ({ verb: 'switch', kind: 'tab', tab: 'new' })],
-    ['switch to the previous Tab', 'tabprev', () => ({ verb: 'switch', kind: 'tab', tab: 'previous' })],
-    ['close the Tab', 'close', () => ({ verb: 'close', kind: 'tab' })],
-    // The outcome verbs: each type says how; each ends in its state.
-    ['open', 'openel', () => ({ verb: 'open', kind: 'element', target: EL('Dialog') })],
-    ['close', 'closeel', () => ({ verb: 'close', kind: 'element', target: EL('Dialog') })],
-    ['expand', 'expand', () => ({ verb: 'expand', target: EL() })],
-    ['collapse', 'collapse', () => ({ verb: 'collapse', target: EL() })],
-    ['minimize', 'minimize', () => ({ verb: 'minimize', target: EL('Window') })],
-    ['maximize', 'maximize', () => ({ verb: 'maximize', target: EL('Window') })],
-    ['accept the Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
-    ['dismiss the Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
-    ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
-    [
-      "set the browser's",
-      'browserset',
-      () => ({ verb: 'browser', browserOp: 'set', prop: 'Screen size', value: '375x812' }),
-    ],
-    [
-      "save the browser's",
-      'browsersave',
-      () => ({ verb: 'browser', browserOp: 'save', prop: 'token', store: 'cookie', saveAs: 'token' }),
-    ],
-    ["clear the browser's", 'browserclear', () => ({ verb: 'browser', browserOp: 'clear', store: 'cookie' })],
-    ['run', 'run', () => ({ verb: 'run', value: '' })],
-    ['call the Service', 'call', () => ({ verb: 'call', value: '', place: 'app' })],
-    ['log', 'log', () => ({ verb: 'log', value: '', level: 'info' })],
-    ['return', 'return', () => ({ verb: 'return', value: '' })],
-    ['ensure', 'ensure', () => ({ verb: 'assert', check: 'ensure', target: EL('Text'), expect: 'visible' })],
-    ['verify', 'verify', () => ({ verb: 'assert', check: 'verify', target: EL('Text'), expect: 'visible' })],
-    [
-      'ensure the value',
-      'ensurevalue',
-      () => ({ verb: 'assert', check: 'ensure', expect: 'compare', subject: '', op: 'equals', value: '' }),
-    ],
-    [
-      'verify the value',
-      'verifyvalue',
-      () => ({ verb: 'assert', check: 'verify', expect: 'compare', subject: '', op: 'equals', value: '' }),
-    ],
-    ['save the element', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
-    ['save the value', 'savevalue', () => ({ verb: 'save', value: '', saveAs: 'value' })],
-    ['save it (the phrase before)', 'saveit', () => ({ verb: 'save', fromIt: true, saveAs: 'value' })],
-    [
-      'get',
-      'get',
-      () => ({ verb: 'get', get: { items: [{ match: 'name', pattern: '' }], from: { value: '' } } }),
-    ],
-    [
-      'insert into',
-      'insert',
-      () => ({ verb: 'save', value: '', saveAs: 'list', saveHow: { mode: 'insert' } }),
-    ],
-    [
-      'set the saved to',
-      'overwritevalue',
-      () => ({ verb: 'save', value: '', saveAs: 'value', saveHow: { mode: 'overwrite' } }),
-    ],
-    [
-      'set in every match',
-      'set',
-      () => ({ verb: 'save', value: '', saveAs: 'path', saveHow: { mode: 'set' } }),
-    ],
-  ];
-  const menuKey = (a) => {
-    if (a.verb === 'scroll') return a.target ? 'scrollto' : null;
-    if (a.verb === 'wait') return a.ms !== undefined ? 'waitms' : a.target ? 'waitfor' : null;
-    if (a.verb === 'switch') return a.tab === 'new' ? 'tabnew' : a.tab === 'previous' ? 'tabprev' : null;
-    if (a.verb === 'close' && a.kind === 'element') return 'closeel';
-    if (a.verb === 'close')
-      return a.value === undefined && a.kind !== 'window' && a.kind !== 'browser' ? 'close' : null;
-    if (a.verb === 'dialog') return a.value === undefined ? a.dialog : null;
-    if (a.verb === 'open')
-      return a.kind === 'browser' ? 'openbrowser' : a.kind === 'element' ? 'openel' : null;
-    if (a.verb === 'browser') return a.site !== undefined ? null : `browser${a.browserOp}`;
-    if (a.verb === 'login') return a.place === 'app' ? 'login' : null;
-    if (a.verb === 'call') return a.place === 'app' ? 'call' : null;
-    if (a.verb === 'navigate') return a.place ? null : 'navigate';
-    if (a.verb === 'assert') return a.expect === 'compare' ? `${a.check}value` : a.check;
-    if (a.verb === 'get') return a.get?.from?.target || !a.get?.items?.length ? null : 'get';
-    if (a.verb === 'save') {
-      if (a.fromIt) return 'saveit';
-      const m = a.saveHow?.mode;
-      if (m === 'insert') return 'insert';
-      if (m === 'overwrite') return 'overwritevalue';
-      if (m === 'set') return 'set';
-      if (a.expect === 'count') return null;
-      return a.target ? 'save' : 'savevalue';
-    }
-    if (a.verb === 'select') return a.values ? null : 'select';
-    if (a.verb === 'press') return a.target || a.times ? null : a.keysBySystem ? 'presssys' : 'press';
-    return MENU.some((m) => m[1] === a.verb) ? a.verb : null;
-  };
-  // Element checks the block can build: label -> fields of the check.
-  const PRED = [
-    ['is visible', { expect: 'visible' }],
-    ['is not visible', { expect: 'visible', not: true }],
-    // Tense: at some moment since the last block, or newly so since it began.
-    ['was visible', { expect: 'visible', tense: 'past' }],
-    ['was not visible', { expect: 'visible', tense: 'past', not: true }],
-    ['has appeared', { expect: 'visible', tense: 'new' }],
-    ['has not appeared', { expect: 'visible', tense: 'new', not: true }],
-    ['is hidden', { expect: 'hidden' }],
-    ['is enabled', { expect: 'enabled' }],
-    ['is disabled', { expect: 'disabled' }],
-    ['is checked', { expect: 'checked' }],
-    ['is unchecked', { expect: 'unchecked' }],
-    ['is focused', { expect: 'focused' }],
-    ['is expanded', { expect: 'expanded' }],
-    ['is collapsed', { expect: 'collapsed' }],
-    ['is required', { expect: 'required' }],
-    ['is selected', { expect: 'selected' }],
-    ['is editable', { expect: 'editable' }],
-    ['is read-only', { expect: 'readonly' }],
-    ['is empty', { expect: 'empty' }],
-    ['exists', { expect: 'exists' }],
-    ['does not exist', { expect: 'exists', not: true }],
-    ['has text', { expect: 'text' }, true],
-    ['does not have text', { expect: 'text', not: true }, true],
-    ['contains', { expect: 'contains' }, true],
-    ['does not contain', { expect: 'contains', not: true }, true],
-    ['has value', { expect: 'value' }, true],
-    ['starts with', { expect: 'text', op: 'starts' }, true],
-    ['ends with', { expect: 'text', op: 'ends' }, true],
-    ['matches', { expect: 'text', op: 'matches' }, true],
-    // Markers attached to a field; with words, a marker that says them.
-    ['has an error', { expect: 'marker', marker: 'error' }],
-    ['has an error saying', { expect: 'marker', marker: 'error' }, true],
-    ['has no error', { expect: 'marker', marker: 'error', not: true }],
-    ['has a warning', { expect: 'marker', marker: 'warning' }],
-    ['has a warning saying', { expect: 'marker', marker: 'warning' }, true],
-    ['has no warning', { expect: 'marker', marker: 'warning', not: true }],
-    ['has info', { expect: 'marker', marker: 'info' }],
-    ['has info saying', { expect: 'marker', marker: 'info' }, true],
-  ];
-  const predKey = (a) =>
-    PRED.findIndex(
-      ([, f]) =>
-        f.expect === a.expect &&
-        !!f.not === !!a.not &&
-        (f.tense ?? undefined) === (a.tense ?? undefined) &&
-        (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined) &&
-        (f.marker ?? undefined) === (a.marker ?? undefined) &&
-        (f.expect !== 'marker' || f.not || !!PRED.find((x) => x[1] === f)?.[2] === (a.value !== undefined)),
-    );
-  // Value checks: ensure "{{total}}" equals "12.50".
-  const VOPS = [
-    ['equals', 'equals'],
-    ['does not equal', 'equals!'],
-    ['contains', 'contains'],
-    ['does not contain', 'contains!'],
-    ['starts with', 'starts'],
-    ['ends with', 'ends'],
-    ['matches', 'matches'],
-    ['is greater than', 'gt'],
-    ['is at least', 'gte'],
-    ['is less than', 'lt'],
-    ['is at most', 'lte'],
-  ];
-  // How a check compares. The label is an adverb the writer emits (phrases.schema `compare`).
-  // The stored value is the runner's. A word the writer cannot emit is not offered.
-  // The fallback pairs match compareWords() for a page whose schema has not arrived.
-  // A row lists every adverb that binds to its stored value (`literally / precisely`, A43); it is
-  // kept when any of them is still an adverb in the project's grammar.
-  const compareOptions = () => {
-    const words = new Set(schema().grammar?.adverb || []);
-    const pairs = schema().compare || [
-      ['(no adverb) / numerically', 'normal'],
-      ['loosely', 'ignore-case'],
-      ['literally / precisely', 'exact'],
-    ];
-    return pairs.filter(
-      (pair) => words.size === 0 || pair[0].split(' / ').some((w) => w === '(no adverb)' || words.has(w)),
-    );
-  };
-  // How a save goes in, and the rules on the key name (one "rules" option on the key-name pill).
-  const HOW = [
-    ['(history)', 'normal'],
-    ['as one entry', 'oneEntry'],
-    ['as a single value', 'single'],
-    ['as a constant', 'constant'],
-    ['as a secret', 'secret'],
-  ];
-  const KEEP = [
-    ['keeping all', ''],
-    ['keeping non-null only', 'non-null'],
-    ['keeping non-blank only', 'non-blank'],
-    ['keeping numbers only', 'numbers'],
-    ['keeping text only', 'text'],
-    ['requiring non-null', 'req:non-null'],
-    ['requiring non-blank', 'req:non-blank'],
-    ['requiring numbers', 'req:numbers'],
-    ['requiring text', 'req:text'],
-  ];
-  const SAVE_TO = [
-    ['(this step)', ''],
-    ['to the parent step', 'parent'],
-    ['to the test', 'test'],
-    ['to the run', 'run'],
-  ];
-  const LEVELS = ['trace', 'debug', 'info', 'warn', 'error'];
   const svg = (body) =>
     `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${body}</svg>`)}`;
   const PLUS_SVG = svg(
     '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="#2e7d32" stroke-width="2"/>',
   );
-  const JOINS = [
-    [', then', ', then '],
-    ['then', ' then '],
-    ['and', ' and '],
-    [',', ', '],
-    ['_', ' _ '],
-    // The chained joiner (no pause, focus kept) and the arrow (one unbroken gesture, nothing between).
-    ['; (chained)', '; '],
-    ['→ (one gesture)', ' -> '],
-  ];
-  // The mouse path: the element type's default, or the path adverb the step says. The labels are
-  // the grammar's words (phrases.schema `paths`, A43); the fallback is for a page with no schema yet.
-  const PATHS_FALLBACK = [
-    ['(default path)', 'default'],
-    ['straight', 'straight'],
-    ['horizontally', 'horizontal'],
-    ['vertically', 'vertical'],
-  ];
-  const pathOptions = () => schema().paths || PATHS_FALLBACK;
-  const ORDS = [
-    ['', 'none'],
-    ['1st', '1'],
-    ['2nd', '2'],
-    ['3rd', '3'],
-    ['4th', '4'],
-    ['5th', '5'],
-    ['last', '-1'],
-  ];
-  const ordOpt = (n) => (n === undefined ? 'none' : String(n));
-  // Quantities at the front of the element pill: every,
-  // any, no, a plain plural (two or more), exactly N. A plural shows its plural word in its own colour.
-  const QTYS = [
-    ['every', 'every'],
-    ['any', 'any'],
-    ['no', 'no'],
-    ['more than one', 'plural'],
-    ['exactly 1', 'x1'],
-    ['exactly 2', 'x2'],
-    ['exactly 3', 'x3'],
-  ];
-  const qtyOf = (d) =>
-    !d || 'it' in d
-      ? 'none'
-      : d.every
-        ? 'every'
-        : d.quantity === 'any' || d.quantity === 'no'
-          ? d.quantity
-          : typeof d.quantity === 'number'
-            ? `x${d.quantity}`
-            : d.plural
-              ? 'plural'
-              : ordOpt(d.ordinal);
-  const pluralQty = (q) => q === 'plural' || q === 'no' || (/^x\d+$/.test(q) && q !== 'x1');
-  // A type written in the plural ("Buttons") is the singular type with a plural quantity.
-  const singularOf = (c) => {
-    if (!c) return c;
-    const hit = Object.entries(schema().plurals || {}).find(([k, v]) => v === c.toLowerCase() && k !== v);
-    return hit ? hit[0].replace(/\b\w/g, (x) => x.toUpperCase()) : c;
-  };
-  const CUSTOM = '__custom';
-  /** The types that build on a type (types.family, fetched by the app), capitalised for the dropdown. */
-  const variantsOf = (c) => {
-    if (!c) return [];
-    const fam = window.pbTypeFamily?.[String(c).toLowerCase()];
-    return (fam?.variants ?? []).map((v) => v.replace(/\b\w/g, (x) => x.toUpperCase()));
-  };
-  const pluralWord = (c) => {
-    const pl = (schema().plurals || {})[c.toLowerCase()];
-    return pl ? pl.replace(/\b\w/g, (x) => x.toUpperCase()) : `${c}s`;
-  };
-
-  /** What a phrase names under the hood (matches underTheHood in grammar.ts), or undefined. */
-  const hoodOf = (a) => {
-    if (a.expect === 'attribute') return `the ${a.attr} attribute`;
-    if (a.verb === 'context' && a.hood) return 'what a person cannot see (an exception to human mode)';
-    for (const t of [a.target, a.to]) {
-      if (!t || 'it' in t) continue;
-      for (const d of t.list?.items ?? [t]) {
-        if (d?.selector) return `the named selector @${d.selector}`;
-        if (d?.where) return `the page query "${d.where}"`;
-      }
-    }
-    return undefined;
-  };
-  /** The tooltip of a pill that checks something under the hood. */
-  const hoodTipOf = (hood) =>
-    `Under the hood: this checks ${hood}, something not visible in the app's interface. Allowed in human mode and noted in the run log.`;
-  /** True when the block can show this action as fields (otherwise the phrase stays as text). */
-  const editable = (a) => {
-    if (a.verb === 'custom') return false;
-    if (a.target?.list || a.to?.list) return false;
-    if (a.verb === 'assert' && a.expect === 'compare') return !!VOPS.find((v) => v[1] === vopKey(a));
-    if (a.verb === 'assert' && (predKey(a) < 0 || !a.target)) return false;
-    return menuKey(a) !== null;
-  };
-  const vopKey = (a) => `${a.op === 'is' ? 'equals' : a.op}${a.not ? '!' : ''}`;
 
   /** The template text a slot's block holds: a pill, or a position / reach-into block around one. */
   function pillTextOf(b) {
@@ -672,40 +355,6 @@ window.pbBlocks = (() => {
       return window.pbPills.write(ref);
     }
     return b.text_ ?? '';
-  }
-
-  // ---- get: what to collect, written as the sentence says it ----
-  const QV = '"((?:[^"\\\\]|\\\\.)*)"';
-  const unq = (x) => x.replace(/\\(.)/g, '$1');
-  const qq = (x) => `"${String(x).replace(/["\\]/g, '\\$&')}"`;
-  function getItemsText(items) {
-    return items
-      .map((x) =>
-        'match' in x
-          ? x.pattern === undefined
-            ? `the ${qq(x.match)} pattern`
-            : `${qq(x.match)} matching ${qq(x.pattern)}`
-          : 'property' in x
-            ? `the ${qq(x.property)} property`
-            : `the query ${qq(x.query)}`,
-      )
-      .join(', ');
-  }
-  /** The items typed in a get row, or undefined when one can't be read (the old ones stay). */
-  function parseGetItems(text) {
-    const parts = window.pbPills.splitArgs(text);
-    const out = [];
-    for (const p of parts) {
-      let m;
-      if ((m = new RegExp(`^${QV}\\s+matching\\s+${QV}$`, 'i').exec(p)))
-        out.push({ match: unq(m[1]), pattern: unq(m[2]) });
-      else if ((m = new RegExp(`^the\\s+${QV}\\s+pattern$`, 'i').exec(p))) out.push({ match: unq(m[1]) });
-      else if ((m = new RegExp(`^the\\s+${QV}\\s+propert(?:y|ies)$`, 'i').exec(p)))
-        out.push({ property: unq(m[1]) });
-      else if ((m = new RegExp(`^the\\s+query\\s+${QV}$`, 'i').exec(p))) out.push({ query: unq(m[1]) });
-      else return undefined;
-    }
-    return out.length ? out : undefined;
   }
 
   // ---- "if it fails" (hidden while it is "stop the test") and "true when" on the if block ----
@@ -825,729 +474,6 @@ window.pbBlocks = (() => {
     const count = header === 'side' ? Math.max(0, cols - 1) : Math.max(0, r.length - 1);
     return `[ ${shown} ] ${count} row${count === 1 ? '' : 's'}${header === 'side' ? ' (names down the side)' : ''}`;
   }
-
-  B.Blocks.pb_phrase = {
-    init() {
-      this.actions_ = [{ verb: 'click', target: EL('Button', 'Save') }];
-      this.joins_ = [];
-      this.setInputsInline(true);
-      this.setPreviousStatement(true);
-      this.setNextStatement(true);
-      this.setColour(COLORS.step);
-      this.setTooltip('A reusable step: each row is one phrase, built from valid words only');
-      this.updateShape_();
-    },
-    saveExtraState() {
-      return { actions: this.actions_, joins: this.joins_ };
-    },
-    loadExtraState(st) {
-      this.actions_ = st.actions;
-      this.joins_ = st.joins ?? [];
-      this.updateShape_();
-    },
-    /** Read every row's fields back into actions (unchanged rows keep their original action). */
-    readActions_() {
-      return this.actions_.map((a, i) => this.readRow_(a, i));
-    },
-    /** The joiner before each phrase after the first, as chosen in the row's dropdown. */
-    readJoins_() {
-      return this.actions_.slice(1).map((_, k) => {
-        const f = this.getField(`R${k + 1}_JOIN`);
-        return f ? f.getValue() : this.joins_[k];
-      });
-    },
-    readRow_(a, i) {
-      const p = `R${i}`;
-      if (!this.getInput(`${p}_ROW`)) return a;
-      const f = (n) => {
-        const inp = this.getInput(`${p}_${n}`);
-        if (inp?.connection) return pillTextOf(inp.connection.targetBlock());
-        return this.getField(`${p}_${n}`) ? this.getFieldValue(`${p}_${n}`) : undefined;
-      };
-      const initial = this.initial_?.[i];
-      const now = JSON.stringify(this.fieldValues_(i));
-      if (initial === now) return a;
-      // Steps in the locked grammar: their own rows (lexrows.js, the lexicon module itself).
-      if (window.pbLexRows?.handles(a)) return window.pbLexRows.read(this, a, i);
-      if (!editable(a)) return a;
-      const out = { ...a };
-      const who = f('WHO');
-      if (who === '(current)') delete out.actor;
-      else out.actor = who;
-      const el = (prefix, base) => {
-        const cat = this.getFieldValue(`${p}_${prefix}CAT`);
-        if (cat === 'it') return { it: true };
-        const d = base && !('it' in base) ? { ...base } : EL();
-        const ord = this.getFieldValue(`${p}_${prefix}ORD`);
-        delete d.every;
-        delete d.quantity;
-        delete d.plural;
-        delete d.ordinal;
-        if (ord === 'every') d.every = true;
-        else if (ord === 'any' || ord === 'no') d.quantity = ord;
-        else if (ord === 'plural') d.plural = true;
-        else if (/^x\d+$/.test(ord)) d.quantity = Number(ord.slice(1));
-        else if (ord !== 'none') d.ordinal = Number(ord);
-        const t = f(`${prefix}TXT`);
-        if (t === '' || t === undefined) delete d.text;
-        else d.text = t;
-        if (cat === '(any)') delete d.category;
-        else d.category = cat;
-        return d;
-      };
-      if (this.getField(`${p}_CAT`)) out.target = el('', a.target);
-      if (this.getField(`${p}_2CAT`)) out.to = el('2', a.to);
-      if (f('VAL') !== undefined) out.value = f('VAL');
-      if (f('KMAC') !== undefined) {
-        const k = {};
-        for (const [field, sys] of [
-          ['KMAC', 'mac'],
-          ['KWIN', 'windows'],
-          ['KLIN', 'linux'],
-        ])
-          if (f(field)) k[sys] = f(field);
-        out.keysBySystem = k;
-        out.value = Object.values(k)[0] ?? '';
-      }
-      if (f('PROP') !== undefined) out.prop = f('PROP');
-      if (f('PK0') !== undefined) {
-        const props = [];
-        for (let n = 0; f(`PK${n}`) !== undefined; n++) props.push([f(`PK${n}`), f(`PV${n}`) ?? '']);
-        out.props = props;
-      }
-      if (f('SUBJ') !== undefined) out.subject = f('SUBJ');
-      if (f('SEC') !== undefined) out.ms = Math.round(Number(f('SEC')) * 1000);
-      if (f('AS') !== undefined) out.saveAs = f('AS');
-      if (f('LEVEL') !== undefined) out.level = f('LEVEL');
-      if (this.getInput(`${p}_INPUT`)) {
-        const v = f('INPUT');
-        if (v) out.input = v;
-        else delete out.input;
-      }
-      if (f('GONE') !== undefined) out.gone = f('GONE') === 'TRUE';
-      if (f('PATH') !== undefined) {
-        if (f('PATH') !== 'default') out.path = f('PATH');
-        else delete out.path;
-      }
-      if (f('PRED') !== undefined) {
-        const [, fields, withValue] = PRED[Number(f('PRED'))];
-        delete out.not;
-        delete out.tense;
-        delete out.op;
-        delete out.marker;
-        Object.assign(out, fields);
-        if (!withValue) delete out.value;
-        else if (out.value === undefined) out.value = '';
-      }
-      if (f('VOP') !== undefined) {
-        const v = f('VOP');
-        out.op = v.replace('!', '');
-        if (v.endsWith('!')) out.not = true;
-        else delete out.not;
-      }
-      if (f('CMP') !== undefined) {
-        if (f('CMP') === 'normal') delete out.compare;
-        else out.compare = f('CMP');
-      }
-      if (f('MARGIN') !== undefined) {
-        const m = String(f('MARGIN')).trim();
-        if (m && Number(m)) out.margin = Number(m);
-        else delete out.margin;
-      }
-      if (f('HOW') !== undefined || f('KEEP') !== undefined) {
-        const how = { ...(a.saveHow ?? {}) };
-        delete how.oneEntry;
-        delete how.single;
-        delete how.constant;
-        delete how.secret;
-        if (f('HOW') && f('HOW') !== 'normal') how[f('HOW')] = true;
-        const keep = f('KEEP');
-        if (keep === '') {
-          delete how.rules;
-          delete how.ignore;
-        } else if (keep && keep !== '(as typed)') {
-          delete how.rules;
-          delete how.ignore;
-          if (keep.startsWith('req:')) how.rules = [keep.slice(4)];
-          else how.ignore = [keep];
-        }
-        if (Object.keys(how).length) out.saveHow = how;
-        else delete out.saveHow;
-      }
-      if (f('TO') !== undefined) {
-        if (f('TO')) out.saveTo = f('TO');
-        else delete out.saveTo;
-      }
-      if (a.verb === 'get') {
-        const items = parseGetItems(f('WHAT') ?? '');
-        const from = f('FROM') ?? '';
-        out.get = { items: items ?? a.get.items, ...(from ? { from: { value: from } } : {}) };
-        if (!out.saveAs) delete out.saveAs;
-      }
-      return out;
-    },
-    fieldValues_(i) {
-      const out = {};
-      const row = this.inputList.filter((inp) => inp.name.startsWith(`R${i}_`));
-      for (const inp of row) {
-        for (const fld of inp.fieldRow) if (fld.name) out[fld.name] = fld.getValue();
-        const child = inp.connection?.targetBlock();
-        if (child) out[inp.name] = pillTextOf(child);
-      }
-      return out;
-    },
-    setVerb_(i, key) {
-      this.actions_ = this.readActions_();
-      this.joins_ = this.readJoins_();
-      const m = MENU.find((x) => x[1] === key);
-      const fresh = m[2]();
-      const old = this.actions_[i];
-      if (old.actor) fresh.actor = old.actor;
-      // Keep the element when both forms have one.
-      if (old.target && fresh.target && !(old.verb === 'assert' && fresh.verb !== 'assert'))
-        fresh.target = old.target;
-      if (old.value !== undefined && fresh.value !== undefined) fresh.value = old.value;
-      this.actions_[i] = fresh;
-      this.updateShape_(i);
-    },
-    /** Add a phrase after row `after` (default: at the end). */
-    addPhrase_(after, action) {
-      this.actions_ = this.readActions_();
-      this.joins_ = this.readJoins_();
-      const at = after === undefined ? this.actions_.length : after + 1;
-      this.actions_.splice(at, 0, action ?? { verb: 'click', target: EL() });
-      this.joins_.splice(Math.max(0, at - 1), 0, ', then ');
-      this.updateShape_(at);
-    },
-    removePhrase_(i) {
-      if (this.actions_.length < 2) return;
-      this.actions_ = this.readActions_();
-      this.joins_ = this.readJoins_();
-      const at = i === undefined ? this.actions_.length - 1 : i;
-      this.actions_.splice(at, 1);
-      this.joins_.splice(Math.max(0, at - 1), 1);
-      this.edited_ = true;
-      this.updateShape_();
-    },
-    /**
-     * A validator must not reshape its block, so a reshape runs just after it (code review C14):
-     * only if the block and its row still exist, in the same event group as the field change (one
-     * undo puts back the old value and the old shape together), recorded as one mutation.
-     */
-    later_(i, reshape) {
-      const E = B.Events;
-      const own = !E.getGroup();
-      if (own) E.setGroup(true);
-      const group = E.getGroup();
-      // The state before the field changed: a validator runs before the new value is stored, so
-      // this is the old verb and the old shape. Taken later it would already hold the new value,
-      // and one undo would put back the new verb's shape (Grok r2, pills.e2e.ts:271).
-      const before = JSON.stringify(this.saveExtraState());
-      setTimeout(() => {
-        try {
-          if (this.isDisposed() || !this.workspace || !this.readActions_()[i]) return;
-          E.setGroup(group);
-          reshape();
-          const after = JSON.stringify(this.saveExtraState());
-          if (before !== after && E.isEnabled())
-            E.fire(new (E.get(E.BLOCK_CHANGE))(this, 'mutation', null, before, after));
-        } finally {
-          if (own || E.getGroup() === group) E.setGroup(false);
-        }
-      });
-    },
-    /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
-    updateShape_(changed) {
-      this.building_ = true;
-      // The row's own pill blocks come and go with the shape: the mutation event records the
-      // change, so their create and delete events are not recorded on their own.
-      const E = B.Events;
-      const was = E.isEnabled();
-      if (was) E.disable();
-      try {
-        this.buildRows_(changed);
-      } finally {
-        if (was) E.enable();
-        this.building_ = false;
-      }
-    },
-    buildRows_(changed) {
-      // The slot blocks (pills) go with their rows; their values are in this.actions_ already.
-      for (const inp of [...this.inputList]) {
-        // Steps nested under this one stay where they are.
-        if (inp.name === 'THEN') continue;
-        inp.connection?.targetBlock()?.dispose(false);
-        this.removeInput(inp.name);
-      }
-      // "User Alice" in the sentence; the dropdown shows the names ("User" alone is the test's own).
-      const actors = ['(current)', 'I', 'User', ...(schema().actors || []).map((x) => x.name)];
-      this.initial_ = [];
-      // Rows naming something under the hood: a phrase kept as text marks the whole step instead.
-      const hoodRows = [];
-      let hoodText = '';
-      this.actions_.forEach((a, i) => {
-        const p = `R${i}`;
-        let row = this.appendDummyInput(`${p}_ROW`);
-        let k = 0;
-        // Named under the hood: no text label; the phrase's
-        // pills get a light bluish outline and a tooltip saying what it checks.
-        const hood = hoodOf(a);
-        const hoodTip = hood ? hoodTipOf(hood) : '';
-        if (hood) hoodRows.push(hoodTip);
-        let pilled = false;
-        // A value slot holds a pill (data-model decision 15): grey plain text, a live variable,
-        // a typed value, a reference, a function... Never one string pill for the whole sentence.
-        const pill = (name, v, check = 'Pill', hint) => {
-          const inp = this.appendValueInput(`${p}_${name}`).setCheck(check);
-          if (this.workspace) {
-            const pb = this.workspace.newBlock('pb_pill');
-            if (hint) pb.hint_ = hint;
-            // A slot or declared slot of the sentence: a placeholder pill of its category.
-            const slot = (this.slots_ ?? []).find((sl) => sl.text === v);
-            if (slot) pb.slot_ = slot;
-            if (hood) {
-              pb.hood_ = hoodTip;
-              pb.setTooltip(hoodTip);
-              pilled = true;
-            }
-            pb.setPill_(v ?? '');
-            if (this.rendered) {
-              pb.initSvg();
-              pb.render();
-            }
-            inp.connection.connect(pb.outputConnection);
-          }
-          row = this.appendDummyInput(`${p}_D${k++}`);
-        };
-        const el = (prefix, d) => {
-          const cats = [
-            ...new Set([
-              '(any)',
-              'it',
-              ...(schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
-              ...(d?.category ? [singularOf(d.category)] : []),
-            ]),
-          ];
-          const isIt = d && 'it' in d;
-          const q0 = qtyOf(d);
-          const qopts = [...ORDS.map(([l, v]) => [l || 'the', v]), ...QTYS];
-          if (!qopts.some((o) => o[1] === q0)) qopts.push([`exactly ${q0.slice(1)}`, q0]);
-          const block = this;
-          const catName = `${p}_${prefix}CAT`;
-          // The type's word follows the quantity: the declared plural, in its own colour.
-          const markPlural = (q) => {
-            const f = block.getField(catName);
-            if (!f) return;
-            f.doValueUpdate_?.(f.getValue());
-            f.forceRerender?.();
-            f.getSvgRoot?.()?.classList.toggle('pb-plural', pluralQty(q));
-          };
-          row.appendField(
-            new B.FieldDropdown(qopts, (v) => {
-              setTimeout(() => markPlural(v));
-              return v;
-            }),
-            `${p}_${prefix}ORD`,
-          );
-          this.setFieldValue(q0, `${p}_${prefix}ORD`);
-          pill(`${prefix}TXT`, isIt ? '' : (d?.text ?? ''));
-          // `Custom *`: the fallback for a type PlayBlocks does not define, drawn
-          // in amber; choosing it asks for the type's name. Beside a chosen type, a second dropdown
-          // lists the types that build on it.
-          const known = new Set(
-            (schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
-          );
-          const markCustom = () => {
-            const f = block.getField(catName);
-            const v = f?.getValue();
-            const custom = known.size > 0 && !!v && v !== '(any)' && v !== 'it' && !known.has(v);
-            f?.getSvgRoot?.()?.classList.toggle('pb-custom-type', custom);
-            f?.setTooltip?.(
-              custom
-                ? `${v}: not a type PlayBlocks defines. Read through the Custom * fallback (amber) until a definition exists.`
-                : '',
-            );
-            const vf = block.getField(`${p}_${prefix}VAR`);
-            if (vf) vf.setVisible(variantsOf(v).length > 0);
-            if (block.rendered) block.render();
-          };
-          row.appendField(
-            new B.FieldDropdown(
-              () => {
-                const pl = pluralQty(block.getFieldValue(`${p}_${prefix}ORD`) ?? 'none');
-                return [
-                  ...cats.map((c) => [pl && c !== '(any)' && c !== 'it' ? pluralWord(c) : c, c]),
-                  ['Custom *…', CUSTOM],
-                ];
-              },
-              (v) => {
-                if (v !== CUSTOM) {
-                  setTimeout(markCustom);
-                  return v;
-                }
-                const name = window.prompt?.('A custom type (Custom *): its name, capitalised', '')?.trim();
-                if (!name) return null;
-                const typed = name.replace(/^\w/, (x) => x.toUpperCase());
-                if (!cats.includes(typed)) cats.push(typed);
-                setTimeout(() => {
-                  // The options are cached: read them again so the new name is one of them.
-                  block.getField(catName)?.getOptions(false);
-                  block.setFieldValue(typed, catName);
-                  markCustom();
-                });
-                return null;
-              },
-            ),
-            catName,
-          );
-          this.setFieldValue(isIt ? 'it' : (singularOf(d?.category) ?? '(any)'), catName);
-          row.appendField(
-            new B.FieldDropdown(
-              () => [['⋯', ''], ...variantsOf(block.getFieldValue(catName)).map((v) => [`variant: ${v}`, v])],
-              (v) => {
-                if (!v || block.building_) return v;
-                setTimeout(() => {
-                  if (!cats.includes(v)) cats.push(v);
-                  block.getField(catName)?.getOptions(false);
-                  block.setFieldValue(v, catName);
-                  block.setFieldValue('', `${p}_${prefix}VAR`);
-                  markCustom();
-                });
-                return v;
-              },
-            ),
-            `${p}_${prefix}VAR`,
-          );
-          this.getField(`${p}_${prefix}VAR`).setTooltip?.('The types that build on this one (its variants)');
-          setTimeout(() => {
-            markPlural(q0);
-            markCustom();
-          });
-        };
-        const drop = (name, opts, value) => {
-          const all = opts.some((o) => o[1] === value) ? opts : [...opts, [String(value), String(value)]];
-          row.appendField(new B.FieldDropdown(all), `${p}_${name}`);
-          this.setFieldValue(value, `${p}_${name}`);
-        };
-        if (i) {
-          const j = this.joins_[i - 1] ?? (this.actions_[i - 1].verb === 'context' ? ', ' : ', then ');
-          drop('JOIN', JOINS, j);
-        }
-        // No + mark on the row: the block's one Add… menu adds a phrase
-        // after any row, and the pieces each row takes.
-        const plus = () => {};
-        if (window.pbLexRows?.handles(a)) {
-          window.pbLexRows.build(this, row, a, i);
-          plus();
-          this.appendEndRowInput(`${p}_END`);
-          this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
-          return;
-        }
-        if (!editable(a) && a.verb === 'group' && this.shown_?.lines?.length) {
-          // The writer's lines for the group. Labels are not fields the row reads back, so an
-          // untouched save keeps the typed sentence.
-          this.shown_.lines.forEach((line, n) => {
-            if (n) {
-              const join = String(this.shown_.joins?.[n - 1] ?? ' ').trim();
-              if (join) row.appendField(new B.FieldLabelSerializable(join));
-            }
-            row.appendField(new B.FieldLabelSerializable(line));
-          });
-          plus();
-          this.appendEndRowInput(`${p}_END`);
-          this.initial_[i] = JSON.stringify(this.fieldValues_(i));
-          return;
-        }
-        if (!editable(a)) {
-          const kept = new B.FieldLabelSerializable(
-            a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)',
-          );
-          row.appendField(kept, `${p}_TXTONLY`);
-          if (hood) {
-            hoodText = hoodTip;
-            kept.setTooltip?.(hoodTip);
-          }
-          plus();
-          this.appendEndRowInput(`${p}_END`);
-          this.initial_[i] = JSON.stringify(this.fieldValues_(i));
-          return;
-        }
-        const who = new B.FieldDropdown(actors.map((x) => [x, x]));
-        row.appendField(who, `${p}_WHO`);
-        if (a.actor && !actors.includes(a.actor)) actors.push(a.actor);
-        this.setFieldValue(a.actor ?? '(current)', `${p}_WHO`);
-        const verb = new B.FieldDropdown(
-          MENU.map(([label, key]) => [label, key]),
-          (v) => {
-            if (this.building_) return v;
-            if (v !== menuKey(this.readRow_(this.actions_[i], i))) this.later_(i, () => this.setVerb_(i, v));
-            return v;
-          },
-        );
-        // `do not …` stays written on the row (it does nothing, the label says so).
-        row.appendField(verb, `${p}_VERB`);
-        this.setFieldValue(menuKey(a), `${p}_VERB`);
-        // The action's help shows in Block info (Dan, voice, 2026-12-14 3:48 PM: the info icon is retired).
-        verb.setTooltip?.(actionAbout(a.verb));
-        const text = (name, v) => pill(name, v);
-        const saveRow = () => {
-          drop(
-            'HOW',
-            HOW,
-            a.saveHow?.constant
-              ? 'constant'
-              : a.saveHow?.secret
-                ? 'secret'
-                : a.saveHow?.single
-                  ? 'single'
-                  : a.saveHow?.oneEntry
-                    ? 'oneEntry'
-                    : 'normal',
-          );
-          const req = a.saveHow?.rules ?? [];
-          const ign = a.saveHow?.ignore ?? [];
-          drop(
-            'KEEP',
-            KEEP,
-            req.length + ign.length > 1 || a.saveHow?.keep !== undefined
-              ? '(as typed)'
-              : req[0]
-                ? `req:${req[0]}`
-                : (ign[0] ?? ''),
-          );
-        };
-        switch (a.verb) {
-          case 'press':
-            if (a.keysBySystem) {
-              // One slot per system; an empty slot presses nothing on that system.
-              const k = a.keysBySystem;
-              row.appendField('Mac');
-              text('KMAC', k.mac ?? k.otherwise ?? '');
-              row.appendField('Windows');
-              text('KWIN', k.windows ?? k.otherwise ?? '');
-              row.appendField('Linux');
-              text('KLIN', k.linux ?? k.otherwise ?? '');
-              break;
-            }
-            text('VAL', a.value);
-            break;
-          case 'navigate':
-          case 'type':
-          case 'return':
-            text('VAL', a.value);
-            break;
-          case 'login':
-            text('VAL', a.value);
-            row.appendField('App');
-            break;
-          case 'call':
-            text('VAL', a.value);
-            row.appendField('Service');
-            break;
-          case 'open':
-            if (a.kind === 'element') {
-              if (a.target) el('', a.target);
-              break;
-            }
-            row.appendField('as');
-            text('VAL', a.value ?? '');
-            // Properties given when the browser opens are fixed afterwards (the fixed style).
-            (a.props ?? []).forEach(([k, v], n) => {
-              row.appendField(n ? 'and' : 'with');
-              pill(`PK${n}`, k, 'Pill', 'fixed');
-              pill(`PV${n}`, v, 'Pill', 'fixed');
-            });
-            break;
-          case 'browser': {
-            const STORE = { cookie: 'cookie', local: 'local storage', session: 'session storage' };
-            if (a.browserOp === 'clear') {
-              row.appendField(a.store === 'cookie' ? 'cookies' : STORE[a.store]);
-              break;
-            }
-            const prop = (schema().browserProps ?? []).find((x) =>
-              x.names.some((n) => n.toLowerCase() === String(a.prop ?? '').toLowerCase()),
-            );
-            pill('PROP', a.prop ?? '', 'Pill', !a.store && prop?.openOnly ? 'fixed' : undefined);
-            if (a.store) row.appendField(STORE[a.store]);
-            if (a.browserOp === 'save') {
-              row.appendField('as');
-              text('AS', a.saveAs);
-            } else {
-              row.appendField('to');
-              text('VAL', a.value);
-            }
-            if (!a.store && prop?.openOnly) {
-              this.fixedWarning_ = `"${prop.name}" is fixed when a browser opens: give it on the step that opens the browser (open a new Browser with "${prop.name}" "...").`;
-              this.setWarningText?.(this.fixedWarning_, 'fixed');
-            }
-            break;
-          }
-          case 'log':
-            text('VAL', a.value);
-            row.appendField('as');
-            drop(
-              'LEVEL',
-              LEVELS.map((l) => [l, l]),
-              a.level ?? 'info',
-            );
-            break;
-          case 'enter':
-          case 'paste':
-          case 'select':
-          case 'attach':
-            text('VAL', a.value);
-            row.appendField(
-              a.verb === 'enter' || a.verb === 'paste' ? 'into' : a.verb === 'select' ? 'from' : 'to',
-            );
-            el('', a.target);
-            break;
-          case 'overwrite':
-            el('', a.target);
-            row.appendField('with');
-            text('VAL', a.value);
-            break;
-          case 'drag':
-            el('', a.target);
-            row.appendField('to');
-            el('2', a.to);
-            drop('PATH', pathOptions(), a.path ?? 'default');
-            break;
-          case 'wait':
-            if (a.ms !== undefined) {
-              row.appendField(new B.FieldNumber(a.ms / 1000, 0), `${p}_SEC`).appendField('seconds');
-            } else {
-              el('', a.target);
-              row
-                .appendField('to disappear')
-                .appendField(new B.FieldCheckbox(a.gone ? 'TRUE' : 'FALSE'), `${p}_GONE`);
-            }
-            break;
-          case 'assert':
-            if (a.expect === 'compare') {
-              pill('SUBJ', a.subject ?? '');
-              drop('VOP', VOPS, vopKey(a));
-              text('VAL', a.value);
-              drop('CMP', compareOptions(), a.compare ?? 'normal');
-              row.appendField('within');
-              row.appendField(
-                new B.FieldTextInput(a.margin !== undefined ? String(a.margin) : ''),
-                `${p}_MARGIN`,
-              );
-              break;
-            }
-            el('', a.target);
-            row.appendField(
-              new B.FieldDropdown(
-                PRED.map(([l], k) => [l, String(k)]),
-                (v) => {
-                  // Setting the value while the row is being built is not a change.
-                  if (this.building_) return v;
-                  const needs = !!PRED[Number(v)][2];
-                  if (needs !== !!this.getInput(`${p}_VAL`))
-                    this.later_(i, () => {
-                      this.actions_ = this.readActions_();
-                      this.joins_ = this.readJoins_();
-                      this.updateShape_(i);
-                    });
-                  return v;
-                },
-              ),
-              `${p}_PRED`,
-            );
-            this.setFieldValue(String(predKey(a)), `${p}_PRED`);
-            if (PRED[predKey(a)][2]) {
-              text('VAL', a.value);
-              drop('CMP', compareOptions(), a.compare ?? 'normal');
-            }
-            // A past or new check looks back over a window: by default since the last block
-            //, said on the block so it is never a surprise.
-            if (a.tense && a.within === undefined)
-              row.appendField(new B.FieldLabelSerializable('since the last block'), `${p}_SINCE`);
-            else if (a.tense && a.within !== undefined)
-              row.appendField(
-                new B.FieldLabelSerializable(`in the last ${Math.round(a.within / 100) / 10} s`),
-                `${p}_SINCE`,
-              );
-            break;
-          case 'save': {
-            const mode = a.saveHow?.mode;
-            if (mode === 'insert') {
-              text('VAL', a.value);
-              row.appendField('into');
-              pill('AS', a.saveAs);
-            } else if (mode === 'overwrite') {
-              pill('AS', a.saveAs);
-              row.appendField('with');
-              text('VAL', a.value);
-            } else if (mode === 'set') {
-              pill('AS', a.saveAs);
-              row.appendField('to');
-              text('VAL', a.value);
-            } else {
-              if (a.fromIt) row.appendField('it (the phrase before)');
-              else if (a.target) el('', a.target);
-              else text('VAL', a.value);
-              row.appendField('as');
-              // The key-name pill, with how it saves and its rules beside it.
-              pill('AS', a.saveAs);
-              saveRow();
-            }
-            drop('TO', SAVE_TO, a.saveTo ?? '');
-            break;
-          }
-          case 'get':
-            // What to collect, as the sentence says it; where from; the key (blank: each its own name).
-            row.appendField(new B.FieldTextInput(getItemsText(a.get?.items ?? [])), `${p}_WHAT`);
-            row.appendField('from');
-            pill('FROM', a.get?.from?.value ?? '');
-            row.appendField('as');
-            pill('AS', a.saveAs ?? '');
-            drop('TO', SAVE_TO, a.saveTo ?? '');
-            break;
-          case 'run':
-            // Run and come back (decision 18): what to run, and an optional input.
-            pill('VAL', a.value);
-            row.appendField('with');
-            pill('INPUT', a.input ?? '');
-            break;
-          case 'back':
-          case 'forward':
-          case 'reload':
-          case 'switch':
-          case 'dialog':
-            break;
-          case 'close':
-            if (a.kind === 'element' && a.target) el('', a.target);
-            break;
-          default:
-            if (a.target) el('', a.target);
-            // The mouse path: a small dropdown on actions that move the mouse.
-            if (a.verb === 'hover' || (a.verb === 'mouse' && a.mouse === 'move' && !a.by))
-              drop('PATH', pathOptions(), a.path ?? 'default');
-        }
-        // `no` and `not` with an action do nothing: a short label, its hint as tooltip.
-        window.pbLexRows?.noActionLabel(row, a, p);
-        plus();
-        this.appendEndRowInput(`${p}_END`);
-        if (hood && !pilled) hoodText = hoodTip;
-        // A row rebuilt because the person changed it is not "untouched".
-        this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
-      });
-      // A hood phrase with no pill of its own outlines the step.
-      this.hood_ = hoodText;
-      const markHood = () => {
-        const g = this.getSvgRoot?.();
-        if (!g) return;
-        g.classList.toggle('pb-hood-step', !!this.hood_);
-        if (this.hood_) g.setAttribute('data-pb-hood', this.hood_);
-        else g.removeAttribute('data-pb-hood');
-      };
-      markHood();
-      setTimeout(markHood);
-      showFails(this);
-      if (this.rendered) this.render();
-    },
-  };
 
   /** `{ name: 'Ada', size }` as key to value text (a shorthand key is its own value); null if not a map. */
   function flowMap(args) {
@@ -2107,7 +1033,8 @@ window.pbBlocks = (() => {
       }
       if (e.type === B.Events.BLOCK_DRAG && !e.isStart) {
         const b = ws.getBlockById(e.blockId);
-        if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
+        if (window.pbSentence?.isPhrase(b) && !b.getParent()) window.pbSentence.dropLoose(b);
+        else if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
           const was = slotOf.get(b.id);
           const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
           if (conn && !conn.targetBlock()) conn.connect(b.outputConnection);
@@ -2554,7 +1481,8 @@ window.pbBlocks = (() => {
     // A sentence that is one run or call phrase opens as the run block.
     const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
     const runner = one && ((one.verb === 'run' && !one.atEnd) || one.verb === 'call') ? one : undefined;
-    const type = runner ? 'pb_run' : phrase ? 'pb_phrase' : `pb_${m.kind}`;
+    // A sentence the grammar reads is a line of phrase blocks, cut by the grammar's own reading.
+    const type = runner ? 'pb_run' : m.kind === 'step' && m.pieces ? 'pb_line' : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
       raw: m.raw,
@@ -2589,35 +1517,12 @@ window.pbBlocks = (() => {
           extra.sentence = m.sentence;
           break;
         }
-        if (phrase) {
-          if (phrase.slots?.length) b.slots_ = phrase.slots;
-          // Set before loadExtraState: that call rebuilds the rows at once.
-          if (phrase.shown?.lines?.length) b.shown_ = phrase.shown;
-          // `if <claim>, <action>` is read as one group (the condition and what it guards); the rows
-          // show its members, as the older reader gave them, and the writer joins them back.
-          const g = phrase.actions.length === 1 ? phrase.actions[0] : undefined;
-          const plain =
-            g?.verb === 'group' &&
-            Object.keys(g).every((k) => k === 'verb' || k === 'group') &&
-            g.group[0]?.verb === 'if' &&
-            g.group.every((x) => x.verb !== 'group');
-          // A model that carries unsaved edits (a tab's kept edits, or another test of the file
-          // the person switched away from) loads its edited rows; the saved ones stay the
-          // original, so saving writes the edit.
-          const edits =
-            Array.isArray(phrase.edited) && JSON.stringify(phrase.edited) !== JSON.stringify(phrase.actions)
-              ? phrase.edited
-              : null;
-          const actions = edits ?? (plain ? g.group : phrase.actions);
-          const joins = edits
-            ? (phrase.joins ?? phrase.raw?.joins ?? [])
-            : plain
-              ? g.group.slice(1).map(() => ', ')
-              : (phrase.raw?.joins ?? []);
-          b.loadExtraState({ actions, joins });
+        if (type === 'pb_line') {
+          window.pbSentence.fromModel(b, m);
+          if (m.hood) extra.hood = m.hood;
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
-          extra.phrase = phrase;
+          if (m.params) extra.params = m.params;
           break;
         }
         b.setFieldValue(m.sentence, 'SENTENCE');
@@ -2648,7 +1553,6 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.head_, 'HEAD');
         break;
       case 'if': {
-        extra.hasElse = !!m.else;
         if (m.form) {
           b.setFieldValue(m.form, 'FORM');
           b.setFieldValue(m.title ?? '', 'COND');
@@ -2724,13 +1628,18 @@ window.pbBlocks = (() => {
       // Steps nested under a step: the step opens into an L.
       if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
     } else if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
-    if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
+    if (m.kind === 'if' && m.else) {
+      b.addElse_();
+      connectList(ws, b.getInput('ELSE').connection, m.else);
+    }
     if (m.kind === 'if' && m.form) {
       b.appendStatementInput('QUESTION').appendField('when these work');
       b.moveInputBefore('QUESTION', 'BODY');
       if (m.question?.length) connectList(ws, b.getInput('QUESTION').connection, m.question);
     }
     for (const d of b.getDescendants(false)) d.initSvg();
+    // Every block is queued to draw: a phrase put into a line before the line drew is drawn too.
+    for (const d of b.getDescendants(false)) d.queueRender?.();
     b.render();
     return b;
   }
@@ -2738,7 +1647,7 @@ window.pbBlocks = (() => {
   // ---- nesting under any step ----
   // Every step block is a plain line. While a block is dragged, each step opens a slot under it
   // (an upside-down L); a slot left empty when the drag ends closes again.
-  const NESTABLE = new Set(['pb_phrase', 'pb_step', 'pb_run']);
+  const NESTABLE = new Set(['pb_line', 'pb_step', 'pb_run']);
   function thenInput(b) {
     let inp = b.getInput('THEN');
     if (!inp) {
@@ -2755,6 +1664,7 @@ window.pbBlocks = (() => {
   function stepSentence(b) {
     if (b.type === 'pb_step') return b.getFieldValue('SENTENCE');
     if (b.type === 'pb_run') return getData(b).sentence ?? b.sentence_();
+    if (b.type === 'pb_line') return b.sentence_();
     return getData(b).sentence;
   }
 
@@ -2818,13 +1728,17 @@ window.pbBlocks = (() => {
       const moving = new Set(dragged ? dragged.getDescendants(false).map((x) => x.id) : []);
       for (const b of ws.getAllBlocks(false)) {
         if (!NESTABLE.has(b.type) || moving.has(b.id)) continue;
+        // A step line takes nested steps only where its colon says so (its C is always there then).
+        if (b.type === 'pb_line') continue;
         if (e.isStart) {
           if (!b.getInput('THEN')) {
             thenInput(b);
             b.render?.();
           }
         } else if (b.getInput('THEN') && !b.getInputTargetBlock('THEN')) {
-          b.removeInput('THEN');
+          // A line that ends in an if, an else or `in …` keeps its C: the colon is its own.
+          if (b.refresh_) b.refresh_();
+          else b.removeInput('THEN');
           b.render?.();
         }
       }
@@ -2901,27 +1815,22 @@ window.pbBlocks = (() => {
         });
       case 'pb_describe':
         return keep({ kind: 'describe', title: f('TITLE'), ...(d.mod ? { mod: d.mod } : {}), body: body() });
-      case 'pb_phrase': {
-        const edited = b.readActions_();
-        const joins = b.readJoins_();
+      case 'pb_line':
         return keep({
           kind: 'step',
-          sentence: d.sentence ?? '',
+          sentence: b.sentence_(),
+          // The blocks as they stand, so the line opens again as it was left (a test switched away from).
+          pieces: window.pbSentence.piecesFromBlocks(b),
+          ...(d.hood ? { hood: d.hood } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...(d.params ? { params: d.params } : {}),
           ...blockTable(d),
-          phrase: {
-            actions: d.phrase?.actions ?? [],
-            raw: d.phrase?.raw ?? { phrases: [], joins: [] },
-            edited,
-            joins,
-          },
           ...(disabledOf(b) ? { skip: true } : {}),
           ...nestedFrom(b),
         });
-      }
       case 'pb_run':
         return keep({
           kind: 'step',
@@ -3075,7 +1984,7 @@ window.pbBlocks = (() => {
                 body: body(),
               }
             : { kind: 'if', cond: writeCond(d.trueWhen, f('COND')), body: body() };
-        if (elseFirst || d.hasElse) m.else = listFrom(elseFirst);
+        if (b.getInput('ELSE')) m.else = listFrom(elseFirst);
         return keep(m);
       }
       case 'pb_data':
@@ -3096,8 +2005,6 @@ window.pbBlocks = (() => {
    * (split view): each top block remembers its file, so Save writes each file its own blocks.
    */
   async function load(ws, model, opts = {}) {
-    // Steps in the locked grammar are drawn with the lexicon module itself (lexrows.js).
-    await window.pbLexReady;
     if (!opts.append) {
       ws.clear();
       ws.pbHeaders = new Map();
@@ -3221,14 +2128,6 @@ window.pbBlocks = (() => {
       path.setAttribute('stroke-width', String(st.width));
       if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', '#f5e9c8');
       path.setAttribute('data-pb-style', this.style_ ?? 'normal');
-      // Under the hood: a light bluish outline, the tooltip says what it checks.
-      const g = this.getSvgRoot?.();
-      g?.classList.toggle('pb-hood', !!this.hood_);
-      if (this.hood_) {
-        g?.setAttribute('data-pb-hood', this.hood_);
-        path.setAttribute('stroke', '#8ec5ff');
-        path.setAttribute('stroke-width', '2.5');
-      } else g?.removeAttribute('data-pb-hood');
     },
     render(...args) {
       const r = B.BlockSvg.prototype.render.apply(this, args);
@@ -3547,14 +2446,29 @@ window.pbBlocks = (() => {
   // The toolbox is the categorized block menu docked beside the canvas: one category per
   // group of the one block catalog (blockcatalog.js), its blocks in catalog order.
   const catalog = window.pbBlockCatalog ?? { groups: [], blocks: [] };
-  const TOOLBOX = {
+  /**
+   * The toolbox: the catalog's groups, the main pieces first. `starters` (from the grammar's cut of a
+   * starter line, pbSentence.toolboxPieces) fills each phrase block with a sensible first line.
+   */
+  const toolboxWith = (starters = {}) => ({
     kind: 'categoryToolbox',
-    contents: catalog.groups.map((g) => ({
-      kind: 'category',
-      name: g.name,
-      contents: catalog.blocks.filter((b) => b.group === g.id).map((b) => ({ kind: 'block', type: b.type })),
-    })),
-  };
+    contents: catalog.groups.flatMap((g) => [
+      ...(g.secondary ? [{ kind: 'sep' }] : []),
+      {
+        kind: 'category',
+        name: g.name,
+        ...(g.secondary ? { colour: '#8a8f98', cssConfig: { row: 'blocklyTreeRow pb-cat-secondary' } } : {}),
+        // Each block under its plain name, so the toolbox reads as a list of tools.
+        contents: catalog.blocks
+          .filter((b) => b.group === g.id)
+          .flatMap((b) => [
+            { kind: 'label', text: b.name, 'web-class': 'pb-tool-label' },
+            starters[b.type] ?? { kind: 'block', type: b.type },
+          ]),
+      },
+    ]),
+  });
+  const TOOLBOX = toolboxWith();
 
   /**
    * What a block is, for Block info: a short line for the hover tooltip (with what its first word
@@ -3564,7 +2478,11 @@ window.pbBlocks = (() => {
   function info(block) {
     const cat = window.pbBlockCatalog?.blocks.find((x) => x.type === block.type);
     const name = cat?.name ?? block.type.replace(/^pb_/, '');
-    const verbs = (block.actions_ ?? []).map((a) => a?.verb).filter(Boolean);
+    // A step's verbs: the first word of each action phrase in it.
+    const verbs = (block.type === 'pb_line' ? block.getDescendants(true) : [block])
+      .filter((d) => d.type === 'sb_do')
+      .map((d) => String(d.getFieldValue('W0') ?? '').trim())
+      .filter(Boolean);
     const what = verbs.length ? actionAbout(verbs[0]) : '';
     const short = `${name}${verbs.length ? `: ${verbs.join(', ')}` : ''} (${block.type})${what ? `\n${what}` : ''}`;
     return {
@@ -3598,13 +2516,13 @@ window.pbBlocks = (() => {
     setData,
     firstLine,
     TOOLBOX,
+    toolboxWith,
     QUERY_TOOLBOX,
     queryToBlocks,
     blocksToQuery,
     formatQuery,
     pillKind,
     pillTextOf: textOf,
-    MENU,
     setFails,
     setTrueWhen,
     TRUE_WHEN,

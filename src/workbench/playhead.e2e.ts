@@ -45,7 +45,7 @@ test('the play bar plays from the top selected block, and Play selection runs on
   // with Play from here and no Play selection.
   const box = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
-    const steps = ws.getAllBlocks(true).filter((b: any) => b.type === 'pb_phrase');
+    const steps = ws.getAllBlocks(true).filter((b: any) => b.type === 'pb_line');
     const r = steps[1].getSvgRoot().getBoundingClientRect();
     return { x: r.left + 12, y: r.top + 8 };
   });
@@ -71,7 +71,7 @@ test('the play bar plays from the top selected block, and Play selection runs on
       const ws = (window as any).pbWorkspace;
       const r = ws
         .getAllBlocks(true)
-        .filter((b: any) => b.type === 'pb_phrase')
+        .filter((b: any) => b.type === 'pb_line')
         [k].getSvgRoot()
         .getBoundingClientRect();
       return { x: r.left + 12, y: r.top + 8 };

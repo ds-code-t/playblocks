@@ -1194,3 +1194,11 @@ text.pb-mark-word.pb-mark-warn {
 text.pb-mark-word.pb-mark-done {
   fill: #30a46c;
 }
+/* The Explorer's six tabs wrap onto a second row rather than hide behind a scroll. */
+#explorer-modes {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+#explorer-modes [role="tab"] {
+  padding: 0.15rem 0.45rem;
+}

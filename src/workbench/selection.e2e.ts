@@ -56,7 +56,7 @@ async function setup(t: TestContext) {
 const stepBox = (page: Page, n: number) =>
   page.evaluate((k) => {
     const ws = (window as any).pbWorkspace;
-    const steps = ws.getAllBlocks(true).filter((b: any) => b.type === 'pb_phrase');
+    const steps = ws.getAllBlocks(true).filter((b: any) => b.type === 'pb_line');
     const r = steps[k].getSvgRoot().getBoundingClientRect();
     return { x: r.left + 12, y: r.top + 8 };
   }, n);

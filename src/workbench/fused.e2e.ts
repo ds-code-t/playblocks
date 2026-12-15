@@ -43,7 +43,7 @@ test('given lines are a thick top of their step, and save byte for byte', async 
   const steps = await page.evaluate(() =>
     (window as any).pbWorkspace
       .getAllBlocks(true)
-      .filter((b: any) => b.type === 'pb_phrase' || b.type === 'pb_run')
+      .filter((b: any) => b.type === 'pb_line' || b.type === 'pb_run')
       .map((b: any) => ({
         rows: b.inputList
           .filter((i: any) => /^FUSED_/.test(i.name))

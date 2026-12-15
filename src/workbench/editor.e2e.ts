@@ -7,7 +7,6 @@ import { type Browser, chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
-import { PHRASES } from '../steps/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -36,7 +35,7 @@ test('buy', async ({ page }) => {
 });
 `;
 
-test('flow calls open as blocks and save back; the phrase editor offers every phrase', async (t) => {
+test('flow calls open as blocks and save back; a sentence opens as a line of phrase blocks', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'flows.ts': FLOWS,
@@ -76,19 +75,20 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   assert.match(await page.inputValue('#code-text'), /\/\/ typed in CodeMirror$/);
   await page.click('#code');
 
-  // A built-in sentence opens as a phrase block with valid-word dropdowns.
+  // A built-in sentence opens as a line of phrase blocks: the action's verb and its thing by part.
   const ws = (fn: string) => page.evaluate(fn);
   const fields = await ws(`(() => {
-    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
-    return b && [b.getFieldValue('R0_VERB'), window.pbBlocks.pillTextOf(b.getInputTargetBlock('R0_TXT')), b.getFieldValue('R0_CAT')];
+    const line = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_line');
+    const q = line.getDescendants(true).find((x) => x.type === 'sb_query');
+    const act = line.getDescendants(true).find((x) => x.type === 'sb_do');
+    return [act.getFieldValue('W0').trim(), q.getFieldValue('NAME'), q.getFieldValue('TYPE')];
   })()`);
-  assert.deepEqual(fields, ['click', 'Buy', 'Button']);
-  // Change the text and add a "wait" phrase, then save: the sentence is written by the grammar.
-  await ws(`(() => {
-    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
-    b.getInputTargetBlock('R0_TXT').setPill_('Pay');
-    b.addPhrase_();
-    b.setVerb_(1, 'waitms');
+  assert.deepEqual(fields, ['click', '"Buy"', 'Button']);
+  // Change the name and add a "wait" phrase after it, then save: the line is written as its blocks say.
+  await ws(`(async () => {
+    const line = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_line');
+    line.getDescendants(true).find((x) => x.type === 'sb_query').setFieldValue('"Pay"', 'NAME');
+    await window.pbSentence.appendPhrase(line, 'wait for 1 second');
     document.querySelector('#status').textContent = '';
   })()`);
   await page.click('#save');
@@ -97,29 +97,6 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   assert.match(
     readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
     /await pb\('click the "Pay" Button, then wait for 1 second'\);/,
-  );
-
-  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
-  await page.waitForFunction(() =>
-    (window as any).pbWorkspace
-      .getAllBlocks(true)
-      .some((x: any) => x.type === 'pb_phrase' && x.getInputTargetBlock('R0_TXT')?.text_ === 'Pay'),
-  );
-  // The key block (keys by system): one slot per system, written as one phrase.
-  await ws(`(() => {
-    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
-    b.addPhrase_();
-    b.setVerb_(2, 'presssys');
-    document.querySelector('#status').textContent = '';
-  })()`);
-  await page.waitForTimeout(300);
-  await page.click('#save');
-  for (let k = 0; k < 50 && !readFileSync(join(dir, 'buy.spec.ts'), 'utf8').includes('Mac:'); k++)
-    await new Promise((r) => setTimeout(r, 100));
-  assert.match(
-    readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
-    // Keys by system in the grammar's wording: one value, each system's keys after its name.
-    /press \\'Mac: Meta\+A; Windows, Linux: Control\+A\\'/,
   );
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
   // The query builder reads a typed query into blocks and writes the same text back.
@@ -140,17 +117,16 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   );
   assert.ok(kinds >= 6, `query blocks drawn: ${kinds}`);
   await page.click('#query-dialog button[value="cancel"]');
-  // Pills: a value slot holds a pill coloured by type; a key opens its data, locked.
+  // A value in a step is its own block, written as the sentence has it; a key opens its data, locked.
   await page.click('[data-file="pills.spec.ts"]');
   await page.waitForSelector('body[data-opened="pills.spec.ts"]');
-  const pill = await page.evaluate(() => {
-    const b = (window as any).pbWorkspace
+  const value = await page.evaluate(() =>
+    (window as any).pbWorkspace
       .getAllBlocks(true)
-      .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
-    return b && [b.kind_, b.getFieldValue('LABEL'), b.text_];
-  });
-  // A data-file key is an external reference (the value-style dictionary): its label carries ↗.
-  assert.deepEqual(pill, ['reference', '↗ users.admin.name', '{{users.admin.name}}']);
+      .find((x: any) => x.type === 'sb_value' && x.getFieldValue('V').includes('{{'))
+      ?.getFieldValue('V'),
+  );
+  assert.equal(value, '"{{users.admin.name}}"');
   await page.evaluate(() => (window as any).pbOpenData('users'));
   await page.waitForSelector('#data-dialog[open]');
   assert.equal(await page.locator('#data-text').getAttribute('readonly'), '');
@@ -169,12 +145,12 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
     readFileSync(join(dir, 'data', 'users.yaml'), 'utf8'),
     '# people\nadmin:\n  name: Bo # owner\n',
   );
-  // Change the pill to a pinned key with a history pick, save: the sentence carries it.
+  // Change the value to a pinned key with a history pick, save: the sentence carries it.
   await page.evaluate(() => {
     const b = (window as any).pbWorkspace
       .getAllBlocks(true)
-      .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
-    b.setPill_('{{$lastNonEmpty(users.admin.name)}}');
+      .find((x: any) => x.type === 'sb_value' && x.getFieldValue('V').includes('{{'));
+    b.setFieldValue('"{{$lastNonEmpty(users.admin.name)}}"', 'V');
     document.querySelector('#status')!.textContent = '';
   });
   await page.click('#save');
@@ -185,26 +161,6 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   );
   await page.click('[data-file="buy.spec.ts"]');
   await page.waitForSelector('body[data-opened="buy.spec.ts"]');
-  // A sentence the grammar does not read stays a text (custom) step; its phrase dialog offers every form.
-  await page.evaluate(() => {
-    const w = window as any;
-    const block = w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_step');
-    w.Blockly.ContextMenuRegistry.registry.getItem('pb_phrases').callback({ block });
-  });
-  await page.waitForSelector('#phrase-dialog[open] #phrase-add option:nth-child(2)', { state: 'attached' });
-  const offered = await page
-    .locator('#phrase-add option')
-    .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
-  for (const p of PHRASES) assert.ok(offered.includes(p.example), p.example);
-  await page.selectOption('#phrase-add', 'wait for 2 seconds');
-  await page.click('#phrase-dialog button[value="ok"]');
-  await page.waitForFunction(
-    () =>
-      (window as any).pbWorkspace
-        .getAllBlocks(true)
-        .find((x: any) => x.type === 'pb_step')
-        .getFieldValue('SENTENCE') === 'dance with the "Buy" Button, then wait for 2 seconds',
-  );
   // A sentence the grammar does not read stays a text (custom) step.
   const [custom] = await page.evaluate(async () =>
     (window as any).pbApi.call('parse', { sentence: 'dance the "Pay" Button' }).then(

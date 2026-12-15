@@ -43,11 +43,11 @@ test('a block in full mode has an outline, the one that sets it a stronger one; 
   await page.waitForSelector('g.pb-full-source', { state: 'attached' });
   const styles = (await run(
     page,
-    `return ${all}.filter((b) => b.type === 'pb_log' || b.type === 'pb_phrase').map((b) => [b.type, window.pbBlocks.toModel ? '' : '', window.pbStylesOf(b)]);`,
+    `return ${all}.filter((b) => b.type === 'pb_log' || b.type === 'pb_line').map((b) => [b.type, window.pbBlocks.toModel ? '' : '', window.pbStylesOf(b)]);`,
   )) as [string, string, string[]][];
   const log = styles.find((s) => s[0] === 'pb_log')![2];
   assert.ok(log.includes('full-mode') && log.includes('full-mode-source'), JSON.stringify(styles));
-  const phrases = styles.filter((s) => s[0] === 'pb_phrase').map((s) => s[2]);
+  const phrases = styles.filter((s) => s[0] === 'pb_line').map((s) => s[2]);
   assert.ok(
     phrases.some((p) => p.includes('full-mode') && !p.includes('full-mode-source')),
     'inside: inherited',

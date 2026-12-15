@@ -3,7 +3,9 @@
    Blockly workspace and the same block menu, marked "not saved". What is on it is kept in this
    browser (localStorage) across reloads until the person clears it (A-call, Q23); nothing is ever
    written under the project. "Try on the page" runs its sentence steps on the open session through
-   the ordinary `step` op, as the Inspector's Try box does. */
+   the ordinary `step` op, as the Inspector's Try box does. The examples gallery (gallery.js) opens
+   here too: an example is loaded into the scratch area and played line by line with a log that says
+   what happened. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const KEY = 'pb.scratch.v1';
@@ -32,6 +34,10 @@
     <button type="button" id="scratch-try" title="Run the sentence steps here on the open page">Try on the page</button>
     <button type="button" id="scratch-clear" title="Take everything off the scratch area">Clear</button>
     <button type="button" id="scratch-close" title="Back to the open file; the scratch area keeps what is on it">Close</button></header>
+    <div id="gallery-bar" hidden><div class="gallery-head"><strong id="gallery-title">Examples</strong>
+      <span class="muted">Pick one: it opens here, never in your project. Run plays it on a small page and says what happened.</span>
+      <span class="spacer"></span><button type="button" id="gallery-run" title="Play the example on its page, line by line">▶ Run it</button></div>
+      <div id="gallery-list" role="list"></div><p id="gallery-about" class="muted"></p><ol id="gallery-log" aria-live="polite"></ol></div>
     <div id="scratch-ws"></div>`;
   $('main')?.append(panel);
   let ws;
@@ -57,13 +63,16 @@
   function ensure() {
     if (ws) return ws;
     ws = window.Blockly.inject('scratch-ws', {
-      toolbox: window.pbBlocks.TOOLBOX,
-      theme: window.pbTheme,
+      toolbox: window.pbToolbox ?? window.pbBlocks.TOOLBOX,
+      theme:
+        window.pbThemes?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'] ??
+        window.pbTheme,
       trashcan: true,
       zoom: { controls: true, wheel: true, startScale: 0.9 },
       move: { scrollbars: true, drag: true, wheel: false },
     });
     window.pbBlocks.enableNesting?.(ws);
+    window.pbSentence.watch(ws);
     // Everything on it is kept as it lies (browser storage), loose values too.
     window.pbBlocks.watchRoot(ws, { keepsLoose: true });
     const saved = store.get();
@@ -89,8 +98,8 @@
     for (const b of root().getDescendants(true)) {
       let s;
       if (b.type === 'pb_step') s = b.getFieldValue('SENTENCE');
-      else if (b.type === 'pb_phrase' || b.type === 'pb_run')
-        s = window.pbBlocks.getData?.(b)?.sentence ?? (b.type === 'pb_run' ? b.sentence_?.() : undefined);
+      else if (b.type === 'pb_line') s = b.sentence_();
+      else if (b.type === 'pb_run') s = window.pbBlocks.getData?.(b)?.sentence ?? b.sentence_?.();
       if (s?.trim()) out.push(s.trim());
     }
     return out;
@@ -117,6 +126,7 @@
   }
   function close() {
     panel.hidden = true;
+    $('#gallery-bar').hidden = true;
     window.pbReportGui?.();
     return state();
   }
@@ -136,6 +146,165 @@
     }
     return { ran: list };
   }
+  // ---- the examples gallery (gallery.js): opened on request, played with a narrated log ----
+  let shown = null;
+  function openGallery(type) {
+    const list = type ? window.pbGallery.of(type) : window.pbGallery.all();
+    open();
+    const bar = $('#gallery-bar');
+    bar.hidden = false;
+    const name = type ? (window.pbBlockCatalog?.blocks.find((b) => b.type === type)?.name ?? type) : '';
+    $('#gallery-title').textContent = name ? `Examples: ${name}` : 'Examples';
+    const box = $('#gallery-list');
+    box.innerHTML = '';
+    for (const ex of list.length ? list : window.pbGallery.all()) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'listitem');
+      b.textContent = ex.title;
+      b.title = ex.about;
+      b.addEventListener('click', () => loadExample(ex));
+      box.append(b);
+    }
+    if (list[0]) loadExample(list[0]);
+    window.Blockly.svgResize(ws);
+    return { examples: list.map((e) => e.id) };
+  }
+  /** An example's lines as blocks in the scratch area: an indented line goes under the line above it. */
+  async function loadExample(ex) {
+    shown = ex;
+    for (const b of $('#gallery-list').children)
+      b.setAttribute('aria-current', String(b.textContent === ex.title));
+    $('#gallery-about').textContent = ex.about;
+    $('#gallery-log').innerHTML = '';
+    const w = ensure();
+    w.clear();
+    const r = root();
+    let lastTop = null;
+    let lastNested = null;
+    let tail = r.getInput('BODY').connection;
+    for (const raw of ex.lines) {
+      const nested = /^\s{2}/.test(raw);
+      const line = await window.pbSentence.lineFromText(w, raw.trim());
+      if (nested && lastTop) {
+        const into = lastNested ? lastNested.nextConnection : lastTop.getInput('THEN')?.connection;
+        into?.connect(line.previousConnection);
+        lastNested = line;
+      } else {
+        tail.connect(line.previousConnection);
+        tail = line.nextConnection;
+        lastTop = line;
+        lastNested = null;
+      }
+      line.refresh_?.();
+    }
+    for (const b of w.getAllBlocks(false)) b.queueRender?.();
+    keep();
+    return { loaded: ex.id };
+  }
+  const say = (text, cls = '') => {
+    const li = document.createElement('li');
+    li.className = cls;
+    li.textContent = text;
+    $('#gallery-log').append(li);
+    return li;
+  };
+  /** What the runner did, in plain words. */
+  function narrate(done) {
+    let under = 'if';
+    for (const d of done ?? []) {
+      if (/^(if|elseif|else):/.test(d)) under = d.split(':')[0] === 'else' ? 'else' : 'if';
+      if (d === 'if:held' || d === 'elseif:held') say('  the if held', 'held');
+      else if (d === 'if:not held' || d === 'elseif:not held') say('  the if did not hold', 'not-held');
+      else if (d === 'else:held') say('  the else ran, because the if did not hold', 'held');
+      else if (d === 'else:not held') say('  the else is skipped, because the if held', 'skipped');
+      else if (d.startsWith('skipped '))
+        say(
+          `  skipped "${d.slice(8)}": ${under === 'else' ? 'it stands under the else, which did not run' : 'its if did not hold'}`,
+          'skipped',
+        );
+      else if (d.startsWith('log: ')) say(`  log: ${d.slice(5)}`, 'log');
+      else say(`  did: ${d}`);
+    }
+  }
+  const lastHeld = (done) => {
+    const c = [...(done ?? [])].reverse().find((d) => /^(if|elseif|else):/.test(d));
+    return c ? c.endsWith(':held') : true;
+  };
+  const mark = (b, cls) => {
+    const g = b.getSvgRoot?.();
+    g?.classList.remove('sb-ran', 'sb-skipped', 'sb-failed');
+    if (cls) g?.classList.add(cls);
+  };
+  async function runExample() {
+    if (!ws) return { ran: [] };
+    $('#gallery-log').innerHTML = '';
+    const sessions = await window.pbApi.call('session.list').catch(() => []);
+    if (!sessions.length) await window.pbApi.call('session.start', { url: 'about:blank' });
+    const ran = [];
+    // Each line in order; nested lines only when the line above them held; an else line only when
+    // the if line before it did not.
+    const walk = async (first, enabled) => {
+      let prevHeld = null;
+      for (let b = first; b; b = b.getNextBlock()) {
+        if (b.type !== 'pb_line') continue;
+        const text = b.sentence_();
+        const isElse = /^else\b/.test(text.trim());
+        const run = enabled && !(isElse && prevHeld === true);
+        if (!run) {
+          say(`${text}  (skipped${isElse && prevHeld ? ': the if above held' : ''})`, 'skipped');
+          mark(b, 'sb-skipped');
+          await walk(b.getInputTargetBlock('THEN'), false);
+          prevHeld = isElse ? null : prevHeld;
+          continue;
+        }
+        say(text.length > 90 ? `${text.slice(0, 87)}…` : text, 'line');
+        let held = true;
+        try {
+          const [r] = await window.pbApi.call('step', { sentence: text });
+          narrate(r.done);
+          held = isElse ? true : lastHeld(r.done);
+          mark(b, 'sb-ran');
+          ran.push(text);
+        } catch (e) {
+          say(`  failed: ${e.message}`, 'failed');
+          mark(b, 'sb-failed');
+          return false;
+        }
+        const nested = b.getInputTargetBlock('THEN');
+        if (nested) {
+          if (!held) say('  the steps under it are skipped', 'skipped');
+          if ((await walk(nested, held)) === false) return false;
+        }
+        prevHeld = /^if\b/.test(text.trim()) ? held : null;
+      }
+      return true;
+    };
+    await walk(root().getInputTargetBlock('BODY'), true);
+    say(ran.length ? 'Done.' : 'Nothing ran.', 'done');
+    return { ran, example: shown?.id };
+  }
+  $('#gallery-run').addEventListener('click', () =>
+    runExample().catch((e) => {
+      say(e.message, 'failed');
+      window.pbApp?.status(e.message, true);
+    }),
+  );
+  $('#gallery-open')?.addEventListener('click', () => {
+    const sel = window.Blockly.getSelected?.();
+    openGallery(sel && window.pbGallery.of(sel.type).length ? sel.type : undefined);
+  });
+  // Right-click ▸ Show examples on any block the gallery has examples of.
+  const reg = window.Blockly.ContextMenuRegistry.registry;
+  if (!reg.getItem('pb_show_examples'))
+    reg.register({
+      id: 'pb_show_examples',
+      scopeType: window.Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+      displayText: 'Show examples',
+      preconditionFn: (sc) => (sc.block && window.pbGallery.of(sc.block.type).length ? 'enabled' : 'hidden'),
+      callback: (sc) => openGallery(sc.block.type),
+      weight: 5,
+    });
   $('#scratch-close').addEventListener('click', close);
   $('#help-scratch')?.addEventListener('click', () => open());
   $('#scratch-clear').addEventListener('click', clear);
@@ -146,6 +315,14 @@
     }),
   );
   async function drive(e) {
+    if (e.gallery !== undefined) return openGallery(e.gallery || undefined);
+    if (e.example) {
+      const ex = window.pbGallery.all().find((x) => x.id === e.example);
+      if (!ex) throw new Error(`no example "${e.example}"`);
+      openGallery(ex.blocks[0]);
+      await loadExample(ex);
+      return e.run ? runExample() : state();
+    }
     if (e.clear) clear();
     if (e.close) return close();
     if (e.open) return open();
@@ -153,6 +330,8 @@
   }
   (window.pbGuiHandlers ??= {}).scratch = drive;
   window.pbScratch = {
+    openGallery,
+    runExample,
     open,
     close,
     clear,

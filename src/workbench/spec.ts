@@ -33,6 +33,10 @@ export type Block =
       settings?: Record<string, unknown>;
       /** Its own table (read from opts: table: table([...])). */
       table?: BlockTable;
+      /** The sentence cut into the pieces its blocks show (spec.open): phrases, joins, a colon. */
+      pieces?: unknown;
+      /** What the step reaches under the hood in human mode, when it does (spec.open). */
+      hood?: string;
       /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
       phrase?: {
         actions: unknown[];
@@ -381,6 +385,8 @@ function sigOf(b: Block): string {
     elseHead: _eh,
     elseTail: _et,
     phrase: _p,
+    pieces: _pc,
+    hood: _ho,
     invalid: _i,
     params: _pa,
     ...own
@@ -463,6 +469,8 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   if (!m || (m[2].startsWith('`') && m[2].includes('${'))) return undefined;
   let rest = code.slice(m[0].length);
   let opts: string | undefined;
+  // A call the formatter spread over lines ends with a comma before its bracket: `pb(\n  '...',\n);`
+  if (/^,\s*\)\s*;?\s*$/.test(rest)) rest = rest.replace(/^,\s*/, '');
   if (rest.startsWith(',') && !/^,\s*async\b/.test(rest)) {
     const o = rest.slice(1).trimStart();
     if (!o.startsWith('{')) return undefined;

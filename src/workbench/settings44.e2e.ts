@@ -67,7 +67,7 @@ test('the settings panel: project and block settings, inherited values and their
   assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /phrasePause: 120,/);
 
   // The step in the container inherits from the project and from the container.
-  await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_phrase'));`);
+  await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_line'));`);
   await page.waitForSelector('#settings-dialog[open]');
   assert.match(
     (await page.getAttribute('[data-setting="phrasePause"]', 'placeholder')) ?? '',

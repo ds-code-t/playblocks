@@ -70,7 +70,9 @@
     C('help.tutorials', 'All tutorials…', 'Help', 'tutorial.list', { click: '#help-tutorials' }),
     C('help.scratch', 'Scratch area (not saved)', 'Help', 'scratch.open', { click: '#help-scratch' }),
     // Explorer modes and focus
-    C('explorer.tests', 'Explorer: tests and flows', 'Explorer', 'wb.explorer', { do: 'explorer:tests' }),
+    C('explorer.tests', 'Explorer: tests', 'Explorer', 'wb.explorer', { do: 'explorer:tests' }),
+    C('explorer.flows', 'Explorer: flows', 'Explorer', 'wb.explorer', { do: 'explorer:flows' }),
+    C('explorer.types', 'Explorer: element types', 'Explorer', 'wb.explorer', { do: 'explorer:types' }),
     C('explorer.data', 'Explorer: data', 'Explorer', 'wb.explorer', { do: 'explorer:data' }),
     C('explorer.files', 'Explorer: files', 'Explorer', 'wb.explorer', { do: 'explorer:files' }),
     C('explorer.definitions', 'Explorer: definitions', 'Explorer', 'wb.explorer', {

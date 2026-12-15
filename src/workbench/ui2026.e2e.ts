@@ -1,6 +1,6 @@
 // The Workbench pieces of the 2026-12-04 roadmap: the master block (Playwright's config fixed in
-// its top slot, written in place), hints with their fix, the quantity at the front of the element
-// pill (a plural in its own colour), "since the last block" on past checks, and the run block's list.
+// its top slot, written in place), hints with their fix, a plural type and a past check as lines of
+// phrase blocks, and the run block's list.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,17 +79,18 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
     /ensure the Rows count in the "Orders" Table is at least 1'\);\n\s+await pb\('for every Row/,
   );
 
-  // The plural: "more than one" at the front of the pill, the declared plural word in its own colour.
+  // The plural and the past check open as lines of phrase blocks: the type as written in the query.
   const plural = await run(
     page,
-    `const b = ${all}.find((b) => b.type === 'pb_phrase' && b.actions_[0].verb === 'click');
-     return [b.getFieldValue('R0_ORD'), b.getField('R0_CAT').getText(), !!b.getField('R0_CAT').getSvgRoot().classList.contains('pb-plural')];`,
+    `const q = ${all}.find((b) => b.type === 'sb_query' && /Buttons/.test(b.toString()));
+     return q && q.getFieldValue('TYPE');`,
   );
-  assert.deepEqual(plural, ['plural', 'Buttons', true]);
-  // "since the last block" on a past check.
-  assert.equal(
-    await run(page, `return ${all}.find((b) => b.getField?.('R0_SINCE'))?.getFieldValue('R0_SINCE');`),
-    'since the last block',
+  assert.equal(plural, 'Buttons');
+  assert.ok(
+    await run(
+      page,
+      `return ${all}.some((b) => b.type === 'pb_line' && b.sentence_() === 'ensure the "Saved" Text was visible');`,
+    ),
   );
 
   // The run block's list comes from the folders: the app's flows, the project's flows.

@@ -55,9 +55,9 @@ test('the run block, and steps nested under a step', async (t) => {
        c: [c.type, !!c.getInput('THEN')],
      };`,
   )) as Record<string, unknown[]>;
-  assert.deepEqual(opened.a, ['pb_run', 'flow', 'Checkout', 'admin', 'TRUE', 'pb_phrase']);
+  assert.deepEqual(opened.a, ['pb_run', 'flow', 'Checkout', 'admin', 'TRUE', 'pb_line']);
   assert.deepEqual(opened.b, ['pb_run', 'call', 'Get user']);
-  assert.deepEqual(opened.c, ['pb_phrase', false]);
+  assert.deepEqual(opened.c, ['pb_line', false]);
 
   // While a block is dragged (with the blocks below it), every other step opens a slot under it;
   // an empty slot closes again when the drag ends.

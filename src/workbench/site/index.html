@@ -87,24 +87,19 @@
 <div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
 <div id="layout">
   <nav id="rail" aria-label="Explorer modes and panels">
-    <button type="button" data-command="explorer.tests" title="Tests and flows (Alt+1)" aria-label="Tests and flows">▤</button>
-    <button type="button" data-command="explorer.data" title="Data" aria-label="Data">▦</button>
-    <button type="button" data-command="explorer.files" title="Files" aria-label="Files">▥</button>
-    <button type="button" data-command="explorer.definitions" title="Definitions" aria-label="Definitions">◈</button>
     <span class="rail-gap"></span>
     <button type="button" data-command="view.inspector" title="Inspector" aria-label="Inspector">◨</button>
     <button type="button" data-command="view.chat" title="Chat" aria-label="Chat">💬<span id="chat-unread" class="badge" hidden></span></button>
   </nav>
   <section id="explorer" class="panel" aria-label="Explorer">
     <div class="panel-head"><div id="explorer-modes" role="tablist" aria-label="Explorer mode">
-      <button type="button" role="tab" data-mode="tests" aria-selected="true" title="Tests: your test files, reusable flows, suites and categories">Tests</button><button type="button" role="tab" data-mode="data" aria-selected="false" title="Data: every data file of the project as one tree by key">Data</button><button type="button" role="tab" data-mode="files" aria-selected="false" title="Files: every file of the project, as on disk">Files</button><button type="button" role="tab" data-mode="definitions" aria-selected="false" title="Definitions: element types, value types, words and profiles">Definitions</button></div>
+      <button type="button" role="tab" data-mode="tests" aria-selected="true" title="Tests: the test files of the project, and the suites that group them">Tests</button><button type="button" role="tab" data-mode="flows" aria-selected="false" title="Flows: reusable sets of steps that tests run">Flows</button><button type="button" role="tab" data-mode="types" aria-selected="false" title="Element types: the kinds of thing a step can name (Button, Row, Loading …)">Types</button><button type="button" role="tab" data-mode="data" aria-selected="false" title="Data: every data file of the project as one tree by key">Data</button><button type="button" role="tab" data-mode="definitions" aria-selected="false" title="Definitions: words, value types, settings and profiles">Definitions</button><button type="button" role="tab" data-mode="files" aria-selected="false" title="Files: every file of the project, as on disk">Files</button></div>
       <button type="button" class="collapse" data-command="view.explorer" aria-label="Collapse the Explorer">«</button></div>
     <input id="explorer-filter" type="search" placeholder="Filter…" aria-label="Filter the Explorer">
-    <nav id="files" aria-label="Tests" data-mode="tests"><h2>Tests</h2><ul id="file-list"></ul>
-      <h2>Flows <span class="info" title="Reusable flows; each shows the tests and flows that run it.">ⓘ</span></h2><ul id="flow-list"></ul>
-      <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
-      <h2>Data <span class="info" title="Every data file in the project (YAML or JSON). The Data mode shows them as one tree by key.">ⓘ</span></h2><ul id="data-list"></ul>
-      <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Also under Definitions ▸ Element types.">ⓘ</span></h2><ul id="category-list"></ul></nav>
+    <nav id="files" aria-label="Tests" data-mode="tests"><div class="explorer-actions"><button id="new-test" type="button" title="Make a new test file with one test in it">＋ New test</button></div><ul id="file-list"></ul>
+      <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul></nav>
+    <nav id="explorer-flows" class="explorer-mode" aria-label="Flows" data-mode="flows" hidden><ul id="flow-list"></ul></nav>
+    <nav id="explorer-types" class="explorer-mode" aria-label="Element types" data-mode="types" hidden><ul id="category-list"></ul></nav>
     <div id="explorer-data" class="explorer-mode" data-mode="data" role="tree" aria-label="Data" hidden></div>
     <div id="explorer-files" class="explorer-mode" data-mode="files" role="tree" aria-label="Files" hidden></div>
     <div id="explorer-defs" class="explorer-mode" data-mode="definitions" role="tree" aria-label="Definitions" hidden></div>
@@ -122,6 +117,7 @@
       <select id="log-run" hidden title="The run the log view shows"></select>
       <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
       <span class="bar-gap"></span>
+      <button id="gallery-open" type="button" title="Examples of each block, to open and run in the scratch area (never in your project)">Gallery</button>
       <button id="block-menu" type="button" aria-haspopup="true" aria-expanded="false" title="Blocks to add: by category, with search">▤ Blocks</button>
       <button id="split" type="button" disabled title="Open a second spec or flow side by side; drag steps across">Split…</button>
       <button id="save" type="button" disabled>Save</button>
@@ -143,6 +139,7 @@
     <aside id="run-panel" hidden><h3><span id="run-panel-title"></span> <button type="button" id="run-panel-edit">Edit in its own tab</button> <button type="button" id="run-panel-close" title="Close">×</button></h3><div id="run-panel-ws"></div></aside>
     <aside id="dash-panel" hidden><h3>Dashboard <button type="button" id="dash-open" title="Open in its own tab">↗</button> <button type="button" id="dash-close" title="Close">×</button></h3><iframe id="dash-frame" title="Dashboard"></iframe></aside>
     <div id="blockly"></div>
+    <div id="start-hint" class="start-hint"><p>Open a test on the left, or</p><button type="button" id="start-new-test">＋ New test</button><p class="muted">Then drag a <b>step</b> from <b>Build a step</b> into it, or press <kbd>/</kbd> and type a sentence.</p></div>
     <section id="picture" hidden aria-label="Picture mode">
       <div id="pic-side"><h3>Steps on this page</h3><ol id="pic-steps"></ol>
         <p class="muted">Click a field or a button on the page to add a step for it, after the step shown. Right-click anything: Mark as required adds an ensure step.</p></div>
@@ -207,9 +204,6 @@
 <dialog id="shortcuts-dialog"><form method="dialog"><h3>Keyboard shortcuts</h3><table id="shortcuts-table"></table><menu><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="editor"><form method="dialog"><h3 id="editor-title">Edit</h3><textarea id="editor-text" spellcheck="false"></textarea>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" id="editor-ok" value="ok">OK</button></menu></form></dialog>
-<dialog id="phrase-dialog"><form method="dialog"><h3>Phrases</h3><div id="phrases"></div>
-  <label>Add a phrase <select id="phrase-add"></select></label>
-  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
 <dialog id="type-dialog" class="wide"><form method="dialog"><div id="type-body"></div><p><button type="submit" value="close">Close</button></p></form></dialog>
 <dialog id="query-dialog"><form method="dialog"><h3>Query</h3>
   <p class="muted">Each block finds a set of elements; AND keeps the overlap, OR adds, NOT removes, and "inside" searches within. Counts come from the current session.</p>
@@ -286,13 +280,13 @@
 <script src="styles.js"></script>
 <script src="refs.js"></script>
 <script src="pills.js"></script>
-<script src="lexrows.js"></script>
 <script src="wordcheck.js"></script>
 <script src="blockcatalog.js"></script>
 <script src="header.js"></script>
 <script src="fused.js"></script>
 <script src="queryparts.js"></script>
 <script src="blocks.js"></script>
+<script src="sentence.js"></script>
 <script src="selection.js"></script>
 <script src="testview.js"></script>
 <script src="playsel.js"></script>
@@ -312,6 +306,7 @@
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
 <script src="tutorials.js"></script>
+<script src="gallery.js"></script>
 <script src="scratch.js"></script>
 <script src="tutorial.js"></script>
 </body>

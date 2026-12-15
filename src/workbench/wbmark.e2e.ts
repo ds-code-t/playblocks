@@ -105,7 +105,7 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   // it also contains "Save": Grok r3 clicked the test block's empty centre).
   const save = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
-    const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_phrase' && /Save/.test(x.toString()));
+    const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_line' && /Save/.test(x.toString()));
     const r = b.getSvgRoot().getBoundingClientRect();
     return { x: r.left + 12, y: r.top + 8 };
   });

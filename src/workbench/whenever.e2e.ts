@@ -67,7 +67,7 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
     steps: ['log "loaded"', 'fail the test with "too slow"'],
     span: [30, '1000'],
     fields: { n0: false, sig0: false, n1: true, unit1: true },
-    inside: 'pb_phrase',
+    inside: 'pb_line',
     collapsed: '2 triggers',
   });
   // Untouched, it saves byte for byte.

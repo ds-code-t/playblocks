@@ -17,7 +17,15 @@ import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
-import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel, stepsInScope } from './spec.ts';
+import {
+  blockLabel,
+  emitSpec,
+  importedFlows,
+  parseSpec,
+  quote,
+  type SpecModel,
+  stepsInScope,
+} from './spec.ts';
 import {
   blocksDir,
   checkFile,
@@ -45,6 +53,9 @@ import {
   itReachProblems,
   handsDownSubject,
   unsureFormProblems,
+  readPieces,
+  stepEngine,
+  underTheHood,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
@@ -130,6 +141,17 @@ function annotateSteps(model: SpecModel): void {
     try {
       const p = readStep(b.sentence, reach);
       b.phrase = { actions: p.actions, raw: p.raw };
+      // The line cut into the pieces its blocks show (the grammar's reading; the pieces give the line back).
+      const cut = readPieces(stepEngine(), b.sentence);
+      if (cut.ok) b.pieces = cut.pieces;
+      // What the step reaches under the hood in human mode (an attribute, a named selector): the
+      // line is outlined and says so (CS 27).
+      const flat = (as: StepAction[]): StepAction[] =>
+        as.flatMap((a) =>
+          a.verb === 'group' ? flat(a.group ?? []) : a.cond ? [a, a.cond as StepAction] : [a],
+        );
+      const hood = [...new Set(flat(p.actions).map(underTheHood).filter(Boolean))];
+      if (hood.length) b.hood = hood.join('; ');
       const shown = groupShown(p.actions);
       if (shown.lines.length) b.phrase.shown = shown;
       // Slots and declared slots ('{{x}}', 'Category: {{x}}', batch 17): the parser reads their
@@ -208,6 +230,8 @@ function writeEditedSteps(model: SpecModel): void {
       b.sentence = sentence;
     }
     delete b.phrase;
+    delete b.pieces;
+    delete b.hood;
     delete b.invalid;
   });
 }
@@ -310,6 +334,36 @@ function projectFlows(cwd: string, file: string): string[] {
   });
 }
 
+/**
+ * Lines cut into the pieces the blocks show, each read by the grammar in force for the project.
+ * The editor asks before it offers a change (a part clipped onto a query, a new claim, a verb):
+ * a line that does not read cannot be built, and the reason is the grammar's own (principle 24).
+ */
+export const sentenceRead = defineOp({
+  name: 'sentence.read',
+  summary:
+    "Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops",
+  tags: SPEC_READ,
+  params: {
+    lines: { type: 'strings', required: true, pos: 0, desc: 'the lines to read' },
+  },
+  async run(i: { lines: string[] }, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    const engine = stepEngine(ctx.cwd);
+    return i.lines.map((line) => {
+      const r = readPieces(engine, line);
+      if (!r.ok) return { ok: false, at: r.at, message: r.message };
+      // What the line means is checked too (a colon only where nested steps can stand).
+      try {
+        readStep(line);
+      } catch (e) {
+        return { ok: false, at: 0, message: (e as Error).message, pieces: r.pieces };
+      }
+      return { ok: true, pieces: r.pieces };
+    });
+  },
+});
+
 export const specOpen = defineOp({
   name: 'spec.open',
   summary: 'Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks)',
@@ -368,6 +422,33 @@ function annotateCalls(model: SpecModel, cwd: string): void {
   };
   walk(model.blocks);
 }
+
+/** A new test file with one test in it, ready to open as blocks (the Tests tab's "New test"). */
+export const specNew = defineOp({
+  name: 'spec.new',
+  summary: 'Make a new test file with one test in it (tests/<name>.spec.ts); refuses a file that exists',
+  tags: SPEC_WRITE,
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: "the test's title; the file is named after it" },
+    dir: { type: 'string', default: 'tests', desc: 'the folder for the file' },
+  },
+  run(i: { name: string; dir?: string }, ctx) {
+    const title = i.name.trim();
+    if (!title) throw new PbError('E_INPUT', 'a new test needs a name');
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!slug) throw new PbError('E_INPUT', `"${title}" has no letters or digits to name its file`);
+    const file = `${(i.dir ?? 'tests').replace(/\/+$/, '')}/${slug}.spec.ts`;
+    const p = safePath(ctx.cwd, file);
+    if (existsSync(p)) throw new PbError('E_INPUT', `${file} exists already`);
+    mkdirSync(dirname(p), { recursive: true });
+    const text = `import { pb, test } from 'playblocks';\n\ntest(${quote(title)}, async () => {\n  await pb('navigate to "https://example.com"');\n});\n`;
+    writeFileSync(p, text);
+    return { file };
+  },
+});
 
 export const specSave = defineOp({
   name: 'spec.save',
@@ -1723,7 +1804,7 @@ export const wbAdd = defineOp({
   tags: COLLAB,
   host: 'session',
   params: {
-    type: { type: 'string', required: true, pos: 0, desc: 'a block kind such as pb_phrase or pb_if' },
+    type: { type: 'string', required: true, pos: 0, desc: 'a block kind such as pb_line or sb_if' },
   },
   run(i: { type: string }, ctx) {
     const known = blockCatalog().blocks.map((b) => b.type);
@@ -1837,11 +1918,11 @@ export const wbCommand = defineOp({
 export const wbExplorer = defineOp({
   name: 'wb.explorer',
   summary:
-    'Drive the Explorer: pick its mode (tests, data, files, definitions), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…)',
+    'Drive the Explorer: pick its mode (tests, flows, types, data, definitions, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…)',
   tags: COLLAB,
   host: 'session',
   params: {
-    mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'] },
+    mode: { type: 'string', enum: ['tests', 'flows', 'types', 'data', 'definitions', 'files'] },
     filter: { type: 'string', desc: 'text to narrow the tree' },
     expand: {
       type: 'string',
@@ -1978,11 +2059,13 @@ export const wbBlocks = defineOp({
         reg.get('grammar.suggest').run({ text: q, limit: 3 } as never, ctx),
       ).catch(() => undefined)) as { words?: { word: string; kind: string; why: string }[] } | undefined;
       const w = s?.words?.find((x) => /the word itself|its name or a form/.test(x.why) && x.kind !== 'type');
-      const phrase = c.blocks.find((b) => b.type === 'pb_phrase');
+      // A verb is chosen in an action phrase; any other word of a step is written in a step line.
+      const holder = w?.kind === 'verb' ? 'sb_do' : w?.kind === 'condition' ? 'sb_if' : 'pb_line';
+      const phrase = c.blocks.find((b) => b.type === holder);
       if (w && phrase) {
-        const why = `"${w.word}" is a ${w.kind === 'verb' ? 'verb' : `${w.kind} word`} of the grammar: write it in a sentence step`;
-        const g = groups.find((x) => x.blocks.some((b) => b.type === 'pb_phrase'));
-        if (g) for (const b of g.blocks) if (b.type === 'pb_phrase') Object.assign(b, { why });
+        const why = `"${w.word}" is a ${w.kind === 'verb' ? 'verb' : `${w.kind} word`} of the grammar: ${w.kind === 'verb' ? 'pick it in an action phrase' : 'write it in a step'}`;
+        const g = groups.find((x) => x.blocks.some((b) => b.type === holder));
+        if (g) for (const b of g.blocks) if (b.type === holder) Object.assign(b, { why });
         if (!g) {
           const name = c.groups.find((x) => x.id === phrase.group)?.name ?? 'Steps';
           groups.unshift({ group: name, blocks: [{ ...phrase, why }] });
@@ -2840,6 +2923,8 @@ export const typesConfirm = defineOp({
 });
 
 export const ops: OpDef[] = [
+  sentenceRead,
+  specNew,
   typesFamily,
   typesConfirm,
   runsAttachment,

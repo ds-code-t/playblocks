@@ -76,7 +76,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
     page.evaluate(() =>
       (window as any).pbWorkspace
         .getAllBlocks(true)
-        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}')
+        .find((b: any) => b.type === 'sb_value' && b.text_ === '{{$uppercase(who)}}')
         ?.getFieldValue('LABEL'),
     );
   await page.waitForFunction(() =>
@@ -84,7 +84,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
       .getAllBlocks(true)
       .some(
         (b: any) =>
-          b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}' && /"BO"/.test(b.getFieldValue('LABEL')),
+          b.type === 'sb_value' && b.text_ === '{{$uppercase(who)}}' && /"BO"/.test(b.getFieldValue('LABEL')),
       ),
   );
   // Pick the older run for the whole view, and compare with the newer one: the change is marked.
@@ -99,7 +99,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
       .getAllBlocks(true)
       .some(
         (b: any) =>
-          b.type === 'pb_pill' &&
+          b.type === 'sb_value' &&
           b.text_ === '{{$uppercase(who)}}' &&
           /^≠ "ADA"/.test(b.getFieldValue('LABEL')),
       ),
@@ -112,7 +112,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
     w.pbOpenTrace(
       w.pbWorkspace
         .getAllBlocks(true)
-        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}'),
+        .find((b: any) => b.type === 'sb_value' && b.text_ === '{{$uppercase(who)}}'),
     );
   });
   await page.waitForSelector('#trace:not([hidden])');
@@ -177,14 +177,12 @@ test('run selector, compare, trace, replay, the run panel and split view', async
     const ws = w.pbWorkspace;
     const moved = ws
       .getAllBlocks(false)
-      .find((b: any) => b.type === 'pb_phrase' && /Other/.test(JSON.stringify(b.actions_)));
+      .find((b: any) => b.type === 'pb_line' && /Other/.test(b.sentence_()));
     const target = ws
       .getAllBlocks(false)
       .find(
         (b: any) =>
-          b.type === 'pb_phrase' &&
-          /save/.test(JSON.stringify(b.actions_)) &&
-          !w.pbBlocks.getData(b.getRootBlock()).file,
+          b.type === 'pb_line' && /save/.test(b.sentence_()) && !w.pbBlocks.getData(b.getRootBlock()).file,
       );
     moved.unplug(true);
     target.nextConnection.connect(moved.previousConnection);
