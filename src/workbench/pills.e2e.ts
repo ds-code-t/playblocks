@@ -275,7 +275,8 @@ test('C14: a verb change reshapes safely, even when the block is deleted at once
     page,
     `const id = ${phrase(0)}.id; return (ws.getUndoStack?.() ?? ws.undoStack_ ?? []).slice(-6).map((e) => [e.type, e.element ?? '', e.name ?? '', e.group ?? '', e.blockId === id]);`,
   );
-  await blocks(page, 'ws.undo(false);');
+  // The undo runs once the changes made before it are on the undo stack; its promise says when.
+  await blocks(page, 'return ws.undo(false);');
   await page.waitForTimeout(200);
   assert.deepEqual(
     await shape(),

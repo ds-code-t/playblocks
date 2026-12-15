@@ -153,6 +153,26 @@ Second full run, test clone at `9bb71d1d`, after `npm ci` and `npm run build`:
 - Observed: `steps34` failed at concurrency 4 (part 1) and 8 (second full run) and passed in the first full run. Run alone, both failed once (11:25 MST) and then passed (11:26 MST).
 - Expected: both pass every time. A person's Ctrl+Z after Esc always takes the visit back, and a click on the layer checkbox always changes it.
 
+## Fixes from the second run, verified (11:45 MST)
+
+Claude fix session `fix-1215c` ran from 11:27 to about 11:45 MST. Each commit was read on `main` and checked against its bug. Dan asked for no third full run, so each fix was retested on its own in the test clone at `6a8a4dbf`, after `git pull` and `npm run build`:
+
+| Bug | Commit (MST) | Change | Retest |
+|---|---|---|---|
+| B10 | `cedf6cd3` (11:30) | `SERVICES_FILE` is `data/services.yaml` as written; file access joins it onto the project folder (`src/calls/services.ts`, `src/dashboard/services.ts`) | `npm run backbone` leaves `git status` clean on Windows; `npm run check` passes |
+| B11 | `22515a52` (11:42) | the magnifier's layer rows are keyed by layer, so the clicked box stays its layer's box (`src/workbench/site/app.js`) | `pills.e2e.ts` passed 3 runs of 3 |
+| B6 | `46cb0f99` (11:42) | undo runs after Blockly flushes its event queue, and a pill visit is one undo group. `steps34` gains a check that two changes in one visit are both taken back; `pills` awaits the undo's promise | `steps34.e2e.ts` passed 3 runs of 3, run alongside `pills` |
+
+Also passed: `npm run typecheck`; `npm run backbone` (proof unchanged, hash `f5d3d6a61cc1`); and `npm run check` once at the end (leftover check clean, unit tests passed).
+
+## Result
+
+All 11 bugs found are fixed on `main` and verified: B1 to B5 (part 1), B7 to B9 (first full run), and B10, B6 and B11 (second full run). Still open:
+
+- the strict coverage list (230 features short, tech debt);
+- the npm 11 install-script question (a distribution decision for Dan);
+- the Windows HCR section (W01 to W08), which needs Dan at the PC and was not run.
+
 ## Judgement calls
 
 Each was decided from `docs/principles.md` and `AGENTS.md` and recorded on the board. Dan can overturn any of them.

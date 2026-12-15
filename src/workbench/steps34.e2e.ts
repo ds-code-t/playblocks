@@ -163,6 +163,8 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   assert.ok(text.includes('["Ada"]'), text);
 
   // The raw JSONata pill: passed exactly as written, parentheses added when it would read as a path.
+  const fromText = `${phrases}.find((x) => x.actions_[0].verb === 'get').getInputTargetBlock('R0_FROM').text_`;
+  const original = String(await run(page, `return ${fromText};`));
   await run(
     page,
     `const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); window.pbEditPill(g.getInputTargetBlock('R0_FROM'));`,
@@ -170,6 +172,11 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-kind');
   assert.equal(await page.locator('dialog[open]').count(), 0, 'the pill grows in place: no dialog');
   await page.selectOption('#pill-kind', 'expr');
+  // Two changes in one visit, each in the block before the next.
+  await page.fill('#pill-value', 'price');
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; return ${fromText} === '{{(price)}}'; })()`,
+  );
   await page.fill('#pill-value', 'price * qty');
   await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent === '{{(price * qty)}}');
   // No Cancel: Esc shrinks the pill, and Ctrl+Z takes the whole visit back in one step.
@@ -178,6 +185,11 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   await page.keyboard.press('Control+z');
   await page.waitForFunction(
     `(() => { const ws = window.pbWorkspace; const g = ${phrases}.find((x) => x.actions_[0].verb === 'get'); return !String(g.getInputTargetBlock('R0_FROM').text_).includes('price * qty'); })()`,
+  );
+  assert.equal(
+    await run(page, `return ${fromText};`),
+    original,
+    'the whole visit is taken back, not only its last change',
   );
 
   // A new log container and table block from the toolbox write the package's forms.
