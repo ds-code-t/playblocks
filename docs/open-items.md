@@ -11,6 +11,7 @@ Everything still open, easiest first within each section. Strike an item in the 
 - Data: expressions beyond plain JSONata, get-and-save chaining.
 - Calls: WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters.
 - Overlays on desktop apps through a see-through window.
+- Signing the Windows helper: SignPath Foundation's free signing for open-source projects (they review a project before accepting it). Until then it ships unsigned, which strict Smart App Control or App Control machines refuse. A published package must be built where the helper compiles (Windows, or the .NET SDK with the .NET Framework 4.8 reference assemblies), or it has no helper.
 - Workbench: dashboard versions and links; business entities; Workbench settings; the Windows by-path slowness.
 - The address city check needs ZIP-to-city data; GeoNames is CC BY 4.0, which is not on the licence list.
 
@@ -100,12 +101,13 @@ Platforms:
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).
 - Attended Windows checks W02, W06, W13 (display scaling at 125% and 150%: needs Dan's permission to sign out), W14 (elevated window), W15 (hard-killed host); `paint~` on a scaled screen.
 - Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop.
-- Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine.
+- Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, `machine.install` as a standard user (the login task without administrator rights), and a whole run (`machines.run`) cloning a private repository with a real token.
+- The Windows helper (`playblocks-win.exe`) in place of the PowerShell script: the desktop reruns above, OCR, the overlay, paste, an elevated window, and Norton's reaction to the new program on Casita; built there by `npm run build` with Windows' own compiler.
+- Whether the helper's measuring default (DPI unaware, as tried) matches what the driver tuned against on a scaled screen; W13 covers it.
 - Real Pega markers (UI-Kit, Cosmos, Constellation) from a page census; needs a real Pega app.
 
 ## Tech debt
 
-- Whole-run mode has no launcher. Build it on the machine server, with no CI runner on machines (Dan, voice, 2026-12-15): the initiator (for example a GitHub Actions job inside the company network) tells a machine's server which repository and branch or commit to run; the machine clones it the first time and only updates it after, runs the tests there as the test user, and deletes checkouts unused for a while so they do not pile up. The run map stays with the initiator (`answerMap`) and records stream back per test (`records/streamback.ts`), as the machine side already does. A DoltLite sandbox branch may name what to run, but the files that run are the Git commit's.
 - Mac and Linux desktop control: the Mac backend's first real run, a Linux and Mac full regression, composite C5 on Linux and the Mac helper's bulk read.
 - Split `src/steps/run.ts` and `grammar.ts` by verb family; features short of a test on every surface.
 - The lexicon's writer joins two filters with `and` (`the Element containing "Open" and that is a Row`), which the grammar refuses; the grammar's form has no `and` there.

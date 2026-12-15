@@ -3,7 +3,7 @@
 Windows UI Automation driver behind the shared driver interface. `new WindowsDriver(backend, { app } | { window } | { pid })`.
 
 - The UI Automation tree is converted into canonical markup (`uiaToMarkup`): control types become tags/roles, AutomationId becomes `automationid`, states become attributes, rectangles become `data-pb-box` relative to the window, scroll patterns become scroll data, and each node carries its native path in `data-pb-path`. Children of collapsed items are hidden behind an `aria-expanded="false"` controller, so reveal expands them.
-- Backends: `PowerShellUiaBackend` (Windows) and `RecordedUiaBackend` (fixtures, any OS). Set `PLAYBLOCKS_UIA_FIXTURE=<file>` to use a recording. `PowerShellUiaBackend` takes an injectable `spawn`, so its lifecycle is tested on any OS with a fake helper. `ocrFile` reads words and boxes from a PNG with the Windows OCR engine (the same engine as a screen rectangle). `shots.text` is that read. `end()` stops a helper that was started for the file and never attached to a window. A machine that is not Windows gets `E_UNSUPPORTED`.
+- Backends: `WinHelperBackend` (Windows: the Windows helper program, `src/win-helper`) and `RecordedUiaBackend` (fixtures, any OS). Set `PLAYBLOCKS_UIA_FIXTURE=<file>` to use a recording. `WinHelperBackend` takes an injectable `spawn`, so its lifecycle is tested on any OS with a fake helper. `ocrFile` reads words and boxes from a PNG with the Windows OCR engine (the same engine as a screen rectangle). `shots.text` is that read. `end()` stops a helper that was started for the file and never attached to a window. A machine that is not Windows gets `E_UNSUPPORTED`.
 - Verified on a real Windows 11 PC (docs/regression/hcr.md, section 3b, rounds 1 to 5). Attended checks still open: listed in hcr.md.
 
 ## Input (human tier)
@@ -30,8 +30,8 @@ Windows UI Automation driver behind the shared driver interface. `new WindowsDri
 
 ## Lifecycle
 
-- One long-lived PowerShell helper per session, JSON lines over stdio, script in `%LOCALAPPDATA%\playblocks\uia`.
+- One long-lived Windows helper per session (`playblocks-win.exe`, started directly: no PowerShell, no script, no compiler), JSON lines over stdio.
 - Every request has a time limit (30 s; 120 s for `attach` and `tree`; longer for long text). A request that does not answer stops the helper and fails with `E_TIMEOUT` naming the command.
 - When the helper stops after a window was attached, the session is dead: every call fails with `E_STATE` ("start the session again"). A new helper is never started silently, because it would have no window to guard input with.
-- A spawn failure or a broken pipe is a `PbError` (`E_UNSUPPORTED` when powershell.exe cannot start, `E_IO` otherwise), never an uncaught exception.
+- A spawn failure or a broken pipe is a `PbError` (`E_UNSUPPORTED` when the helper is missing or a security policy will not let it start, saying which; `E_IO` otherwise), never an uncaught exception.
 - `session stop` closes a window the session launched (`--app`) and leaves a window it attached to (`--window`, `--pid`) open. A stuck helper is killed after 2 s.

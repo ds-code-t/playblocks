@@ -7,8 +7,9 @@ import { tempDir } from '../../scripts/testkit.ts';
 import {
   checkGithubToken,
   forgetGithubAnswers,
-  installerPs1,
-  installerSh,
+  type InstallDeps,
+  installMachine,
+  winQuote,
   ipAllowed,
   MachineQueue,
   meets,
@@ -222,7 +223,7 @@ test('requirements and load balancing: "Windows 11 with Edge", minimum shares, t
   assert.match(pickMachine('Mac', cands, {}).why.join(), /does not meet "Mac"/);
 });
 
-test('the installer', () => {
+test('the installer sets the machine up itself: npm through node, a login start, no script or shell', () => {
   const o = {
     version: '1.2.0',
     allow: ['10.20.0.0/16'],
@@ -231,13 +232,47 @@ test('the installer', () => {
     name: 'vdi-07',
     tags: ['edge'],
   };
-  const ps = installerPs1(o);
-  assert.match(ps, /npm install --no-audit --no-fund playblocks@1\.2\.0/);
-  assert.match(ps, /machine\.serve --port 4460 --allow 10\.20\.0\.0\/16 --org acme --team qa/);
-  assert.match(ps, /-RunLevel Limited/, 'never as an administrator');
-  assert.doesNotMatch(ps, /actions-runner|RunnerToken/, 'the machine server only');
-  const shx = installerSh(o);
-  assert.match(shx, /systemctl --user enable --now playblocks-machine\.service/);
-  assert.doesNotMatch(shx, /actions-runner|RUNNER_TOKEN/, 'the machine server only');
-  assert.throws(() => installerSh({ ...o, allow: [] }), /--allow/);
+  const fake = (platform: string) => {
+    const ran: { cmd: string; args: string[] }[] = [];
+    const written = new Map<string, string>();
+    const helper: { cmd: string; args: Record<string, unknown> }[] = [];
+    const deps: InstallDeps = {
+      platform,
+      home: '/home/test',
+      node: '/usr/bin/node',
+      npmCli: '/usr/lib/npm-cli.js',
+      run: (cmd, args) => {
+        ran.push({ cmd, args });
+        return { status: 0, out: '' };
+      },
+      write: (f, t) => written.set(f, t),
+      exists: () => false,
+      helper: (cmd, args) => helper.push({ cmd, args }),
+    };
+    return { deps, ran, written, helper };
+  };
+  const win = fake('win32');
+  const p = installMachine(o, win.deps);
+  assert.deepEqual(win.ran[0], {
+    cmd: '/usr/bin/node',
+    args: ['/usr/lib/npm-cli.js', 'install', '--no-audit', '--no-fund', 'playblocks@1.2.0'],
+  });
+  assert.equal(win.helper[0].cmd, 'autostart');
+  assert.match(
+    String(win.helper[0].args.args),
+    /bin\.js machine\.serve --port 4460 --allow 10\.20\.0\.0\/16 --org acme --team qa --name vdi-07/,
+  );
+  assert.ok(!win.ran.some((r) => /powershell|cmd(\.exe)?$|^sh$/.test(r.cmd)), 'no script host or shell');
+  assert.match(p.serve.join(' '), /machine\.serve/);
+  const lin = fake('linux');
+  installMachine({ ...o, wholeRun: true }, lin.deps);
+  assert.match([...lin.written.values()].join(), /ExecStart="\/usr\/bin\/node" .*"--whole-run"/);
+  assert.deepEqual(lin.ran.at(-1)?.args, ['--user', 'enable', '--now', 'playblocks-machine.service']);
+  // --plan only says what it would do.
+  const planned = fake('darwin');
+  assert.match(JSON.stringify(installMachine(o, planned.deps, true).autostart), /launch agent/);
+  assert.equal(planned.ran.length + planned.written.size, 0);
+  assert.throws(() => installMachine({ ...o, allow: [] }, fake('linux').deps), /--allow/);
+  assert.equal(winQuote('C:\\Program Files\\node.exe'), '"C:\\Program Files\\node.exe"');
+  assert.equal(winQuote('plain'), 'plain');
 });

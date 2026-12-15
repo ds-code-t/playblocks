@@ -41,10 +41,16 @@ test("the machine's own commands: status when not running, pause and resume loca
   );
   const log = await op('machine.log', { who: 'eve', stateDir: state }, dir);
   assert.deepEqual(log.items, [{ login: 'eve', op: 'facts' }]);
-  const inst = await op('machine.install', { allow: '10.0.0.0/8', org: 'acme', version: '1.0.0' }, dir);
+  const inst = await op(
+    'machine.install',
+    { allow: '10.0.0.0/8', org: 'acme', version: '1.0.0', plan: true },
+    dir,
+  );
   assert.equal(inst.ok, true, JSON.stringify(inst));
-  assert.ok(existsSync(join(dir, 'machine-setup', 'install-machine.ps1')));
-  assert.ok(!existsSync(join(dir, '.github')), 'no workflow is written');
+  const plan = inst.items as { planned: boolean; serve: string[]; dir: string };
+  assert.equal(plan.planned, true);
+  assert.ok(plan.serve.includes('machine.serve'));
+  assert.ok(!existsSync(join(dir, 'machine-setup')), 'no script is written');
 });
 
 test('the machines list, its control (told or not), the pick, the desktop scan and the data names check', async (t) => {

@@ -43,11 +43,10 @@ export {
 export {
   forgetSystemProxy,
   loadSystemPac,
-  parseInternetSettings,
-  parseWinHttp,
   readSystemProxy,
   runPac,
   type SystemProxy,
   serverList,
   systemProxyFor,
+  type WindowsProxy,
 } from './sysproxy.ts';

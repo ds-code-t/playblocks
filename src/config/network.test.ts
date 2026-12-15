@@ -135,32 +135,14 @@ test('the doctor: valid certificates, machine-wide overrides, NODE_TLS_REJECT_UN
 });
 
 test('"system" and "environment": two entries, each chosen by name, no hidden precedence (G75)', async () => {
-  const { parseInternetSettings, parseWinHttp, readSystemProxy, runPac, serverList, systemProxyFor } =
-    await import('./sysproxy.ts');
-  const reg = `
-HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
-    ProxyEnable    REG_DWORD    0x1
-    ProxyServer    REG_SZ    http=corp:8080;https=corp:8443
-    ProxyOverride    REG_SZ    <local>;*.intra.example
-`;
-  assert.deepEqual(parseInternetSettings(reg), {
-    enabled: true,
-    server: 'http=corp:8080;https=corp:8443',
-    override: '<local>;*.intra.example',
-  });
+  const { readSystemProxy, runPac, serverList, systemProxyFor } = await import('./sysproxy.ts');
+  // What the Windows helper reads from Internet Options and WinHTTP.
+  const io = { enabled: true, server: 'http=corp:8080;https=corp:8443', override: '<local>;*.intra.example' };
   assert.deepEqual(serverList('http=corp:8080;https=corp:8443').byScheme, {
     http: 'corp:8080',
     https: 'corp:8443',
   });
-  assert.deepEqual(
-    parseWinHttp('Current WinHTTP proxy settings:\n\n    Direct access (no proxy server).'),
-    {},
-  );
-  assert.deepEqual(parseWinHttp('    Proxy Server(s) :  wh:3128\n    Bypass List     :  (none)'), {
-    server: 'wh:3128',
-  });
-  const run = (cmd: string) => (cmd === 'reg' ? reg : 'Direct access (no proxy server).');
-  const sp = readSystemProxy({ platform: 'win32', run });
+  const sp = readSystemProxy({ platform: 'win32', read: () => io });
   assert.match(sp.source, /Windows Internet Options/);
   assert.equal(systemProxyFor('https://shop.example/x', sp).server, 'http://corp:8443');
   assert.equal(systemProxyFor('http://shop.example/x', sp).server, 'http://corp:8080');
@@ -169,10 +151,18 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settin
   // WinHTTP when Internet Options sets nothing.
   const wh = readSystemProxy({
     platform: 'win32',
-    run: (cmd) =>
-      cmd === 'reg' ? '    ProxyEnable    REG_DWORD    0x0\n' : '    Proxy Server(s) :  wh:3128\n',
+    read: () => ({ enabled: false, winhttpServer: 'wh:3128', winhttpBypass: '*.local;<local>' }),
   });
   assert.match(wh.source, /WinHTTP: wh:3128/);
+  assert.deepEqual(wh.bypass, ['*.local', '<local>']);
+  // Settings that cannot be read are said to be unknown, never guessed.
+  const broken = readSystemProxy({
+    platform: 'win32',
+    read: () => {
+      throw new Error('the Windows helper is missing');
+    },
+  });
+  assert.match(broken.unknown ?? '', /helper is missing/);
   // An automatic proxy script.
   const pac = `function FindProxyForURL(url, host) {
     if (isPlainHostName(host) || shExpMatch(host, "*.intra.example")) return "DIRECT";
@@ -189,7 +179,10 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settin
   assert.equal(systemProxyFor('https://a.intra.example/', withPac).server, undefined);
   // On Linux, "system" reads the standard variables, and says so; "environment" always does.
   const env = { HTTPS_PROXY: 'http://env:1' };
-  assert.match(readSystemProxy({ platform: 'linux', env, run: () => '' }).source, /Linux .*env:1/);
+  assert.match(
+    readSystemProxy({ platform: 'linux', env, read: () => ({ enabled: false }) }).source,
+    /Linux .*env:1/,
+  );
   assert.match(
     chooseProxy(net({ proxy: 'environment' }), undefined, env).source,
     /^environment \(http:\/\/env:1/,

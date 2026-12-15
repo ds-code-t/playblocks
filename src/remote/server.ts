@@ -39,6 +39,7 @@ import { hostFacts } from './facts.ts';
 import { DEFAULT_LEASE_MS, gridBusy, MachineQueue, type TicketKind } from './queue.ts';
 import { dialRelay } from './relay.ts';
 import { playblocksVersion, playwrightVersion, versionMismatch } from './version.ts';
+import { wholeRunner } from './wholerun.ts';
 
 /** The port a machine server listens on unless told otherwise (not 4444: Selenium Grid's). */
 export const DEFAULT_MACHINE_PORT = 4460;
@@ -85,6 +86,8 @@ export const MACHINE_COMMANDS = [
   'unbench',
   'map.serve',
   'map.answer',
+  'run.start',
+  'run.status',
   'screen.frame',
   'screen.stop',
   'bye',
@@ -138,11 +141,20 @@ export interface MachineServerOptions {
   screenShare?: { logins?: string[]; maxMs?: number };
   /** Shown on the machine while its screen is shared (default: a line on the server's console). */
   onShare?: (who: string, on: boolean) => void;
+  /**
+   * Whole-run mode: initiators may have this machine check out a branch or commit of one of the
+   * organisation's repositories and run its tests here. Off unless this machine's own
+   * configuration turns it on; never by a caller. `gitBase` is where repositories are cloned from
+   * (default: the GitHub of the token check); a checkout unused `keepDays` days is deleted.
+   */
+  wholeRun?: { gitBase?: string; keepDays?: number };
 }
 
 interface Session {
   id: string;
   login: string;
+  /** The caller's GitHub token, kept in memory for its session only (whole-run clones). */
+  token?: string;
   run: string;
   user: string;
   initiator: string;
@@ -390,8 +402,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       if (mapLocks.get(run)?.token === body.token) mapLocks.delete(run);
       return { ok: true };
     }
-    // Records streamed back: with no initiator serving the run they stay here and
-    // arrive with the workflow's artifact.
+    // Records streamed back: with no initiator serving the run they stay in the run's checkout here.
     if (op === 'results') return { kept: 'machine' };
     throw new PbError('E_INPUT', `unknown map operation "${op}"`);
   };
@@ -477,6 +488,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
   sweep.unref();
 
   const shares = new Map<string, { from: number; frames: number }>();
+  let whole: ReturnType<typeof wholeRunner> | undefined;
   const command = async (s: Session, op: string, a: Record<string, unknown>): Promise<unknown> => {
     switch (op) {
       case 'facts':
@@ -614,6 +626,29 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
           };
         });
       }
+      case 'run.start': {
+        if (!o.wholeRun)
+          throw new PbError('E_DENIED', `${name} does not take whole runs`, {
+            possibleCause:
+              "the machine may not have turned whole-run mode on (it is the machine's own choice: machine.serve --whole-run)",
+          });
+        whole ??= wholeRunner({
+          stateDir: dir,
+          port,
+          gitBase:
+            o.wholeRun.gitBase ??
+            (o.github && o.github.api ? o.github.api.replace(/\/api\/v3\/?$/, '/') : 'https://github.com/'),
+          ...(o.github ? { owner: o.github.org } : {}),
+          ...(o.wholeRun.keepDays ? { keepDays: o.wholeRun.keepDays } : {}),
+        });
+        const st = whole.start(s.login, s.token, a);
+        log({ type: 'run.start', login: s.login, run: st.run, repo: st.repo, ref: st.ref });
+        return st;
+      }
+      case 'run.status': {
+        if (!whole) throw new PbError('E_NOT_FOUND', `no whole run "${String(a.run)}" on this machine`);
+        return whole.status(String(a.run));
+      }
       case 'map.answer': {
         const w = answered.get(String(a.id));
         if (!w) return null;
@@ -740,21 +775,24 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
           return fail(res, 409, 'E_VERSION', mismatch);
         }
         let login: string;
+        let token: string | undefined;
         if (localCaller(req, ip)) login = `local:${String(body.user ?? '')}`;
         else if (o.github === false) login = `loopback:${String(body.user ?? '')}`;
         else {
           const auth = String(req.headers.authorization ?? '');
-          const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1];
-          const a = await checkGithubToken(token, o.github, join(dir, 'github-cache.json'));
+          const bearer = /^Bearer\s+(.+)$/i.exec(auth)?.[1];
+          const a = await checkGithubToken(bearer, o.github, join(dir, 'github-cache.json'));
           if (!a.ok) {
             log({ type: 'refused', ip, why: 'github', login: a.login, says: a.why });
             return fail(res, 403, 'E_DENIED', `${name} refused the connection: ${a.why}`);
           }
           login = a.login!;
+          token = bearer;
         }
         const s: Session = {
           id: randomUUID(),
           login,
+          ...(token ? { token } : {}),
           run: String(body.run ?? randomUUID()),
           user: String(body.user ?? login),
           initiator: String(body.initiator ?? ip),
@@ -796,7 +834,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         const body = await readBody(req);
         const op = String(body.op);
         const args = (body.args ?? {}) as Record<string, unknown>;
-        if (op !== 'queue.wait' && op !== 'map.serve' && op !== 'queue.refresh')
+        if (op !== 'queue.wait' && op !== 'map.serve' && op !== 'queue.refresh' && op !== 'run.status')
           log({ type: 'cmd', login: s.login, run: s.run, ip, op, args: summary(op, args) });
         try {
           const result = await command(s, op, args);

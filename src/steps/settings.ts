@@ -1726,7 +1726,7 @@ export function profile(
 
 /** The levels of a named profile, outermost first: Pega/Claims is Pega, then Pega/Claims. */
 const namedLevels = (name: string): string[] => {
-  const parts = name.split(/[\/]/).filter(Boolean);
+  const parts = name.split(/[/]/).filter(Boolean);
   return parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter((n) => n.toLowerCase() !== 'default');
 };
 

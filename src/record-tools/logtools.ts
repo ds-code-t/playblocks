@@ -968,8 +968,8 @@ export const shotsText = defineOp({
       writeFileSync(file, buf);
     } else if (existsSync(resolve(ctx.cwd, i.ref))) file = resolve(ctx.cwd, i.ref);
     else file = picOf(resultsDir(ctx.cwd), i.ref, ctx.cwd).file;
-    const { PowerShellUiaBackend } = await import('../driver-windows/index.ts');
-    const backend = new PowerShellUiaBackend();
+    const { WinHelperBackend } = await import('../driver-windows/index.ts');
+    const backend = new WinHelperBackend();
     try {
       const words = await backend.ocrFile(file, box);
       const lines = words.length ? words.map((w) => `${w.text} @${w.rect.join(',')}`) : ['no words'];

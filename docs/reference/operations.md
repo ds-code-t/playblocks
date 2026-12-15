@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (372)
+## Operation (373)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -145,7 +145,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `logpoint.set` | Log an expression when a script line runs. The page does not pause | `npx playblocks logpoint.set <url> <line> <expr>` |
 | `logs` | Console messages and page errors of the session | `npx playblocks logs` |
 | `machine` | This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given) | `npx playblocks machine` |
-| `machine.install` | Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac): PlayBlocks and the machine server, started at logon as the test user | `npx playblocks machine.install --allow <allow> --org <org>` |
+| `machine.install` | Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server and start the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do | `npx playblocks machine.install --allow <allow> --org <org>` |
 | `machine.log` | The machine server's log of who sent what (newest last): connections, refusals, commands (typed text masked), tunnels, the queue | `npx playblocks machine.log` |
 | `machine.pause` | Pause this machine locally: it stays reachable and takes no new tests | `npx playblocks machine.pause [reason]` |
 | `machine.relay` | Run a relay for machines that may not open a port: they dial out to it, initiators ask it for a machine by name; it only joins the two encrypted streams. Runs until stopped | `npx playblocks machine.relay` |
@@ -159,6 +159,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `machines.pick` | Which machine a requirement ("Windows 11 with Edge", "tag:finance", a name) would get now, and why the others would not | `npx playblocks machines.pick <requirement>` |
 | `machines.remove` | Remove a machine from the list | `npx playblocks machines.remove <name>` |
 | `machines.resume` | Resume a machine paused centrally | `npx playblocks machines.resume <name> [reason]` |
+| `machines.run` | Whole-run mode: the machine checks out a branch or commit of this repository (cloned once, then only updated), installs it and runs its tests there, as the test user; this computer holds the run map and gets each test's records as it ends. The machine must allow it (machine.serve --whole-run) | `npx playblocks machines.run <machine>` |
 | `machines.screen` | A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked) | `npx playblocks machines.screen <machine>` |
 | `machines.unbench` | Put a benched machine back into rotation (its problem streak starts again) | `npx playblocks machines.unbench <name> [reason]` |
 | `make.into` | Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call | `npx playblocks make.into <kind> <name>` |

@@ -2,7 +2,7 @@
 // machine sends each finished test's record folder (and the pictures it points at, each once) to the
 // initiator over the connection the initiator already holds for the run map, so the record is local
 // in every mode. When no initiator serves the run, the machine's server just answers "kept here" and
-// the files arrive with the workflow's artifact at the end. Per test, not per entry: the live view of
+// the files stay in the run's checkout on the machine. Per test, not per entry: the live view of
 // a test still running reads the machine (later).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
