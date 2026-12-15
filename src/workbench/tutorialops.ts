@@ -1,0 +1,159 @@
+// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u). Tutorials are predefined
+// data shipped with the package (site/tutorials.js) and run in the Workbench with no agent; an agent
+// can list, start, move and stop one, but no op writes one. The person's progress lives in their
+// browser, never in the project. The scratch area is a canvas to try blocks on; nothing on it is
+// ever written under the project (its own page state, kept in the browser until cleared).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { defineOp, type OpTags, PbError } from '../registry/index.ts';
+import { collabOf } from './ops.ts';
+
+const TAGS: OpTags = {
+  input: ['human', 'control'],
+  view: ['human', 'full'],
+  on: ['cli', 'mcp', 'gui'],
+  effect: 'write',
+};
+const READ: OpTags = { ...TAGS, effect: 'read' };
+
+export type TutorialStep = {
+  title: string;
+  text: string;
+  target?: string;
+  scratch?: boolean;
+  until?: Record<string, string>;
+};
+export type Tutorial = { id: string; kind: string; title: string; block?: string; steps: TutorialStep[] };
+
+/** The shipped tutorials, read by the server as the page reads them (site/tutorials.js with the block catalog). */
+export function tutorials(): Tutorial[] {
+  const site = join(import.meta.dirname, 'site');
+  const box: { globalThis: { pbTutorials?: { all(): Tutorial[] } } } = { globalThis: {} };
+  runInNewContext(readFileSync(join(site, 'blockcatalog.js'), 'utf8'), box);
+  runInNewContext(readFileSync(join(site, 'tutorials.js'), 'utf8'), box);
+  // Plain copies: values made in the sandbox carry its own prototypes.
+  return JSON.parse(JSON.stringify(box.globalThis.pbTutorials!.all()));
+}
+
+export const tutorialList = defineOp({
+  name: 'tutorial.list',
+  summary:
+    'The built-in Workbench tutorials (one walks through the Workbench and builds a click step; one per block kind): id, title, steps. They ship with PlayBlocks; no op writes one',
+  tags: READ,
+  params: {
+    kind: { type: 'string', enum: ['workbench', 'block'], desc: 'only this kind' },
+    steps: { type: 'boolean', desc: 'include each step (title, text, what it points at, what it waits for)' },
+  },
+  run(i: { kind?: string; steps?: boolean }) {
+    return tutorials()
+      .filter((t) => !i.kind || t.kind === i.kind)
+      .map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        title: t.title,
+        ...(t.block ? { block: t.block } : {}),
+        ...(i.steps ? { steps: t.steps } : { count: t.steps.length }),
+      }));
+  },
+});
+
+export const tutorialStart = defineOp({
+  name: 'tutorial.start',
+  summary:
+    'Start a tutorial in the Workbench window for the person (tutorial.list names them; "workbench" is the first one). It goes one step at a time and waits for the person',
+  tags: TAGS,
+  host: 'session',
+  params: {
+    id: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'the tutorial id, e.g. workbench or block:pb_phrase',
+    },
+    step: { type: 'number', desc: 'start at this step, counted from 1' },
+  },
+  run(i: { id: string; step?: number }, ctx) {
+    if (!tutorials().some((t) => t.id === i.id))
+      throw new PbError('E_INPUT', `no tutorial "${i.id}" (tutorial.list lists them)`);
+    return collabOf(ctx).gui({ action: 'tutorial', start: i.id, ...(i.step ? { step: i.step } : {}) });
+  },
+});
+
+export const tutorialState = defineOp({
+  name: 'tutorial.state',
+  summary:
+    'The running tutorial and its step, whether it waits for the person, and the progress kept in the browser',
+  tags: READ,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial' }),
+});
+
+export const tutorialNext = defineOp({
+  name: 'tutorial.next',
+  summary: "The running tutorial's next step; refused while the step waits for the person to do it",
+  tags: TAGS,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', next: true }),
+});
+
+export const tutorialBack = defineOp({
+  name: 'tutorial.back',
+  summary: "The running tutorial's previous step",
+  tags: TAGS,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', back: true }),
+});
+
+export const tutorialStop = defineOp({
+  name: 'tutorial.stop',
+  summary: 'Stop the running tutorial (its progress stays in the browser)',
+  tags: TAGS,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', stop: true }),
+});
+
+export const scratchOpen = defineOp({
+  name: 'scratch.open',
+  summary:
+    'Open the scratch area in the Workbench: a canvas to try blocks on, never saved into the project (kept in the browser until cleared); --close closes it',
+  tags: TAGS,
+  host: 'session',
+  params: { close: { type: 'boolean', desc: 'close it instead (what is on it stays)' } },
+  run: (i: { close?: boolean }, ctx) =>
+    collabOf(ctx).gui(i.close ? { action: 'scratch', close: true } : { action: 'scratch', open: true }),
+});
+
+export const scratchState = defineOp({
+  name: 'scratch.state',
+  summary: 'What is on the scratch area: whether it is open, its block kinds and its sentence steps',
+  tags: READ,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'scratch' }),
+});
+
+export const scratchClear = defineOp({
+  name: 'scratch.clear',
+  summary: 'Take everything off the scratch area (it only ever lived in the browser)',
+  tags: TAGS,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'scratch', clear: true }),
+});
+
+export const tutorialOps = [
+  tutorialList,
+  tutorialStart,
+  tutorialState,
+  tutorialNext,
+  tutorialBack,
+  tutorialStop,
+  scratchOpen,
+  scratchState,
+  scratchClear,
+];

@@ -4,6 +4,7 @@ import { ops as wbOps } from './ops.ts';
 import { projectOps } from './projectops.ts';
 import { defsOps } from './defsops.ts';
 import { snapOps } from './snapops.ts';
+import { tutorialOps } from './tutorialops.ts';
 import { specReadOps } from './specread.ts';
 import { startOps } from './startop.ts';
 
@@ -31,4 +32,12 @@ export {
   type SpecModel,
   splitStatements,
 } from './spec.ts';
-export const ops = [...wbOps, ...startOps, ...projectOps, ...defsOps, ...specReadOps, ...snapOps];
+export const ops = [
+  ...wbOps,
+  ...startOps,
+  ...projectOps,
+  ...defsOps,
+  ...specReadOps,
+  ...snapOps,
+  ...tutorialOps,
+];

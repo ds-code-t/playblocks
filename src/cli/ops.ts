@@ -70,6 +70,8 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'chat',
       'guide',
       'wb',
+      'tutorial',
+      'scratch',
       'workbench',
       'palette',
       'pause',
