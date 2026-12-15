@@ -1042,13 +1042,16 @@ export interface CustomStep {
 
 const custom: CustomStep[] = [];
 
-/** Register a project sentence. The pattern must match a whole phrase. */
+/** Register a project sentence. The pattern must match a whole phrase; a name given again is redefined. */
 export function registerSentence(name: string, pattern: RegExp, opts: { override?: boolean } = {}): void {
-  custom.push({
+  const step = {
     name,
     pattern: new RegExp(`^(?:${pattern.source})$`, pattern.flags.replace('g', '')),
     override: opts.override,
-  });
+  };
+  const at = custom.findIndex((c) => c.name === name);
+  if (at < 0) custom.push(step);
+  else custom[at] = step;
 }
 
 // ---------- splitting ----------
@@ -1895,27 +1898,42 @@ export function writeAction(a: StepAction): string {
  * Read a step. The grammar backbone reads it and the binder turns its one reading into the plan
  *: what may be written, and what it means, comes from the templates.
  * A sentence the project registered by pattern (registerSentence) still runs when the grammar does
- * not read the line, with a hint to write it as a word of the project's grammar.
+ * not read the line, with a hint to write it as a word of the project's grammar. A line has one
+ * reading: when the grammar reads it and a project pattern matches it too, it is an error unless that
+ * pattern was given with `override` (then the project's step runs), and two project patterns that
+ * match the same line are an error.
  */
 export function parseSentence(sentence: string): Plan {
+  const s = sentence.trim().replace(/[.:]$/, '');
+  const own = custom.filter((c) => c.pattern.test(s));
+  if (own.length > 1)
+    throw new PbError(
+      'E_INPUT',
+      `"${s}" matches ${own.length} project steps (${own.map((c) => `/${c.pattern.source}/`).join(', ')}): a line has one reading; change one pattern so they do not overlap`,
+    );
+  const asCustom = (c: CustomStep, m: RegExpExecArray): Plan => ({
+    sentence,
+    actions: [
+      { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) },
+    ],
+    phrases: [{ kind: 'action', text: s }],
+    raw: { phrases: [s], joins: [] },
+  });
+  let plan: Plan;
   try {
-    return bindLine(sentence, stepEngine());
+    plan = bindLine(sentence, stepEngine());
   } catch (e) {
-    const s = sentence.trim().replace(/[.:]$/, '');
-    for (const c of custom) {
-      const m = c.pattern.exec(s);
-      if (m)
-        return {
-          sentence,
-          actions: [
-            { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) },
-          ],
-          phrases: [{ kind: 'action', text: s }],
-          raw: { phrases: [s], joins: [] },
-        };
-    }
+    const c = own[0];
+    if (c) return asCustom(c, c.pattern.exec(s)!);
     throw e;
   }
+  const c = own[0];
+  if (!c) return plan;
+  if (c.override) return asCustom(c, c.pattern.exec(s)!);
+  throw new PbError(
+    'E_INPUT',
+    `"${s}" is a sentence the grammar reads, and the project step /${c.pattern.source}/ matches it too: a line has one reading; write the project step in other words, or define it with { override: true } so it runs in place of the grammar's reading`,
+  );
 }
 
 // ---------- the phrase table ----------
