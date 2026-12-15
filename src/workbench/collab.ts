@@ -534,7 +534,8 @@ export class Collab extends EventEmitter {
         );
       }, ms);
       this.#gui.set(id, { resolve, reject, timer });
-      this.log('wb', { id, ...action });
+      // A snapshot read is not something the person did or saw: it stays out of the event log.
+      if (action.action !== 'snap') this.log('wb', { id, ...action });
       this.emit('event', { type: 'wb', id, ...action });
     });
   }

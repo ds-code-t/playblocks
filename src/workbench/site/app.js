@@ -4947,6 +4947,15 @@
     reportGui();
   };
   async function onGui(e) {
+    // A snapshot read (wb.snap) changes nothing and shows nothing: no cue, no status, no report.
+    if (e.action === 'snap') {
+      try {
+        await call('wb.done', { id: e.id, ok: true, result: window.pbSurfaceSnap.snap(e) });
+      } catch (err) {
+        await call('wb.done', { id: e.id, ok: false, err: err.message }).catch(() => {});
+      }
+      return;
+    }
     try {
       let result = {};
       if (e.action === 'open') {

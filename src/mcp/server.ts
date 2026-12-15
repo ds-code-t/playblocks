@@ -169,6 +169,9 @@ async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
     if (v)
       grammar = `\nGrammar: version ${v}. grammar_card gives the whole step language; keep it and read it again only when this version changes. grammar_suggest turns rough words into the exact ones.`;
   }
+  // What the person sees (Dan, 2026-12-14): the window's snapshot, for when it matters, not by default.
+  if (reg.has('wb.snap'))
+    grammar += `\nWhat the person sees: wb_snap gives the Workbench window in tagged parts, for when it matters exactly what they see (above all when you and they are confused about a screen), for debugging PlayBlocks, or when they ask; not for routine reads (wb_state). Read its counter first: wb_snap --since <counter> says "same" in a few bytes.`;
   return lines.length
     ? `${MCP_INSTRUCTIONS}${grammar}\nGroups:\n${lines.join('\n')}`
     : `${MCP_INSTRUCTIONS}${grammar}`;
