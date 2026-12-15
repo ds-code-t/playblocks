@@ -149,7 +149,7 @@ Second full run, test clone at `9bb71d1d`, after `npm ci` and `npm run build`:
 
 ### B6 and B11 (medium). Two pill magnifier tests fail intermittently, also when run alone
 
-- Where: `src/workbench/steps34.e2e.ts:179` (B6: the wait for one Ctrl+Z to take back the magnifier's whole visit times out after 30 s) and `src/workbench/pills.e2e.ts:92` (B11: `locator.uncheck` on `#pill-layers li[data-layer="override"] input` reports "Clicking the checkbox did not change its state").
+- Where: `src/workbench/steps34.e2e.ts:179` (B6: the wait for one Ctrl+Z to take back the magnifier's whole visit times out after 30 s) and the `pills` e2e test (line 92) (B11: `locator.uncheck` on `#pill-layers li[data-layer="override"] input` reports "Clicking the checkbox did not change its state").
 - Observed: `steps34` failed at concurrency 4 (part 1) and 8 (second full run) and passed in the first full run. Run alone, both failed once (11:25 MST) and then passed (11:26 MST).
 - Expected: both pass every time. A person's Ctrl+Z after Esc always takes the visit back, and a click on the layer checkbox always changes it.
 

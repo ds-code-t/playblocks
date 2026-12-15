@@ -520,8 +520,9 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 **PB-HCR-79 The master block frames the open file (P)** — new (A63) — `src/workbench/masterframe.e2e.ts`, `ui2026.e2e.ts`
 - Pass: the master block is the canvas's outer block, slim by default, opens in place with its options in the Inspector, and is never written into the spec.
 
-**PB-HCR-80 The pill magnifier (P)** — new (A68) — `src/workbench/pills.e2e.ts`, `steps34.e2e.ts`
-- Pass: every value grows in place; Esc closes it; one Ctrl+Z takes the whole visit back; no dialog.
+**PB-HCR-80 Steps as lines of phrase blocks; the examples gallery (P)** — new (Dan, 2026-12-15) — `src/workbench/sentence.e2e.ts`
+- Steps: P opens a test with an `if … then:` line, a query with a part clipped on and a check; clicks the folded query; clicks "+ else" at the foot of the if's C; picks another claim on the check; saves; drags an `if` from Build a step onto the canvas; opens the Gallery and runs "An if over nested steps (the colon)".
+- Pass: each sentence is one line of phrase blocks; the folded query opens in place; the else line appears under the if; only the edited lines change in the file; the dropped if becomes a step line; the gallery's log says the if did not hold and the else ran, and nothing is written into the project.
 
 **PB-HCR-81 Given lines (P, A)** — `src/workbench/fused.e2e.ts`
 - Pass: `given` lines show on top of the next step; saving writes them byte for byte; a thing is found only when first used.

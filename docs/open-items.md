@@ -4,6 +4,9 @@ Everything still open, easiest first within each section. Strike an item in the 
 
 ## To decide with Dan
 
+- The examples gallery holds four examples (an inline if and else, an if over nested steps, a query with parts, checks). Fill it for every block kind once Dan has judged the look.
+- Judgment calls in the step blocks (2026-12-15), for review: an if with nothing after it is written `if X then:`; a dragged block opens no L under a plain step (nesting needs the colon, so a step is never nested by accident); a line whose last phrase is dragged away goes too; a phrase dropped on a filled slot goes in front of the one there; a query folds when it has a part or is longer than 34 characters; the Explorer's Tests tab shows test files only, with flows, element types and data in tabs of their own and the duplicate mode icons on the left rail gone.
+
 - Whether "Edit the original" is offered for a definition shipped with PlayBlocks. Recommended: no (editing makes a copy; the installed package is never written to). It stays offered, behind a warning, for a definition a project profile owns.
 - Whether `where` (`the Cell where the text is "Ann"`) is needed beside `with`. Change nothing until Dan decides; look at it after the GUI and direct-use testing.
 - `letters only` as a comparison adverb.
@@ -57,16 +60,20 @@ The editor:
 - Per-term allow-lists: defining a term shows the editor's menus with a check box on each entry; both sides must allow a pairing; a refused one is greyed with its reason ("the Textbox does not accept checked").
 - A typed word that matches nothing offers "define 'Promo banner' in …", starting at the current flow and warning for a wider scope; until defined, the step is marked and does not run. Words defined outside the current scope show as greyed suggestions with where they live.
 - With a block selected, toolbox blocks that cannot attach are greyed with the reason; while dragging, the slots that would take the block light up.
-- The query view: clicking a query draws what it means (nested boxes for `in` and `with`, the picked item lit, the claim last); a whole query in a slot is one selectable, outlined entity.
+- The query view: clicking a query draws what it means on the page (nested boxes for `in` and `with`, the picked item lit, the claim last). The query object itself (one outlined block, folded with its parts, opened in place) is built.
 - Dead-code shading: a step that can never run (under `for no`, an else after `if true`) is shaded, with the reason on hover.
 - Unused names: a name given with `as` that nothing uses is flagged.
 - Deltas on references: the pill keeps its own colour; editing asks "change just here / make my own copy / edit the original"; the changes show as a tree (the library side exists).
 - A lock block that wraps steps, with its key, slots, gap and weight (the runtime exists).
 - Snapshot provenance shown as colours in the overlay (a node from pixels or a suspect node tinted).
 - Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
-- Removing a part of a long query in place with × on hover.
+- Removing any part of a query in place with × on hover (today its menu takes off the last part).
+- A value in a step is a text block: the reference picker of the pills (the data tree, layers, defaults, kinds) is not on it yet, nor the coloured outline of an external reference.
+- An adverb or option on a phrase (`loosely`, `within 0.01`, `to the test`) offered from the phrase's own menu, each read by the grammar first; today it is typed into the line or comes from the gallery.
 
 Agents and the Workbench window:
+
+- Human mode cannot drive the block canvas: the toolbox's groups and the blocks are not on the outline's list of targets, and there is no click at a point on the screen, so a human-mode session on the Workbench stops at the canvas (found walking through the Workbench in human mode, 2026-12-15).
 
 - A size and time budget for `wb.snap`, set from a measured Windows run.
 - A nested profile's element types say which profile defines them in `profile.effective`.
