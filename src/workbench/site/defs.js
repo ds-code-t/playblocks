@@ -107,6 +107,9 @@
   ];
   function partsOf(pointer) {
     const s = pointer.split('/');
+    // The project's own (root files): project/types/Picker/searchable.
+    if (s[0] === 'project' && s.length >= 3)
+      return { profile: null, section: s[1], key: s[2], path: s.slice(3) };
     if (s[0] !== 'profiles' || s.length < 4) return null;
     // The group is the last group name before the entry: a variant (types/Dropdown/searchable) keeps its type as key.
     let g = -1;
@@ -211,6 +214,21 @@
       return;
     }
     const p = partsOf(n.pointer);
+    if (p && p.profile === null) {
+      // The project's own type: edited in place as blocks, saved to the project's root file.
+      if (p.section === 'types') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Open as blocks';
+        btn.addEventListener('click', () =>
+          window.pbDefEditor
+            .open(p.key, { path: p.path, readOnly: false })
+            .catch((err) => status(err.message, true)),
+        );
+        box.append(btn);
+      }
+      return;
+    }
     if (p?.section === 'words') return inspectWord(n, p, box);
     if (p?.section === 'valuetypes') return inspectValueType(n, p, box);
     if (n.kind === 'group' && n.pointer.endsWith('/words')) return inspectWords(n, box);

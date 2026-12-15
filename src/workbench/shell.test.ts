@@ -110,7 +110,7 @@ test('defs.tree reads the Definitions tree with marks; defs.usage counts what an
     };
     assert.deepEqual(
       (await run('defs.tree')).nodes.map((n) => n.pointer),
-      ['master', 'grammar', 'builtin', 'profiles'],
+      ['master', 'grammar', 'builtin', 'profiles', 'project'],
     );
     const types = (await run('defs.tree', 'defs:profiles/Pega/types')).nodes;
     assert.deepEqual(
@@ -172,4 +172,37 @@ test('no empty sandboxed frame is made at load; picture.js makes each frame when
     assert.match(html, new RegExp(`data-frame-slot="${id}"`), `${id} keeps its place`);
   const js = readFileSync(join(import.meta.dirname, 'site', 'picture.js'), 'utf8');
   assert.match(js, /FRAMES = new Set\(\['#pic-frame', '#run-saved', '#run-live'\]\)/);
+});
+
+test("an element type saved without a profile shows under the project's own definitions (Grok GUI finding 6)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-defsproj-'));
+  try {
+    const run = async (...a: string[]) => {
+      const e = await main(a, { out: () => {}, cwd: dir, env: {} });
+      assert.ok(e.ok, JSON.stringify(e));
+      return (e.items as Record<string, unknown>[])[0] as {
+        nodes: { name: string; pointer: string; mark?: string }[];
+      };
+    };
+    await run(
+      'categories.set',
+      'Picker',
+      '--variants',
+      JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', find: 'css=.search-pick' }]),
+    );
+    assert.ok((await run('defs.tree')).nodes.some((n) => n.pointer === 'project'));
+    assert.deepEqual(
+      (await run('defs.tree', 'project/types')).nodes.map((n) => `${n.name} ${n.mark}`),
+      ['picker own'],
+    );
+    assert.deepEqual(
+      (await run('defs.tree', 'project/types/picker')).nodes.map((n) => n.name),
+      ['picker/searchable', 'searchable'],
+    );
+    assert.ok(
+      (await run('defs.tree', '--find', 'Picker')).nodes.some((n) => n.pointer === 'project/types/picker'),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -137,6 +137,14 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
         expandable: true,
       },
       { name: 'Project profiles', pointer: 'profiles', kind: 'profiles', expandable: true },
+      // The project's own definitions outside any profile (its root files): what categories.set and
+      // valuetypes.save write without --profile (Grok GUI finding 6).
+      {
+        name: "The project's own (outside profiles)",
+        pointer: 'project',
+        kind: 'profiles',
+        expandable: true,
+      },
     ];
   const [top, ...rest] = segs;
   if (top === 'grammar') {
@@ -198,6 +206,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
     }
     return out;
   }
+  if (top === 'project') return projectChildren(ctx, rest, p);
   if (top !== 'profiles') throw new PbError('E_NOT_FOUND', `no Definitions node ${segs.join('/')}`);
   const names = await profileNames(ctx);
   // A profile path is the longest prefix of rest that names a profile; what follows is group/entry.
@@ -384,6 +393,86 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
     }));
 }
 
+type RawVariant = {
+  name?: string;
+  find?: string;
+  query?: string;
+  ref?: string;
+  usual?: string;
+  variants?: RawVariant[];
+};
+const variantName = (v: RawVariant, k: number) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
+
+/** The project's own element types and value types, from its root files. */
+async function projectChildren(
+  ctx: OpContext,
+  rest: string[],
+  p: (...s: string[]) => string,
+): Promise<DefNode[]> {
+  if (!rest.length)
+    return [
+      { name: 'Element types', pointer: p('types'), kind: 'group', expandable: true },
+      { name: 'Value types', pointer: p('valuetypes'), kind: 'group', expandable: true },
+    ];
+  const [group, ...leaf] = rest;
+  if (group === 'types') {
+    const own = (
+      await read<{ name: string; source: string; query?: string }[]>(ctx, 'categories.list')
+    ).filter((c) => c.source === 'project' || c.source === 'project copy');
+    if (!leaf.length) {
+      const out: DefNode[] = [];
+      for (const c of own) {
+        const d = await read<{ variants?: RawVariant[] }>(ctx, 'categories.show', { name: c.name });
+        out.push({
+          name: c.name,
+          pointer: p(c.name),
+          kind: 'entry',
+          mark: c.source === 'project copy' ? 'overrides' : 'own',
+          from: 'the project',
+          detail: preview(c.query ?? ''),
+          expandable: !!d.variants?.length,
+        });
+      }
+      return out;
+    }
+    const d = await read<{ variants?: RawVariant[] }>(ctx, 'categories.show', { name: leaf[0] });
+    let vs = d.variants ?? [];
+    for (const seg of leaf.slice(1)) {
+      const v = vs.find((x, k) => variantName(x, k).toLowerCase() === seg.toLowerCase());
+      if (!v) throw new PbError('E_NOT_FOUND', `no variant ${leaf.join('/')}`);
+      vs = v.variants ?? [];
+    }
+    return vs.map((v, k) => ({
+      name: variantName(v, k),
+      pointer: p(variantName(v, k)),
+      kind: 'entry' as const,
+      mark: 'own' as const,
+      from: 'the project',
+      detail: v.ref ? `uses ${v.ref}` : v.usual ? `the usual ${v.usual}` : preview(v.find ?? v.query ?? ''),
+      expandable: !!v.variants?.length,
+    }));
+  }
+  if (group === 'valuetypes') {
+    const vts = await read<{ name: string; from?: string; description?: string; profile?: string }[]>(
+      ctx,
+      'valuetypes.list',
+      {},
+    );
+    return vts
+      .filter((v) => v.from && v.from !== 'PlayBlocks' && !v.profile && !v.from.startsWith('profiles/'))
+      .map((v) => ({
+        name: v.name,
+        pointer: p(v.name),
+        kind: 'entry' as const,
+        mark: 'own' as const,
+        from: 'the project',
+        detail: v.description ? preview(v.description) : '',
+        expandable: false,
+      }));
+  }
+  throw new PbError('E_NOT_FOUND', `no group ${group} in the project's own definitions`);
+}
+
 /** Counts on a group row: own, overriding, inherited. */
 async function groupCounts(ctx: OpContext, profile: string, group: string) {
   const eff = await read<{ entries: Effective[] }>(ctx, 'profile.effective', {
@@ -426,6 +515,16 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
         kind: 'entry',
         mark: v.from === 'PlayBlocks' ? 'locked' : 'own',
         detail: 'value type',
+        expandable: false,
+      });
+  for (const c of await read<{ name: string; source: string }[]>(ctx, 'categories.list'))
+    if ((c.source === 'project' || c.source === 'project copy') && has(c.name))
+      out.push({
+        name: c.name,
+        pointer: `project/types/${c.name}`,
+        kind: 'entry',
+        mark: 'own',
+        detail: "the project's element type",
         expandable: false,
       });
   for (const n of await profileNames(ctx)) {
