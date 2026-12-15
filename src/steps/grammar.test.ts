@@ -43,9 +43,17 @@ test('quoted values keep backslashes that do not escape a quote', () => {
   assert.equal(b.value, 'a\\nb');
 });
 
-test("the schema has help for every action and every one of PlayBlocks' $ functions", async () => {
+test("every action is explained by a word of the registry, and every one of PlayBlocks' $ functions has help", async () => {
   const { schema } = await import('./grammar.ts');
+  const { stepEngine } = await import('./core.ts');
   const { FUNCTION_HELP, queryFunctionNames } = await import('../template/index.ts');
-  for (const v of schema().verbs) assert.ok(v.help, `no help for ${v.verb}`);
+  const keys = stepEngine()
+    .defs.words.filter((w) => w.about)
+    .map((w) => w.key.toLowerCase());
+  for (const v of schema().verbs)
+    assert.ok(
+      v.words.some((w) => keys.some((k) => w.toLowerCase() === k || w.toLowerCase().startsWith(`${k} `))),
+      `no word of the registry explains ${v.verb} (${v.words.join(', ')})`,
+    );
   for (const f of queryFunctionNames()) assert.ok(FUNCTION_HELP[f], `no help for $${f}`);
 });

@@ -8,12 +8,13 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Phase 2. Generated from the registry
+## Phase 2. The logical explorer
 
-- `docs/reference/`: one generated page per kind (grammar, element types, value types, settings, operations), never edited by hand.
-- Block hover information and the Inspector's text come from the entry's explanation.
-- `grammar.card` and `grammar.suggest` read the registry.
+The reference pages (`docs/reference/`, one per kind, written by `npm run backbone` and checked in `npm run check`), the block hover and Block info (each word of a step explained by `grammar.explain`), `grammar.card` and `grammar.suggest` already read the registry. Left:
+
 - A logical explorer in the Workbench, built from the registry: the profile hierarchy, then the kinds, then each entry, whatever file it lives in. Each entry shows its real file path with a jump to it; adding a word, a template or any definition there writes it to the right file. The Files view stays beside it. The Definitions tree becomes this explorer (profile > group > entry, opened in Blockly with the same click rule as everywhere else).
+
+Design: `defs.tree` reads `grammar.words --here` for each profile of the hierarchy (PlayBlocks, the project, each profile folder nested) and groups the entries by kind; an entry row carries its `where` (from and file) and the mark it has today (locked, inherited, own, overrides). Adding goes through one operation that routes by kind to the operation that owns the file (`profile.grammar` for words and templates, `categories.set` for element types, `valuetypes.save` for value types, the settings block for settings, signals and triggers).
 
 ## Phase 3. Settings and profiles are one thing
 

@@ -280,6 +280,24 @@ window.pbBlocks = (() => {
   // sentences the parser reads. The server writes the sentence back (phrases.write), keeping
   // unchanged phrases exactly as they were typed.
   const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
+  /** What the words at the start of a text are, from the registry (phrases.schema's about): the longest word that fits. */
+  const aboutOf = (text) => {
+    const about = schema().about || {};
+    const t = String(text ?? '').toLowerCase();
+    const key = Object.keys(about)
+      .filter((k) => t === k.toLowerCase() || t.startsWith(`${k.toLowerCase()} `))
+      .sort((a, b) => b.length - a.length)[0];
+    return key ? about[key] : '';
+  };
+  /** What a runner action is: the explanation of the grammar word its sentence starts with. */
+  const actionAbout = (verb) => {
+    const v = (schema().verbs || []).find((x) => x.verb === verb);
+    for (const w of v?.words ?? []) {
+      const a = aboutOf(w);
+      if (a) return a;
+    }
+    return '';
+  };
   /** The block's styles, from the one style dictionary agents read too. */
   const stylesNote = (block) => {
     const ids = window.pbStylesOf?.(block) ?? [];
@@ -1063,7 +1081,6 @@ window.pbBlocks = (() => {
       }
       // "User Alice" in the sentence; the dropdown shows the names ("User" alone is the test's own).
       const actors = ['(current)', 'I', 'User', ...(schema().actors || []).map((x) => x.name)];
-      const help = schema().help || {};
       this.initial_ = [];
       // Rows naming something under the hood: a phrase kept as text marks the whole step instead.
       const hoodRows = [];
@@ -1271,7 +1288,7 @@ window.pbBlocks = (() => {
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The action's help shows in Block info (Dan, voice, 2026-12-14 3:48 PM: the info icon is retired).
-        verb.setTooltip?.(help[a.verb] || '');
+        verb.setTooltip?.(actionAbout(a.verb));
         const text = (name, v) => pill(name, v);
         const saveRow = () => {
           drop(
@@ -3124,22 +3141,22 @@ window.pbBlocks = (() => {
   };
 
   /**
-   * What a block is, for Block info: a short line for the hover
-   * tooltip, and the details for the Inspector's Block info tab. From the block catalog, the
-   * schema's help for each action on a sentence step, and the style dictionary.
+   * What a block is, for Block info: a short line for the hover tooltip (with what its first word
+   * is, from the registry), and the details for the Inspector's Block info tab. From the block
+   * catalog, the registry's explanation of each action's word, and the style dictionary.
    */
   function info(block) {
     const cat = window.pbBlockCatalog?.blocks.find((x) => x.type === block.type);
     const name = cat?.name ?? block.type.replace(/^pb_/, '');
-    const help = schema().help || {};
     const verbs = (block.actions_ ?? []).map((a) => a?.verb).filter(Boolean);
-    const short = `${name}${verbs.length ? `: ${verbs.join(', ')}` : ''} (${block.type})`;
+    const what = verbs.length ? actionAbout(verbs[0]) : '';
+    const short = `${name}${verbs.length ? `: ${verbs.join(', ')}` : ''} (${block.type})${what ? `\n${what}` : ''}`;
     return {
       short,
       name,
       type: block.type,
       ...(cat?.help ? { about: cat.help } : {}),
-      actions: verbs.map((v) => ({ verb: v, help: help[v] || '' })),
+      actions: verbs.map((v) => ({ verb: v, help: actionAbout(v) })),
       styles: stylesNote(block).trim(),
       text: firstLine(block.toString()),
     };
@@ -3147,6 +3164,7 @@ window.pbBlocks = (() => {
 
   return {
     info,
+    aboutOf,
     load,
     fromModel: toBlockly,
     foldOrUnfold,

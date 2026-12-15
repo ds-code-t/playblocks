@@ -19,7 +19,7 @@ npx playblocks grammar.templates --makes Filter         # the templates, all or 
 npx playblocks grammar.prove --definitions shop.json    # the proof for a project's own words on top of the shipped ones
 npx playblocks grammar.keep shop.json                   # the same, and keep the passing proof beside the file (shop.proof.json)
 npx playblocks grammar.read 'nudge the Basket' --definitions shop.json   # read, look up or list with a project's words
-npm run backbone                        # after changing a shipped definition: prove, keep the hash, rewrite the page
+npm run backbone                        # after changing a shipped definition: prove, keep the hash, rewrite the reference pages
 ```
 
 ## Files

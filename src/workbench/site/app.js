@@ -991,11 +991,10 @@
   // the row it was added from; a new step after the selected block.
   async function pickerEntries() {
     const sc = window.pbSchema || {};
-    const help = sc.help || {};
     const out = [];
     for (const [label, key] of window.pbBlocks.MENU) {
       const fresh = window.pbBlocks.MENU.find((m) => m[1] === key)[2]();
-      out.push({ group: 'Phrase', label, help: help[fresh.verb] || '', action: fresh });
+      out.push({ group: 'Phrase', label, help: window.pbBlocks.aboutOf(label), action: fresh });
     }
     // The project's own steps and functions, read from source (never run), with their help.
     const projectSteps = [...(sc.steps || [])];

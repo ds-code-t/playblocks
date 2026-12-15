@@ -15,7 +15,7 @@ test('no block carries the info icon any more', () => {
   assert.match(js, /function info\(block\)/, 'pbBlocks.info gives the details');
 });
 
-test('hover gives the short line and a click fills Block info', () => {
+test('hover gives the short line and a click fills Block info, with each word explained by the registry', async () => {
   const listeners: ((e: Record<string, unknown>) => void)[] = [];
   const block = {
     type: 'pb_phrase',
@@ -37,7 +37,18 @@ test('hover gives the short line and a click fills Block info', () => {
     },
   };
   let tab = '';
+  const asked: unknown[] = [];
   const window = {
+    pbApi: {
+      call: async (op: string, input: unknown) => {
+        asked.push([op, input]);
+        return [
+          {
+            words: [{ word: 'click', kind: 'verb', about: 'Clicks it.', example: 'click the "Save" Button' }],
+          },
+        ];
+      },
+    },
     Blockly: { Events: { BLOCK_CREATE: 'create', CLICK: 'click' } },
     pbWorkspace: ws,
     pbBlocks: {
@@ -55,9 +66,14 @@ test('hover gives the short line and a click fills Block info', () => {
       setInspectorTab: (t: string) => (tab = t),
     },
   };
+  const made: { textContent: string }[] = [];
   const document = {
     querySelector: (s: string) => (s === '#block-info' ? box : null),
-    createElement: () => ({ textContent: '', className: '', append() {} }),
+    createElement: () => {
+      const el = { textContent: '', className: '', append() {} };
+      made.push(el);
+      return el;
+    },
   };
   runInNewContext(site('blockinfo.js'), { window, document, setTimeout });
   assert.equal(typeof block.tooltip, 'function');
@@ -65,4 +81,10 @@ test('hover gives the short line and a click fills Block info', () => {
   for (const f of listeners) f({ type: 'click', blockId: 'b1' });
   assert.equal(box.children[0].textContent, 'sentence step');
   assert.equal(tab, 'info');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(
+    JSON.stringify(asked),
+    JSON.stringify([['grammar.explain', { text: 'click the "Save" Button' }]]),
+  );
+  assert.ok(made.some((e) => e.textContent === 'Clicks it. e.g. click the "Save" Button'));
 });

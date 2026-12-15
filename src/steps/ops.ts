@@ -24,7 +24,8 @@ import {
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
 import { compareWords, pathWords, writeLine as writeSentence } from './write.ts';
-import { stepEngine, wordFormsOf } from './core.ts';
+import { profileChain, stepEngine, wordFormsOf } from './core.ts';
+import { definitionsHere } from './defs.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
@@ -170,6 +171,24 @@ export const schemaOp = defineOp({
       grammar: grammarWords(ctx.cwd),
       // Every written spelling of every word (forms and aliases too): what the word check knows.
       spellings: grammarSpellings(ctx.cwd),
+      // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
+      about: Object.fromEntries(
+        definitionsHere(ctx.cwd, profileChain().at(-1))
+          .filter(
+            (e) =>
+              ![
+                'template',
+                'word kind',
+                'setting',
+                'signal',
+                'trigger',
+                'service',
+                'secret field',
+                'operation',
+              ].includes(e.kind),
+          )
+          .map((e) => [e.key, e.about]),
+      ),
       // How each comparison and relation word is written as a filter and as a claim: the writer's.
       forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
       // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.

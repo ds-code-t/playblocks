@@ -1,18 +1,19 @@
-// The grammar at a glance, for agents:
+// The grammar at a glance, for agents, read from the registry of definitions (src/steps/defs.ts):
 // grammar.card is the whole language in a few KB, read once and kept by its version code;
-// grammar.suggest turns rough words into the exact words and sentence shapes that fit. Both are
-// lookup aids built from the grammar in force (shipped, project and profile words). They never read
-// or run a step: steps are read only by the grammar engine.
+// grammar.suggest turns rough words into the exact words and sentence shapes that fit, from each
+// word's name, forms and explanation; grammar.words is the registry itself. They are lookup aids:
+// they never read or run a step, which only the grammar engine does.
 import { createHash } from 'node:crypto';
 import {
   DEF_KINDS,
   defineOp,
   KIND_NAMES,
+  kindId,
   type OpContext,
   type Registry,
   SURFACES,
 } from '../registry/index.ts';
-import { profileChain, stepDefinitions } from './core.ts';
+import { profileChain, stepDefinitions, stepEngine } from './core.ts';
 import { definitionsAnywhere, definitionsHere, filterEntries } from './defs.ts';
 
 const READ = {
@@ -37,7 +38,8 @@ export function grammarVersion(cwd: string, chain = profileChain()): string {
 export const grammarCard = defineOp({
   name: 'grammar.card',
   summary:
-    'The whole step language in a few KB, from the grammar in force (shipped, project and profile words): the step shapes, every word kind with its words, and a version code. Read it once and keep it; read it again only when the version code changes',
+    'The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes',
+  example: 'npx playblocks grammar.card --since 3f2a9c1b7d4e',
   tags: READ,
   params: {
     full: { type: 'boolean', desc: 'list every element type and value type too (much longer)' },
@@ -47,29 +49,40 @@ export const grammarCard = defineOp({
     },
   },
   run(i: { full?: boolean; since?: string }, ctx) {
+    const c = ctx as OpContext;
     const chain = profileChain();
-    const version = grammarVersion((ctx as OpContext).cwd, chain);
+    const version = grammarVersion(c.cwd, chain);
     if (i.since && i.since === version) return { version, same: true };
-    const d = stepDefinitions((ctx as OpContext).cwd, chain);
-    const byKind = new Map<string, string[]>();
-    for (const w of d.words) byKind.set(w.kind, [...(byKind.get(w.kind) ?? []), w.key]);
+    const reg = c.services.registry as Registry | undefined;
+    const entries = definitionsHere(c.cwd, chain.at(-1), { ops: reg ? reg.list(SURFACES.agent) : [] });
+    const d = stepDefinitions(c.cwd, chain);
     const words: Record<string, string | string[]> = {};
     for (const k of d.kinds) {
-      const list = byKind.get(k.id);
-      if (!list?.length) continue;
+      const list = entries.filter((e) => e.kind === k.id).map((e) => e.key);
+      if (!list.length) continue;
       words[k.id] =
         BIG.has(k.id) && !i.full
           ? `${list.length}: ${list.slice(0, 12).join(', ')} … (grammar.words --kind ${k.id})`
           : list;
     }
+    const wordKinds = new Set(d.kinds.map((k) => k.id));
+    const others: Record<string, number> = {};
+    for (const e of entries)
+      if (!wordKinds.has(e.kind) && e.kind !== 'template' && e.kind !== 'word kind')
+        others[e.kind] = (others[e.kind] ?? 0) + 1;
+    const steps = entries.filter(
+      (e) => e.kind === 'template' && d.templates.find((t) => t.id === e.key)?.makes === 'Step',
+    );
     return {
       version,
       profiles: chain,
-      steps: d.templates
-        .filter((t) => t.makes === 'Step')
-        .map((t) => ({ shape: t.pattern, example: t.example })),
+      steps: steps.map((e) => ({
+        shape: d.templates.find((t) => t.id === e.key)!.pattern,
+        example: e.example,
+      })),
       words,
-      more: 'grammar.lookup <word|kind|template>; grammar.suggest <rough words>; grammar.read <line>; wb.blocks (block kinds)',
+      also: others,
+      more: 'grammar.words --kind <kind> [--find <text>]; grammar.lookup <word|kind|template>; grammar.suggest <rough words>; grammar.read <line>',
     };
   },
 });
@@ -99,12 +112,19 @@ const STOP = new Set([
   'something',
   'thing',
   'until',
+  'what',
+  'how',
+  'that',
+  'this',
+  'with',
+  'when',
 ]);
 
 export const grammarSuggest = defineOp({
   name: 'grammar.suggest',
   summary:
-    'Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked, from the words, their forms and aliases, the retired spellings and the inventory notes; a writing aid that never reads a step',
+    'Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked from the registry of definitions: each word\'s key, its forms and aliases, and what it is (its explanation), each with its example; a writing aid that never reads a step',
+  example: 'npx playblocks grammar.suggest "wait until the spinner is gone"',
   tags: READ,
   params: {
     text: { type: 'string', required: true, pos: 0, desc: 'what you want to say, in your own words' },
@@ -112,34 +132,47 @@ export const grammarSuggest = defineOp({
     limit: { type: 'number', default: 8 },
   },
   async run(i: { text: string; kind?: string; limit?: number }, ctx) {
-    const d = stepDefinitions((ctx as OpContext).cwd);
+    const c = ctx as OpContext;
+    const chain = profileChain();
+    const d = stepDefinitions(c.cwd, chain);
+    const wordKinds = new Set(d.kinds.map((k) => k.id));
+    const entries = definitionsHere(c.cwd, chain.at(-1)).filter((e) => wordKinds.has(e.kind));
     const want = tokens(i.text).filter((t) => !STOP.has(t));
     const phrase = i.text.toLowerCase().trim();
-    const score = new Map<string, { word: string; kind: string; points: number; why: string[] }>();
-    const add = (word: string, kind: string, points: number, why: string) => {
-      if (i.kind && kind !== i.kind) return;
-      const k = `${kind}:${word}`;
-      const s = score.get(k) ?? { word, kind, points: 0, why: [] };
-      s.points += points;
-      if (!s.why.includes(why)) s.why.push(why);
-      score.set(k, s);
-    };
+    const kind = i.kind ? kindId(i.kind) : undefined;
     const hits = (text: string) => {
       const t = tokens(text);
       return want.filter((w) =>
         t.some((x) => x === w || (w.length > 3 && x.length > 3 && (x.startsWith(w) || w.startsWith(x)))),
       ).length;
     };
-    for (const w of d.words) {
-      const names = [w.key, ...Object.values(w.forms ?? {}), ...(w.aliases ?? []).map((a) => a.text)];
-      if (names.some((n) => n.toLowerCase() === phrase)) add(w.key, w.kind, 10, 'the word itself');
-      const n = Math.max(...names.map(hits));
-      if (n) add(w.key, w.kind, 3 * n, 'its name or a form');
+    const ranked: { word: string; kind: string; points: number; why: string[]; example: string }[] = [];
+    for (const e of entries) {
+      if (kind && e.kind !== kind) continue;
+      const w = d.words.find((x) => x.key === e.key && x.kind === e.kind);
+      const names = [e.key, ...Object.values(w?.forms ?? {}), ...(w?.aliases ?? []).map((a) => a.text)];
+      const why: string[] = [];
+      let points = 0;
+      if (names.some((n) => n.toLowerCase() === phrase)) {
+        points += 10;
+        why.push('the word itself');
+      }
+      const byName = Math.max(...names.map(hits));
+      if (byName) {
+        points += 3 * byName;
+        why.push('its name or a form');
+      }
+      const byAbout = hits(e.about);
+      if (byAbout) {
+        points += byAbout;
+        why.push('what it is');
+      }
+      if (points) ranked.push({ word: e.key, kind: e.kind, points, why, example: e.example });
     }
-    const ranked = [...score.values()].sort((a, b) => b.points - a.points || a.word.localeCompare(b.word));
+    ranked.sort((a, b) => b.points - a.points || a.word.localeCompare(b.word));
     const words = ranked
       .slice(0, i.limit ?? 8)
-      .map((s) => ({ word: s.word, kind: s.kind, why: s.why.join('; ') }));
+      .map((s) => ({ word: s.word, kind: s.kind, why: s.why.join('; '), example: s.example }));
     // The step shapes whose example uses one of those words.
     const top = new Set(words.map((w) => w.word));
     const shapes = d.templates
@@ -205,4 +238,42 @@ export const grammarWords = defineOp({
   },
 });
 
-export const grammarCardOps = [grammarCard, grammarSuggest, grammarWords];
+export const grammarExplain = defineOp({
+  name: 'grammar.explain',
+  summary:
+    "Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step",
+  example: 'npx playblocks grammar.explain \'verify the "Total" Text loosely contains "40"\'',
+  tags: READ,
+  params: {
+    text: { type: 'string', required: true, pos: 0, desc: 'a line, or a part of one' },
+  },
+  run(i: { text: string }, ctx) {
+    const c = ctx as OpContext;
+    const chain = profileChain();
+    const { lexicon, capitals } = stepEngine(c.cwd, chain).compiled;
+    const entries = new Map(definitionsHere(c.cwd, chain.at(-1)).map((e) => [`${e.kind}\u0000${e.key}`, e]));
+    // The words outside quotes, patterns and references, each looked up by its longest spelling.
+    const plain = i.text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|\{\{[\s\S]*?\}\}|\/(?:[^/\\]|\\.)+\//g, ' ');
+    const ws = plain.match(/[A-Za-z][\w-]*/g) ?? [];
+    const words: { text: string; word: string; kind: string; about: string; example: string }[] = [];
+    for (let k = 0; k < ws.length; ) {
+      let hit: { text: string; info: { key: string; kind: string } } | undefined;
+      for (let n = Math.min(5, ws.length - k); n >= 1 && !hit; n--) {
+        const text = ws.slice(k, k + n).join(' ');
+        const e = lexicon.get(text.toLowerCase()) ?? capitals.get(text);
+        if (e?.info) hit = { text, info: e.info };
+      }
+      if (!hit) {
+        k++;
+        continue;
+      }
+      k += hit.text.split(' ').length;
+      const e = entries.get(`${hit.info.kind}\u0000${hit.info.key}`);
+      if (e && !words.some((w) => w.word === e.key && w.kind === e.kind))
+        words.push({ text: hit.text, word: e.key, kind: e.kind, about: e.about, example: e.example });
+    }
+    return { words };
+  },
+});
+
+export const grammarCardOps = [grammarCard, grammarSuggest, grammarWords, grammarExplain];

@@ -59,13 +59,20 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
     return { fields, tip, id: phrase.id };
   });
   assert.ok(!info.fields.some((n: string) => /_INFO$/.test(n)), JSON.stringify(info.fields));
-  assert.match(info.tip, /\(pb_phrase\)$/);
+  // The short line, then what its first word is, from the registry of definitions.
+  assert.match(info.tip, /^sentence step: click \(pb_phrase\)\nClicks it with the mouse/);
   await page.evaluate(() => (window as any).pbShell.set({ inspector: { collapsed: false } }));
   await page.evaluate((id) => {
     const ws = (window as any).pbWorkspace;
     (window as any).pbBlockInfo.show(ws.getBlockById(id));
   }, info.id);
   await page.waitForFunction(() => /click/.test(document.querySelector('#block-info')!.textContent!));
+  // Each word of its sentence, explained by the registry.
+  await page.waitForFunction(() =>
+    /Clicks it with the mouse, as a person does\. e\.g\./.test(
+      document.querySelector('#block-info')!.textContent!,
+    ),
+  );
   assert.equal(await page.getAttribute('#itab-info', 'aria-selected'), 'true');
 });
 

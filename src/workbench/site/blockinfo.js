@@ -1,6 +1,7 @@
-/* Block info (replaces the eye/info icon): hovering a block shows
-   its short name and type; clicking it shows the details in the Inspector's Block info tab. The
-   details come from pbBlocks.info (the block catalog, the schema's help, the style dictionary). */
+/* Block info: hovering a block shows its short name and type, and what its first word is; clicking
+   it shows the details in the Inspector's Block info tab: the block catalog's line, each word of its
+   sentence with what it is and an example (grammar.explain, from the registry of definitions), and
+   the style dictionary. Every explanation is the registry's, never a copy. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const B = window.Blockly;
@@ -27,15 +28,24 @@
       p.textContent = d.about;
       box.append(p);
     }
-    if (d.actions.length) {
-      const ul = document.createElement('ul');
-      for (const a of d.actions) {
-        const li = document.createElement('li');
-        li.textContent = `${a.verb}: ${a.help || 'no help yet'}`;
-        ul.append(li);
-      }
-      box.append(ul);
-    }
+    // Each word of the sentence: what it is, from the registry (the line is looked up, never run).
+    const words = document.createElement('dl');
+    words.className = 'block-words';
+    box.append(words);
+    const line = block.getFieldValue?.('SENTENCE') || d.text;
+    if (line)
+      window.pbApi
+        ?.call('grammar.explain', { text: line })
+        .then(([r]) => {
+          for (const w of r?.words ?? []) {
+            const dt = document.createElement('dt');
+            dt.textContent = `${w.word} (${w.kind})`;
+            const dd = document.createElement('dd');
+            dd.textContent = `${w.about} e.g. ${w.example}`;
+            words.append(dt, dd);
+          }
+        })
+        .catch(() => {});
     if (d.styles) {
       const pre = document.createElement('p');
       pre.className = 'styles';

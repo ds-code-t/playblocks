@@ -1,0 +1,381 @@
+# Operations
+
+Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
+
+## Operation (371)
+
+A command: the same operation on the CLI, MCP, the Workbench and in code.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `act` | Act on an element: click, dblclick, rightclick, hover, focus, type, paste, clear, press, select, check, uncheck, scroll, upload (fill is control tier) | `npx playblocks act <action> <target>` |
+| `admin.apply` | Apply the deletion requests and the retention on main to a published dashboard (the workflow runs this after a merge) | `npx playblocks admin.apply --to <to>` |
+| `admin.request` | Write a deletion request into pb_settings/deletions/ (commit it through a pull request; a workflow applies it once merged) | `npx playblocks admin.request` |
+| `admin.retention` | Show the retention of each store, from pb_settings/retention.json on main (or the defaults) | `npx playblocks admin.retention` |
+| `agents.guide` | The guide for AI agents in a project that uses PlayBlocks: the first page (what it is, the Workbench boundary, the first tool for each task), or a chapter (running, writing, design, blocks, workbench, debugging, triage, strategies, operations); --write puts a pointer to it in the project's AGENTS.md | `npx playblocks agents.guide [chapter]` |
+| `analyze.run` | The analysis after a test (classic, no neural net): template changes by the three rules (new template, count above the baseline, unseen pair), slow steps, failure group, visual changes; information, never an alert | `npx playblocks analyze.run <run>` |
+| `analyze.structure` | Across earlier snapshots of an app: its repeating structures (groups, items, sections) and which attributes are stable or not, from the profile builder's structure code; information only | `npx playblocks analyze.structure` |
+| `ask` | Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait | `npx playblocks ask <text>` |
+| `attention.rules` | The attention rules in force (shipped defaults plus attention.json) and any problem with that file | `npx playblocks attention.rules` |
+| `audit` | A Lighthouse audit of the session's page: scores, the main metrics, what to fix first (with the flagged node's selector), and the full report. file: and about:blank use snapshot mode. Takes 10 to 30 s; Workbench and agents only, never part of a saved test | `npx playblocks audit` |
+| `audit.forms` | Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each | `npx playblocks audit.forms` |
+| `audit.report` | The full Lighthouse report of an audit, as HTML (the report path that audit returned) | `npx playblocks audit.report <file>` |
+| `ax.query` | Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules | `npx playblocks ax.query` |
+| `batch` | Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused | `npx playblocks batch <entries>` |
+| `blocks.list` | The project's own steps, functions, flows and exported functions, with parameters and help, read from source (never run) | `npx playblocks blocks.list` |
+| `blocks.write` | The builder: write a new step (defineStep with typed slots) or function (defineFunction with typed parameters) into the blocks folder | `npx playblocks blocks.write <definition>` |
+| `bookmark` | Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept | `npx playblocks bookmark <file> <line>` |
+| `call` | Run a named service call (REST, SOAP, database) | `npx playblocks call <name>` |
+| `calls.list` | List service call definitions with protocol and effect | `npx playblocks calls.list` |
+| `capture.screen` | Save the session's page as a screen block's picture (screens/<name>/screen.png) | `npx playblocks capture.screen <name>` |
+| `categories.list` | Every element category with its query, where it looks (here or anywhere) and where it comes from | `npx playblocks categories.list` |
+| `categories.remove` | Take a built-in element type out of this project (categories.selectors.yaml marks it removed); categories.reset brings it back | `npx playblocks categories.remove <name>` |
+| `categories.reset` | Remove the project's own definition of a category: a built-in one is back to PlayBlocks' defaults | `npx playblocks categories.reset <name>` |
+| `categories.set` | Define or edit an element type in the project (categories.selectors.yaml); a built-in one becomes the project's own copy, with where it was copied from | `npx playblocks categories.set <name> [query]` |
+| `categories.show` | One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's | `npx playblocks categories.show <name>` |
+| `cdp` | Send a Chrome DevTools Protocol command (control tier) | `npx playblocks cdp <method>` |
+| `cdp.describe` | Parameters and result of a DevTools domain or method, from the installed protocol | `npx playblocks cdp.describe <name>` |
+| `cdp.methods` | DevTools domain names, or one domain's methods and events | `npx playblocks cdp.methods [domain]` |
+| `cdp.sessions` | How many DevTools sessions this page has opened (one shared session stays at 1) | `npx playblocks cdp.sessions` |
+| `cdp.subscribe` | Listen for DevTools events on the session page. Rows arrive on watch as kind cdp | `npx playblocks cdp.subscribe <events>` |
+| `cdp.unsubscribe` | Stop DevTools events. With no names, stop all of them | `npx playblocks cdp.unsubscribe` |
+| `chat.answer` | The person answers a question card | `npx playblocks chat.answer --qid <qid> --value <value>` |
+| `chat.dock` | Put a popped-out chat back into the page: the panel returns and the chat window closes | `npx playblocks chat.dock` |
+| `chat.open` | Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows | `npx playblocks chat.open` |
+| `chat.person` | The person sends a chat message (Workbench GUI and chat window) | `npx playblocks chat.person --text <text>` |
+| `chat.questions` | Open question cards waiting for the person | `npx playblocks chat.questions` |
+| `chat.read` | Chat history with read receipts (--unread for person messages not yet seen by the agent) | `npx playblocks chat.read` |
+| `chat.seen` | The person has seen these messages (read receipts) | `npx playblocks chat.seen --ids <ids>` |
+| `chat.send` | Send the person a chat message (in the page, or the Workbench chat window) | `npx playblocks chat.send <text>` |
+| `chat.share` | The person shares a picture of a window or the screen with the agent (chat window) | `npx playblocks chat.share --data <data>` |
+| `chat.wait` | Wait for the person's next reply (other operations keep working meanwhile) | `npx playblocks chat.wait` |
+| `check` | Check every spec: pb() sentences the grammar does not read (custom steps), and {{ }} templates with bad syntax or unknown functions | `npx playblocks check [file]` |
+| `clip.list` | The project's clips (clips/<name>/clip.json) | `npx playblocks clip.list` |
+| `clip.make` | Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>" | `npx playblocks clip.make <run> --name <name>` |
+| `code.definition` | A project step's or function's real TypeScript, by name or sentence, to open in the code editor | `npx playblocks code.definition <name>` |
+| `code.save` | Save a project source file edited in the Workbench (the project's own code only; never PlayBlocks' built-in steps) | `npx playblocks code.save <file> --text <text>` |
+| `config.show` | Show the merged configuration and where each value came from | `npx playblocks config.show [key]` |
+| `control.release` | Hand input control back (nobody claims it) | `npx playblocks control.release` |
+| `control.status` | Who drives input now | `npx playblocks control.status` |
+| `control.take` | Take input control (agent or person); the other watches until it is handed back | `npx playblocks control.take` |
+| `coverage` | Where each of PlayBlocks' features is tested (phrase forms, operations, settings), from the test sources; --write saves docs/regression/coverage.md | `npx playblocks coverage` |
+| `dashboard` | The live dashboard, served by the local hub (the session host or the Workbench); returns its link | `npx playblocks dashboard` |
+| `dashboard.build` | Build the static dashboard (app plus index.db) from run records | `npx playblocks dashboard.build` |
+| `dashboard.publish` | Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path | `npx playblocks dashboard.publish` |
+| `dashboard.query` | Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch; or one line: --q 'status:failed tag:@smoke entity:account=ACC-1 since:2d -error:timeout checkout') | `npx playblocks dashboard.query [q]` |
+| `dashboard.serve` | Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records | `npx playblocks dashboard.serve` |
+| `dashboard.steps` | Steps by kind, tag or name (the declaring steps themselves; --inside lists the steps nested in them) | `npx playblocks dashboard.steps` |
+| `data.files` | Files under the data root (searchable), for the file selector; files are only read, never run | `npx playblocks data.files [query]` |
+| `data.names` | Check the global map (the data tree) for names that clash in one folder once the extension is dropped and letter case, spaces and punctuation are ignored (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook | `npx playblocks data.names` |
+| `data.tree` | One level of the data tree (or of a file) for the click-in reference picker: the parts under a path, each with its kind and a preview | `npx playblocks data.tree [path]` |
+| `defs.tree` | The Definitions tree, one level at a time: the master block, the grammar (read only), built-in profiles, project profiles, their groups and entries, each with its provenance mark (own, overrides, inherited, locked, conditional, removed, re-pointed) | `npx playblocks defs.tree [at]` |
+| `defs.usage` | What changing a profile entry at its source would reach: the profiles that inherit it without overriding it, and the tests and flows that run under them (at least) | `npx playblocks defs.usage <at>` |
+| `delta.adapt` | Adapt a delta to the original as it is now: drop changes that no longer fit and pin it to the new version | `npx playblocks delta.adapt <delta>` |
+| `delta.make` | Change referenced data just here: a delta on the reference (set, delete, blank, required, link), pinned to the original Git commit and content hash | `npx playblocks delta.make <ref>` |
+| `delta.original` | The original's text at the commit a delta was made against (to compare, or go back to it) | `npx playblocks delta.original <delta>` |
+| `delta.status` | How a delta stands: the version it was made against, whether the original changed since, changes that no longer fit, required fields missing | `npx playblocks delta.status <delta>` |
+| `demo` | Demonstrate actions visibly, step by step (highlight, label, then act) | `npx playblocks demo --steps <steps>` |
+| `describe.categories` | List element categories | `npx playblocks describe.categories` |
+| `describe.parse` | Parse an element description into its parts | `npx playblocks describe.parse <text>` |
+| `desktop.scan` | Which tests control a desktop (their own steps open or use an app, or a flow they call does) and so take the machine's desktop lease when they start; warns where a called flow may touch a desktop app and the scan cannot tell | `npx playblocks desktop.scan` |
+| `device` | Reopen the session page as a device: desktop, tablet, phone, or any Playwright device name (size, touch, mobile flag and browser identity) | `npx playblocks device <mode>` |
+| `diagnose` | A short summary of what went wrong in the session, for an agent: page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the last input | `npx playblocks diagnose` |
+| `dialog` | Answer the page's open dialog (alert, confirm, prompt): accept or dismiss, with text for a prompt. snap names an open one as [blocking] | `npx playblocks dialog <answer>` |
+| `doctor` | Check Node, Playwright, browsers and the working directory | `npx playblocks doctor` |
+| `emulate` | Set how the page is seen: colour scheme, motion, contrast, viewport, network, locale and the rest. The reply lists what this call replaced. --reset restores the defaults | `npx playblocks emulate` |
+| `entities` | Business entities the tests worked with (account=ACC-1), the most often failing first: runs, failed runs, tests, last seen; --of kind=id shows everything linked to one | `npx playblocks entities [of]` |
+| `eval` | Evaluate JavaScript in the page (control tier) | `npx playblocks eval <js>` |
+| `events.wait` | Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all) | `npx playblocks events.wait` |
+| `evidence` | One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked | `npx playblocks evidence <target>` |
+| `export.har` | Write a HAR of one run. Secret headers are redacted. The file is the result, not the reply | `npx playblocks export.har <run>` |
+| `export.otel` | Write OTLP-JSON traces and logs for a run or a launch. No network call | `npx playblocks export.otel <run>` |
+| `failures.groups` | Failures of a launch grouped by signature (the same failure in many tests), with counts, first seen and machines | `npx playblocks failures.groups` |
+| `fields.suggest` | The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read) | `npx playblocks fields.suggest <name>` |
+| `find` | Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions) | `npx playblocks find <q>` |
+| `find.explain` | Run a query on the session with an explanation: the grouping read, and how many elements each part keeps | `npx playblocks find.explain <q>` |
+| `flows.map` | The project as a graph of tests, flows and run steps, with a Mermaid version for docs | `npx playblocks flows.map` |
+| `flows.tests` | Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts) | `npx playblocks flows.tests` |
+| `frozen.accept` | Accept the page a run saw as the check's new saved page (after a frozen-page check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --dir <dir> --attachment <attachment>` |
+| `frozen.page` | One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check) | `npx playblocks frozen.page` |
+| `frozen.steps` | The frozen page of each page step of each test in a spec, as the last run saved them (picture mode) | `npx playblocks frozen.steps <file>` |
+| `grammar.card` | The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes | `npx playblocks grammar.card --since 3f2a9c1b7d4e` |
+| `grammar.explain` | Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step | `npx playblocks grammar.explain 'verify the "Total" Text loosely contains "40"'` |
+| `grammar.keep` | Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes | `npx playblocks grammar.keep <definitions>` |
+| `grammar.lookup` | Look up any word, form, alias, fixed word, mark, template, family, kind or slot of the grammar backbone: what it is, its forms, and the templates it fills | `npx playblocks grammar.lookup <word>` |
+| `grammar.prove` | Prove the grammar backbone: build the parser from the templates and words and report every conflict, naming the words or templates that collide; answers from the proof kept in Git when no definition changed | `npx playblocks grammar.prove` |
+| `grammar.read` | Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read | `npx playblocks grammar.read <line>` |
+| `grammar.suggest` | Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked from the registry of definitions: each word's key, its forms and aliases, and what it is (its explanation), each with its example; a writing aid that never reads a step | `npx playblocks grammar.suggest "wait until the spinner is gone"` |
+| `grammar.templates` | List the templates of the grammar backbone, all or those that make one thing or are filled by one kind | `npx playblocks grammar.templates` |
+| `grammar.words` | Every definition of the program, from the one registry: words, templates, word kinds, element types, value types, states, settings, signals, triggers, services, secret fields and operations, each with what it is, an example and where it is defined (PlayBlocks, the project, a profile) or removed. Everything defined anywhere, or with --here what is in force for a profile. The one place to ask what exists | `npx playblocks grammar.words --kind verb --find click` |
+| `guide.catalog` | Every page tool with its options | `npx playblocks guide.catalog` |
+| `guide.clear` | Remove every placement | `npx playblocks guide.clear` |
+| `guide.list` | List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page, away: true one made on another page | `npx playblocks guide.list` |
+| `guide.mode` | How a desktop session guides the person: the chat window (default, the desktopGuide setting) or an overlay drawn over the app that lets clicks through and never takes its focus | `npx playblocks guide.mode [mode]` |
+| `guide.place` | Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch) on a page or, with a wb: target, in the Workbench window; reports visibility, overlaps, and missing targets | `npx playblocks guide.place --items <items>` |
+| `guide.walkthrough` | Guide the person one step at a time (spotlight, badge, comment); each step ends when they do its action. Returns an id at once; guide.step and guide.done arrive as events (--wait to hold) | `npx playblocks guide.walkthrough --steps <steps>` |
+| `hints` | Hints for steps in order (a repeat with no count check before it, a plain plural ...): each with a message and, when there is one, a fix | `npx playblocks hints [sentences]` |
+| `host.serve` | Run the local session host in this terminal (the CLI starts one on demand) | `npx playblocks host.serve` |
+| `host.stop` | Stop the local session host and its sessions | `npx playblocks host.stop` |
+| `index.rebuild` | Rebuild the history (baselines across launches) from the run records; the files themselves are the source | `npx playblocks index.rebuild` |
+| `init` | Set up a project for PlayBlocks' agents in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, and the PlayBlocks MCP server in .mcp.json (both kept up to date when run again) | `npx playblocks init` |
+| `keys.explain` | Resolve a {{...}} template and name the layer that answered each reference | `npx playblocks keys.explain <template>` |
+| `keys.list` | Every key in the project: data files, calls, flows, and selectors, with their files (clashes shown) | `npx playblocks keys.list` |
+| `keys.rename` | Rename a key or a data path everywhere: lists every place first (dry run by default); with --apply changes each reference and the data entry | `npx playblocks keys.rename <from> <to>` |
+| `keys.show` | The value of a data key from the files layer | `npx playblocks keys.show <key>` |
+| `keys.where` | Where a key is defined and where specs and data use it | `npx playblocks keys.where <key>` |
+| `keys.write` | Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched | `npx playblocks keys.write <path> <value>` |
+| `launch.set` | Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause) | `npx playblocks launch.set` |
+| `launch.show` | The launch block: each setting's value for the next Workbench run with the layer it comes from (master, environment, Workbench) and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers) | `npx playblocks launch.show` |
+| `library.branch` | Start a branch at a launch, for edits made from one of its runs | `npx playblocks library.branch <launch> <name>` |
+| `library.diff` | What a launch changed against its Git commit (the uncommitted changes it ran with) | `npx playblocks library.diff <launch>` |
+| `library.export` | Pack the project library and the files kept beside it into one portable zip | `npx playblocks library.export` |
+| `library.log` | The project library history: launches, runs, and edits (newest first) | `npx playblocks library.log` |
+| `library.restore` | Write the project files as a launch (or a branch) ran them into a folder | `npx playblocks library.restore [launch] --out <out>` |
+| `listeners` | The event listeners on one element: the event, the script and the line. The page is not paused | `npx playblocks listeners <ref>` |
+| `log.cut` | Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut | `npx playblocks log.cut <run>` |
+| `log.deep` | Deep entries (logDepth: deep) of a test, or under one entry: finding, waiting, hooks, triggers | `npx playblocks log.deep <ref>` |
+| `log.files` | A test's files and their sizes, for reading them directly when really needed | `npx playblocks log.files <run>` |
+| `log.find` | Entry heads in one test's log (or a launch's), filtered by kind, source, step, level, text or time; repeats folded | `npx playblocks log.find` |
+| `log.get` | Full entries by pointer (r1a2b/e212), with entries around them; stacks folded to the project's own frames | `npx playblocks log.get <ref>` |
+| `log.patterns` | The log's repeated shapes (templates) in a test or launch, by count, with one example each; new: only those the last passes never had | `npx playblocks log.patterns` |
+| `log.tree` | A test, step or block as a tree: one line per child with status, time and counts; expand one level at a time | `npx playblocks log.tree <ref>` |
+| `logpoint.drop` | Remove one logpoint | `npx playblocks logpoint.drop <id>` |
+| `logpoint.list` | The logpoints set on this session | `npx playblocks logpoint.list` |
+| `logpoint.set` | Log an expression when a script line runs. The page does not pause | `npx playblocks logpoint.set <url> <line> <expr>` |
+| `logs` | Console messages and page errors of the session | `npx playblocks logs` |
+| `machine` | This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given) | `npx playblocks machine` |
+| `machine.install` | Write the machine installer (install-machine.ps1 for Windows, install-machine.sh for Linux and Mac: the server at logon as the test user, and a GitHub self-hosted runner) and the whole-run workflow template | `npx playblocks machine.install --repo <repo> --allow <allow> --org <org>` |
+| `machine.log` | The machine server's log of who sent what (newest last): connections, refusals, commands (typed text masked), tunnels, the queue | `npx playblocks machine.log` |
+| `machine.pause` | Pause this machine locally: it stays reachable and takes no new tests | `npx playblocks machine.pause [reason]` |
+| `machine.relay` | Run a relay for machines that may not open a port: they dial out to it, initiators ask it for a machine by name; it only joins the two encrypted streams. Runs until stopped | `npx playblocks machine.relay` |
+| `machine.resume` | Resume this machine after a local pause | `npx playblocks machine.resume` |
+| `machine.serve` | Run this machine's PlayBlocks server: driver commands only, over TLS, for addresses on the allowlist whose GitHub token belongs to the organisation or team; browsers through Playwright's own server behind it. Runs until stopped | `npx playblocks machine.serve --allow <allow>` |
+| `machine.status` | This machine's server: running or not, its certificate fingerprint (for the machines list), slots, the desktop lease, the queue, pause and bench | `npx playblocks machine.status` |
+| `machines.add` | Add or change a machine in the list (the master block's machines setting): name, address, port, tags, min, relay, fingerprint, proxy, notes | `npx playblocks machines.add <name>` |
+| `machines.bench` | Take a machine out of rotation by hand | `npx playblocks machines.bench <name> [reason]` |
+| `machines.list` | The machines list with each machine's state: reachable, PlayBlocks version, slots and queue, the desktop lease, paused (centrally or on the machine), benched, and failure stats (tests, failures, machine problems) | `npx playblocks machines.list` |
+| `machines.pause` | Pause a machine centrally: it stays reachable and takes no new tests (the machine is told, so every initiator sees it) | `npx playblocks machines.pause <name> [reason]` |
+| `machines.pick` | Which machine a requirement ("Windows 11 with Edge", "tag:finance", a name) would get now, and why the others would not | `npx playblocks machines.pick <requirement>` |
+| `machines.remove` | Remove a machine from the list | `npx playblocks machines.remove <name>` |
+| `machines.resume` | Resume a machine paused centrally | `npx playblocks machines.resume <name> [reason]` |
+| `machines.run` | Whole-run mode: start the PlayBlocks workflow on a labelled machine for a branch or commit (its GitHub runner pulls it and runs everything there), and hold the run map here for it until the workflow ends | `npx playblocks machines.run <machine>` |
+| `machines.screen` | A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked) | `npx playblocks machines.screen <machine>` |
+| `machines.unbench` | Put a benched machine back into rotation (its problem streak starts again) | `npx playblocks machines.unbench <name> [reason]` |
+| `make.into` | Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call | `npx playblocks make.into <kind> <name>` |
+| `make.requests` | The fetch and XHR requests the latest run saw, from its tests' watch rows | `npx playblocks make.requests` |
+| `make.values` | The fixed values some steps type or pick, each with a suggested input name | `npx playblocks make.values <sentences>` |
+| `mcp` | Run the MCP server on stdio (--human limits it to human-mode tools; --person also makes its input the person's own, for an agent playing the person in a trial). It joins the running hub (Workbench or session host) or becomes the hub itself | `npx playblocks mcp` |
+| `mem.counters` | Heap, nodes, documents and listeners. --gc collects garbage first | `npx playblocks mem.counters` |
+| `mem.diff` | How a later class list grew against an earlier one. Two lists, or two snapshot files | `npx playblocks mem.diff <a> <b>` |
+| `mem.snapshot` | Write a heap snapshot and return the largest classes, detached nodes and retainers | `npx playblocks mem.snapshot` |
+| `net.block` | Fail a matching request. The rule stays on this session until net.clear | `npx playblocks net.block <url>` |
+| `net.clear` | Remove one route rule, or every rule this session installed. A step route stays | `npx playblocks net.clear` |
+| `net.get` | One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer | `npx playblocks net.get <id>` |
+| `net.mock` | Answer a matching request with a status and a body. The rule stays on this session | `npx playblocks net.mock <url>` |
+| `net.resend` | Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body | `npx playblocks net.resend <id>` |
+| `net.rules` | The route rules on this session. A step receipt also names them | `npx playblocks net.rules` |
+| `net.search` | Which stored response contains this text. A pointer and a few words, not the body | `npx playblocks net.search <q>` |
+| `net.throttle` | Delay a matching request, then let the next route or the network answer it | `npx playblocks net.throttle <url>` |
+| `network` | Recent network requests of the session | `npx playblocks network` |
+| `open` | Go to a URL in the session | `npx playblocks open <url>` |
+| `ops` | The operations: a short index of groups; a group, an operation (with its parameters), or --all | `npx playblocks ops [prefix]` |
+| `overlap` | Runs that overlapped in time and share failure text (2 or more runs): the quickest way to spot environment-caused failures | `npx playblocks overlap` |
+| `overlay.inject` | Inject the in-page editor overlay (chat, steps, pointing, recording) into the session page | `npx playblocks overlay.inject` |
+| `page.publish` | Serve a one-off page for the person (a form, a comparison, a report) from the hub; it can only call registry ops. Returns its link | `npx playblocks page.publish <name>` |
+| `page.remove` | Stop serving a generated page (all pages go when the hub stops) | `npx playblocks page.remove <name>` |
+| `palette.add` | Add an element to the palette (the person sees it in the chat panel) | `npx playblocks palette.add <target>` |
+| `palette.clear` | Remove one element from the palette, or all of them | `npx playblocks palette.clear [id]` |
+| `palette.list` | The elements picked into the palette: each as a step phrase, its role, name and attributes | `npx playblocks palette.list` |
+| `parse` | Show the plan of a reusable step sentence (phrases and actions) | `npx playblocks parse <sentence>` |
+| `pause.request` | Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside | `npx playblocks pause.request <action>` |
+| `pause.resume` | Go on from a breakpoint: continue, step (to the next step), or stop the test | `npx playblocks pause.resume <action>` |
+| `pause.state` | Where the running test is paused at a breakpoint, or null | `npx playblocks pause.state` |
+| `pause.values` | While a test is paused: the value maps' names (and ids); with keys, those values (masked ones stay masked). Change them with pause.resume --edits | `npx playblocks pause.values [keys]` |
+| `payload.patch` | Edit an original JSON, YAML or XML body: only the parts touched change, everything else stays byte for byte | `npx playblocks payload.patch [file] --changes <changes>` |
+| `payload.tree` | A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype) | `npx playblocks payload.tree [file]` |
+| `perf.insights` | The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file | `npx playblocks perf.insights` |
+| `perf.trace` | Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON | `npx playblocks perf.trace <action>` |
+| `phrases` | Every sentence form the step grammar reads, with an example of each (plus project sentences) | `npx playblocks phrases` |
+| `phrases.schema` | The step grammar as data (verbs, slots, states, comparisons, save targets, actors, categories), for building blocks | `npx playblocks phrases.schema` |
+| `phrases.write` | Write step actions back as a sentence (unchanged phrases keep their original text) | `npx playblocks phrases.write --actions <actions>` |
+| `point` | Ask the person to click an element; returns its ref, role, name, and identity | `npx playblocks point [prompt]` |
+| `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective <name>` |
+| `profile.entry` | Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), delete (not there at all), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry) | `npx playblocks profile.entry <name> --section <section> --key <key> --action <action>` |
+| `profile.grammar` | A profile's own words and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it): show them, add or give again a word, take one out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written | `npx playblocks profile.grammar <name>` |
+| `profile.include` | Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from) | `npx playblocks profile.include <name> <from>` |
+| `profile.learn` | Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before | `npx playblocks profile.learn <files> --app <app> --env <env>` |
+| `profile.list` | The profile folders under profiles/: what each includes and its open clashes (two includes defining one type, unsettled on its settings block) | `npx playblocks profile.list` |
+| `profile.map` | The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts (an old catalog-map.yaml is read and replaced). --again reruns it on the same snapshots (what the upgrade check does) and lists what changed | `npx playblocks profile.map <app> [files]` |
+| `profile.new` | Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega) | `npx playblocks profile.new <name>` |
+| `profile.settle` | Settle a clash between a profile's includes on its settings block: a winner for one type (--type Field --winner Pega; no winner removes the line), or --ordered to let the includes list's order decide | `npx playblocks profile.settle <name>` |
+| `profile.show` | A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a built-in profile), the clashes its settings block has not settled, and notes for the upgrade check | `npx playblocks profile.show <name>` |
+| `profile.tree` | The built-in profile tree: global, then browser (a profile per browser, the platform profiles under it) and desktop (Windows, Mac, Linux), each with its name prefixes, the consonant-pair pattern, name attributes and the unknown-type fallback; the branch in force is marked | `npx playblocks profile.tree [at]` |
+| `project.file` | One project file: its text, and for YAML and JSON what it holds as data | `npx playblocks project.file <path>` |
+| `project.files` | The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile) | `npx playblocks project.files` |
+| `project.save` | Write one project data file (YAML, JSON, CSV or text) from the Project view; YAML and JSON must still read | `npx playblocks project.save <path> <text>` |
+| `project.search` | Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is | `npx playblocks project.search <query>` |
+| `projects.list` | The project's Playwright projects (profiles) and what each sets: browser, base URL, screen, device traits, workers, PlayBlocks settings. Run them with test --project a,b | `npx playblocks projects.list` |
+| `pwconfig.options` | Every option the installed Playwright supports, from its own type definitions, with its value and where it comes from (your file, PlayBlocks' plumbing, or Playwright's default when unset), Playwright's description, and a note where PlayBlocks has its own version | `npx playblocks pwconfig.options` |
+| `pwconfig.reset` | Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again | `npx playblocks pwconfig.reset <path>` |
+| `pwconfig.set` | Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments | `npx playblocks pwconfig.set <path> <value>` |
+| `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out | `npx playblocks pwconfig.show` |
+| `record.list` | Steps recorded so far | `npx playblocks record.list` |
+| `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
+| `record.stop` | Stop recording and return the recorded steps | `npx playblocks record.stop` |
+| `records.branch` | Write the spec as it ran into a new spec file linked to the record | `npx playblocks records.branch <id> --name <name>` |
+| `records.clean` | Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })); for a scheduled CI job. Pinned runs and the newest launch are kept | `npx playblocks records.clean` |
+| `records.entities` | Find entity usages across records | `npx playblocks records.entities [kind] [id]` |
+| `records.errors` | Find errors across records | `npx playblocks records.errors` |
+| `records.export` | Export a record or a whole launch as one zip | `npx playblocks records.export <id>` |
+| `records.launches` | List launches with counts and commit | `npx playblocks records.launches` |
+| `records.list` | List run records, newest first | `npx playblocks records.list` |
+| `records.open` | Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report | `npx playblocks records.open <id>` |
+| `records.pin` | Pin a launch so pruning old records never removes it (--off unpins it) | `npx playblocks records.pin <launch>` |
+| `records.rerun` | Rerun the test of a record at its commit with its uncommitted changes | `npx playblocks records.rerun <id>` |
+| `records.rerun-cleanup` | Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target) | `npx playblocks records.rerun-cleanup <path>` |
+| `report.coverage` | Make a PlayBlocks coverage report (the agents' guide, coverage-report): the structured part from the profile builder's catalog maps, every app word scrubbed into placeholders; refused while it holds a URL, host, e-mail, address, long number, a deny-list name (--deny, or coverage-deny.txt) or page text. Writes coverage-report/coverage-report.yaml and notes.md for the person to read and post by hand; uploads nothing | `npx playblocks report.coverage [profiles]` |
+| `reserved.list` | The reserved objects: PlayBlocks' own ($INITIATOR, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it | `npx playblocks reserved.list` |
+| `resize` | Resize the session window to any width and height (browser sessions) | `npx playblocks resize <width> <height>` |
+| `resolve` | Resolve a {{...}} template (secrets masked) | `npx playblocks resolve <template>` |
+| `reveal` | Bring a reachable element into view the way a person would (scroll, expand, open, resize) | `npx playblocks reveal <target>` |
+| `run` | Run an operation by name with JSON input | `npx playblocks run <op>` |
+| `runs.attachment` | A screenshot kept with a run record, as a data URL (for the replay bar) | `npx playblocks runs.attachment --launch <launch> --dir <dir> --file <file>` |
+| `runs.baseline` | Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record | `npx playblocks runs.baseline <run> <action>` |
+| `runs.cause` | Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
+| `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge | `npx playblocks runs.diff <a>` |
+| `runs.flip` | A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
+| `runs.log` | The latest run of each test in a spec, for the log view: steps with status, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
+| `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary` |
+| `runs.trend` | One test over its last runs: result, duration, script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
+| `runs.window` | One window on the timeline around a failure, a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass | `npx playblocks runs.window <run> --at <at>` |
+| `sandbox.clean` | Drop every expired sandbox | `npx playblocks sandbox.clean` |
+| `sandbox.create` | Make a sandbox: a throw-away branch of the project files inside .playblocks/sandboxes/ (owner, time to live) | `npx playblocks sandbox.create <name>` |
+| `sandbox.delete` | Delete a file in a sandbox only (a tombstone) | `npx playblocks sandbox.delete <name> <path>` |
+| `sandbox.diff` | What a sandbox changes (add, update, delete), and which files the project changed since (conflicts) | `npx playblocks sandbox.diff <name>` |
+| `sandbox.drop` | Delete a sandbox and everything in it | `npx playblocks sandbox.drop <name>` |
+| `sandbox.list` | The sandboxes, with their owner, age, changes and whether they have expired | `npx playblocks sandbox.list` |
+| `sandbox.promote` | Copy a sandbox's changes into the project (refuses files the project changed since, unless --force) | `npx playblocks sandbox.promote <name>` |
+| `sandbox.read` | A file as the sandbox sees it (its own copy, or the project file) | `npx playblocks sandbox.read <name> <path>` |
+| `sandbox.run` | Run tests on the project with a sandbox's changes applied; the records join the project's results | `npx playblocks sandbox.run <name>` |
+| `sandbox.write` | Put a file's new text into a sandbox (the project's own file is untouched); --from copies a file's text | `npx playblocks sandbox.write <name> <path>` |
+| `scratch.clear` | Take everything off the scratch area (it only ever lived in the browser) | `npx playblocks scratch.clear` |
+| `scratch.open` | Open the scratch area in the Workbench: a canvas to try blocks on, never saved into the project (kept in the browser until cleared); --close closes it | `npx playblocks scratch.open` |
+| `scratch.state` | What is on the scratch area: whether it is open, its block kinds and its sentence steps | `npx playblocks scratch.state` |
+| `screen.picture` | A screen block's picture (as a data URL, scaled by the browser) and the elements its steps act on | `npx playblocks screen.picture <name>` |
+| `screenshot` | Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it) | `npx playblocks screenshot [path]` |
+| `screenshot.diff` | How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned | `npx playblocks screenshot.diff [a] [b]` |
+| `search.across` | The same failure, template or text across tests and runs: grouped by test with counts, first and last seen | `npx playblocks search.across` |
+| `search.exact` | The source's own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>) | `npx playblocks search.exact <ptr> --q <q>` |
+| `search.find` | Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer | `npx playblocks search.find <q>` |
+| `search.first` | Where a text first appeared in a test: in the log, the network and console, and on screen, in time order | `npx playblocks search.first <q> --run <run>` |
+| `search.narrow` | Search inside one pointer: a test (r1a2b), a step (r1a2b/st9), an entry and what is inside it (r1a2b/e12), a span (r1a2b/e10..e40), a time range (r1a2b/t1000..5000), a snapshot or a node (snap:<key>/n12), a picture region (img:<id>@x,y,w,h) | `npx playblocks search.narrow <ptr>` |
+| `search.similar` | Entries like one (an error, say): the same template first, then near matches by MinHash, marked same or similar | `npx playblocks search.similar <ref>` |
+| `search.text` | Search logs (and what was on screen) by words, "exact case", 'any case' or /regex/: pointer rows with the match | `npx playblocks search.text <q>` |
+| `select` | Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation | `npx playblocks select <file> <q>` |
+| `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
+| `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
+| `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
+| `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
+| `services.init` | Start the standard service health test: tests/health.spec.ts, and data/services.yaml from the harvest when it is missing | `npx playblocks services.init` |
+| `services.list` | The services the tests depend on (data/services.yaml), with their health history, the tests that use each, and servers seen in runs but not listed | `npx playblocks services.list` |
+| `session.lean` | Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging | `npx playblocks session.lean [on]` |
+| `session.list` | List sessions | `npx playblocks session.list` |
+| `session.start` | Start a browser session (optionally open a URL), or a desktop session with --app or --window | `npx playblocks session.start [url]` |
+| `session.stop` | Stop a session (or all with --all) | `npx playblocks session.stop` |
+| `settings.network` | The network doctor: which proxy and certificates are used and where they came from, certificates expiring soon, machine-wide variables that quietly override the project, and (with --reach) whether the proxy and each target answer | `npx playblocks settings.network [targets]` |
+| `settings.set` | Write the master block's settings (pb_settings/master.ts, its header; its body is kept); the whole map, as the panel shows it | `npx playblocks settings.set <settings>` |
+| `settings.show` | PlayBlocks' default settings, the master block's (the project's global settings, pb_settings/master.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel) | `npx playblocks settings.show` |
+| `shots.at` | What was on screen at a step (or a time): the picture as a pointer, what changed, and the text a person saw there | `npx playblocks shots.at <run>` |
+| `shots.diff` | How two pictures differ: the share changed and up to 4 boxes (no image) | `npx playblocks shots.diff <a> <b>` |
+| `shots.find` | The first step whose screen showed a text (from the pages kept before element actions and the failure copy) | `npx playblocks shots.find <run> --q <q>` |
+| `shots.get` | A picture: its metadata (default), or the file to open, only when its meaning matters | `npx playblocks shots.get <ref>` |
+| `shots.similar` | Has a screen like this been seen before? A step picture (img:<id>, or a run with --step) against every picture in the history: where it looked alike, where only its colours (app or theme) match, and the page style | `npx playblocks shots.similar <ref>` |
+| `shots.text` | Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given | `npx playblocks shots.text [ref]` |
+| `shots.timeline` | A test's pictures step by step: the share of the screen each step changed, steps that look the same folded, areas ignored as volatile | `npx playblocks shots.timeline <run>` |
+| `signals.first` | For a failed test: where each signal first appeared, and whether it was still there at the failure | `npx playblocks signals.first <run>` |
+| `signals.list` | Signal hits across a launch (or since a time), counted, with pointers; by signal or machine | `npx playblocks signals.list` |
+| `signals.registry` | The signals in force (PlayBlocks' own and the project's, from the master block), each with what it means | `npx playblocks signals.registry` |
+| `signals.scan` | Scan a test or a whole launch for signals now (passed tests too): writes the hits, never changes a test | `npx playblocks signals.scan` |
+| `signals.try` | Dry run of a signal definition on a run or launch: what it would hit (for writing new signals) | `npx playblocks signals.try --def <def>` |
+| `snap` | Snapshot the session: compact outline (human mode: visible and reachable only). The head gives targets (controls to act on) and, for a desktop window, window=normal\|minimized\|maximized | `npx playblocks snap` |
+| `snap.diff` | Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest | `npx playblocks snap.diff` |
+| `snapshot.at` | What is at a point of a saved snapshot: the nodes there, top-most first | `npx playblocks snapshot.at <file> <x> <y>` |
+| `snapshot.evidence` | One node's evidence: every source's claim, the facts behind its level, and what could not be checked | `npx playblocks snapshot.evidence <file> <ref>` |
+| `snapshot.focus` | The focus mode (G131): a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline | `npx playblocks snapshot.focus <file> [ref]` |
+| `snapshot.node` | Details of one node: role, name, level, reveal, label, identity | `npx playblocks snapshot.node <file> <ref>` |
+| `snapshot.outline` | Compact outline of a saved snapshot | `npx playblocks snapshot.outline <file>` |
+| `snapshot.query` | Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description) | `npx playblocks snapshot.query <file> <q>` |
+| `snapshot.replay` | Find a node of one snapshot in another (reports the strategy that matched) | `npx playblocks snapshot.replay <from> <ref> <to>` |
+| `snapshot.viewer` | Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page) | `npx playblocks snapshot.viewer <file>` |
+| `spec.emit` | Turn blocks into spec text without saving | `npx playblocks spec.emit --model <model>` |
+| `spec.list` | List spec files in the project | `npx playblocks spec.list` |
+| `spec.open` | Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks) | `npx playblocks spec.open <file>` |
+| `spec.parse` | Turn spec text into blocks | `npx playblocks spec.parse --text <text>` |
+| `spec.save` | Save blocks back to the spec file (unchanged blocks keep their exact text) | `npx playblocks spec.save <file> --model <model>` |
+| `spec.scope` | Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the definitions fused to it (`… :>` before, `<: …` after); --run adds what the last run resolved there, each value with its layer | `npx playblocks spec.scope <file> [at]` |
+| `spec.tree` | A test or flow file as its blocks, one level at a time (like log.tree): each block with its pointer, kind, short label, line and, for a step, the run log key (file:line:hash); --at opens one block, --find lists every block whose label holds the text | `npx playblocks spec.tree <file>` |
+| `state.clear` | Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed | `npx playblocks state.clear` |
+| `state.diff` | What storage changed. With no baseline, anything present is a leak against an empty page. Names only | `npx playblocks state.diff` |
+| `state.digest` | Names, sizes and hashes of cookies, storage, IndexedDB, caches and service workers. No values | `npx playblocks state.digest` |
+| `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible | `npx playblocks step <sentence>` |
+| `styles` | The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB | `npx playblocks styles <ref>` |
+| `suite.list` | The suites in the data tree (data/suites/) | `npx playblocks suite.list` |
+| `suite.run` | Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch | `npx playblocks suite.run <name>` |
+| `suite.show` | Show what a suite picks and the filter it runs with | `npx playblocks suite.show <name>` |
+| `targets` | What a run step can run, read from the folders without running anything: calls, apps and their flows, flows, tests; each with the reference to write in run "..." | `npx playblocks targets` |
+| `template.check` | Problems in a {{ }} template (bad syntax, unknown functions, a name read as subtraction), for red pills | `npx playblocks template.check <text>` |
+| `test` | Run Playwright tests with the PlayBlocks defaults merged with the project config | `npx playblocks test [files]` |
+| `trail.state` | The step a Workbench run is on now and the two before it (the execution trail), and whether it is paused | `npx playblocks trail.state` |
+| `triage` | Triage a failure in one call: find the test (by title or error text), its history, whether it is the same test as when it last passed, what changed, and what else failed with it (the environment) | `npx playblocks triage <target>` |
+| `trial.answer` | An efficiency trial's answer to one task (the task's id, then the answer); scored when the trial stops | `npx playblocks trial.answer <task> <answer>` |
+| `trial.init` | Write the field-trial kit into the project (trials/README.md and the answers schema) | `npx playblocks trial.init` |
+| `trial.list` | The trials in this project, oldest first, with their main measures | `npx playblocks trial.list` |
+| `trial.report` | The agent's own words for the running (or latest) trial: missing, unclear, shorter, wished-for tools, cold start | `npx playblocks trial.report` |
+| `trial.start` | Start a field trial: from now on every CLI and MCP call in this project is timed and logged | `npx playblocks trial.start --agent <agent>` |
+| `trial.stop` | Stop the running trial and write its report (report.json and report.html) from the call log | `npx playblocks trial.stop` |
+| `tutorial.back` | The running tutorial's previous step | `npx playblocks tutorial.back` |
+| `tutorial.list` | The built-in Workbench tutorials (one walks through the Workbench and builds a click step; one per block kind): id, title, steps. They ship with PlayBlocks; no op writes one | `npx playblocks tutorial.list` |
+| `tutorial.next` | The running tutorial's next step; refused while the step waits for the person to do it | `npx playblocks tutorial.next` |
+| `tutorial.start` | Start a tutorial in the Workbench window for the person (tutorial.list names them; "workbench" is the first one). It goes one step at a time and waits for the person | `npx playblocks tutorial.start <id>` |
+| `tutorial.state` | The running tutorial and its step, whether it waits for the person, and the progress kept in the browser | `npx playblocks tutorial.state` |
+| `tutorial.stop` | Stop the running tutorial (its progress stays in the browser) | `npx playblocks tutorial.stop` |
+| `types.confirm` | Confirm (or correct) an element type's plural, a guess until then; stored in its definition | `npx playblocks types.confirm <name> <plural>` |
+| `types.family` | Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess | `npx playblocks types.family` |
+| `upgrade.check` | After a PlayBlocks upgrade: list what changed in the built-in element types and built-in profiles since the project last checked (pb_settings/upgrade.ts), find the tests that use them, rerun each profile's catalog map on its own snapshots (profile map --again) and only those tests, and report. A tool, never part of a plain run; warnings only. The first check records the baseline | `npx playblocks upgrade.check` |
+| `valuetypes.generate` | Make up values of a value type (for test data), each with its parts | `npx playblocks valuetypes.generate <name>` |
+| `valuetypes.list` | Every value type in force (in a profile with --profile): its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined | `npx playblocks valuetypes.list` |
+| `valuetypes.remove` | Remove one of the project's own value types (from valuetypes.selectors.yaml) | `npx playblocks valuetypes.remove <name>` |
+| `valuetypes.save` | Define or change one of the project's own value types (written to valuetypes.selectors.yaml): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples | `npx playblocks valuetypes.save <name> <pattern>` |
+| `valuetypes.try` | Try a value type on some text: the values its pattern finds that pass its check (and those that only look like one), whether the whole text is one, and each value’s parts | `npx playblocks valuetypes.try <name> <text>` |
+| `variants` | The page's own variants, read from its style sheets through DevTools (widths, orientation, pointer, colour scheme, motion, contrast, forced colours, print); with --try, each is applied in turn and what a person sees changes is listed | `npx playblocks variants` |
+| `view.drop` | Forget one filter, or all of them when no name is given | `npx playblocks view.drop [name]` |
+| `view.list` | The filters set on this session | `npx playblocks view.list` |
+| `view.set` | Remember a filter: a step sentence the grammar reads. It is resolved when a call uses it | `npx playblocks view.set <name> <query>` |
+| `visual.compare` | A test's step pictures against its last pass: steps that look different, and steps whose change pattern differs (information only) | `npx playblocks visual.compare <run>` |
+| `vitals` | The page's vital signs, short: load timings, LCP, CLS, INP so far, long tasks, DOM size and JS heap (read with Performance observers and the DevTools Performance domain) | `npx playblocks vitals` |
+| `wait` | Wait for text to appear (or disappear with --gone), a load state, or a number of milliseconds | `npx playblocks wait [text]` |
+| `watch` | The session's event stream: console, errors (with stacks), network (joined by id), WebSockets, dialogs, downloads, navigation, the person's own input and DOM changes. --since is the cursor; --wait returns as soon as a matching row arrives | `npx playblocks watch` |
+| `wb.add` | Add a whole block to the open canvas by its kind (wb.blocks lists them), after the selected step or in view (G6) | `npx playblocks wb.add <type>` |
+| `wb.blocks` | The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them | `npx playblocks wb.blocks [q]` |
+| `wb.command` | The Workbench command registry (every menu item, shortcut and palette entry, each with the op behind it); with a name, run that command in the window | `npx playblocks wb.command [command]` |
+| `wb.dashboard` | Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline | `npx playblocks wb.dashboard` |
+| `wb.dialog` | Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs | `npx playblocks wb.dialog <close>` |
+| `wb.done` | The Workbench window finished an action (used by the window itself) | `npx playblocks wb.done --id <id>` |
+| `wb.explorer` | Drive the Explorer: pick its mode (tests, data, files, definitions), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…) | `npx playblocks wb.explorer` |
+| `wb.highlight` | Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away | `npx playblocks wb.highlight [blocks]` |
+| `wb.layout` | Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults | `npx playblocks wb.layout` |
+| `wb.mark` | Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test | `npx playblocks wb.mark <target>` |
+| `wb.menu` | Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu | `npx playblocks wb.menu [open]` |
+| `wb.open` | Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:profiles/Pega/types/Dropdown opens it as blocks, G6) | `npx playblocks wb.open <file>` |
+| `wb.query` | Open the query builder in the Workbench with a query, its counts checked on the session | `npx playblocks wb.query <q>` |
+| `wb.report` | The Workbench window reports what it shows (used by the window itself) | `npx playblocks wb.report --state <state>` |
+| `wb.search` | Drive the search box: the query and the scopes it covers (tests, flows, data, definitions, files); returns the hits it shows | `npx playblocks wb.search [q]` |
+| `wb.select` | The shared block selection (W10): select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent" | `npx playblocks wb.select [block]` |
+| `wb.snap` | The Workbench window as the person sees it, in tagged parts (blocks, pills, rows, tabs, menus, chat, dialogs, focus and caret). For when it matters exactly what the person sees (confusion between you and them), for debugging PlayBlocks, or when the person asks; not for routine reads (wb.state). --since <counter> answers "same" in a few bytes when nothing changed | `npx playblocks wb.snap` |
+| `wb.state` | What the Workbench window shows now: the file, the view, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent | `npx playblocks wb.state` |
+| `wb.styles` | The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, hooked, inherited, the value styles of pills); the block info shows the same entries | `npx playblocks wb.styles [style]` |
+| `wb.tab` | The canvas tabs: list them (file, dirty), switch to one, or close one; a tab with unsaved edits is never closed by an agent | `npx playblocks wb.tab` |
+| `wb.unmark` | Remove a mark by its id, or every mark with --all (the component is left as it was) | `npx playblocks wb.unmark [id]` |
+| `wb.view` | Switch the Workbench view: blocks, code, or the log view (templates or resolved values) of a run (--run <launch id>, default the latest) | `npx playblocks wb.view <mode>` |
+| `workbench` | Start the Workbench GUI in a browser tab (also the session host for CLI calls) | `npx playblocks workbench` |
+| `xref` | Everything in the records that touched an element: runs, steps, log lines, errors, and screenshots (newest first) | `npx playblocks xref <element>` |

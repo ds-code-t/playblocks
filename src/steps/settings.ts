@@ -515,11 +515,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     example: 'autoScroll: false',
   },
   emptyEvery: {
-    about: 'What "every" does on an empty set: fail (the default), warn, or silent (batch 21).',
+    about: 'What "every" does on an empty set: fail (the default), warn, or silent.',
     example: "emptyEvery: 'warn'",
   },
   checkGap: {
-    about: 'The gap between checks of a "wait until" or "repeat until|while" claim (ms).',
+    about: 'The gap between checks of an `until` loop or a wait (ms).',
     example: 'checkGap: 500',
   },
   'focus.normal': {
@@ -553,7 +553,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   comparison: {
     about:
-      'The comparison modifier a comparison uses when it names none (lexicon row 3): normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own after the value: containing "x" ignoring case.',
+      'The comparison modifier a comparison uses when it names none: normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with an adverb before its word: loosely contains "x".',
     example: "comparison: 'ignoring case'",
   },
   namedFallback: {

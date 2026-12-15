@@ -643,10 +643,10 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'overwrite',
-    words: ['overwrite'],
+    words: ['set'],
     slots: [{ slot: 'element', name: 'target' }, { joiner: 'with' }, { slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
-    example: 'overwrite the "Name" Textbox with "text"',
+    example: 'set the "Name" Textbox to "text"',
   },
   {
     verb: 'clear',
@@ -704,10 +704,10 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'wait',
-    words: ['wait'],
+    words: ['wait for'],
     slots: [{ slot: 'duration', name: 'ms' }],
     drivers: ['browser', 'desktop'],
-    example: 'wait 2 seconds',
+    example: 'wait for 2 seconds',
   },
   {
     verb: 'wait',
@@ -753,17 +753,17 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'clip',
-    words: ['check the clip'],
+    words: ['ensure'],
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser'],
-    example: 'check the clip "Checkout" at least 80% alike',
+    example: 'ensure the "Checkout" Clip likeness is at least 80',
   },
   {
     verb: 'frozen',
-    words: ['check the frozen page'],
+    words: ['ensure'],
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser'],
-    example: 'check the frozen page "Receipt" at least 70% alike',
+    example: 'ensure the "Receipt" Frozen Page likeness is at least 70',
   },
   {
     verb: 'browser',
@@ -2049,67 +2049,6 @@ export function phraseTable(): { verb: string; example: string; custom?: boolean
   ];
 }
 
-/** One line of help for each action, shown by the Workbench's info icons and to agents. */
-export const VERB_HELP: Record<string, string> = {
-  clip: 'Compare the screen now with a clip (a stretch of an earlier run kept in clips/): by structure (the same controls and key text) and by picture; says how alike, in parts, and what is missing or new.',
-  frozen:
-    'Compare the page now with its saved copy by meaning (the same controls, labels and key text in about the same order); the first run saves it. Steps nested under it run only when it holds.',
-  browser:
-    'The browser\'s properties: set its "Screen size", "Colour scheme", "Location" and more (Device, Time zone and Language only when it opens), and its storage: set, save or clear a cookie, local storage or session storage.',
-  navigate: 'Open a URL, or a named App or Page from the data tree, in the current browser.',
-  login: 'Log in to a named App with its login steps, as the current user.',
-  log: 'Write a message to the run log at a level; an error-level log fails the step.',
-  call: 'Run a service call (HTTP, SOAP, GraphQL or a database) defined in data/calls.',
-  return: "Stop the sentence and hand back a value: the step's $RETURN.",
-  reload: 'Reload the current page.',
-  back: "Go back to the previous page in the browser's history.",
-  forward: "Go forward to the next page in the browser's history.",
-  click: 'Click an element.',
-  dblclick: 'Double-click an element.',
-  rightclick: 'Right-click an element.',
-  hover: 'Move the mouse over an element.',
-  enter: 'Type text into a field, replacing what is there.',
-  paste: 'Paste text into a field in one go, as a person pasting from the clipboard.',
-  type: 'Type text key by key into a field, after what is there.',
-  overwrite: 'Replace the text of a field, or a saved value with a new one.',
-  clear: 'Empty a field.',
-  select: 'Pick an option in a dropdown or list.',
-  check: 'Tick a checkbox or switch on.',
-  uncheck: 'Untick a checkbox or switch off.',
-  press: 'Press a key or a key combination.',
-  scroll: 'Scroll the page or an element.',
-  drag: 'Drag one element onto another.',
-  attach: 'Attach a file to a file input.',
-  wait: 'Wait for a time, or until an element reaches a state.',
-  switch: 'Switch to another tab, window or browser.',
-  close: 'Close a tab, window or browser, or an element (its type says how); it ends hidden.',
-  expand: 'Expand an element (its type says how; a disclosure is clicked open); it ends expanded.',
-  collapse: 'Collapse an element (its type says how; a disclosure is clicked shut); it ends collapsed.',
-  minimize:
-    'Minimize a window or panel (its type says how; its Minimize button by default); it ends minimized.',
-  maximize:
-    'Maximize a window or panel (its type says how; its Maximize button by default); it ends maximized.',
-  dialog:
-    'Accept or dismiss the dialog that is open, or the one the phrase before opens; answer a prompt with text.',
-  open: 'Open a browser for a user ("in Alice\'s Browser"), a desktop app, or an element (its type says how; a dialog is shown, a disclosure opened); an element ends visible.',
-  context: 'Run the following steps inside a frame or region.',
-  run: 'Run a named step or flow.',
-  mouse: 'Press the mouse down on an element, release it, or move it (to an element or by an offset).',
-  network:
-    "Answer the page's requests with a value or a status, block them, go offline, or wait for a request.",
-  clock: "Control the page's clock: set it to a time, pause it, move it forward, let it run.",
-  passkey:
-    'Passkeys without hardware (Chromium): add a virtual passkey device to the browser, save its passkeys, or use saved ones in another test.',
-  download: 'Wait for the download the phrase before starts, and keep the file.',
-  end: 'End the test here as passed (later steps are skipped), or fail it with a message.',
-  forget: 'Forget saved values: the names are gone from the test (and its history).',
-  screenshot:
-    'Take a screenshot with a caption; the captioned screenshots of a run make its illustrated report.',
-  assert: 'Check something: an element state, a text, or two values compared.',
-  save: 'Save a value under a name (history, one entry or a constant), to the step, test or run.',
-  get: 'Collect matches, properties or query results from text, data or elements; each list is saved under its own name.',
-};
-
 /**
  * What every step's record holds, in the words blocks show: the same
  * base fields for every step. Error kinds are a fixed list.
@@ -2161,7 +2100,6 @@ export function schema() {
   return {
     verbs: VERBS.map((v) => ({
       ...v,
-      help: VERB_HELP[v.verb],
       ...(VERB_RESULT[v.verb] ? { result: VERB_RESULT[v.verb] } : {}),
     })),
     record: RECORD_BASE,
