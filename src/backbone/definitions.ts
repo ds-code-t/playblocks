@@ -2329,13 +2329,9 @@ export const WORDS: WordDef[] = [
     },
     (k) => word('valuetype', k),
   ),
-  word('valuetype', 'number', {
-    forms: { many: 'numbers' },
-    aliases: [
-      { text: 'integer', role: 'one' },
-      { text: 'float', role: 'one' },
-    ],
-  }),
+  word('valuetype', 'number', { forms: { many: 'numbers' } }),
+  word('valuetype', 'integer', { forms: { many: 'integers' }, variantOf: 'number' }),
+  word('valuetype', 'float', { forms: { many: 'floats' }, variantOf: 'number' }),
   word('valuetype', 'date', { forms: { many: 'dates' } }),
   word('valuetype', 'data', {
     about: 'Stored data read by a query, as values.',
@@ -2349,10 +2345,8 @@ export const WORDS: WordDef[] = [
   word('valuetype', 'email', { forms: { many: 'emails' } }),
   word('valuetype', 'url', { forms: { many: 'urls' } }),
   word('valuetype', 'phone', { forms: { many: 'phones' } }),
-  word('valuetype', 'address', {
-    forms: { many: 'addresses' },
-    aliases: [{ text: 'loose-address', role: 'one' }],
-  }),
+  word('valuetype', 'address', { forms: { many: 'addresses' } }),
+  word('valuetype', 'loose-address', { forms: { many: 'loose-addresses' }, variantOf: 'address' }),
   word('valuetype', 'label', {
     about: 'The words that name it.',
     example: 'ensure the "Email" Textbox label is "Email address"',

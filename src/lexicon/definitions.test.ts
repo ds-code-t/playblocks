@@ -9,12 +9,14 @@ import {
   defineDefinition,
   definitionOf,
   Evaluator,
-  parseCheck,
-  parseQuery,
+  type Check,
   resetDefinitions,
-  typesFrom,
-  writeOperand,
 } from './index.ts';
+import { readCheck, stepEngine } from '../steps/index.ts';
+
+// The trees come from the grammar's one reading, as every step's do.
+const engine = stepEngine();
+const parseCheck = (src: string, _o?: unknown) => readCheck(src, engine);
 
 interface N {
   type: string;
@@ -27,31 +29,26 @@ const flat = (all: N[]): Adapter<N> => ({
   text: async (n) => n.text,
   same: (a, b) => a === b,
 });
-const P = { types: typesFrom(['Row', 'Cell', 'Label']) };
-const check = (all: N[], s: string, opts = {}) => {
-  const c = parseCheck(s, P);
+const P = {};
+const check = (all: N[], s: string | Check, opts = {}) => {
+  const c = typeof s === 'string' ? parseCheck(s, P) : s;
   return new Evaluator(flat(all), opts).check(c.subject, c.claim);
 };
 
 test('row 3: the default comparison is whitespace-normalised and case-sensitive; ignoring case is shipped and chosen per comparison', async () => {
   const all = [{ type: 'Cell', text: '  Order   DONE ' }];
-  assert.equal(compareValues('contain', 'Order   DONE', 'order done'), false);
-  assert.equal(compareValues('contain', ' Order   DONE', 'Order DONE'), true);
-  assert.equal(compareValues('contain', 'Order DONE', 'order done', { modifier: 'ignoring case' }), true);
+  assert.equal(compareValues('contains', 'Order   DONE', 'order done'), false);
+  assert.equal(compareValues('contains', ' Order   DONE', 'Order DONE'), true);
+  assert.equal(compareValues('contains', 'Order DONE', 'order done', { modifier: 'ignoring case' }), true);
   assert.equal((await check(all, 'the Cell containing "order done"')).pass, false);
-  assert.equal((await check(all, 'the Cell containing "order done" ignoring case')).pass, true);
-  // Written back in the same place.
-  assert.equal(
-    writeOperand(parseQuery('Cell containing "x" ignoring case', P).query),
-    'Cell containing "x" ignoring case',
-  );
+  assert.equal((await check(all, 'the Cell loosely contains "order done"')).pass, true);
   // A run's default modifier (the evaluator option) applies where a comparison names none.
   assert.equal(
     (await check(all, 'the Cell containing "order done"', { modifier: 'ignoring case' })).pass,
     true,
   );
   assert.throws(
-    () => compareValues('contain', 'a', 'a', { modifier: 'nope' }),
+    () => compareValues('contains', 'a', 'a', { modifier: 'nope' }),
     /no comparison modifier "nope"/,
   );
 });
@@ -62,7 +59,16 @@ test('row 3: a profile defines its own modifier and overrides normal; a type ove
       base(h.normalize('NFD').replace(/\p{M}/gu, ''), w.normalize('NFD').replace(/\p{M}/gu, '')),
     );
     const all = [{ type: 'Cell', text: 'Café' }];
-    assert.equal((await check(all, 'the Cell equaling "Cafe" ignoring accents')).pass, true);
+    // A modifier of the project's own has no wording yet: the tree is written out.
+    const accents: Check = {
+      subject: { kind: 'thing', type: 'Cell', article: 'the', states: [], filters: [] },
+      claim: {
+        kind: 'couple',
+        word: 'equals',
+        object: { kind: 'value', quote: 'double', text: 'Cafe', modifier: 'ignoring accents' },
+      },
+    };
+    assert.equal((await check(all, accents)).pass, true);
     defineDefinition('modifier', 'normal', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()), {
       profile: 'Lenient',
     });
@@ -78,7 +84,7 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
     // containing a number on a Cell: the number in the text, as a number.
     defineDefinition(
       'coupling',
-      'contain',
+      'contains',
       (have, want) => (String(have).match(/\d+/g) ?? []).map(Number).includes(want as number),
       { type: 'Cell', holds: 'number' },
     );
@@ -127,11 +133,11 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
 
 test('row 7: the most specific definition wins: variant, type, profile, global', () => {
   try {
-    defineDefinition('coupling', 'equal', () => true, { profile: 'A' });
-    defineDefinition('coupling', 'equal', () => false, { type: 'Cell' });
-    assert.equal(definitionOf('coupling', 'equal', { profiles: ['A'] })?.def('x', 'y'), true);
-    assert.equal(definitionOf('coupling', 'equal', { profiles: ['A'], type: 'Cell' })?.def('x', 'x'), false);
-    assert.equal(definitionOf('coupling', 'equal', { type: 'Row' }), undefined);
+    defineDefinition('coupling', 'equals', () => true, { profile: 'A' });
+    defineDefinition('coupling', 'equals', () => false, { type: 'Cell' });
+    assert.equal(definitionOf('coupling', 'equals', { profiles: ['A'] })?.def('x', 'y'), true);
+    assert.equal(definitionOf('coupling', 'equals', { profiles: ['A'], type: 'Cell' })?.def('x', 'x'), false);
+    assert.equal(definitionOf('coupling', 'equals', { type: 'Row' }), undefined);
   } finally {
     resetDefinitions();
   }
@@ -139,16 +145,12 @@ test('row 7: the most specific definition wins: variant, type, profile, global',
 
 test('row 3: as written switches off the clean-up of spacing, per comparison or as the run default (held 2026-12-12 02:14)', async () => {
   const all = [{ type: 'Cell', text: 'Order  DONE' }];
-  assert.equal(compareValues('equal', 'Order  DONE', 'Order DONE'), true);
-  assert.equal(compareValues('equal', 'Order  DONE', 'Order DONE', { modifier: 'as written' }), false);
-  assert.equal(compareValues('equal', 'Order  DONE', 'Order  DONE', { modifier: 'as written' }), true);
-  assert.equal(compareValues('contain', ' a\tb ', 'a\tb', { modifier: 'as written' }), true);
+  assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE'), true);
+  assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE', { modifier: 'as written' }), false);
+  assert.equal(compareValues('equals', 'Order  DONE', 'Order  DONE', { modifier: 'as written' }), true);
+  assert.equal(compareValues('contains', ' a\tb ', 'a\tb', { modifier: 'as written' }), true);
   assert.equal((await check(all, 'the Cell equaling "Order DONE"')).pass, true);
-  assert.equal((await check(all, 'the Cell equaling "Order DONE" as written')).pass, false);
-  assert.equal((await check(all, 'the Cell equaling "Order  DONE" as written')).pass, true);
-  assert.equal(
-    writeOperand(parseQuery('Cell equaling "x" as written', P).query),
-    'Cell equaling "x" as written',
-  );
+  assert.equal((await check(all, 'the Cell precisely equals "Order DONE"')).pass, false);
+  assert.equal((await check(all, 'the Cell precisely equals "Order  DONE"')).pass, true);
   assert.equal((await check(all, 'the Cell equaling "Order DONE"', { modifier: 'as written' })).pass, false);
 });

@@ -12,27 +12,18 @@ import {
   NEW_STATE_NAMES,
   parseDescription,
   quote,
-  tokenize,
   customTagOf,
 } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryWord, customCategory, getCategory } from '../describe/index.ts';
-import type { KeysBySystem, System } from '../driver/index.ts';
-import { type Tense, windowMs } from './tense.ts';
+import type { KeysBySystem } from '../driver/index.ts';
+import type { Tense } from './tense.ts';
 import { bindLine } from './bind.ts';
 import { stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
-  type Hint,
   type LoopHead,
   type Operand,
-  checkQuantifiedSlots,
-  parseCheck as lexParseCheck,
-  parseQuery as lexParseQuery,
   writeOperand as lexWriteOperand,
-  parseWaitUntil,
-  singularOf,
-  type TypeLookup,
   writeLoopHead,
 } from '../lexicon/index.ts';
 
@@ -213,8 +204,6 @@ export interface StepAction {
   /** Sides of a value check written as bare numbers (quoted numbers stay text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
-  /** save: what to save, read by the lexicon (a count of a filtered set, a pattern's matches). */
-  lexValue?: string;
   /** save as "x" (or save it as "x"): the full result of the phrase just before. */
   fromIt?: boolean;
   /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
@@ -308,7 +297,7 @@ export interface StepAction {
    * (in-chain quantifiers, counts, #n picks, ranges, every Nth, value types, of): run by the lexicon's
    * evaluator. query: an action's object; check: a check's subject and claim.
    */
-  lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand; hints?: Hint[] };
+  lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand };
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
   endsColon?: boolean;
   /** no and not with actions: nothing is done; the report carries a short "no action" label. */
@@ -1270,32 +1259,6 @@ function tensed(text: string, a: StepAction): string {
 
 export const ONLY_IF_RULES = ['non-blank', 'non-null', 'numbers', 'text'];
 
-/**
- * Element type names for the lexicon's parser: the longest known name at the start of the
- * words, capitalised, its plural read as the same type.
- */
-export const lexTypes: TypeLookup = (words) => {
-  for (let n = Math.min(4, words.length); n >= 1; n--) {
-    const typed = words.slice(0, n).join(' ');
-    if (!/^[A-Z]/.test(typed)) continue;
-    const w = categoryWord(typed);
-    if (!w) continue;
-    if (!w.plural) return { name: typed.replace(/_/g, ' '), length: n, plural: false };
-    const sg = w.singular.split(' ').map((x, i) => (i === 0 ? x[0].toUpperCase() + x.slice(1) : x));
-    return { name: sg.join(' '), length: n, plural: true };
-  }
-  // An unknown capitalised name goes to the Custom * fallback, longest first.
-  for (let n = Math.min(4, words.length); n >= 1; n--) {
-    const typed = words.slice(0, n).join(' ');
-    if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(typed)) continue;
-    const one = singularOf(typed);
-    const plural = !!one && !one.unsure && one.word !== typed;
-    const name = plural ? one!.word : typed;
-    if (customCategory(name)) return { name, length: n, plural };
-  }
-  return undefined;
-};
-
 // ---------- writing ----------
 
 /** (A, B, or C); two items: (A or B). */
@@ -1778,13 +1741,11 @@ export function writeAction(a: StepAction): string {
       case 'save': {
         const what = a.fromIt
           ? ''
-          : a.lexValue !== undefined
-            ? a.lexValue
-            : a.expect === 'count'
-              ? countOf(a.target, T)
-              : a.target
-                ? T(a.target)
-                : V(a.value);
+          : a.expect === 'count'
+            ? countOf(a.target, T)
+            : a.target
+              ? T(a.target)
+              : V(a.value);
         const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
         const h = a.saveHow;
         if (h?.mode === 'insert') return `insert ${V(a.value)} into ${V(a.saveAs)}${to}`;

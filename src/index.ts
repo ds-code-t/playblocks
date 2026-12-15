@@ -28,9 +28,9 @@ export {
   yaml,
 } from './data/index.ts';
 export { type Category, registerCategory } from './describe/index.ts';
-// The grammar's words as definitions (lexicon rows 3, 7, 8): comparison modifiers, coupling words,
-// quantifiers and acting words, overridable by type, variant and profile; project words.
-export { defineDefinition, defineWord, resetDefinition } from './lexicon/index.ts';
+// What the grammar's words mean: comparison modifiers, comparison words, quantifiers and acting
+// words, overridable by type, variant and profile. A project's own words go in its grammar.json.
+export { defineDefinition, resetDefinition } from './lexicon/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones (2026-12-04).
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
 // The master block: the project's global settings (pb_settings/master.ts).

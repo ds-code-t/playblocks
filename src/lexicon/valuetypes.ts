@@ -8,7 +8,6 @@
 // The core: plain functions and data (principle 21).
 import { PbError } from '../registry/index.ts';
 import { US_ZIP_BITS } from './uszips.ts';
-import { defineWord, isValueType } from './words.ts';
 
 export interface ValueTypeDef {
   name: string;
@@ -32,6 +31,46 @@ export interface ValueTypeDef {
   from?: string;
   /** A check written as a regex the whole value must also match (a project's own check, from a file). */
   mustMatch?: string;
+}
+
+/**
+ * The units of a duration, in milliseconds: a unit that says how a value is
+ * written is a variant of its type, so `2 hours` is a duration written in hours. One row per unit;
+ * the singular is read too (1 hour).
+ */
+export const DURATION_UNITS: Readonly<Record<string, number>> = {
+  millisecond: 1,
+  second: 1000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+};
+
+/** The milliseconds a unit word stands for, in its one or many form (`hour`, `hours`), or undefined. */
+export function unitOf(word: string): number | undefined {
+  const w = word.toLowerCase();
+  return DURATION_UNITS[w] ?? (w.endsWith('s') ? DURATION_UNITS[w.slice(0, -1)] : undefined);
+}
+/** The unit a word names (hours, hour, hrs, h …), or undefined. */
+export function durationUnit(word: string): number | undefined {
+  const w = word.toLowerCase();
+  const unit = unitOf(w);
+  if (unit !== undefined) return unit;
+  return (
+    {
+      ms: 1,
+      s: 1000,
+      sec: 1000,
+      secs: 1000,
+      m: 60_000,
+      min: 60_000,
+      mins: 60_000,
+      h: 3_600_000,
+      hr: 3_600_000,
+      hrs: 3_600_000,
+      d: 86_400_000,
+    } as Record<string, number>
+  )[w];
 }
 
 const TYPES = new Map<string, ValueTypeDef>();
@@ -68,8 +107,6 @@ export function defineValueType(def: ValueTypeDef, opts: { profile?: string } = 
           'this may be because element types start with a capital and value types do not (batch 18)',
       },
     );
-  // The word is known to the grammar too (typed text, the spell check, the menus).
-  if (!isValueType(def.name)) defineWord({ kind: 'value type', word: def.name });
   const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
   const d = must && !def.check ? { ...def, check: (t: string) => must.test(t) } : def;
   if (opts.profile) {

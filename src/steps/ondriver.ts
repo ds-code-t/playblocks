@@ -926,8 +926,7 @@ export async function runOnDriver(
         break;
       case 'save': {
         let v: string;
-        if (a.lexValue !== undefined && /\bcount\b/.test(a.lexValue)) v = String(await countOf(a.lexValue));
-        else if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
+        if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
         else if (a.target) {
           // What a person reads: a field's value, else the element's name, else its text.
           const n = await target(desc(a));
@@ -953,17 +952,6 @@ export async function runOnDriver(
     done.push(a.verb);
   }
   return { done, saved };
-
-  /** The count of what a locked-grammar description finds (`the Buttons count`, `(the Rows containing "A") count`). */
-  async function countOf(text: string): Promise<number> {
-    const { parseQuery, writeOperand } = await import('../lexicon/index.ts');
-    const { lexTypes } = await import('./grammar.ts');
-    const q = parseQuery(text, { types: lexTypes }).query;
-    if (q.kind !== 'thing' || q.vtype !== 'count')
-      throw new PbError('E_UNSUPPORTED', `"${text}" is read only in a browser for now`);
-    const described = writeOperand({ ...q, vtype: undefined, countAfter: undefined });
-    return query(await h.snap(), described, { mode }).length;
-  }
 
   /**
    * A count check in the locked grammar on a driver (2026-12-12: `the number of` is gone, so the

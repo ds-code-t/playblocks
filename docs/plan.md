@@ -6,23 +6,7 @@ Locked by Dan, 2026-12-14 evening to 2026-12-15. This is the next body of work, 
 
 Everything that is part of the program is defined once, in one place, with its explanation, and everything else is generated from that: the reference docs, the hover information on blocks, the agent's grammar card, the Definitions tree and a logical explorer. There is never a second copy. Only things outside the program (the principles) are written by hand.
 
-Today the grammar's words and templates already live in one place (`src/backbone/definitions.ts`, a project's and each profile's `grammar.json`), and `npx playblocks grammar.words` lists every word defined anywhere. The rest of the program's definitions do not yet: element types, value types, settings, signals, triggers, services and secret fields each live in their own module with their own lists, and the `lexicon` module still reads queries with a parser of its own beside the backbone.
-
-## Phase 1. One registry of definitions
-
-- Every kind of definition becomes an entry in one registry, the shape the backbone already uses: a key, a kind, a short explanation (`about`), an example, and where it is defined (PlayBlocks, the project, a profile, with the file). Kinds: words and templates (as today), element types, value types, states, settings, signals, triggers, services, secret fields, operations.
-- Profiles hold the entries, nested; the registry answers "everything in force here" and "everything defined anywhere" (today's `grammar.words` grows into this).
-- The `lexicon` module's own word lists and query parser fold into the backbone, so one reader reads everything. Its value types, comparison words and evaluator become registry entries and behaviours looked up by key.
-- A check in `npm run check` fails when a shipped entry has no explanation or no example.
-
-Design:
-
-- An entry is `{ key, kind, about, example, where: [{ from, file }] }`; `from` is `PlayBlocks`, `project` or `profile <name>`. The kinds, each with its own explanation, are listed once in `src/registry/definitions.ts`: every word kind of the grammar (`type` is shown as element type, `valuetype` as value type, `state` as state), `word kind`, `template`, `setting`, `signal`, `trigger`, `service`, `secret field`, `operation`.
-- Each kind's entries are read from where that kind is defined, never copied: words, templates and word kinds from the backbone merged with the project's and each profile's `grammar.json`; element types from the catalog, the built-in profiles and the project's selector files; value types from their definitions; settings from the settings table; signals, triggers and secret fields from the shipped tables and the project's master settings; services from the shipped block and `pb_settings/blocks/`; operations from the operation registry.
-- `grammar.words` stays the command and grows: every entry, filtered by `--kind`, `--from` and `--find`, and `--here [profile]` for what is in force there, each key with its innermost definition.
-- The explanation sits on the definition itself: a word's `about` and `example` (a word's note folds into `about`); a template's and a word kind's `about`; an element type's and a value type's `about` and example; the settings table holds `about` and `example`; signals, the built-in trigger, the secret-field definitions and the shipped service add an example. An operation's `about` is its summary and its example is its call shape from its parameters unless it gives its own.
-- The lexicon keeps meaning only: value type behaviours, the meanings of comparison words and quantifiers keyed by the word's key, the evaluator over reading trees, word forms, and the tree's writer. Its word list and every text reader go (the query and check reader, the normalisers, the loop and wait readers, the text checks for `it`). The runner takes trees from the binder, never text; text handed in by code (`repeat({ forEvery })`) is read by the backbone. A value type's word is its one name (`float`, `integer` and `loose-address` become words).
-- Two tests in `npm run check`: every shipped entry has its `about` and `example`; every behaviour key (a meaning, a value type) is a word of the registry.
+Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
 ## Phase 2. Generated from the registry
 
@@ -64,5 +48,4 @@ In `npm run check`, so nothing old or undefined survives:
 
 - no file points to a file that does not exist;
 - the hand-written docs (AGENTS.md, README.md, `docs/*.md`, `guide/`, module READMEs) hold no history words ("legacy", "older form", "retired", "formerly", "no longer", "migrated");
-- every step sentence in `examples/` and `guide/` is read by the grammar in force for it;
-- every shipped definition has its explanation (phase 1).
+- every step sentence in `examples/` and `guide/` is read by the grammar in force for it.

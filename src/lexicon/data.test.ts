@@ -2,16 +2,13 @@
 // `of`, and data turning into its value where text is expected.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  type Adapter,
-  dataText,
-  defineDataSplit,
-  Evaluator,
-  parseCheck,
-  parseQuery,
-  typesFrom,
-  withData,
-} from './index.ts';
+import { type Adapter, dataText, defineDataSplit, Evaluator, withData } from './index.ts';
+import { readCheck, readQuery, stepEngine } from '../steps/index.ts';
+
+// The trees come from the grammar's one reading, as every step's do.
+const engine = stepEngine();
+const parseQuery = (src: string, _o?: unknown) => ({ query: readQuery(src, engine) });
+const parseCheck = (src: string, _o?: unknown) => readCheck(src, engine);
 
 const ORDERS = [
   { id: 'O-1', buyer: 'Ada', price: 5 },
@@ -26,7 +23,7 @@ const none: Adapter<never> = {
   same: () => false,
   value: (v) => ({ orders: ORDERS, one: { a: 1 } })[v.text as 'orders'],
 };
-const P = { types: typesFrom(['Data Table', 'Data Row', 'Data Cell', 'Row']) };
+const P = {};
 const ev = () => new Evaluator(withData(none));
 const check = (s: string) => {
   const c = parseCheck(s, P);
@@ -61,23 +58,4 @@ test('data turns into its value where text is expected', () => {
   assert.equal(dataText(ORDERS[0]), 'O-1 Ada 5');
   assert.equal(dataText([1, [2, 3]]), '1\n2\n3');
   assert.equal(dataText(null), '');
-});
-
-test('G169: a project word with guessed forms is unsure until its definition stores them', async () => {
-  const { defineWord, resetWords, unsureWords } = await import('./index.ts');
-  try {
-    const w = defineWord({ kind: 'coupling', word: 'zorble' });
-    assert.equal(typeof w === 'object' && w.unsure, true);
-    assert.deepEqual(
-      unsureWords().map((x) => x.word),
-      ['zorble'],
-    );
-    resetWords();
-    const v = defineWord({ kind: 'coupling', word: 'zorble', forms: { ing: 'zorbling', s: 'zorbles' } });
-    assert.equal(typeof v === 'object' && v.unsure, undefined);
-    assert.equal(typeof v === 'object' && v.filter, 'zorbling');
-    assert.deepEqual(unsureWords(), []);
-  } finally {
-    resetWords();
-  }
 });

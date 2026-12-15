@@ -189,7 +189,18 @@ export function coreOverrides(at: UseContext = {}): string[] {
   return out;
 }
 
-/** Every modifier name in force (for the parser: `ignoring case` after a value). */
+/** The meanings PlayBlocks ships, by kind and word: each word is a word of the grammar's registry. */
+export function shippedMeanings(): { kind: string; word: string }[] {
+  const out: { kind: string; word: string }[] = [];
+  for (const [k, list] of table)
+    if (list.some((e) => e.shipped)) {
+      const [kind, word] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+      out.push({ kind, word });
+    }
+  return out;
+}
+
+/** Every modifier name in force. */
 export function modifierNames(): string[] {
   return [...table.keys()].filter((k) => k.startsWith('modifier:')).map((k) => k.slice('modifier:'.length));
 }

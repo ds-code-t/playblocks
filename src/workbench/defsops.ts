@@ -343,9 +343,12 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
             });
       }
     if (inherited) {
-      const wr = await read<{ known: string[] } | { known: string[] }[]>(ctx, 'words.list');
-      const w = Array.isArray(wr) ? wr[0] : wr;
-      for (const t of w.known)
+      const inv = await read<{
+        kinds: { key: string; layer?: string }[];
+        entries: { key: string; kind: string }[];
+      }>(ctx, 'grammar.words', { from: 'PlayBlocks' });
+      const wordKinds = new Set(inv.kinds.filter((k) => k.layer).map((k) => k.key));
+      for (const t of inv.entries.filter((e) => wordKinds.has(e.kind)).map((e) => e.key))
         if (!out.some((o) => o.name === t))
           out.push({
             name: t,

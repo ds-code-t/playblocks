@@ -5,6 +5,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { read } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
+import {
+  DURATION_UNITS,
+  ORDER_WORDS,
+  shippedMeanings,
+  TEXT_WORDS,
+  valueTypeNames,
+} from '../lexicon/index.ts';
 import { type DefEntry, unexplained } from '../registry/index.ts';
 import { stepEngine } from './core.ts';
 
@@ -47,4 +54,23 @@ test("every example of a word is a line the grammar reads (templates' examples m
     .filter((e) => !read(engine, e.example).ok)
     .map((e) => `${e.kind} ${e.key}: ${e.example}`);
   assert.deepEqual(refused, []);
+});
+
+test('every behaviour is looked up by the key of a word in the registry', () => {
+  const keys = new Set(stepEngine(ROOT).defs.words.map((w) => w.key));
+  const behaviours: [string, string][] = [
+    ...Object.keys(TEXT_WORDS).map((k): [string, string] => ['comparison word', k]),
+    ...Object.keys(ORDER_WORDS).map((k): [string, string] => ['order word', k]),
+    ...Object.keys(DURATION_UNITS).map((k): [string, string] => ['unit', k]),
+    ...valueTypeNames().map((k): [string, string] => ['value type', k]),
+    // A comparison modifier is named by its adverb in a step (docs/open-items.md).
+    ...shippedMeanings()
+      .filter((m) => m.kind !== 'modifier')
+      .map((m): [string, string] => [m.kind, m.word]),
+  ];
+  assert.ok(behaviours.length > 25);
+  assert.deepEqual(
+    behaviours.filter(([, key]) => !keys.has(key)).map(([what, key]) => `${what} ${key}`),
+    [],
+  );
 });

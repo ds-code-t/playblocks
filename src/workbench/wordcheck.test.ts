@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { closest, knownWords } from '../lexicon/index.ts';
+import { main } from '../cli/index.ts';
+import { closest } from '../lexicon/index.ts';
 import './site/wordcheck.js';
 
 const W = (
@@ -22,8 +23,9 @@ const W = (
   }
 ).pbWordCheck;
 
+const schema = await main(['phrases.schema'], { out: () => {}, cwd: process.cwd(), env: {} });
 const vocab = W.vocabulary({
-  words: knownWords(),
+  words: (schema.items as { spellings: string[] }[])[0].spellings,
   verbs: ['click', 'enter', 'verify', 'ensure'],
   types: ['Row', 'Rows', 'Button', 'Buttons', 'Cell', 'Cells'],
 });

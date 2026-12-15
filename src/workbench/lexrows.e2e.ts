@@ -108,11 +108,6 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   // Taking the claim away pops the piece before it; with none left the claim is exists.
   const dropped = await run(page, `steps[9].lexDrop_('R0'); await wait(150); return text(steps[9]);`);
   assert.match(String(dropped), /^if the Row #3 exists/);
-  // Rewrite an older form in the locked form.
-  await run(
-    page,
-    `Blockly.ContextMenuRegistry.registry.getItem('pb_locked_form').callback({ block: steps[10] }); await wait(300);`,
-  );
 
   await page.click('#save');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')?.textContent ?? ''));

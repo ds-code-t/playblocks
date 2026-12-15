@@ -24,7 +24,7 @@ import {
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction } from './grammar.ts';
 import { compareWords, pathWords, writeLine as writeSentence } from './write.ts';
-import { stepEngine } from './core.ts';
+import { stepEngine, wordFormsOf } from './core.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
@@ -168,6 +168,10 @@ export const schemaOp = defineOp({
       queryFunctions: queryFunctionNames(),
       // The grammar's own words by kind: what the menus may offer.
       grammar: grammarWords(ctx.cwd),
+      // Every written spelling of every word (forms and aliases too): what the word check knows.
+      spellings: grammarSpellings(ctx.cwd),
+      // How each comparison and relation word is written as a filter and as a claim: the writer's.
+      forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
       // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
       compare: compareWords(),
       paths: pathWords(),
@@ -175,7 +179,12 @@ export const schemaOp = defineOp({
   },
 });
 
-/** The words of the project's grammar by kind, with their written forms. */
+/** Every written spelling of the grammar in force: each word's forms and aliases, and the fixed words (types are the categories'). */
+function grammarSpellings(cwd: string): string[] {
+  return [...stepEngine(cwd).compiled.lexicon.keys()].sort();
+}
+
+/** The words of the project's grammar by kind. */
 function grammarWords(cwd: string): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const w of stepEngine(cwd).defs.words) (out[w.kind] ??= []).push(w.key);
@@ -533,22 +542,6 @@ export const profileEntryOp = defineOp({
       });
     await loadSelectorFiles(ctx.cwd);
     return changeEntry(ctx.cwd, i.name, i as never);
-  },
-});
-
-// The word list: every word the grammar knows, the project's own words
-// as definitions (with what was worked out and whether it is a guess), and the comparison modifiers,
-// so the Workbench's lexicon in the browser can know what the project defined.
-export const wordsListOp = defineOp({
-  name: 'words.list',
-  summary:
-    "The grammar's word list: every known word, the project's own words as their definitions (forms worked out, unsure when guessed) and the comparison modifiers",
-  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  params: {},
-  async run(_i: Record<string, never>, ctx) {
-    await loadBlocks(ctx.cwd);
-    const { knownWords, modifierNames, projectWords } = await import('../lexicon/index.ts');
-    return { known: [...new Set(knownWords())].sort(), project: projectWords(), modifiers: modifierNames() };
   },
 });
 
@@ -1004,7 +997,6 @@ export const ops: OpDef[] = [
   profileLearnOp,
   profileListOp,
   profileTreeOp,
-  wordsListOp,
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,

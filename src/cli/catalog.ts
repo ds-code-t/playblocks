@@ -129,7 +129,6 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   upgrade: 'steps',
   report: 'steps',
   categories: 'steps',
-  words: 'steps',
   targets: 'steps',
   screen: 'steps',
   capture: 'agent',

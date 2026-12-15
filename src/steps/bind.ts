@@ -100,14 +100,6 @@ function slotText(r: Reading | undefined): string | undefined {
 // ---------- things: the evaluator's query tree, from the noun templates ----------
 
 const REL: Record<string, string> = { for: 'in', from: 'in' };
-const VERB: Record<string, string> = {
-  contains: 'contain',
-  equals: 'equal',
-  'starts with': 'start with',
-  'ends with': 'end with',
-  overlaps: 'overlap',
-  with: 'with',
-};
 
 const ORDINAL = (s: string): number => Number.parseInt(s, 10);
 
@@ -171,7 +163,7 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
       return [
         {
           kind: 'couple',
-          word: VERB[str(r.word) ?? ''] ?? (r.word as string),
+          word: r.word as string,
           object: operand(r.obj as Reading, c),
           ...(r.not ? { not: true } : {}),
         },
@@ -214,7 +206,7 @@ function partOf(r: Reading, c: BindCtx): Filter | undefined {
         kind: 'part',
         part,
         ...(part === 'attribute' && r.name !== undefined ? { attr: textOf(r.name as string) } : {}),
-        word: VERB[str(cl.word) ?? ''] ?? (cl.word as string),
+        word: cl.word as string,
         object: (m && o.kind === 'value' ? { ...o, modifier: m } : o) as Value,
         ...(none !== (tagOf(cl) === 'not') ? { not: true } : {}),
       };
@@ -228,7 +220,7 @@ function partOf(r: Reading, c: BindCtx): Filter | undefined {
       kind: 'part',
       part,
       attr: textOf(r.name as string),
-      word: VERB[str(f.word) ?? ''] ?? (f.word as string),
+      word: f.word as string,
       object: operand(f.obj as Reading, c) as Value,
       ...(none !== !!f.not ? { not: true } : {}),
     };
@@ -242,7 +234,7 @@ function partOf(r: Reading, c: BindCtx): Filter | undefined {
     return {
       kind: 'part',
       part,
-      word: VERB[str(f.word) ?? ''] ?? (f.word as string),
+      word: f.word as string,
       object: operand(f.obj as Reading, c) as Value,
       ...(none !== !!f.not ? { not: true } : {}),
     };
@@ -445,7 +437,7 @@ function thingOf(r: N, c: BindCtx): Operand {
     const nv = litValue(r.name as string);
     // A pattern in front of a type is its identifier's: `the /^Na/ Textbox`.
     if (nv.quote === 'regex' && str(r.type) !== 'Match')
-      t.filters.push({ kind: 'part', part: 'identifier', word: 'contain', front: true, object: nv });
+      t.filters.push({ kind: 'part', part: 'identifier', word: 'contains', front: true, object: nv });
     else t.name = nv;
   }
   const type = str(r.type);
@@ -485,7 +477,7 @@ function thingOf(r: N, c: BindCtx): Operand {
   if (kind)
     t.filters.unshift({
       kind: 'couple',
-      word: 'equal',
+      word: 'equals',
       object: { kind: 'value', quote: 'kind', text: kind },
     });
   return t;
@@ -559,14 +551,14 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const what = r.what as Reading;
       if (typeof what === 'string')
         return {
-          claim: not({ kind: 'couple', word: 'equal', is: true, object: mod(litValue(what)) }, r.not),
+          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(litValue(what)) }, r.not),
           past,
         };
       const wid = idOf(what);
       if (wid === 'lit.within')
         return {
           claim: not(
-            { kind: 'couple', word: 'equal', is: true, object: mod(operand(what.value as Reading, c)) },
+            { kind: 'couple', word: 'equals', is: true, object: mod(operand(what.value as Reading, c)) },
             r.not,
           ),
           past,
@@ -589,7 +581,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       }
       if (wid === 'lit.typed' || wid === 'ref.typed' || wid === 'lit.amount')
         return {
-          claim: not({ kind: 'couple', word: 'equal', is: true, object: mod(operand(what, c)) }, r.not),
+          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
           past,
         };
       return { claim: not({ kind: 'same', object: operand(what, c) }, r.not), past };
@@ -620,7 +612,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         past,
       };
     case 'claimverb.claim': {
-      const word = VERB[str(r.word) ?? ''] ?? (r.word as string);
+      const word = r.word as string;
       const neg = tagOf(r) === 'not';
       const obj = r.obj as Reading;
       // `has an "is required" error`: what the page shows beside a field.
@@ -778,10 +770,10 @@ export function describeThing(o: Operand): Description | undefined {
       // A how-many word in a place (`in every Row`) works per member: the lexicon's reading.
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: f.word as never, target: t });
-    } else if (f.word === 'contain' && f.object.kind === 'value' && f.object.quote === 'double' && !d.text) {
+    } else if (f.word === 'contains' && f.object.kind === 'value' && f.object.quote === 'double' && !d.text) {
       d.text = f.object.text;
       d.exact = false;
-    } else if ((f.word === 'contain' || f.word === 'with') && f.object.kind === 'thing') {
+    } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
       const t = describeThing(f.object);
       if (!t || t.every || t.quantity !== undefined) return undefined;
@@ -886,6 +878,21 @@ function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exac
 }
 
 /** A check as the runner's assert. */
+/**
+ * With no claim written, the last filter is the claim (the locked grammar): `ensure the Row
+ * containing "Done"` checks that the Row contains "Done".
+ */
+function bareCheck(subject: Operand): Check | undefined {
+  if (subject.kind !== 'thing' || !subject.filters.length || subject.quant || subject.count) return undefined;
+  const last = subject.filters[subject.filters.length - 1];
+  if (last.kind === 'any') return undefined;
+  return {
+    subject: { ...subject, filters: subject.filters.slice(0, -1) },
+    claim: last as Claim,
+    popped: 'filter',
+  };
+}
+
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
   const base: StepAction = { verb: 'assert', check: mode === 'verify' ? 'verify' : 'ensure' };
@@ -894,23 +901,8 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     // A value on its own is judged by its truth (the false-values rule, 2026-12-03).
     if (subject.kind === 'value')
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
-    // With no claim written, the last filter is the claim (the locked grammar, batch 22):
-    // `ensure the Row containing "Done"` checks that the Row contains "Done".
-    if (subject.kind === 'thing' && subject.filters.length && !subject.quant && !subject.count) {
-      const last = subject.filters[subject.filters.length - 1];
-      if (last.kind !== 'any')
-        return {
-          ...base,
-          lex: {
-            text: '',
-            check: {
-              subject: { ...subject, filters: subject.filters.slice(0, -1) },
-              claim: last as Claim,
-              popped: 'filter',
-            },
-          },
-        };
-    }
+    const popped = bareCheck(subject);
+    if (popped) return { ...base, lex: { text: '', check: popped } };
     const d = describeThing(subject);
     return d
       ? { ...base, target: d, expect: 'exists' }
@@ -954,7 +946,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       p.length === 1 &&
       isNode(last) &&
       str(last.type) === 'option' &&
-      (b.claim.word === 'equal' || b.claim.word === 'contain')
+      (b.claim.word === 'equals' || b.claim.word === 'contains')
     ) {
       const o = b.claim.object;
       const items = o.kind === 'list' ? o.items : [o];
@@ -965,7 +957,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
           expect: 'options',
           target: d,
           values: items.map((x) => valueText(x)),
-          ...(b.claim.word === 'equal' ? { exactOptions: true } : {}),
+          ...(b.claim.word === 'equals' ? { exactOptions: true } : {}),
           // `options loosely contain "red"`: the older `('red')`, any case.
           ...(items.some((x) => x.kind === 'value' && x.modifier === 'ignoring case')
             ? { compare: 'ignore-case' as const }
@@ -1055,7 +1047,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   {
     const cl = b.claim;
     const obj = cl.kind === 'couple' || cl.kind === 'same' ? cl.object : undefined;
-    const word = cl.kind === 'couple' ? cl.word : 'equal';
+    const word = cl.kind === 'couple' ? cl.word : 'equals';
     if (
       subject.kind === 'value' &&
       !subject.modifier &&
@@ -1125,7 +1117,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     !subject.count &&
     b.within === undefined &&
     b.claim.kind === 'couple' &&
-    (b.claim.is || b.claim.word === 'contain') &&
+    (b.claim.is || b.claim.word === 'contains') &&
     b.claim.object.kind === 'value' &&
     !b.claim.object.modifier &&
     b.claim.object.quote !== 'kind' &&
@@ -1134,7 +1126,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     return {
       ...base,
       expect: 'dialog',
-      op: b.claim.word === 'contain' ? 'contains' : 'is',
+      op: b.claim.word === 'contains' ? 'contains' : 'is',
       value: valueText(b.claim.object),
       ...(b.claim.not ? { not: true } : {}),
     };
@@ -1153,7 +1145,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       cl.object.quote !== 'kind' &&
       cl.object.quote !== 'regex'
     ) {
-      if (cl.word === 'contain')
+      if (cl.word === 'contains')
         return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is) return { ...base, target: listed, expect: 'shows', value: valueText(cl.object), ...no };
     }
@@ -1172,7 +1164,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       cl.object.quote !== 'kind' &&
       cl.object.quote !== 'regex'
     ) {
-      if (cl.word === 'contain')
+      if (cl.word === 'contains')
         return { ...base, target: d, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is) return { ...base, target: d, expect: 'shows', value: valueText(cl.object), ...no };
     }
@@ -1183,10 +1175,10 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
 }
 
 const OPS: Record<string, StepAction['op']> = {
-  equal: 'equals',
-  contain: 'contains',
-  'start with': 'starts',
-  'end with': 'ends',
+  equals: 'equals',
+  contains: 'contains',
+  'starts with': 'starts',
+  'ends with': 'ends',
   'greater than': 'gt',
   'at least': 'gte',
   'less than': 'lt',
@@ -1218,8 +1210,8 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
   if (cl.kind === 'state') return { ...out, expect: cl.state };
   if (cl.kind === 'exists') return { ...out, expect: 'exists' };
   if (cl.kind === 'couple' && cl.object.kind === 'value') {
-    if (cl.is || cl.word === 'equal') return { ...out, expect: 'shows', value: valueText(cl.object) };
-    if (cl.word === 'contain') return { ...out, expect: 'contains', value: valueText(cl.object) };
+    if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', value: valueText(cl.object) };
+    if (cl.word === 'contains') return { ...out, expect: 'contains', value: valueText(cl.object) };
   }
   // Any other claim: the evaluator checks it, and the runner looks back as far as it can.
   void at;
@@ -2373,6 +2365,45 @@ function nearestWords(word: string, pool: string[]): string[] {
 }
 
 /** Read a line with the grammar and bind it to the runner's plan. Every refusal comes from the grammar. */
+/**
+ * What a description means, read by the grammar: text handed in by code (`repeat({ forEvery: 'the
+ * "Order" Rows' })`) is read as the object of `get`, so nothing reads a description another way.
+ */
+export function readQuery(text: string, engine: Engine): Operand {
+  const line = `get ${text.trim()}`;
+  const r = read(engine, line);
+  if (!r.ok) throw new PbError('E_INPUT', `cannot read "${text.trim()}": ${r.message}`);
+  let n = r.reading as N;
+  if (idOf(n) === 'sentences' && Array.isArray(n.items) && n.items.length === 1) n = n.items[0] as N;
+  const action = isNode(n.action) ? (n.action as N) : undefined;
+  if (!action || !isNode(action.obj)) throw cannot(n, line, 'this is not a description');
+  return operand(action.obj as Reading, { line, engine });
+}
+
+/** What a check means, read by the grammar as the check of `ensure …`: its subject and its claim. */
+export function readCheck(text: string, engine: Engine): Check {
+  const line = `ensure ${text.trim()}`;
+  const r = read(engine, line);
+  if (!r.ok) throw new PbError('E_INPUT', `cannot read "${text.trim()}": ${r.message}`);
+  const c: BindCtx = { line, engine };
+  const find = (n: unknown): N | undefined => {
+    if (!isNode(n)) return Array.isArray(n) ? n.map(find).find(Boolean) : undefined;
+    if (idOf(n) === 'check' || idOf(n) === 'check.bare') return n;
+    for (const [k, v] of Object.entries(n))
+      if (k !== 'is' && k !== 'at') {
+        const hit = find(v);
+        if (hit) return hit;
+      }
+    return undefined;
+  };
+  const n = find(r.reading);
+  if (!n) throw cannot(undefined, line, 'this is not one check');
+  const subject = operand(n.subject as Reading, c);
+  if (idOf(n) === 'check.bare')
+    return bareCheck(subject) ?? { subject, claim: { kind: 'exists' }, popped: 'exists' };
+  return { subject, claim: claimOf(n.claims as Reading, c).claim };
+}
+
 export function bindLine(line: string, engine: Engine): Plan {
   const r = read(engine, line);
   if (!r.ok) {

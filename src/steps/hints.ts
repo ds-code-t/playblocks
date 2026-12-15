@@ -4,7 +4,8 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../describe/index.ts';
-import { checkItReach, closest } from '../lexicon/index.ts';
+import { closest } from '../lexicon/index.ts';
+import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';

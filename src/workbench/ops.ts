@@ -42,11 +42,12 @@ import {
   LAUNCH_ENV,
   launchRows,
   itReachProblems,
+  handsDownSubject,
   unsureFormProblems,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
-import { pluralOf, subjectOfHeader } from '../lexicon/index.ts';
+import { pluralOf } from '../lexicon/index.ts';
 import { categoryNames, typeDefinition } from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -71,7 +72,7 @@ const eachStepReach = (
 ) => {
   for (const b of bs) {
     if (b.kind === 'step') fn(b, reach);
-    const header = b.kind === 'step' && /:\s*$/.test(b.sentence) && subjectOfHeader(b.sentence);
+    const header = b.kind === 'step' && /:\s*$/.test(b.sentence) && handsDownSubject(b.sentence);
     if ('body' in b) eachStepReach(b.body ?? [], fn, !!header);
     if (b.kind === 'if' && b.else) eachStepReach(b.else, fn);
     if (b.kind === 'if' && b.question) eachStepReach(b.question, fn);

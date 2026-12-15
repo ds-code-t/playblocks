@@ -1,9 +1,12 @@
 /* Steps in the locked grammar as editable rows.
 
    The rows use the lexicon module itself (window.pbLex, served by libserve.ts): its claim splitter
-   (popClaim, pushClaim), its word forms (formFor, writeClaim) and its writer (writeOperand), never
-   a copy. Plain browser script; the pure part (`model`) takes the lexicon as an argument, so the
-   unit tests run it in Node with the real module.
+   (popClaim, pushClaim) and its writer (writeOperand, writeClaim), never a copy. Nothing here reads
+   text: the trees come from the server's reading of the line, and a piece the person types (a head,
+   an object) goes into the line as typed and is read with the line by the grammar. How each word is
+   written and which words a menu offers come from the grammar in force (phrases.schema: forms,
+   grammar). Plain browser script; the pure part (`model`) takes the lexicon and the grammar's
+   vocabulary as arguments, so the unit tests run it in Node with the real module.
 
    A check (ensure, verify, if, wait until, repeat until / while) has a claim slot, marked yellow:
    the last state or coupling word at the subject's own level sits there in its claim form, agreeing
@@ -16,8 +19,23 @@
   const ORD = (n) =>
     `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 
-  /** The pure part: everything that needs only the lexicon. */
-  function model(L) {
+  /** The grammar's vocabulary in the page: the schema the server sends (phrases.schema). */
+  const schemaVocab = () => {
+    const sc = globalThis.pbSchema ?? {};
+    return {
+      forms: sc.forms ?? {},
+      states: sc.grammar?.state ?? [],
+      couplings: [
+        ...(sc.grammar?.claimverb ?? []),
+        ...(sc.grammar?.relation ?? []),
+        ...(sc.grammar?.order ?? []),
+      ],
+    };
+  };
+
+  /** The pure part: everything that needs only the lexicon and the grammar's vocabulary. */
+  function model(L, V = schemaVocab()) {
+    L.useWordForms?.((key) => V.forms[key]);
     const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 
     /** A thing split into its lead (quantifier, position), its head and its filters at its own level. */
@@ -34,13 +52,10 @@
       return { lead, head, filters: clone(th.filters), text: L.writeOperand(head) };
     }
 
-    /** The head text read back into a thing (or any operand); undefined when it does not read. */
+    /** The head as typed: it goes into the line as it is, and the grammar reads it with the line. */
     function readHead(text) {
-      try {
-        return L.parseQuery(String(text).trim()).query;
-      } catch {
-        return undefined;
-      }
+      const t = String(text ?? '').trim();
+      return t ? { kind: 'thing', states: [], filters: [], words: t } : undefined;
     }
 
     /** Lead, head and filters put back together. */
@@ -93,13 +108,13 @@
       if (m[1] === 'v') return { kind: 'valued', ...not };
       if (m[1] === 'm')
         return { kind: 'same', object: object ?? { kind: 'thing', states: [], filters: [] }, ...not };
-      if (m[1] === 'i') return { kind: 'couple', word: 'equal', is: true, object: value, ...not };
+      if (m[1] === 'i') return { kind: 'couple', word: 'equals', is: true, object: value, ...not };
       if (m[1] === 'p') {
         const [part, word] = m[3].split(':');
         return {
           kind: 'part',
           part,
-          ...(!word || word === 'is' ? { word: 'equal', is: true } : { word }),
+          ...(!word || word === 'is' ? { word: 'equals', is: true } : { word }),
           object: value,
           ...not,
         };
@@ -127,19 +142,19 @@
         return `that ${be} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`;
       if (f.kind === 'valued') return `that ${plural ? 'have' : 'has'} ${f.not ? 'no' : 'a'} value`;
       if (f.kind === 'part')
-        return `where the ${f.part} ${L.writeClaim({ ...f, kind: 'couple', word: f.word ?? 'equal' }, false).replace(/\s+$/, '')}`;
+        return `where the ${f.part} ${L.writeClaim({ ...f, kind: 'couple', word: f.word ?? 'equals' }, false).replace(/\s+$/, '')}`;
       if (f.kind === 'same' || f.is) return `that ${be} ${f.not ? 'not ' : ''}`.trim();
       return `${f.not ? 'not ' : ''}${L.formFor(f.word, 'filter')}`;
     }
     /** Every state and coupling word, as dropdown keys (positive first, then negated). */
     function pieceKeys() {
       const out = [];
-      for (const s of L.stateWords()) out.push(`s:${s}`);
-      for (const w of L.couplingWords()) out.push(`c:${w.word}`);
+      for (const s of V.states) out.push(`s:${s}`);
+      for (const w of V.couplings) out.push(`c:${w}`);
       // has a value, and the parts compared with where.
       out.push('v');
       for (const part of ['identifier', 'label', 'text', 'value'])
-        for (const w of ['is', 'contain', 'start with', 'end with']) out.push(`p:${part}:${w}`);
+        for (const w of ['is', 'contains', 'starts with', 'ends with']) out.push(`p:${part}:${w}`);
       return [...out, ...out.map((k) => (k.includes(':') ? k.replace(':', '!:') : `${k}!`))];
     }
 
@@ -175,21 +190,17 @@
     function objectText(o, and) {
       return `${o ? L.writeOperand(o) : ''}${and ? ` and ${L.writeOperand(and)}` : ''}`;
     }
+    /**
+     * An object as typed. Written words (a quoted value, a pattern, a stored value, a number, or a
+     * description: a how-many word or a capitalised type) go into the line as typed, for the grammar to
+     * read with the line; anything else is the text to compare with, quoted.
+     */
     function readObject(text) {
       const t = String(text ?? '').trim();
       if (!t) return { object: { kind: 'value', text: '', quote: 'double' } };
-      const and = /^([\s\S]+?)\s+and\s+([\s\S]+)$/.exec(t);
-      try {
-        if (and) {
-          return { object: L.parseQuery(and[1]).query, and: L.parseQuery(and[2]).query };
-        }
-      } catch {}
-      try {
-        return { object: L.parseQuery(t).query };
-      } catch {
-        // Words that are not a query are the text to compare with.
-        return { object: { kind: 'value', text: t.replace(/^"|"$/g, ''), quote: 'double' } };
-      }
+      if (/^["'/{\d(]|^(the|a|an|every|any|some|no|it|them)\b|^[A-Z]/.test(t))
+        return { object: { kind: 'words', text: t } };
+      return { object: { kind: 'value', text: t, quote: 'double' } };
     }
 
     /** The position pill's state from a lead: mode, the two ends. */
@@ -258,27 +269,17 @@
   }
   const handles = (a) => !!window.pbLex && kindOf(a) !== undefined;
 
-  /** The check a row shows (subject, claim, popped), read from its action. */
+  /** The check a row shows (subject, claim, popped), from the tree the server read. */
   function checkOf(_M, a) {
-    const L = window.pbLex;
     const k = kindOf(a);
     if (k === 'check') return a.lex.check;
     if (k === 'if') return a.cond.lex.check;
-    const text = k === 'wait' ? a.until : a.loop.claim;
-    try {
-      const c = L.parseCheck(text);
-      return { subject: c.subject, claim: c.claim, ...(c.popped ? { popped: c.popped } : {}) };
-    } catch {
-      return undefined;
-    }
+    // A wait or an until loop checks a whole step of its own: its rows are that step's.
+    return undefined;
   }
-  /** A `for` row's query: the need word in front of what it goes through. */
+  /** A `for` row's query: the tree the server read, its how-many word included. */
   function forQuery(a) {
-    try {
-      return window.pbLex.parseQuery(`${a.each.need} ${a.each.what}`).query;
-    } catch {
-      return undefined;
-    }
+    return a.lex?.query;
   }
   function limitsText(a, k) {
     const L = window.pbLex;
@@ -723,26 +724,6 @@
     if (next.popped === 'exists' && claim.kind !== 'exists') next.popped = 'filter';
     let out = withCheck(a, next);
     if (k === 'check') out = { ...out, check: f('LCHK') ?? a.check };
-    if (k === 'loop') {
-      out.loop = { ...out.loop, kind: f('LLOOP') ?? a.loop.kind };
-      const lim = String(f('LLIM') ?? '').trim();
-      const l = lim ? L.splitLimits(`x or ${lim}`).limits : undefined;
-      if (l) out.loop.limits = l;
-      else delete out.loop.limits;
-    }
-    if (k === 'wait') {
-      const lim = String(f('LLIM') ?? '').trim();
-      const l = lim ? L.splitLimits(`x or ${lim}`).limits : undefined;
-      delete out.timeout;
-      delete out.times;
-      delete out.orTime;
-      if (l)
-        Object.assign(out, {
-          orTime: true,
-          ...(l.ms !== undefined ? { timeout: l.ms } : {}),
-          ...(l.times !== undefined ? { times: l.times } : {}),
-        });
-    }
     return out;
   }
 

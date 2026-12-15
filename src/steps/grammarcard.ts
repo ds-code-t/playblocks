@@ -59,7 +59,7 @@ export const grammarCard = defineOp({
       if (!list?.length) continue;
       words[k.id] =
         BIG.has(k.id) && !i.full
-          ? `${list.length}: ${list.slice(0, 12).join(', ')} … (words.list, grammar.lookup ${k.id})`
+          ? `${list.length}: ${list.slice(0, 12).join(', ')} … (grammar.words --kind ${k.id})`
           : list;
     }
     return {

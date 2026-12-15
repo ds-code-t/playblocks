@@ -31,28 +31,6 @@ test('G177: drag reads locked-grammar queries on both sides and writes them back
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });
 
-test('words.list gives the project words as definitions for the browser lexicon (round 2 finding 6)', async () => {
-  const { wordsListOp } = await import('./ops.ts');
-  const { defineWord, resetWords } = await import('../lexicon/index.ts');
-  try {
-    defineWord({ kind: 'coupling', word: 'zorble' });
-    const r = (await wordsListOp.run({}, { cwd: process.cwd() } as never)) as {
-      known: string[];
-      project: { def: { word: string }; unsure?: boolean }[];
-      modifiers: string[];
-    };
-    assert.equal(wordsListOp.name, 'words.list');
-    assert.ok(r.known.includes('containing'));
-    assert.deepEqual(
-      r.project.map((p) => [p.def.word, p.unsure]),
-      [['zorble', true]],
-    );
-    assert.ok(r.modifiers.includes('ignoring case'));
-  } finally {
-    resetWords();
-  }
-});
-
 test('round 2 findings 1 to 5: colon headers, count agreement, bare templates, Custom * in the lexicon', async () => {
   const { writeLine } = await import('./write.ts');
   const round = (s: string) => writeLine(parseSentence(s).actions);

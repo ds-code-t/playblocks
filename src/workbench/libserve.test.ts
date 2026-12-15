@@ -26,10 +26,23 @@ test('the served lexicon runs as plain ES modules (the same code, no copy)', asy
     writeFileSync(join(dir, `${n}.mjs`), code.replace(/\.js'/g, ".mjs'"));
   }
   const lex = await import(pathToFileURL(join(dir, 'index.mjs')).href);
-  const c = lex.parseCheck('the Row #3 containing "Done"');
-  assert.equal(c.popped, 'filter');
-  assert.equal(lex.writeClaim(c.claim, false), 'contains "Done"');
-  assert.throws(() => lex.formFor('nonsense-word', 'filter'), /not a known word/);
+  // The page hands the writer the grammar's forms; the writer writes with them.
+  lex.useWordForms((k: string) =>
+    k === 'contains' ? { filter: 'containing', one: 'contains', many: 'contain' } : undefined,
+  );
+  const claim = {
+    kind: 'couple',
+    word: 'contains',
+    object: { kind: 'value', quote: 'double', text: 'Done' },
+  };
+  assert.equal(lex.writeClaim(claim, false), 'contains "Done"');
+  assert.equal(lex.writeClaim(claim, true), 'contain "Done"');
+  assert.equal(
+    lex.formFor('near', 'claim'),
+    'is near',
+    'a word the grammar does not give is written as a relation',
+  );
+  assert.equal(lex.parseQuery, undefined, 'the page reads nothing');
   assert.equal(await lexiconModule('lexicon.test'), undefined);
   assert.equal(await lexiconModule('../x'), undefined);
 });

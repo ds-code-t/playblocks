@@ -28,10 +28,17 @@ The runner still has these, but no step sentence reaches them:
 - Pattern gets: `get "ref" matching "R-\d+" … from "{{email}}"`.
 - Actor sentences: `User Alice clicks the "Save" Button`.
 - Durations in other units: `wait 250 milliseconds`, `wait 2 hours`.
+- A count word in front of an action's object: `click at least 2 Checkboxes` (a bare count reads: `click 2 Checkboxes`).
+- A how-many word in front of a list: `the Paragraph contains none of "error" "failed"`, `at least 2 of "a" "b" "c"`.
+- The in-chain test: `the Row with every Cell checked` (at least one Cell, all checked).
+- Parts compared with `where`: `the Textbox where the label is "Name"`, `where the identifier contains "Case"`.
+- A value filter in a description: `the Cells with a duration less than 2 hours`.
+- Pattern matches of a value: `the /\d/ matches in "order 123"`, `the phone matches in "{{text}}"`.
+- A comparison modifier of the project's own in a step: `"Cafe" ignoring accents`.
 
 ## Locked, not built
 
-Value types and the grammar's definitions (these fold into `docs/plan.md`, phase 1):
+Value types and the grammar's definitions, on the one registry of definitions:
 
 - Tolerance, `about`, a format for comparison and a default unit as parts of a value type's definition: `10:05:30 equals 10:05` as minute-time; `the Price is about $10`. Only `within N` exists today.
 - Conversions from definitions: each variant maps to its parent and back, siblings convert through the parent, any type converts to any other through its text and the target's recogniser (`{{c}} hex`, `{{x}} date text`). Today `convert()` is a fixed switch.
@@ -39,6 +46,8 @@ Value types and the grammar's definitions (these fold into `docs/plan.md`, phase
 - The colour value type: RGB plus transparency, compared by perceptual distance, the nearest CSS colour name on request, a swatch block with a picker.
 - Word tags: many per word, a tag library per profile, a "shown in menus" switch, hidden locked tags such as `metadata` that `it` and `them` skip.
 - Caching chosen in each definition: once per loop pass, per parent step, per test, or for a time.
+- A comparison modifier has three names: the adverb a step writes (`loosely`), the meaning's name (`ignoring case`, which the `comparison` setting takes) and the runner's stored value (`ignore-case`). Key the meaning by the adverb, the registry's word.
+- The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
 
 The editor:
 
@@ -96,4 +105,6 @@ Platforms:
 
 - Mac and Linux desktop control: the Mac backend's first real run, a Linux and Mac full regression, composite C5 on Linux and the Mac helper's bulk read.
 - Split `src/steps/run.ts` and `grammar.ts` by verb family; features short of a test on every surface.
+- The lexicon's writer joins two filters with `and` (`the Element containing "Open" and that is a Row`), which the grammar refuses; the grammar's form has no `and` there.
+- An operation's example is its call shape unless it gives its own (`example` on `defineOp`); give the most used ones a real example.
 - Code comments still carry dates, batch numbers and decision labels ("batch 26", "G116", "held 2026-12-12"). They are history; rewrite each comment to say what the code does when the file is next touched.

@@ -6,19 +6,22 @@ import {
   defineValueType,
   Evaluator,
   isWholeValue,
-  parseCheck,
-  parseQuery,
   resetValueTypes,
-  typesFrom,
   valuesIn,
   valueTypeDef,
   valueTypeNames,
-  writeOperand,
+  type Operand,
   zipExists,
   zipState,
 } from './index.ts';
+import { readCheck, readQuery, stepEngine } from '../steps/index.ts';
 
-const P = { types: typesFrom(['Text', 'Cell']) };
+// The trees come from the grammar's one reading, as every step's do.
+const engine = stepEngine();
+const parseQuery = (src: string, _o?: unknown) => ({ query: readQuery(src, engine) });
+const parseCheck = (src: string, _o?: unknown) => readCheck(src, engine);
+
+const P = {};
 const adapter: Adapter<{ t: string }> = {
   async find() {
     return [];
@@ -35,8 +38,18 @@ const adapter: Adapter<{ t: string }> = {
   same: (a, b) => a === b,
   value: () => undefined,
 };
-const values = async (src: string) =>
-  (await new Evaluator(adapter).set(parseQuery(src, P).query)).map((x) => ('value' in x ? x.value : x));
+const values = async (src: string | Operand) =>
+  (await new Evaluator(adapter).set(typeof src === 'string' ? parseQuery(src, P).query : src)).map((x) =>
+    'value' in x ? x.value : x,
+  );
+const matches = (vtype: string, text: string, first?: true): Operand => ({
+  kind: 'of',
+  vtype: 'matches',
+  article: 'the',
+  extra: { kind: 'value', quote: 'kind', text: vtype },
+  inside: { kind: 'value', quote: 'double', text },
+  ...(first ? { first } : {}),
+});
 const check = async (src: string) => {
   const c = parseCheck(src, P);
   return (await new Evaluator(adapter).check(c.subject, c.claim)).pass;
@@ -72,15 +85,12 @@ test('extraction keeps only what passes the check; the loose variant keeps what 
 });
 
 test('a value type stands where a pattern stands: matches (every) and match (the first)', async () => {
-  assert.deepEqual(await values('the phone matches in "call 602-555-0143 or (480) 555-0199"'), [
+  // `matches in` has no wording yet: the trees are written out.
+  assert.deepEqual(await values(matches('phone', 'call 602-555-0143 or (480) 555-0199')), [
     '602-555-0143',
     '(480) 555-0199',
   ]);
-  assert.deepEqual(await values('the zip-code match in "Phoenix AZ 85003, then 10001"'), ['85003']);
-  assert.equal(
-    writeOperand(parseQuery('the email matches in "a@b.co"', P).query),
-    'the email matches in "a@b.co"',
-  );
+  assert.deepEqual(await values(matches('zip-code', 'Phoenix AZ 85003, then 10001', true)), ['85003']);
 });
 
 test('a comparison word takes a kind of value with a pattern: contains an email, is an address', async () => {
@@ -95,7 +105,7 @@ test('a project defines its own value type: lowercase, a regex, an optional chec
   t.after(resetValueTypes);
   defineValueType({ name: 'order-id', pattern: String.raw`ORD-\d{4}`, check: (s) => s !== 'ORD-0000' });
   assert.deepEqual(valuesIn('ORD-0000 then ORD-1234', 'order-id'), ['ORD-1234']);
-  assert.deepEqual(await values('the order-id matches in "ORD-0000 then ORD-1234"'), ['ORD-1234']);
+  assert.deepEqual(await values(matches('order-id', 'ORD-0000 then ORD-1234')), ['ORD-1234']);
   assert.throws(() => defineValueType({ name: 'OrderId', pattern: 'x' }), /lowercase/);
   assert.throws(() => defineValueType({ name: 'bad', pattern: '(' }), /not a regex/);
 });

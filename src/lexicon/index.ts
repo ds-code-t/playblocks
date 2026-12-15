@@ -1,60 +1,36 @@
-// The step grammar's core: word forms, the word
-// list, the Queries parser and writer, the evaluator over any source, and the sentence-level forms
-// (loops, waits, `it` reach, the normaliser). Parsing never resolves anything (principle 23); the
-// evaluator takes a small adapter (principle 21), so it is tested with plain trees.
+// What the step grammar's words mean: the evaluator's tree and its writer, the evaluator over any
+// source, value types, the meanings of comparison words, quantifiers and acting words, and word
+// forms for the editor. Nothing here reads text: the grammar (src/backbone) reads every line and the
+// binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
+// is tested with plain trees.
 export { closest, distance, formOf, inDictionary, pluralOf, singularOf, verbForms } from './forms.ts';
 export type { FormOf } from './forms.ts';
 export {
-  COUNT_WORDS,
-  type CountWord,
-  type CouplingWord,
-  couplingAt,
-  couplingForm,
-  couplingWords,
-  defineWord,
-  projectWords,
-  unsureWords,
-  formFor,
-  isQuantifier,
-  isState,
-  isValueType,
-  knownWords,
-  POSITION_WORDS,
-  QUANTIFIERS,
-  type Quantifier,
-  resetWords,
-  STRUCTURE_WORDS,
-  stateWords,
-  valueTypeWords,
-  type WordKind,
-} from './words.ts';
-export {
-  capitalisedTypes,
   type Check,
   type Claim,
+  type CountWord,
   type Filter,
-  type Hint,
+  formFor,
   isPlural,
-  normaliseCheck,
-  normaliseQuery,
   type OfWrapper,
   type Operand,
-  type ParseOptions,
-  parseCheck,
-  parseQuery,
+  type PartFilter,
+  PART_WORDS,
   popClaim,
   type Position,
   pushClaim,
+  type Quantifier,
   quantifiedIn,
   type Thing,
-  type TypeLookup,
-  typesFrom,
   type Value,
   type ValueList,
+  useWordForms,
+  type Words,
+  type WordForms,
   writeCheck,
   writeClaim,
   writeOperand,
-} from './query.ts';
+} from './tree.ts';
 export {
   type ActingDef,
   type Coupling,
@@ -72,6 +48,7 @@ export {
   type QuantifierDef,
   resetDefinition,
   resetDefinitions,
+  shippedMeanings,
   type UseContext,
 } from './definitions.ts';
 export {
@@ -87,24 +64,16 @@ export {
   type EvalOptions,
   Evaluator,
   everyNth,
+  ORDER_WORDS,
+  TEXT_WORDS,
   type Item,
   pickPosition,
   valueState,
 } from './evaluate.ts';
 export {
-  actionQuery,
-  checkItReach,
   checkQuantifiedSlots,
-  durationMs,
   type Limits,
   type LoopHead,
-  noAction,
-  LOOP_START,
-  parseLoopHead,
-  parseWaitUntil,
-  splitLimits,
-  type StepNode,
-  subjectOfHeader,
   writeLimits,
   writeLoopHead,
 } from './steps.ts';
@@ -120,6 +89,7 @@ export {
 } from './data.ts';
 export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';
 export {
+  DURATION_UNITS,
   defineValueType,
   isWholeValue,
   removeValueType,

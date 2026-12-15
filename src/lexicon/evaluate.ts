@@ -11,12 +11,11 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
-import { isWholeValue, valueTypeDef, valuesIn } from './valuetypes.ts';
-import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './query.ts';
+import { durationUnit, isWholeValue, unitOf, valueTypeDef, valuesIn } from './valuetypes.ts';
+import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
-import { isPlural } from './query.ts';
+import { isPlural } from './tree.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
-import { DURATION_UNITS, durationUnit, isValueType } from './words.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -179,14 +178,14 @@ export function holdsKind(word: string, have: unknown, vtype: string): boolean {
   // A value type with a pattern finds itself in the text (an address spans several words).
   if (!RECOGNISE[vtype] && valueTypeDef(vtype)) {
     const t = have.trim();
-    if (word === 'equal' || word === 'is') return isWholeValue(t, vtype);
+    if (word === 'equals' || word === 'is') return isWholeValue(t, vtype);
     const found = valuesIn(t, vtype);
-    if (word === 'contain' || word === 'with') return found.length > 0;
-    if (word === 'start with') return found.some((v) => t.startsWith(v));
-    if (word === 'end with') return found.some((v) => t.endsWith(v));
+    if (word === 'contains' || word === 'with') return found.length > 0;
+    if (word === 'starts with') return found.some((v) => t.startsWith(v));
+    if (word === 'ends with') return found.some((v) => t.endsWith(v));
   }
   const text = have.trim();
-  if (word === 'equal' || word === 'is') return isOfValueType(text, vtype);
+  if (word === 'equals' || word === 'is') return isOfValueType(text, vtype);
   const toks = text.split(/\s+/).filter(Boolean);
   const bare = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const parts = (k: number): string[] => {
@@ -197,12 +196,12 @@ export function holdsKind(word: string, have: unknown, vtype: string): boolean {
   const ok = (cands: string[]) => cands.some((c) => c !== '' && isOfValueType(c, vtype));
   if (!toks.length) return false;
   switch (word) {
-    case 'contain':
+    case 'contains':
     case 'with':
       return toks.some((_, k) => ok(parts(k)));
-    case 'start with':
+    case 'starts with':
       return ok(parts(0));
-    case 'end with':
+    case 'ends with':
       return ok([
         toks[toks.length - 1],
         bare(toks[toks.length - 1]),
@@ -250,7 +249,7 @@ export function durationOf(x: unknown): number {
 /** Read a value as a value type (it reads its left side, batch 18). */
 export function convert(x: unknown, vtype: string): unknown {
   // A unit is a variant of duration: 2 hours is two hours, in milliseconds.
-  const unit = vtype in DURATION_UNITS || `${vtype}s` in DURATION_UNITS ? durationUnit(vtype) : undefined;
+  const unit = unitOf(vtype);
   if (unit !== undefined) {
     const n = typeof x === 'number' ? x : Number(String(x ?? '').trim());
     return Number.isNaN(n) ? durationOf(x) : n * unit;
@@ -291,8 +290,28 @@ export function convert(x: unknown, vtype: string): unknown {
 
 /** How the finder matches an identifier: `is` and `equals` are its exact match (no mode). */
 function identifierHow(word: string | undefined): string | undefined {
-  return word === undefined || word === 'is' || word === 'equal' ? undefined : word;
+  return word === undefined || word === 'is' || word === 'equals' ? undefined : word;
 }
+
+/**
+ * What each comparison word does with two texts, by the word's key in the grammar: the shipped
+ * meaning, which a type, a variant or a profile overrides with defineDefinition('coupling', key, …).
+ */
+export const TEXT_WORDS: Readonly<Record<string, (have: string, want: string) => boolean>> = {
+  equals: (a, b) => a === b,
+  contains: (a, b) => a.includes(b),
+  with: (a, b) => a.includes(b),
+  'starts with': (a, b) => a.startsWith(b),
+  'ends with': (a, b) => a.endsWith(b),
+};
+
+/** What each order word does with two numbers, by its key in the grammar. */
+export const ORDER_WORDS: Readonly<Record<string, (have: number, want: number) => boolean>> = {
+  'greater than': (h, w) => h > w,
+  'less than': (h, w) => h < w,
+  'at least': (h, w) => h >= w,
+  'at most': (h, w) => h <= w,
+};
 
 /** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
 export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
@@ -301,18 +320,13 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   if (own) return own.def(have, want);
   // is with a value: a word of its own that a project can define apart from
   // equals; with no definition of its own it means what equals means.
-  if (word === 'is') return compareValues('equal', have, want, o);
-  if (word === 'greater than' || word === 'less than' || word === 'at least' || word === 'at most') {
+  if (word === 'is') return compareValues('equals', have, want, o);
+  const order = ORDER_WORDS[word];
+  if (order) {
     const h = Number(have);
     const w = Number(want);
     if (Number.isNaN(h) || Number.isNaN(w)) return false;
-    return word === 'greater than'
-      ? h > w
-      : word === 'less than'
-        ? h < w
-        : word === 'at least'
-          ? h >= w
-          : h <= w;
+    return order(h, w);
   }
   // `as written` switches off the clean-up of spacing (held 2026-12-12 02:14: a mechanism other
   // than `exactly`): the text is compared as it comes, spaces, tabs and line breaks included.
@@ -323,32 +337,20 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
     const re = want instanceof RegExp ? want : new RegExp(String(want));
     const src = re.source;
     const anchored =
-      word === 'equal'
+      word === 'equals'
         ? `^(?:${src})$`
-        : word === 'start with'
+        : word === 'starts with'
           ? `^(?:${src})`
-          : word === 'end with'
+          : word === 'ends with'
             ? `(?:${src})$`
             : src;
     return new RegExp(anchored, re.flags).test(h);
   }
   const w = clean(String(want ?? ''));
-  if (typeof have === 'number' && word === 'equal') return have === Number(want);
-  const base = (a: string, b: string): boolean => {
-    switch (word) {
-      case 'equal':
-        return a === b;
-      case 'contain':
-      case 'with':
-        return a.includes(b);
-      case 'start with':
-        return a.startsWith(b);
-      case 'end with':
-        return a.endsWith(b);
-      default:
-        throw new PbError('E_INPUT', `"${word}" does not compare values`);
-    }
-  };
+  if (typeof have === 'number' && word === 'equals') return have === Number(want);
+  const by = TEXT_WORDS[word];
+  if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
+  const base = (a: string, b: string): boolean => by(a, b);
   // The comparison modifier: the one the comparison names, else the default (`normal`:
   // whitespace-normalised, done above, and case-sensitive).
   const name = o.modifier ?? 'normal';
@@ -429,6 +431,8 @@ export class Evaluator<N> {
         for (const x of o.items) out.push(...(await this.set(x, scope)));
         return out;
       }
+      case 'words':
+        throw new PbError('E_INPUT', `"${o.text}" is not read yet: the line is read again first`);
       case 'it': {
         const r = await this.a.it?.(o.word);
         if (r === undefined) throw new PbError('E_INPUT', `"${o.word}" has nothing to refer to`);
@@ -494,7 +498,7 @@ export class Evaluator<N> {
           f.object.kind === 'thing' &&
           (f.object.quant === 'every' || f.object.quant === 'any') &&
           f.word !== 'with' &&
-          f.word !== 'contain',
+          f.word !== 'contains',
       );
       if (k >= 0) {
         const f = th.filters[k] as Extract<Filter, { kind: 'couple' }>;
@@ -604,7 +608,8 @@ export class Evaluator<N> {
   async ofType(it: Item<N>, type: string): Promise<boolean> {
     // An element is not a number: what it holds is asked with a comparison word (the Cell contains
     // a number, the Cell equals a number) or of its value (the Cell content is a number).
-    if (isValueType(type)) return 'value' in it && isOfValueType(it.value, type);
+    // A value type is written in lowercase, an element type with a capital (a rule of the grammar).
+    if (/^[a-z]/.test(type)) return 'value' in it && isOfValueType(it.value, type);
     return 'node' in it && !!(await this.a.isType?.(it.node, type));
   }
 
@@ -670,7 +675,7 @@ export class Evaluator<N> {
     const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
     for (const w of await this.set(f.object, scope))
-      res.push(compareValues(f.word ?? 'equal', have, 'value' in w ? w.value : undefined, how));
+      res.push(compareValues(f.word ?? 'equals', have, 'value' in w ? w.value : undefined, how));
     return this.listHolds(f.object, res);
   }
 
@@ -726,7 +731,7 @@ export class Evaluator<N> {
       const how = this.compareOpts(object, type);
       return this.listHolds(
         object,
-        this.kindResults(word === 'with' ? 'contain' : word, await this.a.text(n), object, how),
+        this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
       );
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
@@ -735,10 +740,10 @@ export class Evaluator<N> {
       );
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
-      const res = wants.map((w) => compareValues(word === 'with' ? 'contain' : word, have, w, how));
+      const res = wants.map((w) => compareValues(word === 'with' ? 'contains' : word, have, w, how));
       return this.listHolds(object, res);
     }
-    if (word === 'with' || word === 'contain') {
+    if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
       if (object.kind === 'fixed') {
         for (const m of object.nodes) if (await this.a.relate(m, 'in', n)) return true;

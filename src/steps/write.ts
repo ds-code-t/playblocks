@@ -758,11 +758,9 @@ function writeSave(a: StepAction): string {
   if (h.mode === 'overwrite' || h.mode === 'set') return `set ${quote(a.saveAs ?? '')} to ${V(a.value)}`;
   const what = a.fromIt
     ? 'it'
-    : a.lexValue !== undefined
-      ? a.lexValue
-      : a.target
-        ? T(a.target)
-        : `${V(a.value)}${a.saveType ? ` ${a.saveType}` : ''}`;
+    : a.target
+      ? T(a.target)
+      : `${V(a.value)}${a.saveType ? ` ${a.saveType}` : ''}`;
   const opts = [
     a.saveTo ? `to the ${a.saveTo}` : '',
     h.oneEntry ? 'kept whole' : '',

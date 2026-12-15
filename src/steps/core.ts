@@ -12,6 +12,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  type Compiled,
+  compile,
   DEFINITIONS,
   type Definitions,
   type Engine,
@@ -22,7 +24,14 @@ import {
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
 import { categoryNames } from '../describe/index.ts';
-import { defineMeaning, resetDefinitionsFrom, valueTypeDef, valueTypeNames } from '../lexicon/index.ts';
+import {
+  defineMeaning,
+  resetDefinitionsFrom,
+  useWordForms,
+  valueTypeDef,
+  valueTypeNames,
+  type WordForms,
+} from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from './settings.ts';
 
@@ -151,6 +160,30 @@ function patternNames(cwd: string): string[] {
   return [];
 }
 
+/**
+ * How each comparison and relation word is written, from the grammar's own forms: a claim verb by
+ * its forms (`containing`, `contains`, `contain`), a relation and an order word with `is` (`near`,
+ * `is near`, `are near`).
+ */
+export function wordFormsOf(c: Compiled): Map<string, WordForms> {
+  const out = new Map<string, WordForms>();
+  const by = new Map<string, Record<string, string>>();
+  for (const f of c.forms)
+    if (!f.alias && ['claimverb', 'relation', 'order'].includes(f.kind)) {
+      const k = `${f.kind}\u0000${f.key}`;
+      by.set(k, { ...(by.get(k) ?? {}), [f.role]: f.text });
+    }
+  for (const [k, r] of by) {
+    const [kind, key] = k.split('\u0000');
+    if (kind === 'claimverb') out.set(key, { filter: r.ing ?? key, one: r.one ?? key, many: r.many ?? key });
+    else if (r.word) out.set(key, { filter: r.word, one: `is ${r.word}`, many: `are ${r.word}` });
+  }
+  return out;
+}
+
+let forms = wordFormsOf(compile(DEFINITIONS));
+useWordForms((key) => forms.get(key));
+
 const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
 
 /** The engine every step of this project is read with. */
@@ -227,6 +260,8 @@ export function stepEngine(cwd: string = process.cwd(), chain: string[] = profil
     built.set(key, e);
     definitionsOf.set(e, merged.defs);
   }
+  // The writer writes each word the way the grammar in force does.
+  forms = wordFormsOf(e.compiled);
   return e;
 }
 

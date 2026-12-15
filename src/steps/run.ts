@@ -235,11 +235,12 @@ import {
   writeTarget,
   ONLY_IF_RULES,
 } from './grammar.ts';
-import { allActions } from './bind.ts';
+import { allActions, readQuery } from './bind.ts';
 import {
   convert,
   coreOverrides,
   DataNode,
+  type Operand as LexOperand,
   type Thing as LexThing,
   writeOperand as lexWriteOperand,
   definitionOf,
@@ -1620,6 +1621,8 @@ export interface EachOptions {
   need?: 'every' | 'any' | 'count';
   /** The current item becomes the context: its properties read directly, element queries search inside it. */
   context?: boolean;
+  /** The set as it was written, for messages. */
+  shown?: string;
 }
 
 const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -1631,7 +1634,7 @@ const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : 
  * frozen copies, each with the live element it was copied from. The list is taken once, at the start.
  */
 export async function itemsOf(
-  what: string | unknown[],
+  what: string | unknown[] | LexOperand,
   ctxIn?: RunCtx,
 ): Promise<{
   items: unknown[];
@@ -1641,6 +1644,11 @@ export async function itemsOf(
   page?: Page;
 }> {
   if (Array.isArray(what)) return { items: what };
+  if (typeof what !== 'string') {
+    const set = await lexItems(what, ctxIn);
+    if (set) return set;
+    throw new PbError('E_INPUT', `cannot repeat for ${lexWriteOperand(what)}: it is not a set of elements`);
+  }
   const src = what.trim().replace(/\[\[([\s\S]*?)\]\]/g, '$1');
   if (/^\{\{[\s\S]*\}\}$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src)) return { items: toList(resolve(src)) };
   // A key or a path of saved data: a name with no quotes or spaces.
@@ -1648,9 +1656,14 @@ export async function itemsOf(
     const v = resolve(`{{${src}}}`);
     if (v !== null && v !== undefined) return { items: toList(v) };
   }
-  // Elements in the locked grammar (batch 21, 28): found by the lexicon's evaluator, each held as
-  // its own element.
-  const lexed = await lexItems(src, ctxIn);
+  // Elements: the description read by the grammar, found by the evaluator, each held as its own
+  // element.
+  let q: LexOperand | undefined;
+  try {
+    const { stepEngine } = await import('./core.ts');
+    q = readQuery(src, stepEngine());
+  } catch {}
+  const lexed = q ? await lexItems(q, ctxIn) : undefined;
   if (lexed) return lexed;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];
@@ -1682,30 +1695,14 @@ export async function itemsOf(
   return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
 }
 
-/** The members of a set of elements in the locked grammar, or undefined when it is not one. */
+/** The members of a set of elements, or undefined when the description is not one. */
 async function lexItems(
-  src: string,
+  q: LexOperand,
   ctxIn?: RunCtx,
 ): Promise<
   | { items: unknown[]; locs: Locator[]; page: Page; locAt: (k: number) => Promise<Locator | undefined> }
   | undefined
 > {
-  // A description: an article, then ordinals, a count (for 3 Buttons, held 2026-12-11 18:25), names
-  // and lowercase words, up to a capitalised type.
-  if (
-    !/^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|\d+\s+|\{\{[^}]+\}\}\s+|"[^"]*"\s+|[a-z]+\s+)*[A-Z]/.test(
-      src,
-    )
-  )
-    return undefined;
-  const { parseQuery } = await import('../lexicon/index.ts');
-  const { lexTypes } = await import('./grammar.ts');
-  let q: import('../lexicon/index.ts').Operand;
-  try {
-    q = parseQuery(src, { types: lexTypes }).query;
-  } catch {
-    return undefined;
-  }
   if (q.kind !== 'thing') return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
   if (!ctx.page) return undefined;
@@ -1746,7 +1743,7 @@ async function lexItems(
  * by name, and an element's queries search inside it. Gives back how many passes ran.
  */
 export async function forEachItem(
-  what: string | unknown[],
+  what: string | unknown[] | LexOperand,
   o: EachOptions,
   body: (item: unknown, loop: number) => unknown | Promise<unknown>,
   ctx?: RunCtx,
@@ -1757,7 +1754,8 @@ export async function forEachItem(
   const items = locs
     ? got.items
     : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
-  const shown = typeof what === 'string' ? what : 'the list';
+  const shown =
+    o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : lexWriteOperand(what));
   if (o.need === 'every' && !items.length && !emptyEveryAllows(shown))
     throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to repeat for`, {
       possibleCause: `this may be because "every" needs at least one; "for any ${shown}" is the form that allows none`,
@@ -4344,8 +4342,8 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         return result;
       }
       await forEachItem(
-        e.what,
-        { need: e.need, context: e.context || !!e.as },
+        a.lex?.query?.kind === 'thing' ? a.lex.query : e.what,
+        { need: e.need, context: e.context || !!e.as, shown: e.what },
         async (item) => {
           if (e.as) await namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
           return body?.();
@@ -4543,12 +4541,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: RunCtx): Promise<unknown> {
   const h = a.loop!;
   if (h.kind === 'times') {
-    let n: number;
-    if (/\bcount$|^count\s+of\b/.test(h.times.trim()) && !h.times.includes('{{')) {
-      // "Rows count times": the count of a set, worked out on the page.
-      const r = await runLexCount(h.times, ctx);
-      n = convert(r, 'times') as number;
-    } else n = convert(resolveTimes(h.times), 'times') as number;
+    const n = convert(resolveTimes(h.times), 'times') as number;
     for (let k = 1; k <= n; k++) {
       data.set('$loop', k);
       stopIfTold();
@@ -4755,14 +4748,6 @@ function noteCoreOverrides(): void {
     }
 }
 
-async function runLexCount(text: string, ctx: RunCtx): Promise<unknown> {
-  const { parseQuery } = await import('../lexicon/index.ts');
-  const { lexTypes } = await import('./grammar.ts');
-  const q = parseQuery(text, { types: lexTypes }).query;
-  const items = await lexEvaluator(ctx).set(q);
-  return items[0] && 'value' in items[0] ? items[0].value : items.length;
-}
-
 /** The verbs whose slot is a value to read, not an element to act on. */
 const VALUE_VERBS = new Set<StepAction['verb']>(['save', 'log', 'get', 'return']);
 
@@ -4774,18 +4759,6 @@ async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunC
     return items.map((x) => ('node' in x ? (x.node as { loc?: unknown }).loc : undefined));
   if (values.length !== items.length) return items.length;
   const many = (q.kind === 'of' && !q.first) || (q.kind === 'thing' && (q.plural || q.quant === 'every'));
-  return many ? values : values[0];
-}
-
-/** What a locked-grammar value reads to: one value, a list of values (matches), else a count. */
-async function runLexValue(text: string, ctx: RunCtx): Promise<unknown> {
-  const { parseQuery } = await import('../lexicon/index.ts');
-  const { lexTypes } = await import('./grammar.ts');
-  const q = parseQuery(text, { types: lexTypes }).query;
-  const items = await lexEvaluator(ctx).set(q);
-  const values = items.flatMap((x) => ('value' in x ? [x.value] : []));
-  if (values.length !== items.length) return items.length;
-  const many = q.kind === 'of' && !q.first;
   return many ? values : values[0];
 }
 
@@ -6574,12 +6547,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             possibleCause:
               'this may be because the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
           });
-        saveIt(ctx, a, v);
-        return v;
-      }
-      // A value the locked grammar reads: `save (the Cells containing "5") count as "n"`.
-      if (a.lexValue !== undefined) {
-        const v = await runLexValue(a.lexValue, ctx);
         saveIt(ctx, a, v);
         return v;
       }

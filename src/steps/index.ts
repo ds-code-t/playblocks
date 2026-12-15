@@ -198,6 +198,7 @@ export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey } from './named.ts';
 // G175: a spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, type SpecStep, specSteps, unsureFormProblems } from './specnest.ts';
+export { bareIt, checkItReach, handsDownSubject } from './itreach.ts';
 // The grammar core: every line read by the grammar backbone and bound to the plan; the
 // plan written back as a line of the grammar.
 export {
@@ -207,6 +208,8 @@ export {
   describeThing,
   keysBySystemOf,
   litValue,
+  readCheck,
+  readQuery,
   type VerbBinder,
   type VerbInput,
 } from './bind.ts';
@@ -217,6 +220,7 @@ export {
   profileGrammarFile,
   stepDefinitions,
   stepEngine,
+  wordFormsOf,
   useGrammar,
 } from './core.ts';
 export {

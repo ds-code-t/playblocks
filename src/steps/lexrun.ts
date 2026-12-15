@@ -112,21 +112,21 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
         ? 'regex'
-        : how === 'start with'
+        : how === 'starts with'
           ? 'starts'
-          : how === 'end with'
+          : how === 'ends with'
             ? 'ends'
             : undefined;
-      const loose = !!name && ((!!how && how !== 'equal') || !!re);
+      const loose = !!name && ((!!how && how !== 'equals') || !!re);
       // (The finder's regex match is whole: ^(?:…)$.)
       const anchored =
         re === undefined
           ? undefined
-          : how === undefined || how === 'equal' || how === 'is'
+          : how === undefined || how === 'equals' || how === 'is'
             ? re
-            : how === 'start with'
+            : how === 'starts with'
               ? `(?:${re})[\\s\\S]*`
-              : how === 'end with'
+              : how === 'ends with'
                 ? `[\\s\\S]*(?:${re})`
                 : `[\\s\\S]*(?:${re})[\\s\\S]*`;
       const d: Description = {
@@ -197,7 +197,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
               return a.x + a.width <= b.x + 1;
             case 'right of':
               return a.x >= b.x + b.width - 1;
-            case 'overlap':
+            case 'overlaps':
               return (
                 a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
               );

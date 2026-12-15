@@ -3,7 +3,7 @@
 // its parent only through a colon and a subject (`for every Row:`); under a subjectless header
 // (`repeat 3 times:`) it has nothing to point at, a save-time error. Parsing only: nothing runs.
 import { unsureTypeForms } from '../describe/index.ts';
-import { checkItReach, type StepNode, subjectOfHeader, unsureWords } from '../lexicon/index.ts';
+import { checkItReach, handsDownSubject, type StepNode } from './itreach.ts';
 
 /** One pb() call in a file: its sentence, line, where its arguments span, and the calls inside it. */
 export interface SpecStep extends StepNode {
@@ -112,7 +112,7 @@ export function itReachProblems(text: string): { line: number; problem: string; 
   const roots = specSteps(text);
   for (const r of roots) {
     if (!r.children.length || !r.sentence) continue;
-    const parentHasSubject = subjectOfHeader(r.sentence);
+    const parentHasSubject = handsDownSubject(r.sentence);
     const children = r.children.filter((c) => c.sentence);
     for (const bad of checkItReach(children, parentHasSubject)) {
       const at = findNode(children, bad.sentence);
@@ -136,20 +136,13 @@ function findNode(list: SpecStep[], sentence: string): SpecStep | undefined {
 }
 
 /**
- * Word forms still guessed: a project type whose plural the dictionary had to guess
- * and nobody confirmed, and a project word whose forms were left to the rules. The save check lists
- * each as unsure until the definition stores the confirmed forms (`formsConfirmed: true`, or the
- * word's `forms`).
+ * Word forms still guessed: a project type whose plural the dictionary had to guess and nobody
+ * confirmed. The save check lists each as unsure until the definition stores the confirmed plural
+ * (`formsConfirmed: true`).
  */
-export function unsureFormProblems(): { problem: string; type?: string; word?: string }[] {
-  return [
-    ...unsureTypeForms().map((t) => ({
-      type: t.type,
-      problem: `unsure: the plural of the type "${t.type}" is a guess ("${t.plural}"); confirm it (types.confirm, or formsConfirmed: true in its definition) or write the right one`,
-    })),
-    ...unsureWords().map((w) => ({
-      word: w.word,
-      problem: `unsure: the forms of the word "${w.word}" are guesses ("${w.filter}", "${w.claim[0]}"); store them in its definition (forms: { ing, s })`,
-    })),
-  ];
+export function unsureFormProblems(): { problem: string; type?: string }[] {
+  return unsureTypeForms().map((t) => ({
+    type: t.type,
+    problem: `unsure: the plural of the type "${t.type}" is a guess ("${t.plural}"); confirm it (types.confirm, or formsConfirmed: true in its definition) or write the right one`,
+  }));
 }

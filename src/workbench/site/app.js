@@ -1094,7 +1094,7 @@
       out.push({ group: 'Control', label, help: h, block: type });
     return out;
   }
-  /** The word list in force for typed steps: the lexicon's words, the types, verbs, actors and keys. */
+  /** The word list in force for typed steps: the grammar's words, the types, verbs, actors and keys. */
   let vocab;
   function wordCheck(text) {
     const L = window.pbLex;
@@ -1109,7 +1109,7 @@
         if (sc.plurals?.[c]) types.push(cap(sc.plurals[c]));
       }
       vocab = W.vocabulary({
-        words: [...L.knownWords(), ...(sc.states || [])],
+        words: [...(sc.spellings || []), ...(sc.states || [])],
         verbs: (sc.verbs || []).flatMap((v) => [v.verb, ...(v.words || [])]),
         types: [...types, 'Element', 'Elements', ...KEYS],
         actors: (sc.actors || []).map((a) => a.name ?? a),
