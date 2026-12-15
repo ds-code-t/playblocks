@@ -283,7 +283,11 @@
     stampBlocks();
     stampRegions();
     const deep = !!e.deep;
-    const parts = [...document.querySelectorAll('[data-pb]')].filter((el) => deep || visible(el));
+    // What shows, plus every marked part even when it does not show (a palette block whose toolbox
+    // category has closed, a row scrolled away): the agent always sees its own marks (HCR 68).
+    const parts = [...document.querySelectorAll('[data-pb]')].filter(
+      (el) => deep || visible(el) || el.hasAttribute('data-pb-mark'),
+    );
     const lean = (p) => p.kind !== 'field' || deep;
     const out = {
       counter,
@@ -309,9 +313,16 @@
       }));
     const max = Number(e.max ?? (deep ? 2000 : 150));
     if (out.parts.length > max) {
-      out.more = out.parts.length - max;
-      out.parts = out.parts.slice(0, max);
+      // The cut never drops a marked part.
+      const keep = out.parts.slice(0, max);
+      const marked = out.parts.slice(max).filter((p) => p.mark);
+      out.more = out.parts.length - max - marked.length;
+      out.parts = [...keep, ...marked];
     }
+    out.marks = [...document.querySelectorAll('[data-pb-mark]')].map((el) => ({
+      ...partOf(el, false),
+      showing: visible(el),
+    }));
     if (e.html)
       out.html = `<html><body>${parts
         .map((el) => {

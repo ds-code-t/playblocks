@@ -434,3 +434,55 @@ test('the layout keeps the Chat floating, its box and its anchor, in browser sto
   const d = sh.set({ chat: { floating: false } });
   assert.equal(d.chat.floating, false);
 });
+
+test('Grok r2 (HCR 68): a row whose parents are closed is marked with --reveal; snap keeps every mark, showing or not', async () => {
+  const { window, document, hidden } = page();
+  const g = window.pbGuide;
+  // The Data tree with users closed: its admin row is not drawn until the Explorer opens it.
+  const tree = document.querySelector('[data-mode="data"]')!;
+  tree.innerHTML = `<li role="treeitem" aria-expanded="false" data-path='["users"]'><span class="name">users</span></li>`;
+  const asked: string[] = [];
+  (window as unknown as { pbExplorer: object }).pbExplorer = {
+    state: () => ({ mode: 'tests' }),
+    drive: async (e: { reveal?: string; mode?: string }) => {
+      if (e.reveal) asked.push(e.reveal);
+      // As the real Explorer: a plain path is looked for in the mode showing (tests: no such row).
+      if (e.reveal && !e.reveal.startsWith('data:')) throw new Error(`no ${e.reveal} in the tests mode`);
+      if (e.reveal === 'data:users/admin')
+        tree.insertAdjacentHTML(
+          'beforeend',
+          `<li role="treeitem" data-path='["users","admin"]'><span class="name">admin</span></li>`,
+        );
+      return {};
+    },
+  };
+  await assert.rejects(g.drive({ mark: { target: 'row:users/admin' } }), /no row named "users\/admin"/);
+  const m = await g.drive({ mark: { target: 'row:users/admin', reveal: true } });
+  assert.equal(m.visible, true);
+  assert.deepEqual(
+    asked.slice(0, 2),
+    ['users/admin', 'data:users/admin'],
+    'the mode showing first, then Data',
+  );
+  assert.equal(
+    document.querySelector(`[data-path='["users","admin"]']`)!.getAttribute('data-pb-mark'),
+    'highlight',
+  );
+  // The mode-qualified name finds the same row.
+  await g.drive({ mark: { target: 'row:data:users/admin', style: 'done', id: 'dq' } });
+  // A marked part that stops showing (a toolbox category closed) stays in wb.snap's parts and marks.
+  await g.drive({ mark: { target: 'button:file.save', style: 'point', id: 'pal' } });
+  hidden.add('save');
+  const snap = (
+    window as unknown as { pbSurfaceSnap: { snap(e: object): Record<string, unknown> } }
+  ).pbSurfaceSnap.snap({ max: 1 });
+  const marks = snap.marks as { kind: string; mark: string; showing: boolean }[];
+  assert.ok(
+    marks.some((x) => x.kind === 'button' && x.mark === 'point' && x.showing === false),
+    JSON.stringify(marks),
+  );
+  assert.ok(
+    (snap.parts as { mark?: string }[]).filter((p) => p.mark).length >= 2,
+    'the cut by --max never drops a marked part',
+  );
+});

@@ -47,9 +47,19 @@
    * itab:<tab>, emode:<mode>, menu:<name>, menuitem:<command>, button:<command>, message:<id>,
    * panel:<id>, …: the data-pb tags wb.snap lists), or a `wb:` target (below).
    */
-  async function elementOf(target) {
+  async function elementOf(target, reveal = false) {
     const name = String(target);
-    if (!name.startsWith('wb:')) return { el: partNamed(name) };
+    if (!name.startsWith('wb:')) {
+      // A row not drawn yet (its parents closed): with reveal, the Explorer opens it first.
+      if (reveal && name.startsWith('row:')) {
+        try {
+          return { el: partNamed(name) };
+        } catch {
+          await revealRow(name.slice(4));
+        }
+      }
+      return { el: partNamed(name) };
+    }
     const t = name.replace(/^wb:/, '');
     const [kind, ...rest] = t.split(':');
     const arg = rest.join(':');
@@ -86,6 +96,28 @@
     );
   }
 
+  /**
+   * Open the Explorer at a row given by its path (row:users/admin, row:data:users/admin, or the
+   * JSON path wb.snap names): its mode is shown and its parents opened. A path without a mode is
+   * tried in the mode showing, then Data, Files and Definitions; the mode showing comes back when
+   * none has it.
+   */
+  async function revealRow(id) {
+    const path = id.startsWith('[') ? JSON.parse(id).join('/') : id;
+    const tries = /^(data|files?|defs|definitions):/.test(path)
+      ? [path]
+      : [path, `data:${path}`, `files:${path}`, `defs:${path}`];
+    const was = window.pbExplorer?.state?.().mode;
+    for (const t of tries) {
+      try {
+        await window.pbExplorer.drive({ reveal: t });
+        return true;
+      } catch {}
+    }
+    if (was) await window.pbExplorer.drive({ mode: was }).catch(() => {});
+    return false;
+  }
+
   const q = (v) => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   function partNamed(name) {
     const i = name.indexOf(':');
@@ -97,8 +129,11 @@
     if (b !== undefined) return b;
     window.pbSurfaceSnap?.stamp();
     const ids = [id];
-    // A row's id is its path: row:a/b also finds ["a","b"].
-    if (kind === 'row' && !id.startsWith('[')) ids.push(JSON.stringify(id.split('/').filter(Boolean)));
+    // A row's id is its path: row:a/b and row:data:a/b also find ["a","b"].
+    if (kind === 'row' && !id.startsWith('[')) {
+      const bare = id.replace(/^(data|files?|defs|definitions):/, '');
+      ids.push(bare, JSON.stringify(bare.split('/').filter(Boolean)));
+    }
     const all = ids.flatMap((x) => [
       ...document.querySelectorAll(`[data-pb="${q(kind)}"][data-pb-id="${q(x)}"]`),
     ]);
@@ -361,7 +396,7 @@
   async function mark(e) {
     const style = e.style ?? 'highlight';
     if (!STYLES[style]) throw new Error(`no mark style ${style} (${Object.keys(STYLES).join(', ')})`);
-    const { el } = await elementOf(e.target);
+    const { el } = await elementOf(e.target, !!e.reveal);
     let s = seen(el);
     if (!s.visible && e.reveal) {
       revealEl(el);
