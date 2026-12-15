@@ -18,7 +18,7 @@ export const MARK_STYLES = ['highlight', 'point', 'warn', 'done'] as const;
 export const wbMark = defineOp({
   name: 'wb.mark',
   summary:
-    'Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test',
+    'Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test',
   tags: TAGS,
   host: 'session',
   params: {

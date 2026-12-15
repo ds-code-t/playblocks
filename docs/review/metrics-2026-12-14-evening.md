@@ -98,16 +98,16 @@ Notes:
 - `test --only` with one step takes 2.7 s, almost all of it starting Playwright's runner.
 - The Workbench's first page load to ready: 0.9 s.
 
-## 3. Proposed changes (not built; for Dan's call where marked)
+## 3. Changes
 
 | # | Change | Why | Size |
 | --- | --- | --- | --- |
 | F1 | **Large files open fast.** Either (a) a file over about 60 steps opens with each test collapsed but the one you go to (a collapsed block draws as one line), or (b) the canvas draws only the test in view and the rest as they scroll in. Dan's call: (a) changes what the person sees on opening; (b) does not, but is more work. | Section 1, item 1: 5 s for 240 steps, growing with the file | (a) small, (b) medium |
-| F2 | `wb.snap --deep` needs `--max`, `--under <part>` or `--save` (a file the agent queries), and says so when asked bare. G220's budget: lean default about 9 KB on a large file; deep never inline over about 50 KB. | 314 KB in one reply | small |
-| F3 | Split `ops running` and `ops sessions` the way `page` was split; keep every group under about 6 KB. | 13.8 and 12.2 KB per lookup | small |
-| F4 | `snap` replies carry `id` (`s1-1`) beside `file`. | `snap.diff --since` needs it | tiny |
-| F5 | `wb.state` leaves out `markable` unless asked (`wb.state --markable`, or `wb.mark` lists them on a miss, which it already does). | 2.2 KB in every `wb.state` | tiny |
-| F6 | `spec.tree` rows: drop empty fields and the `inside` path when `--depth` is given (the tree already shows it). | 27 KB at depth 3 | small |
+| F2 | **Built.** A deep `wb.snap` without `--max` is cut to about 50 KB: the block trees keep their first blocks in file order, the parts their first ones, each in proportion, and `cut` says what was left out and how to read all of it (`--save` and `snapshot.query`). Was: `--max`, `--under <part>` or `--save` (a file the agent queries), and says so when asked bare. G220's budget: lean default about 9 KB on a large file; deep never inline over about 50 KB. | 314 KB in one reply | small |
+| F3 | **Built.** `sessions` split into `sessions`, `window` and `collab`; `running` into `running`, `setup` and `profiles`; `machine` moved to `machines`. A unit test keeps every group under 7 KB. Was: split `ops running` and `ops sessions` the way `page` was split; keep every group under about 6 KB. | 13.8 and 12.2 KB per lookup | small |
+| F4 | **Built.** `snap` replies carry `id` (`s1-1`) beside `file`. | `snap.diff --since` needs it | tiny |
+| F5 | **Built.** `wb.state` leaves out `markable` unless asked (`wb.state --markable`, or `wb.mark` lists them on a miss, which it already does). | 2.2 KB in every `wb.state` | tiny |
+| F6 | **Not built.** The rows are already compact; the gain (about 16 %, the file name repeated in each `key`) would change the run key that `spec.scope --key` and the records use. Was: `spec.tree` rows: drop empty fields and the `inside` path when `--depth` is given (the tree already shows it). | 27 KB at depth 3 | small |
 
 ## 4. Not issues
 
@@ -115,3 +115,14 @@ Notes:
 - `grammar.card` is 3.4 KB (5.2 KB with `--full`); `grammar.suggest` about 1 KB.
 - Reads on the Workbench's definitions and project (`defs.tree`, `project.search`, `trail.state`) are all under 1 KB and under 10 ms.
 - `wb.select`, `wb.mark` and `wb.unmark` take 46 to 86 ms here: one round trip to the page each.
+
+## 5. After the changes (same script, same machine)
+
+| Call | Before | After |
+| --- | --- | --- |
+| `wb.snap --deep` (240-step file) | 314,035 B | 46,950 B, with `cut` (88 of 605 blocks, 294 of 1,886 parts) |
+| `wb.state` (240-step file open) | 5,759 B | 3,525 B |
+| largest `ops <group>` | 13,755 B (`running`) | 6,489 B (`look`) |
+| `ops` index | 2,522 B | 2,978 B (four more groups) |
+
+F1 (opening a large file) waits for Dan's choice between (a) and (b).

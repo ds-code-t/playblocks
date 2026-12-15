@@ -45,8 +45,9 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   await agent('wb.open', 'tests/a.spec.ts');
 
   // Names come from wb.state (markable) and wb.snap; a block is marked on its own SVG root.
-  const st = await agent('wb.state');
+  const st = await agent('wb.state', '--markable');
   const names = st.markable as string[];
+  assert.equal((await agent('wb.state')).markable, undefined, 'left out unless asked');
   const block = names.find((n) => n.startsWith('block:'))!;
   assert.ok(block, JSON.stringify(names.slice(0, 20)));
   const m = await agent('wb.mark', block, '--style', 'warn', '--note', 'Check this step', '--id', 'b');

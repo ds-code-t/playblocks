@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **From the agent metrics** (`docs/review/metrics-2026-12-14-evening.md`): a deep `wb.snap` without `--max` is cut to about 50 KB and says what it left out (was 314 KB on a 240-step file); `snap` replies carry their `id` for `snap.diff --since`; `wb.state` lists the markable names only with `--markable`; the `sessions` and `running` operation groups are split (new groups `window`, `collab`, `setup`, `profiles`), each group now under 7 KB.
 - **Agent metrics script** (`npm run metrics:agent`, `scripts/agent-metrics.ts`): discovery sizes, page-session calls, a realistic task in three styles and the Workbench reads, as one table. First run and findings: `docs/review/metrics-2026-12-14-evening.md`.
 - **Targeted browser tests run by the building agent** (Dan, 7:28 PM): AGENTS.md says to build and run the e2e files a change touches before pushing. The first local run fixed the snapshot test's query and a moment after building a query when a part could still be dragged out.
 - **Fixes from Grok's GUI round 5** (`docs/review/gui-fixes-2026-12-14-r5.md`): a tutorial step that is already done when it shows goes on by itself; the snapshot test writes CSS as `css=…`, as the guide now says.

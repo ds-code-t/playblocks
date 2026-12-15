@@ -60,24 +60,19 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   {
     group: 'sessions',
-    summary:
-      'Browser and desktop sessions, the Workbench, recording, the chat with the person, guides and control',
-    ops: [
-      'session',
-      'host',
-      'control',
-      'record',
-      'chat',
-      'guide',
-      'wb',
-      'tutorial',
-      'scratch',
-      'workbench',
-      'palette',
-      'pause',
-      'trail',
-      'ask',
-    ],
+    summary: 'Browser and desktop sessions, the local host, shared control and recording',
+    ops: ['session', 'host', 'control', 'record'],
+  },
+  {
+    // Split from sessions (agent metrics F3: the group was 12 KB, larger than the whole index).
+    group: 'window',
+    summary: 'The Workbench window: wb.state, wb.snap, open, select, mark, layout, palette',
+    ops: ['wb', 'workbench', 'palette'],
+  },
+  {
+    group: 'collab',
+    summary: 'With the person: chat, questions, guides, tutorials, scratch area, pause and the run trail',
+    ops: ['chat', 'ask', 'guide', 'tutorial', 'scratch', 'pause', 'trail'],
   },
   {
     group: 'sentences',
@@ -101,28 +96,20 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   {
     group: 'running',
-    summary: 'Run tests and suites, sandboxes, project set-up, settings and health checks',
-    ops: [
-      'test',
-      'suite',
-      'sandbox',
-      'demo',
-      'coverage',
-      'init',
-      'config',
-      'settings',
-      'profile',
-      'defs',
-      'upgrade',
-      'report',
-      'launch',
-      'doctor',
-      'machine',
-      'projects',
-      'pwconfig',
-      'mcp',
-      'agents',
-    ],
+    summary: 'Run tests and suites, sandboxes, demos, coverage, reports and the launch settings',
+    ops: ['test', 'suite', 'sandbox', 'demo', 'coverage', 'report', 'launch'],
+  },
+  {
+    // Split from running (agent metrics F3: the group was 13.8 KB).
+    group: 'setup',
+    summary:
+      'Set-up and health: init, config, settings, Playwright config, upgrade, doctor, MCP, agents guide',
+    ops: ['init', 'config', 'settings', 'pwconfig', 'upgrade', 'doctor', 'projects', 'mcp', 'agents'],
+  },
+  {
+    group: 'profiles',
+    summary: 'Profiles: the chain, entries, grammar words, the Definitions tree',
+    ops: ['profile', 'defs'],
   },
   {
     group: 'records',
@@ -178,8 +165,8 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'machines',
     summary:
-      'Remote machines: the machines list, pausing, benching, which machine a requirement gets, whole-run mode, the desktop scan (each machine runs machine.serve)',
-    ops: ['machines', 'desktop'],
+      'Remote machines: the list, pausing, benching, which machine a need gets, whole-run mode, the desktop scan (each runs machine.serve)',
+    ops: ['machines', 'machine', 'desktop'],
   },
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
   {

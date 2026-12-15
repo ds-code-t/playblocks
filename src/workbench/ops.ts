@@ -1913,8 +1913,19 @@ export const wbState = defineOp({
     'What the Workbench window shows now: the file, the view, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
   tags: COLLAB_READ,
   host: 'session',
-  params: {},
-  run: (_i: Record<string, never>, ctx) => collabOf(ctx).guiState,
+  params: {
+    markable: {
+      type: 'boolean',
+      desc: 'also list the names wb.mark takes for what shows now (left out by default: about 2 KB on a large file)',
+    },
+  },
+  run: (i: { markable?: boolean }, ctx) => {
+    // The markable names only when asked (agent metrics F5: 2.2 KB of every wb.state on a large file).
+    const st = collabOf(ctx).guiState as Record<string, unknown> | undefined;
+    if (!st || i.markable || !('markable' in st)) return st;
+    const { markable: _names, ...rest } = st;
+    return rest;
+  },
 });
 
 /** The style dictionary (src/workbench/site/styles.js), read by the server as the page reads it. */

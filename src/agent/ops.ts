@@ -324,6 +324,8 @@ export const snap = defineOp({
       title: sn.file.meta?.title,
       ...(facts.window ? { window: facts.window } : {}),
       targets: facts.targets,
+      // The snapshot's id, as snap.diff --since takes it (agent metrics F4: it was only in the file name).
+      id: basename(focusFile ?? s.lastFile!).replace(/\.json$/, ''),
       file: relative(ctx.cwd, focusFile ?? s.lastFile!),
       ...(focusFile ? { focus: sn.file.focus } : {}),
       visible: c.visible,

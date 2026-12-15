@@ -89,6 +89,12 @@ test('ops is a short index of groups; a group lists its operations; every operat
     snaps.some((o) => o.op === 'snapshot.query'),
     snaps.map((o) => o.op).join(' '),
   );
+  // No group is larger than a few pages of the index (agent metrics F3, 2026-12-14 evening:
+  // sessions was 12 KB and running 13.8 KB until they were split).
+  for (const g of groups) {
+    const size = JSON.stringify(await run(['ops', g.group])).length;
+    assert.ok(size < 7000, `ops ${g.group} is ${size} bytes`);
+  }
   for (const surface of ['library', 'agent', 'mcp', 'gui']) {
     const all = await run(['ops', '--all', '--for', surface]);
     const missing = (all.items as { op: string }[]).map((o) => o.op).filter((op) => !groupOf(op));
