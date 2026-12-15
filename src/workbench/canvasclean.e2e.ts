@@ -1,0 +1,70 @@
+// The canvas cleanup of 2026-12-14 (Dan, m30 and voice 3:48 PM): no import or header block on the
+// canvas and an untouched file saves byte for byte; no info icon on blocks; hovering a block shows
+// its short name and type, clicking it fills the Inspector's Block info.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { startWorkbench } from './index.ts';
+
+const SPEC = `// The header comment
+import { pb, test } from 'playblocks';
+
+test('clean canvas', async () => {
+  await pb('click the "Save" Button');
+});
+`;
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+test('the canvas holds only steps, saves the header unchanged, and shows Block info', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'clean.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="clean.spec.ts"]');
+  await page.waitForSelector('body[data-opened="clean.spec.ts"]');
+  const blocks = await page.evaluate(() =>
+    (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => ({ type: b.type, text: b.toString() })),
+  );
+  assert.ok(!blocks.some((b: { type: string }) => b.type === 'pb_code'), JSON.stringify(blocks));
+  // Saving without edits keeps the file byte for byte, header included.
+  await page.click('#save');
+  await page.waitForFunction(() => /No changes|Saved/.test(document.querySelector('#status')!.textContent!));
+  assert.equal(readFileSync(join(dir, 'clean.spec.ts'), 'utf8'), SPEC);
+  // The Code view still shows the imports.
+  await page.evaluate(() => (window as any).pbShell.reveal('#code'));
+  await page.click('#code');
+  await page.waitForFunction(() => /import \{ pb, test \}/.test(document.body.innerText));
+  // No info icon; hover and click give Block info.
+  const info = await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const phrase = ws.getAllBlocks(true).find((b: any) => b.type === 'pb_phrase');
+    const fields = phrase.inputList.flatMap((i: any) => i.fieldRow.map((f: any) => f.name ?? ''));
+    const tip = typeof phrase.tooltip === 'function' ? phrase.tooltip() : phrase.tooltip;
+    return { fields, tip, id: phrase.id };
+  });
+  assert.ok(!info.fields.some((n: string) => /_INFO$/.test(n)), JSON.stringify(info.fields));
+  assert.match(info.tip, /\(pb_phrase\)$/);
+  await page.evaluate(() => (window as any).pbShell.set({ inspector: { collapsed: false } }));
+  await page.evaluate((id) => {
+    const ws = (window as any).pbWorkspace;
+    (window as any).pbBlockInfo.show(ws.getBlockById(id));
+  }, info.id);
+  await page.waitForFunction(() => /click/.test(document.querySelector('#block-info')!.textContent!));
+  assert.equal(await page.getAttribute('#itab-info', 'aria-selected'), 'true');
+});

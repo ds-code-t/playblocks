@@ -29,6 +29,7 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - The table block (`pb_table`, "save table as"): right-click "Edit table…" adds, inserts and removes rows and columns, flips the header (along the top or down the side) and sets special values (null, empty text) that look different from a blank cell; it writes `pb('save "{{table}}" as "name"', { with: { table: table([...]) } })`.
 - Phrase rows for `get` (what to collect, as the sentence says it; from; as; to) and "save it (the phrase before)"; "Add its patterns to the library" writes typed patterns into `data/patterns.yaml`.
 - Suites (`data/suites/`) are listed under the specs, each with a Run button (`suite.list`, `suite.run`).
+- Block info (`site/blockinfo.js`, `pbBlocks.info`): a block's tooltip is its short name and type; a click fills the Inspector's Block info tab. The eye/info icon on action rows is retired.
 - The canvas shows only test steps (Dan, m30): the file's leading imports and comments are not blocks; `site/header.js` keeps them aside when a file opens and puts them back in front, unchanged, when it saves. The Code view shows them.
 - An edited file gains the package imports its blocks now write (`log`, `works`, `isTrue`, `hasValue`, `hasNoValue`, `table`); an unchanged file is still saved byte for byte.
 

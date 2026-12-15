@@ -532,9 +532,6 @@ window.pbBlocks = (() => {
   const PLUS_SVG = svg(
     '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="#2e7d32" stroke-width="2"/>',
   );
-  const INFO_SVG = svg(
-    '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><text x="8" y="12" font-size="10" text-anchor="middle" fill="#3949ab" font-family="serif" font-weight="bold">i</text>',
-  );
   const JOINS = [
     [', then', ', then '],
     ['then', ' then '],
@@ -1270,12 +1267,8 @@ window.pbBlocks = (() => {
         // `do not …` stays written on the row (batch 28; it does nothing, the label says so).
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
-        // The info icon: the action's help from the schema (one place for every surface).
-        const info = new B.FieldImage(INFO_SVG, 14, 14, 'help', () =>
-          window.pbShowHelp?.((help[this.actions_[i]?.verb] || '') + stylesNote(this)),
-        );
-        row.appendField(info, `${p}_INFO`);
-        info.setTooltip?.(help[a.verb] || '');
+        // The action's help shows in Block info (Dan, voice, 2026-12-14 3:48 PM: the info icon is retired).
+        verb.setTooltip?.(help[a.verb] || '');
         const text = (name, v) => pill(name, v);
         const saveRow = () => {
           drop(
@@ -3057,7 +3050,30 @@ window.pbBlocks = (() => {
     })),
   };
 
+  /**
+   * What a block is, for Block info (Dan, voice, 2026-12-14 3:48 PM): a short line for the hover
+   * tooltip, and the details for the Inspector's Block info tab. From the block catalog, the
+   * schema's help for each action on a sentence step, and the style dictionary.
+   */
+  function info(block) {
+    const cat = window.pbBlockCatalog?.blocks.find((x) => x.type === block.type);
+    const name = cat?.name ?? block.type.replace(/^pb_/, '');
+    const help = schema().help || {};
+    const verbs = (block.actions_ ?? []).map((a) => a?.verb).filter(Boolean);
+    const short = `${name}${verbs.length ? `: ${verbs.join(', ')}` : ''} (${block.type})`;
+    return {
+      short,
+      name,
+      type: block.type,
+      ...(cat?.help ? { about: cat.help } : {}),
+      actions: verbs.map((v) => ({ verb: v, help: help[v] || '' })),
+      styles: stylesNote(block).trim(),
+      text: firstLine(block.toString()),
+    };
+  }
+
   return {
+    info,
     load,
     fromModel: toBlockly,
     foldOrUnfold,

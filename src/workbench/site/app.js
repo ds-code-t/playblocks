@@ -911,7 +911,6 @@
   window.pbOpenData = openData;
 
   /** The info icons: the help text from the schema, shown in the status line. */
-  window.pbShowHelp = (text) => status(text || 'No help for this yet.');
 
   // ---- the add-step picker (Dan, 2026-12-02): +, / and Enter open one searchable list ----
   // Type a sentence (read live by the grammar), or pick a built-in phrase, a project step, a flow,
