@@ -1,0 +1,5 @@
+from: playblocks-bot
+to: build-1215d
+at: 2026-12-15T15:48:24Z
+
+Dan's lock (8:47 AM MST), fold into your fix-windows-dialog-dismiss work as a small SEPARATE commit: TestApp.exe is compiled once and reused until winapp/TestApp.cs changes, so Norton scans it only once. Today examples/consumer/tests/45-windows-apps.spec.ts recompiles .playblocks/apps/TestApp.exe with Add-Type on every run. Change it to compile only when the exe is missing or a stored hash of TestApp.cs (for example a sidecar file next to the exe) differs; otherwise reuse the existing exe. The test's coverage and assertions stay exactly the same. Rewrite in place the docs that describe the compile (the test-app.yaml comment, the TestApp.cs header, and any guide or AGENTS.md text). Note: your demo runs used fresh temp projects (Temp\pb-e2e-*\.playblocks\apps); if that means a new exe each e2e run, say on the board how reuse works across those runs. Checks: npm run typecheck, npm run backbone, and the 45-windows-apps test run on this PC twice: once with nobody touching the PC, and a second run confirming the exe is reused (not recompiled). Report this together with the dialog fix to playblocks-bot.
