@@ -148,6 +148,12 @@ test('bodies, fingerprints, marks and a picture diff stay small', { timeout: 180
   const afterText = (after.items ?? []).filter((x) => typeof x === 'string').join('\n');
   assert.equal(afterText.includes(`fp:${unique}`), false);
 
+  // Nothing to compare yet: no picture named and no screenshot taken in this session.
+  const nothing = await cli('screenshot.diff');
+  assert.equal(nothing.ok, false);
+  assert.equal(nothing.err?.code, 'E_INPUT');
+  const nowNow = await cli('screenshot.diff', 'now', 'now');
+  assert.equal(nowNow.err?.code, 'E_INPUT');
   const marked = await cli('screenshot', '--marks');
   assert.ok(marked.ok, JSON.stringify(marked.err));
   const markItem = marked.items?.[0] as { marks?: { n: number; ref: string }[] } | undefined;
@@ -162,9 +168,10 @@ test('bodies, fingerprints, marks and a picture diff stay small', { timeout: 180
   const shotItem = plain.items?.[0] as { file?: string } | undefined;
   const file = shotItem?.file ?? '';
   assert.ok(file);
-  const both = await cli('screenshot.diff');
-  assert.equal(both.ok, false);
-  assert.equal(both.err?.code, 'E_INPUT');
+  // With no picture named, the default compares the screen now with the last plain screenshot.
+  const unchanged = await cli('screenshot.diff');
+  assert.ok(unchanged.ok, JSON.stringify(unchanged.err));
+  assert.deepEqual(unchanged.items?.[0], { changed: 0, kind: 'same' });
   const diff = await cli('screenshot.diff', file, 'now');
   assert.equal(diff.op, 'screenshot.diff');
   assert.ok(diff.ok, JSON.stringify(diff.err));
@@ -172,6 +179,27 @@ test('bodies, fingerprints, marks and a picture diff stay small', { timeout: 180
   assert.ok(d0.kind === 'same' || d0.kind === 'shift' || d0.kind === 'new');
   assert.equal(typeof d0.changed, 'number');
   assert.equal(JSON.stringify(diff.items).includes('data:image'), false);
+  // A marked screenshot keeps its unmarked screen as the last one: the marks are never a change.
+  assert.ok((await cli('screenshot', '--marks')).ok);
+  const afterMarks = await cli('screenshot.diff');
+  assert.ok(afterMarks.ok, JSON.stringify(afterMarks.err));
+  assert.deepEqual(afterMarks.items?.[0], { changed: 0, kind: 'same' });
+  // The page changes: the default sees it, exactly as naming the last plain screenshot does.
+  assert.ok((await cli('screenshot', 'before-change.png')).ok);
+  assert.ok(
+    (
+      await cli(
+        'eval',
+        `() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:200px;background:#c00'; document.body.append(d); }`,
+      )
+    ).ok,
+  );
+  const changed = await cli('screenshot.diff');
+  assert.ok(changed.ok, JSON.stringify(changed.err));
+  const c0 = changed.items?.[0] as { changed: number; kind: string };
+  assert.ok(c0.changed > 0 && c0.kind !== 'same', JSON.stringify(c0));
+  const named = await cli('screenshot.diff', 'before-change.png', 'now');
+  assert.deepEqual(changed.items, named.items);
 
   const words = await cli('shots.text', file);
   assert.equal(words.op, 'shots.text');
