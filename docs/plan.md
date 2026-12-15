@@ -32,7 +32,6 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 ## Phase 6. Small items
 
-- A recording's stop collects the events that arrive late, flushing the page before it returns.
 - `state.digest` in human mode holds only what a person can see.
 
 ## Phase 7. The leftover check

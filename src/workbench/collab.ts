@@ -881,6 +881,32 @@ export class Collab extends EventEmitter {
     this.recording = true;
   }
 
+  /**
+   * Stop a recording with nothing lost (the panel's button and record stop). Every attached page
+   * and frame is asked to flush first: a field the person typed into and has not left yet sends
+   * its text, which its change event would send only later. Then the actions the pages sent
+   * before they answered are turned into steps, in order, and only then does recording end.
+   */
+  async stopRecording(): Promise<void> {
+    if (this.recording) {
+      for (const { id } of this.sessions.list()) {
+        const page = this.sessions.get(id).page;
+        // A page held by a dialog answers nothing, and a closed one has nothing left to send.
+        if (!page || !this.attached.has(page) || page.isClosed() || this.sessions.get(id).watch?.openDialog)
+          continue;
+        for (const f of page.frames())
+          await f.evaluate(() => (window as any).__pbRecFlush?.()).catch(() => undefined);
+      }
+      // What a page sent before its flush returned is already queued; an action being turned
+      // into a step may queue no more, so the queue is drained until it stays the same.
+      for (let q = this.#recQueue; ; q = this.#recQueue) {
+        await q;
+        if (q === this.#recQueue) break;
+      }
+    }
+    this.recording = false;
+  }
+
   async nodeOf(
     s: Session,
     index: number,
@@ -1035,7 +1061,7 @@ export class Collab extends EventEmitter {
         await this.push();
         break;
       case 'rec-stop':
-        this.recording = false;
+        await this.stopRecording();
         await this.push();
         break;
       case 'rec': {

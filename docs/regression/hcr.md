@@ -502,7 +502,7 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 - Pass: the batch is `ok` with both steps' receipts and the click's diff; P sees `Went: ada@x.io`; `state.digest` is refused in human mode (`E_TIER`: it is a control-tier read).
 
 **PB-HCR-75 The panel is not recorded: typing in the chat during a recording (A, P)** — new (section 5's "own UI is not recorded")
-- Steps: A: `record start`. P clicks Email, types `ada@x.io`, clicks the panel's composer, types a note, clicks `#pb-send`, clicks Go. A waits a moment, then `record stop`.
+- Steps: A: `record start`. P clicks Email, types `ada@x.io`, clicks the panel's composer, types a note, clicks `#pb-send`, clicks Go. A runs `record stop` at once, with no wait.
 - Pass: the steps are `enter "ada@x.io" into the "Email" Textbox` and `click the "Go" Button`; nothing from the panel.
 
 **PB-HCR-76 CLI replies while another client works (A)** — new (section 5's "CLI reply time while other clients run")

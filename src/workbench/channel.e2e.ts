@@ -252,6 +252,25 @@ test('text typed into a search field is recorded even when Enter submits the pag
   assert.ok(steps.indexOf('find me') < steps.indexOf('Enter'), steps);
 });
 
+test("record stop collects what arrives late: the last click and the focused field's text", async (t) => {
+  const { agent, all, page } = await setup(t);
+  await agent('record', 'start');
+  await page.click('#start');
+  await page.click('#name');
+  await page.keyboard.type('Late');
+  // No wait and no blur: the click is still being turned into a step, and the field's change
+  // event has not fired.
+  const steps = (await all('record', 'stop')) as string[];
+  const text = JSON.stringify(steps);
+  assert.ok(steps.includes('click the "Start" Button'), text);
+  assert.ok(steps.includes('enter "Late" into the "Name" Textbox'), text);
+  assert.ok(text.indexOf('Start') < text.indexOf('Late'), text);
+  // Leaving the field afterwards records nothing more.
+  await page.locator('#name').blur();
+  await page.waitForTimeout(300);
+  assert.equal((await all('record', 'list')).length, steps.length);
+});
+
 test('a new question card is scrolled into view below a long chat (B14)', async (t) => {
   const { agent, page } = await setup(t);
   for (let i = 0; i < 12; i++) await agent('chat', 'send', `message number ${i} with some words in it`);

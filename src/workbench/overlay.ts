@@ -113,6 +113,19 @@ export function installOverlay(): void {
     return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
   };
   const secret = (el: Element) => isSecretField(el);
+  // The field that has focus, inside open shadow roots too: its text is sent by its change event
+  // only when the person leaves it, so a recording's stop asks for it at once.
+  const focusedField = (): HTMLInputElement | HTMLTextAreaElement | undefined => {
+    let a: Element | null = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    if (a instanceof HTMLTextAreaElement) return a;
+    if (
+      a instanceof HTMLInputElement &&
+      !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(a.type)
+    )
+      return a;
+    return undefined;
+  };
   // The agent's own typing: a field the agent typed into keeps the value it left;
   // the change event when it loses focus later is not the person's, unless the value changed since.
   const agentTyped = new WeakMap<Element, string>();
@@ -285,6 +298,20 @@ export function installOverlay(): void {
       },
       true,
     );
+    // A recording's stop: the text typed into the focused field and not sent yet.
+    w.__pbRecFlush = () => {
+      if (agentActing()) return;
+      const t = focusedField();
+      if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || byAgent(t)) return;
+      flushed.set(t, t.value);
+      send({
+        type: 'rec',
+        action: 'fill',
+        el: keep(t),
+        value: secret(t) ? '{{secret:value}}' : t.value,
+        frame: true,
+      });
+    };
     w.__pbOverlay = { frame: true };
     // The Workbench answers with who drives now.
     send({ type: 'ready', frame: true });
@@ -1365,6 +1392,16 @@ export function installOverlay(): void {
     },
     true,
   );
+
+  // A recording's stop: the text typed into the focused field and not sent yet. The change event
+  // that follows when the person leaves the field finds it already sent.
+  w.__pbRecFlush = () => {
+    if (w.__pbAgentActing || !state.recording) return;
+    const t = focusedField();
+    if (!t || t.value === t.defaultValue || flushed.get(t) === t.value || byAgent(t)) return;
+    flushed.set(t, t.value);
+    send({ type: 'rec', action: 'fill', el: remember(t), value: secret(t) ? '{{secret:value}}' : t.value });
+  };
 
   // ---- messages from the Workbench ----
   w.__pbFromHost = (msg: any) => {

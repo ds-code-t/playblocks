@@ -222,7 +222,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out | `npx playblocks pwconfig.show` |
 | `record.list` | Steps recorded so far | `npx playblocks record.list` |
 | `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
-| `record.stop` | Stop recording and return the recorded steps | `npx playblocks record.stop` |
+| `record.stop` | Stop recording and return the recorded steps, including what the page sends late (it is flushed first) | `npx playblocks record.stop` |
 | `records.branch` | Write the spec as it ran into a new spec file linked to the record | `npx playblocks records.branch <id> --name <name>` |
 | `records.clean` | Clean up old local run records now, by the root profile's run-wide cleanUp setting (profiles/default/profile.ts, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept | `npx playblocks records.clean` |
 | `records.entities` | Find entity usages across records | `npx playblocks records.entities [kind] [id]` |

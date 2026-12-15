@@ -2569,12 +2569,13 @@ export const recordStart = defineOp({
 
 export const recordStop = defineOp({
   name: 'record.stop',
-  summary: 'Stop recording and return the recorded steps',
+  summary:
+    'Stop recording and return the recorded steps, including what the page sends late (it is flushed first)',
   tags: COLLAB,
   host: 'session',
   async run(_i, ctx) {
     const c = collabOf(ctx);
-    c.recording = false;
+    await c.stopRecording();
     await c.push();
     return c.recorded.map((r) => r.sentence ?? r.code);
   },
