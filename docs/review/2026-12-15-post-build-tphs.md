@@ -67,6 +67,20 @@ Results:
 - **A Workbench that ends without `stop()` leaves its window open.** When the process that started the Workbench crashed in the first try of this run, the Chrome app window (profile under the project's `.playblocks\app-profile`) stayed open after the Workbench was gone and held the project folder. `host.stop` then reported `not-listening`. The window was closed by hand.
 - **Notepad's restored tab.** On TPHS, Notepad reopened with an unsaved tab "hello from PlayBlocks", the text of `examples/consumer/tests/45-windows-apps.spec.ts`, left over from an earlier run whose cleanup did not close its tab. This is checked again in the full run.
 
+## Fixes from part 1, verified
+
+Claude fix session `fix-1215a` ran on TPHS from 10:16 to 10:35 MST. Each commit below was read on `main` and checked against its bug. Each was then retested in the test clone after `git pull` and `npm run build` (10:37 MST): the CLI and Workbench script (73 calls, all as expected), the HCR runner (6 of 6 passed) and the touched e2e files alone (`attention`, `phase68`, `channel`, `src/cli/lazy.e2e.ts`: 20 of 20 passed).
+
+| Bug | Commit (MST) | Change | Retest |
+|---|---|---|---|
+| B1 | `dcd7cd0d` (10:19) | `src/agent/drivestep.ts` passes the host's `answeredEarly` through to the runner; new test "a dialog already open is answered by a separate step" in `src/agent/attention.e2e.ts` | `step 'accept the Dialog'` after `snap` shows the dialog: accepted in 107 ms; PB-HCR-35 passes |
+| B2 | `287b3702` (10:25) | the page recorder keeps only the person's text typed since `record.start` (`src/workbench/overlay.ts`, `src/workbench/collab.ts`); new test in `src/workbench/channel.e2e.ts` | `record.stop` after the agent's typing returns `[]`; PB-HCR-75 passes |
+| B3 | `0acc5dac` (10:27) | the test checks the refusal when nothing was taken yet, that the default equals naming the last plain screenshot, that marks are never a change, and that a page change is seen | `phase68` passes |
+| B4 | `900534d1` (10:31) | live agent sessions launch Chrome without `--disable-back-forward-cache`, and the watch enables the Page domain for the miss (`src/agent/sessions.ts`, `src/watch/watch.ts`); saved runs keep Playwright's defaults; the test's assertions are unchanged | `attention` passes |
+| B5 | `09382a8e` (10:35) | a built CLI forwards `ops` and `help` to a host already running in the folder and starts none for them (`src/cli/main.ts`); new `src/cli/lazy.e2e.ts` | `ops` 94 ms and `help step` 93 ms, down from 650 ms and 717 ms |
+
+B6 is left for the full run.
+
 ## Judgement calls
 
 Each was decided from `docs/principles.md` and `AGENTS.md` and recorded on the board. Dan can overturn any of them.
