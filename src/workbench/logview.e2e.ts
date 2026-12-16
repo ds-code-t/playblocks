@@ -77,26 +77,24 @@ test('the log view shows the last run on the blocks, with resolved values and wh
   assert.equal(await page.evaluate(() => (window as any).pbLogView.lastJump), 'save "A1" as "orderId"');
   await page.selectOption('#last-run', 'off'); // Last run: off
   await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 0);
-  // The flow map: the test runs "Fill name"; the last run is highlighted; Mermaid for docs.
+  // The map of tests and flows: an indented tree in its own tab, the test with the flow it runs
+  // under it, both green from the last run; Copy as Mermaid on the tab's right-click menu.
   await clickMoved(page, '#map');
-  await page.waitForSelector('body[data-map]');
-  const g = await page.evaluate(() => {
-    const cy = (window as any).pbFlowMap.cy;
-    return {
-      nodes: cy
-        .nodes()
-        .map((n: any) => `${n.data('kind')}:${n.data('label')}:${n.data('ran')}`)
-        .sort(),
-      edges: cy.edges().length,
-    };
-  });
-  assert.deepEqual(g.nodes, ['flow:Fill name:true', 'test:order:true']);
-  assert.equal(g.edges, 1);
-  await page.click('#map-mermaid');
-  await page.waitForSelector('#editor[open]');
-  const mm = await page.inputValue('#editor-text');
+  await page.waitForSelector('#flow-map-view.on .fm-tree');
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('#flow-map-view .fm-tree li')].map(
+      (li) => `${li.className}:${li.querySelector(':scope > button')!.textContent}`,
+    ),
+  );
+  assert.deepEqual(rows, ['fm-test ran:order', 'fm-flow ran:Fill name']);
+  assert.equal(await page.locator('#flow-map-view .fm-tree li.fm-test li.fm-flow').count(), 1);
+  const mm = await page.evaluate(
+    async () => (await (window as any).pbApi.call('flows.map', { mermaid: true }))[0],
+  );
   assert.match(mm, /^flowchart LR/);
   assert.match(mm, /n\d+\["order"\]/);
   assert.match(mm, /n\d+\(\["Fill name"\]\)/);
   assert.match(mm, /n\d+ --> n\d+/);
+  await page.click('#tabs [data-tab="flowmap"]', { button: 'right' });
+  await page.waitForSelector('button:has-text("Copy as Mermaid")');
 });

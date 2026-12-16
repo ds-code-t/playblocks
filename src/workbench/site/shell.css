@@ -1725,9 +1725,12 @@ main[data-doc] {
 .pf-leaf.m-overrides .name {
   font-weight: 700;
 }
-.pf-leaf.m-inherited,
-.pf-leaf.m-locked {
+.pf-leaf.m-inherited:not(.block),
+.pf-leaf.m-locked:not(.block) {
   opacity: 0.72;
+}
+.pf-leaf.block .name {
+  opacity: 1;
 }
 .pf-leaf.m-removed {
   opacity: 0.5;
@@ -1749,14 +1752,70 @@ main[data-doc] {
   font-weight: 600;
   cursor: pointer;
 }
-#side-details {
-  margin-top: 0.5rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--line);
+/* A definition, a block's details or a block's settings: a tab of the middle. */
+#pf-details.on {
+  display: block;
+  overflow: auto;
+  padding: 0.6rem 1rem;
 }
-#side-details[data-showing="block"] #defs-inspector,
-#side-details:not([data-showing="block"]) #block-info {
+#pf-details[data-showing="block"] #defs-inspector,
+#pf-details:not([data-showing="block"]) #block-info {
   display: none;
+}
+/* The right panel's two tabs, Blocks and Definitions. */
+.pf-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.4rem 0;
+}
+.pf-tabs button {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  padding: 0.25rem 0.7rem;
+  border-radius: 4px 4px 0 0;
+}
+.pf-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.pf-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+}
+.pf-sign {
+  display: inline-block;
+  width: 0.8em;
+  flex: none;
+}
+.pf-kids {
+  border: 0;
+  background: none;
+  padding: 0 0.2rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pf-kids:hover {
+  color: var(--accent);
+}
+/* The pencil that opens a definition shows only on the row under the pointer. */
+.pf-edit {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0 0.2rem;
+  font: inherit;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+  visibility: hidden;
+}
+.pf-row:hover > .pf-edit,
+.pf-edit:focus-visible {
+  visibility: visible;
 }
 /* Page and Record: one tool, a tab of the main area. */
 #page-tool.on {

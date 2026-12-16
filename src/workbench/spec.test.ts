@@ -564,3 +564,27 @@ test('loose blocks are kept at the file top level in parked(...): read back as p
   );
   assert.equal(parseSpec(out).blocks[1].kind, 'parked');
 });
+
+test('a profile around steps reads and writes back, and a step moved into it takes its indent', () => {
+  const src = `import { pb, test, log } from 'playblocks';
+
+test('t', async () => {
+  await pb('click the "A" Button');
+  await log('using the "admin" Profile', async () => {
+    await pb('click the "B" Button');
+  }, { type: 'container', profile: 'admin' });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const wrap = find(m.blocks, (b) => b.kind === 'log') as Extract<Block, { kind: 'log' }>;
+  assert.equal(wrap.profileName, 'admin');
+  // Move the first step into the wrapper, as the Workbench does: its own text, one level deeper.
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const first = t.body!.shift()!;
+  wrap.body!.unshift(first);
+  assert.match(
+    emitSpec(m),
+    /\n {4}await pb\('click the "A" Button'\);\n {4}await pb\('click the "B" Button'\);/,
+  );
+});

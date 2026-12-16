@@ -2200,6 +2200,14 @@ g.sb-unread > .blocklyPath {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* The line between what fits here and what does not. */
+.sb-not-here {
+  margin: 4px 6px 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line, #d0d7de);
+  font-size: 0.8em;
+  color: var(--muted, #6b7280);
+}
 /* The grip at the start of a step line. */
 .sb-grip {
   fill: #ffffff !important;

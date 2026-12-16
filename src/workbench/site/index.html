@@ -161,6 +161,11 @@
         <ol id="recorded"></ol>
       </div>
     </section>
+    <section id="pf-details" class="doc-view" aria-label="A definition of the profile">
+      <div id="defs-inspector" class="pf-details-body"></div>
+      <section id="master-panel" hidden aria-label="Master block"><h3>Playwright</h3><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><details id="pw-all"><summary>All Playwright options (<span id="pw-all-count">…</span>)</summary><p class="muted">Every option your installed Playwright supports, with Playwright's own description. PlayBlocks sets none of Playwright's features; unset ones (grey) use Playwright's default. Setting one writes one line into playwright.config.ts; Reset takes it out.</p><div id="pw-all-list"></div></details></section><div id="defs-inspector"></div>
+      <div id="block-info"><p class="muted">Click a block to see what it is, what it does and what its styles mean.</p></div>
+    </section>
     <div id="code-view" hidden>
       <textarea id="code-text" spellcheck="false" aria-label="Spec code"></textarea>
       <div class="row"><button id="code-apply" type="button">Apply to blocks</button><span class="muted">The .spec.ts file is the source of truth.</span></div>
@@ -173,12 +178,8 @@
       <div id="side-body">
         <div id="profile-editor"></div>
         <details id="picked" class="pf-branch"><summary title="Elements picked on the page (Pick elements in the page's chat panel, or palette.add). Click one to use it in the selected step's first row; it is also copied.">Picked on the page</summary><ul id="palette"></ul></details>
-        <section id="side-details" aria-label="Details of the selection">
-          <section id="master-panel" hidden aria-label="Master block"><h3>Playwright</h3><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><details id="pw-all"><summary>All Playwright options (<span id="pw-all-count">…</span>)</summary><p class="muted">Every option your installed Playwright supports, with Playwright's own description. PlayBlocks sets none of Playwright's features; unset ones (grey) use Playwright's default. Setting one writes one line into playwright.config.ts; Reset takes it out.</p><div id="pw-all-list"></div></details></section><div id="defs-inspector"></div>
-          <div id="block-info"><p class="muted">Click a block to see what it is, what it does and what its styles mean.</p></div>
-          <details id="test-uses"><summary title="The values and data the open test uses, and the styles values are drawn in">What the open test uses</summary><div id="pills"></div>
-        <details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details></details>
-        </section>
+        <details id="test-uses"><summary title="The values and data the open test uses, and the styles values are drawn in">What the open test uses</summary><div id="pills"></div>
+<details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details></details>
       </div>
     </aside>
     <hr class="splitter h" data-panel="chat" aria-orientation="horizontal" aria-label="Resize the Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">

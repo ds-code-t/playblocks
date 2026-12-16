@@ -16,6 +16,7 @@ window.pbBlocks = (() => {
     data: 330,
     code: 0,
     log: 190,
+    using: 25,
     table: 330,
   };
   /**
@@ -92,6 +93,16 @@ window.pbBlocks = (() => {
       colour: COLORS.group,
     },
     {
+      type: 'pb_using',
+      message0: 'using the %1 Profile:',
+      args0: [{ type: 'field_input', name: 'NAME', text: 'admin' }],
+      message1: '%1',
+      args1: [{ type: 'input_statement', name: 'BODY' }],
+      previousStatement: null,
+      nextStatement: null,
+      colour: COLORS.using,
+    },
+    {
       type: 'pb_flow',
       message0: 'flow %1 %2 ( %3 ) boxed %4',
       args0: [
@@ -153,7 +164,7 @@ window.pbBlocks = (() => {
     },
     {
       type: 'pb_log',
-      message0: '%1 %2 when done %3 if it fails %4',
+      message0: '%1 %2 %3 %4 %5 %6',
       args0: [
         {
           type: 'field_dropdown',
@@ -171,7 +182,9 @@ window.pbBlocks = (() => {
           ],
         },
         { type: 'field_input', name: 'MESSAGE', text: 'Checking out' },
+        { type: 'field_label', name: 'DONE_L', text: 'when done' },
         { type: 'field_input', name: 'DONE', text: '' },
+        { type: 'field_label', name: 'FAILED_L', text: 'when it fails' },
         { type: 'field_input', name: 'FAILED', text: '' },
       ],
       message1: '%1',
@@ -179,6 +192,7 @@ window.pbBlocks = (() => {
       previousStatement: null,
       nextStatement: null,
       colour: COLORS.log,
+      extensions: ['pb_log_ends'],
     },
     {
       type: 'pb_table',
@@ -245,6 +259,8 @@ window.pbBlocks = (() => {
     pb_if:
       'One condition block: if asks a condition; try and verify ask whether their steps work (a no is quiet for try, a soft failure for verify). The steps inside run on yes; else runs on no.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
+    pb_using:
+      'A profile around steps: its words, types and settings hold for the steps inside only. Click its head to see the profile on the right.',
     pb_log:
       'A log block: steps inside it, a message when it starts, one when it finishes and one if it fails; the type picks a level, or "container" (no messages: it holds steps and passes its settings to them). It gives back true or false. Right-click: "if it fails", Settings…',
     pb_table:
@@ -253,6 +269,23 @@ window.pbBlocks = (() => {
   for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
   // A new if block starts on "is true" (the false-values rule). An if
   // read from code keeps what the code says: no wrapper is "as written".
+  // "When done" and "when it fails" are plain phrases that show once they say something: a new log
+  // block reads as its message alone, and right-click ▸ Add… gives it either phrase.
+  if (!B.Extensions.isRegistered?.('pb_log_ends'))
+    B.Extensions.register('pb_log_ends', function () {
+      this.showEnd_ = (name, on) => {
+        for (const f of [name, `${name}_L`]) this.getField(f)?.setVisible(on);
+        if (this.rendered) this.render();
+      };
+      this.setOnChange((e) => {
+        if (e.type !== B.Events.BLOCK_CHANGE || e.blockId !== this.id) return;
+        if ((e.name === 'DONE' || e.name === 'FAILED') && !e.newValue) this.showEnd_(e.name, false);
+      });
+      setTimeout(() => {
+        if (this.isDisposed?.() || !this.workspace) return;
+        for (const n of ['DONE', 'FAILED']) this.showEnd_(n, !!this.getFieldValue(n));
+      });
+    });
   if (!B.Extensions.isRegistered?.('pb_if_starts_true'))
     B.Extensions.register('pb_if_starts_true', function () {
       this.data = JSON.stringify({ trueWhen: 'isTrue' });
@@ -1479,6 +1512,22 @@ window.pbBlocks = (() => {
     b.data = JSON.stringify(d);
   };
 
+  /** The head a profile wrapper says, from the profile's name. */
+  const usingHead = (name) => `using the "${name}" Profile`;
+  /** A container with a named profile and nothing else of its own is the profile wrapper. */
+  const usingOf = (m) =>
+    m.kind === 'log' &&
+    m.type === 'container' &&
+    !!m.profileName &&
+    m.message === usingHead(m.profileName) &&
+    !m.done &&
+    !m.failed &&
+    !m.settings &&
+    !m.table &&
+    !m.screenshot &&
+    !m.ifItFails &&
+    !m.name &&
+    !m.saveAs;
   /** Model block -> Blockly block (recursively). */
   function toBlockly(ws, m) {
     const phrase = m.kind === 'step' && m.phrase;
@@ -1486,7 +1535,13 @@ window.pbBlocks = (() => {
     const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
     const runner = one && ((one.verb === 'run' && !one.atEnd) || one.verb === 'call') ? one : undefined;
     // A sentence the grammar reads is a line of phrase blocks, cut by the grammar's own reading.
-    const type = runner ? 'pb_run' : m.kind === 'step' && m.pieces ? 'pb_line' : `pb_${m.kind}`;
+    const type = runner
+      ? 'pb_run'
+      : m.kind === 'step' && m.pieces
+        ? 'pb_line'
+        : usingOf(m)
+          ? 'pb_using'
+          : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
       raw: m.raw,
@@ -1587,6 +1642,10 @@ window.pbBlocks = (() => {
         setTimeout(() => showRefTable(b));
         break;
       case 'log':
+        if (type === 'pb_using') {
+          b.setFieldValue(m.profileName, 'NAME');
+          break;
+        }
         b.setFieldValue(m.type ?? 'log', 'TYPE');
         b.setFieldValue(m.message, 'MESSAGE');
         b.setFieldValue(m.done ?? '', 'DONE');
@@ -1956,6 +2015,15 @@ window.pbBlocks = (() => {
           }),
           body: body(),
         };
+      case 'pb_using':
+        return keep({
+          kind: 'log',
+          message: usingHead(f('NAME')),
+          type: 'container',
+          profileName: f('NAME'),
+          ...(disabledOf(b) ? { skip: true } : {}),
+          body: body(),
+        });
       case 'pb_log':
         return keep({
           kind: 'log',

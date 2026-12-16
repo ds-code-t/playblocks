@@ -67,13 +67,15 @@ test('the profile editor: entries with where they are set; a double-click opens 
   await entry('project/type/Picker').waitFor();
   assert.equal(await entry('project/type/Picker').getAttribute('data-mark'), 'own');
   assert.equal((await entry('project/type/Picker').locator('.pf-dot').textContent())?.trim(), '●');
+  // A click selects it (a block of the Blocks tab: no details pane); a double-click opens it in its editor.
   await entry('project/type/Picker').click();
-  await page.locator('#defs-inspector', { hasText: 'categories.selectors.yaml' }).waitFor();
-  // A double-click opens it in its editor.
+  assert.equal(await entry('project/type/Picker').getAttribute('aria-selected'), 'true');
   await entry('project/type/Picker').dblclick();
   await page.waitForSelector('#def-editor.on');
-  // The jump shows the file in the Files tree and opens it in its own code tab.
-  await page.locator('#defs-inspector button', { hasText: 'Open categories.selectors.yaml' }).click();
+  // Its right-click menu names its file; the jump shows the file in the Files tree and opens it in
+  // its own code tab.
+  await entry('project/type/Picker').click({ button: 'right' });
+  await page.locator('.pf-menu button', { hasText: 'Open categories.selectors.yaml' }).click();
   await page.waitForSelector('.code-doc.on .cm-content');
   assert.match(await page.inputValue('.code-doc.on textarea'), /Picker/);
   // Any other entry opens as its definition block: a built-in verb, read only.

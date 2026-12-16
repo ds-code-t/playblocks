@@ -62,9 +62,10 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
   // The short line, then what its first word is, from the registry of definitions.
   assert.match(info.tip, /^step: click \(pb_line\)\nClicks it with the mouse/);
   await page.evaluate(() => (window as any).pbShell.set({ inspector: { collapsed: false } }));
+  // "About this block" (its right-click menu): the details in a tab of the middle.
   await page.evaluate((id) => {
     const ws = (window as any).pbWorkspace;
-    (window as any).pbBlockInfo.show(ws.getBlockById(id));
+    (window as any).pbProfiles.aboutBlock(ws.getBlockById(id));
   }, info.id);
   await page.waitForFunction(() => /click/.test(document.querySelector('#block-info')!.textContent!));
   // Each word of its sentence, explained by the registry.
@@ -73,8 +74,8 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
       document.querySelector('#block-info')!.textContent!,
     ),
   );
-  // The details under the profile's tree show the block's info.
-  assert.equal(await page.getAttribute('#side-details', 'data-showing'), 'block');
+  assert.equal(await page.getAttribute('#pf-details', 'data-showing'), 'block');
+  assert.ok(await page.locator('#pf-details.on #block-info').isVisible());
 });
 
 test('closing a tab with unsaved edits asks in place under the tabs, never in a modal (Q27)', async (t) => {

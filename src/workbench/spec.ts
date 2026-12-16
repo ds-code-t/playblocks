@@ -71,6 +71,8 @@ export type Block =
       type?: string;
       screenshot?: boolean | { of: string; around?: number };
       settings?: Record<string, unknown>;
+      /** A named profile for every step inside (`profile: 'admin'`): the profile wrapper. */
+      profileName?: string;
       table?: BlockTable;
       done?: string;
       failed?: string;
@@ -793,6 +795,7 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
     )
       out[k] = v;
     else if (k === 'profile' && v && typeof v === 'object' && !Array.isArray(v)) out.settings = v;
+    else if (k === 'profile' && typeof v === 'string' && v) out.profileName = v;
     else return undefined;
   }
   if (out.ifItFails === 'stop') delete out.ifItFails;
@@ -1348,6 +1351,18 @@ function bodyChanged(blocks: Block[] | undefined): boolean {
   );
 }
 
+/**
+ * A block's own text at the depth it stands now: a step moved into a container (or out of one)
+ * keeps its text, each of its lines shifted to the new indent.
+ */
+function atDepth(raw: string, ind: string): string {
+  const old = /^\n([ \t]*)/.exec(raw)?.[1];
+  if (old === undefined || old === ind) return raw;
+  return raw.replace(/\n([ \t]*)/g, (all, w: string) =>
+    w.startsWith(old) ? `\n${ind}${w.slice(old.length)}` : all,
+  );
+}
+
 export function emitBlock(b: Block, depth: number): string {
   const ind = '  '.repeat(depth);
   const own = b.raw !== undefined && sigOf(b) === b.sig;
@@ -1368,7 +1383,7 @@ export function emitBlock(b: Block, depth: number): string {
         sameMembers((b as Container).body) &&
         sameMembers((b as { else?: Block[] }).else)))
   )
-    return b.raw!;
+    return atDepth(b.raw!, ind);
   const nl = `\n${ind}`;
   switch (b.kind) {
     case 'step': {
@@ -1430,6 +1445,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.name ? `name: ${quote(b.name)}` : '',
         b.screenshot ? `screenshot: ${b.screenshot === true ? 'true' : toLiteral(b.screenshot)}` : '',
         b.settings && Object.keys(b.settings).length ? `profile: ${toLiteral(b.settings)}` : '',
+        b.profileName ? `profile: ${quote(b.profileName)}` : '',
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);

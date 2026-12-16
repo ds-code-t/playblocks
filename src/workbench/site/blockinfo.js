@@ -1,5 +1,5 @@
-/* Block info: hovering a block shows its short name and type, and what its first word is; clicking
-   it shows the details under the profile's tree: the block catalog's line, each word of its
+/* Block info: hovering a block shows its short name and type, and what its first word is; a click
+   fills the details, which "About this block" (its right-click menu) opens in a tab of the middle: the block catalog's line, each word of its
    sentence with what it is and an example (grammar.explain, from the registry of definitions), and
    the style dictionary. Every explanation is the registry's, never a copy. */
 (() => {
@@ -11,7 +11,7 @@
     block.pbInfo_ = true;
     block.setTooltip(() => window.pbBlocks.info(block).short);
   }
-  /** Click: the details, under the profile's tree. */
+  /** Click: the details, shown by "About this block". */
   function show(block) {
     const box = $('#block-info');
     if (!box || !block) return;
@@ -52,8 +52,6 @@
       pre.textContent = d.styles;
       box.append(pre);
     }
-    // The details show under the profile tree; a click never opens a panel.
-    box.closest('#side-details')?.setAttribute('data-showing', 'block');
   }
   function watch(ws) {
     if (!ws || ws.pbInfoWatch_) return;

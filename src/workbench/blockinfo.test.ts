@@ -30,17 +30,10 @@ test('hover gives the short line and a click fills Block info, with each word ex
     addChangeListener: (f: (e: Record<string, unknown>) => void) => listeners.push(f),
   };
   const box = {
-    closest: (s: string) => (s === '#side-details' ? details : null),
     innerHTML: '',
     children: [] as { textContent: string }[],
     append(...k: { textContent: string }[]) {
       this.children.push(...k);
-    },
-  };
-  const details = {
-    attrs: {} as Record<string, string>,
-    setAttribute(k: string, v: string) {
-      this.attrs[k] = v;
     },
   };
   const asked: unknown[] = [];
@@ -82,8 +75,6 @@ test('hover gives the short line and a click fills Block info, with each word ex
   assert.equal((block.tooltip as () => string)(), 'step: click (pb_line)');
   for (const f of listeners) f({ type: 'click', blockId: 'b1' });
   assert.equal(box.children[0].textContent, 'step');
-  // The details under the profile's tree show the block's info.
-  assert.equal(details.attrs['data-showing'], 'block');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(
     JSON.stringify(asked),

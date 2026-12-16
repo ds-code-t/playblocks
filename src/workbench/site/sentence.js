@@ -116,18 +116,26 @@ window.pbSentence = (() => {
       const opts = options();
       const list = opts.map((o) => (Array.isArray(o) ? o : [o.trim() || o, o]));
       if (v !== undefined && !list.some((o) => o[1] === v)) list.unshift([String(v).trim() || String(v), v]);
-      return list.map(([label, val]) => [refused(this, val) ? `⊘ ${label}` : label, val]);
+      // What fits here comes first; what the grammar refuses here goes under a "not here" line.
+      const fits = list.filter(([, val]) => val === v || !refused(this, val));
+      const not = list.filter(([, val]) => val !== v && refused(this, val));
+      return not.length
+        ? [...fits, [NOT_HERE_LABEL, NOT_HERE], ...not.map(([label, val]) => [`⊘ ${label}`, val])]
+        : fits;
     };
     const f = new B.FieldDropdown(gen);
     if (current !== undefined) f.setValue(current);
     // The validator is set after the first value, so building a block never counts as a change.
-    if (onPick)
-      f.setValidator(function (v) {
-        if (v === this.getValue()) return v;
-        return onPick(v) ?? v;
-      });
+    // The "not here" line is a heading: picking it changes nothing.
+    f.setValidator(function (v) {
+      if (v === NOT_HERE) return null;
+      if (v === this.getValue() || !onPick) return v;
+      return onPick(v) ?? v;
+    });
     return f;
   }
+  const NOT_HERE = '\u0000not-here';
+  const NOT_HERE_LABEL = '──── not here ────';
   /** What the grammar said about an offer, when the editor asked it before the menu opened. */
   function refused(field, value) {
     const b = field?.getSourceBlock?.();
@@ -1327,11 +1335,20 @@ window.pbSentence = (() => {
 
   /** The relation words as a small menu at the pointer, each greyed when the grammar refuses it. */
   function openFilterMenu(q) {
-    const offers = queryOffers(q).filter(([l]) => !QUERY_PARTS.includes(l));
+    const all = queryOffers(q).filter(([l]) => !QUERY_PARTS.includes(l));
+    // What fits here first; what the grammar refuses here under a "not here" line.
+    const fitsHere = ([l]) => !q.refusals_?.MENU?.[l];
+    const offers = [...all.filter(fitsHere), ...all.filter((o) => !fitsHere(o))];
     const menu = document.createElement('div');
     menu.className = 'sb-menu';
     for (const [label] of offers) {
       const why = q.refusals_?.MENU?.[label];
+      if (why && !menu.querySelector('.sb-not-here')) {
+        const line = document.createElement('div');
+        line.className = 'sb-not-here';
+        line.textContent = 'not here';
+        menu.append(line);
+      }
       const item = document.createElement('button');
       item.type = 'button';
       item.textContent = label;

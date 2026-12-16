@@ -15,6 +15,7 @@ import {
 } from '../registry/index.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WORDS } from '../backbone/index.ts';
 import {
   addWheneverLine,
   readMaster,
@@ -45,6 +46,8 @@ export interface DefNode {
   detail?: string;
   /** An entry's example line: the Workbench builds the block it drags from it. */
   example?: string;
+  /** The word it is a variant of (middle-click of click, integer of number): it narrows that word. */
+  of?: string;
   /** Group rows: own, overriding and inherited entries. */
   counts?: { own: number; overriding: number; inherited: number };
   expandable: boolean;
@@ -169,8 +172,14 @@ export function markOf(e: DefEntry, profile: string): Mark {
   return !inner || shipped(inner.from) ? 'locked' : 'inherited';
 }
 
+/** Each shipped word's parent, for the words that are variants of another (kind:key → parent key). */
+const VARIANT_OF = new Map(
+  WORDS.filter((w) => w.variantOf).map((w) => [`${w.kind}:${w.key}`, w.variantOf as string]),
+);
+
 function entryNode(e: DefEntry, profile: string, base: string): DefNode {
   const mark = markOf(e, profile);
+  const of = (e as { variantOf?: string }).variantOf ?? VARIANT_OF.get(`${e.kind}:${e.key}`);
   const inner = e.where[0];
   return {
     name: e.key,
@@ -184,6 +193,7 @@ function entryNode(e: DefEntry, profile: string, base: string): DefNode {
     ...(typeof (e as { example?: unknown }).example === 'string'
       ? { example: (e as { example: string }).example }
       : {}),
+    ...(of ? { of } : {}),
     expandable: false,
     ...(mark === 'locked' ? { readOnly: LOCKED } : {}),
   };

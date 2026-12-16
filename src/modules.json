@@ -152,7 +152,8 @@
       "records",
       "lexicon",
       "describe",
-      "paths"
+      "paths",
+      "backbone"
     ]
   },
   "steps": {

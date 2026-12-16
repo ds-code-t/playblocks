@@ -72,6 +72,12 @@
         'tests',
         'Steps inside a log message; or a container that passes its settings to them.',
       ),
+      B(
+        'pb_using',
+        'using a profile',
+        'tests',
+        'A profile around steps: its words, types and settings hold for the steps inside only.',
+      ),
       B('pb_screen', 'on the screen', 'tests', 'Steps that run against one screen or app.'),
       B('pb_flow', 'flow', 'flows', 'A named, reusable set of steps with parameters.'),
       B('pb_run', 'run a flow or test', 'flows', 'Run a flow or a test by name.'),

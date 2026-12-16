@@ -3,7 +3,7 @@
 (() => {
   const { call, events } = window.pbApi;
   // Views are Lit templates (window.pbLit, vendored); Lit escapes every value.
-  const { html, render: draw, live, repeat } = window.pbLit;
+  const { html, render: draw, live, repeat, nothing } = window.pbLit;
   const $ = (s) => document.querySelector(s);
   const status = (t, bad) => {
     $('#status').textContent = t || '';
@@ -156,6 +156,8 @@
   });
   // Blockly sizes itself to its box: a splitter or a collapsed panel changes the box.
   window.addEventListener('resize', () => Blockly.svgResize?.(ws));
+  // And when its box is shown again after a document tab hid it (a hidden box measures nothing).
+  new ResizeObserver(() => Blockly.svgResize?.(ws)).observe($('#blockly'));
 
   // ---- a code block edits in place: double-click opens a small editor inside the step ----
   let inline = null;
@@ -264,6 +266,15 @@
     displayText: 'Play from here (put the playhead here)',
     preconditionFn: (s) => (s.block && !s.block.outputConnection && window.pbPlayFrom ? 'enabled' : 'hidden'),
     callback: (s) => window.pbPlayFrom?.(s.block),
+    weight: 1,
+  });
+  // About a block: what it is, each word of its sentence, its styles, in a tab of the middle.
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_about_block',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'About this block',
+    preconditionFn: (s) => (s.block ? 'enabled' : 'hidden'),
+    callback: (s) => window.pbProfiles?.aboutBlock(s.block),
     weight: 1,
   });
   Blockly.ContextMenuRegistry.registry.register({
@@ -1479,17 +1490,118 @@
     callback: (s) => openPicker({ after: s.block, adds: addsOf(s.block) }),
     weight: 2,
   });
-  /** What can be added inside a block: on a step line, a phrase after its last one. */
+  /** What can be added inside a block: on a step line, a phrase after its last one; a profile around it. */
   function addsOf(b) {
-    if (b?.type !== 'pb_line') return [];
-    return [
-      {
+    const out = [];
+    if (b?.type === 'pb_line')
+      out.push({
         group: 'This step',
         label: 'a phrase after it…',
         help: 'Pick or type the phrase; it joins this step after its last phrase.',
         run: () => openPicker({ phrase: b }),
-      },
-    ];
+      });
+    if (b?.type === 'pb_log')
+      for (const [name, label] of [
+        ['DONE', 'when done …'],
+        ['FAILED', 'when it fails …'],
+      ])
+        if (!b.getFieldValue(name))
+          out.push({
+            group: 'This step',
+            label,
+            help: 'A message logged when the steps inside finish (or when one of them fails).',
+            run: () => {
+              b.showEnd_?.(name, true);
+              b.getField(name)?.showEditor?.();
+            },
+          });
+    if ((b?.previousConnection && b.getSurroundParent?.()) || b?.type === 'pb_test')
+      out.push({
+        group: 'This step',
+        label: b.type === 'pb_test' ? 'a profile around the test…' : 'a profile around it…',
+        help: 'The steps selected (or this one) go inside "using the … Profile:": its words, types and settings hold for them only.',
+        run: () => chooseProfileFor(b),
+      });
+    return out;
+  }
+  /**
+   * Wrap steps in a profile: `using the "<name>" Profile:` around them, its words, types and
+   * settings for those steps only. The profile is one there, or a new one inside the one in force;
+   * the right panel then shows it.
+   */
+  async function chooseProfileFor(b) {
+    const list = ((await call('profile.list', {})) ?? []).map((x) => x.name).filter((n) => n !== 'default');
+    const inForce = window.pbProfiles?.profileAt(b) ?? 'default';
+    const r = b.getSvgRoot().getBoundingClientRect();
+    const at = { preventDefault() {}, clientX: r.left + 20, clientY: r.bottom + 4 };
+    window.pbInline.menu(at, [
+      ...list.map((n) => [n, () => wrapInProfile(b, n)]),
+      [
+        `New profile${inForce === 'default' ? '' : ` inside ${inForce}`}…`,
+        async () => {
+          let host = $('#profile-ask');
+          if (!host) {
+            host = document.createElement('div');
+            host.id = 'profile-ask';
+            $('#canvas-bar').after(host);
+          }
+          const v = await window.pbInline.form(host, 'A new profile for these steps', [
+            { name: 'name', label: 'Name', placeholder: 'admin' },
+          ]);
+          if (!v?.name?.trim()) return;
+          const name = `${inForce === 'default' ? '' : `${inForce}/`}${v.name.trim().replace(/^\/+|\/+$/g, '')}`;
+          await call('profile.new', { name });
+          await wrapInProfile(b, name);
+        },
+      ],
+    ]);
+  }
+  async function wrapInProfile(b, name) {
+    // A whole test: every step in it. Else the steps selected around this one, in order and side
+    // by side; else this one alone.
+    let first = b;
+    let last = b;
+    if (b.type === 'pb_test') {
+      first = b.getInputTargetBlock('BODY');
+      if (!first) return status('The test has no steps to put in a profile yet.', true);
+      last = first;
+      while (last.getNextBlock()) last = last.getNextBlock();
+    } else {
+      const picked = (window.pbSelection?.ids?.() ?? [])
+        .map((id) => ws.getBlockById(id))
+        .filter((x) => x && x.getSurroundParent?.() === b.getSurroundParent());
+      if (picked.includes(b) && picked.length > 1) {
+        let x = b;
+        while (
+          x.getPreviousBlock?.() &&
+          picked.includes(x.getPreviousBlock()) &&
+          x.getPreviousBlock().getNextBlock() === x
+        )
+          x = x.getPreviousBlock();
+        first = x;
+        while (x.getNextBlock() && picked.includes(x.getNextBlock())) x = x.getNextBlock();
+        last = x;
+      }
+    }
+    Blockly.Events.setGroup(true);
+    try {
+      const into = first.previousConnection.targetConnection;
+      const after = last.nextConnection?.targetBlock();
+      if (after) after.previousConnection.disconnect();
+      first.previousConnection.disconnect();
+      const wrap = ws.newBlock('pb_using');
+      wrap.setFieldValue(name, 'NAME');
+      wrap.initSvg();
+      wrap.render();
+      wrap.getInput('BODY').connection.connect(first.previousConnection);
+      into?.connect(wrap.previousConnection);
+      if (after) wrap.nextConnection.connect(after.previousConnection);
+      wrap.select?.();
+    } finally {
+      Blockly.Events.setGroup(false);
+    }
+    status(`These steps use the profile ${name} (save the test to keep it)`);
+    await window.pbProfiles?.show(`project/${name}`);
   }
   // "/" anywhere outside a text field, or Enter on a selected step, opens the picker.
   document.addEventListener('keydown', (e) => {
@@ -1859,6 +1971,8 @@
     ],
     ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number', 'Advanced'],
   ];
+  // Each setting's area, for the profile's Definitions tab (the headline settings are its Main area).
+  window.pbSettingAreas = Object.fromEntries(SETTING_ROWS.map((r) => [r[0].split('.')[0], r[3] ?? 'Main']));
   // Which setting groups are open, kept while the panel is redrawn.
   const openGroups = new Set();
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
@@ -4138,7 +4252,6 @@
   }
   async function showMasterPanel() {
     const { pw, st } = state.master ?? (await masterData()) ?? {};
-    window.pbShell?.reveal('#master-panel');
     $('#master-panel').hidden = false;
     $('#master-note').textContent = pw?.file
       ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st?.file}.`
@@ -5628,6 +5741,7 @@
   $('#new-test')?.addEventListener('click', newTest);
   $('#start-new-test')?.addEventListener('click', newTest);
   window.pbApp = {
+    wrapInProfile,
     editInline,
     foldInline,
     openPageTool,
