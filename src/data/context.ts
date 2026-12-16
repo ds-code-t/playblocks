@@ -629,7 +629,8 @@ export function allFlows(): Flow<unknown>[] {
  */
 export function parentMap(scope: Scope = currentScope()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of scope.values) if (!k.startsWith('$') && k !== 'row' && k !== 'rows') out[k] = v;
+  for (const k of scope.values.keys())
+    if (!k.startsWith('$') && k !== 'row' && k !== 'rows') out[k] = scope.read(k);
   return out;
 }
 

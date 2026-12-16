@@ -201,11 +201,16 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
   if (parts.length > 1) {
     // A nested path changes one value inside the name's latest entry.
     const owner = scope.owner(head) ?? scope;
-    let root = owner.values.get(head);
+    let root = owner.read(head);
     if (root === undefined || root === null || typeof root !== 'object') {
       root = typeof parts[1] === 'number' ? [] : {};
       owner.values.set(head, root);
       owner.history.set(head, [root]);
+    } else if (root !== owner.values.get(head)) {
+      // Read back from disk (the heap safety valve moved it): it is the latest entry again.
+      owner.values.set(head, root);
+      const h = owner.history.get(head);
+      if (h?.length) h[h.length - 1] = root;
     }
     let cur = root as Record<string | number, unknown>;
     for (let i = 1; i < parts.length - 1; i++) {
@@ -317,7 +322,7 @@ export function writeMatches(
   for (const name of roots(selector)) {
     const owner = scope.owner(name);
     if (!owner) continue;
-    const v = owner.values.get(name);
+    const v = owner.read(name);
     input[name] = v;
     collect(v);
   }

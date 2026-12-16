@@ -98,3 +98,54 @@ test('a reference whose file is gone says so', () => {
     /a large saved value is no longer on disk/,
   );
 });
+
+test('the heap safety valve: when memory runs low the largest saved values move to disk, and read back as they were', async (t) => {
+  const { relieveHeap, resetHeapValve, useHeapValve, onHeapRelief } = await import('./valve.ts');
+  useLargeLimit(() => undefined);
+  t.after(() => {
+    useHeapValve(() => undefined);
+    useLargeLimit(() => 1000);
+    resetHeapValve();
+  });
+  const run = new Scope('run', 'r');
+  const test = new Scope('test', 't', run);
+  const huge = { rows: Array.from({ length: 4000 }, (_, i) => ({ i, name: `row ${i}` })) };
+  const text = 'x'.repeat(200_000);
+  test.set('rows', huge);
+  test.set('note', text);
+  test.set('small', 'kept');
+  // The heap is fine: nothing moves.
+  useHeapValve(() => 0.9);
+  resetHeapValve();
+  assert.deepEqual(relieveHeap(test, 0.5), []);
+  // Fuller than the setting allows: the largest first, until about the excess is moved.
+  const heard: string[] = [];
+  const off = onHeapRelief((moved) => heard.push(...moved.map((m) => m.key)));
+  t.after(off);
+  resetHeapValve();
+  const moved = relieveHeap(test, 0.95);
+  assert.ok(moved.length >= 1);
+  assert.equal(moved[0].key, 'note', 'the largest first (400 KB of text)');
+  assert.deepEqual(
+    heard,
+    moved.map((m) => m.key),
+  );
+  assert.ok(isLargeRef(test.values.get('note')));
+  assert.equal(test.values.get('small'), 'kept', 'small values stay in memory');
+  // Read back exactly as saved, its history too.
+  assert.equal(test.get('note'), text);
+  assert.deepEqual(test.entries('note'), [text]);
+  // Off: nothing moves however full the heap is.
+  useHeapValve(() => 'off');
+  resetHeapValve();
+  assert.deepEqual(relieveHeap(test, 0.99), []);
+  // A nested save into a moved value reads it back first.
+  resetHeapValve();
+  useHeapValve(() => 0.5);
+  relieveHeap(test, 0.99);
+  assert.ok(isLargeRef(test.values.get('rows')));
+  const { saveValue } = await import('./save.ts');
+  saveValue(test, 'rows.extra', 'added');
+  assert.equal((test.get('rows') as typeof huge & { extra: string }).extra, 'added');
+  assert.equal((test.get('rows') as typeof huge).rows[3999].name, 'row 3999');
+});

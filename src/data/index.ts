@@ -205,3 +205,12 @@ export {
   resetLargeOpened,
   useLargeLimit,
 } from './large.ts';
+export {
+  HEAP_VALVE_DEFAULT,
+  heapUse,
+  type Moved,
+  onHeapRelief,
+  relieveHeap,
+  resetHeapValve,
+  useHeapValve,
+} from './valve.ts';

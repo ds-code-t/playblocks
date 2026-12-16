@@ -5,8 +5,9 @@
 // the run store, and are cleared with it when the next run starts. The same content is one file,
 // however many names, tests or workers hold it.
 //
-// Built so far: every earlier entry of a name's save history, and every value in the
-// run store's file. The latest value of a name saved in a test is still held in memory as it is.
+// Every earlier entry of a name's save history goes to a file this way, and every value in the run
+// store's file. The latest value of a name stays in memory, unless the heap safety valve (valve.ts)
+// moves it when memory runs low; it is read back from its file when a step reads it.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,6 +62,25 @@ function store(body: Buffer, kind: LargeRef['kind']): LargeRef {
     renameSync(part, file);
   }
   return ref;
+}
+
+/**
+ * Any value that can be a file (text, plain data, bytes) as a reference to its file, whatever its
+ * size; undefined for one that cannot (a class instance, a function, a number).
+ */
+export function toDisk(v: unknown): LargeRef | undefined {
+  if (isLargeRef(v)) return v;
+  if (typeof v === 'string') return store(Buffer.from(v, 'utf8'), 'text');
+  if (v instanceof Uint8Array) return store(Buffer.from(v.buffer, v.byteOffset, v.byteLength), 'binary');
+  if (!v || typeof v !== 'object') return undefined;
+  const proto = Object.getPrototypeOf(v);
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return undefined;
+  try {
+    const text = JSON.stringify(v);
+    return text === undefined ? undefined : store(Buffer.from(text, 'utf8'), 'json');
+  } catch {
+    return undefined;
+  }
 }
 
 /** The value, or a reference to its file when it is binary or larger than the limit. */

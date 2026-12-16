@@ -33,7 +33,7 @@ const entriesOf = (s: Scope | undefined): ValueEntry[] =>
     ? [...s.values.keys()].map((key) => ({
         key,
         ...withMaskedFrom(s.meta.get(key) ?? { id: '', at: '', from: '', attrs: [] }),
-        ...shown(s.values.get(key)),
+        ...shown(s.read(key)),
       }))
     : [];
 

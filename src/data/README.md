@@ -33,6 +33,7 @@ Plain `@playwright/test` code can import `data` and `step` directly; the test sc
 
 ## Definitions, a step's own definitions and named elements
 
+- `valve.ts`: the heap safety valve. After a save, when the heap is fuller than the `heapValve` setting allows (0.85 of its limit by default; `off`), the largest saved values (64 KB and up) of the scopes in use move to disk as large-value files, largest first; `Scope.read` reads them back as they were, and the run log notes what moved (`onHeapRelief`).
 - `defineValue(name, fn)`: a project-wide definition; each use of `{{name}}` runs `fn(ctx)` (`ctx.last`, `lastAt`, `lastKeys`, `made`, `keys` with step, loop, pass and test, `keep()`), which decides whether to keep its last value or make a new one. Ready-made: `cache.once`, `oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime`; generators `generate.guid({ digits, letters, dashes, length, upper })`, `timestamp`, `number`, `text`. Definitions answer after everything saved and before the data files; `onDefinitionUse` says cached or fresh.
 - `defines(defs, scope)` and `step(title, fn, { defines })`: definitions for one step and its nested steps, worked out only when used, gone when the step ends. A spec's `given` lines (`given "x" is …`) arrive here: the steps module gives them to the next step's `defines`. An async definition (a subflow) is read with the template module's `resolveAsync`.
 - `markLoop(scope)` and `setLoopPass(scope, n)`: loops (repeat and `for`) say their pass, which per-pass caching reads.

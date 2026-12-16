@@ -7,11 +7,18 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { join } from 'node:path';
-import { currentScope, readBlockFile, type Scope } from '../data/index.ts';
+import {
+  currentScope,
+  HEAP_VALVE_DEFAULT,
+  onHeapRelief,
+  readBlockFile,
+  type Scope,
+  useHeapValve,
+} from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PROJECT_PARTS } from '../backbone/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
+import { recordEvent, type SignalDef, type SignalScan, type VisualSettings } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import {
   MASTER_FILE,
@@ -73,6 +80,8 @@ export interface Settings {
   audit: 'off' | 'on' | AuditSetting;
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
+  /** How full the heap may get (a share of its limit) before the largest saved values move to disk; off. */
+  heapValve: number | 'off';
   /**
    * How long `accept the Dialog` (or dismiss) waits for a desktop dialog to open, in ms (3 s by
    * default).
@@ -495,6 +504,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   diagnosis: 'off',
   audit: 'off',
   liveCache: 250,
+  heapValve: HEAP_VALVE_DEFAULT,
   dialogWait: 3000,
   maskScreenshots: true,
   maskShortValues: false,
@@ -749,6 +759,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
     example: 'dialogWait: 5000',
+  },
+  heapValve: {
+    about:
+      'The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory.',
+    example: 'heapValve: 0.75',
   },
   liveCache: {
     about:
@@ -1142,6 +1157,11 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
+    if (k === 'heapValve' && v !== 'off' && !(typeof v === 'number' && v > 0 && v < 1))
+      throw new PbError(
+        'E_INPUT',
+        `setting "heapValve" in ${where} is a share between 0 and 1 (0.85), or off`,
+      );
     if (k === 'comparison' && (typeof v !== 'string' || !v.trim()))
       throw new PbError(
         'E_INPUT',
@@ -2023,3 +2043,19 @@ function checkReportPortal(v: unknown, where: string): void {
   if (o.includeTestSteps !== undefined && typeof o.includeTestSteps !== 'boolean')
     throw new PbError('E_INPUT', `reportPortal.includeTestSteps in ${where} is true or false`);
 }
+
+// The heap safety valve reads its threshold from the settings in force, and the run log notes each relief.
+useHeapValve(() => {
+  try {
+    return currentSettings().heapValve;
+  } catch {
+    return undefined;
+  }
+});
+onHeapRelief((moved, use) =>
+  recordEvent({
+    type: 'log',
+    level: 'warn',
+    msg: `memory ${Math.round(use * 100)}% full: ${moved.length} saved value${moved.length === 1 ? '' : 's'} moved to disk (${moved.map((m) => `${m.key}, ${Math.round(m.bytes / 1024)} KB`).join('; ')})`,
+  }),
+);

@@ -477,7 +477,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           break;
         }
         if (kinds.includes(s.kind) && s.values.has(head)) {
-          base = s.values.get(head);
+          base = s.read(head);
           // History is per test: worker and run values are shared by many tests, so their
           // indexes go into the value, never into saves made by other tests.
           entries = openAll(s.history.get(head));

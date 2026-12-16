@@ -1,4 +1,5 @@
-import { keepLarge, openAll } from './large.ts';
+import { keepLarge, openAll, openLarge } from './large.ts';
+import { relieveHeap } from './valve.ts';
 import { PbError } from '../registry/index.ts';
 import { filesValue, finishedStep, overrideValue } from './layers.ts';
 import { isMissing, parsePath, walk } from './path.ts';
@@ -128,12 +129,22 @@ export class Scope {
     if (h) h.push(value);
     else this.history.set(key, [value]);
     for (const fn of saveListeners) fn({ key, value, scope: this.kind, name: this.name });
+    // When memory runs low, the largest saved values move to disk (the heap safety valve).
+    relieveHeap(this);
+  }
+
+  /**
+   * The latest value of a name in this scope, as it was saved: a value the heap safety valve moved
+   * to disk is read back from its file.
+   */
+  read(key: string): unknown {
+    return openLarge(this.values.get(key));
   }
 
   /** Every value saved to a top-level name in the scope that holds it, oldest first. */
   entries(key: string): unknown[] {
     const o = this.owner(key);
-    return o ? (openAll(o.history.get(key)) ?? [o.values.get(key)]) : [];
+    return o ? (openAll(o.history.get(key)) ?? [o.read(key)]) : [];
   }
 
   /**
@@ -174,7 +185,7 @@ export class Scope {
     const o = overrideValue(k);
     if (o.found) return walk(o.value, rest);
     const owner = this.owner(k);
-    if (owner) return walk(owner.values.get(k), rest);
+    if (owner) return walk(owner.read(k), rest);
     // Copies, so changing what a lookup returned never changes the shared layer.
     const copy = (v: unknown) => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
     const store = runStoreValue(k);
@@ -191,7 +202,7 @@ export class Scope {
     const chain: Scope[] = [];
     for (let s: Scope | undefined = this; s; s = s.parent) chain.unshift(s);
     const out: Record<string, unknown> = {};
-    for (const s of chain) for (const [k, v] of s.values) out[k] = v;
+    for (const s of chain) for (const k of s.values.keys()) out[k] = s.read(k);
     return out;
   }
 
