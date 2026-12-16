@@ -132,6 +132,130 @@ export const projectFileSave = defineOp({
   },
 });
 
+/** One change the data editor makes: a value set, a key or item removed or renamed, a branch put back. */
+interface DataEdit {
+  at: (string | number)[];
+  set?: unknown;
+  remove?: boolean;
+  rename?: string;
+  /** The file as last saved: the branch at `at` goes back to what it holds there. */
+  restore?: string;
+}
+const BAD_KEY = (k: string | number) => k === '__proto__' || k === 'constructor' || k === 'prototype';
+
+/** Apply edits to YAML text through its document, so comments and layout stay. */
+function editYaml(text: string, edits: DataEdit[]): string {
+  const doc = YAML.parseDocument(text);
+  if (doc.errors.length) throw new PbError('E_INPUT', `the file does not read: ${doc.errors[0].message}`);
+  for (const e of edits) {
+    if (e.restore !== undefined) {
+      if (!e.at.length) return e.restore;
+      const saved = YAML.parseDocument(e.restore);
+      const node = saved.getIn(e.at, true) as { clone?: () => unknown } | undefined;
+      if (node === undefined) doc.deleteIn(e.at);
+      else doc.setIn(e.at, node.clone ? node.clone() : node);
+    } else if (e.remove) doc.deleteIn(e.at);
+    else if (e.rename !== undefined) {
+      const parent = e.at.length > 1 ? doc.getIn(e.at.slice(0, -1), true) : doc.contents;
+      const pair = YAML.isMap(parent)
+        ? parent.items.find((p) => String(YAML.isScalar(p.key) ? p.key.value : p.key) === String(e.at.at(-1)))
+        : undefined;
+      if (!pair) throw new PbError('E_NOT_FOUND', `no key ${e.at.join('.')}`);
+      if (
+        YAML.isMap(parent) &&
+        parent.items.some((p) => String(YAML.isScalar(p.key) ? p.key.value : p.key) === e.rename)
+      )
+        throw new PbError('E_INPUT', `${e.rename} is already a key there`);
+      if (YAML.isScalar(pair.key)) pair.key.value = e.rename;
+      else pair.key = doc.createNode(e.rename);
+    } else {
+      const cur = doc.getIn(e.at, true);
+      const plain = e.set === null || typeof e.set !== 'object';
+      if (YAML.isScalar(cur) && plain) cur.value = e.set;
+      else doc.setIn(e.at, e.set);
+    }
+  }
+  // Written as close to the file as it reads: flow lists stay [a, b], long text stays on its line.
+  return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
+}
+/** Apply edits to JSON text (written back with two-space indents, as it reads). */
+function editJson(text: string, edits: DataEdit[]): string {
+  let v: unknown = JSON.parse(text);
+  const end = text.endsWith('\n') ? '\n' : '';
+  const parentOf = (root: unknown, at: (string | number)[]) => {
+    let o = root as Record<string | number, unknown>;
+    for (const k of at.slice(0, -1)) {
+      if (o === null || typeof o !== 'object') throw new PbError('E_NOT_FOUND', `nothing at ${at.join('.')}`);
+      o = o[k] as Record<string | number, unknown>;
+    }
+    return o;
+  };
+  for (const e of edits) {
+    if (e.restore !== undefined) {
+      if (!e.at.length) return e.restore;
+      const saved = JSON.parse(e.restore);
+      let x: unknown = saved;
+      for (const k of e.at)
+        x = x === null || typeof x !== 'object' ? undefined : (x as Record<string | number, unknown>)[k];
+      const o = parentOf(v, e.at);
+      if (x === undefined)
+        Array.isArray(o) ? o.splice(Number(e.at.at(-1)), 1) : delete o[e.at.at(-1) as string];
+      else o[e.at.at(-1) as string] = x;
+      continue;
+    }
+    if (!e.at.length) {
+      v = e.set;
+      continue;
+    }
+    const o = parentOf(v, e.at);
+    const k = e.at.at(-1) as string | number;
+    if (e.remove) Array.isArray(o) ? o.splice(Number(k), 1) : delete o[k];
+    else if (e.rename !== undefined) {
+      if (Object.hasOwn(o, e.rename)) throw new PbError('E_INPUT', `${e.rename} is already a key there`);
+      // Keep the key's place among the others.
+      const entries = Object.entries(o).map(([key, x]) => [key === String(k) ? e.rename : key, x] as const);
+      for (const key of Object.keys(o)) delete o[key];
+      for (const [key, x] of entries) o[key as string] = x;
+    } else o[k] = e.set;
+  }
+  return JSON.stringify(v, null, 2) + end;
+}
+
+export const dataEdit = defineOp({
+  name: 'data.edit',
+  summary:
+    "The data editor's change to a YAML or JSON file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept",
+  tags: READ,
+  params: {
+    path: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'the file, from the project folder (its kind by its extension)',
+    },
+    text: { type: 'string', required: true, desc: 'the text as the editor holds it now' },
+    edits: {
+      type: 'json',
+      required: true,
+      desc: '[{"at": ["users", 0, "name"], "set": "Ada"} | {"at": […], "remove": true} | {"at": […], "rename": "key"} | {"at": […], "restore": "<the saved text>"}]',
+    },
+  },
+  run(i: { path: string; text: string; edits: DataEdit[] }) {
+    const edits = Array.isArray(i.edits) ? i.edits : [i.edits];
+    for (const e of edits) {
+      if (!e || !Array.isArray(e.at) || e.at.some(BAD_KEY) || (e.rename !== undefined && BAD_KEY(e.rename)))
+        throw new PbError('E_INPUT', 'each edit needs "at", a list of keys and item numbers');
+    }
+    if (!/\.(ya?ml|json)$/i.test(i.path))
+      throw new PbError('E_INPUT', `${i.path} is not a YAML or JSON file`);
+    const json = /\.json$/i.test(i.path);
+    // No edits: the text as it is, read again (undo and redo bring back a text the editor kept).
+    const text = !edits.length ? i.text : json ? editJson(i.text, edits) : editYaml(i.text, edits);
+    const data = json ? JSON.parse(text) : YAML.parse(text);
+    return { path: i.path, text, data };
+  },
+});
+
 /** The file a project's own value types are written to (a selectors file, read with the types). */
 export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 
@@ -441,6 +565,7 @@ export const projectOps: OpDef[] = [
   projectFiles,
   projectFile,
   projectFileSave,
+  dataEdit,
   projectSearch,
   valueTypesList,
   valueTypesTry,

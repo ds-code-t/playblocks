@@ -30,6 +30,8 @@ export interface TreeRow {
   at: string;
   kind: Block['kind'];
   label: string;
+  /** A flow's own name, the one a step runs it by. */
+  title?: string;
   /** The line it starts on (the line a run log names for a step). */
   line?: number;
   /** The run log's key for a step: file:line:hash. */
@@ -182,6 +184,8 @@ function rowOf(rel: string, lines: Map<Block, number>, at: string, b: Block): Tr
     at,
     kind: b.kind,
     label: clip(labelOf(b)),
+    // A flow's own name, the one a step runs it by ("Fill the name").
+    ...(b.kind === 'flow' ? { title: b.title } : {}),
     ...(line ? { line } : {}),
     ...(b.kind === 'step' && line ? { key: `${rel}:${line}:${shortHash(b.sentence)}` } : {}),
     ...(inside ? { inside } : {}),

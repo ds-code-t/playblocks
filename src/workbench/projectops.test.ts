@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { resetValueTypes } from '../lexicon/index.ts';
 import {
+  dataEdit,
   projectFile,
   projectFiles,
   valueTypesGenerate,
@@ -95,4 +96,44 @@ test('value types: listed, tried, made up, and a project’s own written to its 
   );
   await valueTypesRemove.run({ name: 'order-id' }, ctxOf(dir));
   assert.doesNotMatch(readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'), /order-id:/);
+});
+
+test('data.edit: the data editor changes a file by key paths and keeps its comments; a branch goes back as saved', () => {
+  const saved =
+    '# the people\nusers:\n  ada:\n    name: Ada # first\n    roles: [admin]\n  bob:\n    name: Bob\n';
+  const edit = (text: string, edits: unknown[], path = 'data/p.yaml') =>
+    dataEdit.run({ path, text, edits } as never, {} as never) as { text: string; data: unknown };
+  let r = edit(saved, [{ at: ['users', 'ada', 'name'], set: 'Ada L.' }]);
+  assert.match(r.text, /# the people/);
+  assert.match(r.text, /name: Ada L\. # first/);
+  r = edit(r.text, [
+    { at: ['users', 'bob'], rename: 'rob' },
+    { at: ['users', 'ada', 'roles', 1], set: 'buyer' },
+  ]);
+  assert.deepEqual(r.data, {
+    users: { ada: { name: 'Ada L.', roles: ['admin', 'buyer'] }, rob: { name: 'Bob' } },
+  });
+  r = edit(r.text, [{ at: ['users', 'rob'], remove: true }]);
+  assert.deepEqual(Object.keys((r.data as { users: object }).users), ['ada']);
+  // Restore puts one branch back as last saved, and leaves the rest as edited.
+  r = edit(r.text, [
+    { at: ['users', 'ada', 'name'], restore: saved },
+    { at: ['users', 'bob'], restore: saved },
+  ]);
+  assert.deepEqual(r.data, {
+    users: { ada: { name: 'Ada', roles: ['admin', 'buyer'] }, bob: { name: 'Bob' } },
+  });
+  assert.match(r.text, /name: Ada # first/);
+  assert.equal(edit(r.text, [{ at: [], restore: saved }]).text, saved);
+  // JSON is edited the same way; a key keeps its place when renamed.
+  const j = edit(
+    '{\n  "a": 1,\n  "b": { "c": true }\n}\n',
+    [
+      { at: ['a'], rename: 'z' },
+      { at: ['b', 'c'], set: false },
+    ],
+    'data/x.json',
+  );
+  assert.equal(j.text, '{\n  "z": 1,\n  "b": {\n    "c": false\n  }\n}\n');
+  assert.throws(() => edit(saved, [{ at: ['__proto__'], set: 1 }]), /each edit needs/);
 });

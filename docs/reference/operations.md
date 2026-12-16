@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (376)
+## Operation (377)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -65,6 +65,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `dashboard.query` | Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch; or one line: --q 'status:failed tag:@smoke entity:account=ACC-1 since:2d -error:timeout checkout') | `npx playblocks dashboard.query [q]` |
 | `dashboard.serve` | Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records | `npx playblocks dashboard.serve` |
 | `dashboard.steps` | Steps by kind, tag or name (the declaring steps themselves; --inside lists the steps nested in them) | `npx playblocks dashboard.steps` |
+| `data.edit` | The data editor's change to a YAML or JSON file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept | `npx playblocks data.edit <path> --text <text> --edits <edits>` |
 | `data.files` | Files under the data root (searchable), for the file selector; files are only read, never run | `npx playblocks data.files [query]` |
 | `data.names` | Check the global map (the data tree) for names that clash in one folder once the extension is dropped and letter case, spaces and punctuation are ignored (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook | `npx playblocks data.names` |
 | `data.tree` | One level of the data tree (or of a file) for the click-in reference picker: the parts under a path, each with its kind and a preview | `npx playblocks data.tree [path]` |
@@ -366,7 +367,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `wb.dashboard` | Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline | `npx playblocks wb.dashboard` |
 | `wb.dialog` | Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs | `npx playblocks wb.dialog <close>` |
 | `wb.done` | The Workbench window finished an action (used by the window itself) | `npx playblocks wb.done --id <id>` |
-| `wb.explorer` | Drive the Explorer: pick its mode (tests, flows, types, data, definitions, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…) | `npx playblocks wb.explorer` |
+| `wb.explorer` | Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… opens the Inspector's Definitions tree) | `npx playblocks wb.explorer` |
 | `wb.highlight` | Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away | `npx playblocks wb.highlight [blocks]` |
 | `wb.layout` | Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults | `npx playblocks wb.layout` |
 | `wb.mark` | Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test | `npx playblocks wb.mark <target>` |
