@@ -33,7 +33,7 @@ async function site(t: import('node:test').TestContext): Promise<number> {
   return (srv.address() as import('node:net').AddressInfo).port;
 }
 
-test('cert.chain: the chain a site serves and why this machine does not trust it; nothing changes', async (t) => {
+test('net.chain: the chain a site serves and why this machine does not trust it; nothing changes', async (t) => {
   const port = await site(t);
   const got = await fetchChain(`127.0.0.1:${port}`, { proxy: false });
   assert.equal(got.trusted, false);
@@ -45,7 +45,7 @@ test('cert.chain: the chain a site serves and why this machine does not trust it
   // The operation gives the same, and reads only.
   const op = await invoke(
     new Registry().add(...certOps),
-    'cert.chain',
+    'net.chain',
     { address: `127.0.0.1:${port}`, proxy: false, pem: true },
     { surface: SURFACES.mcp },
   );
@@ -79,18 +79,18 @@ test('the proxy for an address: the environment, NO_PROXY respected', (t) => {
   assert.equal(proxyFor('build.internal.example'), undefined);
 });
 
-test("cert.trust is the person's, in the Workbench: an agent is refused; the trust is recorded", async (t) => {
+test("net.trust is the person's, in the Workbench: an agent is refused; the trust is recorded", async (t) => {
   const port = await site(t);
   const dir = tempDir(t, 'pb-cert-');
   const reg = new Registry().add(...certOps);
   const fp = (await fetchChain(`127.0.0.1:${port}`, { proxy: false })).chain[0].fingerprint;
   const input = { address: `127.0.0.1:${port}`, fingerprint: fp };
-  const agent = await invoke(reg, 'cert.trust', input, { surface: SURFACES.agent, cwd: dir });
+  const agent = await invoke(reg, 'net.trust', input, { surface: SURFACES.agent, cwd: dir });
   assert.equal(agent.ok, false);
   assert.equal(agent.err?.code, 'E_TIER');
-  const unasked = await invoke(reg, 'cert.trust', input, { surface: SURFACES.gui, cwd: dir });
+  const unasked = await invoke(reg, 'net.trust', input, { surface: SURFACES.gui, cwd: dir });
   assert.equal(unasked.ok, false, 'a call from the Workbench page that is not the person');
-  const person = await invoke(reg, 'cert.trust', input, {
+  const person = await invoke(reg, 'net.trust', input, {
     surface: SURFACES.guiHuman,
     cwd: dir,
     actor: 'person',
@@ -100,7 +100,7 @@ test("cert.trust is the person's, in the Workbench: an agent is refused; the tru
   assert.equal(kept[0].fingerprint, fp);
   assert.equal(kept[0].by, 'the person');
   assert.ok(existsSync(join(dir, '.playblocks', 'certs', 'bundle.pem')));
-  const settings = await invoke(reg, 'cert.settings', {}, { surface: SURFACES.agent, cwd: dir });
+  const settings = await invoke(reg, 'net.certs', {}, { surface: SURFACES.agent, cwd: dir });
   const s = settings.items?.[0] as { trusted: { fingerprint: string }[]; use: string };
   assert.equal(s.trusted[0].fingerprint, fp);
   assert.match(s.use, /NODE_EXTRA_CA_CERTS=/);

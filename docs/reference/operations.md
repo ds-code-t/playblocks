@@ -38,9 +38,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `cdp.sessions` | How many DevTools sessions this page has opened (one shared session stays at 1) | `npx playblocks cdp.sessions` |
 | `cdp.subscribe` | Listen for DevTools events on the session page. Rows arrive on watch as kind cdp | `npx playblocks cdp.subscribe <events>` |
 | `cdp.unsubscribe` | Stop DevTools events. With no names, stop all of them | `npx playblocks cdp.unsubscribe` |
-| `cert.chain` | Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment | `npx playblocks cert.chain intranet.example.com:8443` |
-| `cert.settings` | The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only | `npx playblocks cert.settings` |
-| `cert.trust` | Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS | `npx playblocks cert.trust <address> --fingerprint <fingerprint>` |
 | `chat.answer` | The person answers a question card | `npx playblocks chat.answer --qid <qid> --value <value>` |
 | `chat.dock` | Put a popped-out chat back into the page: the panel returns and the chat window closes | `npx playblocks chat.dock` |
 | `chat.open` | Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows | `npx playblocks chat.open` |
@@ -179,6 +176,8 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `mem.diff` | How a later class list grew against an earlier one. Two lists, or two snapshot files | `npx playblocks mem.diff <a> <b>` |
 | `mem.snapshot` | Write a heap snapshot and return the largest classes, detached nodes and retainers | `npx playblocks mem.snapshot` |
 | `net.block` | Fail a matching request. The rule stays on this session until net.clear | `npx playblocks net.block <url>` |
+| `net.certs` | The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only | `npx playblocks net.certs` |
+| `net.chain` | Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment | `npx playblocks net.chain intranet.example.com:8443` |
 | `net.clear` | Remove one route rule, or every rule this session installed. A step route stays | `npx playblocks net.clear` |
 | `net.get` | One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer | `npx playblocks net.get <id>` |
 | `net.mock` | Answer a matching request with a status and a body. The rule stays on this session | `npx playblocks net.mock <url>` |
@@ -186,6 +185,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `net.rules` | The route rules on this session. A step receipt also names them | `npx playblocks net.rules` |
 | `net.search` | Which stored response contains this text. A pointer and a few words, not the body | `npx playblocks net.search <q>` |
 | `net.throttle` | Delay a matching request, then let the next route or the network answer it | `npx playblocks net.throttle <url>` |
+| `net.trust` | Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS | `npx playblocks net.trust <address> --fingerprint <fingerprint>` |
 | `network` | Recent network requests of the session | `npx playblocks network` |
 | `open` | Go to a URL in the session | `npx playblocks open <url>` |
 | `ops` | The operations: a short index of groups; a group, an operation (with its parameters), or --all | `npx playblocks ops [prefix]` |

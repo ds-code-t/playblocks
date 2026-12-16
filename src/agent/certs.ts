@@ -1,6 +1,6 @@
 // Certificate tools for agents: read the machine's proxy and certificate settings, and fetch the
 // chain a site serves, both read-only. Trusting a fetched certificate is the person's: only the
-// Workbench (the gui surface) may call `cert.trust`, and each trust is recorded with who and when.
+// Workbench (the gui surface) may call `net.trust`, and each trust is recorded with who and when.
 import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -165,7 +165,7 @@ export async function fetchChain(
   }).catch((e: Error) => {
     throw new PbError('E_IO', `could not open TLS to ${host}:${port}: ${e.message}`, {
       possibleCause: via
-        ? `this may be because the proxy ${shown(via)} refused it (cert.chain --proxy false goes direct)`
+        ? `this may be because the proxy ${shown(via)} refused it (net.chain --proxy false goes direct)`
         : 'this may be because the host is unreachable from here, or a proxy is needed (HTTPS_PROXY)',
     });
   });
@@ -215,7 +215,7 @@ export function trustCertificate(cwd: string, t: Omit<Trusted, 'at'>): { bundle:
 }
 
 export const certSettingsOp = defineOp({
-  name: 'cert.settings',
+  name: 'net.certs',
   summary:
     "The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only",
   tags: READ,
@@ -224,10 +224,10 @@ export const certSettingsOp = defineOp({
 });
 
 export const certChainOp = defineOp({
-  name: 'cert.chain',
+  name: 'net.chain',
   summary:
     'Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment',
-  example: 'npx playblocks cert.chain intranet.example.com:8443',
+  example: 'npx playblocks net.chain intranet.example.com:8443',
   tags: READ,
   params: {
     address: { type: 'string', required: true, pos: 0, desc: 'host, host:port or an https address' },
@@ -244,7 +244,7 @@ export const certChainOp = defineOp({
 });
 
 export const certTrustOp = defineOp({
-  name: 'cert.trust',
+  name: 'net.trust',
   summary:
     "Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS",
   // The person's own click in the Workbench: a human-mode action on the gui surface only.
@@ -254,7 +254,7 @@ export const certTrustOp = defineOp({
     fingerprint: {
       type: 'string',
       required: true,
-      desc: 'the SHA-256 fingerprint of the certificate to trust, as cert.chain gives it',
+      desc: 'the SHA-256 fingerprint of the certificate to trust, as net.chain gives it',
     },
   },
   async run(i: { address: string; fingerprint: string }, ctx) {
@@ -271,7 +271,7 @@ export const certTrustOp = defineOp({
         'E_NOT_FOUND',
         `${got.host}:${got.port} does not serve a certificate with that fingerprint`,
         {
-          possibleCause: 'this may be because the site serves another certificate now (cert.chain shows it)',
+          possibleCause: 'this may be because the site serves another certificate now (net.chain shows it)',
         },
       );
     const kept = trustCertificate(ctx.cwd, {
