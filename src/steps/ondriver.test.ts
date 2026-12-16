@@ -466,3 +466,41 @@ test('a check with a quantity in an app tallies every match, as a page does', as
   await run('ensure no Checkbox is checked');
   await assert.rejects(run('ensure any Checkbox is checked'), /holds for 0 of 2/);
 });
+
+test('a message box Windows centres on the monitor, outside its app, is visible: judged against its own window', async () => {
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  const app = {
+    type: 'Window',
+    name: 'App',
+    runtimeId: 'r0',
+    rect: [0, 0, 400, 300] as [number, number, number, number],
+    children: [
+      {
+        type: 'Window',
+        className: '#32770',
+        name: 'Confirm',
+        runtimeId: 'r1',
+        rect: [700, 500, 300, 150] as [number, number, number, number],
+        children: [
+          {
+            type: 'Button',
+            name: 'OK',
+            runtimeId: 'r2',
+            rect: [760, 600, 80, 24] as [number, number, number, number],
+          },
+        ],
+      },
+    ],
+  };
+  const c = uiaToMarkup(app as never);
+  assert.match(c.html, /data-pb-own-window="1"/);
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => ({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html }),
+    act: async () => {},
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  await runOnDriver(h, 'ensure the Dialog is visible', { mode: 'human', timeout: 300 });
+  await runOnDriver(h, 'ensure the "OK" Button is visible', { mode: 'human', timeout: 300 });
+  await runOnDriver(h, 'ensure no Dialog is not visible', { mode: 'human', timeout: 300 });
+});

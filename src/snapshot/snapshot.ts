@@ -606,8 +606,11 @@ export class Snapshot {
         if (dx || dy) reveal.push({ action: 'scroll', target: a.ref, dx, dy });
         cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
       }
+      // A window of its own the app owns is placed by Windows on the screen: what is inside it is
+      // judged against that window, not the app's (a message box centred on the monitor is seen).
+      const own = [n, ...this.ancestors(n)].find((a) => a.el.hasAttribute(ATTR.ownWindow) && a.box)?.box;
       // A sliver at the edge (under 8 px and under half the element) counts as off screen.
-      const seen = intersect(cur, this.viewport);
+      const seen = intersect(cur, own ?? this.viewport);
       const sl = this.#cut.sliver;
       const sliver = seen && ((seen.h < sl && seen.h < cur.h / 2) || (seen.w < sl && seen.w < cur.w / 2));
       const [sx, sy, sw, sh, pcw, pch] = (
@@ -616,7 +619,7 @@ export class Snapshot {
         .split(',')
         .map(Number);
       // Above or left of the page's start: no scroll or resize can bring it in.
-      if (!opened && (cur.x + sx + cur.w <= 0 || cur.y + sy + cur.h <= 0)) {
+      if (!opened && !(own && seen) && (cur.x + sx + cur.w <= 0 || cur.y + sy + cur.h <= 0)) {
         // An off-canvas panel slid out of the page: an expand control that names it brings it in.
         const panel = [n, ...this.ancestors(n)].find((a) => a.el.getAttribute('id') && this.#revealer(a.el));
         const r = panel && this.#revealer(panel.el);

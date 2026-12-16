@@ -188,6 +188,11 @@ export const ATTR = {
    * agrees.
    */
   claims: 'data-pb-claims',
+  /**
+   * A window of its own that the app owns (a message box): Windows places it on the screen, so what
+   * is inside it is judged against its own box, not against the app's window.
+   */
+  ownWindow: 'data-pb-own-window',
 } as const;
 
 /** One source's statement about one field of a node. */

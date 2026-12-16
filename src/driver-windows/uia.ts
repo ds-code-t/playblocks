@@ -225,6 +225,9 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     const myPath = `${path}/${pathStep(n, siblings)}`;
     const a: string[] = [`data-pb-id="${ref}"`];
     for (const [k, v] of Object.entries(spec.attrs ?? {})) a.push(`${k}="${escA(v)}"`);
+    // A window inside the app's tree is a window of its own the app owns (a message box): Windows
+    // places it on the screen, often outside the app's window.
+    if (n !== root && n.type === 'Window') a.push('data-pb-own-window="1"');
     // Classifiers (C3, found by the corpus's real dumps):
     // - a classic Win32 combo box (a Pane typed by its class) has its selected text as its UIA name:
     //   that is its value, and the label beside it names it;

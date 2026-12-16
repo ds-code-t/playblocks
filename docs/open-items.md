@@ -33,6 +33,7 @@ Value types and the grammar's definitions, on the one registry of definitions:
 - Word tags: many per word, a tag library per profile, a "shown in menus" switch, hidden locked tags such as `metadata` that `it` and `them` skip.
   Workbench side still needed: the "shown in menus" switch (the library's tags, the tag library per profile, `grammar.tags` and the locked hidden `metadata` tag that `it` and `them` pass over are built).
 - Caching chosen in each definition: once per loop pass, per parent step, per test, or for a time.
+  The ready-made caching is built (`cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime`, `once` with `defineValue`); what is left is deleting the step option `remember` (`src/steps/remember.ts`), which needs `examples/consumer/tests/playblocks-self-tests/48-remember.spec.ts` moved to `defineValue` first (the GUI chat's folder) and Dan's yes to delete an exported option.
 - The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
 
 The editor:
@@ -68,7 +69,6 @@ Agents and the Workbench window:
 
 Capture, records and runs:
 
-- A desktop app's dialog that Windows places outside its owner's window (a message box centred on the monitor) is `reachable` with `~resize`, not `visible`, because the app window is the viewport: judge an owned window against the screen, so `ensure the Dialog is visible` holds while a person sees it.
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
 - The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
 - The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.
