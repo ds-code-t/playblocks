@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
-import { invokeActor, PbError } from '../registry/index.ts';
+import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
 import { currentSettings, notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
@@ -361,8 +361,11 @@ export class Collab extends EventEmitter {
     // Shared control: agent input is refused while the person drives. Input made for the person (an
     // agent playing the person in a trial, through the human-mode tools) is the person's own: it is
     // not marked as the agent's, so the page reports it as the person's, and it is never refused.
+    // The Workbench page is the person's own window: what they do there (Run, Play from here, Try
+    // on the page) is theirs too.
+    const persons = () => invokeActor() === 'person' || /^gui/.test(invokeSurface() ?? '');
     sessions.wrapInput = async (s, fn) => {
-      if (invokeActor() === 'person') return fn();
+      if (persons()) return fn();
       // Every frame carries the mark: a frame from another origin cannot read the top page's.
       const mark = async (on: boolean) => {
         if (!s.page || s.page.isClosed()) return;
@@ -382,7 +385,7 @@ export class Collab extends EventEmitter {
       }
     };
     sessions.gate = (_s, actor) => {
-      if (actor === 'agent' && invokeActor() !== 'person' && this.control === 'person') {
+      if (actor === 'agent' && !persons() && this.control === 'person') {
         throw new PbError('E_STATE', 'the person has control', {
           possibleCause:
             'the person may have taken control (they hand it back, or control.status shows when)',

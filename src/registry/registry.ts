@@ -249,6 +249,7 @@ function toItems(result: unknown): unknown[] {
 }
 
 const actorStore = new AsyncLocalStorage<'agent' | 'person'>();
+const surfaceStore = new AsyncLocalStorage<string>();
 
 /**
  * The promise's result, unless `signal` aborts first. A result or error that arrives after the
@@ -272,6 +273,11 @@ export async function raceSignal<T>(p: Promise<T>, signal?: AbortSignal): Promis
   if ('aborted' in r) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
   if (!r.ok) throw r.e;
   return r.v;
+}
+
+/** The surface the op being run was called through (gui: the Workbench page), if any. */
+export function invokeSurface(): string | undefined {
+  return surfaceStore.getStore();
 }
 
 /** Who the op being run acts for (the agent unless a person-side call said otherwise). */
@@ -308,9 +314,7 @@ export async function invoke(
           'the call may come through a full-mode surface (--surface cli-human, or the MCP server with --person, is the human one)',
       });
     const ctx: OpContext = {
-      // The Workbench page is the person: what they do there (Run, Play from here, Try on the page)
-      // is theirs, never refused while they hold control.
-      actor: opts.actor ?? (s.name === 'gui' ? 'person' : 'agent'),
+      actor: opts.actor ?? 'agent',
       mode,
       surface: s.name,
       verbose: !!opts.verbose,
@@ -320,7 +324,9 @@ export async function invoke(
       progress: opts.progress,
     };
     const args = validate(op.params ?? {}, input);
-    let items = toItems(await actorStore.run(ctx.actor!, () => op.run(args, ctx)));
+    let items = toItems(
+      await surfaceStore.run(s.name, () => actorStore.run(ctx.actor!, () => op.run(args, ctx))),
+    );
     if (opts.where) items = applyWhere(items, opts.where);
     const offset = opts.next ? Number.parseInt(opts.next, 10) || 0 : 0;
     if (offset) items = items.slice(offset);

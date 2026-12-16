@@ -18,6 +18,7 @@ export {
   type InvokeOptions,
   invoke,
   invokeActor,
+  invokeSurface,
   isHumanOp,
   type Mode,
   type OpContext,

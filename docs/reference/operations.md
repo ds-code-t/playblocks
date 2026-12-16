@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (383)
+## Operation (384)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -222,6 +222,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `profile.tree` | The built-in profile tree: global, then browser (a profile per browser, the platform profiles under it) and desktop (Windows, Mac, Linux), each with its name prefixes, the consonant-pair pattern, name attributes and the unknown-type fallback; the branch in force is marked | `npx playblocks profile.tree [at]` |
 | `project.file` | One project file: its text, and for YAML, JSON and XML what it holds as data | `npx playblocks project.file <path>` |
 | `project.files` | The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile) | `npx playblocks project.files` |
+| `project.ready` | Whether the project can run its tests: PlayBlocks installed where its package.json names it (node_modules/playblocks), and what to do when it is not | `npx playblocks project.ready` |
 | `project.save` | Write one project data file (YAML, JSON, CSV or text) from the Project view; YAML and JSON must still read | `npx playblocks project.save <path> <text>` |
 | `project.search` | Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is | `npx playblocks project.search <query>` |
 | `projects.list` | The project's Playwright projects (profiles) and what each sets: browser, base URL, screen, device traits, workers, PlayBlocks settings. Run them with test --project a,b | `npx playblocks projects.list` |

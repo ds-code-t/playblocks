@@ -222,6 +222,8 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
       (await agent('act', 'click', 'the "Buy" Button', '--as', 'person', '--surface', 'agent')).err?.code,
       'E_TIER',
     );
+    // The Workbench page is the person's own window: its Run and Try on the page are never refused.
+    await ok(agent('act', 'click', 'the "Buy" Button', '--surface', 'gui'));
     // While the person has control, desktop steps of tests on this machine wait their turn (Phase 61).
     const { statSync } = await import('node:fs');
     const { join: pj } = await import('node:path');
