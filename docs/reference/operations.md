@@ -247,7 +247,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `runs.cause` | Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
 | `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge | `npx playblocks runs.diff <a>` |
 | `runs.flip` | A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
-| `runs.log` | The latest run of each test in a spec, for the log view: steps with status, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
+| `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
 | `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary` |
 | `runs.trend` | One test over its last runs: result, duration, script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
 | `runs.window` | One window on the timeline around a failure, a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass | `npx playblocks runs.window <run> --at <at>` |

@@ -5951,7 +5951,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (a.verb === 'log') {
       const level = a.level ?? 'info';
       const msg = typeof v === 'string' ? v : JSON.stringify(v);
-      recordEvent({ type: 'log', level, text: msg });
+      recordEvent({ type: 'log', level, msg });
       if (level === 'error') throw new PbError('E_ASSERT', msg);
       return v;
     }
@@ -6174,7 +6174,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // A log step only logs; at the error level it also fails the step with its message.
       const msg = text(a.value);
       const level = a.level ?? 'info';
-      recordEvent({ type: 'log', level, text: msg });
+      recordEvent({ type: 'log', level, msg });
       if (level === 'error') throw new PbError('E_ASSERT', msg);
       return;
     }
