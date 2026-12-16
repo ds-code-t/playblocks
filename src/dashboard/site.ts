@@ -205,7 +205,8 @@ export async function serveDashboard(
   const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
   if (o.live && !loopback && !o.token)
     throw new PbError('E_CONFIG', 'a live dashboard that listens beyond this computer needs a token', {
-      possibleCause: 'set PLAYBLOCKS_LIVE_TOKEN on this server, and the same token where the tests run',
+      possibleCause:
+        'this may be because PLAYBLOCKS_LIVE_TOKEN is not set on this server (set it here, and the same token where the tests run)',
     });
   await buildSite(o.resultsDir, o.outDir);
   let sig = recordsSignature(o.resultsDir);
