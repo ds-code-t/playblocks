@@ -15,6 +15,7 @@ import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { LEDGER_LOCAL, writeLedgerJson } from './admin.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
+import { handleLive } from './live.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
 
@@ -31,6 +32,8 @@ const SITE_FILES = [
   'admin.js',
   'signals.html',
   'signals.js',
+  'live.html',
+  'live.js',
   'flip.html',
   'flip.js',
   'style.css',
@@ -149,8 +152,11 @@ export function sendFile(root: string, urlPath: string, req: IncomingMessage, re
 }
 
 /** A plain static file server (what GitHub Pages does), with Last-Modified for live refresh. */
-export function staticServer(root: string): Server {
-  return createServer((req, res) => sendFile(root, new URL(req.url ?? '/', 'http://x').pathname, req, res));
+export function staticServer(root: string, live?: { resultsDir: string; token?: string }): Server {
+  return createServer(async (req, res) => {
+    if (live && (await handleLive(req, res, live.resultsDir, live.token))) return;
+    sendFile(root, new URL(req.url ?? '/', 'http://x').pathname, req, res);
+  });
 }
 
 /** Signature of the records folder: changes when a launch or record is added or finished. */
@@ -182,6 +188,12 @@ export interface ServeOptions {
   port?: number;
   /** How often to check for new records (ms). */
   every?: number;
+  /** Take live events from tests (records/live.ts) and show them on the Live page. */
+  live?: boolean;
+  /** The address to listen on (127.0.0.1 unless given; a server others send to listens wider). */
+  host?: string;
+  /** The token live senders must give (x-pb-live-token); required when listening beyond this computer. */
+  token?: string;
 }
 
 /** Serve the dashboard and rebuild the index when records change. */
@@ -189,6 +201,12 @@ export async function serveDashboard(
   o: ServeOptions,
 ): Promise<{ server: Server; url: string; stop: () => void }> {
   if (!existsSync(SITE_DIR)) throw new PbError('E_STATE', `dashboard files are missing at ${SITE_DIR}`);
+  const host = o.host ?? '127.0.0.1';
+  const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  if (o.live && !loopback && !o.token)
+    throw new PbError('E_CONFIG', 'a live dashboard that listens beyond this computer needs a token', {
+      possibleCause: 'set PLAYBLOCKS_LIVE_TOKEN on this server, and the same token where the tests run',
+    });
   await buildSite(o.resultsDir, o.outDir);
   let sig = recordsSignature(o.resultsDir);
   let building = false;
@@ -203,15 +221,17 @@ export async function serveDashboard(
       building = false;
     }
   }, o.every ?? 2000);
-  const server = staticServer(o.outDir);
-  await new Promise<void>((r) => server.listen(o.port ?? 0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const server = staticServer(o.outDir, o.live ? { resultsDir: o.resultsDir, token: o.token } : undefined);
+  await new Promise<void>((r) => server.listen(o.port ?? 0, host, r));
+  const url = `http://${loopback ? '127.0.0.1' : host}:${(server.address() as { port: number }).port}/`;
   return {
     server,
     url,
     stop: () => {
       clearInterval(timer);
       server.close();
+      // A browser's or a sender's kept-alive connection would hold the server open.
+      server.closeAllConnections();
     },
   };
 }

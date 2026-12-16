@@ -8,6 +8,7 @@ import { test as base, type TestInfo } from '@playwright/test';
 import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { MASK, maskDeep, onFill, onResolve, onSecret, onTemplateNote } from '../template/index.ts';
+import { liveTargetNow, sendLive } from './live.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
@@ -60,6 +61,20 @@ export function recordEvent(event: PbEvent): boolean {
   mkdirSync(join(file, '..'), { recursive: true });
   const stamped = { ...maskDeep(event), at: Date.now(), step: currentStepPath() };
   appendFileSync(file, JSON.stringify(stamped) + '\n');
+  // A block's live reporting sends the same event, as it happens.
+  const live = liveTargetNow();
+  if (live)
+    sendLive(
+      {
+        test: ti.title,
+        file: ti.file,
+        project: ti.project.name,
+        retry: ti.retry,
+        worker: ti.workerIndex,
+        event: stamped,
+      },
+      live,
+    );
   return true;
 }
 

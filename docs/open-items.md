@@ -71,8 +71,8 @@ Capture, records and runs:
 
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
 - The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
+  Workbench side: the recorder and the shield live in `src/workbench/` (`overlay.ts`, `collab.ts`, installed with `addInitScript`); moving them into an isolated world per frame (`Page.createIsolatedWorld`, as `src/driver-browser/domsnap.ts` does) is the GUI chat's to do.
 - Composite C7: facts cached per node with a dirty bit and a generation; evaluation stops early when nothing changed.
-- Live reporting: a block that sends results to an always-on dashboard server as they happen.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
   The Perfetto trace export is built (`export.perfetto`). Lazy loading is left: sql.js reads a whole database into memory, so reading pages over HTTP range requests needs a SQLite build with a virtual file system (sql.js-httpvfs or our own), a dependency for Dan to choose.
 - Certificate tools for agents: read the machine's proxy and certificate settings and fetch the chain a site serves (read-only); trusting a fetched certificate needs a person's approval and is recorded.

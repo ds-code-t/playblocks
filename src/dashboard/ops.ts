@@ -99,13 +99,21 @@ export const openOp = defineOp({
 export const serveOp = defineOp({
   name: 'dashboard.serve',
   summary:
-    'Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records',
+    'Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records; with --live, an always-on server that takes live events from tests',
   tags: { ...tags, on: ['cli'] },
   params: {
     port: { type: 'number', default: 4173 },
     out: { type: 'string', default: DASHBOARD_DIR },
+    live: {
+      type: 'boolean',
+      desc: "take live events from tests (their blocks' liveReport setting) and show them on the Live page",
+    },
+    host: {
+      type: 'string',
+      desc: 'the address to listen on (127.0.0.1 unless given); beyond this computer it needs PLAYBLOCKS_LIVE_TOKEN',
+    },
   },
-  async run(i: { port: number; out: string }, ctx) {
+  async run(i: { port: number; out: string; live?: boolean; host?: string }, ctx) {
     // Opening the dashboard is one of the clean-up triggers.
     const { cleanUp } = await import('../records/index.ts');
     try {
@@ -117,6 +125,9 @@ export const serveOp = defineOp({
       resultsDir: resultsDir(ctx.cwd),
       outDir: join(ctx.cwd, i.out),
       port: i.port,
+      ...(i.live ? { live: true } : {}),
+      ...(i.host ? { host: i.host } : {}),
+      ...(process.env.PLAYBLOCKS_LIVE_TOKEN ? { token: process.env.PLAYBLOCKS_LIVE_TOKEN } : {}),
     });
     process.stderr.write(`PlayBlocks dashboard: ${d.url}\n`);
     await new Promise<void>((r) => {

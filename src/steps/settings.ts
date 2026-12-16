@@ -18,7 +18,14 @@ import {
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PROJECT_PARTS } from '../backbone/index.ts';
 import { PbError } from '../registry/index.ts';
-import { recordEvent, type SignalDef, type SignalScan, type VisualSettings } from '../records/index.ts';
+import {
+  type LiveTarget,
+  recordEvent,
+  type SignalDef,
+  type SignalScan,
+  useLiveTarget,
+  type VisualSettings,
+} from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import {
   MASTER_FILE,
@@ -82,6 +89,8 @@ export interface Settings {
   liveCache: number;
   /** How full the heap may get (a share of its limit) before the largest saved values move to disk; off. */
   heapValve: number | 'off';
+  /** Live reporting: off, or the dashboard server the block's events go to as they happen. */
+  liveReport: 'off' | string | { url: string; tokenEnv?: string };
   /**
    * How long `accept the Dialog` (or dismiss) waits for a desktop dialog to open, in ms (3 s by
    * default).
@@ -505,6 +514,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   audit: 'off',
   liveCache: 250,
   heapValve: HEAP_VALVE_DEFAULT,
+  liveReport: 'off',
   dialogWait: 3000,
   maskScreenshots: true,
   maskShortValues: false,
@@ -759,6 +769,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
     example: 'dialogWait: 5000',
+  },
+  liveReport: {
+    about:
+      "Live reporting from this block down: off (the default), or an always-on dashboard server's address (dashboard.serve --live there) that every event of the tests under the block goes to as it happens, masked as in the run record; { url, tokenEnv } names the environment variable with the server's token (PLAYBLOCKS_LIVE_TOKEN unless named). A server that cannot be reached is said once; the run goes on.",
+    example: "liveReport: 'https://dashboard.example.com'",
   },
   heapValve: {
     about:
@@ -1157,6 +1172,16 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
+    if (
+      k === 'liveReport' &&
+      v !== 'off' &&
+      !(typeof v === 'string' && /^https?:\/\//.test(v)) &&
+      !(v && typeof v === 'object' && /^https?:\/\//.test(String((v as { url?: unknown }).url)))
+    )
+      throw new PbError(
+        'E_INPUT',
+        `setting "liveReport" in ${where} is off, an http(s) address, or { url, tokenEnv }`,
+      );
     if (k === 'heapValve' && v !== 'off' && !(typeof v === 'number' && v > 0 && v < 1))
       throw new PbError(
         'E_INPUT',
@@ -2059,3 +2084,15 @@ onHeapRelief((moved, use) =>
     msg: `memory ${Math.round(use * 100)}% full: ${moved.length} saved value${moved.length === 1 ? '' : 's'} moved to disk (${moved.map((m) => `${m.key}, ${Math.round(m.bytes / 1024)} KB`).join('; ')})`,
   }),
 );
+
+// Live reporting reads the setting of the block in force, at most once a second per block.
+const liveSeen = new WeakMap<Scope, { at: number; to: LiveTarget | undefined }>();
+useLiveTarget(() => {
+  const scope = currentScope();
+  const had = liveSeen.get(scope);
+  if (had && Date.now() - had.at < 1000) return had.to;
+  const v = currentSettings(scope).liveReport;
+  const to = v === 'off' || !v ? undefined : typeof v === 'string' ? { url: v } : v;
+  liveSeen.set(scope, { at: Date.now(), to });
+  return to;
+});

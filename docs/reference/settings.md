@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (66)
+## Setting (67)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -44,6 +44,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `keepDeep` | Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always. | `keepDeep: 'always'` |
 | `launchName` | The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME. | `launchName: 'nightly'` |
 | `liveCache` | How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh). | `liveCache: 0` |
+| `liveReport` | Live reporting from this block down: off (the default), or an always-on dashboard server's address (dashboard.serve --live there) that every event of the tests under the block goes to as it happens, masked as in the run record; { url, tokenEnv } names the environment variable with the server's token (PLAYBLOCKS_LIVE_TOKEN unless named). A server that cannot be reached is said once; the run goes on. | `liveReport: 'https://dashboard.example.com'` |
 | `localDashboard` | Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept. | `localDashboard: true` |
 | `logDepth` | How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep. | `logDepth: 'deep'` |
 | `machines` | Remote machines by name: { address, port (4460), fingerprint (the machine's certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page. | `machines: { lab1: { address: 'lab1.example.com', tags: ['windows'] } }` |

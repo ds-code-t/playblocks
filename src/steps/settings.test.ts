@@ -375,3 +375,15 @@ test('heapValve: the heap safety valve reads its threshold from the settings in 
     assert.throws(() => profile({ heapValve: 2 as never }), /share between 0 and 1/);
   });
 });
+
+test('liveReport: a block names the server its events go to; off sends nothing', async () => {
+  const { liveTargetNow } = await import('../records/index.ts');
+  withScope('test', 'live', () => {
+    assert.equal(liveTargetNow(), undefined, 'off by default');
+  });
+  withScope('test', 'live-on', () => {
+    profile({ liveReport: 'https://dashboard.example.com' });
+    assert.deepEqual(liveTargetNow(), { url: 'https://dashboard.example.com' });
+    assert.throws(() => profile({ liveReport: 'dashboard' as never }), /off, an http\(s\) address/);
+  });
+});
