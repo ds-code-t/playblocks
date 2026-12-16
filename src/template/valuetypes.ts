@@ -7,8 +7,8 @@ import { PbError } from '../registry/index.ts';
 import { asMask, asRaw } from './tagged.ts';
 
 /**
- * A key: the name after `as` (`for every Row as "order":`), a value of type `key`. `it`
- * and `them` skip anything of this type, so a back reference never lands on a name.
+ * A key: the name after `as` (`for every Row as "order":`), a value of type `key`. `it` and `them`
+ * pass over it (the grammar tags `key` as `metadata`), so a back reference never lands on a name.
  */
 export class KeyName {
   readonly name: string;
@@ -29,6 +29,11 @@ export class KeyName {
 }
 
 export const isKey = (v: unknown): v is KeyName => v instanceof KeyName;
+
+/** The value type a value carries with it at run time (a key), or undefined for a plain value. */
+export function carriedType(v: unknown): string | undefined {
+  return v instanceof KeyName ? 'key' : undefined;
+}
 
 /** `key` as a value type: a plain name. */
 export function asKey(v: unknown): KeyName {

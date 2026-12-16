@@ -9,6 +9,7 @@ import {
 import { join } from 'node:path';
 import { currentScope, readBlockFile, type Scope } from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
+import { PROJECT_PARTS } from '../backbone/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
@@ -1310,7 +1311,7 @@ function check(p: unknown, where: string): SettingsPatch {
         throw new PbError('E_INPUT', `setting "${k}" in ${where} is { <profile>: auto | on | off }`);
     }
     if (k === 'grammar') {
-      const parts = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused', 'meanings'];
+      const parts = PROJECT_PARTS;
       if (
         v === null ||
         typeof v !== 'object' ||

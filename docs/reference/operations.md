@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (378)
+## Operation (379)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -110,6 +110,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `grammar.prove` | Prove the grammar backbone: build the parser from the templates and words and report every conflict, naming the words or templates that collide; answers from the proof kept in Git when no definition changed | `npx playblocks grammar.prove --force` |
 | `grammar.read` | Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read | `npx playblocks grammar.read 'click the "Save" Button'` |
 | `grammar.suggest` | Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked from the registry of definitions: each word's key, its forms and aliases, and what it is (its explanation), each with its example; a writing aid that never reads a step | `npx playblocks grammar.suggest "wait until the spinner is gone"` |
+| `grammar.tags` | List the tag library in force: each tag, what it means and the words carrying it (a profile adds tags in its grammar.json under tags, and gives them to words under tagged) | `npx playblocks grammar.tags --hidden` |
 | `grammar.templates` | List the templates of the grammar backbone, all or those that make one thing or are filled by one kind | `npx playblocks grammar.templates` |
 | `grammar.words` | Every definition of the program, from the one registry: words, templates, word kinds, element types, value types, states, settings, signals, triggers, services, secret fields and operations, each with what it is, an example and where it is defined (PlayBlocks, the project, a profile) or removed. Everything defined anywhere, or with --here what is in force for a profile. The one place to ask what exists | `npx playblocks grammar.words --kind verb --find click` |
 | `guide.catalog` | Every page tool with its options | `npx playblocks guide.catalog` |

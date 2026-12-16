@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Problem } from './compile.ts';
 import { ENGINE_VERSION, type Engine } from './engine.ts';
-import type { Definitions, KindDef, TemplateDef, WordDef } from './language.ts';
+import type { Definitions, KindDef, TagDef, TemplateDef, WordDef } from './language.ts';
 import {
   type Counts,
   checkExamples,
@@ -44,9 +44,25 @@ export interface ProjectDefinitions {
    * how a line reads): "<kind>:<word>" to its definition as data, e.g. "acting:verify": { soft: false }.
    */
   meanings?: Record<string, Record<string, unknown>>;
+  /** Tags the project adds to the tag library (or changes, unless PlayBlocks locks them). */
+  tags?: Record<string, TagDef>;
+  /** Tags given to words by key, shipped words included, on top of their own: "Price": ["money"]. */
+  tagged?: Record<string, string[]>;
 }
 
-const PARTS = ['kinds', 'templates', 'words', 'remove', 'within', 'examples', 'refused', 'meanings'];
+/** The parts a project's or profile's grammar may give. */
+export const PROJECT_PARTS = [
+  'kinds',
+  'templates',
+  'words',
+  'remove',
+  'within',
+  'examples',
+  'refused',
+  'meanings',
+  'tags',
+  'tagged',
+];
 
 export interface Merged {
   defs: Definitions;
@@ -145,7 +161,70 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
     words: [...base.words.filter((w) => !removed.has(w.key)), ...added],
     within: { ...base.within, ...(project.within ?? {}) },
   };
-  return { defs, problems };
+  const tagged = withTags(defs, base, project, problems);
+  return { defs: tagged, problems };
+}
+
+/**
+ * The tag library and every word's tags, with the project's: a project adds tags and changes its
+ * own or PlayBlocks' unlocked ones, and gives tags to words; a locked tag is PlayBlocks' alone. Every
+ * tag a word carries is in the library.
+ */
+function withTags(
+  defs: Definitions,
+  base: Definitions,
+  project: ProjectDefinitions,
+  problems: Problem[],
+): Definitions {
+  const library: Record<string, TagDef> = { ...(base.tags ?? {}) };
+  const isLocked = (t: string) => !!base.tags?.[t]?.locked;
+  for (const [name, def] of Object.entries(project.tags ?? {})) {
+    if (isLocked(name)) {
+      problems.push({
+        kind: 'fixed',
+        message: `a project may not change the tag "${name}": PlayBlocks locks it`,
+        subjects: [name],
+      });
+      continue;
+    }
+    if (def.locked)
+      problems.push({
+        kind: 'definition',
+        message: `the tag "${name}" cannot be locked: only PlayBlocks' own tags are`,
+        subjects: [name],
+      });
+    library[name] = { about: def.about, ...(def.hidden ? { hidden: true } : {}) };
+  }
+  const projectWords = new Set((project.words ?? []).map((w) => w.key));
+  const extra = project.tagged ?? {};
+  const keys = new Set(defs.words.map((w) => w.key));
+  for (const key of Object.keys(extra))
+    if (!keys.has(key))
+      problems.push({
+        kind: 'definition',
+        message: `"${key}" is tagged, but it is not a word`,
+        subjects: [key],
+      });
+  const words = defs.words.map((w) => {
+    const given = extra[w.key] ?? [];
+    for (const t of [...given, ...(projectWords.has(w.key) ? (w.tags ?? []) : [])]) {
+      if (!library[t])
+        problems.push({
+          kind: 'definition',
+          message: `"${w.key}" is tagged "${t}", which is not in the tag library`,
+          subjects: [w.key, t],
+        });
+      else if (isLocked(t))
+        problems.push({
+          kind: 'fixed',
+          message: `a project may not give "${w.key}" the tag "${t}": PlayBlocks locks it`,
+          subjects: [w.key, t],
+        });
+    }
+    const tags = [...new Set([...(w.tags ?? []), ...given])];
+    return tags.length ? { ...w, tags } : w;
+  });
+  return { ...defs, words, tags: library };
 }
 
 /** A project's definitions from a JSON file. */
@@ -153,8 +232,10 @@ export function readProject(file: string): ProjectDefinitions {
   if (!existsSync(file)) throw new Error(`no definitions file at ${file}`);
   const data = JSON.parse(readFileSync(file, 'utf8')) as ProjectDefinitions;
   for (const key of Object.keys(data))
-    if (!PARTS.includes(key))
-      throw new Error(`${file}: "${key}" is not a part of a project's definitions (${PARTS.join(', ')})`);
+    if (!PROJECT_PARTS.includes(key))
+      throw new Error(
+        `${file}: "${key}" is not a part of a project's definitions (${PROJECT_PARTS.join(', ')})`,
+      );
   return data;
 }
 

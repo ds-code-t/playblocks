@@ -25,10 +25,12 @@ export {
   show,
 } from './engine.ts';
 export { EXAMPLES, type Example, REFUSED } from './examples.ts';
-export type { Definitions, KindDef, RoleDef, TemplateDef, Use, WordDef } from './language.ts';
+export type { Definitions, KindDef, RoleDef, TagDef, TemplateDef, Use, WordDef } from './language.ts';
+export { tagLibrary, wordsTagged } from './tags.ts';
 export {
   type Loaded,
   loadProject,
+  PROJECT_PARTS,
   type ProjectDefinitions,
   type ProjectProof,
   proofFileOf,

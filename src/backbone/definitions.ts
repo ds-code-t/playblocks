@@ -2465,10 +2465,14 @@ export const WORDS: WordDef[] = [
         'A value masked: it never shows in logs, records or pictures.',
         'save "{{token}}" mask as "token"',
       ],
-      key: ['The key a value was saved under.', 'log the "order" key'],
     },
     (k) => word('valuetype', k),
   ),
+  word('valuetype', 'key', {
+    about: 'The key a value was saved under.',
+    example: 'log the "order" key',
+    tags: ['metadata'],
+  }),
   word('valuetype', 'number', { forms: { many: 'numbers' } }),
   word('valuetype', 'integer', { forms: { many: 'integers' }, variantOf: 'number' }),
   word('valuetype', 'float', { forms: { many: 'floats' }, variantOf: 'number' }),
@@ -2732,6 +2736,16 @@ export const MARKS: [string, string][] = [
   ['.name', 'A stored member, right after a value or a thing with no space.'],
 ];
 
+/** The tag library PlayBlocks ships. */
+const TAGS: Definitions['tags'] = {
+  metadata: {
+    about:
+      'Says something about the run rather than what is on the screen (the key a value is saved under): `it` and `them` pass over it.',
+    hidden: true,
+    locked: true,
+  },
+};
+
 export const DEFINITIONS: Definitions = {
   kinds: KINDS,
   templates: TEMPLATES,
@@ -2751,4 +2765,5 @@ export const DEFINITIONS: Definitions = {
   hints: { kinds: ['article', 'be', 'do', 'mode', 'order', 'reference'], never: ['not', 'as'] },
   within: { Thing: 'Any', Value: ['Any', 'ActAny'], Text: 'Value', ActThing: 'ActAny' },
   marks: MARKS,
+  tags: TAGS,
 };

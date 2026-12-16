@@ -40,7 +40,7 @@ test('save "x" mask as "k": the type word right after the value (held 2026-12-12
   assert.throws(() => parseSentence('save "x" as "k" as' + ' raw'));
 });
 
-test('it skips keys (batch 21)', async () => {
+test('it and them pass over a value whose type the grammar tags metadata: a key', async () => {
   const { setIt, currentIt } = await import('./outcome.ts');
   const { convertDataType } = await import('../template/index.ts');
   setIt('plain');

@@ -99,6 +99,7 @@ export {
   DATA_VALUE_TYPES,
   type DataValueType,
   isDataValueType,
+  carriedType,
   isKey,
   KeyName,
 } from './valuetypes.ts';

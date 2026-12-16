@@ -10,6 +10,7 @@ import { type Hit, indexOf, lookup, makesOf } from './lookup.ts';
 import { loadProject, proofFileOf, proveProject, readProject } from './project.ts';
 import { engineFor, prove } from './prove.ts';
 import { scopes, type Under } from './scope.ts';
+import { tagLibrary } from './tags.ts';
 
 const READ = {
   input: ['human', 'control'],
@@ -263,4 +264,32 @@ export const grammarTemplates = defineOp({
   },
 });
 
-export const ops: OpDef[] = [grammarProve, grammarLookup, grammarRead, grammarTemplates, grammarKeep];
+export const grammarTags = defineOp({
+  name: 'grammar.tags',
+  summary:
+    'List the tag library in force: each tag, what it means and the words carrying it (a profile adds tags in its grammar.json under tags, and gives them to words under tagged)',
+  example: 'npx playblocks grammar.tags --hidden',
+  tags: READ,
+  params: {
+    word: { type: 'string', pos: 0, desc: "only this word's tags" },
+    hidden: { type: 'boolean', desc: "include PlayBlocks' hidden tags (metadata)" },
+    definitions: DEFS_PARAM,
+  },
+  run: (i: { word?: string; hidden?: boolean; definitions?: string }, ctx) => {
+    const defs = engineOf(i, ctx).defs;
+    const shown = tagLibrary(defs, { hidden: i.hidden });
+    if (i.word === undefined) return { tags: shown };
+    const w = defs.words.find((x) => x.key === i.word);
+    if (!w) throw new PbError('E_NOT_FOUND', `no word "${i.word}"`);
+    return { word: w.key, tags: shown.filter((t) => t.words.includes(w.key)).map((t) => t.name) };
+  },
+});
+
+export const ops: OpDef[] = [
+  grammarProve,
+  grammarLookup,
+  grammarRead,
+  grammarTemplates,
+  grammarKeep,
+  grammarTags,
+];

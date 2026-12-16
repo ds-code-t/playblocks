@@ -21,6 +21,7 @@ import {
   type ProjectDefinitions,
   readProject,
   withProject,
+  wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
 import { categoryNames } from '../describe/index.ts';
@@ -33,6 +34,8 @@ import {
   type WordForms,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
+import { carriedType } from '../template/index.ts';
+import { passOverIt } from './outcome.ts';
 import { currentSettings } from './settings.ts';
 
 /** The project's own definitions, read from `grammar.json` at the project's root. */
@@ -211,6 +214,17 @@ export function blockGrammar(): ProjectDefinitions[] {
 }
 
 /** The engine every step of this project is read with. */
+// `it` and `them` pass over a value whose value type the grammar in force tags `metadata` (a key).
+const metadataOf = new WeakMap<Engine, Set<string>>();
+passOverIt((v) => {
+  const t = carriedType(v);
+  if (!t) return false;
+  const e = stepEngine();
+  let tagged = metadataOf.get(e);
+  if (!tagged) metadataOf.set(e, (tagged = new Set(wordsTagged(e.defs, 'metadata'))));
+  return tagged.has(t);
+});
+
 export function stepEngine(
   cwd: string = process.cwd(),
   chain: string[] = profileChain(),

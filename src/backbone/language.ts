@@ -136,6 +136,19 @@ export interface WordDef {
   about?: string;
   /** A line that uses it. */
   example?: string;
+  /** Its tags, from the tag library in force: many per word (`metadata`). A tag never changes how a line reads. */
+  tags?: string[];
+}
+
+/**
+ * A tag of the tag library: what words carrying it have in common. `hidden`: not offered to people
+ * (the runner and the editor still read it). `locked`: PlayBlocks' own, which a project or profile
+ * may neither change nor give to a word.
+ */
+export interface TagDef {
+  about: string;
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export interface Definitions {
@@ -167,6 +180,8 @@ export interface Definitions {
   within: Record<string, string | string[]>;
   /** What each fixed word and mark does, in words: for lookup only, the templates hold the rules. */
   marks?: [string, string][];
+  /** The tag library: every tag a word may carry, by name. */
+  tags?: Record<string, TagDef>;
 }
 
 // ---------- patterns ----------

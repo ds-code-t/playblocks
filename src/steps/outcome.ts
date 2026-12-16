@@ -62,9 +62,13 @@ export function outcome(): Outcome {
  * bare "save as" take it; then only the phrase's light record stays. One per test.
  */
 const its = new WeakMap<object, { value: unknown }>();
+/** What `it` and `them` pass over: a value of a type the grammar in force tags `metadata` (a key). */
+let passOver: (value: unknown) => boolean = isKey;
+export function passOverIt(f: (value: unknown) => boolean): void {
+  passOver = f;
+}
 export function setIt(value: unknown): void {
-  // it and them skip anything of type key, so a back reference never lands on a name.
-  if (isKey(value)) return;
+  if (passOver(value)) return;
   its.set(info() ?? NO_TEST, { value });
 }
 export function currentIt(): unknown {
