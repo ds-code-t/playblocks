@@ -8,7 +8,9 @@ import { checkCopy } from './copycheck.ts';
 
 test('the copy is checked against the live viewport, and marked unreliable when it is not what was on screen', async (t) => {
   const ch = detectBrowsers()[0];
-  const browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
   await page.setContent('<h1>Orders</h1><p>Three orders wait.</p><button>Pay</button>');
