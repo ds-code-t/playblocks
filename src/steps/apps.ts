@@ -2,7 +2,7 @@
 //
 // `open the "Calculator" App` launches it (owned by the user in context) and puts it in focus;
 // `switch to the "Calculator" App` focuses one the test opened, or finds an open window by its
-// title; `in the "Calculator" App, ...` acts in it for the rest of the sentence; `on the desktop,
+// title; `in the "Calculator" App, ...` acts in it for the rest of the sentence; `in the Root Context,
 // ...` acts on the taskbar; `close the App` closes it. {{$APPS}} and {{$APP}} mirror $BROWSERS and
 // $BROWSER. There is no separate desktop actor and no desktop-only code object: a phrase means
 // the same thing in a browser and in an app (src/steps/ondriver.ts runs it on the app's driver).
@@ -45,7 +45,7 @@ export interface App {
   title?: string;
   /** The program launched (calc.exe), when the test launched it. */
   program?: string;
-  /** The taskbar and Start menu ("on the desktop"). */
+  /** The taskbar and Start menu ("in the Root Context"). */
   desktop?: boolean;
   /** Launched by the test (closed when it ends), or an open window it found (left open). */
   launched: boolean;

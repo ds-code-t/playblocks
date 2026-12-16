@@ -1,7 +1,7 @@
 // Desktop detection (Dan, voice, 2026-12-06, design part 7). A scan of the project's source says
 // which tests control a desktop, so their desktop lease is taken when they start, in the machine's
 // queue, rather than in the middle of the test. A test controls a desktop when its own steps open
-// or use an app ("open the "Calculator" App", "in the "X" App, ...", "on the desktop, ...", "in the Root Context, ...", "close
+// or use an app ("open the "Calculator" App", "in the "X" App, ...", "in the Root Context, ...", "close
 // the App", "reserve the desktop"), or when a flow it calls does (followed through flows called by
 // name or by their variable). The scan only warns where it cannot know: a flow called by a
 // templated name, or a name it cannot find, "may touch a desktop app through a called flow". A test
@@ -12,7 +12,7 @@ import { useDesktopNeed } from './remote.ts';
 import { relativePosix } from '../paths/index.ts';
 
 const DESKTOP =
-  /"[^"\n]+"\s+App\b|\bthe App\b|\bon the desktop\b|\bthe Root Context\b|\breserve the desktop\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
+  /"[^"\n]+"\s+App\b|\bthe App\b|\bthe Root Context\b|\breserve the desktop\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
 
 interface Part {
   direct: boolean;

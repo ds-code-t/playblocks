@@ -47,3 +47,18 @@ test('it skips keys (batch 21)', async () => {
   setIt(convertDataType('order', 'key'));
   assert.equal(currentIt(), 'plain');
 });
+
+test('what the writer writes reads back: keys for each system and a resolved check', () => {
+  round("press 'Mac: Meta+A; Windows, Linux: Control+A'");
+  round('ensure "Hi {{name}}" is resolved');
+  round('ensure "Hi {{name}}" is not resolved');
+});
+
+test('what the writer writes reads back: a picture with room around it, a save kept per writer', () => {
+  round('take a screenshot of the "Total" Section reaching 20 pixels around it');
+  round('save "{{x}}" kept per writer as "seen"');
+});
+
+test('what the writer writes reads back: the desktop as the context', () => {
+  round('in the Root Context, click the "Start" Button');
+});

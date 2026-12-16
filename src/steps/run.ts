@@ -1811,7 +1811,7 @@ export interface RunCtx {
   ti?: TestInfo;
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   dragTo?: Locator;
-  /** "in the \"Calculator\" App," / "on the desktop,": the app for the rest of this sentence. */
+  /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
   /** The element the phrase in progress found and is acting on (for the failure recording). */
   acted?: Locator;
@@ -2891,7 +2891,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         const err = new PbError(
           'E_ASSERT',
           not
-            ? `"${a.subject}" is fully resolved`
+            ? `"${a.subject}" is resolved`
             : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
         );
         if (softCheck(a.check)) softFail(err);

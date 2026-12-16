@@ -137,7 +137,7 @@ export function writeStep(given: StepAction): string {
 
 /**
  * The older spellings the plans carry, in the grammar's: lists without commas, a decimal margin in
- * single quotes, a time window in front, `fully resolved`, matches as Match, below for `under`.
+ * single quotes, a time window in front, matches as Match, below for `under`.
  */
 /** Where the reference opening at `i` (`{{`) ends: just after its own `}}`, references inside counted. */
 function refEnd(line: string, i: number): number {
@@ -223,7 +223,6 @@ const grammarOnly0 = (line: string): string => {
   return outside(out, (x) =>
     x
       .replace(/\bwithin (\d+\.\d+)\b/g, "within '$1'")
-      .replace(/\bfully resolved\b/g, 'resolved')
       .replace(/\bthe ([a-z]+) matches in\b/g, 'every $1 Match in')
       .replace(/^(not )?under the (?!hood\b)/, '$1below the '),
   ).replace(/^((?:ensure|verify) .+) in the last (\d+ [a-z]+)$/, 'in the last $2, $1');

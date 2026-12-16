@@ -325,8 +325,8 @@ export interface StepAction {
   /** press ... N times */
   times?: number;
   /**
-   * press "Meta+A" for Mac, "Control+A" for Windows and Linux (Dan, voice, 2026-12-04 17:15,
-   * locked): the key block, one slot per system; `otherwise` covers the systems not named.
+   * press 'Mac: Meta+A; Windows, Linux: Control+A': the key block, one slot per system;
+   * `otherwise` covers the systems not named.
    */
   keysBySystem?: KeysBySystem;
   ms?: number;
@@ -461,7 +461,7 @@ export interface StepAction {
   inBrowser?: { owner?: string; name?: string };
   /**
    * A desktop app as the context (Phase 61: apps are contexts like browsers). On a context phrase
-   * ("in the \"Calculator\" App," / "on the desktop,") it holds for the rest of the sentence; as
+   * ("in the \"Calculator\" App," / "in the Root Context,") it holds for the rest of the sentence; as
    * inApp at the end of a phrase ("... in the \"Calculator\" App") for that phrase only.
    */
   app?: AppRef;
@@ -1079,24 +1079,20 @@ function conditionText(
     false: ' is false',
     value: ' has a value',
     novalue: ' has no value',
-    resolved: ' is fully resolved',
+    resolved: ' is resolved',
   }[a.truth ?? 'true'];
   const v = a.value ?? '';
   return `${/^\{\{[\s\S]*\}\}$/.test(v) && !v.slice(2, -2).includes('}}') ? v : V(v)}${rule}`;
 }
 
-/** One slot per system, written back: `"Meta+A" for Mac, "Control+A" for Windows and Linux`. */
-function keysBySystemText(k: KeysBySystem, V: (v: string | undefined) => string): string {
-  const name = { mac: 'Mac', windows: 'Windows', linux: 'Linux', otherwise: 'others' } as const;
+/** One slot per system, written back as the grammar reads it: `'Mac: Meta+A; Windows, Linux: Control+A'`. */
+function keysBySystemText(k: KeysBySystem, _V?: (v: string | undefined) => string): string {
+  const name = { mac: 'Mac', windows: 'Windows', linux: 'Linux', otherwise: 'otherwise' } as const;
   const groups = new Map<string, string[]>();
   for (const sys of ['mac', 'windows', 'linux', 'otherwise'] as const)
     if (k[sys] !== undefined) groups.set(k[sys]!, [...(groups.get(k[sys]!) ?? []), name[sys]]);
-  return [...groups]
-    .map(
-      ([keys, systems]) =>
-        `${V(keys)} for ${systems.join(systems.length > 2 ? ', ' : ' and ').replace(/, ([^,]+)$/, ' and $1')}`,
-    )
-    .join(', ');
+  const text = [...groups].map(([keys, systems]) => `${systems.join(', ')}: ${keys}`).join('; ');
+  return `'${text.replace(/'/g, "\\'")}'`;
 }
 
 // ---------- parsing ----------
@@ -1481,7 +1477,7 @@ function checkTextPlain(a: StepAction): string {
     case 'dialog':
       return `the Dialog ${a.op === 'contains' ? 'contains' : 'says'} ${V(a.value)}`;
     case 'resolved':
-      return `${V(a.subject)} is ${not ? 'not ' : ''}fully resolved`;
+      return `${V(a.subject)} is ${not ? 'not ' : ''}resolved`;
     case 'compare': {
       const num = (side: 'subject' | 'value', x?: string) => (a.numbers?.includes(side) ? (x ?? '') : V(x));
       const left = num('subject', a.subject);
@@ -1600,7 +1596,7 @@ export function writeAction(a: StepAction): string {
   }
   if (a.inApp) {
     const { inApp, ...rest } = a;
-    return `${writeAction(rest)} ${inApp.desktop ? 'on the desktop' : `in the ${V(inApp.name)} App`}`;
+    return `${writeAction(rest)} ${inApp.desktop ? 'in the Root Context' : `in the ${V(inApp.name)} App`}`;
   }
   if (a.path) {
     const { path, ...rest } = a;
@@ -1614,7 +1610,7 @@ export function writeAction(a: StepAction): string {
       case 'group':
         return (a.group ?? []).map((x) => writeAction(x)).join(', ');
       case 'screenshot':
-        return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` with ${a.around} px around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
+        return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` reaching ${a.around} pixels around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'repeat':
         return a.loop
           ? writeLoopHead(a.loop)
@@ -1809,7 +1805,7 @@ export function writeAction(a: StepAction): string {
         return `open the ${V(a.value)} App`;
       case 'context':
         if (a.hood) return 'under the hood';
-        if (a.app) return a.app.desktop ? 'on the desktop' : `in the ${V(a.app.name)} App`;
+        if (a.app) return a.app.desktop ? 'in the Root Context' : `in the ${V(a.app.name)} App`;
         if (a.contexts)
           return writeParenList(
             a.contexts.items.map((x) => writeAction(x)),

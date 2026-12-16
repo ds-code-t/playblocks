@@ -9,7 +9,7 @@
 // grammar, and a word the project adds to the grammar with no binder of its own runs as a project
 // step (`custom`), so its behaviour lives where the project keeps it.
 import { endAt, type Engine, lookup, type Reading, type ReadingNode, read } from '../backbone/index.ts';
-import { MODIFIER, PATH_ADVERBS } from './adverbs.ts';
+import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
 import { getCategory, categoryWord } from '../describe/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
@@ -201,7 +201,7 @@ function partOf(r: Reading, c: BindCtx): Filter | undefined {
     const cl = (fs[0] as N).claim as N;
     if (isNode(cl) && idOf(cl) === 'claimverb.claim' && cl.obj !== undefined) {
       const o = operand(cl.obj as Reading, c);
-      const m = MODIFIER[str(cl.adverb) ?? ''];
+      const m = modifierOf(str(cl.adverb));
       return {
         kind: 'part',
         part,
@@ -529,7 +529,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
     r.adverb && o.kind === 'value'
-      ? { ...o, modifier: MODIFIER[str(r.adverb) ?? ''] ?? undefined }
+      ? { ...o, modifier: modifierOf(str(r.adverb)) }
       : r.adverb && o.kind === 'list'
         ? { ...o, items: o.items.map(mod) }
         : o;
