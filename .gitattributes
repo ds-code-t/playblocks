@@ -17,3 +17,4 @@
 *.zip binary
 *.db binary
 *.sqlite binary
+*.cmd text eol=crlf
