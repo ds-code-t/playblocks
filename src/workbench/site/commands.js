@@ -28,6 +28,7 @@
     C('view.query', 'Query builder', 'View', 'wb.query', { click: '#query' }),
     C('view.runs', 'Runs', 'View', 'records.list', { click: '#runs' }),
     C('view.dashboard', 'Dashboard', 'View', 'wb.dashboard', { do: 'dashboard' }),
+    C('view.overview', 'Project overview', 'View', 'settings.show', { click: '#master' }),
     C('view.project', 'Project map', 'View', 'project.files', { click: '#project' }),
     C(
       'view.explorer',
@@ -60,8 +61,7 @@
     C('run.machines', 'Machines', 'Run', 'machines.list', { click: '#machines' }),
     // Settings
     C('settings.settings', 'Settings…', 'Settings', 'settings.show', { click: '#settings' }),
-    C('settings.master', 'Master block', 'Settings', 'settings.show', { click: '#master' }),
-    C('settings.definitions', 'Definitions…', 'Settings', 'wb.layout', { do: 'inspector:defs' }),
+    C('settings.definitions', 'Profiles and definitions…', 'Settings', 'wb.layout', { do: 'inspector:defs' }),
     C('settings.shortcuts', 'Keyboard shortcuts', 'Settings', 'wb.command', { do: 'shortcuts' }, '?'),
     // Help: the tutorials and the scratch area
     C('help.tutorial', 'Tutorial: build your first test', 'Help', 'tutorial.start', {
@@ -74,8 +74,9 @@
     C('explorer.flows', 'Explorer: flows', 'Explorer', 'wb.explorer', { do: 'explorer:flows' }),
     C('explorer.data', 'Explorer: data', 'Explorer', 'wb.explorer', { do: 'explorer:data' }),
     C('explorer.files', 'Explorer: files', 'Explorer', 'wb.explorer', { do: 'explorer:files' }),
-    C('inspector.types', 'Inspector: element types', 'Inspector', 'wb.layout', { do: 'inspector:types' }),
-    C('inspector.definitions', 'Inspector: definitions', 'Inspector', 'wb.layout', { do: 'inspector:defs' }),
+    C('inspector.definitions', 'Inspector: profile editor', 'Inspector', 'wb.layout', {
+      do: 'inspector:defs',
+    }),
     C('focus.explorer', 'Focus the Explorer', 'Focus', 'wb.layout', { do: 'focus:explorer' }, 'Alt+1'),
     C('focus.canvas', 'Focus the canvas', 'Focus', 'wb.layout', { do: 'focus:canvas' }, 'Alt+2'),
     C('focus.inspector', 'Focus the Inspector', 'Focus', 'wb.layout', { do: 'focus:inspector' }, 'Alt+3'),

@@ -1313,9 +1313,15 @@
       b = ws.newBlock('pb_step');
       b.setFieldValue(e.sentence, 'SENTENCE');
     }
+    placeBlock(b, t.after);
+    b.select?.();
+    status(`Added: ${e.label}`);
+  }
+  /** Put a new statement block after `after` (a statement), else at the end of the first test. */
+  function placeBlock(b, after0) {
     for (const d of b.getDescendants(false)) d.initSvg();
     b.render();
-    const after = t.after?.previousConnection !== undefined ? t.after : null;
+    const after = after0?.previousConnection !== undefined ? after0 : null;
     const stmt = after && !after.outputConnection ? after : null;
     if (stmt?.nextConnection) {
       const next = stmt.nextConnection.targetBlock();
@@ -1332,8 +1338,35 @@
       while (c?.targetBlock()) c = c.targetBlock().nextConnection;
       if (c && b.previousConnection) c.connect(b.previousConnection);
     }
+  }
+  /** A step line from a sentence, added after the selected block (the profile editor's "Add to the test"). */
+  async function addLine(sentence) {
+    if (!state.file) throw new Error('Open a test first');
+    let sel = Blockly.getSelected?.();
+    while (sel?.outputConnection) sel = sel.getParent();
+    const b = await window.pbSentence.lineFromText(ws, sentence);
+    placeBlock(b, sel && sel.workspace === ws ? sel : null);
     b.select?.();
-    status(`Added: ${e.label}`);
+    return b;
+  }
+  /** A code line at the top of the open test (the profile editor's "profile for this test"). */
+  function addCodeAtTop(code) {
+    const test = ws
+      .getTopBlocks(true)
+      .flatMap((x) => x.getDescendants(true))
+      .find((x) => x.type === 'pb_test');
+    const c = test?.getInput('BODY').connection;
+    if (!c) throw new Error('Open a test first');
+    const b = ws.newBlock('pb_code');
+    window.pbBlocks.setData(b, { code });
+    b.setFieldValue(window.pbBlocks.firstLine(code), 'PREVIEW');
+    b.initSvg();
+    b.render();
+    const first = c.targetBlock();
+    if (first) first.previousConnection.disconnect();
+    c.connect(b.previousConnection);
+    if (first) b.nextConnection.connect(first.previousConnection);
+    return b;
   }
   window.pbOpenPicker = openPicker;
   // One menu for adding to a block (Dan, 2026-12-12 03:21: "one context menu … not left or right"):
@@ -2745,45 +2778,9 @@
   async function listFiles() {
     await window.pbExplorer?.drawTests();
   }
-  // ---- categories as editable blocks ----
-  const MAIN_AREA_INFO =
-    "Main Area: whatever this type matches becomes the default context of every step (a frame means its inside; in Pega, the active tab's frame). Leave it undefined and every step looks everywhere at once: the page, every frame and every shadow root. A built-in profile that ships a Main Area turns it on when it switches on; defining it here replaces that one.";
+  // ---- element types: listed in the profile editor (profiles.js), which draws again after a change ----
   async function listCategories() {
-    let cats = [];
-    try {
-      cats = await call('categories.list');
-    } catch {}
-    // The Main Area: a reserved type PlayBlocks does not define. A ready, empty
-    // definition block of its own style, so nobody types the name.
-    const main = cats.find((c) => c.name.toLowerCase() === 'main area');
-    draw(
-      html`<li class=${`main-area${main ? ' defined' : ''}`} data-category="main area" title=${MAIN_AREA_INFO}>
-        <button type="button" class="link" @click=${() => editCategory(main ?? { name: 'Main Area', query: '', where: 'here' })}>Main Area</button>
-        <span class="muted">${main ? main.query : 'undefined: steps look everywhere'}</span>
-        <span class="info" title=${MAIN_AREA_INFO}>ⓘ</span></li>
-      ${cats
-        .filter((c) => c !== main)
-        .map(
-          (c) =>
-            html`<li data-category=${c.name} title=${`${c.query ?? '(any element, by text)'} · looks ${c.where === 'anywhere' ? 'anywhere on the page' : 'here only'}`}>
-            <button type="button" class="link" @click=${() => openType(c.name)}>${c.name}</button>${
-              c.source === 'project' ? html` <span class="muted">(project)</span>` : ''
-            }${c.where === 'anywhere' ? html` <span class="muted" title="looks anywhere on the page">⌖</span>` : ''}${
-              c.source === 'project' && c.builtIn
-                ? html` <button type="button" title="Back to PlayBlocks' defaults" @click=${async () => {
-                    try {
-                      await call('categories.reset', { name: c.name });
-                      status(`${c.name}: back to the defaults`);
-                      listCategories();
-                    } catch (e) {
-                      status(e.message, true);
-                    }
-                  }}>Reset</button>`
-                : ''
-            }</li>`,
-        )}`,
-      $('#category-list'),
-    );
+    await window.pbProfiles?.refresh();
   }
   // ---- a type's definition block (lexicon rows 1, 2 and 9) ----
   // What a type inherits is shown in place, greyed: the actual definition it builds on, a live
@@ -3025,7 +3022,6 @@
       while (t && t.type === 'pb_describe') t = t.getInputTargetBlock('BODY');
       if (t) B.setRoot(ws, t);
     }
-    await frameMaster();
     B.placeLoose(ws);
     B.refreshParked(ws);
     drawTestBar();
@@ -3517,11 +3513,9 @@
   async function openProfiles() {
     let list = { projects: [] };
     let launch = { rows: [], own: {} };
-    let folders = [];
     try {
       [list] = await call('projects.list');
       [launch] = await call('launch.show');
-      folders = await call('profile.list').catch(() => []);
     } catch (e) {
       return status(e.message, true);
     }
@@ -3564,32 +3558,6 @@
           )}</tbody></table>
         ${launch.rows.some((r) => r.from !== 'default') ? '' : html`<p class="muted">Every setting has its default value.</p>`}
       </fieldset>
-      ${
-        folders.length
-          ? html`<fieldset class="profile-folders"><legend>Profile folders (profiles/): element types, verbs and flows, with what each includes</legend>
-        ${folders.map(
-          (
-            f,
-          ) => html`<div class=${`profile-block${f.clashes.length || f.error ? ' clash' : ''}`} data-profile=${f.name}>
-            <b>${f.name}</b> <button type="button" class="profile-open" data-profile=${f.name} @click=${() => openProfileView(f.name)} title="Every entry in force for this profile, inherited ones greyed with where they come from">Effective view</button> <span class="muted">${f.own} own type${f.own === 1 ? '' : 's'}; includes ${f.includes.length ? f.includes.join(', ') : 'nothing'}${f.ordered ? ' (in this order)' : ''}</span>
-            ${f.error ? html`<div class="clash-line">${f.error}</div>` : ''}
-            ${f.clashes.map(
-              (
-                c,
-              ) => html`<div class="clash-line" title="Two includes define this type: a plain run fails until the profile's settings block settles it">
-                "${c.type}" is defined by ${c.candidates.map((x) => `${x.include} (${x.file})`).join(' and ')}${c.profile !== f.name ? html` <span class="muted">(inside ${c.profile})</span>` : ''}.
-                ${
-                  c.profile === f.name
-                    ? html`Winner: <select class="profile-winner" data-profile=${f.name} data-type=${c.type}>
-                  <option value="">unsettled</option>${c.candidates.map((x) => html`<option value=${x.include}>${x.include}</option>`)}</select>`
-                    : ''
-                }
-              </div>`,
-            )}
-          </div>`,
-        )}</fieldset>`
-          : ''
-      }
       <fieldset class="upgrade-check"><legend>After a PlayBlocks upgrade (a tool, never part of a plain run)</legend>
         <button type="button" id="upgrade-check" @click=${runUpgradeCheck} title="What changed in the built-in types and built-in profiles since the last check, the tests that use them rerun, each catalog map rerun (upgrade.check)">Upgrade check</button>
         <label><input type="checkbox" id="upgrade-norun"> List the tests only</label>
@@ -3611,14 +3579,6 @@
         const settings = { ...(launch.own.settings ?? {}) };
         if (pace) settings.stepPause = pace;
         else delete settings.stepPause;
-        // A winner chosen for a clash goes on that profile's settings block.
-        for (const sel of document.querySelectorAll('.profile-winner'))
-          if (sel.value)
-            await call('profile.settle', {
-              name: sel.dataset.profile,
-              type: sel.dataset.type,
-              winner: sel.value,
-            });
         await call('launch.set', {
           projects: [...document.querySelectorAll('.profile-pick:checked')].map((x) => x.dataset.name),
           headed: $('#pref-headed').checked,
@@ -3985,55 +3945,55 @@
   }
 
   /**
-   * The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the
-   * outermost block, slim by default, with the file's blocks in its body. It is never saved with the
-   * file (blocks.js save takes its body); its fields write the root profile (profiles/default/profile.ts) and
-   * playwright.config.ts as they change, as the master dialog did, which it replaces.
+   * The project overview (Dan, 2026-12-16): the root profile as the master block (PlayBlocks'
+   * settings for every test and flow, Playwright's config in its slot), PlayBlocks' defaults above
+   * it, and every test file inside it, one line each. A map you open on purpose: an open test shows
+   * only itself. The master block's fields write the root profile (profiles/default/profile.ts) and
+   * playwright.config.ts as they change; a double-click on a test opens it.
    */
-  async function frameMaster() {
-    // Fetch first with events on: events are global in Blockly, so a click during the fetch would
-    // otherwise be lost (Grok r2: the first click after a spec opened did not select, even at 4 s).
+  async function fillOverview(ows) {
     const pre = await masterData();
     if (!pre) return;
+    const files = (await call('spec.list')).filter((f) => /\.(spec|test)\.[cm]?[jt]s$/.test(f));
     Blockly.Events.disable();
     let r;
     try {
+      ows.clear();
       r = await fillMaster(
-        ws,
-        (v, p) => {
-          $('#master-code').hidden = false;
-          $('#master-code').textContent =
-            `${v.path}: ${v.code}\n(worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`;
-        },
+        ows,
+        (v, p) =>
+          status(`${v.path}: ${v.code} (worked out in code: edit it in ${p.file ?? 'playwright.config.ts'})`),
         pre,
       );
       if (!r.m) return;
       const m = r.m;
       m.setMovable(false);
       m.setDeletable(false);
-      m.toggleSlim_ = () => {
-        m.setSlim_(!m.slim_);
-        if (!m.slim_) showMasterPanel();
-      };
+      m.toggleSlim_ = () => m.setSlim_(!m.slim_);
       const set = Object.keys(r.st.project ?? {});
       const profile = r.st.project?.profile;
       m.setFieldValue(
         ` · ${set.length ? `${set.length} set` : 'all defaults'}${profile ? ` · profile ${profile}` : ''}`,
         'SUMMARY',
       );
-      m.setSlim_(true);
+      m.setSlim_(false);
+      // Every test file inside it, one line each (read only here: a double-click opens it).
       const body = m.getInput('BODY').connection;
       let last = null;
-      for (const t of ws.getTopBlocks(true)) {
-        if (t === m || t.type === 'pb_pwconfig' || t.outputConnection || !t.previousConnection) continue;
-        if (window.pbBlocks.getData(t).file) continue; // a split file's blocks stay beside it
-        if (window.pbBlocks.isLoose(ws, t)) continue; // parked blocks lie loose beside the root
-        (last ? last.nextConnection : body).connect(t.previousConnection);
-        last = t;
-        while (last.getNextBlock()) last = last.getNextBlock();
+      for (const f of files) {
+        const b = ows.newBlock('pb_code');
+        window.pbBlocks.setData(b, { kind: 'code', text: `// ${f}`, file: f });
+        b.setFieldValue(`▷ ${f}`, 'PREVIEW');
+        b.setTooltip(`${f}: double-click to open it`);
+        b.setEditable(false);
+        b.setDeletable(false);
+        b.setMovable(false);
+        b.initSvg();
+        b.render();
+        (last ? last.nextConnection : body).connect(b.previousConnection);
+        last = b;
       }
-      // PlayBlocks' defaults sit above the master block, one line until opened.
-      const d = defaultsBlock(ws, r.st, r.pw, () => r.refresh().catch((e) => status(e.message, true)));
+      const d = defaultsBlock(ows, r.st, r.pw, () => r.refresh().catch((e) => status(e.message, true)));
       d.moveTo?.(new Blockly.utils.Coordinate(16, 16));
       const below = () => m.moveTo?.(new Blockly.utils.Coordinate(16, 16 + d.getHeightWidth().height + 16));
       d.onSlim_ = below;
@@ -4042,23 +4002,25 @@
     } finally {
       Blockly.Events.enable();
     }
-    ws.clearUndo();
+    ows.clearUndo();
+    if (!ows.pbOverviewWired) {
+      ows.pbOverviewWired = true;
+      ows.getParentSvg().addEventListener('dblclick', (e) => {
+        const g = e.target.closest?.('g.blocklyDraggable[data-id]');
+        const b = g && ows.getBlockById(g.getAttribute('data-id'));
+        const f = b && window.pbBlocks.getData(b).file;
+        if (f) open(f).catch((err) => status(err.message, true));
+      });
+    }
   }
 
-  /** Settings ▸ Master block: open the master block in place and its Playwright options beside it. */
+  /** View ▸ Project overview: the overview, and Playwright's options in the root profile. */
   async function openMaster() {
-    const m = state.master?.m;
-    if (!m || m.isDisposed?.()) {
-      status('The master block frames an open test: open a test first', true);
-      return;
-    }
-    m.setSlim_(false);
-    m.select?.();
-    ws.scrollCenter?.();
-    showMasterPanel();
+    await window.pbDocs.overview();
+    window.pbProfiles?.show('project', 'playwright');
   }
   async function showMasterPanel() {
-    const { pw, st } = state.master ?? {};
+    const { pw, st } = state.master ?? (await masterData()) ?? {};
     window.pbShell?.reveal('#master-panel');
     $('#master-panel').hidden = false;
     $('#master-note').textContent = pw?.file
@@ -5319,6 +5281,7 @@
       .replace(/^defs:/, '')
       .split('/')
       .filter(Boolean);
+    // An element type's pointer may go on into its definition (defs:project/type/Picker/variants/0).
     let g = -1;
     for (let k = segs.length - 2; k >= 1; k--)
       if (segs[k] === 'type') {
@@ -5326,24 +5289,20 @@
         break;
       }
     const entry = g >= 0 ? segs.slice(0, g + 2) : segs;
-    let li;
-    try {
-      li = await window.pbExplorer.rowAt(`defs:${entry.join('/')}`, false);
-    } catch {}
-    // The row's own path: a type named in another case (defs:project/type/picker) opens Picker.
-    const p = li?.dataset?.path ? JSON.parse(li.dataset.path) : entry;
-    const node = window.pbDefs?.nodes.get(p.join('/'));
-    if (g < 0) {
-      if (!node || node.kind !== 'entry') return { revealed: pointer };
-      return { opened: await window.pbDefs.openEntry(node) };
-    }
-    const type = p[g + 1];
-    const profile = p[0] === 'project' && g > 1 ? p.slice(1, g).join('/') : undefined;
-    const editable = !!node && (node.mark === 'own' || node.mark === 'overrides');
+    await window.pbProfiles.reveal(entry);
+    const node = window.pbProfiles.current().pick;
+    if (!node) return { revealed: pointer };
+    if (g < 0) return { opened: await window.pbProfiles.openEntry(node) };
+    const at = window.pbProfiles.current().at;
     return {
-      opened: await window.pbDefEditor.open(type, { path: segs.slice(g + 2), profile, readOnly: !editable }),
+      opened: await window.pbDefEditor.open(node.name, {
+        path: segs.slice(g + 2),
+        profile: at.startsWith('project/') ? at.slice(8) : undefined,
+        readOnly: !(node.mark === 'own' || node.mark === 'overrides'),
+      }),
     };
   }
+
   function showDashboard(query) {
     dashQuery = query;
     const p = new URLSearchParams({ t: window.PB?.token ?? '', ...query });
@@ -5562,5 +5521,11 @@
     listSuites,
     listCategories,
     openData,
+    fillOverview,
+    showMasterPanel,
+    editCategory,
+    addLine,
+    addCodeAtTop,
+    mainWs: () => ws,
   };
 })();

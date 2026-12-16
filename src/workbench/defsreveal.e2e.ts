@@ -1,5 +1,5 @@
-// The Definitions explorer in the window: the first reveal waits for its rows, and a click on an
-// entry opens it as everywhere else.
+// The profile editor in the window (the Profile tab): a defs: pointer shows its profile, kind and
+// entry; a double-click opens an entry as everywhere else; adding writes the file of its kind.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ after(async () => {
   await browser?.close();
 });
 
-test('the first wb.explorer --reveal into Definitions finds its row', async (t) => {
+test('the first wb.explorer --reveal of a defs: pointer shows that profile and kind', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
   t.after(() => wb.stop());
@@ -34,15 +34,16 @@ test('the first wb.explorer --reveal into Definitions finds its row', async (t) 
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  // The very first call into the mode: no earlier reveal or click has drawn it.
   const r = await agent('wb.explorer', '--reveal', 'defs:project/Pega/type');
   assert.equal(r.mode, 'definitions');
-  await page.locator('#explorer-defs [role=treeitem][title^="defs:project/Pega/type"]').waitFor();
+  assert.equal(r.profile, 'project/Pega');
+  await page.locator('.pf-crumb.on[data-profile="project/Pega"]').waitFor();
+  await page.locator('.pf-kind[data-kind="type"][aria-selected="true"]').waitFor();
 });
 
-// The explorer: profile > kind > entry. A click opens a profile or a kind, and opens an entry in
-// Blockly; the entry names its file, and the jump opens that file beside it; adding writes the file.
-test('the Definitions explorer: profiles, kinds, entries with their files; a click opens an entry in Blockly; adding writes its file', async (t) => {
+// The profile editor: a profile in the strip, a kind, its entries with where each is set; a
+// double-click opens an entry in Blockly, the jump opens its file, ＋ adds one to its file.
+test('the profile editor: entries with where they are set; a double-click opens one in Blockly; ＋ writes its file', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
   t.after(() => wb.stop());
@@ -58,48 +59,46 @@ test('the Definitions explorer: profiles, kinds, entries with their files; a cli
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
   await agent('wb.layout', '--tab', 'defs');
-  const row = (pointer: string) =>
-    page.locator(`#explorer-defs [role=treeitem][title^="defs:${pointer}"]`).first();
-  // A click on the project opens it: its kinds, then its profiles.
-  await row('project').click();
-  await row('project/type').waitFor();
-  await row('project/Pega').waitFor();
-  assert.equal(await row('project').getAttribute('aria-expanded'), 'true', 'a click expands it');
-  // A click on a kind lists the project's own entries, each with the file that defines it.
-  await row('project/type').click();
-  const picker = row('project/type/Picker');
-  await picker.waitFor();
-  assert.match(String(await picker.textContent()), /categories\.selectors\.yaml/);
-  // A click on the entry opens it in Blockly (an element type in its editor) and names its file.
-  await picker.click();
+  const entry = (pointer: string) =>
+    page.locator(`.pf-entry[data-path='${JSON.stringify(pointer.split('/'))}']`).first();
+  // The project's element types: Picker is its own, bright with a dot, and names its file.
+  await page.click('.pf-crumb[data-profile="project"]');
+  await page.click('.pf-kind[data-kind="type"]');
+  await entry('project/type/Picker').waitFor();
+  assert.equal(await entry('project/type/Picker').getAttribute('data-mark'), 'own');
+  assert.equal((await entry('project/type/Picker').locator('.pf-dot').textContent())?.trim(), '●');
+  await entry('project/type/Picker').click();
+  await page.locator('#defs-inspector', { hasText: 'categories.selectors.yaml' }).waitFor();
+  // A double-click opens it in its editor.
+  await entry('project/type/Picker').dblclick();
   await page.waitForSelector('#def-editor:not([hidden])');
-  await page.locator('#defs-inspector', { hasText: 'Defined in categories.selectors.yaml' }).waitFor();
   // The jump shows the file in the Files tree and opens it in its own code tab.
   await page.locator('#defs-inspector button', { hasText: 'Open categories.selectors.yaml' }).click();
   await page.waitForSelector('.code-doc.on .cm-content');
   assert.match(await page.inputValue('.code-doc.on textarea'), /Picker/);
   // Any other entry opens as its definition block: a built-in verb, read only.
   await agent('wb.layout', '--tab', 'defs');
-  await row('PlayBlocks').click();
-  await row('PlayBlocks/verb').click();
-  await row('PlayBlocks/verb/click').click();
+  await page.click('.pf-crumb[data-profile="PlayBlocks"]');
+  await page.click('.pf-kind[data-kind="verb"]');
+  await entry('PlayBlocks/verb/click').dblclick();
   await page.waitForSelector('#def-editor:not([hidden])');
   assert.match(String(await page.textContent('#def-title')), /verb click/);
   assert.equal(((await agent('wb.state')).definition as { entry?: string })?.entry, 'click');
-  // Adding a state to the profile writes it to the profile's grammar file, and it shows as its own.
-  await row('project/Pega').click();
-  await row('project/Pega/state').click();
-  await page.locator('#defs-inspector button', { hasText: 'Add a state' }).click();
+  // ＋ New state in Pega writes it to Pega's grammar file, and it shows as its own.
+  await agent('wb.layout', '--tab', 'defs');
+  // From PlayBlocks, the project is the profile inside it, and Pega the one inside the project.
+  await page.click('.pf-strip [data-profile="project"]');
+  await page.click('.pf-child[data-profile="project/Pega"]');
+  await page.click('.pf-kind[data-kind="state"]');
+  await page.click('.pf-new');
   await page.fill('#defs-inspector input[name=key]', 'archived');
-  await page.fill(
-    '#defs-inspector [name=value]',
-    '{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}',
-  );
+  await page.fill('#defs-inspector input[name=about]', 'Moved to the archive.');
+  await page.fill('#defs-inspector input[name=example]', 'ensure the "Case" Row is archived');
   await page.locator('#defs-inspector form button[type=submit]').click();
-  await agent('wb.explorer', '--reveal', 'defs:project/Pega/state/archived');
-  await row('project/Pega/state/archived').waitFor();
+  await entry('project/Pega/state/archived').waitFor();
+  assert.equal(await entry('project/Pega/state/archived').getAttribute('data-mark'), 'own');
   assert.match(readFileSync(join(dir, 'profiles', 'Pega', 'grammar.json'), 'utf8'), /"archived"/);
-  // wb.open on a pointer opens the entry as a click does.
+  // wb.open on a pointer opens the entry as a double-click does.
   await agent('wb.open', 'defs:project/type/picker');
   await page.waitForSelector('#def-editor:not([hidden])');
   assert.equal(((await agent('wb.state')).definition as { type?: string })?.type?.toLowerCase(), 'picker');

@@ -94,7 +94,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   );
 });
 
-test('profile folders: an unsettled clash between includes is red, and settled from the panel (G116)', async (t) => {
+test('a clash between two parents is flagged in the profile editor, and settled there (G116)', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
@@ -108,27 +108,22 @@ test('profile folders: an unsettled clash between includes is red, and settled f
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await clickMoved(page, '#profiles');
-  await page.waitForSelector('#profiles-dialog[open] .profile-folders');
-  const red = page.locator('.profile-block.clash');
-  assert.equal(await red.count(), 1);
-  assert.equal(await red.getAttribute('data-profile'), 'Claims');
-  assert.match(
-    (await red.textContent()) ?? '',
-    /"field" is defined by Pega \(profiles\/Pega\/types.selectors.yaml\) and Common/,
-  );
-  assert.equal(await red.evaluate((e) => getComputedStyle(e).borderColor), 'rgb(217, 48, 37)');
-  await page.selectOption('.profile-winner', 'Common');
-  await page.click('#profiles-ok');
-  await page.waitForFunction(() =>
-    /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
-  );
-  // The winner is written on the profile block, profile.ts.
+  await page.click('#itab-defs');
+  await page.click('.pf-child[data-profile="project/Claims"]');
+  // Its parents: the project it sits in, and the two it includes.
+  await page.waitForSelector('.pf-parent.inc');
+  assert.deepEqual(await page.locator('.pf-parent.inc').allTextContents(), ['Pega×', 'Common×']);
+  const clash = page.locator('.pf-clash');
+  assert.equal(await clash.count(), 1);
+  assert.match((await clash.textContent()) ?? '', /"field" comes from Pega and Common/);
+  // The map flags it too.
+  await page.click('.pf-tools button:has-text("Map")');
+  await page.waitForSelector('#profile-map .node.clash[data-profile="project/Claims"]');
+  // Use Common's: the winner is written on the profile block, profile.ts.
+  await clash.locator('button:has-text("Use Common\'s")').click();
+  await page.waitForFunction(() => !document.querySelector('.pf-clash'));
   assert.match(
     readFileSync(join(dir, 'profiles/Claims/profile.ts'), 'utf8'),
     /winners: \{\n\s+field: 'Common'/,
   );
-  await clickMoved(page, '#profiles');
-  await page.waitForSelector('#profiles-dialog[open] .profile-folders');
-  assert.equal(await page.locator('.profile-block.clash').count(), 0);
 });

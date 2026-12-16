@@ -1,6 +1,6 @@
-// Phase 46: categories as editable blocks. The Workbench lists every category; editing Loading
-// writes the project's own copy (with where it looks) into categories.selectors.yaml, the step
-// language uses it at once, and Reset brings back PlayBlocks' defaults.
+// Element types in the profile editor: every type is listed under "element type", the built-in ones
+// faded and tagged PlayBlocks. Overriding Loading at the project writes the project's own copy (with
+// where it looks) into categories.selectors.yaml; Reset here brings back PlayBlocks' defaults.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ after(async () => {
   await browser?.close();
 });
 
-test('categories: listed, edited as a query with where to look, and reset', async (t) => {
+test('element types: listed in the profile editor, overridden at the project, and reset', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -28,38 +28,23 @@ test('categories: listed, edited as a query with where to look, and reset', asyn
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  // The element types are an Inspector tab.
-  await page.click('#itab-types');
-  await page.waitForSelector('#category-list li[data-category="loading"]');
-  assert.match(
-    (await page.getAttribute('li[data-category="loading"]', 'title')) ?? '',
-    /aria-busy.*looks anywhere/,
-  );
-  assert.match((await page.getAttribute('li[data-category="button"]', 'title')) ?? '', /looks here only/);
-
-  // Edit Loading: drop the .loading class marker, keep looking anywhere.
-  // A type opens as its definition; its query is edited from there.
-  await page.click('li[data-category="loading"] button.link');
-  await page.waitForSelector('#type-dialog[open]');
-  await page.click('#type-body button:has-text("Edit query")');
-  await page.waitForSelector('#query-dialog[open]');
-  assert.equal(await page.isHidden('#query-where-row'), false);
-  assert.equal(await page.inputValue('#query-where'), 'anywhere');
-  await page.waitForFunction(() =>
-    /aria-busy/.test(document.querySelector('#query-text')!.textContent ?? ''),
-  );
-  await page.evaluate(() => (document.querySelector('#query-dialog') as HTMLDialogElement).close('ok'));
-  await page.waitForFunction(() =>
-    /^Saved the category loading/.test(document.querySelector('#status')!.textContent ?? ''),
-  );
+  // The Profile tab is the first: the project's element types.
+  await page.click('#itab-defs');
+  await page.click('.pf-kind[data-kind="type"]');
+  const loading = '.pf-entry[data-path=\'["project","type","Loading"]\']';
+  await page.waitForSelector(loading);
+  assert.equal(await page.getAttribute(loading, 'data-mark'), 'locked');
+  assert.equal((await page.textContent(`${loading} .pf-from`))?.trim(), 'PlayBlocks');
+  // Right-click ▸ Override here: the project's own copy, looking anywhere as the built-in does.
+  await page.click(loading, { button: 'right' });
+  await page.click('.pf-menu button:has-text("Override here")');
+  await page.waitForSelector(`${loading}[data-mark="overrides"]`);
   const file = join(dir, 'categories.selectors.yaml');
   assert.ok(existsSync(file));
-  assert.match(readFileSync(file, 'utf8'), /loading:\n\s+query: .*aria-busy.*\n\s+where: anywhere/);
-  await page.waitForSelector('li[data-category="loading"] button:not(.link)');
-  // Reset: the project's copy goes, the defaults are back.
-  await page.click('li[data-category="loading"] button:not(.link)');
-  await page.waitForFunction(() =>
-    /back to the defaults/.test(document.querySelector('#status')!.textContent ?? ''),
-  );
-  assert.doesNotMatch(readFileSync(file, 'utf8'), /loading/);
+  assert.match(readFileSync(file, 'utf8'), /Loading:\n(\s+.*\n)*\s+where: anywhere/);
+  // Reset here: the project's copy goes, the defaults are back.
+  await page.click(loading, { button: 'right' });
+  await page.click('.pf-menu button:has-text("Reset here")');
+  await page.waitForSelector(`${loading}[data-mark="locked"]`);
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /Loading/i);
 });

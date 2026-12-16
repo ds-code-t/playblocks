@@ -1,5 +1,6 @@
-// The master block frames the open file in the main canvas (Dan, t223u, 3:03 PM): the file's
-// blocks are its body, it is slim by default, and an untouched file saves byte for byte without it.
+// The master block is global settings, so a test opens on its own (Dan, voice, 2026-12-16): the whole
+// project is a view of its own, View ▸ Project overview, with PlayBlocks' defaults above the master
+// block and every test inside it, one line each. An untouched file saves byte for byte.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,8 +29,12 @@ test('one', async () => {
 });
 `;
 
-test('the master block frames the open file, slim, and is never saved with it', async (t) => {
-  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'tests/m.spec.ts': SPEC });
+test('a test opens on its own; the project overview holds the master block with every test inside it', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'tests/m.spec.ts': SPEC,
+    'tests/n.spec.ts': SPEC,
+  });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage();
@@ -37,37 +42,36 @@ test('the master block frames the open file, slim, and is never saved with it', 
   await page.goto(wb.url);
   await page.click('[data-file="tests/m.spec.ts"]');
   await page.waitForSelector('body[data-opened="tests/m.spec.ts"]');
-  const shape = await page.evaluate(() => {
-    const ws = (window as any).pbWorkspace;
-    const tops = ws.getTopBlocks(true).map((b: any) => b.type);
-    const m = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_master');
-    return {
-      tops,
-      slim: m.slim_,
-      body: m.getInputTargetBlock('BODY')?.type,
-      undo: ws.getUndoStack?.().length ?? 0,
-      dialogs: document.querySelectorAll('#master-dialog').length,
-    };
-  });
-  assert.deepEqual(shape, {
-    tops: ['pb_defaults', 'pb_master'],
-    slim: true,
-    body: 'pb_test',
-    undo: 0,
-    dialogs: 0,
-  });
-  // An untouched file saves byte for byte: the frame is not part of it.
+  const tops = await page.evaluate(() =>
+    (window as any).pbWorkspace.getTopBlocks(true).map((b: any) => b.type),
+  );
+  assert.deepEqual(tops, ['pb_test']);
+  // An untouched file saves byte for byte.
   writeFileSync(join(dir, 'tests', 'm.spec.ts'), SPEC);
   await page.evaluate(() => (window as any).pbApp.save());
   assert.equal(readFileSync(join(dir, 'tests', 'm.spec.ts'), 'utf8'), SPEC);
-  // Settings ▸ Master block opens it in place.
-  await page.evaluate(() => (window as any).pbOpenMaster());
-  await page.waitForFunction(
-    () =>
-      (window as any).pbWorkspace.getTopBlocks(false).find((b: any) => b.type === 'pb_master').slim_ ===
-      false,
-  );
+  // View ▸ Project overview: a document of its own.
+  await page.click('#menu-view');
+  await page.click('#master');
+  await page.waitForFunction(() => (window as any).pbDocs.overviewWs()?.getAllBlocks(false).length > 2);
+  const shape = await page.evaluate(() => {
+    const ws = (window as any).pbDocs.overviewWs();
+    const m = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_master');
+    const lines = m
+      .getDescendants(false)
+      .filter((b: any) => b.type === 'pb_code')
+      .map((b: any) => b.getFieldValue('PREVIEW'));
+    return { tops: ws.getTopBlocks(true).map((b: any) => b.type), slim: m.slim_, lines };
+  });
+  assert.deepEqual(shape, {
+    tops: ['pb_defaults', 'pb_master'],
+    slim: false,
+    lines: ['▷ tests/m.spec.ts', '▷ tests/n.spec.ts'],
+  });
+  // The tab is the overview's; the Profile tab shows the project's Playwright options.
+  assert.match((await page.textContent('#tabs')) ?? '', /Project overview/);
   assert.equal(await page.isVisible('#master-panel'), true);
+  assert.equal(await page.getAttribute('.pf-kind[data-kind="playwright"]', 'aria-selected'), 'true');
 });
 
 test("PlayBlocks' defaults sit above the master block, locked and view only; copying one puts it on the root profile as a one-field block", async (t) => {
@@ -82,10 +86,10 @@ test("PlayBlocks' defaults sit above the master block, locked and view only; cop
   const page = await browser.newPage();
   t.after(() => page.close());
   await page.goto(wb.url);
-  await page.click('[data-file="tests/m.spec.ts"]');
-  await page.waitForSelector('body[data-opened="tests/m.spec.ts"]');
+  await page.evaluate(() => (window as any).pbOpenMaster());
+  await page.waitForFunction(() => (window as any).pbDocs.overviewWs()?.getAllBlocks(false).length > 2);
   const look = await page.evaluate(() => {
-    const ws = (window as any).pbWorkspace;
+    const ws = (window as any).pbDocs.overviewWs();
     const d = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_defaults');
     const m = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_master');
     // Collapsed, it is one line and holds no blocks; opening it shows its rows.
@@ -116,20 +120,19 @@ test("PlayBlocks' defaults sit above the master block, locked and view only; cop
   });
   // Copy to change: the default lands on the root profile and shows as the master's own block.
   await page.evaluate(() => {
-    const ws = (window as any).pbWorkspace;
+    const ws = (window as any).pbDocs.overviewWs();
     const d = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_defaults');
     const pause = d.getDescendants(false).find((b: any) => b.key_ === 'phrasePause');
     return pause.copy_(pause.key_, pause.value_);
   });
   await page.waitForFunction(() =>
-    (window as any).pbWorkspace
+    (window as any).pbDocs
+      .overviewWs()
       .getTopBlocks(false)
       .find((b: any) => b.type === 'pb_master')
       .getDescendants(false)
       .some((b: any) => b.type === 'pb_setting' && b.key_ === 'phrasePause' && b.isEditable()),
   );
   assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /phrasePause: 50/);
-  // The file is still saved byte for byte: neither block is part of it.
-  await page.evaluate(() => (window as any).pbApp.save());
   assert.equal(readFileSync(join(dir, 'tests', 'm.spec.ts'), 'utf8'), SPEC);
 });

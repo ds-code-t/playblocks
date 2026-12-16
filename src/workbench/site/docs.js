@@ -70,8 +70,13 @@
     sel: '', // id of the selected row
     current: '', // the file the last edit or selection was in (undo and redo act on it)
     loaded: false,
+    extra: new Set(), // files outside the data root opened as trees ("@<path>")
   };
-  const isData = (f) => /\.(ya?ml|json)$/i.test(f);
+  /** A file outside the data root (or an XML file), opened as a tree all the same, is kept as "@<its project path>". */
+  const isExtra = (f) => f.startsWith('@');
+  // Files in the data root that references read; an XML file there opens as a tree from "Other files".
+  const isData = (f) => /\.(ya?ml|json)$/i.test(f) || (isExtra(f) && /\.xml$/i.test(f));
+  const pathOf = (f) => (isExtra(f) ? f.slice(1) : `${D.root === '.' ? '' : `${D.root}/`}${f}`);
   const fileId = (f) => `f:${f}`;
   const keyId = (f, at) => `k:${f}\u0001${JSON.stringify(at)}`;
   const parseId = (id) => {
@@ -87,7 +92,8 @@
   const anyDirty = () => [...D.docs.keys()].some(dirty);
   /** The {{reference}} a key is read by: the file's folders and name, then its keys. */
   function referenceOf(f, at) {
-    const base = f.replace(/\.(ya?ml|json)$/i, '').split('/');
+    if (isExtra(f)) return [f.slice(1), ...at].join(' › ');
+    const base = f.replace(/\.(ya?ml|json|xml)$/i, '').split('/');
     return `{{${[...base, ...at].join('.')}}}`;
   }
   const valueAt = (data, at) =>
@@ -101,11 +107,11 @@
   }
   async function loadFile(f) {
     if (D.docs.has(f)) return D.docs.get(f);
-    const path = `${D.root === '.' ? '' : `${D.root}/`}${f}`;
+    const path = pathOf(f);
     const [r] = await call('project.file', { path });
     const doc = {
       path,
-      kind: /\.json$/i.test(f) ? 'json' : 'yaml',
+      kind: /\.json$/i.test(f) ? 'json' : /\.xml$/i.test(f) ? 'xml' : 'yaml',
       disk: r.text,
       text: r.text,
       data: r.data,
@@ -195,6 +201,35 @@
       }
     };
     walk('', 1);
+    // Files from elsewhere in the project, opened as trees: under a branch of their own.
+    if (D.extra.size) {
+      const id = 'd:@other';
+      out.push({
+        id,
+        level: 1,
+        kind: 'folder',
+        label: 'Other files',
+        branch: true,
+        dirty: [...D.extra].some(dirty),
+      });
+      if (D.open.has(id))
+        for (const f of [...D.extra].sort()) {
+          const fid = fileId(f);
+          const doc = D.docs.get(f);
+          out.push({
+            id: fid,
+            level: 2,
+            kind: 'data',
+            label: f.slice(1),
+            branch: true,
+            dirty: dirty(f),
+            file: f,
+            title: f.slice(1),
+            error: doc?.error,
+          });
+          if (D.open.has(fid) && doc && !doc.error) keys(f, doc.data, [], 3);
+        }
+    }
     return out;
   }
 
@@ -234,7 +269,12 @@
         li.dataset.id = r.id;
         li.dataset.kind = r.kind;
         // Its path as a reference reads it (users/alice/name): how an agent names the row.
-        const stem = r.file ? r.file.replace(/\.(ya?ml|json)$/i, '').split('/') : r.id.slice(2).split('/');
+        const stem = r.file
+          ? r.file
+              .replace(/^@/, '')
+              .replace(/\.(ya?ml|json|xml)$/i, '')
+              .split('/')
+          : r.id.slice(2).split('/');
         li.dataset.path = JSON.stringify([...stem, ...(r.at ?? []).map(String)]);
         if (r.branch) li.setAttribute('aria-expanded', String(D.open.has(r.id)));
         li.setAttribute('aria-selected', String(r.id === D.sel));
@@ -320,7 +360,8 @@
     D.sel = id;
     const p = parseId(id);
     if (p.file) D.current = p.file;
-    if (li.dataset.kind === 'other') return openCode(`${D.root === '.' ? '' : `${D.root}/`}${p.file}`);
+    if (li.dataset.kind === 'other')
+      return /\.xml$/i.test(p.file) ? openDataFile(pathOf(p.file)) : openCode(pathOf(p.file));
     if (li.hasAttribute('aria-expanded') && !e.target.closest('.dv-val')) await toggle(id);
     else marks();
     $(`#data-tree [data-id="${CSS.escape(id)}"]`)?.focus();
@@ -426,7 +467,8 @@
   async function restore(id) {
     const p = parseId(id);
     if (p.kind === 'folder') {
-      for (const f of D.files.filter((x) => x.startsWith(`${p.dir}/`) && dirty(x))) {
+      const under = p.dir === '@other' ? [...D.extra] : D.files.filter((x) => x.startsWith(`${p.dir}/`));
+      for (const f of under.filter(dirty)) {
         const doc = D.docs.get(f);
         doc.undo.push(doc.text);
         await setText(f, doc.disk);
@@ -537,7 +579,7 @@
     if (p.kind === 'key' && typeof p.at.at(-1) === 'string')
       items.push(['Rename', () => rename($(`#data-tree [data-id="${CSS.escape(id)}"]`))]);
     if (p.kind === 'key') items.push(['Delete', () => edit(p.file, [{ at: p.at, remove: true }])]);
-    if (p.kind !== 'folder' && li.dataset.kind !== 'other')
+    if (p.kind !== 'folder' && li.dataset.kind !== 'other' && !isExtra(p.file))
       items.push([
         'Copy its reference',
         () =>
@@ -547,7 +589,7 @@
       ]);
     const changed =
       p.kind === 'folder'
-        ? D.files.some((f) => f.startsWith(`${p.dir}/`) && dirty(f))
+        ? (p.dir === '@other' ? [...D.extra] : D.files.filter((f) => f.startsWith(`${p.dir}/`))).some(dirty)
         : !!doc &&
           JSON.stringify(valueAt(doc.data, p.at ?? [])) !== JSON.stringify(savedValue(doc, p.at ?? []));
     items.push(['Restore to saved', () => restore(id), !changed]);
@@ -617,11 +659,14 @@
     if (!D.loaded) await loadList();
     tabs().openDoc('data', dataHandler);
     if (file) {
-      const parts = file.split('/');
+      const parts = isExtra(file) ? [] : file.split('/');
       for (let k = 1; k < parts.length; k++) D.open.add(`d:${parts.slice(0, k).join('/')}`);
       if (isData(file)) {
-        await loadFile(file);
+        const doc = await loadFile(file);
         D.open.add(fileId(file));
+        // An XML file is one root element: it opens with that element open.
+        if (doc.kind === 'xml' && doc.data && typeof doc.data === 'object')
+          for (const root of Object.keys(doc.data)) D.open.add(keyId(file, [root]));
         for (let k = 1; k < at.length; k++) D.open.add(keyId(file, at.slice(0, k)));
       }
       D.sel = at.length ? keyId(file, at) : fileId(file);
@@ -633,12 +678,23 @@
     li?.focus();
     return { file, at };
   }
+  /** Open any YAML, JSON or XML file of the project as a tree: in the data root by its place there. */
+  async function openDataFile(path) {
+    if (!D.loaded) await loadList();
+    const prefix = D.root === '.' ? '' : `${D.root}/`;
+    const inRoot = path.startsWith(prefix) ? path.slice(prefix.length) : null;
+    if (inRoot !== null && D.files.includes(inRoot) && isData(inRoot)) return openData(inRoot);
+    const f = `@${path}`;
+    D.extra.add(f);
+    D.open.add('d:@other');
+    return openData(f);
+  }
   /** Open the data editor at a key path as references write it (users.alice.name). */
   async function revealKey(segs) {
     if (!D.loaded) await loadList();
     for (let k = segs.length; k >= 1; k--) {
       const stem = segs.slice(0, k).join('/');
-      const f = D.files.find((x) => x.replace(/\.(ya?ml|json)$/i, '') === stem);
+      const f = D.files.find((x) => x.replace(/\.(ya?ml|json|xml)$/i, '') === stem);
       if (f) return openData(f, segs.slice(k));
     }
     return openData();
@@ -715,6 +771,55 @@
     return { path };
   }
 
+  // ================= the project overview =================
+  // The root profile as the master block with every test inside it, PlayBlocks' defaults above it:
+  // a map opened on purpose (View ▸ Project overview), its own tab.
+  let overview;
+  async function openOverview() {
+    if (!overview) {
+      const s = sectionFor('project-overview', 'Project overview');
+      s.innerHTML = `
+        <div class="doc-bar" role="toolbar" aria-label="Project overview">
+          <strong>Project overview</strong>
+          <span class="muted">The root profile (the master block) with Playwright's config, PlayBlocks' defaults above it, every test inside it. Its settings are written as you change them; double-click a test to open it.</span>
+          <span class="bar-gap"></span>
+          <button type="button" data-act="refresh">Read again</button>
+        </div>
+        <div id="overview-ws" class="overview-ws"></div>`;
+      overview = { section: s, ws: null };
+      const fill = () => window.pbApp.fillOverview(overview.ws).catch((e) => status(e.message, true));
+      s.addEventListener('click', (e) => {
+        if (e.target.closest('[data-act=refresh]')) fill();
+      });
+      overview.handler = {
+        kind: 'overview',
+        label: 'Project overview',
+        title: 'The root profile with every test inside it',
+        dirty: () => false,
+        show() {
+          s.classList.add('on');
+          if (!overview.ws) {
+            const B = window.Blockly;
+            overview.ws = B.inject($('#overview-ws', s), {
+              theme: window.pbThemes?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'],
+              trashcan: false,
+              zoom: { controls: true, wheel: true, startScale: 0.9 },
+              move: { scrollbars: true, drag: true, wheel: false },
+            });
+            window.pbSentence?.watch?.(overview.ws);
+            window.pbLook?.watch?.(overview.ws);
+          } else window.Blockly.svgResize(overview.ws);
+        },
+        hide: () => s.classList.remove('on'),
+        save: async () => {},
+      };
+      overview.fill = fill;
+    }
+    tabs().openDoc('overview', overview.handler);
+    await overview.fill();
+    return { open: 'overview' };
+  }
+
   // Ctrl+S, and in the data editor Ctrl+Z and Ctrl+Y, go to the document showing (never the canvas
   // behind it). A code editor's own Ctrl+Z is its undo.
   window.addEventListener(
@@ -749,7 +854,10 @@
     };
   }
   window.pbDocs = {
+    overview: openOverview,
+    overviewWs: () => overview?.ws ?? null,
     data: openData,
+    dataFile: openDataFile,
     revealKey,
     code: openCode,
     dataState: state,

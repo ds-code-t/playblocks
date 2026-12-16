@@ -153,7 +153,7 @@
     ],
     [
       'row',
-      '#explorer [role=treeitem], #explorer-defs [role=treeitem], #data-tree [role=treeitem]',
+      '#explorer [role=treeitem], #profile-editor [role=option], #data-tree [role=treeitem]',
       (el) => ({
         label: el.querySelector('.name')?.textContent ?? el.textContent,
         id: el.dataset.path ?? el.dataset.file ?? el.dataset.id,

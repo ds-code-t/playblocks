@@ -859,7 +859,7 @@ window.pbBlocks = (() => {
       this.setMovable(false);
     },
   };
-  // One entry of the registry of definitions, as the Definitions explorer opens it: read only, its
+  // One entry of the registry of definitions, as the profile editor opens it: read only, its
   // file is where it changes.
   B.Blocks.pb_defentry = {
     init() {
@@ -932,7 +932,7 @@ window.pbBlocks = (() => {
       this.setDeletable(false);
     },
   };
-  // A profile's collection, as the Definitions explorer opens a profile or a kind: read only, one
+  // A profile's collection, as the definition editor opens a profile or a kind: read only, one
   // line per entry; a click on an entry opens it.
   B.Blocks.pb_collection = {
     init() {
@@ -2057,21 +2057,8 @@ window.pbBlocks = (() => {
       .filter((t) => !t.outputConnection)
       .filter((t) => file === undefined || (getData(t).file ?? null) === file);
     const header = ws.pbHeaders?.get(file ?? null) ?? [];
-    // The master block frames the open file in the canvas; it is never part of the file (its edits go
-    // to the root profile, profiles/default/profile.ts, and playwright.config.ts as they are made): the file is its body.
     return {
-      blocks: [
-        ...header,
-        ...tops.flatMap((t) =>
-          t.type === 'pb_master'
-            ? listFrom(t.getInputTargetBlock('BODY'))
-            : t.type === 'pb_pwconfig' || t.type === 'pb_defaults'
-              ? []
-              : isLoose(ws, t)
-                ? [parkedModel(t)]
-                : listFrom(t),
-        ),
-      ],
+      blocks: [...header, ...tops.flatMap((t) => (isLoose(ws, t) ? [parkedModel(t)] : listFrom(t)))],
       trailer,
     };
   }

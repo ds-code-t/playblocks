@@ -1,7 +1,7 @@
 // The panels and the documents (Dan, 2026-12-16): each panel collapses from its own header and
 // comes back from the rail it leaves on its own side; the Explorer holds what you work on (Tests,
-// Flows, Data, Files) as trees with lines; Types and Definitions are Inspector tabs; the toolbox sits
-// on the canvas's right edge only while a test is open; the data editor is one tree of every data
+// Flows, Data, Files) as trees with lines; the right holds what is shared, the profile editor first,
+// and its blocks open beside the canvas's right edge while a test is open; the data editor is one tree of every data
 // folder and file, edited in place, undone per file, restored to saved, written only on Save with
 // its comments kept; a code file opens in its own tab. Real mouse clicks and keys.
 import assert from 'node:assert/strict';
@@ -61,11 +61,11 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
 
-  // The Explorer holds what you work on; Types and Definitions are Inspector tabs.
+  // The Explorer holds what you work on; the profile editor is the Inspector's first tab.
   const tabs = (sel: string) => page.locator(`${sel} [role=tab]`).allTextContents();
   assert.deepEqual(await tabs('#explorer-modes'), ['Tests', 'Flows', 'Data', 'Files']);
-  assert.ok((await tabs('#inspector-tabs')).includes('Types'));
-  // No toolbox until a test is open.
+  assert.equal((await tabs('#inspector-tabs'))[0], 'Profile');
+  // The canvas has no toolbox column: the blocks to drag in are the profile editor's.
   assert.equal(await page.locator('#blockly .blocklyToolbox').isVisible(), false);
 
   // Each panel collapses from its own header and comes back from the rail on its own side.
@@ -87,16 +87,22 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   await click(page, `${file} .tl-box`);
   await page.waitForSelector('#file-list [data-name="second"]');
   assert.equal(await page.getAttribute('#file-list [data-name="second"]', 'aria-level'), '2');
+  // The lines are drawn just after the rows (a MutationObserver): wait for the last one's end.
+  await page.waitForSelector('#file-list [data-name="second"] .tl-end');
   assert.equal(await page.locator('#file-list [data-name="second"] .tl-end').count(), 1);
   await click(page, '#file-list [data-name="second"] .name');
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await page.waitForFunction(() =>
     document.querySelector('#test-bar [aria-selected="true"]')?.textContent?.includes('second'),
   );
-  // The toolbox shows on the canvas's right edge now that a test is open.
-  const tb = await page.locator('#blockly .blocklyToolbox').boundingBox();
+  // A block group from the profile editor opens on the canvas's right edge now that a test is open.
+  await click(page, '#itab-defs');
+  await click(page, '.pf-kind[data-kind="blocks"]');
+  await click(page, '.pf-cat[data-category="Build a step"]');
+  const fly = await page.locator('#blockly .blocklyFlyout').first().boundingBox();
   const canvas = await page.locator('#blockly').boundingBox();
-  assert.ok(tb && canvas && tb.x > canvas.x + canvas.width / 2, 'the toolbox is on the right');
+  assert.ok(fly && canvas && fly.x > canvas.x + canvas.width / 2, 'its blocks open on the right');
+  assert.equal(await page.locator('#blockly .blocklyToolbox').isVisible(), false);
 
   // Data: a file opens in the data editor, one tree of folders, files and keys.
   await click(page, '#explorer-modes [data-mode="data"]');

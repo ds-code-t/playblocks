@@ -16,9 +16,9 @@
     hits = query.trim()
       ? await window.pbApi.call('project.search', { query, limit: 40, ...(kind ? { kind } : {}) })
       : [];
-    // Definitions (words, element types, value types) come from the Definitions tree.
-    if (query.trim() && (!scopes || scopes.includes('definitions')) && window.pbDefs)
-      hits = [...hits, ...(await window.pbDefs.search(query))];
+    // Definitions (words, element types, value types, settings …) come from the profile editor.
+    if (query.trim() && (!scopes || scopes.includes('definitions')) && window.pbProfiles)
+      hits = [...hits, ...(await window.pbProfiles.search(query))];
     draw();
     return hits;
   }

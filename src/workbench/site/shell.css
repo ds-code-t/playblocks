@@ -763,36 +763,6 @@ search#search-box {
   display: block;
 }
 
-/* Definitions marks (W6): a shape and a word, never colour alone */
-.tree .mark {
-  font-size: 0.75em;
-  margin-left: 0.4em;
-  padding: 0 0.3em;
-  border: 1px solid var(--line, #444);
-  border-radius: 3px;
-  white-space: nowrap;
-}
-.tree .mark-locked,
-.tree .mark-inherited {
-  opacity: 0.7;
-}
-.tree .mark-overrides {
-  border-style: dashed;
-}
-.tree .mark-removed {
-  text-decoration: line-through;
-}
-.tree .mark-clash {
-  border-width: 2px;
-}
-.tree .read-only .name {
-  font-style: italic;
-}
-.defs-toggle {
-  display: block;
-  font-size: 0.85em;
-  margin: 0.2em 0 0.4em;
-}
 .defs-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1417,6 +1387,11 @@ main[data-doc] {
 .code-doc .cm-host .cm-editor {
   height: 100%;
 }
+/* The project overview: its own Blockly workspace filling the document. */
+.overview-ws {
+  flex: 1;
+  min-height: 0;
+}
 /* The data tree: folders, files, keys and items; values coloured by their kind. */
 .dv-tree {
   list-style: none;
@@ -1532,7 +1507,283 @@ main[data-doc] {
 .dv-menu button:disabled {
   opacity: 0.45;
 }
-#ipanel-types ul {
+
+/* The profile editor (profiles.js): the strip, the header, the kinds, the entries. Own entries bright
+   with a dot; inherited ones faded with their source; switched-off ones folded at the bottom. Marks
+   are shape and text too, never colour alone. */
+#profile-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.pf-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 0.2rem 0 0.35rem;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.pf-strip button {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+}
+.pf-crumb.on,
+.pf-crumb.on:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.pf-child {
+  border-style: dashed;
+}
+.pf-sep {
+  color: var(--muted);
+}
+.pf-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.pf-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 1.05em;
+}
+.pf-badge {
+  font-size: 0.75em;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.pf-parents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85em;
+}
+.pf-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised-2);
+}
+.pf-parent.inc {
+  border-style: dashed;
+}
+.pf-parent .x {
+  border: 0;
+  background: none;
+  padding: 0 0.1rem;
+}
+.pf-clash {
+  font-size: 0.85em;
+  padding: 0.3rem 0.4rem;
+  border: 2px solid #b3261e;
+  border-radius: 4px;
+}
+.pf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.85em;
+}
+.pf-tools button {
+  padding: 0.05rem 0.5rem;
+}
+.pf-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85em;
+}
+.pf-kgroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+.pf-kgname {
+  min-width: 4.5rem;
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pf-kind {
+  padding: 0 0.45rem;
+  border-radius: 4px;
+}
+.pf-kind[aria-selected="true"] {
+  outline: 2px solid var(--accent);
+  font-weight: 600;
+}
+.pf-count {
+  margin-left: 0.25rem;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+.pf-listhead {
+  display: flex;
+  gap: 0.3rem;
+}
+.pf-find {
+  flex: 1;
+  min-width: 0;
+}
+.pf-note {
+  font-size: 0.85em;
+  margin: 0.2rem 0;
+}
+.pf-list {
   list-style: none;
-  padding-left: 0;
+  margin: 0;
+  padding: 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.pf-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  cursor: default;
+}
+.pf-entry[draggable="true"] {
+  cursor: grab;
+}
+.pf-entry:hover,
+.pf-entry.on {
+  background: var(--raised-2);
+}
+.pf-entry.on {
+  outline: 1px solid var(--accent);
+}
+.pf-entry .name {
+  flex: none;
+}
+.pf-entry.m-inherited .name,
+.pf-entry.m-locked .name {
+  opacity: 0.6;
+}
+.pf-entry.own .name {
+  font-weight: 600;
+}
+.pf-entry.m-removed .name {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.pf-entry.greyed {
+  opacity: 0.45;
+}
+.pf-dot {
+  width: 0.7em;
+  flex: none;
+  color: var(--accent);
+}
+.pf-from,
+.pf-entry .mark {
+  margin-left: auto;
+  font-size: 0.75em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pf-entry .mark {
+  color: var(--accent);
+}
+.pf-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8em;
+  max-width: 10rem;
+}
+.pf-removed summary {
+  font-size: 0.85em;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pf-pinned {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  padding: 0.15rem 0.3rem;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.pf-example code,
+.pf-uses code {
+  font-size: 0.85em;
+}
+.pf-uses {
+  max-height: 14rem;
+  overflow-y: auto;
+  font-size: 0.85em;
+  padding-left: 1rem;
+}
+.pf-ticks {
+  list-style: none;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.pf-setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+#defs-inspector {
+  margin-top: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+#profile-map .pf-map-wrap {
+  overflow: auto;
+  padding: 1rem;
+}
+.pf-map path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.pf-map path.inc {
+  stroke-dasharray: 5 4;
+}
+.pf-map .node rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.pf-map .node text {
+  fill: var(--ink);
+  font-size: 13px;
+}
+.pf-map .node {
+  cursor: pointer;
+}
+.pf-map .node.on rect {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.pf-map .node.clash rect {
+  stroke: #b3261e;
+  stroke-dasharray: 4 3;
+}
+.pf-unfold {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
 }

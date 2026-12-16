@@ -79,7 +79,7 @@
       // A data key past its file shows in the data editor; a definition in the Inspector's tree.
       const rows = [
         ...document.querySelectorAll(
-          '#explorer [role=treeitem], #explorer-defs [role=treeitem], #data-tree [role=treeitem]',
+          '#explorer [role=treeitem], #profile-editor [role=option], #data-tree [role=treeitem]',
         ),
       ].filter((r) => r.dataset.path === path);
       const el = rows.find((r) => seen(r).visible) ?? rows[0];

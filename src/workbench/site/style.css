@@ -2182,24 +2182,17 @@ g.sb-unread > .blocklyPath {
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* The toolbox sits on the canvas's right edge under its own heading, and only while a test or a
-   flow is open (nothing to drag into otherwise). */
+/* The toolbox is the profile editor's (the Profile tab): the canvas keeps Blockly's toolbox only as
+   the anchor its flyouts open from, never as a column of its own. It keeps no width, so the place a
+   dragged block is thrown away starts at the canvas's right edge, not across the canvas. */
 #blockly .blocklyToolbox {
-  border-left: 1px solid var(--line, #d0d5dd);
-  padding-top: 1.9rem;
+  visibility: hidden;
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
 }
-#blockly .blocklyToolbox::before {
-  content: "Blocks to drag in";
-  position: absolute;
-  top: 0.5rem;
-  left: 0.7rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted, #6b7280);
-}
-body:not([data-opened]) #blockly .blocklyToolbox,
 body:not([data-opened]) #blockly .blocklyFlyout {
   display: none !important;
 }

@@ -124,7 +124,7 @@
       },
       {
         title: 'The Inspector',
-        text: 'On the right, what you build with. "Page" works with the open browser page, "Control & Record" records what you do, "Palette & References" holds picked elements and the values the file uses, "Types" lists the element types a step can name, "Definitions" holds words, value types, settings and profiles, and "Block info" explains the selected block. The blocks to drag in sit on the canvas\'s right edge, beside it, while a test or a flow is open.',
+        text: 'On the right, everything shared. "Profile" is the profile editor: pick a profile in the strip at the top, then a kind (blocks, verbs, element types, settings …) and drag what you need onto the canvas. "Page" works with the open browser page, "Record" records what you do, "Palette" holds picked elements and the values the file uses, and "Info" explains the selected block.',
         target: '#inspector-tabs',
       },
       {
@@ -137,7 +137,7 @@
 
   /**
    * The blocks the window makes itself, never dragged from the toolbox (Grok r2, HCR 72): the
-   * master block that frames the open file, its Playwright options, and an element type with its
+   * master block of the project overview, its Playwright options, and an element type with its
    * variants in the definition editor. Their mini tutorials point at where they are.
    */
   const MADE = [
@@ -147,18 +147,18 @@
       steps: [
         [
           'The master block',
-          "Every open file sits inside one master block at the top of the canvas. Its header holds PlayBlocks' settings and Playwright's options; every test and flow inside it inherits them. It is never saved into the file itself.",
-          '#blockly',
+          "The master block is the root profile: View ▸ Project overview shows it with every test inside it. Its header holds PlayBlocks' settings and Playwright's options; every test and flow inherits them. A test opened on its own shows only itself.",
+          '#menu-view',
         ],
         [
           'Open and close it',
-          'Click the small arrow on the master block to open its settings in place, and again to fold them away. A setting changed there changes it for every test in the file.',
-          '#blockly',
+          'Click the small arrow on the master block to open its settings in place, and again to fold them away. A setting changed there changes it for every test in the project.',
+          '#menu-view',
         ],
         [
           'Its options list',
-          'The full list of Playwright options for every test is in the Inspector: "Block info" shows it while the master block is open.',
-          '#itab-info',
+          'The full list of Playwright options is in the Profile tab: pick Project in the strip, then "Playwright" in its kinds.',
+          '#itab-defs',
         ],
       ],
     },
@@ -169,12 +169,12 @@
         [
           'Playwright options',
           'Inside the master block, the Playwright options are read once before any test runs: the browser, the base address, timeouts. They are constants for the whole run.',
-          '#blockly',
+          '#menu-view',
         ],
         [
           'Change one',
-          "Open the master block, change a value in its options row, and save: the project's settings file changes the same way. Tests read the new value on their next run.",
-          '#blockly',
+          "In the project overview, change a value in the master block's options row: playwright.config.ts changes the same way. Tests read the new value on their next run.",
+          '#menu-view',
         ],
       ],
     },
@@ -185,16 +185,16 @@
         [
           'An element type',
           'An element type says how to find one kind of element on a page (a Button, a Picker). It lives in a profile, or in the project itself, and every step that names the type uses it.',
-          '#itab-types',
+          '#itab-defs',
         ],
         [
           'Open one as blocks',
-          'In the Inspector\'s "Definitions" tab, open a profile\'s types and pick "Open as blocks" on one: it opens in its own editor as one block, with how it is found and what it keeps.',
+          'In the Profile tab, pick a profile in the strip at the top and "element type" in its kinds, then double-click a type: it opens in its own editor as one block, with how it is found and what it keeps.',
           '#itab-defs',
         ],
         [
           'Copy before you change',
-          'A type that comes from another profile or from PlayBlocks is copied into the profile you are editing first; the original stays as it is.',
+          'A type that comes from another profile or from PlayBlocks is never changed where it comes from: right-click it and choose "Override here", and the profile shown gets its own copy to change.',
           '#itab-defs',
         ],
       ],
@@ -206,7 +206,7 @@
         [
           'A variant',
           'A variant is another way the same kind of element can look: a Picker that is a dropdown on one screen and a list on another. Variants nest inside their element type.',
-          '#itab-types',
+          '#itab-defs',
         ],
         [
           'Add one',

@@ -74,14 +74,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
   const modes = labels('explorer-modes');
   const itabs = labels('inspector-tabs');
   assert.deepEqual(modes, ['Tests', 'Flows', 'Data', 'Files']);
-  assert.deepEqual(itabs, [
-    'Page',
-    'Control & Record',
-    'Palette & References',
-    'Types',
-    'Definitions',
-    'Block info',
-  ]);
+  assert.deepEqual(itabs, ['Profile', 'Page', 'Record', 'Palette', 'Info']);
   for (const l of [...modes, ...itabs]) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
   assert.match(text, /tabs above it are the files you have open/);
   // The view switch's two buttons by the names the window shows (Grok r2, HCR 71).
@@ -110,11 +103,10 @@ test('the canvas tabs, Explorer modes, Steps view and Inspector tabs each carry 
     /data-mode="flows"[^>]*title="Flows: /,
     /id="mode-steps"[^>]*title="Steps: /,
     /id="mode-picture"[^>]*title="Picture mode: /,
+    /id="itab-defs"[^>]*title="Profile: /,
     /id="itab-page"[^>]*title="Page: /,
     /id="itab-control"[^>]*title="Control &amp; Record: /,
     /id="itab-refs"[^>]*title="Palette &amp; References: /,
-    /id="itab-types"[^>]*title="Element types: /,
-    /id="itab-defs"[^>]*title="Definitions: /,
     /id="itab-info"[^>]*title="Block info: /,
   ])
     assert.match(html, sel);

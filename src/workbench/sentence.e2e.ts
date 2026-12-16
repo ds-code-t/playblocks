@@ -154,12 +154,11 @@ test('a phrase dropped from the toolbox becomes a step; the gallery plays an exa
   await page.goto(`${wb.url}&file=tests/a.spec.ts`);
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await page.waitForTimeout(400);
-  // The toolbox's first group holds the main pieces, each a real block from a line the grammar reads.
-  const cat = await page
-    .locator('.blocklyToolboxCategory', { hasText: 'Build a step' })
-    .first()
-    .boundingBox();
-  await page.mouse.click(cat!.x + cat!.width / 2, cat!.y + cat!.height / 2);
+  // The toolbox is the profile editor's: its first block group holds the main pieces, each a real
+  // block from a line the grammar reads; a click opens the group beside the canvas.
+  await page.click('#itab-defs');
+  await page.click('.pf-kind[data-kind="blocks"]');
+  await page.click('.pf-cat[data-category="Build a step"]');
   await page.waitForTimeout(400);
   const flyoutIf = await page.evaluate(() => {
     const fly = (window as any).pbWorkspace.getFlyout().getWorkspace();
@@ -171,8 +170,8 @@ test('a phrase dropped from the toolbox becomes a step; the gallery plays an exa
   // Dropped on the empty canvas, it becomes a step line of its own (parked until moved into a test).
   await page.mouse.move(flyoutIf.x, flyoutIf.y);
   await page.mouse.down();
-  // The toolbox is on the canvas's right edge: the canvas is to its left.
-  await page.mouse.move(flyoutIf.x - 520, Math.min(flyoutIf.y + 260, 880), { steps: 12 });
+  // The group opens on the canvas's right edge: the canvas is to its left.
+  await page.mouse.move(flyoutIf.x - 360, Math.min(flyoutIf.y + 120, 800), { steps: 12 });
   await page.mouse.up();
   await page.waitForTimeout(500);
   const after = await lines(page);

@@ -346,7 +346,7 @@
         }`;
     if (p.what === 'profile')
       return html`<h3>${p.name}</h3><p class="muted">A profile folder (profiles/${p.name}/)</p>${err}
-        <p class="pv-actions"><button type="button" @click=${() => window.pbOpenProfileView?.(p.name)}>Open the profile</button></p>
+        <p class="pv-actions"><button type="button" @click=${() => window.pbProfiles?.show(`project/${p.name}`)}>Open the profile</button></p>
         ${
           p.loading
             ? html`<p class="muted">Reading…</p>`

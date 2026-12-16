@@ -8,8 +8,8 @@ import { runInNewContext } from 'node:vm';
 // place, inside the definition, the Inspector or the tab.
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 
-test('no browser prompt, confirm or modal dialog is left in the Definitions, tabs, Explorer and definition editor', () => {
-  for (const f of ['defs.js', 'tabs.js', 'explorer.js', 'defeditor.js']) {
+test('no browser prompt, confirm or modal dialog is left in the profile editor, tabs, Explorer and definition editor', () => {
+  for (const f of ['profiles.js', 'tabs.js', 'explorer.js', 'defeditor.js']) {
     const js = site(f);
     assert.ok(!/\bprompt\(|\bconfirm\(|showModal\(|createElement\('dialog'\)/.test(js), f);
   }

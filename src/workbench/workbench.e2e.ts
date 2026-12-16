@@ -45,24 +45,11 @@ test('a spec opens as blocks, an edit saves back, and the saved spec runs withou
     const types = await page.evaluate(() =>
       (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.type),
     );
-    // The import line is not a block: the file header is kept aside and saved back.
-    // The master block frames the file with its Playwright options block, under PlayBlocks' defaults
-    // block; their setting rows are blocks of their own. None is saved into the spec (the round trip
-    // below checks that).
-    const rows = ['pb_setting', 'pb_hook', 'pb_trigger', 'pb_heldstep'];
+    // The import line is not a block: the file header is kept aside and saved back. The file opens
+    // on its own: the master block is the project overview's (View ▸ Project overview).
     assert.deepEqual(
-      types.filter((x: string) => !rows.includes(x)).sort(),
-      [
-        'pb_code',
-        'pb_code',
-        'pb_code',
-        'pb_code',
-        'pb_defaults',
-        'pb_group',
-        'pb_master',
-        'pb_pwconfig',
-        'pb_test',
-      ].sort(),
+      types.sort(),
+      ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_test'].sort(),
     );
     const texts = await page.evaluate(() =>
       (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.toString()),

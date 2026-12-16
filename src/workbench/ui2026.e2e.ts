@@ -107,13 +107,23 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
   await page.click('#run-target button[title="flows/shop.ts > Buy a shirt"]');
   await page.waitForFunction(() => (window as any).__run.getFieldValue('NAME') === 'Buy a shirt');
 
-  // The master block: the outermost block of the main canvas, framing the open file (Dan, t223u:
-  // no dialog, no separate workspace); Playwright's config in its top slot, a field rewrites the file.
+  // The master block: the root profile, in the project overview (View ▸ Project overview), a document of
+  // its own; Playwright's config in its top slot, a field rewrites the file. The open file is never framed.
   await clickMoved(page, '#master');
   assert.equal(await page.isVisible('#master-dialog'), false, 'no dialog opens');
-  const master = `const w = pbWorkspace; if (Blockly.Workspace.getAll().filter((x) => x.getTopBlocks(false).some((b) => b.type === 'pb_master')).length !== 1) throw new Error('one master block, in the main canvas');`;
+  assert.equal(
+    await page.evaluate(() =>
+      (window as any).pbWorkspace.getTopBlocks(false).some((b: any) => b.type === 'pb_master'),
+    ),
+    false,
+    'the main canvas holds no master block',
+  );
+  const master = `const w = pbDocs.overviewWs(); if (Blockly.Workspace.getAll().filter((x) => x.getTopBlocks(false).some((b) => b.type === 'pb_master')).length !== 1) throw new Error('one master block, in the overview');`;
   await page.waitForFunction(() =>
-    (window as any).pbWorkspace.getTopBlocks(false).some((b: any) => b.type === 'pb_master' && !b.slim_),
+    (window as any).pbDocs
+      .overviewWs()
+      ?.getTopBlocks(false)
+      .some((b: any) => b.type === 'pb_master' && !b.slim_),
   );
   const shape = await run(
     page,
@@ -121,12 +131,12 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
      return [c.type, c.isMovable(), c.isDeletable(), c.getFieldValue('PV_workers'), c.getFieldValue('PV_use.headless')];`,
   );
   assert.deepEqual(shape, ['pb_pwconfig', false, false, 2, 'TRUE']);
-  // The file's own blocks are the master block's body, and saving the file never writes the frame.
+  // Every test is a line inside it; the master block stays put.
   const framed = await run(
     page,
-    `${master} const m = w.getTopBlocks(false).find((b) => b.type === 'pb_master'); return [!!m.getInputTargetBlock('BODY'), m.isMovable(), m.isDeletable(), pbApp.currentModel().blocks.some((b) => b.kind === 'master')];`,
+    `${master} const m = w.getTopBlocks(false).find((b) => b.type === 'pb_master'); return [m.getInputTargetBlock('BODY')?.type, m.isMovable(), m.isDeletable()];`,
   );
-  assert.deepEqual(framed, [true, false, false, false]);
+  assert.deepEqual(framed, ['pb_code', false, false]);
   await run(
     page,
     `${master} const c = w.getTopBlocks(false).find((b) => b.type === 'pb_master').getInputTargetBlock('PW'); c.getField('PV_workers').setValue(6);`,

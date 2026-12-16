@@ -31,6 +31,7 @@
         <button id="query" type="button" role="menuitem">Query builder</button>
         <button id="runs" type="button" role="menuitem" title="One run, view only: each step passed or failed, and the page it saw beside the saved one">Runs</button>
         <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener" role="menuitem">Dashboard ↗</a>
+        <button id="master" type="button" role="menuitem" title="The whole project as blocks: the root profile with Playwright's config, PlayBlocks' defaults above it, every test inside it">Project overview</button>
         <button id="project" type="button" role="menuitem" title="The whole project on one zoomable map: profiles, files and folders, value types">Project map</button>
         <hr>
         <button type="button" role="menuitem" data-command="view.explorer">Explorer <kbd>Alt+Shift+1</kbd></button>
@@ -54,8 +55,7 @@
     <div class="menu" data-menu="settings"><button type="button" class="menu-btn" id="menu-settings" role="menuitem" aria-haspopup="menu" aria-expanded="false">Settings</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-settings" hidden>
         <button id="settings" type="button" role="menuitem" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Settings…</button>
-        <button id="master" type="button" role="menuitem" title="The master block: Playwright's config on top, PlayBlocks' settings, every test and flow inside">Master block</button>
-        <button type="button" role="menuitem" data-command="settings.definitions">Definitions…</button>
+        <button type="button" role="menuitem" data-command="settings.definitions">Profiles and definitions…</button>
         <button type="button" role="menuitem" data-command="settings.shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
       </div></div>
     <div class="menu" data-menu="help"><button type="button" class="menu-btn" id="menu-help" role="menuitem" aria-haspopup="menu" aria-expanded="false">Help</button>
@@ -163,9 +163,9 @@
   <div id="rightcol">
     <aside id="side" class="panel" aria-label="Inspector">
       <div class="panel-head"><div id="inspector-tabs" role="tablist" aria-label="Inspector">
-        <button type="button" role="tab" id="itab-page" data-tab="page" aria-controls="ipanel-page" aria-selected="true" title="Page: the open browser sessions, the page outline, snapshots and audits">Page</button><button type="button" role="tab" id="itab-control" data-tab="control" aria-controls="ipanel-control" aria-selected="false" title="Control &amp; Record: who drives the page, and recording what you do into steps">Control &amp; Record</button><button type="button" role="tab" id="itab-refs" data-tab="refs" aria-controls="ipanel-refs" aria-selected="false" title="Palette &amp; References: elements you picked on the page, and the values and data the file uses">Palette &amp; References</button><button type="button" role="tab" id="itab-types" data-tab="types" aria-controls="ipanel-types" aria-selected="false" title="Element types: the kinds of thing a step can name (Button, Row, Loading …)">Types</button><button type="button" role="tab" id="itab-defs" data-tab="defs" aria-controls="ipanel-defs" aria-selected="false" title="Definitions: the definition the selected block or word uses">Definitions</button><button type="button" role="tab" id="itab-info" data-tab="info" aria-controls="ipanel-info" aria-selected="false" title="Block info: what the selected block is and what it does">Block info</button></div>
+        <button type="button" role="tab" id="itab-defs" data-tab="defs" aria-controls="ipanel-defs" aria-selected="true" title="Profile: everything defined (words, element types, value types, settings, the blocks to drag in), profile by profile">Profile</button><button type="button" role="tab" id="itab-page" data-tab="page" aria-controls="ipanel-page" aria-selected="false" title="Page: the open browser sessions, the page outline, snapshots and audits">Page</button><button type="button" role="tab" id="itab-control" data-tab="control" aria-controls="ipanel-control" aria-selected="false" title="Control &amp; Record: who drives the page, and recording what you do into steps">Record</button><button type="button" role="tab" id="itab-refs" data-tab="refs" aria-controls="ipanel-refs" aria-selected="false" title="Palette &amp; References: elements you picked on the page, and the values and data the file uses">Palette</button><button type="button" role="tab" id="itab-info" data-tab="info" aria-controls="ipanel-info" aria-selected="false" title="Block info: what the selected block is and what it does">Info</button></div>
         <button type="button" class="collapse" data-command="view.inspector" aria-label="Collapse the Inspector">»</button></div>
-      <section id="ipanel-page" role="tabpanel" aria-labelledby="itab-page" data-tab="page"><h2>Sessions</h2>
+      <section id="ipanel-page" role="tabpanel" aria-labelledby="itab-page" data-tab="page" hidden><h2>Sessions</h2>
         <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
         <ul id="sessions"></ul>
         <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
@@ -181,9 +181,8 @@
         <h2>References</h2><div id="pills"></div>
         <details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details>
       </section>
-      <section id="ipanel-types" role="tabpanel" aria-labelledby="itab-types" data-tab="types" hidden><nav id="explorer-types" aria-label="Element types"><ul id="category-list"></ul></nav></section>
-      <section id="ipanel-defs" role="tabpanel" aria-labelledby="itab-defs" data-tab="defs" hidden><div id="explorer-defs" role="tree" aria-label="Definitions"></div><div id="defs-inspector"><p class="muted">Select a definition above: where it is defined, clashes, and a Try box.</p></div></section>
-      <section id="ipanel-info" role="tabpanel" aria-labelledby="itab-info" data-tab="info" hidden><div id="block-info"><p class="muted">Click a block to see what it is, what it does and what its styles mean.</p></div><section id="master-panel" hidden aria-label="Master block"><h3>Master block</h3><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><details id="pw-all"><summary>All Playwright options (<span id="pw-all-count">…</span>)</summary><p class="muted">Every option your installed Playwright supports, with Playwright's own description. PlayBlocks sets none of Playwright's features; unset ones (grey) use Playwright's default. Setting one writes one line into playwright.config.ts; Reset takes it out.</p><div id="pw-all-list"></div></details></section></section>
+      <section id="ipanel-defs" role="tabpanel" aria-labelledby="itab-defs" data-tab="defs"><div id="profile-editor"></div><section id="master-panel" hidden aria-label="Master block"><h3>Playwright</h3><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><details id="pw-all"><summary>All Playwright options (<span id="pw-all-count">…</span>)</summary><p class="muted">Every option your installed Playwright supports, with Playwright's own description. PlayBlocks sets none of Playwright's features; unset ones (grey) use Playwright's default. Setting one writes one line into playwright.config.ts; Reset takes it out.</p><div id="pw-all-list"></div></details></section><div id="defs-inspector"></div></section>
+      <section id="ipanel-info" role="tabpanel" aria-labelledby="itab-info" data-tab="info" hidden><div id="block-info"><p class="muted">Click a block to see what it is, what it does and what its styles mean.</p></div></section>
     </aside>
     <hr class="splitter h" data-panel="chat" aria-orientation="horizontal" aria-label="Resize the Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
     <section id="chat-panel" class="panel" aria-label="Chat">
@@ -300,7 +299,7 @@
 <script src="docs.js"></script>
 <script src="explorer.js"></script>
 <script src="search.js"></script>
-<script src="defs.js"></script>
+<script src="profiles.js"></script>
 <script src="defeditor.js"></script>
 <script src="frame.js"></script>
 <script src="cues.js"></script>

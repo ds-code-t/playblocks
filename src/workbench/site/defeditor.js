@@ -179,7 +179,7 @@
   }
 
   /**
-   * A profile's collection, as the Definitions explorer opens a profile or a kind: its root says
+   * A profile's collection, as a reference to a kind opens it: its root says
    * whose collection it is, one line per kind (a profile) or per entry (a kind); read only, a click
    * on a line opens it.
    */

@@ -243,8 +243,8 @@
         const li = row({
           label: f,
           level,
-          path: full.replace(/\.(ya?ml|json)$/i, '').split('/'),
-          kind: /\.(ya?ml|json)$/i.test(f) ? 'data' : 'other',
+          path: full.replace(/\.(ya?ml|json|xml)$/i, '').split('/'),
+          kind: /\.(ya?ml|json|xml)$/i.test(f) ? 'data' : 'other',
           title: full,
         });
         li.dataset.datafile = full;
@@ -286,8 +286,8 @@
       const n = row({
         label: f,
         level: lv,
-        path: full.replace(/\.(ya?ml|json)$/i, '').split('/'),
-        kind: /\.(ya?ml|json)$/i.test(f) ? 'data' : 'other',
+        path: full.replace(/\.(ya?ml|json|xml)$/i, '').split('/'),
+        kind: /\.(ya?ml|json|xml)$/i.test(f) ? 'data' : 'other',
         title: full,
       });
       n.dataset.datafile = full;
@@ -365,8 +365,12 @@
     const root = window.pbDocs.dataState().root;
     const inData =
       root === '.' ? n.path : n.path.startsWith(`${root}/`) ? n.path.slice(root.length + 1) : null;
-    if (n.kind === 'data' && inData !== null && /\.(ya?ml|json)$/i.test(n.path))
-      return window.pbDocs.data(inData);
+    // A YAML, JSON or XML file anywhere opens as a tree; the ones that hold definitions (types,
+    // profiles) open as code, and their entries are edited in the profile editor.
+    if (n.kind === 'data' && /\.(ya?ml|json|xml)$/i.test(n.path))
+      return inData !== null && !/\.xml$/i.test(n.path)
+        ? window.pbDocs.data(inData)
+        : window.pbDocs.dataFile(n.path);
     return window.pbDocs.code(n.path);
   }
   function openFiles(li, viaKey) {
@@ -377,7 +381,6 @@
 
   // ---- wiring ----
   const onOpen = { data: openData, files: openFiles };
-  window.pbTreeLines?.watch($('#explorer-defs'));
   for (const [m, el] of [
     ['data', dataTree()],
     ['files', filesTree()],
@@ -412,10 +415,9 @@
     const drawing = (async () => {
       if (m === 'tests') await drawTests();
       else if (m === 'flows') await listFlows();
-      else if (m === 'types') await window.pbApp?.listCategories?.();
       else if (m === 'data') await drawData();
       else if (m === 'files') await drawFiles();
-      else if (m === 'definitions') await window.pbDefs?.draw();
+      else if (m === 'definitions') await window.pbProfiles?.show();
     })();
     drawn.set(m, drawing);
     try {
@@ -427,28 +429,19 @@
     filter();
   }
   window.addEventListener('pb-explorer-mode', (e) => show(e.detail.mode));
-  // Element types and definitions live in the Inspector: drawn when their tab shows.
-  const INSPECTOR = { types: 'types', defs: 'definitions' };
-  window.addEventListener(
-    'pb-inspector-tab',
-    (e) => INSPECTOR[e.detail.tab] && show(INSPECTOR[e.detail.tab]),
-  );
+  // Definitions live in the profile editor, the Inspector's Profile tab: drawn when it shows.
+  window.addEventListener('pb-inspector-tab', (e) => e.detail.tab === 'defs' && show('definitions'));
   setTimeout(() => {
     show(mode());
-    const tab = window.pbShell?.state().inspectorTab;
-    if (INSPECTOR[tab]) show(INSPECTOR[tab]);
+    if (window.pbShell?.state().inspectorTab === 'defs') show('definitions');
   }, 0);
 
   /** Open the data editor at a key path (search hits and references use this). */
   const revealData = (path) => window.pbDocs.revealKey(path);
   /** What the agent sees of the Explorer (wb.state) and can do with it (wb.explorer). */
   function state(m = mode()) {
-    const scope =
-      m === 'definitions'
-        ? $('#explorer-defs')
-        : m === 'tests'
-          ? $('#files')
-          : $(`#explorer [data-mode="${m}"]:not([role=tab])`);
+    if (m === 'definitions') return { mode: m, ...window.pbProfiles.state() };
+    const scope = m === 'tests' ? $('#files') : $(`#explorer [data-mode="${m}"]:not([role=tab])`);
     const rows = [...(scope?.querySelectorAll('[role=treeitem], li') ?? [])].filter((r) => !r.hidden);
     return {
       mode: m,
@@ -469,14 +462,16 @@
       : mode();
     return { mode: md, path: (m ? m[2] : p).split('/').filter(Boolean) };
   }
-  /** Show the tree a pointer lives in: a mode of the Explorer, or the Inspector's Definitions tab. */
+  /** Show the tree a pointer lives in: a mode of the Explorer, or the Inspector's Profile tab. */
   function showMode(m) {
     if (m === 'definitions') window.pbShell.setInspectorTab('defs');
     else if (m !== mode()) window.pbShell.setExplorerMode(m);
   }
-  const treeOf = (m) => (m === 'data' ? dataTree() : m === 'files' ? filesTree() : $('#explorer-defs'));
+  const treeOf = (m) => (m === 'data' ? dataTree() : filesTree());
   async function rowAt(ptr, open) {
     const { mode: m, path } = pointer(ptr);
+    // A defs: pointer: the profile editor shows that profile, kind or entry.
+    if (m === 'definitions') return window.pbProfiles.reveal(path);
     showMode(m);
     await show(m);
     let li;
@@ -497,14 +492,13 @@
       if (!li) throw new Error(`no ${path.slice(0, k).join('/')} in the ${m} mode`);
       if ((k < path.length || open) && li.getAttribute('aria-expanded') === 'false') {
         if (m === 'data') openData(li, true);
-        else if (m === 'files') expandFolder(li);
-        else await window.pbDefs?.expand(li);
+        else expandFolder(li);
       }
     }
     return li;
   }
   async function drive(e) {
-    // A defs: pointer answers with the Definitions tree it lives in (the Inspector's tab).
+    // A defs: pointer answers with the profile editor it lives in (the Inspector's Profile tab).
     const shown = [e.reveal, e.expand, e.collapse].some(
       (p) => typeof p === 'string' && /^(defs|definitions):/.test(p),
     )
@@ -533,7 +527,7 @@
     }
     return state(shown);
   }
-  /** Open a project file by its path segments (the Definitions explorer's jump to a file). */
+  /** Open a project file by its path segments (the profile editor's jump to a file). */
   async function openFileAt(path) {
     await projectFiles();
     return openFile(path);

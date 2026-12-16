@@ -425,7 +425,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: `profiles/default/profile.ts` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `profile: { screenshots: 'never' }`; running the test is visibly slower between phrases.
 
 **PB-HCR-55 The repeat and screen blocks (P)** — new (Phases 43 and 53)
-- Steps: P opens the block menu (Blocks… beside the canvas, or the toolbox's Control group), drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
+- Steps: P opens the block menu (Blocks… beside the canvas, or a block group of the profile editor's blocks), drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
 - Pass: the slot row moves below the steps; the saved code reads `await repeat({ until: ..., check: 'bottom' }, ...)`; after the first run the screen block shows the page's picture; changing the page so a step's description finds another element fails the second run naming both elements.
 
 **PB-HCR-56 Categories and data as blocks (P)** — new (Phases 46 and 48)
@@ -450,7 +450,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 
 **PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new (W2, W6)
 - Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `profile.new Pega` and `wb.explorer --reveal defs:project/Pega/type` (a fresh project has no `profiles/default` folder).
-- Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the Definitions explorer shows the kind.
+- Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the profile editor shows the kind.
 
 **PB-HCR-62 A question while Chat is collapsed (A + P)** — new (W1, W9)
 - Steps: P collapses Chat; A runs `ask "Which account?" --choices A,B`.
@@ -517,11 +517,12 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 - Steps: P selects one step (only "Play from here" shows), plays from it; selects two of three steps and plays the selection; during a slow run presses Pause, Continue, Stop. A: `trail.state`, `test --only`, `pause.request`.
 - Pass: the steps before the playhead and after the selection do not run; the run reports passed; the current step is drawn strongest and the two before it dimmer; A's reads agree.
 
-**PB-HCR-79 The master block frames the open file (P)** — new (A63) — `src/workbench/masterframe.e2e.ts`, `ui2026.e2e.ts`
-- Pass: the master block is the canvas's outer block, slim by default, opens in place with its options in the Inspector, and is never written into the spec.
+**PB-HCR-79 The project overview (P)** — `src/workbench/overview.e2e.ts`, `ui2026.e2e.ts`
+- Steps: P opens a test, then View ▸ Project overview.
+- Pass: the test opens on its own, with no master block around it; the overview is a tab of its own with PlayBlocks' defaults above the master block, Playwright's options in its top slot and one line per test inside it; the Profile tab shows Playwright's options; the test file is never written with any of it.
 
 **PB-HCR-80 Steps as lines of phrase blocks; the examples gallery (P)** — new (Dan, 2026-12-15) — `src/workbench/sentence.e2e.ts`
-- Steps: P opens a test with an `if … then:` line, a query with a part clipped on and a check; clicks the folded query; clicks "+ else" at the foot of the if's C; picks another claim on the check; saves; drags an `if` from Build a step onto the canvas; opens the Gallery and runs "An if over nested steps (the colon)".
+- Steps: P opens a test with an `if … then:` line, a query with a part clipped on and a check; clicks the folded query; clicks "+ else" at the foot of the if's C; picks another claim on the check; saves; opens Build a step from the profile editor's blocks and drags an `if` onto the canvas; opens the Gallery and runs "An if over nested steps (the colon)".
 - Pass: each sentence is one line of phrase blocks; the folded query opens in place; the else line appears under the if; only the edited lines change in the file; the dropped if becomes a step line; the gallery's log says the if did not hold and the else ran, and nothing is written into the project.
 
 **PB-HCR-81 Given lines (P, A)** — `src/workbench/fused.e2e.ts`

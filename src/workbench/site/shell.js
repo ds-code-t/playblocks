@@ -33,7 +33,7 @@
     inspector: { size: 340, collapsed: false },
     chat: { size: 240, collapsed: false },
     explorerMode: 'tests',
-    inspectorTab: 'page',
+    inspectorTab: 'defs',
     theme: 'system',
     density: 'comfortable',
   };
@@ -155,7 +155,7 @@
   }
   function setInspectorTab(tab, remember = true) {
     const tabs = $$('#inspector-tabs [role=tab]').map((b) => b.dataset.tab);
-    const t = tabs.includes(tab) ? tab : 'page';
+    const t = tabs.includes(tab) ? tab : 'defs';
     for (const b of $$('#inspector-tabs [role=tab]')) {
       const on = b.dataset.tab === t;
       b.setAttribute('aria-selected', String(on));
