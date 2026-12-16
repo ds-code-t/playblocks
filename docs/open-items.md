@@ -77,6 +77,7 @@ Capture, records and runs:
 - Large files from a remote machine: the fingerprint first, the file only when the starting machine lacks it.
 - Live reporting: a block that sends results to an always-on dashboard server as they happen.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
+  The Perfetto trace export is built (`export.perfetto`). Lazy loading is left: sql.js reads a whole database into memory, so reading pages over HTTP range requests needs a SQLite build with a virtual file system (sql.js-httpvfs or our own), a dependency for Dan to choose.
 - Certificate tools for agents: read the machine's proxy and certificate settings and fetch the chain a site serves (read-only); trusting a fetched certificate needs a person's approval and is recorded.
   Workbench side still needed: a Trust button (or a card the person answers) that calls `cert.trust` as the person; `cert.settings`, `cert.chain` and `cert.trust` (gui surface, the person only, recorded in `.playblocks/certs/`) are built.
 

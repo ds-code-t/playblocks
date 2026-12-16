@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { OpContext } from '../registry/index.ts';
 import { runsDiff } from './logtools.ts';
-import { exportHar, exportOtel, runsBaseline, runsTrend } from './trend.ts';
+import { exportHar, exportOtel, exportPerfetto, runsBaseline, runsTrend } from './trend.ts';
 
 function step(key: string, title: string, ok: boolean, ms: number, hash: string, def = 'def1') {
   const [file, line] = [key.split(':')[0], Number(key.split(':')[1])];
@@ -205,6 +205,17 @@ test('runs.baseline, runs.trend, runs.diff, export.har and export.otel read the 
   const many = JSON.parse(readFileSync(launch.traces, 'utf8')) as unknown[];
   assert.ok(Array.isArray(many));
   assert.equal(launch.runs, 1);
+
+  // A Perfetto trace: a lane per run, what lasts as a slice, the rest as instants.
+  const pf = (await exportPerfetto.run({ run: 'Lfail' }, ctx)) as { file: string; runs: number };
+  const trace = JSON.parse(readFileSync(pf.file, 'utf8')) as {
+    traceEvents: { ph: string; name: string; ts?: number; dur?: number; tid?: number }[];
+  };
+  assert.equal(pf.runs, 1);
+  assert.ok(trace.traceEvents.some((e) => e.ph === 'M' && e.name === 'thread_name'));
+  const slices = trace.traceEvents.filter((e) => e.ph === 'X');
+  assert.ok(slices.length >= 1);
+  assert.ok(slices.every((e) => typeof e.ts === 'number' && (e.dur ?? 0) >= 1 && e.tid === 1));
 
   const cleared = (await runsBaseline.run(
     { run: 'Lgold/pay-0-r0', action: 'clear', tag: 'golden' },

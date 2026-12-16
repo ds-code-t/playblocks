@@ -1,4 +1,4 @@
-// OTLP-JSON and HAR, built from a run's own records. No library and no network call.
+// OTLP-JSON, HAR and a Perfetto trace, built from a run's own records. No library and no network call.
 import { createHash } from 'node:crypto';
 
 const SECRET = /^(authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token)$/i;
@@ -154,4 +154,62 @@ export function otelOf(
       ],
     },
   };
+}
+
+/** One log entry as the Perfetto trace reads it: when (ms from the run's start), how long, what. */
+export interface TraceEntry {
+  id: number;
+  t: number;
+  ms?: number;
+  k: string;
+  msg: string;
+  p?: number;
+  lvl?: string;
+  ok?: false;
+}
+
+/**
+ * A trace for Perfetto (ui.perfetto.dev) and chrome://tracing, in the Trace Event JSON format: each
+ * run is a thread of its own, an entry that lasts (a test, a step, a phrase, a call) is a slice
+ * nested by time, and one that does not (a log line, a save, an error) is an instant on its run.
+ * Times are microseconds from the earliest run's start.
+ */
+export function perfettoOf(runs: { id: string; title: string; startedAt: string; entries: TraceEntry[] }[]): {
+  traceEvents: unknown[];
+  displayTimeUnit: 'ms';
+} {
+  const starts = runs.map((r) => Date.parse(r.startedAt)).filter((x) => !Number.isNaN(x));
+  const zero = starts.length ? Math.min(...starts) : 0;
+  const events: unknown[] = [{ ph: 'M', pid: 1, name: 'process_name', args: { name: 'playblocks' } }];
+  runs.forEach((r, i) => {
+    const tid = i + 1;
+    const base = Number.isNaN(Date.parse(r.startedAt)) ? 0 : Date.parse(r.startedAt) - zero;
+    const us = (ms: number) => Math.round((base + ms) * 1000);
+    events.push({ ph: 'M', pid: 1, tid, name: 'thread_name', args: { name: r.title || r.id } });
+    for (const e of r.entries) {
+      const args = {
+        id: e.id,
+        ...(e.p !== undefined ? { parent: e.p } : {}),
+        ...(e.lvl ? { level: e.lvl } : {}),
+        ...(e.ok === false ? { ok: false } : {}),
+        run: r.id,
+      };
+      // A test and a step are written when they start; anything else that lasts, when it ends.
+      const from =
+        typeof e.ms === 'number' && e.k !== 'test' && e.k !== 'step' ? Math.max(0, e.t - e.ms) : e.t;
+      if (typeof e.ms === 'number')
+        events.push({
+          ph: 'X',
+          pid: 1,
+          tid,
+          ts: us(from),
+          dur: Math.max(1, Math.round(e.ms * 1000)),
+          name: e.msg,
+          cat: e.k,
+          args,
+        });
+      else events.push({ ph: 'i', s: 't', pid: 1, tid, ts: us(e.t), name: e.msg, cat: e.k, args });
+    }
+  });
+  return { traceEvents: events, displayTimeUnit: 'ms' };
 }

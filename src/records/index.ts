@@ -56,7 +56,16 @@ export {
   type DiffStep,
   type Divergence,
 } from './diverge.ts';
-export { harOf, otelOf, redactHeaders, type HarRow, type OtelLog, type OtelStep } from './export.ts';
+export {
+  harOf,
+  otelOf,
+  perfettoOf,
+  redactHeaders,
+  type HarRow,
+  type OtelLog,
+  type OtelStep,
+  type TraceEntry,
+} from './export.ts';
 export {
   KEEP_RUNS_DAYS,
   KEEP_RUNS_SIZE,

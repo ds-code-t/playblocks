@@ -9,6 +9,7 @@ import {
   harOf,
   type HarRow,
   otelOf,
+  perfettoOf,
   readLog,
   type RunRecord,
   scriptVersion,
@@ -234,6 +235,34 @@ export const exportHar = defineOp({
     mkdirSync(join(results, r.id), { recursive: true });
     writeFileSync(file, JSON.stringify(harOf(rows, r.startedAt)));
     return { file, entries: rows.length };
+  },
+});
+
+export const exportPerfetto = defineOp({
+  name: 'export.perfetto',
+  summary:
+    'Write a Perfetto trace (Trace Event JSON) of a run or a launch: steps, phrases and calls as nested slices, logs as instants, a lane per run; open it in ui.perfetto.dev. No network call',
+  tags,
+  params: { run: { type: 'string', required: true, pos: 0, desc: 'a run id or a launch id' } },
+  async run(i: { run: string }, ctx) {
+    const { runOf } = await import('./logtools.ts');
+    const results = resultsDir(ctx.cwd);
+    const launch = listLaunches(results).find((l) => l.id === i.run);
+    const runs = launch ? listRecords(results, launch.id) : [runOf(results, i.run)];
+    if (!runs.length) throw new PbError('E_NOT_FOUND', `no runs in "${i.run}"`);
+    const dir = join(results, launch ? launch.id : runs[0].id);
+    mkdirSync(dir, { recursive: true });
+    const trace = perfettoOf(
+      runs.map((r) => ({
+        id: r.id,
+        title: r.test.title,
+        startedAt: r.startedAt,
+        entries: readLog(join(results, r.id)),
+      })),
+    );
+    const file = join(dir, 'trace.perfetto.json');
+    writeFileSync(file, JSON.stringify(trace));
+    return { file, runs: runs.length, events: trace.traceEvents.length, open: 'https://ui.perfetto.dev' };
   },
 });
 

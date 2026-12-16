@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (382)
+## Operation (383)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -95,6 +95,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `evidence` | One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked | `npx playblocks evidence <target>` |
 | `export.har` | Write a HAR of one run. Secret headers are redacted. The file is the result, not the reply | `npx playblocks export.har <run>` |
 | `export.otel` | Write OTLP-JSON traces and logs for a run or a launch. No network call | `npx playblocks export.otel <run>` |
+| `export.perfetto` | Write a Perfetto trace (Trace Event JSON) of a run or a launch: steps, phrases and calls as nested slices, logs as instants, a lane per run; open it in ui.perfetto.dev. No network call | `npx playblocks export.perfetto <run>` |
 | `failures.groups` | Failures of a launch grouped by signature (the same failure in many tests), with counts, first seen and machines | `npx playblocks failures.groups` |
 | `fields.suggest` | The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read) | `npx playblocks fields.suggest <name>` |
 | `find` | Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions) | `npx playblocks find <q>` |
