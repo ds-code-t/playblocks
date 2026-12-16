@@ -1,4 +1,5 @@
 // Agent operations over live sessions, the session manager, and the local session host.
+import { certOps } from './certs.ts';
 import { devtoolsOps } from './devtools.ts';
 import { dialogOp, stepOp } from './drivestep.ts';
 import { hostOps } from './hostops.ts';
@@ -32,4 +33,4 @@ export { attachAttention } from './attention.ts';
 export { matchesView, viewSentence } from './views.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
 export { runOnDriver } from './drivestep.ts';
-export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...phase70Ops, stepOp, dialogOp];
+export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...phase70Ops, ...certOps, stepOp, dialogOp];

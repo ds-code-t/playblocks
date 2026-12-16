@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (379)
+## Operation (382)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -38,6 +38,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `cdp.sessions` | How many DevTools sessions this page has opened (one shared session stays at 1) | `npx playblocks cdp.sessions` |
 | `cdp.subscribe` | Listen for DevTools events on the session page. Rows arrive on watch as kind cdp | `npx playblocks cdp.subscribe <events>` |
 | `cdp.unsubscribe` | Stop DevTools events. With no names, stop all of them | `npx playblocks cdp.unsubscribe` |
+| `cert.chain` | Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment | `npx playblocks cert.chain intranet.example.com:8443` |
+| `cert.settings` | The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only | `npx playblocks cert.settings` |
+| `cert.trust` | Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS | `npx playblocks cert.trust <address> --fingerprint <fingerprint>` |
 | `chat.answer` | The person answers a question card | `npx playblocks chat.answer --qid <qid> --value <value>` |
 | `chat.dock` | Put a popped-out chat back into the page: the panel returns and the chat window closes | `npx playblocks chat.dock` |
 | `chat.open` | Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows | `npx playblocks chat.open` |

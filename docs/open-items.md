@@ -78,6 +78,7 @@ Capture, records and runs:
 - Live reporting: a block that sends results to an always-on dashboard server as they happen.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
 - Certificate tools for agents: read the machine's proxy and certificate settings and fetch the chain a site serves (read-only); trusting a fetched certificate needs a person's approval and is recorded.
+  Workbench side still needed: a Trust button (or a card the person answers) that calls `cert.trust` as the person; `cert.settings`, `cert.chain` and `cert.trust` (gui surface, the person only, recorded in `.playblocks/certs/`) are built.
 
 Platforms:
 
