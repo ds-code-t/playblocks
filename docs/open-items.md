@@ -71,7 +71,6 @@ Capture, records and runs:
 
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
 - The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
-- The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.
 - Composite C7: facts cached per node with a dirty bit and a generation; evaluation stops early when nothing changed.
 - Live reporting: a block that sends results to an always-on dashboard server as they happen.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.

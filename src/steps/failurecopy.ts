@@ -30,6 +30,7 @@ import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, diagnosisMay } from './settings.ts';
 import { fullAxTree } from './axtree.ts';
+import { checkCopy } from './copycheck.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -71,6 +72,10 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     });
     copyHtml = copy.html;
     if (copy.html) {
+      // The self-check: the copy drawn again beside the live viewport; marked when they differ.
+      const checked = await checkCopy(page, copy.html).catch(() => ({ html: copy.html!, check: undefined }));
+      copy.html = checked.html;
+      copyHtml = checked.html;
       const f = join(dir, 'copy.html');
       writeFileSync(f, maskText(copy.html));
       kept.files.push('diagnosis/copy.html');
@@ -80,6 +85,10 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       out.push(
         `- The complete copy of the page (every frame and shadow root, typed values, no scripts; ${copy.frames} frame(s), ${copy.shadows} shadow root(s), ${copy.ms} ms${copy.note ? `; ${copy.note}` : ''}): \`diagnosis/copy.html\``,
       );
+      if (checked.check && !checked.check.reliable)
+        out.push(
+          `- The copy differs from what was on screen in ${Math.round(checked.check.differs * 100)}% of the viewport: its positions and pictures are not reliable (the composite's are)`,
+        );
     } else out.push(`- No complete copy: ${copy.note}`);
   } catch (e) {
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
