@@ -112,6 +112,7 @@
     <div id="canvas-bar" role="toolbar" aria-label="Canvas">
       <span id="file-name" class="muted">no file open</span>
       <fieldset id="mode" class="segmented" aria-label="View"><button id="mode-steps" type="button" aria-pressed="true" title="Steps: the open file as blocks you edit">Steps</button><button id="mode-picture" type="button" aria-pressed="false" title="Picture mode: the page each step acted on, saved by the last run">Picture</button></fieldset>
+      <fieldset id="look" class="segmented" aria-label="Look of the steps"><button id="look-text" type="button" aria-pressed="true" title="Text: the steps read like text, their blocks faint; a step lights up under the pointer and shows in full while you edit it">Text</button><button id="look-blocks" type="button" aria-pressed="false" title="Blocks: every block and division at full strength">Blocks</button></fieldset>
       <button id="code" type="button" disabled>Code</button>
       <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
       <select id="log-run" hidden title="The run the log view shows"></select>
@@ -287,6 +288,7 @@
 <script src="queryparts.js"></script>
 <script src="blocks.js"></script>
 <script src="sentence.js"></script>
+<script src="look.js"></script>
 <script src="selection.js"></script>
 <script src="testview.js"></script>
 <script src="playsel.js"></script>

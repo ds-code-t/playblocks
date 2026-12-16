@@ -1520,6 +1520,7 @@ window.pbBlocks = (() => {
         if (type === 'pb_line') {
           window.pbSentence.fromModel(b, m);
           if (m.hood) extra.hood = m.hood;
+          if (m.phrase) extra.phrase = m.phrase;
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
           if (m.params) extra.params = m.params;
@@ -1821,6 +1822,8 @@ window.pbBlocks = (() => {
           sentence: b.sentence_(),
           // The blocks as they stand, so the line opens again as it was left (a test switched away from).
           pieces: window.pbSentence.piecesFromBlocks(b),
+          // What the grammar read in the sentence as it was opened (until it is changed).
+          ...(d.phrase && b.sentence_() === d.sentence ? { phrase: d.phrase } : {}),
           ...(d.hood ? { hood: d.hood } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
@@ -2463,7 +2466,7 @@ window.pbBlocks = (() => {
           .filter((b) => b.group === g.id)
           .flatMap((b) => [
             { kind: 'label', text: b.name, 'web-class': 'pb-tool-label' },
-            starters[b.type] ?? { kind: 'block', type: b.type },
+            ...[].concat(starters[b.type] ?? { kind: 'block', type: b.type }),
           ]),
       },
     ]),

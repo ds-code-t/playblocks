@@ -6,6 +6,7 @@ Everything still open, easiest first within each section. Strike an item in the 
 
 - The examples gallery holds four examples (an inline if and else, an if over nested steps, a query with parts, checks). Fill it for every block kind once Dan has judged the look.
 - Judgment calls in the step blocks (2026-12-15), for review: an if with nothing after it is written `if X then:`; a dragged block opens no L under a plain step (nesting needs the colon, so a step is never nested by accident); a line whose last phrase is dragged away goes too; a phrase dropped on a filled slot goes in front of the one there; a query folds when it has a part or is longer than 34 characters; the Explorer's Tests tab shows test files only, with flows, element types and data in tabs of their own and the duplicate mode icons on the left rail gone.
+- Judgment calls in the look of the steps (2026-12-15), for review: Text is the view a test opens in (the choice is kept per browser); the role colours (action green, a quiet action such as save, wait or log sage, check orange, if and else violet, `in …` cyan, loop pink, a thing blue when acted on, a reference teal, text in brown); the regions (if violet, else slate, `in …` cyan, loop pink, inside what a colon found blue), only the innermost shown; a phrase is warm from 1 second, slow from 3 and very slow from 8 (a step from twice that), amber then a pulsing deep orange, red only for a failure; the badges sit on a phrase's lower edge; a thing's name and a text value show without quotes.
 
 - Whether "Edit the original" is offered for a definition shipped with PlayBlocks. Recommended: no (editing makes a copy; the installed package is never written to). It stays offered, behind a warning, for a definition a project profile owns.
 - Whether `where` (`the Cell where the text is "Ann"`) is needed beside `with`. Change nothing until Dan decides; look at it after the GUI and direct-use testing.
@@ -69,6 +70,8 @@ The editor:
 - Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
 - Removing any part of a query in place with × on hover (today its menu takes off the last part).
 - A value in a step is a text block: the reference picker of the pills (the data tree, layers, defaults, kinds) is not on it yet, nor the coloured outline of an external reference.
+- Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
+- The live sweep moves with the phrases a run reports; a phrase that reports nothing of its own (an if's condition) is passed over without its light.
 - An adverb or option on a phrase (`loosely`, `within 0.01`, `to the test`) offered from the phrase's own menu, each read by the grammar first; today it is typed into the line or comes from the gallery.
 
 Agents and the Workbench window:

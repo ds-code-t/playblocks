@@ -96,6 +96,16 @@
     });
   window.pbBlocks.enableNesting?.(ws);
   window.pbSentence.watch(ws);
+  // The look of the steps: Text (faint blocks, the step being edited in full) or Blocks.
+  window.pbLook.watch(ws);
+  const showLook = (v) => {
+    $('#look-text')?.setAttribute('aria-pressed', String(v === 'text'));
+    $('#look-blocks')?.setAttribute('aria-pressed', String(v === 'blocks'));
+  };
+  showLook(window.pbLook.view);
+  window.pbLook.onView(showLook);
+  $('#look-text')?.addEventListener('click', () => window.pbLook.setView('text'));
+  $('#look-blocks')?.addEventListener('click', () => window.pbLook.setView('blocks'));
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
     try {
@@ -3455,6 +3465,7 @@
       state.running = false;
       clearInterval(timer);
       clearInterval(pauses);
+      window.pbLook.clear(ws, 'live');
       for (const { b } of logView.stepBlocks())
         b.getSvgRoot()?.classList.remove(
           'pb-running',
@@ -4323,14 +4334,31 @@
                   .at(-1) === sentence,
             );
         b.getSvgRoot()?.classList.toggle('pb-trigger-last', fired.length > 0);
-        if (fired.length)
+        // The phrases as they ran, with the warnings logged while each ran: painted over the phrases.
+        const inStep = (e) =>
+          String(e.step ?? '')
+            .split(' > ')
+            .at(-1) === sentence &&
+          (typeof e.at !== 'number' || typeof st?.start !== 'number'
+            ? true
+            : e.at >= st.start && e.at <= st.start + (st.ms ?? 0) + 5);
+        const notes = off ? [] : (t?.notes ?? []).filter(inStep);
+        if (b.type === 'pb_line') {
+          const phrases = off ? [] : (t?.phrases ?? []).filter(inStep).map((e) => ({ ...e, warn: [] }));
+          for (const n of notes) (phrases.find((e) => e.at >= n.at) ?? phrases.at(-1))?.warn.push(n.msg);
+          const conditions = off ? [] : (t?.conditions ?? []).filter(inStep);
+          window.pbLook.markRun(b, off ? undefined : { ms: st.ms, ok: st.ok, phrases, conditions });
+        }
+        if (fired.length || notes.length)
           b.setWarningText?.(
-            `${st.ok ? '' : `Failed in this run: ${st.err ?? ''}\n`}${fired
-              .map(
+            [
+              ...(st.ok ? [] : [`Failed in this run: ${st.err ?? ''}`]),
+              ...fired.map(
                 (x) =>
                   `⚡ "${x.name}" fired here last time${x.stopped ? ' (it stopped the step)' : ''}; not replayed`,
-              )
-              .join('\n')}`,
+              ),
+              ...notes.map((n) => `⚠ ${n.msg}`),
+            ].join('\n'),
           );
         // Pills show the value each reference resolved to, in order (nested ones resolve first).
         let k = 0;
@@ -4385,9 +4413,26 @@
         const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
         // The running block has a highlighted border that moves along as the run goes.
         for (const { b } of this.stepBlocks()) b.getSvgRoot()?.classList.remove('pb-running');
+        window.pbLook.clear(ws, 'live');
         if (hit) {
           hit.b.select();
           hit.b.getSvgRoot()?.classList.add('pb-running');
+          // Inside the step: the phrases done so far fill in, a light sweeps over the one being run.
+          if (hit.b.type === 'pb_line') {
+            const visit = [];
+            for (let k = d.live.length - 1; k >= 0; k--) {
+              const e = d.live[k];
+              if (!e.step) continue;
+              if (String(e.step).split(' > ').at(-1) !== name) break;
+              visit.unshift(e);
+            }
+            const phrases = visit.filter((e) => e.type === 'phrase');
+            const since = phrases.at(-1)?.at ?? visit[0]?.at;
+            window.pbLook.markLive(hit.b, {
+              phrases,
+              elapsed: typeof since === 'number' ? Math.max(0, Date.now() - since) : 0,
+            });
+          }
         }
         // Triggers firing in this run show where they fire, this time.
         for (const ev of d.live.filter((e) => e.type === 'trigger')) {

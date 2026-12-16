@@ -27,7 +27,12 @@
         'build',
         'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
       ),
-      B('sb_value', 'value', 'build', 'A value as written: "text", a number, or {{a reference}}.'),
+      B(
+        'sb_value',
+        'value or reference',
+        'build',
+        'A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text.',
+      ),
       B(
         'sb_do',
         'action',

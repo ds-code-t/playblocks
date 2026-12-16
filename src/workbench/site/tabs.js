@@ -10,9 +10,20 @@
   /** @type {{file: string, baseline: string, dirty: boolean, held?: object}[]} */
   const tabs = [];
   let active = '';
+  /** The model as text with its keys in order, so a test laid out again from its blocks compares equal. */
+  const sorted = (v) =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, sorted(v[k])]),
+          )
+        : v;
   const modelText = () => {
     try {
-      return JSON.stringify(app().currentModel());
+      return JSON.stringify(sorted(app().currentModel()));
     } catch {
       return '';
     }

@@ -1793,17 +1793,101 @@ details.setting-group > summary {
   font-size: 0.85em;
 }
 
-/* ---- sentence blocks (sentence.js): the query object, the joint, the verb ---- */
-/* The query object is one entity: a light body with a strong border, so it reads as a thing apart. */
+/* ---- the look of the step blocks (sentence.js, look.js) ----
+   The colour of a block is its role (--c); the region it runs in is drawn behind it by look.js. */
+:root {
+  --sb-canvas: #1a1e26;
+  --sb-ink: #e6e9ef;
+  --sb-quiet-ink: #9aa3b2;
+  --sb-words: #fcd9a8;
+  --sb-chip-ink: #5eead4;
+}
+:root[data-theme="light"] {
+  --sb-canvas: #f4f5f7;
+  --sb-ink: #1f2937;
+  --sb-quiet-ink: #6b7280;
+  --sb-words: #854d0e;
+  --sb-chip-ink: #0f766e;
+}
+g.sb-s {
+  --c: #64748b;
+}
+g.sb-line {
+  --c: #475569;
+}
+g.sb-do {
+  --c: #16a34a;
+}
+/* Save, wait, log …: an action that does not work the page is muted. */
+g.sb-do.sb-r-rest {
+  --c: #5f8a74;
+}
+g.sb-check {
+  --c: #ea580c;
+}
+g.sb-if,
+g.sb-else {
+  --c: #7c3aed;
+}
+g.sb-within {
+  --c: #0891b2;
+}
+g.sb-other.sb-r-loop {
+  --c: #db2777;
+}
+/* A thing takes the colour of what its phrase does with it. */
+g.sb-query {
+  --c: #2563eb;
+}
+g.sb-check g.sb-query {
+  --c: #ea580c;
+}
+g.sb-if g.sb-query,
+g.sb-else g.sb-query {
+  --c: #7c3aed;
+}
+g.sb-within g.sb-query {
+  --c: #0891b2;
+}
+g.sb-r-loop g.sb-query {
+  --c: #db2777;
+}
+g.sb-value {
+  --c: #64748b;
+}
+g.sb-value.sb-v-ref {
+  --c: #0d9488;
+}
+g.sb-s > .blocklyPathLight,
+g.sb-s > .blocklyPathDark {
+  display: none;
+}
+/* Blocks: every division at full strength. */
+g.sb-phrase > .blocklyPath {
+  fill: var(--c);
+  stroke: color-mix(in srgb, var(--c) 62%, #000);
+  stroke-width: 1.5px;
+}
+g.sb-line > .blocklyPath {
+  fill: color-mix(in srgb, var(--c) 30%, var(--sb-canvas));
+  stroke: color-mix(in srgb, var(--c) 70%, var(--sb-canvas));
+  stroke-width: 1.5px;
+}
+/* The query object is one entity: a light body with a strong border; the parts clipped on it are
+   lighter shades of the same colour. */
 g.sb-query > .blocklyPath {
-  fill: #eef4ff;
-  stroke: #2563eb;
+  fill: color-mix(in srgb, var(--c) 10%, #fff);
+  stroke: var(--c);
   stroke-width: 2.5px;
 }
-/* Its own words are dark on its light body (the words of what is clipped on keep their own colours). */
+g.sb-query g.sb-query > .blocklyPath {
+  fill: color-mix(in srgb, var(--c) 18%, #fff);
+  stroke: color-mix(in srgb, var(--c) 65%, #fff);
+  stroke-width: 1.5px;
+}
 g.sb-query > g > text.blocklyText,
 g.sb-query > g > text {
-  fill: #1e3a8a !important;
+  fill: color-mix(in srgb, var(--c) 55%, #000) !important;
 }
 g.sb-query > g.blocklyEditableField > rect,
 g.sb-query > g.blocklyDropdownField > rect {
@@ -1814,30 +1898,250 @@ g.sb-query.blocklyCollapsed > .blocklyPath {
   stroke-dasharray: none;
   stroke-width: 3px;
 }
-/* A value is a small grey pill. */
+/* A value: its words without quotes, a reference as a teal chip without braces. */
 g.sb-value > .blocklyPath {
-  stroke: #5b6474;
+  fill: #f8fafc;
+  stroke: #94a3b8;
+  stroke-width: 1.5px;
 }
-/* The joint of a check (`is visible`, `equals`): its own colour between the two sides. */
+g.sb-value.sb-v-ref > .blocklyPath {
+  fill: color-mix(in srgb, #0d9488 14%, #fff);
+  stroke: #0d9488;
+}
+g.sb-value > g.sb-words > text,
+g.sb-query > g.sb-words > text {
+  fill: #854d0e !important;
+}
+g.sb-value > g.sb-words > rect {
+  fill: #fff !important;
+  fill-opacity: 1 !important;
+}
+g.sb-chip > rect {
+  fill: #0d9488 !important;
+  fill-opacity: 1 !important;
+  stroke: none !important;
+  rx: 9px;
+  ry: 9px;
+}
+g.sb-chip > text {
+  fill: #f0fdfa !important;
+  font-weight: 600;
+}
+g.sb-value > g.sb-resolved > text {
+  fill: #0f766e !important;
+  font-style: italic;
+}
+/* The joint of a check (`is visible`, `equals`): a light shade of its phrase's colour, between the two sides. */
 g.sb-joint > rect,
 g.sb-joint .blocklyFieldRect {
-  fill: #f59e0b !important;
+  fill: color-mix(in srgb, var(--c) 30%, #fff) !important;
   fill-opacity: 1 !important;
-  stroke: #b45309 !important;
+  stroke: color-mix(in srgb, var(--c) 70%, #000) !important;
 }
 g.sb-joint text {
-  fill: #1f1300 !important;
+  fill: color-mix(in srgb, var(--c) 55%, #000) !important;
   font-weight: 700;
 }
 /* The action word reads as the verb. */
 g.sb-verb > rect,
 g.sb-verb .blocklyFieldRect {
-  fill: #14532d !important;
+  fill: color-mix(in srgb, var(--c) 55%, #000) !important;
   fill-opacity: 1 !important;
 }
 g.sb-verb text {
-  fill: #ecfdf5 !important;
+  fill: #ffffff !important;
   font-weight: 700;
+}
+g.sb-keyword > text {
+  font-weight: 700;
+}
+/* The colon in its region's colour: the same colour as the bar beside the steps under it. */
+g.sb-line[data-region="if"] > g.sb-tail > text {
+  fill: #a78bfa !important;
+}
+g.sb-line[data-region="else"] > g.sb-tail > text {
+  fill: #cbd5e1 !important;
+}
+g.sb-line[data-region="within"] > g.sb-tail > text {
+  fill: #22d3ee !important;
+}
+g.sb-line[data-region="ctx"] > g.sb-tail > text {
+  fill: #60a5fa !important;
+}
+g.sb-line[data-region="loop"] > g.sb-tail > text {
+  fill: #f472b6 !important;
+}
+g.sb-line.sb-colon > g.sb-tail > text {
+  font-weight: 800;
+  font-style: normal;
+  opacity: 1;
+}
+/* The selected block keeps its glow over the role colours. */
+g.sb-s.blocklySelected > .blocklyPath {
+  stroke: #f59e0b !important;
+  stroke-width: 3px !important;
+}
+/* Regions (look.js): a wash behind the stretch of a line, a band along its foot, a bar beside the
+   steps under a colon. */
+g.sb-paint {
+  pointer-events: none;
+}
+g.sb-paint .sb-wash {
+  opacity: 0.26;
+  pointer-events: auto;
+}
+g.sb-paint .sb-band,
+g.sb-paint .sb-bracket {
+  opacity: 0.95;
+}
+/* Text: the steps read like text. The blocks are faint; a hovered step lifts; the step being
+   edited (sb-full) shows in full. Words keep a hint of their role. */
+.pb-view-text g.sb-s:not(.sb-full) > .blocklyPath {
+  fill: color-mix(in srgb, var(--c) 5%, transparent);
+  stroke: color-mix(in srgb, var(--c) 20%, transparent);
+  stroke-width: 1px;
+}
+.pb-view-text g.sb-s.sb-lit:not(.sb-full) > .blocklyPath {
+  fill: color-mix(in srgb, var(--c) 14%, transparent);
+  stroke: color-mix(in srgb, var(--c) 60%, transparent);
+}
+.pb-view-text g.sb-s:not(.sb-full) > g > text {
+  fill: var(--sb-ink) !important;
+  font-weight: 500;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g > rect {
+  fill-opacity: 0 !important;
+  stroke-opacity: 0 !important;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-verb > text,
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-keyword > text,
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-joint > text {
+  fill: color-mix(in srgb, var(--c) 75%, var(--sb-ink)) !important;
+  font-weight: 700;
+}
+.pb-view-text g.sb-r-rest:not(.sb-full) > g.sb-verb > text {
+  font-weight: 500;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-join > text,
+.pb-view-text g.sb-s:not(.sb-full) > g > text.sb-grip,
+.pb-view-text g.sb-s:not(.sb-full) > g > .sb-grip {
+  fill: var(--sb-quiet-ink) !important;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-words > text {
+  fill: var(--sb-words) !important;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-chip > rect {
+  fill: #0d9488 !important;
+  fill-opacity: 0.14 !important;
+  stroke: #0d9488 !important;
+  stroke-opacity: 0.55 !important;
+}
+.pb-view-text g.sb-s:not(.sb-full) > g.sb-chip > text {
+  fill: var(--sb-chip-ink) !important;
+  font-weight: 600;
+}
+.pb-view-text g.sb-line:not(.sb-full) > g.sb-paint .sb-wash {
+  opacity: 0.12;
+}
+.pb-view-text g.sb-line.sb-lit:not(.sb-full) > g.sb-paint .sb-wash {
+  opacity: 0.22;
+}
+/* The dropdown arrows show only on a step under the pointer or being edited. */
+.pb-view-text g.sb-s:not(.sb-full):not(.sb-lit) > g > text > tspan {
+  fill-opacity: 0 !important;
+}
+.pb-view-text g.sb-line:not(.sb-full):not(.sb-lit) > g.sb-paint .sb-band {
+  opacity: 0.55;
+}
+/* A run over the phrases (look.js): the light over the phrase being run, the ones done, the warmth
+   of a slow one, a failure, a soft failure, a warning, a count and a time. */
+g.sb-mark {
+  pointer-events: none;
+}
+g.sb-mark .sb-done {
+  fill: #22c55e;
+  fill-opacity: 0.16;
+}
+g.sb-mark .sb-sweep {
+  mix-blend-mode: screen;
+}
+g.sb-mark .sb-warm {
+  fill: #f59e0b;
+}
+g.sb-mark .sb-warm-1 {
+  fill-opacity: 0.16;
+}
+g.sb-mark .sb-warm-2 {
+  fill-opacity: 0.3;
+}
+g.sb-mark .sb-warm-3 {
+  fill: #ea580c;
+  fill-opacity: 0.4;
+  animation: sb-strain 0.9s ease-in-out infinite alternate;
+}
+@keyframes sb-strain {
+  from {
+    fill-opacity: 0.2;
+  }
+  to {
+    fill-opacity: 0.55;
+  }
+}
+g.sb-mark .sb-fail {
+  fill: #dc2626;
+  fill-opacity: 0.2;
+  stroke: #dc2626;
+  stroke-width: 3px;
+}
+g.sb-mark .sb-soft {
+  fill: #dc2626;
+  fill-opacity: 0.08;
+  stroke: #dc2626;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+g.sb-mark .sb-warn {
+  stroke: #d97706;
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 2;
+}
+g.sb-ph-skipped {
+  opacity: 0.4;
+}
+g.sb-badge rect {
+  fill: #f59e0b;
+}
+g.sb-badge text {
+  font:
+    700 10px system-ui,
+    sans-serif;
+  fill: #1f1300;
+}
+g.sb-badge-heat-2 rect {
+  fill: #f97316;
+}
+g.sb-badge-heat-3 rect {
+  fill: #ea580c;
+}
+g.sb-badge-heat-3 text,
+g.sb-badge-count text {
+  fill: #ffffff;
+}
+g.sb-badge-count rect {
+  fill: #db2777;
+}
+g.sb-badge-held rect {
+  fill: #7c3aed;
+}
+g.sb-badge-not rect {
+  fill: #94a3b8;
+}
+g.sb-badge-held text,
+g.sb-badge-not text {
+  fill: #ffffff;
+}
+#look button[aria-pressed="true"] {
+  font-weight: 600;
 }
 /* The join between phrases and the line's colon are small and quiet. */
 g.sb-join text,
@@ -1847,8 +2151,8 @@ g.sb-tail text {
 }
 /* A line the grammar does not read. */
 g.sb-unread > .blocklyPath {
-  stroke: #dc2626;
-  stroke-width: 3px;
+  stroke: #dc2626 !important;
+  stroke-width: 3px !important;
 }
 /* The relation menu of a query: the grammar's words, a refused one greyed with its reason. */
 .sb-menu {

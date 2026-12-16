@@ -73,6 +73,7 @@
     });
     window.pbBlocks.enableNesting?.(ws);
     window.pbSentence.watch(ws);
+    window.pbLook.watch(ws);
     // Everything on it is kept as it lies (browser storage), loose values too.
     window.pbBlocks.watchRoot(ws, { keepsLoose: true });
     const saved = store.get();
@@ -239,6 +240,7 @@
   async function runExample() {
     if (!ws) return { ran: [] };
     $('#gallery-log').innerHTML = '';
+    window.pbLook.clear(ws);
     const sessions = await window.pbApi.call('session.list').catch(() => []);
     if (!sessions.length) await window.pbApi.call('session.start', { url: 'about:blank' });
     const ran = [];
@@ -260,16 +262,31 @@
         }
         say(text.length > 90 ? `${text.slice(0, 87)}…` : text, 'line');
         let held = true;
+        // While it runs a light sweeps over it; after, the phrases it ran are marked and the rest faded.
+        const t0 = Date.now();
+        window.pbLook.markLive(b, { phrases: [], elapsed: 0 });
+        const tick = setInterval(
+          () => window.pbLook.markLive(b, { phrases: [], elapsed: Date.now() - t0 }),
+          500,
+        );
         try {
           const [r] = await window.pbApi.call('step', { sentence: text });
           narrate(r.done);
           held = isElse ? true : lastHeld(r.done);
           mark(b, 'sb-ran');
           ran.push(text);
+          const phrases = (r.done ?? [])
+            .filter((x) => typeof x === 'string' && !/^(if:|log:|skipped |group)/.test(x))
+            .map((phrase) => ({ phrase, status: 'passed' }));
+          window.pbLook.markRun(b, { ms: Date.now() - t0, ok: true, phrases });
         } catch (e) {
           say(`  failed: ${e.message}`, 'failed');
           mark(b, 'sb-failed');
+          window.pbLook.markRun(b, { ms: Date.now() - t0, ok: false, phrases: [] });
           return false;
+        } finally {
+          clearInterval(tick);
+          window.pbLook.markLive(b, undefined);
         }
         const nested = b.getInputTargetBlock('THEN');
         if (nested) {

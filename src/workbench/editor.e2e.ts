@@ -123,8 +123,8 @@ test('flow calls open as blocks and save back; a sentence opens as a line of phr
   const value = await page.evaluate(() =>
     (window as any).pbWorkspace
       .getAllBlocks(true)
-      .find((x: any) => x.type === 'sb_value' && x.getFieldValue('V').includes('{{'))
-      ?.getFieldValue('V'),
+      .find((x: any) => x.type === 'sb_value' && x.value_().includes('{{'))
+      ?.value_(),
   );
   assert.equal(value, '"{{users.admin.name}}"');
   await page.evaluate(() => (window as any).pbOpenData('users'));
@@ -149,8 +149,8 @@ test('flow calls open as blocks and save back; a sentence opens as a line of phr
   await page.evaluate(() => {
     const b = (window as any).pbWorkspace
       .getAllBlocks(true)
-      .find((x: any) => x.type === 'sb_value' && x.getFieldValue('V').includes('{{'));
-    b.setFieldValue('"{{$lastNonEmpty(users.admin.name)}}"', 'V');
+      .find((x: any) => x.type === 'sb_value' && x.value_().includes('{{'));
+    b.setValue_('"{{$lastNonEmpty(users.admin.name)}}"');
     document.querySelector('#status')!.textContent = '';
   });
   await page.click('#save');

@@ -36,7 +36,7 @@ window.pbSentence = (() => {
   // ---- text of the blocks ----
   function operandText(b) {
     if (!b) return '"…"';
-    if (b.type === 'sb_value') return b.getFieldValue('V') ?? '';
+    if (b.type === 'sb_value') return b.value_();
     if (b.type === 'sb_query') return queryText(b);
     return '';
   }
@@ -130,11 +130,32 @@ window.pbSentence = (() => {
   }
 
   // ---- blocks ----
+  /** Actions that do not work the page: their phrases are drawn muted. */
+  const QUIET = (
+    'save|set|log|warn|trace|track|debug|forget|get|wait for|pause|resume|take a screenshot|' +
+    'audit the page|use|return|pass the test|fail|soft-fail|leave'
+  ).split('|');
+  const quiet = (verb) => {
+    const v = String(verb ?? '')
+      .trim()
+      .toLowerCase();
+    return QUIET.some((q) => v === q || v.startsWith(`${q} `));
+  };
+  const LOOP = /^(repeat|until|while|for each|every|each|whenever)\b/i;
+  /** The classes the look keys on: the kind of block, its role, and each field's part in it. */
   function decorate(b) {
     setTimeout(() => {
       if (!b.rendered || b.isDeadOrDying?.()) return;
       const root = b.getSvgRoot();
-      root?.classList.add(`sb-${b.type.replace(/^sb_|^pb_/, '')}`);
+      if (!root) return;
+      root.classList.add(`sb-${b.type.replace(/^sb_|^pb_/, '')}`, 'sb-s');
+      if (isPhrase(b)) root.classList.add('sb-phrase');
+      root.classList.toggle('sb-r-rest', b.type === 'sb_do' && quiet(b.getFieldValue('W0')));
+      root.classList.toggle('sb-r-loop', b.type === 'sb_other' && LOOP.test(phraseText(b).trim()));
+      if (b.type === 'sb_value') {
+        for (const k of ['ref', 'text', 'num', 'raw']) root.classList.remove(`sb-v-${k}`);
+        root.classList.add(`sb-v-${b.cut_ ? b.kind_ : 'raw'}`);
+      }
       for (const inp of b.inputList)
         for (const f of inp.fieldRow) {
           const g = f.getSvgRoot?.();
@@ -142,10 +163,17 @@ window.pbSentence = (() => {
           if (f.name?.startsWith('W') && b.tpl_?.[Number(f.name.slice(1))]?.joint)
             g.classList.add('sb-joint');
           if (f.name === 'W0' && b.type === 'sb_do') g.classList.add('sb-verb');
-          if (f.name === 'JOIN') g.classList.add('sb-join');
+          if (f.name?.startsWith('W') && b.type !== 'sb_do' && !b.tpl_?.[Number(f.name.slice(1))]?.joint)
+            g.classList.add('sb-keyword');
+          if (/^J\d+$/.test(f.name ?? '')) g.classList.add('sb-join');
           if (f.name === 'TAIL') g.classList.add('sb-tail');
           if (f.name === 'GHOSTELSE') g.classList.add('sb-ghost-else');
+          if (b.type === 'sb_value' && /^R\d+$/.test(f.name ?? '')) g.classList.add('sb-chip');
+          if (b.type === 'sb_value' && /^(T\d+|V)$/.test(f.name ?? '')) g.classList.add('sb-words');
+          if (b.type === 'sb_query' && f.name === 'NAME') g.classList.add('sb-words');
+          if (f.name === 'LABEL') g.classList.add('sb-resolved');
         }
+      window.pbLook?.paintSoon(b.workspace);
     });
   }
 
@@ -197,7 +225,10 @@ window.pbSentence = (() => {
                     () => VERBS().map((v) => `${v} `),
                     x.text,
                     (v) => {
-                      later(() => lineChanged(this));
+                      later(() => {
+                        decorate(this);
+                        lineChanged(this);
+                      });
                       return v;
                     },
                   )
@@ -228,7 +259,7 @@ window.pbSentence = (() => {
             tpl.splice(i + 1, 0, { slot });
             this.setTemplate_(tpl);
             const v2 = this.workspace.newBlock('sb_value');
-            v2.setFieldValue('"…"', 'V');
+            v2.loadExtraState({ raw: '"…"' });
             v2.initSvg?.();
             v2.render?.();
             this.getInput(`X${slot}`).connection.connect(v2.outputConnection);
@@ -249,30 +280,239 @@ window.pbSentence = (() => {
   const claimOptions = () => claims().map(([w]) => w);
   for (const kind of Object.keys(HUE)) B.Blocks[`sb_${kind}`] = phraseDef(kind);
 
+  /**
+   * Words written in quotes (a thing's name): shown and edited without the quotes, kept with them.
+   * Typing your own quotes keeps them as typed.
+   */
+  const QUOTED = /^(["'\u201c])([\s\S]*)(["'\u201d])$/;
+  class WordsField extends B.FieldTextInput {
+    getText_() {
+      return String(this.getValue() ?? '').replace(QUOTED, '$2');
+    }
+    getEditorText_(value) {
+      return String(value ?? '').replace(QUOTED, '$2');
+    }
+    getValueFromEditorText_(text) {
+      const t = String(text ?? '');
+      if (QUOTED.test(t)) return t;
+      const m = QUOTED.exec(String(this.getValue() ?? ''));
+      return m ? `${m[1]}${t}${m[3]}` : `"${t}"`;
+    }
+  }
+
+  // ---- values: text, a number, or references shown as chips (no braces, no quotes) ----
+  const QUOTES = [
+    ['"', '"'],
+    ["'", "'"],
+    ['\u201c', '\u201d'],
+  ];
+  const REF = /\{\{([\s\S]*?)\}\}/g;
+  /**
+   * A value as written, cut for showing: a quoted text (its words and the references in it), one
+   * reference on its own, or a number. Anything else (a list of values, a word) is shown as written.
+   */
+  function segmentsOf(raw) {
+    const s = String(raw ?? '');
+    const lone = /^\{\{([\s\S]*?)\}\}$/.exec(s);
+    if (lone && !lone[1].includes('{{') && !lone[1].includes('}}'))
+      return { open: '', close: '', segs: [{ t: 'ref', v: lone[1].trim(), raw: lone[1] }] };
+    for (const [o, c] of QUOTES) {
+      if (s.length < 2 || !s.startsWith(o) || !s.endsWith(c)) continue;
+      const inner = s.slice(o.length, s.length - c.length);
+      if (inner.includes(c) || inner.includes('\\')) return null;
+      const segs = [];
+      let at = 0;
+      for (const m of inner.matchAll(REF)) {
+        if (m.index > at) segs.push({ t: 'text', v: inner.slice(at, m.index) });
+        segs.push({ t: 'ref', v: m[1].trim(), raw: m[1] });
+        at = m.index + m[0].length;
+      }
+      if (at < inner.length || !segs.length) segs.push({ t: 'text', v: inner.slice(at) });
+      return { open: o, close: c, segs };
+    }
+    if (/^-?\d+(\.\d+)?$/.test(s)) return { open: '', close: '', segs: [{ t: 'num', v: s }] };
+    return null;
+  }
+  /** The value as written again, from its pieces (a reference left as it was keeps its spacing). */
+  function rawOf(cut) {
+    return (
+      cut.open +
+      cut.segs
+        .map((x) =>
+          x.t === 'ref' ? `{{${x.raw !== undefined && x.raw.trim() === x.v ? x.raw : x.v}}}` : x.v,
+        )
+        .join('') +
+      cut.close
+    );
+  }
+  /** A text field that says when its editor closes (the value is laid out again only then). */
+  class PieceField extends B.FieldTextInput {
+    onFinishEditing_(v) {
+      super.onFinishEditing_?.(v);
+      this.done_?.(v);
+    }
+  }
+  const VALUE_TIP =
+    'A value: text, a number, or a reference (the teal chip). Right-click to insert a reference.';
   B.Blocks.sb_value = {
     init() {
+      this.raw_ = '"…"';
       this.setOutput(true, 'Operand');
+      this.setInputsInline(true);
       this.setColour('#8a94a6');
-      this.appendDummyInput('VAL').appendField(
-        new B.FieldTextInput('"…"', (v) => {
-          later(() => lineChanged(this));
-          return v;
-        }),
-        'V',
-      );
-      this.setTooltip('A value as written: "text", a number, or {{a reference}}');
+      this.setTooltip(VALUE_TIP);
       // The value without its quotes (`{{x}}` for `"{{x}}"`): what the log view matches a run's values to.
       Object.defineProperty(this, 'text_', {
-        get: () => String(this.getFieldValue('V') ?? '').replace(/^(["'\u201c])([\s\S]*)["'\u201d]$/, '$2'),
+        get: () => String(this.value_() ?? '').replace(/^(["'\u201c])([\s\S]*)["'\u201d]$/, '$2'),
         configurable: true,
       });
+      this.layout_();
+    },
+    saveExtraState() {
+      return { raw: this.value_() };
+    },
+    loadExtraState(st) {
+      this.raw_ = st.raw ?? '"…"';
+      this.layout_();
+    },
+    /** The value as written (`"Order {{order.id}}"`), from its fields as they stand. */
+    value_() {
+      const cut = this.cut_;
+      if (!cut) return this.getField('V') ? this.getFieldValue('V') : this.raw_;
+      return rawOf({ ...cut, segs: this.liveSegs_() });
+    },
+    liveSegs_() {
+      return this.cut_.segs.map((x, i) => {
+        const f = this.getField(`${x.t === 'ref' ? 'R' : 'T'}${i}`);
+        return f ? { ...x, v: f.getValue() } : x;
+      });
+    },
+    /**
+     * Set the value as written. The chips and words are laid out again when the cut changes (a
+     * reference added or emptied, `{{…}}` typed into the words); a change is one undoable step.
+     */
+    setValue_(raw) {
+      const old = this.raw_;
+      if (raw !== old) {
+        this.raw_ = raw;
+        if (this.workspace && !this.isInFlyout)
+          B.Events.fire(
+            new B.Events.BlockChange(
+              this,
+              'mutation',
+              null,
+              JSON.stringify({ raw: old }),
+              JSON.stringify({ raw }),
+            ),
+          );
+      }
+      const shape = (c) => JSON.stringify(c ? [c.open, c.segs.map((x) => x.t)] : null);
+      const now = segmentsOf(raw);
+      const fieldsDiffer = now?.segs.some(
+        (x, i) => this.getField(`${x.t === 'ref' ? 'R' : 'T'}${i}`)?.getValue() !== x.v,
+      );
+      if (shape(now) !== shape(this.cut_) || fieldsDiffer) {
+        this.layout_();
+        if (this.rendered) render(this);
+      } else this.cut_ = now;
+      later(() => lineChanged(this));
+    },
+    /** An edit ended: an emptied reference goes, the value is written again and the line read again. */
+    commit_() {
+      later(() => {
+        if (this.isDeadOrDying?.()) return;
+        const cut = this.cut_;
+        if (!cut) return this.setValue_(this.value_());
+        let segs = this.liveSegs_().filter((x) => x.t !== 'ref' || x.v.trim());
+        if (!segs.length) segs = [{ t: 'text', v: '' }];
+        const quoted = cut.open || segs.length > 1 || segs.some((x) => x.t === 'text');
+        const open = cut.open || (quoted ? '"' : '');
+        const close = cut.open ? cut.close : open;
+        this.setValue_(rawOf({ open, close, segs }));
+      });
+    },
+    /** One field per word run and per reference; a value the cut does not take is one text field. */
+    layout_() {
+      const res = this.getInput('RES') ? this.getFieldValue('LABEL') : undefined;
+      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      const row = this.appendDummyInput('VAL');
+      const cut = segmentsOf(this.raw_);
+      this.cut_ = cut;
+      const field = (v, check) => {
+        const f = new PieceField(v, check);
+        f.SERIALIZABLE = false;
+        f.done_ = () => this.commit_();
+        return f;
+      };
+      if (!cut) {
+        this.kind_ = 'raw';
+        row.appendField(field(this.raw_), 'V');
+      } else {
+        this.kind_ =
+          cut.segs.length === 1 && cut.segs[0].t === 'ref'
+            ? 'ref'
+            : cut.segs[0]?.t === 'num'
+              ? 'num'
+              : 'text';
+        cut.segs.forEach((x, i) => {
+          if (x.t === 'ref')
+            row.appendField(
+              field(x.v, (v) =>
+                String(v)
+                  .replace(/^\s*\{\{|\}\}\s*$/g, '')
+                  .trim(),
+              ),
+              `R${i}`,
+            );
+          else row.appendField(field(x.v), `T${i}`);
+        });
+      }
+      if (res !== undefined) {
+        this.appendDummyInput('RES').appendField(new B.FieldLabel(res), 'LABEL');
+      }
+      decorate(this);
+    },
+    /** Put a reference at the end (a number or a lone reference becomes a text holding it). */
+    addRef_(name = 'name') {
+      const cut = this.cut_ ?? { open: '"', close: '"', segs: [{ t: 'text', v: this.value_() }] };
+      let segs = this.cut_ ? this.liveSegs_() : cut.segs.map((y) => ({ ...y }));
+      if (segs.length === 1 && segs[0].t === 'text' && !segs[0].v) segs = [];
+      if (segs[0]?.t === 'num') segs = [{ t: 'text', v: segs[0].v }];
+      const open = cut.open || '"';
+      const close = cut.open ? cut.close : '"';
+      const end = segs.at(-1);
+      if (end?.t === 'ref') segs.push({ t: 'text', v: ' ' });
+      else if (end?.t === 'text' && end.v && !/\s$/.test(end.v)) end.v += ' ';
+      segs.push({ t: 'ref', v: name });
+      this.setValue_(rawOf({ open, close, segs }));
+      this.editLast_('R');
+    },
+    /** Words after the last reference, to type into. */
+    addText_() {
+      const cut = this.cut_;
+      if (!cut) return;
+      const segs = this.liveSegs_();
+      segs.push({ t: 'text', v: ' …' });
+      this.setValue_(rawOf({ open: cut.open || '"', close: cut.open ? cut.close : '"', segs }));
+      this.editLast_('T');
+    },
+    /** Open the editor of the last chip or the last words (after the layout has drawn them). */
+    editLast_(prefix) {
+      setTimeout(() => {
+        const f = [...this.inputList.flatMap((i) => i.fieldRow)]
+          .filter((x) => x.name?.startsWith(prefix))
+          .at(-1);
+        try {
+          f?.showEditor?.();
+        } catch {}
+      }, 60);
     },
     /** Log view: the value it resolved to in the run, shown after it (undefined shows the value alone). */
     showResolved_(info) {
       this.resolved_ = info;
       if (!info) {
         if (this.getInput('RES')) this.removeInput('RES');
-        this.setTooltip('A value as written: "text", a number, or {{a reference}}');
+        this.setTooltip(VALUE_TIP);
         return;
       }
       const shown = typeof info.value === 'string' ? `"${info.value}"` : JSON.stringify(info.value);
@@ -283,7 +523,7 @@ window.pbSentence = (() => {
       );
     },
     toString() {
-      return this.getFieldValue('V');
+      return this.value_();
     },
   };
 
@@ -335,7 +575,7 @@ window.pbSentence = (() => {
         const h = this.head_;
         if (h.det !== undefined) head.appendField(openDropdown(DETS, h.det, changed), 'DET');
         if (h.pos !== undefined) head.appendField(openDropdown(POSITIONS, h.pos, changed), 'POS');
-        if (h.name !== undefined) head.appendField(new B.FieldTextInput(h.name, changed), 'NAME');
+        if (h.name !== undefined) head.appendField(new WordsField(h.name, changed), 'NAME');
         if (h.type !== undefined) head.appendField(openDropdown(TYPES, h.type, changed), 'TYPE');
       } else head.appendField(new B.FieldTextInput(this.head_.text ?? '', changed), 'HEAD');
       this.filters_.forEach((x, k) => {
@@ -459,6 +699,10 @@ window.pbSentence = (() => {
       this.slotsShown_();
     },
     sentence_() {
+      return lineText(this);
+    },
+    /** The step's text is its sentence as written (names keep their quotes here). */
+    toString() {
       return lineText(this);
     },
     /**
@@ -612,7 +856,7 @@ window.pbSentence = (() => {
       return b;
     }
     const b = newBlock(ws, 'sb_value');
-    b.setFieldValue(piece.text, 'V');
+    b.loadExtraState({ raw: piece.text });
     return b;
   }
   function buildFilters(q, objs) {
@@ -972,6 +1216,37 @@ window.pbSentence = (() => {
     (b) => (b.isCollapsed() ? zoom(b) : b.setCollapsed(true)),
     -4,
   );
+  // A value: a reference goes in as a chip (its name only, no braces or quotes).
+  add(
+    'sb_v_ref',
+    (b) => (b.kind_ === 'ref' ? 'Put it in a text, to add words around it' : 'Insert a reference'),
+    (b) => b?.type === 'sb_value',
+    (b) => {
+      if (b.kind_ === 'ref') {
+        const name = b.liveSegs_()[0].v;
+        b.setValue_(`"{{${name}}}"`);
+        b.addText_();
+      } else b.addRef_();
+    },
+    -3,
+  );
+  add(
+    'sb_v_words',
+    'Add words after it',
+    (b) => b?.type === 'sb_value' && b.kind_ === 'text' && b.cut_?.segs.at(-1)?.t === 'ref',
+    (b) => b.addText_(),
+    -3,
+  );
+  add(
+    'sb_v_make_ref',
+    'Make it a reference',
+    (b) => b?.type === 'sb_value' && b.kind_ !== 'ref',
+    (b) => {
+      b.setValue_('{{name}}');
+      b.editLast_('R');
+    },
+    -3,
+  );
   add(
     'sb_line_colon',
     (b) => (b.colon_ || b.nest_ ? 'Nest no steps under it' : 'Nest steps under it'),
@@ -1085,7 +1360,7 @@ window.pbSentence = (() => {
       person switched away from opens again as it was left, edits included. */
   function operandPieces(b) {
     if (!b) return { t: 'value', text: '"…"' };
-    if (b.type === 'sb_value') return { t: 'value', text: b.getFieldValue('V') ?? '' };
+    if (b.type === 'sb_value') return { t: 'value', text: b.value_() };
     const f = (n) => (b.getField(n) ? b.getFieldValue(n) : undefined);
     const q = { parts: b.parts_, filters: [] };
     if (b.parts_) {
@@ -1190,10 +1465,11 @@ window.pbSentence = (() => {
     ['within', 'in the 2nd Row:'],
     ['query', 'click the "Save" Button'],
     ['value', 'enter "Ada" into the "Name" Textbox'],
+    ['ref', 'enter {{user.name}} into the "Name" Textbox'],
   ];
   /** The serialized form of pieces (Blockly's JSON), for the toolbox and anything else that appends blocks. */
   function operandJson(p) {
-    if (p.t !== 'query') return { type: 'sb_value', fields: { V: p.text } };
+    if (p.t !== 'query') return { type: 'sb_value', extraState: { raw: p.text } };
     const q = p.q;
     const inputs = {};
     q.filters.forEach((f, k) => {
@@ -1248,11 +1524,14 @@ window.pbSentence = (() => {
       const ph = r.pieces.phrases;
       let json;
       if (k === 'line') json = lineJson(r.pieces);
-      else if (k === 'query' || k === 'value')
+      else if (k === 'query' || k === 'value' || k === 'ref')
         json = operandJson(ph[0].pieces.find((x) => (k === 'query' ? x.t === 'query' : x.t === 'value')));
       else json = phraseJson(k === 'else' ? ph.find((x) => x.kind === 'else') : ph[0]);
-      // Keyed by block type: the step is pb_line, the others sb_<kind>.
-      out[k === 'line' ? 'pb_line' : `sb_${k}`] = { kind: 'block', ...json };
+      // Keyed by block type: the step is pb_line, the others sb_<kind>; a value and a reference are
+      // two tools of the one value block.
+      const type = k === 'line' ? 'pb_line' : k === 'ref' ? 'sb_value' : `sb_${k}`;
+      const entry = { kind: 'block', ...json };
+      out[type] = out[type] ? [].concat(out[type], entry) : entry;
     });
     return out;
   }
