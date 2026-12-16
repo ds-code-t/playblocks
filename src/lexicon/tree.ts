@@ -371,8 +371,12 @@ export function writeOperand(o: Operand): string {
         if (o.vtype) parts.push(o.vtype);
       }
       if (o.test) parts.push(writeTest(o.test));
+      // A `that` clause joins the one before with `and` only when that one is a `that` clause too
+      // (`and that` needs a `that` before it): `containing "Open" that is a Row`.
+      const isThat = (f: Filter | undefined) =>
+        !!f && (f.kind === 'type' || f.kind === 'valued' || f.kind === 'state');
       o.filters.forEach((f, k) => {
-        if (k && f.kind !== 'state') parts.push('and');
+        if (k && f.kind !== 'state' && !(isThat(f) && !isThat(o.filters[k - 1]))) parts.push('and');
         if (f.kind === 'type') {
           parts.push(
             `that ${o.plural && !o.quant ? 'are' : 'is'} ${f.not ? 'not ' : ''}${/^[aeiou]/i.test(f.type) ? 'an' : 'a'} ${f.type}`,

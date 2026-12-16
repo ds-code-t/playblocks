@@ -977,7 +977,11 @@ export function effectiveProfile(
       const mine = folded.layers.at(-1)?.types.get(t.toLowerCase());
       const e = entryOf('types', t);
       if (!top && !e) continue;
-      const from = top ? layerName(top.from, me) : me;
+      // A type of the profiles in force is named by the layer of the chain that defines it last
+      // (Pega's own type shows as Pega's in Pega/Claims).
+      const definer = [...folded.layers].reverse().find((l) => l.types.has(t.toLowerCase()))?.name;
+      const nameOf = (f: string) => (f === 'the profile in force' && definer ? definer : layerName(f, me));
+      const from = top ? nameOf(top.from) : me;
       entries.push({
         section: 'types',
         key: top?.def ? t : t,
@@ -985,7 +989,7 @@ export function effectiveProfile(
         from,
         own: !!mine && !e?.from && from === me,
         ...(e ? { entry: e } : {}),
-        layers: src.map((x) => ({ from: layerName(x.from, me), value: plainDef(x.def) })),
+        layers: src.map((x) => ({ from: nameOf(x.from), value: plainDef(x.def) })),
       });
     }
     // The keyed sections: built-in shortcuts and programs are PlayBlocks' layer.
@@ -1078,7 +1082,7 @@ function layerName(from: string, me: string): string {
   if (m) {
     const parts = m[1].split(' > ');
     const tail = parts.at(-1)!;
-    return /^builtin:/i.test(tail) ? tail : parts.length > 1 ? tail : me;
+    return tail;
   }
   return from;
 }

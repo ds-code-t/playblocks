@@ -58,11 +58,9 @@ The editor:
 
 Agents and the Workbench window:
 
-- The data editor edits YAML, JSON and XML; a data file in TypeScript (data/plans.ts) opens as code. Adding a key with a nested object or list is done by adding a key and typing JSON, not yet from the menu.
 - Human mode cannot drive the block canvas: the toolbox's groups and the blocks are not on the outline's list of targets, and there is no click at a point on the screen, so a human-mode session on the Workbench stops at the canvas (found walking through the Workbench in human mode, 2026-12-15).
 
 - A size and time budget for `wb.snap`, set from a measured Windows run.
-- A nested profile's element types say which profile defines them in `profile.effective`.
 - Marks on the dashboard and ledger pages (`wb.mark` reaches only the Workbench window).
 - `guide.walkthrough` and `demo` with `wb:` targets in the Workbench window.
 - The agent's lock-out of the Workbench window (it covers the page only).
@@ -106,6 +104,5 @@ Platforms:
 
 - Mac and Linux desktop control: the Mac backend's first real run, a Linux and Mac full regression, composite C5 on Linux and the Mac helper's bulk read.
 - Split `src/steps/run.ts` and `grammar.ts` by verb family; features short of a test on every surface.
-- The lexicon's writer joins two filters with `and` (`the Element containing "Open" and that is a Row`), which the grammar refuses; the grammar's form has no `and` there.
 - An operation's example is its call shape unless it gives its own (`example` on `defineOp`); give the most used ones a real example.
 - Code comments still carry dates, batch numbers and decision labels ("batch 26", "G116", "held 2026-12-12"). They are history; rewrite each comment to say what the code does when the file is next touched.

@@ -350,3 +350,24 @@ test('G160: a pinned built-in profile of another version tags the test once and 
   assert.equal(view[0].own, true);
   assert.ok(view.some((e) => e.from === 'PlayBlocks' && e.key === 'covered' && e.replacedBy));
 });
+
+test("a nested profile's effective view names the profile that defines each type", async (t) => {
+  const { effectiveProfile } = await import('./profiles.ts');
+  const cwd = tempDir(t, 'pb-nested-');
+  mkdirSync(join(cwd, 'profiles/Pega/Claims'), { recursive: true });
+  writeFileSync(join(cwd, 'profiles/Pega/types.selectors.yaml'), 'categories:\n  Field: css=.pega-field\n');
+  writeFileSync(join(cwd, 'profiles/Pega/profile.ts'), 'export default profile({});\n');
+  writeFileSync(
+    join(cwd, 'profiles/Pega/Claims/types.selectors.yaml'),
+    'categories:\n  Claim card: css=.card\n',
+  );
+  writeFileSync(join(cwd, 'profiles/Pega/Claims/profile.ts'), 'export default profile({});\n');
+  t.after(() => {
+    ensureProfile(undefined, cwd);
+    resetCatalog();
+  });
+  const v = effectiveProfile(cwd, 'Pega/Claims');
+  const from = (k: string) => v.entries.find((e) => e.section === 'types' && e.key.toLowerCase() === k)?.from;
+  assert.equal(from('field'), 'Pega');
+  assert.equal(from('claim card'), 'Pega/Claims');
+});

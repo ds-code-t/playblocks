@@ -167,3 +167,16 @@ test('data.edit on XML: attributes, text and elements by key path, the declarati
   ]);
   assert.deepEqual(r.data, { users: { user: { '@id': '1', '@role': 'admin', name: 'Ada' } } });
 });
+
+test('data.edit adds a key holding an empty map or list, in YAML and JSON', () => {
+  const edit = (path: string, text: string, edits: unknown[]) =>
+    (dataEdit.run({ path, text, edits } as never, {} as never) as { data: unknown }).data;
+  assert.deepEqual(
+    edit('d/a.yaml', 'a: 1\n', [
+      { at: ['m'], set: {} },
+      { at: ['l'], set: [] },
+    ]),
+    { a: 1, m: {}, l: [] },
+  );
+  assert.deepEqual(edit('d/a.json', '{"a":[1]}', [{ at: ['a', 1], set: {} }]), { a: [1, {}] });
+});

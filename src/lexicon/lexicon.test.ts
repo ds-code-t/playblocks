@@ -675,3 +675,17 @@ describe('loops, waits and limits (batch 28)', () => {
     checkQuantifiedSlots([q('every Card'), q('every Panel')], 'drag', true);
   });
 });
+
+test('two filters are joined as the grammar reads them: `and that` only after a that clause', async () => {
+  const { writeOperand } = await import('./tree.ts');
+  const thing = (filters: unknown[]) =>
+    writeOperand({ kind: 'thing', det: 'the', type: 'Element', states: [], filters } as never);
+  const contains = {
+    kind: 'couple',
+    word: 'contains',
+    object: { kind: 'value', text: 'Open', quote: 'double' },
+  };
+  const row = { kind: 'type', type: 'Row' };
+  assert.equal(thing([contains, row]), 'Element containing "Open" that is a Row');
+  assert.equal(thing([row, { kind: 'valued' }]), 'Element that is a Row and that has a value');
+});

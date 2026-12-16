@@ -543,20 +543,23 @@
     });
     input.addEventListener('blur', () => finish(true));
   }
-  async function addKey(id) {
+  /** A new key (or item) holding a value to type, an empty map or an empty list. */
+  async function addKey(id, start = '') {
     const p = parseId(id);
     const doc = await loadFile(p.file);
     const v = valueAt(doc.data, p.at);
     if (Array.isArray(v)) {
       const at = [...p.at, v.length];
       D.open.add(id);
-      await edit(p.file, [{ at, set: '' }], keyId(p.file, at));
-      return editValue($(`#data-tree [data-id="${CSS.escape(keyId(p.file, at))}"]`));
+      await edit(p.file, [{ at, set: start }], keyId(p.file, at));
+      if (start === '') return editValue($(`#data-tree [data-id="${CSS.escape(keyId(p.file, at))}"]`));
+      D.open.add(keyId(p.file, at));
+      return draw();
     }
     let name = 'new key';
     for (let n = 2; v && Object.hasOwn(v, name); n++) name = `new key ${n}`;
     D.open.add(id);
-    await edit(p.file, [{ at: [...p.at, name], set: '' }], keyId(p.file, [...p.at, name]));
+    await edit(p.file, [{ at: [...p.at, name], set: start }], keyId(p.file, [...p.at, name]));
     rename($(`#data-tree [data-id="${CSS.escape(keyId(p.file, [...p.at, name]))}"]`));
   }
 
@@ -573,9 +576,21 @@
     const items = [];
     if (p.kind === 'key' && kindOfValue(v) === 'value')
       items.push(['Change the value', () => editValue(rowOf($(`#data-tree [data-id="${CSS.escape(id)}"]`)))]);
-    if (kindOfValue(v) === 'object' || (p.kind === 'file' && doc && !Array.isArray(doc.data)))
+    // A map or a list holds a map or a list too (an XML element holds elements by adding keys).
+    const nests = doc?.kind !== 'xml';
+    if (kindOfValue(v) === 'object' || (p.kind === 'file' && doc && !Array.isArray(doc.data))) {
       items.push(['Add a key', () => addKey(id)]);
-    if (Array.isArray(v)) items.push(['Add an item', () => addKey(id)]);
+      if (nests)
+        items.push(
+          ['Add a key holding a map', () => addKey(id, {})],
+          ['Add a key holding a list', () => addKey(id, [])],
+        );
+    }
+    if (Array.isArray(v)) {
+      items.push(['Add an item', () => addKey(id)]);
+      if (nests)
+        items.push(['Add a map item', () => addKey(id, {})], ['Add a list item', () => addKey(id, [])]);
+    }
     if (p.kind === 'key' && typeof p.at.at(-1) === 'string')
       items.push(['Rename', () => rename($(`#data-tree [data-id="${CSS.escape(id)}"]`))]);
     if (p.kind === 'key') items.push(['Delete', () => edit(p.file, [{ at: p.at, remove: true }])]);
