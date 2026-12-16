@@ -34,6 +34,8 @@ window.pbSentence = (() => {
   const isLine = (b) => b?.type === 'pb_line';
 
   // ---- text of the blocks ----
+  /** A filter the grammar read with nothing after its word ("that is finished") has no slot to fill. */
+  const bare = (obj) => !obj || (obj.t === 'value' && !obj.text);
   function operandText(b) {
     if (!b) return '"…"';
     if (b.type === 'sb_value') return b.value_();
@@ -46,7 +48,10 @@ window.pbSentence = (() => {
     return (
       head +
       b.filters_
-        .map((x, k) => `${f(`FW${k}`)}${operandText(b.getInputTargetBlock(`F${k}`))}${x.rest ?? ''}`)
+        .map((x, k) => {
+          const c = b.getInputTargetBlock(`F${k}`);
+          return `${f(`FW${k}`)}${!c && x.bare ? '' : operandText(c)}${x.rest ?? ''}`;
+        })
         .join('')
     );
   }
@@ -548,7 +553,11 @@ window.pbSentence = (() => {
         head: this.parts_
           ? { det: f('DET'), pos: f('POS'), name: f('NAME'), type: f('TYPE') }
           : { text: f('HEAD') },
-        filters: this.filters_.map((x, k) => ({ word: f(`FW${k}`) ?? x.word, rest: x.rest ?? '' })),
+        filters: this.filters_.map((x, k) => ({
+          word: f(`FW${k}`) ?? x.word,
+          rest: x.rest ?? '',
+          ...(x.bare ? { bare: true } : {}),
+        })),
       };
     },
     loadExtraState(st) {
@@ -850,7 +859,11 @@ window.pbSentence = (() => {
               ...(q.type !== undefined ? { type: q.type } : {}),
             }
           : { text: q.head },
-        filters: q.filters.map((f) => ({ word: f.word, rest: f.rest })),
+        filters: q.filters.map((f) => ({
+          word: f.word,
+          rest: f.rest,
+          ...(bare(f.obj) ? { bare: true } : {}),
+        })),
         build: q.filters.map((f) => f.obj),
       });
       return b;
@@ -1374,9 +1387,10 @@ window.pbSentence = (() => {
       q.head = [q.det, q.pos, q.name, q.type].filter(Boolean).join(' ');
     } else q.head = f('HEAD') ?? '';
     b.filters_.forEach((x, k) => {
+      const c = b.getInputTargetBlock(`F${k}`);
       q.filters.push({
         word: f(`FW${k}`) ?? x.word,
-        obj: operandPieces(b.getInputTargetBlock(`F${k}`)),
+        obj: !c && x.bare ? { t: 'value', text: '' } : operandPieces(c),
         rest: x.rest ?? '',
       });
     });
@@ -1486,7 +1500,11 @@ window.pbSentence = (() => {
               ),
             )
           : { text: q.head },
-        filters: q.filters.map((f) => ({ word: f.word, rest: f.rest })),
+        filters: q.filters.map((f) => ({
+          word: f.word,
+          rest: f.rest,
+          ...(bare(f.obj) ? { bare: true } : {}),
+        })),
       },
       inputs,
     };
@@ -1511,8 +1529,8 @@ window.pbSentence = (() => {
       inputs,
     };
   }
-  /** Toolbox entries for the main pieces, each built from the grammar's cut of a starter line. */
-  async function toolboxPieces() {
+  /** The main pieces as blocks, each built from the grammar's cut of a starter line (pbStarters). */
+  async function starterPieces() {
     const lines = STARTERS.map(([, t]) =>
       t === 'else' ? 'if {{x}}, click the "A" Button, else click the "B" Button' : t,
     );
@@ -1551,7 +1569,7 @@ window.pbSentence = (() => {
     zoom,
     watch,
     lineChanged,
-    toolboxPieces,
+    starterPieces,
     appendPhrase,
   };
 })();

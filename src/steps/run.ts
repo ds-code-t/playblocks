@@ -4849,7 +4849,7 @@ function notA(want: 'test' | 'flow', key: string, got: string): PbError {
 function noFlow(key: string): PbError {
   return new PbError('E_NOT_FOUND', `no flow called "${key}"`, {
     possibleCause:
-      'this may be because no flow (flow("Name", ...)) has this name, or it is not in the flows folder; a path reaches a flow anywhere (run flow "flows/checkout.ts > Checkout")',
+      'this may be because no flow (flow("Name", ...)) in the project has this name, or it is defined only in a test file that is not running; a path reaches a flow anywhere (run flow "flows/checkout.ts > Checkout")',
     candidates: flowNames().slice(0, 20),
   });
 }
@@ -6311,7 +6311,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return go();
       }
-      // A plain name looks in the flows folder; a path reaches any flow or test.
+      // A plain name is a flow's name, wherever it is defined; a path reaches any flow or test.
       if (isPathRef(key)) {
         const t = await pathTarget(key);
         // run flow "…": the kind is said, so a test at that path is refused.
@@ -7236,7 +7236,7 @@ export async function pb(
   ensureProfile(currentSettings().profile);
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
-  // A named selector may be a small flow in the flows folder: load them when one is named.
+  // A named selector may be a small flow anywhere in the project: load them when one is named.
   if (
     /(^|[\s"'(])@[\w.-]+/.test(sentence) &&
     !Object.keys(namedSelectors()).some((k) => sentence.includes(`@${k}`))

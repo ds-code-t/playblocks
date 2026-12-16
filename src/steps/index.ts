@@ -40,7 +40,8 @@ export { inBackground, settleBackground, waitFor, waitForState } from './backgro
 export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
 export { parked } from './parked.ts';
 export {
-  flowsDir,
+  fileDefines,
+  flowFiles,
   flowTests,
   flowTestsFile,
   isPathRef,

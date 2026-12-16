@@ -63,11 +63,8 @@
   });
   window.pbThemes = { dark: THEME, light: LIGHT };
   const themeNow = () => (document.documentElement.dataset.theme === 'light' ? LIGHT : THEME);
+  // No toolbox: the blocks to drag in are in the profile's tree, the right panel.
   const ws = Blockly.inject('blockly', {
-    toolbox: window.pbBlocks.TOOLBOX,
-    // The blocks to drag in sit on the canvas's right edge, beside the Inspector (what you build
-    // with); the Explorer on the left holds what you work on.
-    toolboxPosition: 'end',
     theme: themeNow(),
     trashcan: true,
     grid: { spacing: 22, length: 2, colour: '#2b3240', snap: true },
@@ -101,14 +98,56 @@
   window.pbSentence.watch(ws);
   // The look of the steps: Text (faint blocks, the step being edited in full) or Blocks.
   window.pbLook.watch(ws);
-  const showLook = (v) => {
-    $('#look-text')?.setAttribute('aria-pressed', String(v === 'text'));
-    $('#look-blocks')?.setAttribute('aria-pressed', String(v === 'blocks'));
+  // The sub-tabs of the open test: Text, Blocks, Picture, Code; exactly one shows.
+  let subTab = window.pbLook.view;
+  const showSubTabs = () => {
+    for (const [id, v] of [
+      ['#look-text', 'text'],
+      ['#look-blocks', 'blocks'],
+      ['#mode-picture', 'picture'],
+      ['#code', 'code'],
+    ])
+      $(id)?.setAttribute('aria-selected', String(subTab === v));
   };
-  showLook(window.pbLook.view);
-  window.pbLook.onView(showLook);
-  $('#look-text')?.addEventListener('click', () => window.pbLook.setView('text'));
-  $('#look-blocks')?.addEventListener('click', () => window.pbLook.setView('blocks'));
+  showSubTabs();
+  window.pbLook.onView((v) => {
+    if (subTab === 'text' || subTab === 'blocks') subTab = v;
+    showSubTabs();
+  });
+  /** Show one sub-tab of the open test (the others give way). */
+  async function setSubTab(v) {
+    if (v !== 'code' && !$('#code-view').hidden) {
+      $('#code-view').hidden = true;
+      $('#blockly').hidden = false;
+    }
+    if (v !== 'picture') window.pbPicture?.setMode('steps');
+    subTab = v;
+    if (v === 'text' || v === 'blocks') {
+      window.pbLook.setView(v);
+      Blockly.svgResize(ws);
+    } else if (v === 'picture') await window.pbPicture?.open();
+    else if (v === 'code') {
+      const [{ text }] = await call('spec.emit', { model: currentModel() });
+      setText('#code-text', text);
+      $('#code-view').hidden = false;
+      $('#blockly').hidden = true;
+    }
+    showSubTabs();
+    return { view: subTab };
+  }
+  $('#look-text')?.addEventListener('click', () => setSubTab('text'));
+  $('#look-blocks')?.addEventListener('click', () => setSubTab('blocks'));
+  $('#mode-picture')?.addEventListener('click', () =>
+    setSubTab('picture').catch((e) => status(e.message, true)),
+  );
+  /** Picture mode left on its own (a run opened, a step clicked): the steps' look shows again. */
+  function pictureShown(on) {
+    if (!on && subTab === 'picture') subTab = window.pbLook.view;
+    if (on) subTab = 'picture';
+    showSubTabs();
+  }
+  $('#undo')?.addEventListener('click', () => ws.undo(false));
+  $('#redo')?.addEventListener('click', () => ws.undo(true));
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
     try {
@@ -118,24 +157,84 @@
   // Blockly sizes itself to its box: a splitter or a collapsed panel changes the box.
   window.addEventListener('resize', () => Blockly.svgResize?.(ws));
 
-  // ---- editing code and data blocks, and viewing any block's code ----
+  // ---- a code block edits in place: double-click opens a small editor inside the step ----
+  let inline = null;
+  /** Fold the open in-place editor back to its one line, its text kept in the block. */
+  function foldInline() {
+    if (!inline) return;
+    const { block, host, before } = inline;
+    inline = null;
+    const v = host.querySelector('textarea').value;
+    host.remove();
+    if (v === before || block.isDisposed?.()) return;
+    window.pbBlocks.setData(block, { ...window.pbBlocks.getData(block), code: v });
+    block.setFieldValue(window.pbBlocks.firstLine(v), 'PREVIEW');
+    // The text lives in the block's data, which Blockly does not watch: the tab looks again.
+    window.pbTabs?.recheck();
+  }
+  function editInline(block) {
+    foldInline();
+    const d = window.pbBlocks.getData(block);
+    const r = block.getSvgRoot().getBoundingClientRect();
+    const host = document.createElement('div');
+    host.className = 'code-inline';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-label', 'Custom code');
+    host.style.left = `${Math.max(4, r.left)}px`;
+    host.style.top = `${Math.max(4, r.top)}px`;
+    host.style.minWidth = `${Math.max(320, r.width)}px`;
+    const ta = document.createElement('textarea');
+    ta.value = d.code ?? '';
+    const bar = document.createElement('div');
+    bar.className = 'code-inline-bar';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.textContent = 'Open in file';
+    open.title = 'The Code view of the file, at this line';
+    const hint = document.createElement('span');
+    hint.className = 'muted';
+    hint.textContent = 'Click away to fold it back';
+    bar.append(open, hint);
+    host.append(ta, bar);
+    document.body.append(host);
+    const ed = window.pbCodeMirror?.attach(ta, 'code');
+    inline = { block, host, before: ta.value };
+    open.addEventListener('click', async () => {
+      const first = (ta.value.split('\n')[0] ?? '').trim();
+      foldInline();
+      await setSubTab('code');
+      const view = editors.code?.view;
+      if (!view || !first) return;
+      const at = view.state.doc.toString().indexOf(first);
+      if (at >= 0) view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+      view.focus();
+    });
+    ed?.focus();
+    return host;
+  }
+  document.addEventListener(
+    'mousedown',
+    (e) => inline && !inline.host.contains(e.target) && foldInline(),
+    true,
+  );
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && inline && foldInline());
+  $('#blockly').addEventListener('dblclick', (e) => {
+    const g = e.target.closest?.('.blocklyDraggable[data-id]');
+    const b = g && ws.getBlockById(g.dataset.id);
+    if (b?.type === 'pb_code' && !b.isInFlyout) editInline(b);
+  });
+
+  // ---- editing data blocks, and viewing any block's code ----
   function editText(block) {
     const d = window.pbBlocks.getData(block);
-    const isCode = block.type === 'pb_code';
-    $('#editor-title').textContent = isCode
-      ? 'Custom code'
-      : `${block.getFieldValue('FORMAT').toUpperCase()} value`;
-    setText(
-      '#editor-text',
-      isCode ? (d.code ?? '') : (d.text ?? ''),
-      isCode ? 'code' : block.getFieldValue('FORMAT'),
-    );
+    $('#editor-title').textContent = `${block.getFieldValue('FORMAT').toUpperCase()} value`;
+    setText('#editor-text', d.text ?? '', block.getFieldValue('FORMAT'));
     $('#editor').returnValue = '';
     $('#editor').showModal();
     $('#editor').onclose = () => {
       if ($('#editor').returnValue !== 'ok') return;
       const v = $('#editor-text').value;
-      if (!isCode && block.getFieldValue('FORMAT') === 'json') {
+      if (block.getFieldValue('FORMAT') === 'json') {
         try {
           JSON.parse(v);
         } catch (e) {
@@ -143,10 +242,10 @@
           return;
         }
       }
-      if (isCode) d.code = v;
-      else d.text = v;
+      d.text = v;
       window.pbBlocks.setData(block, d);
       block.setFieldValue(window.pbBlocks.firstLine(v), 'PREVIEW');
+      window.pbTabs?.recheck();
     };
   }
   Blockly.ContextMenuRegistry.registry.register({
@@ -155,7 +254,7 @@
     displayText: 'Edit text…',
     preconditionFn: (s) =>
       s.block && (s.block.type === 'pb_code' || s.block.type === 'pb_data') ? 'enabled' : 'hidden',
-    callback: (s) => editText(s.block),
+    callback: (s) => (s.block.type === 'pb_code' ? editInline(s.block) : editText(s.block)),
     weight: 0,
   });
   Blockly.ContextMenuRegistry.registry.register({
@@ -980,7 +1079,7 @@
                       const [r] = await call('keys.rename', { from: key, to, apply: true });
                       status(`Renamed ${key} to ${to} in ${r.changed} place(s)`);
                       dlg.close('renamed');
-                      if (state.file) await open(state.file);
+                      if (state.file) await open(state.file, false, undefined, true);
                     } catch (e) {
                       status(e.message, true);
                     }
@@ -3005,7 +3104,8 @@
         root.initSvg();
         root.render();
         let last = null;
-        for (const t of ws.getTopBlocks(true)) {
+        // In the file's order (the order they were made in), never by where they lie.
+        for (const t of ws.getTopBlocks(false)) {
           if (t === root || t.outputConnection || !t.previousConnection || B.getData(t).parked) continue;
           (last ? last.nextConnection : root.getInput('BODY').connection).connect(t.previousConnection);
           last = t;
@@ -3024,7 +3124,6 @@
     }
     B.placeLoose(ws);
     B.refreshParked(ws);
-    drawTestBar();
   }
   /** The whole file as it stands now, with the canvas's edits put in at the test's place. */
   function fullModel() {
@@ -3041,6 +3140,7 @@
     window.pbSelection.keepFor(viewKey());
     state.test = pickTest(state.full, name);
     await showView();
+    await window.pbTabs?.opened(state.file, true);
     window.pbSelection.restoreFor(viewKey());
     await Blockly.renderManagement?.finishQueuedRenders?.();
     status(`${state.file}: ${state.test === TV.SETUP ? 'the file setup' : state.test.label}`);
@@ -3055,35 +3155,17 @@
     state.test = TV.pick(model, name) ?? TV.pick(model);
     await showView();
   }
-  function drawTestBar() {
-    const bar = $('#test-bar');
-    if (!bar) return;
-    bar.innerHTML = '';
-    const list = state.full ? TV.tests(state.full) : [];
-    bar.hidden = !state.file;
-    const add = (label, name, title) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.dataset.test = name;
-      b.textContent = label;
-      b.title = title;
-      b.setAttribute('aria-selected', String(viewName() === name));
-      bar.append(b);
-    };
-    for (const t of list) add(t.label, t.label, `Open the test "${t.label}" in the work area`);
-    add(
-      'File setup',
-      TV.SETUP,
-      'What the file holds outside its tests: hooks, code and groups (each test is one locked line)',
-    );
-  }
-  $('#test-bar')?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-test]');
-    if (b) switchTest(b.dataset.test).catch((err) => status(err.message, true));
-  });
-
-  async function open(file, quiet = false, testName = undefined) {
+  /**
+   * Open a test of a file (its first when none is named). The file already open keeps its edits:
+   * another of its tests is a switch, the same one stays; `fresh` reads it from disk again (after a
+   * save, or a change written to it on disk).
+   */
+  async function open(file, quiet = false, testName = undefined, fresh = false) {
+    if (!fresh && state.file === file && state.full) {
+      if (testName !== undefined && testName !== viewName()) return switchTest(testName);
+      await window.pbTabs?.opened(file, true);
+      return { file, test: viewName() };
+    }
     const [model] = await call('spec.open', { file });
     // Another file replaces the canvas: the open tab keeps its unsaved edits, nothing is lost.
     const kept = state.file && state.file !== file ? window.pbTabs?.holdActive() : false;
@@ -3097,7 +3179,7 @@
     await showView();
     $('#file-name').textContent = file;
     $('#start-hint')?.setAttribute('hidden', '');
-    for (const id of ['#save', '#code', '#run', '#log', '#split']) $(id).disabled = false;
+    for (const id of ['#save', '#code', '#run', '#last-run']) $(id).disabled = false;
     state.split = undefined;
     logView.data = undefined;
     if (logView.mode !== 'off') logView.refresh().catch(() => {});
@@ -3136,7 +3218,7 @@
         file: split.file,
         model: window.pbBlocks.save(ws, split.trailer, split.file),
       });
-    await open(state.file, true, viewName());
+    await open(state.file, true, viewName(), true);
     if (split) await openSplit(split.file);
     status(
       r.changed || r2?.changed ? `Saved ${state.file}${split ? ` and ${split.file}` : ''}` : 'No changes',
@@ -3144,26 +3226,12 @@
     return r;
   }
   $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));
-  $('#code').addEventListener('click', async () => {
-    const showing = !$('#code-view').hidden;
-    if (showing) {
-      $('#code-view').hidden = true;
-      $('#blockly').hidden = false;
-      Blockly.svgResize(ws);
-      return;
-    }
-    const [{ text }] = await call('spec.emit', { model: currentModel() });
-    setText('#code-text', text);
-    $('#code-view').hidden = false;
-    $('#blockly').hidden = true;
-  });
+  $('#code').addEventListener('click', () => setSubTab('code').catch((e) => status(e.message, true)));
   $('#code-apply').addEventListener('click', async () => {
     const [model] = await call('spec.parse', { text: $('#code-text').value });
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
-    $('#code-view').hidden = true;
-    $('#blockly').hidden = false;
-    Blockly.svgResize(ws);
+    await setSubTab(window.pbLook.view);
     status('Code applied to blocks (save to write the file)');
   });
   // "Make into…": this step and the ones below it become a flow (values
@@ -4360,8 +4428,7 @@
     },
     async toggle() {
       this.mode = this.mode === 'off' ? 'template' : this.mode === 'template' ? 'resolved' : 'off';
-      $('#log').textContent =
-        `Log: ${this.mode === 'off' ? 'off' : this.mode === 'template' ? 'templates' : 'resolved values'}`;
+      $('#last-run').value = this.mode;
       $('#replay').hidden = this.mode === 'off';
       if (this.mode === 'off') {
         this.upTo = undefined;
@@ -4699,34 +4766,12 @@
       const x = JSON.parse(dlg.returnValue);
       b.setFieldValue(x.kind, 'KIND');
       b.updateShape_(x.kind);
-      // A flow of the project's flows folder by its name; anything else by its path.
-      b.setFieldValue(
-        x.kind === 'call' ? x.name : x.kind === 'flow' && x.ref.startsWith('flows/') ? x.name : x.ref,
-        'NAME',
-      );
+      // A flow by its name (found wherever it is); anything else by its path.
+      b.setFieldValue(x.kind === 'call' || x.kind === 'flow' ? x.name : x.ref, 'NAME');
     };
   };
 
   // ---- split view: a second spec or flow beside this one; Save writes both ----
-  $('#split').onclick = async () => {
-    const files = await call('spec.list');
-    const all = [
-      ...new Set([
-        ...(files || []).map((f) => f.file ?? f),
-        ...((await call('blocks.list').catch(() => [])) || [])
-          .filter((d) => d.kind === 'flow')
-          .map((d) => d.file),
-      ]),
-    ].filter((f) => f !== state.file);
-    draw(html`${all.map((f) => html`<option value=${f}>${f}</option>`)}`, $('#split-file'));
-    const dlg = $('#split-dialog');
-    dlg.returnValue = '';
-    dlg.showModal();
-    dlg.onclose = () => {
-      if (dlg.returnValue === 'ok' && $('#split-file').value)
-        openSplit($('#split-file').value).catch((e) => status(e.message, true));
-    };
-  };
   async function openSplit(file) {
     const [model] = await call('spec.open', { file });
     state.split = { file, trailer: model.trailer };
@@ -4843,7 +4888,14 @@
     },
     weight: 5,
   });
-  $('#log').addEventListener('click', () => logView.toggle().catch((e) => status(e.message, true)));
+  // Last run: off, templates, values; the switch sets it directly.
+  $('#last-run').addEventListener('change', async (e) => {
+    try {
+      for (let i = 0; i < 3 && logView.mode !== e.target.value; i++) await logView.toggle();
+    } catch (err) {
+      status(err.message, true);
+    }
+  });
   window.pbLogView = logView;
 
   // ---- template references as pills ----
@@ -4867,13 +4919,37 @@
     else navigator.clipboard?.writeText(ref);
   });
 
-  // ---- sessions ----
+  // ---- Page and Record: one tool, a tab of the main area ----
   async function sessions() {
     const list = await call('session.list');
     draw(
       html`${list.map((s) => html`<li>${s.id} ${s.url || s.kind}${s.current ? ' ●' : ''}</li>`)}`,
       $('#sessions'),
     );
+    // With no page open it says so, with Open; then the page, its outline and Record.
+    $('#page-tool')?.toggleAttribute('data-empty', !list.length);
+    if (list.length && $('#page-tool')?.classList.contains('on') && !$('#outline').textContent)
+      $('#snap').click();
+    return list;
+  }
+  const pageTool = {
+    kind: 'page',
+    label: 'Page and Record',
+    title: 'The page: open one, see its outline, record what you do on it into steps',
+    dirty: () => false,
+    show() {
+      $('#page-tool').classList.add('on');
+      sessions().catch(() => {});
+    },
+    hide() {
+      $('#page-tool').classList.remove('on');
+    },
+    async save() {},
+  };
+  /** Open Page and Record in its tab. */
+  function openPageTool() {
+    window.pbTabs.openDoc('page', pageTool);
+    return { opened: 'page' };
   }
   $('#start').addEventListener('click', async () => {
     const url = $('#url').value.trim();
@@ -5088,7 +5164,7 @@
           .map((b) => ({ block: blockText(b), styles: stylesOf(b) })),
         selection: window.pbSelection.state(blockText),
         dashboard: dashQuery,
-        // The window's own layout: panels, sizes, Explorer mode, Inspector tab, theme.
+        // The window's own layout: panels, sizes, Explorer mode, theme.
         layout: window.pbShell?.state() ?? null,
         tabs: window.pbTabs?.state() ?? null,
         explorer: window.pbExplorer?.state() ?? null,
@@ -5207,18 +5283,11 @@
     }, 100);
   });
   async function setView(mode, run) {
-    const until = async (ok) => {
-      for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
-    };
     if (mode === 'code') {
-      if ($('#code-view').hidden) $('#code').click();
-      await until(() => !$('#code-view').hidden);
+      await setSubTab('code');
       return;
     }
-    if (!$('#code-view').hidden) {
-      $('#code').click();
-      await until(() => $('#code-view').hidden);
-    }
+    if (!$('#code-view').hidden) await setSubTab(window.pbLook.view);
     const want = mode === 'blocks' ? 'off' : mode === 'log-templates' ? 'template' : 'resolved';
     if (run !== undefined) logView.launch = run;
     for (let i = 0; i < 3 && logView.mode !== want; i++) await logView.toggle();
@@ -5270,7 +5339,7 @@
         'agent',
       );
     const last = bs.at(-1);
-    // Blockly's own selection follows the last block too, so what the Inspector and wb.state show
+    // Blockly's own selection follows the last block too, so what the details panel and wb.state show
     // as the selected step is the one the agent picked (gui38: it stayed null after W10).
     if (ed.ws === ws && !e.clear) Blockly.common?.setSelected?.(last);
     ed.ws.centerOnBlock(last.id);
@@ -5484,12 +5553,11 @@
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
-      // The toolbox's phrase blocks start from lines the grammar reads.
+      // A phrase block dragged in starts from a line the grammar reads.
       window.pbSentence
-        .toolboxPieces()
+        .starterPieces()
         .then((starters) => {
-          window.pbToolbox = window.pbBlocks.toolboxWith(starters);
-          ws.updateToolbox(window.pbToolbox);
+          window.pbStarters = starters;
         })
         .catch(() => {});
     })
@@ -5519,7 +5587,9 @@
       const [r] = await call('spec.new', { name: v.name });
       await listFiles();
       await open(r.file);
-      status(`Made ${r.file}: drag a step from Build a step into the test.`);
+      status(
+        `Made ${r.file}: drag a step from Blocks › Build a step (the profile, on the right) into the test.`,
+      );
     } catch (e) {
       status(e.message, true);
     }
@@ -5527,7 +5597,11 @@
   $('#new-test')?.addEventListener('click', newTest);
   $('#start-new-test')?.addEventListener('click', newTest);
   window.pbApp = {
+    editInline,
+    foldInline,
+    openPageTool,
     loadFull,
+    viewKey,
     switchTest,
     state,
     status,
@@ -5541,6 +5615,9 @@
     fillOverview,
     showMasterPanel,
     editCategory,
+    setSubTab,
+    pictureShown,
+    openSplit,
     addLine,
     addCodeAtTop,
     mainWs: () => ws,

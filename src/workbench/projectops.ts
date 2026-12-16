@@ -7,6 +7,7 @@ import { join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { fileDefines } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
 import { relativePosix } from '../paths/index.ts';
 
@@ -21,6 +22,7 @@ const SKIP = new Set([
   '.run-store',
   'dist',
   'test-results',
+  'playblocks-results',
   'playwright-report',
   'blob-report',
   '.cache',
@@ -30,15 +32,17 @@ export interface FileNode {
   name: string;
   path: string;
   kind: 'folder' | 'test' | 'flow' | 'call' | 'data' | 'types' | 'profile' | 'code' | 'other';
+  /** What a code file defines, by what it holds: tests, flows or both (the Tests and Flows tabs). */
+  defines?: ('test' | 'flow')[];
   children?: FileNode[];
   size?: number;
 }
 
-function kindOf(rel: string, name: string): FileNode['kind'] {
-  if (/\.(spec|test)\.[cm]?[jt]s$/.test(name)) return 'test';
+function kindOf(rel: string, name: string, defines: ('test' | 'flow')[]): FileNode['kind'] {
+  if (defines.includes('test')) return 'test';
+  if (defines.includes('flow')) return 'flow';
   if (/\.selectors\.ya?ml$/.test(name)) return 'types';
   const top = rel.split('/')[0];
-  if (top === 'flows') return 'flow';
   if (top === 'calls') return 'call';
   if (top === 'profiles') return 'profile';
   if (/\.(ya?ml|json|csv|xml|txt)$/i.test(name)) return 'data';
@@ -68,7 +72,20 @@ export function projectTree(root: string, dir = root, depth = 0): FileNode[] {
     }
     if (st.isDirectory())
       out.push({ name, path: rel, kind: 'folder', children: projectTree(root, full, depth + 1) });
-    else out.push({ name, path: rel, kind: kindOf(rel, name), size: st.size });
+    else {
+      let defines: ('test' | 'flow')[] = [];
+      if (/\.[cm]?[jt]s$/.test(name) && st.size < 2_000_000)
+        try {
+          defines = fileDefines(name, readFileSync(full, 'utf8'));
+        } catch {}
+      out.push({
+        name,
+        path: rel,
+        kind: kindOf(rel, name, defines),
+        ...(defines.length ? { defines } : {}),
+        size: st.size,
+      });
+    }
   }
   return [...out.filter((x) => x.kind === 'folder'), ...out.filter((x) => x.kind !== 'folder')];
 }

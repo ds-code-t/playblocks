@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { main } from '../cli/index.ts';
 
 const cwd = new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-const FILE = 'examples/consumer/tests/9-tables-and-rows.spec.ts';
+const FILE = 'examples/consumer/tests/playblocks-self-tests/9-tables-and-rows.spec.ts';
 const run = async (...a: string[]) => {
   const e = await main(a, { out: () => {}, cwd, env: {} });
   assert.ok(e.ok, JSON.stringify(e));
@@ -26,7 +26,10 @@ test('spec.tree lists a file one level at a time, each step with the run log key
   const save = inside.find((r) => r.label === 'save "{{users}}" as "people"')!;
   assert.equal(save.at, '2/3');
   assert.equal(save.line, 27);
-  assert.match(save.key, /^examples\/consumer\/tests\/9-tables-and-rows\.spec\.ts:27:[0-9a-f]{12}$/);
+  assert.match(
+    save.key,
+    /^examples\/consumer\/tests\/playblocks-self-tests\/9-tables-and-rows\.spec\.ts:27:[0-9a-f]{12}$/,
+  );
   assert.equal(((await run('spec.tree', FILE, '--line', '27')).rows as { at: string }[])[0].at, '2/3');
   assert.ok(((await run('spec.tree', FILE, '--find', 'letter')).rows as unknown[]).length >= 1);
 });

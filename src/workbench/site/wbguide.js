@@ -76,7 +76,7 @@
       // The Explorer shows the row (its mode, its parents open) and focuses it.
       await window.pbExplorer.drive({ reveal: `${kind}:${arg}` });
       const path = JSON.stringify(arg.split('/').filter(Boolean));
-      // A data key past its file shows in the data editor; a definition in the Inspector's tree.
+      // A data key past its file shows in the data editor; a definition in the profile's tree.
       const rows = [
         ...document.querySelectorAll(
           '#explorer [role=treeitem], #profile-editor [role=option], #data-tree [role=treeitem]',
@@ -177,28 +177,19 @@
     }
     throw new Error(`no ${kind} ${bid}${editor ? ` in the ${editor} editor` : ''}`);
   }
-  /** A built-in block in the canvas toolbox, its category opened so the person can drag it in. */
+  /** A built-in block in the profile's tree, its branch opened so the person can drag it in. */
   function paletteBlock(type) {
-    const tb = window.pbWorkspace?.getToolbox?.();
-    if (!tb) throw new Error('the canvas has no toolbox');
-    const items = tb.getToolboxItems?.() ?? [];
-    const cat = items.find((c) =>
-      (c.getContents?.() ?? []).some((x) => (x.type ?? x.blockxml?.type) === type),
-    );
-    if (!cat) {
-      const types = (window.pbBlockCatalog?.blocks ?? []).map((b) => b.type);
+    const known = (window.pbBlockCatalog?.blocks ?? []).map((b) => b.type);
+    if (!known.includes(type))
       throw new Error(
-        `no built-in block ${type} in the toolbox${types.length ? ` (${types.slice(0, 40).join(', ')})` : ''}`,
+        `no built-in block ${type}${known.length ? ` (${known.slice(0, 40).join(', ')})` : ''}`,
       );
-    }
-    if (tb.getSelectedItem?.() !== cat) tb.setSelectedItem(cat);
-    const fly = tb.getFlyout?.()?.getWorkspace?.();
-    const b = fly?.getTopBlocks(false).find((x) => x.type === type);
-    if (!b) throw new Error(`the toolbox did not show ${type}`);
-    const root = b.getSvgRoot();
-    root.setAttribute('data-pb', 'palette');
-    root.setAttribute('data-pb-id', type);
-    return root;
+    window.pbShell?.showProfile();
+    const el = window.pbProfiles?.revealBlock(type);
+    if (!el) throw new Error(`the profile's tree did not show ${type}`);
+    el.setAttribute('data-pb', 'palette');
+    el.setAttribute('data-pb-id', type);
+    return el;
   }
   /** The names wb.mark takes for what shows now (wb.state lists them as markable). */
   function names(max = 300) {

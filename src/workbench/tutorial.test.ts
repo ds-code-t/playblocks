@@ -64,7 +64,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
     wb.steps.slice(0, click).some((s) => s.until?.scratchBlock === 'pb_line'),
     'after placing one step',
   );
-  // The Explorer modes and Inspector tabs as the window labels them, each named and explained.
+  // The Explorer modes and the views of a test as the window labels them, each named and explained.
   const labels = (list: string) =>
     [
       ...(html.match(new RegExp(`id="${list}"[\\s\\S]*?</div>`))?.[0] ?? '').matchAll(
@@ -72,20 +72,17 @@ test('the Workbench tutorial starts with a single click step and names each canv
       ),
     ].map((m) => m[1].replace('&amp;', '&'));
   const modes = labels('explorer-modes');
-  const itabs = labels('inspector-tabs');
   assert.deepEqual(modes, ['Tests', 'Flows', 'Data', 'Files']);
-  assert.deepEqual(itabs, ['Profile', 'Page', 'Record', 'Palette', 'Info']);
-  for (const l of [...modes, ...itabs]) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
-  assert.match(text, /tabs above it are the files you have open/);
-  // The view switch's two buttons by the names the window shows (Grok r2, HCR 71).
-  const views = [...html.matchAll(/id="mode-(?:steps|picture)"[^>]*>([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(views, ['Steps', 'Picture']);
-  for (const v of views) assert.ok(text.includes(`"${v}"`), `the tutorial names "${v}"`);
-  assert.match(text, /"Steps", which shows its blocks/);
-  assert.match(text, /"Picture", which shows the page/);
-  // Each Inspector tab is named in the one card that points at the Inspector's tabs.
-  const inspector = wb.steps.find((s) => s.target === '#inspector-tabs')!;
-  for (const l of itabs) assert.ok(inspector.text.includes(`"${l}"`), `the Inspector card names "${l}"`);
+  for (const l of modes) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
+  assert.match(text, /Everything you open there is a tab above it/);
+  // The views of an open test by the names the window shows (Grok r2, HCR 71).
+  const views = labels('views');
+  assert.deepEqual(views, ['Text', 'Blocks', 'Picture', 'Code']);
+  for (const v of views) assert.ok(text.includes(v), `the tutorial names ${v}`);
+  // The profile on the right is one card, pointing at its tree.
+  const profile = wb.steps.find((s) => s.title === 'The profile')!;
+  assert.equal(profile.target, '#profile-editor');
+  assert.match(profile.text, /one tree/);
   // Every target the Workbench tutorial points at is in the window (or made by scratch.js).
   for (const s of wb.steps) {
     const id = s.target?.match(/^#([\w-]+)$/)?.[1];
@@ -94,20 +91,17 @@ test('the Workbench tutorial starts with a single click step and names each canv
   }
 });
 
-test('the canvas tabs, Explorer modes, Steps view and Inspector tabs each carry a plain tooltip (P17, Q30)', () => {
+test('the tabs, Explorer modes and the views of a test each carry a plain tooltip (P17, Q30)', () => {
   for (const sel of [
-    /id="tabs"[^>]*title="Canvas tabs: /,
+    /id="tabs"[^>]*title="Tabs: /,
     /data-mode="tests"[^>]*title="Tests: /,
     /data-mode="data"[^>]*title="Data: /,
     /data-mode="files"[^>]*title="Files: /,
     /data-mode="flows"[^>]*title="Flows: /,
-    /id="mode-steps"[^>]*title="Steps: /,
-    /id="mode-picture"[^>]*title="Picture mode: /,
-    /id="itab-defs"[^>]*title="Profile: /,
-    /id="itab-page"[^>]*title="Page: /,
-    /id="itab-control"[^>]*title="Control &amp; Record: /,
-    /id="itab-refs"[^>]*title="Palette &amp; References: /,
-    /id="itab-info"[^>]*title="Block info: /,
+    /id="look-text"[^>]*title="Text: /,
+    /id="look-blocks"[^>]*title="Blocks: /,
+    /id="mode-picture"[^>]*title="Picture: /,
+    /id="code"[^>]*title="Code: /,
   ])
     assert.match(html, sel);
 });

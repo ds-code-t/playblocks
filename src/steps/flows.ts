@@ -1,5 +1,5 @@
-// Finding what a run step runs. A plain name looks in the flows folder
-// (flows/ by default, or PLAYBLOCKS_FLOWS_DIR), the way service calls live in calls/. A full path
+// Finding what a run step runs. A plain name is a flow's name, found in any file of the project that
+// defines one (no folder is special for flows: a file is a flow file by what it holds). A full path
 // reaches any flow or test anywhere in the project: "flows/checkout.ts > Checkout" runs that flow
 // inside the calling test; "tests/pay.spec.ts > Pay by card" runs that test as its own separate run
 // (Playwright cannot start a test inside another), waits for it, and gives back its result and
@@ -15,30 +15,77 @@ import { test } from './fixture.ts';
 import { testFiles } from './upgrade.ts';
 import { relativePosix } from '../paths/index.ts';
 
-/** Where flows live: flows/ by default, or PLAYBLOCKS_FLOWS_DIR. */
-export function flowsDir(cwd = process.cwd()): string {
-  return resolvePath(cwd, process.env.PLAYBLOCKS_FLOWS_DIR ?? 'flows');
+const CODE = /\.[cm]?[jt]s$/;
+const SPEC_NAME = /\.(spec|test)\.[cm]?[jt]s$/;
+/** A flow is defined by a call `flow('Name', …)` of PlayBlocks. */
+const FLOW_CALL = /\bflow\s*\(\s*['"`]/;
+const USES_PLAYBLOCKS = /from\s+['"]playblocks['"]|require\(\s*['"]playblocks['"]\s*\)/;
+/** Folders never searched for flows: tools' output and installed packages. */
+const SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'test-results',
+  'playwright-report',
+  'blob-report',
+  'playblocks-results',
+]);
+
+/** What a file defines, by its name and what it holds: tests (a spec or test file), flows, or both. */
+export function fileDefines(name: string, text: string): ('test' | 'flow')[] {
+  if (!CODE.test(name) || /\.d\.[cm]?ts$/.test(name)) return [];
+  const out: ('test' | 'flow')[] = [];
+  if (SPEC_NAME.test(name)) out.push('test');
+  if (FLOW_CALL.test(text) && USES_PLAYBLOCKS.test(text)) out.push('flow');
+  return out;
+}
+
+/** Every code file of the project that defines a flow, wherever it is (test files too, when asked). */
+export function flowFiles(cwd = process.cwd(), withTests = false): string[] {
+  const out: string[] = [];
+  const walk = (d: string, depth: number) => {
+    if (depth > 8) return;
+    let names: string[];
+    try {
+      names = readdirSync(d).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (name.startsWith('.') || SKIP_DIRS.has(name)) continue;
+      const p = join(d, name);
+      let dir = false;
+      try {
+        dir = statSync(p).isDirectory();
+      } catch {
+        continue;
+      }
+      if (dir) walk(p, depth + 1);
+      else if (CODE.test(name) && (withTests || !/\.(test|spec|e2e)\.[cm]?[jt]s$/.test(name))) {
+        let text = '';
+        try {
+          text = readFileSync(p, 'utf8');
+        } catch {
+          continue;
+        }
+        if (fileDefines(name, text).includes('flow')) out.push(p);
+      }
+    }
+  };
+  walk(resolvePath(cwd), 0);
+  return out;
 }
 
 const loaded = new Set<string>();
 
-/** Load every TypeScript or JavaScript file in the flows folder, once per process. */
+/**
+ * Load every file of the project that defines a flow, once per process, so a flow runs by its name
+ * wherever it is. Flows defined in a test file are there while that test file runs.
+ */
 export async function loadFlows(cwd = process.cwd()): Promise<void> {
-  const dir = flowsDir(cwd);
-  if (loaded.has(dir) || !existsSync(dir)) return;
-  loaded.add(dir);
-  const files: string[] = [];
-  const walk = (d: string, depth: number) => {
-    if (depth > 4) return;
-    for (const name of readdirSync(d).sort()) {
-      if (name.startsWith('.') || name === 'node_modules') continue;
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p, depth + 1);
-      else if (/\.[cm]?[jt]s$/.test(name) && !/\.(d|test|spec|e2e)\.[cm]?[jt]s$/.test(name)) files.push(p);
-    }
-  };
-  walk(dir, 0);
-  for (const f of files) await import(pathToFileURL(f).href);
+  const root = resolvePath(cwd);
+  if (loaded.has(root)) return;
+  loaded.add(root);
+  for (const f of flowFiles(root)) await import(pathToFileURL(f).href);
 }
 
 /** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */
@@ -200,20 +247,9 @@ export function flowTests(): void {
   }
 }
 
-/** The spec file that runs flows as tests: it imports every flows file, then calls flowTests(). */
+/** The spec file that runs flows as tests: it imports every file that defines a flow, then calls flowTests(). */
 export function flowTestsFile(cwd = process.cwd(), specDir = 'tests'): string {
-  const dir = flowsDir(cwd);
-  const files: string[] = [];
-  const walk = (d: string, depth: number) => {
-    if (depth > 4 || !existsSync(d)) return;
-    for (const name of readdirSync(d).sort()) {
-      if (name.startsWith('.') || name === 'node_modules') continue;
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p, depth + 1);
-      else if (/\.[cm]?[jt]s$/.test(name) && !/\.(d|test|spec|e2e)\.[cm]?[jt]s$/.test(name)) files.push(p);
-    }
-  };
-  walk(dir, 0);
+  const files = flowFiles(cwd);
   const from = resolvePath(cwd, specDir);
   const rel = (f: string) => {
     const r = relativePosix(from, f);

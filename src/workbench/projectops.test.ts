@@ -18,12 +18,26 @@ import {
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
 
-test('the project tree: folders first, kinds by place and name, tools output left out', (t) => {
+test('the project tree: folders first, kinds by what a file holds, tools output left out', (t) => {
   const dir = tempDir(t, 'pb-proj-');
-  for (const d of ['tests', 'flows', 'data', 'node_modules/x', 'profiles/Shop'])
+  for (const d of [
+    'tests',
+    'flows',
+    'lib',
+    'data',
+    'node_modules/x',
+    'profiles/Shop',
+    'playblocks-results/r1',
+  ])
     mkdirSync(join(dir, d), { recursive: true });
   writeFileSync(join(dir, 'tests/a.spec.ts'), '');
-  writeFileSync(join(dir, 'flows/checkout.ts'), '');
+  // A flow is a flow by what the file holds, wherever it is; a plain code file in flows/ is code.
+  const flowText = "import { flow } from 'playblocks';\nexport const pay = flow('Pay', async () => {});\n";
+  writeFileSync(join(dir, 'flows/checkout.ts'), flowText);
+  writeFileSync(join(dir, 'flows/helpers.ts'), 'export const x = 1;\n');
+  writeFileSync(join(dir, 'lib/pay.ts'), flowText);
+  writeFileSync(join(dir, 'tests/b.spec.ts'), `${flowText}test('b', async () => {});\n`);
+  writeFileSync(join(dir, 'playblocks-results/r1/copy.spec.ts'), '');
   writeFileSync(join(dir, 'data/users.yaml'), 'ada: { name: Ada }\n');
   writeFileSync(join(dir, 'shop.selectors.yaml'), 'categories: {}\n');
   const { tree } = projectFiles.run({} as never, ctxOf(dir)) as {
@@ -34,13 +48,25 @@ test('the project tree: folders first, kinds by place and name, tools output lef
     [
       ['data', 'folder'],
       ['flows', 'folder'],
+      ['lib', 'folder'],
       ['profiles', 'folder'],
       ['tests', 'folder'],
       ['shop.selectors.yaml', 'types'],
     ],
   );
-  assert.equal(tree.find((n) => n.name === 'tests')!.children![0].kind, 'test');
-  assert.equal(tree.find((n) => n.name === 'flows')!.children![0].kind, 'flow');
+  const kids = (name: string) =>
+    (tree.find((n) => n.name === name)!.children as { name: string; kind: string; defines?: string[] }[]).map(
+      (c) => [c.name, c.kind, c.defines ?? []],
+    );
+  assert.deepEqual(kids('tests'), [
+    ['a.spec.ts', 'test', ['test']],
+    ['b.spec.ts', 'test', ['test', 'flow']],
+  ]);
+  assert.deepEqual(kids('flows'), [
+    ['checkout.ts', 'flow', ['flow']],
+    ['helpers.ts', 'code', []],
+  ]);
+  assert.deepEqual(kids('lib'), [['pay.ts', 'flow', ['flow']]]);
   const f = projectFile.run({ path: 'data/users.yaml' }, ctxOf(dir)) as { data: unknown };
   assert.deepEqual(f.data, { ada: { name: 'Ada' } });
   assert.throws(() => projectFile.run({ path: '../etc/passwd' }, ctxOf(dir)));

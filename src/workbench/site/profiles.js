@@ -20,7 +20,6 @@
 
   /** The kinds, grouped. A kind not named here is a grammar kind: new kinds need no new rule. */
   const GROUPS = [
-    ['Toolbox', ['blocks']],
     ['Steps', ['verb', 'verb way', 'state', 'adverb', 'unit', 'claimverb', 'relation']],
     ['Things', ['type', 'valuetype', 'icon']],
     [
@@ -41,13 +40,11 @@
     ['Program', ['operation']],
   ];
   const PSEUDO = {
-    blocks: { name: 'blocks', detail: 'The blocks to drag in, by group: their flyout opens on the canvas.' },
     playwright: {
       name: 'Playwright',
       detail: "Playwright's config (playwright.config.ts): set at the root profile, for every test.",
     },
   };
-  const FOLDED = new Set(['Grammar', 'Program']);
   const groupOf = (k) => (GROUPS.find(([, ks]) => ks.includes(k)) ?? ['Grammar'])[0];
   /** Kinds that are the program's, never switched off in a profile. */
   const NEVER_OFF = new Set(['operation']);
@@ -68,7 +65,7 @@
     'cause',
   ]);
   /** Kinds that are part of the program, never added from a profile. */
-  const NO_NEW = new Set(['operation', 'blocks', 'playwright']);
+  const NO_NEW = new Set(['operation', 'playwright']);
   const SHAPE = {
     type: '{"query":"css=.thing"} or {"usual":"button"}',
     valuetype: '{"pattern":"T-[0-9]+","examples":["T-12"]}',
@@ -95,18 +92,21 @@
 
   const S = {
     at: ROOT, // the profile shown: PlayBlocks, project, project/Pega …
-    kind: 'blocks',
+    kind: '', // the kind of the branch last opened or the entry selected (what ＋ New adds)
     names: [], // profile folders: Pega, Pega/Claims …
     list: [], // profile.list: includes and clashes per profile
     groups: [], // the kinds in force at the profile, with counts
-    entries: [],
+    all: [], // every entry of every kind at the profile (inherited too)
     find: '',
+    withExamples: false,
     pick: undefined, // the entry selected
     loading: false,
-    unfold: new Set(), // folded groups opened
+    open: new Set(['Blocks', 'blocks:build']), // branches open in the tree
   };
   const host = () => $('#profile-editor');
   const box = () => $('#defs-inspector');
+  /** The entries of the kind last opened (the agent's rows, ＋ New, reveal). */
+  const kindEntries = (k = S.kind) => S.all.filter((n) => n.defKind === k);
 
   // ---- profiles: pointers and names ----
   const nameOf = (p) => (p === ROOT ? 'default' : p.slice(ROOT.length + 1));
@@ -151,14 +151,11 @@
     const [r] = await call('defs.tree', { at: S.at });
     S.groups = r.nodes.filter((n) => n.kind === 'group');
   }
-  async function loadEntries() {
-    S.entries = [];
-    if (PSEUDO[S.kind]) return;
-    if (!S.groups.some((g) => g.defKind === S.kind)) return;
-    const [r] = await call('defs.tree', { at: `${S.at}/${slug(S.kind)}`, inherited: true });
-    S.entries = r.nodes.filter((n) => n.kind === 'entry');
+  async function loadAll() {
+    const [r] = await call('defs.tree', { at: S.at, inherited: true, all: true });
+    S.all = r.nodes.filter((n) => n.kind === 'entry');
   }
-  /** Show a profile (and a kind): the strip, the header, the kinds and the entries. */
+  /** Show a profile: the breadcrumb, its menu, the search and the tree of everything it has. */
   async function show(at = S.at, kind = S.kind) {
     S.at = at;
     S.kind = kind;
@@ -167,80 +164,76 @@
     draw();
     try {
       await loadProfiles();
-      await loadGroups();
-      if (!PSEUDO[S.kind] && !S.groups.some((g) => g.defKind === S.kind)) S.kind = 'blocks';
-      if (S.kind === 'playwright' && S.at !== ROOT) S.kind = 'setting';
-      await loadEntries();
+      await Promise.all([loadGroups(), loadAll()]);
     } catch (err) {
       status(err.message, true);
     }
     S.loading = false;
     draw();
-    if (S.kind === 'playwright') await window.pbApp?.showMasterPanel?.();
     drawInspector();
     if (mapDoc?.section.classList.contains('on')) drawMap();
-    return { profile: S.at, kind: S.kind, entries: S.entries.length };
+    return { profile: S.at, kind: S.kind, entries: S.all.length };
   }
   async function refresh() {
     if (!host()) return;
     return show(S.at, S.kind);
   }
+  /** Open a kind's branch (and its group's). */
   async function pickKind(k) {
     S.kind = k;
     S.pick = undefined;
-    S.find = '';
-    await loadEntries().catch((err) => status(err.message, true));
+    S.open.add(groupOf(k));
+    S.open.add(`kind:${k}`);
     draw();
     if (k === 'playwright') await window.pbApp?.showMasterPanel?.();
     drawInspector();
   }
 
-  // ---- the strip and the header ----
-  function strip() {
+  // ---- the breadcrumb, the parents and the menu ----
+  function crumbs() {
     const chain = chainOf(S.at);
     const kids = childrenOf(S.at);
-    return html`<nav class="pf-strip" aria-label="Profiles">
-      ${chain.map(
-        (p, k) => html`${k ? html`<span class="pf-sep" aria-hidden="true">›</span>` : nothing}<button
-            type="button"
-            class=${`pf-crumb${p === S.at ? ' on' : ''}`}
-            data-profile=${p}
-            aria-current=${p === S.at ? 'true' : 'false'}
-            title=${p === SHIPPED ? 'PlayBlocks: built in, read only' : p === ROOT ? 'The project: the root profile' : `profiles/${nameOf(p)}/`}
-            @click=${() => show(p)}>${labelOf(p)}</button>`,
-      )}
-      ${kids.length ? html`<span class="pf-sep" aria-hidden="true">›</span>` : nothing}
-      ${kids.map(
-        (p) =>
-          html`<button type="button" class="pf-child" data-profile=${p} title=${`profiles/${nameOf(p)}/`} @click=${() => show(p)}>${labelOf(p)}</button>`,
-      )}
-      <button type="button" class="pf-add" title="A new profile in the project" aria-label="New profile" @click=${() => newProfile(ROOT)}>＋</button>
-    </nav>`;
-  }
-  function header() {
-    const p = S.at;
-    const own = listOf(p);
-    const parent = parentOf(p);
-    const testFile = window.pbApp?.state?.file;
-    const isTest = !!testFile && /\.(spec|test)\.[cm]?[jt]s$/.test(testFile);
-    return html`<div class="pf-head" role="group" aria-label="The profile shown">
-      <div class="pf-title"><strong>${labelOf(p)}</strong>
+    const own = listOf(S.at);
+    return html`<nav class="pf-crumbs" aria-label="Profiles">
+        ${chain.map(
+          (p, k) => html`${k ? html`<span class="pf-sep" aria-hidden="true">›</span>` : nothing}<button
+              type="button"
+              class=${`pf-crumb${p === S.at ? ' on' : ''}`}
+              data-profile=${p}
+              aria-current=${p === S.at ? 'true' : 'false'}
+              title=${p === SHIPPED ? 'PlayBlocks: built in, read only' : p === ROOT ? 'The project: the root profile' : `profiles/${nameOf(p)}/`}
+              @click=${() => show(p)}>${labelOf(p)}</button>`,
+        )}
         ${
-          p === SHIPPED
-            ? html`<span class="pf-badge">built in · read only</span>`
-            : p === ROOT
-              ? html`<span class="pf-badge">root profile · run settings</span>`
-              : html`<span class="pf-badge muted">profiles/${nameOf(p)}/</span>`
-        }</div>
+          kids.length
+            ? html`<button type="button" class="pf-kids" title="The profiles inside this one" aria-label="Profiles inside this one"
+                @click=${(e) =>
+                  window.pbInline.menu(
+                    e,
+                    kids.map((k) => [labelOf(k), () => show(k)]),
+                  )}>›▾</button>`
+            : nothing
+        }
+        ${
+          S.at !== SHIPPED
+            ? html`<button type="button" class="pf-add" title="A new profile inside this one, or another parent" aria-label="Add"
+                @click=${(e) =>
+                  window.pbInline.menu(e, [
+                    ['New profile inside this one', () => newProfile(S.at)],
+                    S.at !== ROOT && ['Another parent (inherit from …)', addInclude],
+                  ])}>＋</button>`
+            : nothing
+        }
+        <span class="bar-gap"></span>
+        <button type="button" class="pf-menu-btn" aria-haspopup="menu" title="What you can do with this profile" @click=${profileMenu}>Profile ▾</button>
+      </nav>
       ${
-        parent
-          ? html`<div class="pf-parents" aria-label="Parents"><span class="muted">Inherits from</span>
-            <span class="pf-parent" title="The profile it sits in">${labelOf(parent)}</span>
-            ${(own?.includes ?? []).map(
+        (own?.includes ?? []).length
+          ? html`<div class="pf-fork" aria-label="Other parents"><span class="muted" title="It also inherits from">⑂ also from</span>
+            ${own.includes.map(
               (inc) =>
-                html`<span class="pf-parent inc" title="Included">${inc}<button type="button" class="x" aria-label=${`Stop including ${inc}`} title="Stop including it" @click=${() => dropInclude(inc)}>×</button></span>`,
-            )}
-            ${p !== ROOT ? html`<button type="button" class="link" @click=${addInclude}>＋ parent</button>` : nothing}</div>`
+                html`<span class="pf-parent inc">${inc}<button type="button" class="x" aria-label=${`Stop inheriting from ${inc}`} title="Stop inheriting from it" @click=${() => dropInclude(inc)}>×</button></span>`,
+            )}</div>`
           : nothing
       }
       ${(own?.clashes ?? []).map(
@@ -252,97 +245,207 @@
               html`<button type="button" @click=${() => settle(c, x.include ?? x)}>Use ${x.include ?? x}'s</button>`,
           )}
           <button type="button" @click=${() => keepBoth(c)}>Keep both…</button></div>`,
-      )}
-      <div class="pf-tools">
-        <button type="button" @click=${openMap} title="Every profile and how they inherit, as a map">Map</button>
-        ${p !== SHIPPED ? html`<button type="button" @click=${copyFrom} title="Copy entries from another profile into this one">Copy from…</button>` : nothing}
-        ${p !== SHIPPED ? html`<button type="button" @click=${() => newProfile(p)} title="A new profile inside this one">New profile from this</button>` : nothing}
-        ${p !== SHIPPED && p !== ROOT ? html`<button type="button" @click=${() => window.pbOpenProfileView?.(nameOf(p))} title="Its settings block's own sections: shortcuts, program names, icon names, possible causes, verbs done its way">Effective view…</button>` : nothing}
-        ${isTest ? html`<button type="button" @click=${profileForTest} title="A profile of its own for the open test, switched on at its top">＋ Profile for this test</button>` : nothing}
-      </div>
-    </div>`;
+      )}`;
   }
-  function kinds() {
-    const byGroup = new Map(GROUPS.map(([g]) => [g, []]));
-    const present = [
-      { defKind: 'blocks', ...PSEUDO.blocks },
-      ...(S.at === ROOT ? [{ defKind: 'playwright', ...PSEUDO.playwright }] : []),
-      ...S.groups,
-    ];
-    for (const g of present) byGroup.get(groupOf(g.defKind))?.push(g);
-    // The grammar's own kinds and the program's are folded until asked for (or one is chosen).
-    const folded = (g, ks) => FOLDED.has(g) && !S.unfold.has(g) && !ks.some((k) => k.defKind === S.kind);
-    return html`<div class="pf-kinds" role="tablist" aria-label="Kinds">
-      ${[...byGroup]
-        .filter(([, ks]) => ks.length)
-        .map(([g, ks]) =>
-          folded(g, ks)
-            ? html`<div class="pf-kgroup"><button type="button" class="pf-kgname pf-unfold" aria-expanded="false" @click=${() => {
-                S.unfold.add(g);
-                draw();
-              }}>${g} ▸</button><span class="muted">${ks.length} kinds</span></div>`
-            : html`<div class="pf-kgroup"><span class="pf-kgname">${g}</span>${ks.map((k) => {
-                const mine = (k.counts?.own ?? 0) + (k.counts?.overriding ?? 0);
-                return html`<button type="button" role="tab" class="pf-kind" data-kind=${k.defKind} aria-selected=${k.defKind === S.kind ? 'true' : 'false'} title=${k.detail ?? ''} @click=${() => pickKind(k.defKind)}>${k.name}${mine ? html`<span class="pf-count" title=${`${mine} of its own here`}>●${mine}</span>` : nothing}</button>`;
-              })}</div>`,
-        )}
-    </div>`;
+  /** The one menu of the profile's named actions. */
+  function profileMenu(e) {
+    const p = S.at;
+    const testFile = window.pbApp?.state?.file;
+    const isTest = !!testFile && /\.(spec|test)\.[cm]?[jt]s$/.test(testFile);
+    window.pbInline.menu(e, [
+      ['Inheritance map', openMap],
+      p !== SHIPPED && ['New profile from this one', () => newProfile(p)],
+      isTest && ['Profile for this test', profileForTest],
+      p !== SHIPPED && ['Copy from another profile…', copyFrom],
+      p !== SHIPPED && p !== ROOT && ['Effective view', () => window.pbOpenProfileView?.(nameOf(p))],
+    ]);
   }
 
-  // ---- the entry list ----
+  // ---- the tree: everything the profile has, by kind; each leaf drawn as its block ----
   const shortValue = (v) => {
     const s = typeof v === 'string' ? v : JSON.stringify(v);
     return s === undefined ? 'unset' : s.length > 40 ? `${s.slice(0, 39)}…` : s;
   };
-  function row(n) {
-    const own = n.mark === 'own' || n.mark === 'overrides';
+  /** The block a kind's entries make in a step, for the leaf's colour: none for the run's own kinds. */
+  const BLOCK_OF = {
+    verb: 'sb_do',
+    'verb way': 'sb_do',
+    shortcut: 'sb_do',
+    program: 'sb_do',
+    adverb: 'sb_do',
+    type: 'sb_query',
+    icon: 'sb_query',
+    valuetype: 'sb_value',
+    unit: 'sb_value',
+    state: 'sb_check',
+    claimverb: 'sb_check',
+    relation: 'sb_check',
+  };
+  const colours = new Map();
+  /** A block type's colour, read once from a block made off screen. */
+  function colourOf(type) {
+    if (!type) return '';
+    if (!colours.has(type)) {
+      let c = '';
+      try {
+        const B = window.Blockly;
+        if (!colourOf.ws) colourOf.ws = new B.Workspace();
+        const b = colourOf.ws.newBlock(type);
+        c = b.getColour();
+        b.dispose(false);
+      } catch {}
+      colours.set(type, c);
+    }
+    return colours.get(type);
+  }
+  const hasExamples = (n) => !!n.example;
+  const blockHasExamples = (b) => !!window.pbGallery?.of(b.type)?.length;
+  const q = () => S.find.trim().toLowerCase();
+  const hit = (text) => !q() || text.toLowerCase().includes(q());
+  const MARK_TIP = {
+    own: 'its own here',
+    overrides: 'overridden here (its own copy)',
+    inherited: 'inherited',
+    locked: 'built in (inherited from PlayBlocks)',
+    removed: 'switched off here',
+  };
+  function toggle(id) {
+    if (S.open.has(id)) S.open.delete(id);
+    else S.open.add(id);
+    draw();
+  }
+  function branch(id, label, count, body, extra = nothing) {
+    const open = !!q() || S.open.has(id);
+    return html`<li role="treeitem" aria-expanded=${open ? 'true' : 'false'} class="pf-branch" data-branch=${id}>
+      <button type="button" class="pf-twisty" @click=${() => toggle(id)}><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${label}
+        <span class="pf-count muted">${count}</span>${extra}</button>
+      ${open ? html`<ul role="group">${body()}</ul>` : nothing}</li>`;
+  }
+  /** One entry as its block: the colour of the block it makes, its mark as the leaf's edge. */
+  function leaf(n) {
     const greyed = n.runWide && S.at !== ROOT;
-    return html`<li role="option" tabindex="-1"
-      class=${`pf-entry m-${n.mark}${own ? ' own' : ''}${greyed ? ' greyed' : ''}${S.pick?.pointer === n.pointer ? ' on' : ''}`}
-      aria-selected=${S.pick?.pointer === n.pointer ? 'true' : 'false'}
+    const on = S.pick?.pointer === n.pointer;
+    const c = colourOf(BLOCK_OF[n.defKind]);
+    const forms = [
+      n.detail,
+      n.example ? `e.g. ${n.example}` : '',
+      MARK_TIP[n.mark] ?? '',
+      n.from ? `from ${n.from}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return html`<li role="treeitem" tabindex="-1"
+      class=${`pf-entry pf-leaf m-${n.mark}${greyed ? ' greyed' : ''}${on ? ' on' : ''}${c ? ' block' : ''}`}
+      style=${c ? `--leaf:${c}` : ''}
+      aria-selected=${on ? 'true' : 'false'}
       data-path=${JSON.stringify(n.pointer.split('/'))}
       data-mark=${n.mark ?? ''}
-      draggable=${n.example && n.mark !== 'removed' && S.kind !== 'setting' ? 'true' : 'false'}
-      title=${n.detail ?? ''}
+      draggable=${n.example && n.mark !== 'removed' && n.defKind !== 'setting' ? 'true' : 'false'}
+      title=${forms}
       @click=${() => select(n)}
       @dblclick=${() => openEntry(n)}
       @contextmenu=${(e) => menu(e, n)}
       @dragstart=${(e) => dragStart(e, n)}>
-      <span class="pf-dot" aria-hidden="true">${own ? '●' : ''}</span>
+      <span class="pf-dot" aria-hidden="true">${n.mark === 'own' || n.mark === 'overrides' ? '●' : ''}</span>
       <span class="name">${n.name}</span>
-      ${S.kind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>` : nothing}
-      ${n.mark === 'own' || n.mark === 'overrides' ? html`<span class="mark">${MARK[n.mark]}</span>` : n.mark !== 'removed' && n.from ? html`<span class="pf-from">${n.from}</span>` : nothing}
+      ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>` : nothing}
+      ${n.mark === 'overrides' ? html`<span class="mark">overrides</span>` : nothing}
       ${greyed ? html`<span class="pf-from">root only</span>` : nothing}
     </li>`;
   }
-  function entriesView() {
-    if (S.kind === 'blocks') return blocksView();
-    if (S.kind === 'playwright') return html`<p class="muted pf-note">${PSEUDO.playwright.detail}</p>`;
-    const q = S.find.toLowerCase();
-    const hit = (n) => !q || n.name.toLowerCase().includes(q) || (n.detail ?? '').toLowerCase().includes(q);
-    const live = S.entries.filter((n) => n.mark !== 'removed' && hit(n));
-    // Own first, then inherited, then built in: what this profile says comes first.
-    const rank = { own: 0, overrides: 0, inherited: 1, locked: 2 };
-    live.sort((a, b) => (rank[a.mark] ?? 3) - (rank[b.mark] ?? 3) || a.name.localeCompare(b.name));
-    const gone = S.entries.filter((n) => n.mark === 'removed' && hit(n));
-    const g = S.groups.find((x) => x.defKind === S.kind);
-    const canAdd = !readOnlyHere() && !NO_NEW.has(S.kind);
-    return html`<div class="pf-listhead">
-        <input type="search" class="pf-find" placeholder=${`Find in ${g?.name ?? S.kind}s`} aria-label="Find" .value=${S.find}
-          @input=${(e) => {
-            S.find = e.target.value;
-            draw();
-          }}>
-        ${canAdd ? html`<button type="button" class="pf-new" @click=${() => addEntry()}>＋ New ${g?.name ?? S.kind}</button>` : nothing}
-      </div>
-      ${S.kind === 'setting' && S.at !== ROOT ? html`<p class="muted pf-note">Run-wide settings are set on the root profile (Project) only: greyed here.</p>` : nothing}
-      ${S.kind === 'type' && S.at === ROOT ? mainArea() : nothing}
-      <ul class="pf-list" role="listbox" aria-label=${g?.name ?? S.kind}>${live.map(row)}</ul>
-      ${
-        gone.length
-          ? html`<details class="pf-removed"><summary>Switched off here (${gone.length})</summary><ul class="pf-list" role="listbox" aria-label="Switched off here">${gone.map(row)}</ul></details>`
-          : nothing
-      }`;
+  /** A block of the catalog as a leaf: drawn in its colour, dragged or double-clicked into the test. */
+  function blockLeaf(b) {
+    const c = colourOf(b.type);
+    const on = S.pick?.block === b.type;
+    return html`<li role="treeitem" tabindex="-1" class=${`pf-entry pf-leaf block${on ? ' on' : ''}`} style=${c ? `--leaf:${c}` : ''}
+      data-block=${b.type} draggable="true" title=${`${b.help}\nDrag it in, or double-click to add it after the selected step.`}
+      aria-selected=${on ? 'true' : 'false'}
+      @click=${() => selectBlock(b)}
+      @dblclick=${() => window.pbBlockMenu.add(b.type)}
+      @contextmenu=${(e) =>
+        window.pbInline.menu(e, [
+          ['Add to the test', () => window.pbBlockMenu.add(b.type)],
+          blockHasExamples(b) && ['Show examples', () => window.pbScratch?.openGallery?.(b.type)],
+        ])}
+      @dragstart=${(e) => {
+        e.dataTransfer.setData(DRAG_BLOCK, b.type);
+        e.dataTransfer.effectAllowed = 'copy';
+      }}><span class="name">${b.name}</span></li>`;
+  }
+  function blocksBranch() {
+    const cat = window.pbBlockCatalog ?? { groups: [], blocks: [] };
+    const fits = (b) => hit(`${b.name} ${b.type} ${b.help}`) && (!S.withExamples || blockHasExamples(b));
+    const groups = cat.groups
+      .map((g) => ({ g, blocks: cat.blocks.filter((b) => b.group === g.id && fits(b)) }))
+      .filter((x) => x.blocks.length);
+    if (!groups.length) return nothing;
+    const n = groups.reduce((a, x) => a + x.blocks.length, 0);
+    return branch('Blocks', 'Blocks', n, () =>
+      groups.map((x) => branch(`blocks:${x.g.id}`, x.g.name, x.blocks.length, () => x.blocks.map(blockLeaf))),
+    );
+  }
+  function kindBranch(g) {
+    const k = g.defKind;
+    const fits = (n) =>
+      hit(`${n.name} ${n.detail ?? ''} ${n.example ?? ''}`) && (!S.withExamples || hasExamples(n));
+    const rank = { own: 0, overrides: 0, inherited: 1, locked: 2, removed: 3 };
+    const list = kindEntries(k)
+      .filter(fits)
+      .sort((a, b) => (rank[a.mark] ?? 3) - (rank[b.mark] ?? 3) || a.name.localeCompare(b.name));
+    const pinned = k === 'type' && S.at === ROOT && !q();
+    if (!list.length && !pinned) return nothing;
+    const mine = list.filter((n) => n.mark === 'own' || n.mark === 'overrides').length;
+    const canAdd = !readOnlyHere() && !NO_NEW.has(k);
+    return branch(
+      `kind:${k}`,
+      g.name,
+      list.length,
+      () =>
+        html`${pinned ? html`<li class="pf-pinned-row">${mainArea()}</li>` : nothing}${list.map(leaf)}${
+          canAdd
+            ? html`<li class="pf-newrow"><button type="button" class="link" @click=${() => {
+                S.kind = k;
+                addEntry();
+              }}>＋ New ${g.name}</button></li>`
+            : nothing
+        }`,
+      mine ? html`<span class="pf-own" title=${`${mine} of its own here`}>●${mine}</span>` : nothing,
+    );
+  }
+  function tree() {
+    const byGroup = new Map(GROUPS.map(([g]) => [g, []]));
+    for (const g of S.groups) byGroup.get(groupOf(g.defKind))?.push(g);
+    const out = [blocksBranch()];
+    if (S.at === ROOT && hit('playwright config'))
+      out.push(
+        html`<li role="treeitem" class="pf-entry pf-leaf m-own" title=${PSEUDO.playwright.detail} @click=${() => {
+          S.kind = 'playwright';
+          S.pick = undefined;
+          drawInspector();
+          window.pbApp?.showMasterPanel?.();
+        }}><span class="name">Playwright config</span></li>`,
+      );
+    for (const [g, ks] of byGroup) {
+      if (!ks.length) continue;
+      const kids = ks.map(kindBranch).filter((x) => x !== nothing);
+      if (!kids.length) continue;
+      out.push(branch(g, g, kids.length, () => kids));
+    }
+    return html`<ul class="pf-tree" role="tree" aria-label="Everything the profile has">${out}</ul>`;
+  }
+  function searchBox() {
+    return html`<div class="pf-search">
+      <input type="search" id="pf-find" placeholder="Find a block, word, type, setting…" aria-label="Find in the profile" .value=${S.find}
+        @input=${(e) => {
+          S.find = e.target.value;
+          draw();
+        }}>
+      <label title="Only what has examples"><input type="checkbox" .checked=${S.withExamples} @change=${(
+        e,
+      ) => {
+        S.withExamples = e.target.checked;
+        draw();
+      }}> has examples</label></div>`;
   }
   // The Main Area: a reserved element type PlayBlocks does not define, pinned at the top.
   let mainAreaDef;
@@ -362,52 +465,39 @@
       @click=${() => window.pbApp.editCategory(m ?? { name: 'Main Area', query: '', where: 'here' })}>Main Area</button>
       <span class="muted">${m ? m.query : 'undefined: steps look everywhere'}</span></div>`;
   }
-  function blocksView() {
-    const cats = (window.pbBlocks?.TOOLBOX?.contents ?? []).filter((c) => c.kind === 'category');
-    return html`<p class="muted pf-note">Click a group: its blocks open beside the canvas, to drag in. Words, types and settings are under their own kinds, and drag in too.</p>
-      <ul class="pf-list" role="listbox" aria-label="Blocks">${cats.map(
-        (
-          c,
-        ) => html`<li role="option" tabindex="-1" class="pf-entry pf-cat" data-category=${c.name} @click=${() => openFlyout(c.name)}>
-          <span class="pf-dot" aria-hidden="true" style=${c.colour ? `color:${c.colour}` : ''}>■</span><span class="name">${c.name}</span>
-          <span class="pf-from">${(c.contents ?? []).length} blocks</span></li>`,
-      )}</ul>`;
-  }
-  function openFlyout(name) {
-    const ws = window.pbApp?.mainWs?.();
-    const tb = ws?.getToolbox?.();
-    if (!tb || !document.body.dataset.opened)
-      return status('Open a test or a flow first: its blocks open beside it', true);
-    const item = tb.getToolboxItems().find((i) => i.getName?.() === name);
-    if (!item) return status(`No block group ${name}`, true);
-    tb.setSelectedItem(item);
-    return { opened: name };
-  }
 
   function draw() {
     const h = host();
     if (!h) return;
     render(
-      html`${strip()}${header()}${kinds()}<div class="pf-entries" aria-busy=${S.loading ? 'true' : 'false'}>${S.loading ? html`<p class="muted">Reading…</p>` : entriesView()}</div>`,
+      html`${crumbs()}${searchBox()}<div class="pf-entries" aria-busy=${S.loading ? 'true' : 'false'}>${S.loading && !S.all.length ? html`<p class="muted">Reading…</p>` : tree()}</div>`,
       h,
     );
     const mp = $('#master-panel');
     if (mp) mp.hidden = S.kind !== 'playwright';
-    // The profile shown stays in sight in the strip (sideways only: the panel itself never moves).
-    const on = h.querySelector('.pf-crumb.on');
-    const st = h.querySelector('.pf-strip');
-    if (on && st) {
-      const left = on.offsetLeft - st.offsetLeft;
-      if (left < st.scrollLeft || left + on.offsetWidth > st.scrollLeft + st.clientWidth)
-        st.scrollLeft = left - 8;
-    }
   }
 
   // ---- the details of one entry, and its actions ----
   function select(n) {
     S.pick = n;
+    S.kind = n.defKind;
+    $('#side-details')?.setAttribute('data-showing', 'entry');
     draw();
     drawInspector();
+  }
+  /** A block of the catalog selected in the tree: its help in the details. */
+  function selectBlock(b) {
+    S.pick = { block: b.type, name: b.name, detail: b.help };
+    $('#side-details')?.setAttribute('data-showing', 'entry');
+    draw();
+    drawInspector();
+  }
+  /** An entry's example line in the scratch area, never in the project. */
+  function showExamples(n) {
+    window.pbScratch.openGallery(n.name, [
+      { id: n.pointer, title: n.name, about: n.detail ?? '', lines: [n.example] },
+    ]);
+    return false;
   }
   function actionsOf(n) {
     const at = S.at;
@@ -418,7 +508,8 @@
       return list;
     }
     if (n.example && S.kind !== 'setting') list.push(['Add to the test', () => useEntry(n)]);
-    list.push(['Open', () => openEntry(n)]);
+    list.push([n.mark === 'own' || n.mark === 'overrides' ? 'Edit' : 'Open', () => openEntry(n)]);
+    if (n.example && S.kind !== 'setting') list.push(['Show examples', () => showExamples(n)]);
     if (n.from && ptrOfLayer(n.from) !== at) list.push(["Go to where it's set", () => goTo(n)]);
     if (n.file && n.mark !== 'locked' && !/^src\//.test(n.file))
       list.push([`Open ${n.file}`, () => jump(n.file)]);
@@ -443,6 +534,16 @@
     if (!n) {
       render(
         html`<p class="muted">${S.at === SHIPPED ? 'PlayBlocks: what ships, read only. Override an entry in a profile to change it there.' : 'Click an entry: where it is set, and what you can do with it. Right-click for the same; drag it onto the canvas to use it.'}</p>${extra ?? nothing}`,
+        b,
+      );
+      return;
+    }
+    if (n.block) {
+      const blk = window.pbBlockCatalog?.blocks.find((x) => x.type === n.block);
+      render(
+        html`<h3>${n.name}</h3><p>${n.detail}</p><p class="muted">A block: drag it into the test, or add it after the selected step.</p>
+          <div class="defs-actions"><button type="button" @click=${() => window.pbBlockMenu.add(n.block)}>Add to the test</button>
+          ${blk && blockHasExamples(blk) ? html`<button type="button" @click=${() => window.pbScratch.openGallery(n.block)}>Show examples</button>` : nothing}</div>`,
         b,
       );
       return;
@@ -518,7 +619,7 @@
   }
   async function goTo(n) {
     await show(ptrOfLayer(n.from), S.kind);
-    const there = S.entries.find((x) => x.name === n.name);
+    const there = kindEntries(n.defKind).find((x) => x.name === n.name);
     if (there) select(there);
     return false;
   }
@@ -624,7 +725,7 @@
       await call('defs.add', { at: S.at, kind: S.kind, key: v.key, value });
       status(`Added ${v.key} to ${labelOf(S.at)}`);
       await refresh();
-      const n = S.entries.find((x) => x.name === v.key);
+      const n = kindEntries().find((x) => x.name === v.key);
       if (n) select(n);
     } catch (err) {
       status(err.message, true);
@@ -672,38 +773,59 @@
 
   // ---- drag onto the canvas ----
   const DRAG = 'application/x-playblocks-line';
+  const DRAG_BLOCK = 'application/x-playblocks-block';
   function dragStart(e, n) {
     if (!n.example) return e.preventDefault();
     e.dataTransfer.setData(DRAG, n.example);
     e.dataTransfer.setData('text/plain', n.example);
     e.dataTransfer.effectAllowed = 'copy';
   }
+  /** Drops land on the canvas, or on the scratch area while its tab shows. */
   function wireDrop() {
-    const target = $('#blockly');
+    for (const id of ['#blockly', '#scratch-ws']) wireDropOn($(id), id === '#scratch-ws');
+  }
+  function wireDropOn(target, scratch) {
     if (!target) return;
     target.addEventListener('dragover', (e) => {
-      if (e.dataTransfer?.types?.includes(DRAG)) {
+      if (e.dataTransfer?.types?.includes(DRAG) || e.dataTransfer?.types?.includes(DRAG_BLOCK)) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }
     });
     target.addEventListener('drop', async (e) => {
       const text = e.dataTransfer?.getData(DRAG);
-      if (!text) return;
+      const type = e.dataTransfer?.getData(DRAG_BLOCK);
+      if (!text && !type) return;
       e.preventDefault();
       try {
-        await dropLine(text, e.clientX, e.clientY);
+        const ws = scratch ? window.pbScratch.ws() : undefined;
+        if (type) await dropBlock(type, e.clientX, e.clientY, ws);
+        else await dropLine(text, e.clientX, e.clientY, ws);
       } catch (err) {
         status(err.message, true);
       }
     });
   }
   /** A line from an example, put where it was dropped and joined to the nearest step there. */
-  async function dropLine(text, x, y) {
-    const B = window.Blockly;
-    const ws = window.pbApp.mainWs();
-    if (!window.pbApp.state.file) throw new Error('Open a test or a flow first');
+  async function dropLine(text, x, y, ws = window.pbApp.mainWs()) {
+    if (ws === window.pbApp.mainWs() && !window.pbApp.state.file)
+      throw new Error('Open a test or a flow first');
     const b = await window.pbSentence.lineFromText(ws, text);
+    place(ws, b, x, y);
+    status(`Added: ${text}`);
+    return b;
+  }
+  /** A block of the catalog, put where it was dropped and joined to the nearest step there. */
+  async function dropBlock(type, x, y, ws = window.pbApp.mainWs()) {
+    if (ws === window.pbApp.mainWs() && !window.pbApp.state.file)
+      throw new Error('Open a test or a flow first');
+    const b = window.pbBlockMenu.make(ws, type);
+    place(ws, b, x, y);
+    status(`Added a ${window.pbBlockCatalog?.blocks.find((c) => c.type === type)?.name ?? type} block`);
+    return b;
+  }
+  function place(ws, b, x, y) {
+    const B = window.Blockly;
     for (const d of b.getDescendants(false)) d.initSvg();
     b.render();
     const at = B.utils.svgMath.screenToWsCoordinates(ws, new B.utils.Coordinate(x, y));
@@ -718,8 +840,6 @@
       if (after && b.nextConnection) b.nextConnection.connect(after.previousConnection);
     }
     b.select?.();
-    status(`Added: ${text}`);
-    return b;
   }
 
   // ---- profiles: new, include, settle, copy from ----
@@ -974,7 +1094,7 @@
           .replace(/^defs:/, '')
           .split('/')
           .filter(Boolean);
-    window.pbShell?.setInspectorTab('defs');
+    window.pbShell?.showProfile();
     if (!S.names.length) await loadProfiles().catch(() => {});
     let p = segs[0] === SHIPPED ? SHIPPED : ROOT;
     let rest = segs.slice(1);
@@ -990,11 +1110,11 @@
     const g = S.groups.find((x) => slug(x.defKind) === kindSlug || x.defKind === kindSlug);
     if (!g) throw new Error(`no ${kindSlug} in ${labelOf(p)}`);
     await pickKind(g.defKind);
-    if (rest.length < 2) return host()?.querySelector(`.pf-kind[data-kind="${CSS.escape(g.defKind)}"]`);
+    if (rest.length < 2) return host()?.querySelector(`[data-branch="${CSS.escape(`kind:${g.defKind}`)}"]`);
     const key = rest[1];
     const n =
-      S.entries.find((x) => x.name === key) ??
-      S.entries.find((x) => x.name.toLowerCase() === key.toLowerCase());
+      kindEntries().find((x) => x.name === key) ??
+      kindEntries().find((x) => x.name.toLowerCase() === key.toLowerCase());
     if (!n) throw new Error(`no ${g.name} ${key} in ${labelOf(p)}`);
     select(n);
     const li = host()?.querySelector(
@@ -1003,18 +1123,32 @@
     li?.scrollIntoView({ block: 'nearest' });
     return li;
   }
+  /** A block of the catalog in the tree: its branches opened, the leaf returned. */
+  function revealBlock(type) {
+    const b = window.pbBlockCatalog?.blocks.find((x) => x.type === type);
+    if (!b) return null;
+    S.open.add('Blocks');
+    S.open.add(`blocks:${b.group}`);
+    if (S.find) S.find = '';
+    draw();
+    const li = host()?.querySelector(`[data-block="${CSS.escape(type)}"]`);
+    li?.scrollIntoView({ block: 'nearest' });
+    return li;
+  }
   /** What the agent sees (wb.state's definitions). */
   function state() {
     return {
       profile: S.at,
       kind: S.kind,
-      rows: S.entries.slice(0, 200).map((n) => ({
-        text: n.name,
-        path: n.pointer.split('/'),
-        mark: n.mark,
-        ...(n.from ? { from: n.from } : {}),
-        ...(n.value !== undefined ? { value: n.value } : {}),
-      })),
+      rows: kindEntries()
+        .slice(0, 200)
+        .map((n) => ({
+          text: n.name,
+          path: n.pointer.split('/'),
+          mark: n.mark,
+          ...(n.from ? { from: n.from } : {}),
+          ...(n.value !== undefined ? { value: n.value } : {}),
+        })),
     };
   }
   /** Search across every profile's entries (the Find box). */
@@ -1036,16 +1170,16 @@
     attributes: true,
     attributeFilter: ['data-opened'],
   });
-  window.addEventListener('pb-inspector-tab', (e) => e.detail.tab === 'defs' && !S.groups.length && show());
+  window.addEventListener('pb-profile-shown', () => !S.groups.length && show());
   window.pbProfiles = {
     show,
     refresh,
     reveal,
+    revealBlock,
     state,
     search,
     select,
     openEntry,
-    openFlyout,
     openMap,
     current,
     dropLine,

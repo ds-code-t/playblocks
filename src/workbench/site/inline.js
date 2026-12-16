@@ -1,5 +1,5 @@
 /* In-place choices and small forms (Dan, Q27, held 2026-12-14 and locked 4:44 PM: confirmations are
-   not popups; the choice and the warning show inside the definition, the Inspector or the tab). A bar
+   not popups; the choice and the warning show inside the definition, the profile panel or the tab). A bar
    is drawn inside the given host, never over the page: nothing else is blocked while it waits, the
    first (safe) button has the focus, Esc cancels, and a second bar in the same host replaces the first
    (the earlier one answers "cancel"). */
@@ -89,5 +89,46 @@
       f.querySelector('input')?.focus();
     });
   }
-  window.pbInline = { choose, form };
+  /**
+   * A small right-click menu at the pointer: items are [label, action] (a falsy item is skipped).
+   * It closes on a pick, a click outside it or Escape.
+   */
+  let shown = null;
+  const shut = () => {
+    shown?.remove();
+    shown = null;
+  };
+  let wired = false;
+  function menu(e, items) {
+    e.preventDefault();
+    shut();
+    if (!wired) {
+      wired = true;
+      document.addEventListener('mousedown', (ev) => shown && !shown.contains(ev.target) && shut());
+      document.addEventListener('keydown', (ev) => ev.key === 'Escape' && shut());
+    }
+    shown = document.createElement('div');
+    shown.className = 'dv-menu';
+    shown.setAttribute('role', 'menu');
+    for (const it of items.filter(Boolean)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = it[0];
+      b.addEventListener('click', () => {
+        shut();
+        Promise.resolve()
+          .then(it[1])
+          .catch((err) => window.pbApp?.status(err.message, true));
+      });
+      shown.append(b);
+    }
+    document.body.append(shown);
+    const r = shown.getBoundingClientRect();
+    shown.style.left = `${Math.max(4, Math.min(e.clientX, innerWidth - r.width - 4))}px`;
+    shown.style.top = `${Math.max(4, Math.min(e.clientY, innerHeight - r.height - 4))}px`;
+    shown.querySelector('button')?.focus();
+    return shown;
+  }
+  window.pbInline = { choose, form, menu };
 })();

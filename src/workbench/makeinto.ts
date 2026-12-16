@@ -1,5 +1,5 @@
 // Making recorded (or any) steps into a flow, a test or a service call.
-// - A flow: the steps move into a new flow in the flows folder; each fixed value typed becomes an
+// - A flow: the steps move into a new flow, written in flows/ (found by what it holds, wherever it moves); each fixed value typed becomes an
 //   input, with that value as its default (any can stay fixed); the steps are replaced by a run of
 //   the flow.
 // - A test: a new test with those steps, standing alone; the typed values become a table on it, so
@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
-import { flowsDir, parseSentence, writeSentence } from '../steps/index.ts';
+import { parseSentence, writeSentence } from '../steps/index.ts';
 import { relativePosix } from '../paths/index.ts';
 
 /** A fixed value a step types, picks or checks: the input it could become. */
@@ -91,7 +91,8 @@ export function makeFlow(
   inputs: StepValue[],
 ): { file: string; run: string } {
   if (!name.trim()) throw new PbError('E_INPUT', 'a flow needs a name');
-  const dir = flowsDir(cwd);
+  // A new flow goes in flows/; it is found by what it holds, wherever it is moved to.
+  const dir = join(cwd, 'flows');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${slug(name)}.ts`);
   if (existsSync(file))

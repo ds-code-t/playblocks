@@ -1,6 +1,7 @@
 import { networkDoctor } from '../config/index.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { flowFiles } from './flows.ts';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
@@ -1225,8 +1226,8 @@ export const ops: OpDef[] = [
 
 /**
  * What the one run block can run, read from the folders as
- * they are, with no running: calls (by app folder when they sit in one), apps and their flows, the
- * flows folder, and every test. Each item has the reference a run step takes ("path > name").
+ * they are, with no running: calls (by app folder when they sit in one), apps and their flows, every
+ * other file that defines a flow (wherever it is), and every test. Each item has the reference a run step takes ("path > name").
  */
 export const runTargetsOp = defineOp({
   name: 'targets',
@@ -1253,10 +1254,10 @@ export const runTargetsOp = defineOp({
       flows: a.flowFiles.flatMap((f) => flowNamesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n }))),
       data: a.dataFiles.map(rel),
     }));
-    const flows = walk(
-      join(ctx.cwd, 'flows'),
-      (f) => /\.[cm]?[jt]s$/.test(f) && !/\.(d|test|spec)\./.test(f),
-    ).flatMap((f) => flowNamesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n })));
+    const ofApps = new Set(appFolders(ctx.cwd).flatMap((a) => a.flowFiles.map((f) => resolve(f))));
+    const flows = flowFiles(ctx.cwd, true)
+      .filter((f) => !ofApps.has(resolve(f)))
+      .flatMap((f) => flowNamesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n })));
     const tests = walk(
       ctx.cwd,
       (f) => /\.(spec|test)\.[cm]?[jt]s$/.test(f) && !f.includes(`${sep}src${sep}`),

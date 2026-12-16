@@ -670,7 +670,7 @@ window.pbBlocks = (() => {
       this.setNextStatement(true);
       this.setColour(COLORS.call);
       this.setTooltip(
-        'Run a flow (by name from the flows folder, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
+        'Run a flow (by its name, wherever it is defined, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
           'or a service call (from calls/). It waits until it is done unless it runs in the background. ' +
           "Using the profile: a named set of the flow's defaults. With: a map of values. Passing the current context: it reads what this step can read. Steps dragged under it run after it.",
       );
@@ -771,9 +771,11 @@ window.pbBlocks = (() => {
         const parts = [];
         for (let k = 0; this.getField(`A${k}`); k++) {
           const v = this.getFieldValue(`A${k}`).trim();
-          if (v) parts.push(`${this.keys_[k]}: ${v}`);
+          // A key passed under its own name is written short, as JavaScript writes it: { name }.
+          if (v) parts.push(v === this.keys_[k] ? v : `${this.keys_[k]}: ${v}`);
         }
-        return parts.length ? `{ ${parts.join(', ')} }` : '';
+        // No keys: as the file had it, an empty map or nothing.
+        return parts.length ? `{ ${parts.join(', ')} }` : this.args0_?.trim() === '{}' ? '{}' : '';
       }
       const out = [];
       for (let k = 0; this.getField(`A${k}`); k++) out.push(this.getFieldValue(`A${k}`));
@@ -781,6 +783,7 @@ window.pbBlocks = (() => {
       return out.join(', ');
     },
     setCall_(name, args, params, saveAs, map) {
+      this.args0_ = args;
       this.params_ = params ?? null;
       this.map_ = !!map;
       this.updateShape_(name, args, saveAs ?? '');
@@ -1422,7 +1425,8 @@ window.pbBlocks = (() => {
    * as one line under its head: "▤ sets: admin, guest · runs as a test".
    */
   function showFlowExtras(b) {
-    if (b.type !== 'pb_flow') return;
+    // Called a moment after the block is made: the work area may have been cleared since.
+    if (b.type !== 'pb_flow' || b.isDisposed?.() || b.disposed) return;
     const d = getData(b);
     if (b.getInput('EXTRAS')) b.removeInput('EXTRAS');
     const names = Object.keys(d.sets ?? {});
@@ -1885,6 +1889,9 @@ window.pbBlocks = (() => {
           kind: 'call',
           name: f('NAME'),
           args: b.args_(),
+          // What the file said of the call goes back as it was: its parameters and its one-map form.
+          ...(b.params_ ? { params: b.params_ } : {}),
+          ...(b.map_ ? { map: true } : {}),
           ...(f('SAVEAS') && !d.background ? { saveAs: f('SAVEAS') } : {}),
           ...(d.background ? { background: d.background } : {}),
         });
@@ -2433,36 +2440,9 @@ window.pbBlocks = (() => {
     contents: ['q_op', 'q_and', 'q_or', 'q_not', 'q_within'].map((type) => ({ kind: 'block', type })),
   };
 
-  // The toolbox is the categorized block menu docked beside the canvas: one category per
-  // group of the one block catalog (blockcatalog.js), its blocks in catalog order.
-  const catalog = window.pbBlockCatalog ?? { groups: [], blocks: [] };
-  /**
-   * The toolbox: the catalog's groups, the main pieces first. `starters` (from the grammar's cut of a
-   * starter line, pbSentence.toolboxPieces) fills each phrase block with a sensible first line.
-   */
-  const toolboxWith = (starters = {}) => ({
-    kind: 'categoryToolbox',
-    contents: catalog.groups.flatMap((g) => [
-      ...(g.secondary ? [{ kind: 'sep' }] : []),
-      {
-        kind: 'category',
-        name: g.name,
-        ...(g.secondary ? { colour: '#8a8f98', cssConfig: { row: 'blocklyTreeRow pb-cat-secondary' } } : {}),
-        // Each block under its plain name, so the toolbox reads as a list of tools.
-        contents: catalog.blocks
-          .filter((b) => b.group === g.id)
-          .flatMap((b) => [
-            { kind: 'label', text: b.name, 'web-class': 'pb-tool-label' },
-            ...[].concat(starters[b.type] ?? { kind: 'block', type: b.type }),
-          ]),
-      },
-    ]),
-  });
-  const TOOLBOX = toolboxWith();
-
   /**
    * What a block is, for Block info: a short line for the hover tooltip (with what its first word
-   * is, from the registry), and the details for the Inspector's Block info tab. From the block
+   * is, from the registry), and the details under the profile's tree. From the block
    * catalog, the registry's explanation of each action's word, and the style dictionary.
    */
   function info(block) {
@@ -2505,8 +2485,6 @@ window.pbBlocks = (() => {
     getData,
     setData,
     firstLine,
-    TOOLBOX,
-    toolboxWith,
     QUERY_TOOLBOX,
     queryToBlocks,
     blocksToQuery,

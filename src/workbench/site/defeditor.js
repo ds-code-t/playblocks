@@ -3,19 +3,21 @@
    own editor, its parent named in the header with a link back. A variant may use another
    definition's find rule (a reference, e.g. Dropdown using "dropdown/searchable"); "Open" on that
    variant goes to it. Saving writes through categories.set, which checks every type with its
-   references followed (no loop, nothing missing) and takes the change back if the check fails. */
+   references followed (no loop, nothing missing) and takes the change back if the check fails.
+   Each definition opened is a tab of the main area (Dan, 2026-12-16); its unsaved block edits stay
+   with its tab while another one shows. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const call = (op, args) => window.pbApi.call(op, args);
   const status = (m, bad) => window.pbApp?.status(m, bad);
   const panel = document.createElement('section');
   panel.id = 'def-editor';
-  panel.hidden = true;
+  panel.className = 'doc-view';
   panel.setAttribute('aria-label', 'Definition editor');
   panel.innerHTML = `<header class="def-head"><strong id="def-title"></strong> <span id="def-where" class="muted"></span>
     <button type="button" id="def-parent" hidden></button>
     <span class="spacer"></span><span id="def-note" class="muted" role="status"></span>
-    <button type="button" id="def-save">Save</button><button type="button" id="def-close">Close</button></header>
+    <button type="button" id="def-save">Save</button></header>
     <div id="def-ws"></div>`;
   $('main')?.append(panel);
   let ws;
@@ -91,6 +93,12 @@
       });
       window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
       // A click on an entry of a collection opens it.
+      // An edit marks the tab unsaved (its dot).
+      ws.addChangeListener((e) => {
+        if (e.isUiEvent || drawing || !current || ws.options.readOnly || current.changed) return;
+        current.changed = true;
+        window.pbTabs.docChanged(current.key);
+      });
       ws.addChangeListener((e) => {
         if (e.type !== window.Blockly.Events.CLICK || !e.blockId) return;
         const b = ws.getBlockById(e.blockId);
@@ -105,10 +113,89 @@
     return ws;
   }
 
-  async function open(type, opts = {}) {
+  // ---- each definition opened is a tab ----
+  /** The tab showing: its key, how it was opened, the blocks it held while hidden, unsaved edits. */
+  let current = null;
+  const recs = new Map();
+  let drawing = false;
+  /** Open (or bring forward) the tab of a definition; `draw` puts its blocks on the workspace. */
+  async function inTab(key, label, draw) {
+    let rec = recs.get(key);
+    if (!rec) {
+      rec = { key, label, draw, held: null, at: null, changed: false };
+      recs.set(key, rec);
+    }
+    rec.draw = draw;
+    rec.held = null;
+    rec.changed = false;
+    rec.fresh = true;
+    window.pbTabs.openDoc(key, handlerOf(rec));
+    await rec.ready;
+    return state();
+  }
+  function handlerOf(rec) {
+    return {
+      kind: 'definition',
+      label: rec.label,
+      title: `Definition: ${rec.label}`,
+      dirty: () => rec.changed,
+      show() {
+        current = rec;
+        panel.classList.add('on');
+        rec.ready = (async () => {
+          drawing = true;
+          try {
+            if (rec.held && !rec.fresh) {
+              fresh();
+              at = rec.at;
+              window.Blockly.serialization.workspaces.load(rec.held, ws);
+              window.pbBlocks.refreshParked?.(ws);
+            } else await rec.draw();
+            rec.fresh = false;
+            rec.at = at;
+          } catch (err) {
+            status(err.message, true);
+          } finally {
+            // Blockly fires the drawing's own events a moment later: they are not edits.
+            setTimeout(() => {
+              drawing = false;
+            }, 60);
+          }
+        })();
+      },
+      hide() {
+        if (current === rec && ws) {
+          rec.held = window.Blockly.serialization.workspaces.save(ws);
+          rec.at = at;
+        }
+        panel.classList.remove('on');
+        if (current === rec) current = null;
+      },
+      async save() {
+        if (current !== rec) {
+          // A hidden tab saves through its own blocks: shown first.
+          await window.pbTabs.select(rec.key);
+          await rec.ready;
+        }
+        await save();
+      },
+      discard() {
+        recs.delete(rec.key);
+      },
+    };
+  }
+  /** An element type (or one of its variants) in its tab. */
+  function open(type, opts = {}) {
+    const path = opts.path ?? [];
+    return inTab(
+      `def:type:${type}${path.length ? `/${path.join('/')}` : ''}${opts.profile ? `@${opts.profile}` : ''}`,
+      path.length ? `${type} / ${path.join(' / ')}` : type,
+      () => drawType(type, opts),
+    );
+  }
+  async function drawType(type, opts = {}) {
     const [d] = await call('categories.show', { name: type });
     at = { type: d.name, path: opts.path ?? [], profile: opts.profile, readOnly: !!opts.readOnly, def: d };
-    panel.hidden = false;
     fresh();
     let root;
     if (!at.path.length) {
@@ -155,8 +242,12 @@
 
   /** Any other entry of the registry as its definition block: what it is, its example and its file, read only. */
   function openEntry(e) {
+    return inTab(`def:entry:${e.kind}/${e.key}@${e.profile ?? e.from ?? ''}`, `${e.kind} ${e.key}`, () =>
+      drawEntry(e),
+    );
+  }
+  function drawEntry(e) {
     at = { entry: e, type: null, path: [], readOnly: true };
-    panel.hidden = false;
     fresh();
     const b = ws.newBlock('pb_defentry');
     b.setFieldValue(e.kind, 'KIND');
@@ -183,11 +274,15 @@
    * whose collection it is, one line per kind (a profile) or per entry (a kind); read only, a click
    * on a line opens it.
    */
-  async function openCollection(n, opts = {}) {
+  function openCollection(n, opts = {}) {
+    return inTab(`def:collection:${n.pointer}`, opts.profile ? `${opts.profile} · ${n.name}` : n.name, () =>
+      drawCollection(n, opts),
+    );
+  }
+  async function drawCollection(n, opts = {}) {
     const [r] = await call('defs.tree', { at: n.pointer, ...(opts.inherited ? { inherited: true } : {}) });
     const lines = r.nodes.filter((x) => x.kind === 'entry' || x.kind === 'group');
     at = { collection: n, type: null, path: [], readOnly: true, count: lines.length };
-    panel.hidden = false;
     fresh();
     const root = ws.newBlock('pb_collection');
     root.initSvg();
@@ -275,6 +370,10 @@
       });
       $('#def-note').textContent = 'Saved: every type still resolves.';
       status(`Saved ${d.name}${at.profile ? ` in ${at.profile}` : ''}`);
+      if (current) {
+        current.changed = false;
+        window.pbTabs.docChanged(current.key);
+      }
       await window.pbDefs?.draw();
     } catch (e) {
       // The check refused it: the file is as it was; the blocks keep the edit to fix.
@@ -282,8 +381,9 @@
       status(e.message, true);
     }
   }
-  function close() {
-    panel.hidden = true;
+  /** Close the definition showing (its tab). */
+  async function close() {
+    if (current) await window.pbTabs.close(current.key);
     at = null;
     window.pbReportGui?.();
   }
@@ -292,12 +392,10 @@
     return open(type, { path, profile: at?.profile, readOnly: at?.readOnly });
   }
   $('#def-save').addEventListener('click', () => save());
-  $('#def-close').addEventListener('click', close);
   $('#def-parent').addEventListener('click', () => {
     if (at) open(at.type, { path: at.path.slice(0, -1), profile: at.profile, readOnly: at.readOnly });
   });
   panel.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
       e.preventDefault();
       save();

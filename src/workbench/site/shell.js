@@ -1,4 +1,4 @@
-/* The Workbench shell (GUI plan W1): four panels (Explorer, Canvas, Inspector, Chat) with
+/* The Workbench shell (GUI plan W1): four panels (Explorer, Canvas, Profile, Chat) with
    splitters, collapse to a rail, a remembered layout, the menu bar and command palette over the
    one command registry (commands.js), light, dark and system themes, density, the keyboard map,
    and `reveal()`, which opens whatever menu, tab, mode or panel holds an element. The layout lives
@@ -20,11 +20,6 @@
         localStorage.setItem(k, v);
       } catch {}
     },
-    drop(k) {
-      try {
-        localStorage.removeItem(k);
-      } catch {}
-    },
   };
   // Versioned, per project (the window serves one project): an old or bad value falls back to defaults.
   const KEY = `pb.layout.v1:${location.host}`;
@@ -33,9 +28,11 @@
     inspector: { size: 340, collapsed: false },
     chat: { size: 240, collapsed: false },
     explorerMode: 'tests',
-    inspectorTab: 'defs',
     theme: 'system',
     density: 'comfortable',
+    // Workbench preferences (Settings ▸ Workbench preferences): this browser's, never the project's.
+    maxTabs: 10,
+    firstView: 'text',
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function loadLayout() {
@@ -47,8 +44,9 @@
         if (raw[p] && typeof raw[p].size === 'number')
           out[p] = { size: raw[p].size, collapsed: !!raw[p].collapsed };
       if (raw.chat) out.chat = { ...out.chat, ...floatOf(raw.chat) };
-      for (const k of ['explorerMode', 'inspectorTab', 'theme', 'density'])
-        if (typeof raw[k] === 'string') out[k] = raw[k];
+      for (const k of ['explorerMode', 'theme', 'density']) if (typeof raw[k] === 'string') out[k] = raw[k];
+      if (Number.isInteger(raw.maxTabs) && raw.maxTabs >= 1) out.maxTabs = Math.min(50, raw.maxTabs);
+      if (raw.firstView === 'blocks' || raw.firstView === 'text') out.firstView = raw.firstView;
       return out;
     } catch {
       return clone(DEFAULTS);
@@ -90,7 +88,6 @@
     setTheme(layout.theme, false);
     document.documentElement.dataset.density = layout.density;
     setExplorerMode(layout.explorerMode, false);
-    setInspectorTab(layout.inspectorTab, false);
     // Blockly measures its box: tell it the box changed.
     window.dispatchEvent(new Event('resize'));
     for (const f of listeners) f(state());
@@ -113,15 +110,19 @@
       if (f.anchor) layout.chat.floating = true;
       if (f.anchor === null) delete layout.chat.anchor;
     }
-    for (const k of ['explorerMode', 'inspectorTab', 'theme', 'density'])
+    for (const k of ['explorerMode', 'theme', 'density'])
       if (typeof patch[k] === 'string') layout[k] = patch[k];
+    if (Number.isInteger(patch.maxTabs) && patch.maxTabs >= 1) layout.maxTabs = Math.min(50, patch.maxTabs);
+    if (patch.firstView === 'text' || patch.firstView === 'blocks') layout.firstView = patch.firstView;
     save();
     apply();
     return state();
   }
+  /** The panels back to their sizes; the preferences (theme, tabs, first view) stay. */
   function reset() {
-    store.drop(KEY);
-    layout = clone(DEFAULTS);
+    const { maxTabs, firstView, theme } = layout;
+    layout = { ...clone(DEFAULTS), maxTabs, firstView, theme };
+    save();
     apply();
     return state();
   }
@@ -153,17 +154,10 @@
     window.dispatchEvent(new CustomEvent('pb-explorer-mode', { detail: { mode: m } }));
     if (remember) set({ explorerMode: m, explorer: { collapsed: false } });
   }
-  function setInspectorTab(tab, remember = true) {
-    const tabs = $$('#inspector-tabs [role=tab]').map((b) => b.dataset.tab);
-    const t = tabs.includes(tab) ? tab : 'defs';
-    for (const b of $$('#inspector-tabs [role=tab]')) {
-      const on = b.dataset.tab === t;
-      b.setAttribute('aria-selected', String(on));
-      b.tabIndex = on ? 0 : -1;
-    }
-    for (const p of $$('#side [role=tabpanel]')) p.hidden = p.dataset.tab !== t;
-    window.dispatchEvent(new CustomEvent('pb-inspector-tab', { detail: { tab: t } }));
-    if (remember) set({ inspectorTab: t, inspector: { collapsed: false } });
+  /** Show the Profile panel (the right panel holds only the profile). */
+  function showProfile() {
+    if (layout.inspector.collapsed) set({ inspector: { collapsed: false } });
+    window.dispatchEvent(new CustomEvent('pb-profile-shown'));
   }
 
   // ---- reveal: open what holds an element (menus, tabs, modes, collapsed panels) ----
@@ -172,8 +166,7 @@
     if (!el) return false;
     const menu = el.closest('.menu-list');
     if (menu) openMenu(menu.closest('.menu'));
-    const tab = el.closest('#side [role=tabpanel]');
-    if (tab) setInspectorTab(tab.dataset.tab);
+    if (el.closest('#page-tool') && !el.closest('#page-tool.on')) window.pbApp?.openPageTool();
     const mode = el.closest('#explorer [data-mode]:not([role=tab])');
     if (mode) setExplorerMode(mode.dataset.mode);
     if (el.closest('#explorer') && layout.explorer.collapsed) set({ explorer: { collapsed: false } });
@@ -286,7 +279,9 @@
     else if (what === 'density') set({ density: layout.density === 'compact' ? 'comfortable' : 'compact' });
     else if (what === 'reset') reset();
     else if (what === 'explorer') setExplorerMode(arg);
-    else if (what === 'inspector') setInspectorTab(arg);
+    else if (what === 'profile') showProfile();
+    else if (what === 'page') window.pbApp?.openPageTool();
+    else if (what === 'prefs') openPrefs();
     else if (what === 'focus') focusPanel(arg);
     else if (what === 'search') $('#search')?.focus();
     else if (what === 'shortcuts') showShortcuts();
@@ -429,21 +424,6 @@
       const b = e.target.closest('[role=tab]');
       if (b) setExplorerMode(b.dataset.mode);
     });
-    $('#inspector-tabs')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[role=tab]');
-      if (b) setInspectorTab(b.dataset.tab);
-    });
-    $('#inspector-tabs')?.addEventListener('keydown', (e) => {
-      const tabs = $$('#inspector-tabs [role=tab]');
-      const i = tabs.indexOf(document.activeElement);
-      if (i < 0) return;
-      const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
-      if (n === null) return;
-      const t = tabs[(n + tabs.length) % tabs.length];
-      setInspectorTab(t.dataset.tab);
-      t.focus();
-      e.preventDefault();
-    });
     $('#question-chip')?.addEventListener('click', () => reveal('#questions'));
   }
 
@@ -497,7 +477,69 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
+  // ---- Workbench preferences: a tab of the main area, kept in this browser ----
+  const prefs = {
+    get: (k) => layout[k],
+    set(k, v) {
+      set({ [k]: v });
+      return layout[k];
+    },
+  };
+  window.pbPrefs = prefs;
+  let prefsView;
+  function drawPrefs() {
+    const { html, render } = window.pbLit;
+    render(
+      html`<div class="doc-bar" role="toolbar" aria-label="Workbench preferences"><strong>Workbench preferences</strong>
+          <span class="muted">This browser's, never written into the project.</span></div>
+        <form class="prefs" @submit=${(e) => e.preventDefault()}>
+          <label>Most tabs open at once <input type="number" min="1" max="50" .value=${String(layout.maxTabs)}
+            @change=${(e) => {
+              const n = Math.max(1, Math.min(50, Math.round(Number(e.target.value)) || DEFAULTS.maxTabs));
+              set({ maxTabs: n });
+            }}></label>
+          <p class="muted">Past it, the tab untouched longest closes; never one with unsaved edits.</p>
+          <label>Open tests in <select @change=${(e) => set({ firstView: e.target.value })}>
+            <option value="text" ?selected=${layout.firstView === 'text'}>Text</option>
+            <option value="blocks" ?selected=${layout.firstView === 'blocks'}>Blocks</option></select></label>
+          <label>Theme <select @change=${(e) => setTheme(e.target.value)}>
+            ${['system', 'light', 'dark'].map((t) => html`<option value=${t} ?selected=${layout.theme === t}>${t}</option>`)}</select></label>
+          <label>Density <select @change=${(e) => set({ density: e.target.value })}>
+            ${['comfortable', 'compact'].map((d) => html`<option value=${d} ?selected=${layout.density === d}>${d}</option>`)}</select></label>
+          <p><button type="button" @click=${() => {
+            reset();
+            drawPrefs();
+          }}>Reset the layout</button> <span class="muted">Panel sizes and what is folded.</span></p>
+        </form>`,
+      prefsView,
+    );
+  }
+  /** Settings ▸ Workbench preferences, in its tab. */
+  function openPrefs() {
+    if (!prefsView) {
+      prefsView = document.createElement('section');
+      prefsView.className = 'doc-view';
+      prefsView.id = 'prefs-view';
+      prefsView.setAttribute('aria-label', 'Workbench preferences');
+      $('main').append(prefsView);
+    }
+    window.pbTabs.openDoc('prefs', {
+      kind: 'prefs',
+      label: 'Workbench preferences',
+      title: "This browser's Workbench preferences",
+      dirty: () => false,
+      show() {
+        prefsView.classList.add('on');
+        drawPrefs();
+      },
+      hide: () => prefsView.classList.remove('on'),
+      async save() {},
+    });
+    return { opened: 'prefs' };
+  }
+
   window.pbShell = {
+    openPrefs,
     state,
     set,
     reset,
@@ -506,7 +548,7 @@
     reveal,
     setTheme,
     setExplorerMode,
-    setInspectorTab,
+    showProfile,
     commands: () =>
       commands().map((c) => ({ id: c.id, title: c.title, menu: c.menu, op: c.op, shortcut: shortcutOf(c) })),
     // G1: an agent opens a menu to show it, and it stays open until closed or the person clicks away.

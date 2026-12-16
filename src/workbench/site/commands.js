@@ -18,12 +18,11 @@
     // File
     C('file.save', 'Save', 'File', 'spec.save', { click: '#save' }, 'Ctrl+S'),
     C('file.new-step', 'New step or function…', 'File', 'blocks.write', { click: '#build' }),
-    C('file.split', 'Split… (open beside)', 'File', 'spec.open', { click: '#split' }),
     // View
-    C('view.steps', 'Steps', 'View', 'wb.view', { click: '#mode-steps' }),
+    C('view.text', 'Text', 'View', 'wb.view', { click: '#look-text' }),
+    C('view.blocks', 'Blocks', 'View', 'wb.view', { click: '#look-blocks' }),
     C('view.picture', 'Picture', 'View', 'wb.view', { click: '#mode-picture' }),
     C('view.code', 'Code', 'View', 'wb.view', { click: '#code' }),
-    C('view.log', 'Log view', 'View', 'wb.view', { click: '#log' }),
     C('view.map', 'Map of tests and flows', 'View', 'flows.map', { click: '#map' }),
     C('view.query', 'Query builder', 'View', 'wb.query', { click: '#query' }),
     C('view.runs', 'Runs', 'View', 'records.list', { click: '#runs' }),
@@ -40,12 +39,13 @@
     ),
     C(
       'view.inspector',
-      'Show or hide the Inspector',
+      'Show or hide the Profile panel',
       'View',
       'wb.layout',
       { do: 'toggle:inspector' },
       'Alt+Shift+3',
     ),
+    C('view.page', 'Page and Record', 'View', 'wb.layout', { do: 'page' }),
     C('view.chat', 'Show or hide the Chat', 'View', 'wb.layout', { do: 'toggle:chat' }, 'Alt+Shift+4'),
     C('view.chat-dock', 'Dock the Chat', 'View', 'wb.layout', { click: '#chat-dock' }),
     C('view.theme.light', 'Theme: light', 'View', 'wb.layout', { do: 'theme:light' }),
@@ -61,7 +61,8 @@
     C('run.machines', 'Machines', 'Run', 'machines.list', { click: '#machines' }),
     // Settings
     C('settings.settings', 'Settings…', 'Settings', 'settings.show', { click: '#settings' }),
-    C('settings.definitions', 'Profiles and definitions…', 'Settings', 'wb.layout', { do: 'inspector:defs' }),
+    C('settings.definitions', 'Profiles and definitions…', 'Settings', 'wb.layout', { do: 'profile' }),
+    C('settings.preferences', 'Workbench preferences', 'Settings', 'wb.layout', { do: 'prefs' }),
     C('settings.shortcuts', 'Keyboard shortcuts', 'Settings', 'wb.command', { do: 'shortcuts' }, '?'),
     // Help: the tutorials and the scratch area
     C('help.tutorial', 'Tutorial: build your first test', 'Help', 'tutorial.start', {
@@ -74,16 +75,12 @@
     C('explorer.flows', 'Explorer: flows', 'Explorer', 'wb.explorer', { do: 'explorer:flows' }),
     C('explorer.data', 'Explorer: data', 'Explorer', 'wb.explorer', { do: 'explorer:data' }),
     C('explorer.files', 'Explorer: files', 'Explorer', 'wb.explorer', { do: 'explorer:files' }),
-    C('inspector.definitions', 'Inspector: profile editor', 'Inspector', 'wb.layout', {
-      do: 'inspector:defs',
-    }),
     C('focus.explorer', 'Focus the Explorer', 'Focus', 'wb.layout', { do: 'focus:explorer' }, 'Alt+1'),
     C('focus.canvas', 'Focus the canvas', 'Focus', 'wb.layout', { do: 'focus:canvas' }, 'Alt+2'),
-    C('focus.inspector', 'Focus the Inspector', 'Focus', 'wb.layout', { do: 'focus:inspector' }, 'Alt+3'),
+    C('focus.inspector', 'Focus the Profile panel', 'Focus', 'wb.layout', { do: 'focus:inspector' }, 'Alt+3'),
     C('focus.chat', 'Focus the Chat', 'Focus', 'wb.layout', { do: 'focus:chat' }, 'Alt+4'),
     C('focus.next', 'Next panel', 'Focus', 'wb.layout', { do: 'focus:next' }, 'F6'),
     C('focus.previous', 'Previous panel', 'Focus', 'wb.layout', { do: 'focus:previous' }, 'Shift+F6'),
     C('search.focus', 'Search', 'Search', 'project.search', { do: 'search' }, 'Ctrl+K'),
-    C('blocks.menu', 'Blocks to add', 'Edit', 'wb.blocks', { click: '#block-menu' }),
   ];
 })();

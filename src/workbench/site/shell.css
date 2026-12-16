@@ -388,10 +388,13 @@ kbd {
   padding: 0;
   overflow: hidden;
 }
-#side > [role="tabpanel"] {
+#side-body {
   flex: 1;
   overflow: auto;
-  padding: 0 0.8rem 0.8rem;
+  padding: 0 0.6rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 #rightcol > #chat-panel {
   flex: 0 0 var(--chat-h);
@@ -478,37 +481,17 @@ body.resizing iframe {
 }
 #tabs.pb-tut-target:empty::before,
 #tabs.pb-tut-show:empty::before {
-  content: "No file open yet: each file you open gets a tab here";
+  content: "Nothing open yet: each test, flow or tool you open gets a tab here";
   padding: 0.2rem 0.5rem;
   color: var(--muted);
 }
-/* One test per work area (Dan, 8:18 PM): the file's tests, one at a time on the canvas. */
-#test-bar {
-  display: flex;
-  gap: 0.1rem;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 0.85em;
-}
-#test-bar[hidden] {
-  display: none;
-}
-#test-bar [role="tab"] {
-  border: 0;
-  background: none;
-  padding: 0.15rem 0.5rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-#test-bar [role="tab"][aria-selected="true"] {
-  border-bottom: 2px solid var(--accent, #3b82f6);
-  font-weight: 600;
-}
+/* Each tab is one test, flow or tool; a long name is cut, the whole of it in the tooltip. */
 #tabs [role="tab"] {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  flex: none;
+  max-width: 16rem;
   border-radius: 6px 6px 0 0;
   border-bottom: 0;
   font-size: 0.85rem;
@@ -518,6 +501,10 @@ body.resizing iframe {
 #tabs [role="tab"][aria-selected="true"] {
   background: var(--bg);
   box-shadow: inset 0 2px 0 var(--accent);
+}
+#tabs [role="tab"] > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #tabs .dirty::after {
   content: "●";
@@ -556,47 +543,6 @@ body.resizing iframe {
   color: var(--ink);
   border-color: var(--line);
 }
-#block-menu-panel {
-  position: absolute;
-  top: 5.2rem;
-  right: 0.6rem;
-  width: min(22rem, 90%);
-  max-height: 70%;
-  overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 0.5rem;
-  z-index: 15;
-}
-#block-search {
-  width: 100%;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--ink);
-}
-#block-menu-list h3 {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin: 0.7rem 0 0.2rem;
-}
-#block-menu-list button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin: 0.1rem 0;
-}
-#block-menu-list button small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
 /* ---- the status line ---- */
 #statusbar {
   display: flex;
@@ -819,20 +765,12 @@ button.danger {
   overflow: hidden;
 }
 
-/* The single-definition editor (W7): over the canvas, its own Blockly workspace */
+/* The single-definition editor (W7): a tab of the main area, its own Blockly workspace */
 main {
   position: relative;
 }
-#def-editor {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
+#def-editor.on {
   background: var(--bg, #151920);
-}
-#def-editor[hidden] {
-  display: none;
 }
 #def-editor .def-head {
   display: flex;
@@ -870,11 +808,6 @@ header#topbar > * {
 }
 #search-box {
   flex: 1 1 8rem;
-}
-#inspector-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
 }
 
 /* In-place choices (Q27: never a modal) and the file editor panel */
@@ -1343,8 +1276,7 @@ ul.tree.tl-tree,
 
 /* ---- documents in the main area (docs.js): the data editor and code files, each in its own tab,
    in place of the canvas ---- */
-/* A definition opened from the Inspector still shows over a document (it is its own panel). */
-main[data-doc] > :not(#tabs):not(.doc-view.on):not(#def-editor) {
+main[data-doc] > :not(#tabs):not(.doc-view.on) {
   display: none !important;
 }
 main[data-doc] {
@@ -1508,65 +1440,19 @@ main[data-doc] {
   opacity: 0.45;
 }
 
-/* The profile editor (profiles.js): the strip, the header, the kinds, the entries. Own entries bright
-   with a dot; inherited ones faded with their source; switched-off ones folded at the bottom. Marks
-   are shape and text too, never colour alone. */
+/* The profile (profiles.js), the right panel: the breadcrumb with its parents and one menu, the
+   search, and one tree of everything the profile has. Each leaf is drawn as the block it makes, in
+   that block's colour; its mark is its edge and its text: own (bright, ●), overridden (dashed
+   edge, "overrides"), inherited (faded), switched off (struck through). Marks are shape and text
+   too, never colour alone. */
 #profile-editor {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   min-width: 0;
 }
-.pf-strip {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  overflow-x: auto;
-  white-space: nowrap;
-  padding: 0.2rem 0 0.35rem;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: thin;
-}
-.pf-strip button {
-  flex: none;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-}
-.pf-crumb.on,
-.pf-crumb.on:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent, #fff);
-}
-.pf-child {
-  border-style: dashed;
-}
 .pf-sep {
   color: var(--muted);
-}
-.pf-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.pf-title {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  font-size: 1.05em;
-}
-.pf-badge {
-  font-size: 0.75em;
-  padding: 0 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-.pf-parents {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.85em;
 }
 .pf-parent {
   display: inline-flex;
@@ -1591,65 +1477,10 @@ main[data-doc] {
   border: 2px solid #b3261e;
   border-radius: 4px;
 }
-.pf-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  font-size: 0.85em;
-}
-.pf-tools button {
-  padding: 0.05rem 0.5rem;
-}
-.pf-kinds {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  font-size: 0.85em;
-}
-.pf-kgroup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.2rem;
-}
-.pf-kgname {
-  min-width: 4.5rem;
-  color: var(--muted);
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.pf-kind {
-  padding: 0 0.45rem;
-  border-radius: 4px;
-}
-.pf-kind[aria-selected="true"] {
-  outline: 2px solid var(--accent);
-  font-weight: 600;
-}
 .pf-count {
   margin-left: 0.25rem;
   font-size: 0.85em;
   color: var(--accent);
-}
-.pf-listhead {
-  display: flex;
-  gap: 0.3rem;
-}
-.pf-find {
-  flex: 1;
-  min-width: 0;
-}
-.pf-note {
-  font-size: 0.85em;
-  margin: 0.2rem 0;
-}
-.pf-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 45vh;
-  overflow-y: auto;
 }
 .pf-entry {
   display: flex;
@@ -1707,11 +1538,6 @@ main[data-doc] {
   white-space: nowrap;
   font-size: 0.8em;
   max-width: 10rem;
-}
-.pf-removed summary {
-  font-size: 0.85em;
-  color: var(--muted);
-  cursor: pointer;
 }
 .pf-pinned {
   display: flex;
@@ -1781,9 +1607,268 @@ main[data-doc] {
   stroke: #b3261e;
   stroke-dasharray: 4 3;
 }
-.pf-unfold {
+
+.pf-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+  padding: 0.3rem 0 0.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.pf-crumbs > button {
+  padding: 0.05rem 0.35rem;
   border: 0;
-  background: none;
+  background: transparent;
+}
+.pf-crumbs .pf-crumb.on {
+  font-weight: 700;
+  background: transparent;
+  color: var(--ink);
+}
+.pf-crumbs .pf-menu-btn {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.pf-fork {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  font-size: 0.85em;
+}
+.pf-search {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.3rem 0;
+}
+.pf-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+.pf-search label {
+  font-size: 0.8em;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.pf-tree,
+.pf-tree ul {
+  list-style: none;
+  margin: 0;
   padding: 0;
+}
+.pf-tree ul {
+  padding-left: 0.9rem;
+}
+.pf-twisty {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0.12rem 0.2rem;
+  text-align: left;
+  font-weight: 600;
+}
+.pf-twisty .pf-count {
+  font-weight: 400;
+  font-size: 0.8em;
+}
+.pf-own {
+  color: var(--accent);
+  font-size: 0.8em;
+}
+.pf-leaf {
+  position: relative;
+  margin: 0.15rem 0;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--leaf, var(--line));
+  border-radius: 4px;
+  background: var(--raised);
+}
+/* A leaf that is a block is drawn as one: its colour, light text, the notch it joins by on top. */
+.pf-leaf.block {
+  background: var(--leaf);
+  border-color: color-mix(in srgb, var(--leaf) 70%, #000);
+  color: #fff;
+  margin-top: 0.3rem;
+  padding: 0.18rem 0.45rem;
+}
+.pf-leaf.block::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 0.7rem;
+  width: 0.9rem;
+  height: 4px;
+  background: inherit;
+  border-radius: 2px 2px 0 0;
+}
+.pf-leaf.block .pf-from,
+.pf-leaf.block .mark,
+.pf-leaf.block .pf-dot {
+  color: #fff;
+}
+.pf-leaf.block:hover,
+.pf-leaf.block.on {
+  background: color-mix(in srgb, var(--leaf) 85%, #000);
+}
+.pf-leaf.m-overrides {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+.pf-leaf.m-own .name,
+.pf-leaf.m-overrides .name {
+  font-weight: 700;
+}
+.pf-leaf.m-inherited,
+.pf-leaf.m-locked {
+  opacity: 0.72;
+}
+.pf-leaf.m-removed {
+  opacity: 0.5;
+  background: transparent;
+  color: var(--ink);
+}
+.pf-newrow {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.85em;
+}
+.pf-pinned-row {
+  margin: 0.15rem 0;
+}
+#picked {
+  margin: 0.3rem 0;
+}
+#picked summary,
+#test-uses summary {
+  font-weight: 600;
   cursor: pointer;
+}
+#side-details {
+  margin-top: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+#side-details[data-showing="block"] #defs-inspector,
+#side-details:not([data-showing="block"]) #block-info {
+  display: none;
+}
+/* Page and Record: one tool, a tab of the main area. */
+#page-tool.on {
+  overflow: auto;
+  padding: 0.6rem 1rem;
+  display: block;
+}
+#page-tool:not([data-empty]) #page-empty {
+  display: none;
+}
+#page-tool[data-empty] #page-body {
+  display: none;
+}
+#page-tool #outline {
+  max-height: 50vh;
+  overflow: auto;
+}
+/* The sub-tabs of the open test: Text, Blocks, Picture, Code; exactly one shows. */
+.subtabs {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.subtabs [role="tab"] {
+  border: 0;
+  border-radius: 0;
+  padding: 0.15rem 0.7rem;
+  background: transparent;
+}
+.subtabs [role="tab"] + [role="tab"] {
+  border-left: 1px solid var(--line);
+}
+.subtabs [role="tab"][aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.last-run {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+#prefs-view.on {
+  overflow: auto;
+}
+.prefs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  max-width: 34rem;
+}
+.prefs label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.prefs p {
+  margin: 0;
+}
+#page-tool #page-empty {
+  position: static;
+  transform: none;
+  margin: 1rem 0;
+  max-width: 30rem;
+}
+#page-tool .row {
+  max-width: 48rem;
+}
+/* A code block's text, edited in place over its step (double-click it). */
+.code-inline {
+  position: fixed;
+  z-index: 60;
+  max-width: min(60rem, 80vw);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+}
+.code-inline .cm-host {
+  max-height: 40vh;
+  overflow: auto;
+}
+.code-inline-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.4rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85em;
+}
+/* A folded folder of the Tests or Flows tree hides the rows under it. */
+.tree [data-folded="1"] {
+  display: none;
+}
+.dv-rename {
+  list-style: none;
+  margin: 0.3rem 0 0.3rem 1rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.dv-rename p {
+  margin: 0.2rem 0;
+}
+.dv-places {
+  max-height: 12rem;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  font-size: 0.8em;
+}
+/* With nothing open the canvas bar keeps only its place: no views, no last run, no undo. */
+body:not([data-opened]) #canvas-bar :is(#views, .last-run, #undo, #redo, #save) {
+  visibility: hidden;
 }

@@ -1,5 +1,5 @@
 /* Block info: hovering a block shows its short name and type, and what its first word is; clicking
-   it shows the details in the Inspector's Block info tab: the block catalog's line, each word of its
+   it shows the details under the profile's tree: the block catalog's line, each word of its
    sentence with what it is and an example (grammar.explain, from the registry of definitions), and
    the style dictionary. Every explanation is the registry's, never a copy. */
 (() => {
@@ -11,7 +11,7 @@
     block.pbInfo_ = true;
     block.setTooltip(() => window.pbBlocks.info(block).short);
   }
-  /** Click: the details, in the Inspector's Block info tab. */
+  /** Click: the details, under the profile's tree. */
   function show(block) {
     const box = $('#block-info');
     if (!box || !block) return;
@@ -52,8 +52,8 @@
       pre.textContent = d.styles;
       box.append(pre);
     }
-    // The Inspector opens on Block info only if it is showing; a click never opens a panel.
-    if (!window.pbShell?.state().inspector.collapsed) window.pbShell?.setInspectorTab('info');
+    // The details show under the profile tree; a click never opens a panel.
+    box.closest('#side-details')?.setAttribute('data-showing', 'block');
   }
   function watch(ws) {
     if (!ws || ws.pbInfoWatch_) return;

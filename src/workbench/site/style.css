@@ -2140,9 +2140,6 @@ g.sb-badge-held text,
 g.sb-badge-not text {
   fill: #ffffff;
 }
-#look button[aria-pressed="true"] {
-  font-weight: 600;
-}
 /* The join between phrases and the line's colon are small and quiet. */
 g.sb-join text,
 g.sb-tail text {
@@ -2181,30 +2178,6 @@ g.sb-unread > .blocklyPath {
 .sb-menu button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-/* The toolbox is the profile editor's (the Profile tab): the canvas keeps Blockly's toolbox only as
-   the anchor its flyouts open from, never as a column of its own. It keeps no width, so the place a
-   dragged block is thrown away starts at the canvas's right edge, not across the canvas. */
-#blockly .blocklyToolbox {
-  visibility: hidden;
-  width: 0 !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  overflow: hidden;
-}
-body:not([data-opened]) #blockly .blocklyFlyout {
-  display: none !important;
-}
-/* The toolbox names each tool above it. */
-.pb-tool-label .blocklyFlyoutLabelText {
-  fill: var(--muted, #6b7280);
-  font-size: 11px;
-}
-/* The secondary group of the toolbox is quieter. */
-.pb-cat-secondary .blocklyTreeLabel {
-  opacity: 0.7;
-  font-size: 0.92em;
 }
 /* The grip at the start of a step line. */
 .sb-grip {

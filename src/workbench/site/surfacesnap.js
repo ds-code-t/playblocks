@@ -127,7 +127,7 @@
       }
   }
 
-  // ---- the rest of the window: menus, Explorer rows, tabs, Inspector tabs, chat, dialogs ----
+  // ---- the rest of the window: menus, Explorer rows, tabs, the profile panel, chat, dialogs ----
   const REGIONS = [
     // A control by its command (wb.mark button:<command>); later kinds (a menu item, a chip) win.
     [

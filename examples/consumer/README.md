@@ -3,11 +3,13 @@
 A small project that uses PlayBlocks the way any project would: only through the `playblocks`
 package. Each test file teaches one part of the step language and the data model, with a comment
 on every line that shows something new. All of it runs green in PlayBlocks' own end-to-end tests
-(`src/config/consumer.e2e.ts`).
+(`src/config/consumer.e2e.ts`). The files in `tests/playblocks-self-tests/` test PlayBlocks itself:
+most of their checks are code lines (`expect(...)`) that look inside PlayBlocks, more than steps a
+project would write. The Workbench lists that folder last.
 
 | File | What it shows |
 | --- | --- |
-| `tests/1-references.spec.ts` | `{{ }}` as JSONata over the data tree: paths, filters, positions, reaching in, `file:`, `key:`, layer pins, `env:`, defaults, `required`, first-of functions, ignore case, stored patterns, literals |
+| `tests/playblocks-self-tests/1-references.spec.ts` | `{{ }}` as JSONata over the data tree: paths, filters, positions, reaching in, `file:`, `key:`, layer pins, `env:`, defaults, `required`, first-of functions, ignore case, stored patterns, literals |
 | `tests/2-saving.spec.ts` | history, `as one entry`, single values, constants, filter rules, `insert`, `overwrite`, `set` into every match, the run store |
 | `tests/3-checks-and-lists.spec.ts` | compare modes from the quote style, margins, `all of (...)` and `any of (...)` |
 | `tests/4-users-and-browsers.spec.ts` | users as data, browsers as entities, logging in to an app, switching browsers, user scope |
@@ -16,10 +18,10 @@ on every line that shows something new. All of it runs green in PlayBlocks' own 
 | `tests/7-page-as-data.spec.ts` | `{{page: ...}}`: the page's elements read with JSONata |
 | `tests/8-get-and-it.spec.ts` | `get` (matches, the pattern library, properties, queries, frozen element copies), `{{it}}` and a bare `save as` |
 | `tests/10-kitchen-sink.spec.ts` | every kind of control on one page (`site/kitchen.html`): form controls, uploads, rich text, a custom dropdown, tables, alerts, confirms and a modal, frames, shadow DOM, page tabs and browser tabs, loading, drag and drop, hover |
-| `tests/11-service-calls.spec.ts` | REST and SOAP calls stored as data (`data/calls/`) against the same test server, a call from code, SQLite, a slow service |
+| `tests/playblocks-self-tests/11-service-calls.spec.ts` | REST and SOAP calls stored as data (`data/calls/`) against the same test server, a call from code, SQLite, a slow service |
 | `tests/12-nested.spec.ts` | flows inside flows (`flows/checkout.ts`), a flow run by a sentence, named steps inside a named group, nested describes and `test.step` groups |
 | `tests/13-states.spec.ts` | every state a check can test (disabled, read-only, editable, required, empty, hidden, expanded, collapsed, selected, focused) and attributes read off the page (`{{page: ...}}`, `get`) |
-| `tests/9-tables-and-rows.spec.ts` | `table()` (blank cells, null, header down the side), `longText()` and its settings, `eachRow` (a test per row), values for one step (`with`); the suite in `data/suites/smoke.yaml` (`npx playblocks suite.run smoke`) |
+| `tests/playblocks-self-tests/9-tables-and-rows.spec.ts` | `table()` (blank cells, null, header down the side), `longText()` and its settings, `eachRow` (a test per row), values for one step (`with`); the suite in `data/suites/smoke.yaml` (`npx playblocks suite.run smoke`) |
 
 The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
 project's own steps and functions in `blocks/`.

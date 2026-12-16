@@ -29,7 +29,7 @@ import {
 import {
   blocksDir,
   checkFile,
-  flowsDir,
+  flowFiles,
   frozenDir,
   frozenHtmlInline,
   readFrozen,
@@ -270,6 +270,7 @@ export function collabOf(ctx: OpContext): Collab {
   return c;
 }
 
+/** The files that open as blocks: every test file, and every file that defines a flow, wherever it is. */
 function specFiles(dir: string, out: string[] = [], root = dir): string[] {
   for (const n of readdirSync(dir)) {
     if (n === 'node_modules' || n.startsWith('.') || n === 'playblocks-results' || n === 'dist') continue;
@@ -277,14 +278,8 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
     if (statSync(p).isDirectory()) specFiles(p, out, root);
     // `/` on every OS, like record paths; spec open|save accept it on Windows too.
     else if (/\.(spec|test)\.[cm]?[jt]s$/.test(n)) out.push(relative(root, p).replaceAll(sep, '/'));
-    // The flows folder's files open as blocks too (Dan, 2026-12-03: flows live in flows/).
-    else if (
-      /\.[cm]?[jt]s$/.test(n) &&
-      !/\.d\.[cm]?ts$/.test(n) &&
-      resolve(p).startsWith(resolve(flowsDir(root)) + sep)
-    )
-      out.push(relative(root, p).replaceAll(sep, '/'));
   }
+  if (dir === root) for (const f of flowFiles(root)) out.push(relative(root, f).replaceAll(sep, '/'));
   // Natural order: tests/2-x before tests/10-x.
   return out.sort(naturalCompare);
 }
@@ -1872,22 +1867,23 @@ export const wbQuery = defineOp({
 export const wbLayout = defineOp({
   name: 'wb.layout',
   summary:
-    'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults',
-  example: 'npx playblocks wb.layout --tab defs',
+    'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector: the Profile panel on the right, chat), the Explorer mode, theme, density, and the Workbench preferences (most tabs open, the view a test opens in); --reset first restores the panels',
+  example: 'npx playblocks wb.layout --mode flows --maxTabs 8',
   tags: COLLAB,
   host: 'session',
   params: {
     explorer: { type: 'json', desc: '{"size": 280, "collapsed": false}' },
-    inspector: { type: 'json', desc: '{"size": 340, "collapsed": true}' },
+    inspector: { type: 'json', desc: 'the Profile panel on the right: {"size": 340, "collapsed": true}' },
     chat: {
       type: 'json',
       desc: '{"size": 240, "collapsed": false}; W13: {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
     },
     mode: { type: 'string', enum: ['tests', 'flows', 'data', 'files'], desc: 'the Explorer mode' },
-    tab: {
+    maxTabs: { type: 'number', desc: 'most tabs open at once (a Workbench preference, 10 by default)' },
+    firstView: {
       type: 'string',
-      enum: ['page', 'control', 'refs', 'types', 'defs', 'info'],
-      desc: 'the Inspector tab',
+      enum: ['text', 'blocks'],
+      desc: 'the view a test opens in (a Workbench preference)',
     },
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
     density: { type: 'string', enum: ['comfortable', 'compact'] },
@@ -1900,7 +1896,8 @@ export const wbLayout = defineOp({
       inspector?: Record<string, unknown>;
       chat?: Record<string, unknown>;
       mode?: string;
-      tab?: string;
+      maxTabs?: number;
+      firstView?: string;
       theme?: string;
       density?: string;
       reset?: boolean;
@@ -1911,7 +1908,8 @@ export const wbLayout = defineOp({
     const patch: Record<string, unknown> = {};
     for (const k of ['explorer', 'inspector', 'chat'] as const) if (i[k]) patch[k] = i[k];
     if (i.mode) patch.explorerMode = i.mode;
-    if (i.tab) patch.inspectorTab = i.tab;
+    if (i.maxTabs !== undefined) patch.maxTabs = i.maxTabs;
+    if (i.firstView) patch.firstView = i.firstView;
     if (i.theme) patch.theme = i.theme;
     if (i.density) patch.density = i.density;
     return collabOf(ctx).gui({

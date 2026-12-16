@@ -3,7 +3,7 @@
    Blockly workspace and the same block menu, marked "not saved". What is on it is kept in this
    browser (localStorage) across reloads until the person clears it (A-call, Q23); nothing is ever
    written under the project. "Try on the page" runs its sentence steps on the open session through
-   the ordinary `step` op, as the Inspector's Try box does. The examples gallery (gallery.js) opens
+   the ordinary `step` op, as the Try box does. The examples gallery (gallery.js) opens
    here too: an example is loaded into the scratch area and played line by line with a log that says
    what happened. */
 (() => {
@@ -26,14 +26,14 @@
   };
   const panel = document.createElement('section');
   panel.id = 'scratch-panel';
-  panel.hidden = true;
+  panel.className = 'doc-view';
   panel.setAttribute('aria-label', 'Scratch area (not saved)');
   panel.innerHTML = `<header class="def-head"><strong>Scratch area</strong>
     <span class="muted" title="Nothing here is written into your project. It stays in this browser until you clear it.">not saved · stays in this browser</span>
     <span class="spacer"></span><span id="scratch-note" class="muted" role="status"></span>
     <button type="button" id="scratch-try" title="Run the sentence steps here on the open page">Try on the page</button>
     <button type="button" id="scratch-clear" title="Take everything off the scratch area">Clear</button>
-    <button type="button" id="scratch-close" title="Back to the open file; the scratch area keeps what is on it">Close</button></header>
+    </header>
     <div id="gallery-bar" hidden><div class="gallery-head"><strong id="gallery-title">Examples</strong>
       <span class="muted">Pick one: it opens here, never in your project. Run plays it on a small page and says what happened.</span>
       <span class="spacer"></span><button type="button" id="gallery-run" title="Play the example on its page, line by line">▶ Run it</button></div>
@@ -62,8 +62,8 @@
   }
   function ensure() {
     if (ws) return ws;
+    // No toolbox: blocks come from the profile's tree, dropped or added here while this tab shows.
     ws = window.Blockly.inject('scratch-ws', {
-      toolbox: window.pbToolbox ?? window.pbBlocks.TOOLBOX,
       theme:
         window.pbThemes?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'] ??
         window.pbTheme,
@@ -107,7 +107,7 @@
   }
   function state() {
     return {
-      open: !panel.hidden,
+      open: isOpen(),
       blocks: ws
         ? ws.getAllBlocks(false).map((b) => b.type)
         : (store.get()?.blocks?.blocks ?? []).map((b) => b.type),
@@ -115,19 +115,31 @@
       saved: 'never into the project; kept in this browser until cleared',
     };
   }
+  // A tab of the main area like any other: closed with its ✕, what is on it kept in this browser.
+  const handler = {
+    kind: 'scratch',
+    label: 'Scratch area',
+    title: 'Scratch area: not saved, kept in this browser',
+    dirty: () => false,
+    show() {
+      panel.classList.add('on');
+      ensure();
+      window.Blockly.svgResize(ws);
+    },
+    hide() {
+      panel.classList.remove('on');
+      $('#gallery-bar').hidden = true;
+    },
+    save: async () => {},
+  };
+  const isOpen = () => panel.classList.contains('on');
   function open() {
-    // Below the canvas tabs, so the open files stay in view; over the canvas bar and blocks.
-    const tabs = $('#tabs');
-    panel.style.top = `${tabs ? tabs.offsetTop + tabs.offsetHeight : 0}px`;
-    panel.hidden = false;
-    ensure();
-    window.Blockly.svgResize(ws);
+    window.pbTabs.openDoc('scratch', handler);
     window.pbReportGui?.();
     return state();
   }
-  function close() {
-    panel.hidden = true;
-    $('#gallery-bar').hidden = true;
+  async function close() {
+    if (window.pbTabs.state().tabs.some((t) => t.file === 'scratch')) await window.pbTabs.close('scratch');
     window.pbReportGui?.();
     return state();
   }
@@ -149,12 +161,17 @@
   }
   // ---- the examples gallery (gallery.js): opened on request, played with a narrated log ----
   let shown = null;
-  function openGallery(type) {
-    const list = type ? window.pbGallery.of(type) : window.pbGallery.all();
+  /** Examples of a block type (or every example); given examples of a definition, those. */
+  function openGallery(type, given) {
+    const list = given ?? (type ? window.pbGallery.of(type) : window.pbGallery.all());
     open();
     const bar = $('#gallery-bar');
     bar.hidden = false;
-    const name = type ? (window.pbBlockCatalog?.blocks.find((b) => b.type === type)?.name ?? type) : '';
+    const name = given
+      ? type
+      : type
+        ? (window.pbBlockCatalog?.blocks.find((b) => b.type === type)?.name ?? type)
+        : '';
     $('#gallery-title').textContent = name ? `Examples: ${name}` : 'Examples';
     const box = $('#gallery-list');
     box.innerHTML = '';
@@ -307,10 +324,7 @@
       window.pbApp?.status(e.message, true);
     }),
   );
-  $('#gallery-open')?.addEventListener('click', () => {
-    const sel = window.Blockly.getSelected?.();
-    openGallery(sel && window.pbGallery.of(sel.type).length ? sel.type : undefined);
-  });
+  $('#help-gallery')?.addEventListener('click', () => openGallery());
   // Right-click ▸ Show examples on any block the gallery has examples of.
   const reg = window.Blockly.ContextMenuRegistry.registry;
   if (!reg.getItem('pb_show_examples'))
@@ -322,7 +336,6 @@
       callback: (sc) => openGallery(sc.block.type),
       weight: 5,
     });
-  $('#scratch-close').addEventListener('click', close);
   $('#help-scratch')?.addEventListener('click', () => open());
   $('#scratch-clear').addEventListener('click', clear);
   $('#scratch-try').addEventListener('click', () =>

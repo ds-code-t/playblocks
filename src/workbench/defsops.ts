@@ -228,7 +228,7 @@ async function settingValues(ctx: OpContext, nodes: DefNode[], profile: string) 
   }
 }
 
-async function children(ctx: OpContext, segs: string[], inherited: boolean): Promise<DefNode[]> {
+async function children(ctx: OpContext, segs: string[], inherited: boolean, all = false): Promise<DefNode[]> {
   if (!segs.length)
     return [
       {
@@ -254,18 +254,19 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
     const all = await read<Words>(ctx, 'grammar.words', kind ? { kind } : {});
     return all.entries.filter((e) => e.removedIn?.includes(labelOf(at.profile)));
   };
-  if (at.kind) {
-    const all = here.entries
-      .filter((e) => e.kind === at.kind)
-      .map((e) => entryNode(e, at.profile, `${base}/${slug(at.kind!)}`));
-    if (at.kind === 'setting') await settingValues(ctx, all, at.profile);
-    const out = all.filter(
+  /** The entries of one kind at the profile: in force (all, or its own only) and the ones it takes out. */
+  const entriesOf = async (kind: string, gone: Words['entries']) => {
+    const list = here.entries
+      .filter((e) => e.kind === kind)
+      .map((e) => entryNode(e, at.profile, `${base}/${slug(kind)}`));
+    if (kind === 'setting') await settingValues(ctx, list, at.profile);
+    const out = list.filter(
       (n) => inherited || n.mark === 'own' || n.mark === 'overrides' || at.profile === SHIPPED,
     );
-    for (const e of await removed(at.kind))
+    for (const e of gone.filter((x) => x.kind === kind))
       out.push({
         name: e.key,
-        pointer: `${base}/${slug(at.kind)}/${e.key}`,
+        pointer: `${base}/${slug(kind)}/${e.key}`,
         kind: 'entry',
         defKind: e.kind,
         mark: 'removed',
@@ -273,6 +274,14 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean): Pro
         detail: 'taken out here',
         expandable: false,
       });
+    return out;
+  };
+  if (at.kind) return entriesOf(at.kind, await removed(at.kind));
+  // Every entry of every kind at once (the profile tree's search reads them all).
+  if (all) {
+    const gone = await removed();
+    const out: DefNode[] = [];
+    for (const k of kinds) out.push(...(await entriesOf(k.key, gone)));
     return out;
   }
   // A profile: its kinds with counts, then the profiles inside it.
@@ -358,11 +367,15 @@ export const defsTree = defineOp({
       type: 'string',
       desc: 'instead of a level: every entry whose key holds this text, and profiles by name',
     },
+    all: {
+      type: 'boolean',
+      desc: 'at a profile: every entry of every kind instead of the kinds (with --inherited, those in force too)',
+    },
   },
-  async run(i: { at?: string; inherited?: boolean; find?: string }, ctx) {
+  async run(i: { at?: string; inherited?: boolean; find?: string; all?: boolean }, ctx) {
     if (i.find) return { find: i.find, nodes: await findDefs(ctx, i.find) };
     const segs = parse(i.at);
-    return { at: segs.join('/'), nodes: await children(ctx, segs, !!i.inherited) };
+    return { at: segs.join('/'), nodes: await children(ctx, segs, !!i.inherited, !!i.all) };
   },
 });
 

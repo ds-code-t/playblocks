@@ -1,24 +1,30 @@
-/* One test per work area (Dan, 2026-12-14 8:18 PM: "Only the current test should be in one work
-   area anyway, even if there are more tests in same file"). A file's model stays whole in memory;
-   the canvas holds one view of it: one test (inside the groups it sits in), or the file's setup
-   (everything outside the tests: hooks, code, groups), where each test is one locked line. Saving
+/* One test or flow per work area (Dan, 2026-12-14 8:18 PM: "Only the current test should be in one
+   work area anyway, even if there are more tests in same file"; 2026-12-16: a test's or a flow's
+   tab is that test or flow, not its file). A file's model stays whole in memory; the canvas holds
+   one view of it: one test or flow (inside the groups it sits in), or the file's setup (everything
+   outside them: hooks, code, groups), where each test is one locked line. Saving
    puts the canvas's blocks back into the whole model at the test's place, so the rest of the file
    is written as it was. Pure: no Blockly, no page; unit-tested in testview.test.ts. */
 (() => {
   const SETUP = 'setup';
 
-  /** Every test in file order: its path of indexes, its title and a label with its groups. */
+  /**
+   * Every test and flow in file order: its path of indexes, its title (a flow's own name, the one a
+   * step runs it by) and a label with its groups.
+   */
   function tests(model) {
     const out = [];
     const walk = (list, path, groups) => {
       list.forEach((b, k) => {
-        if (b.kind === 'test')
+        if (b.kind === 'test' || b.kind === 'flow') {
+          const title = (b.kind === 'flow' ? b.title || b.name : b.title) ?? '';
           out.push({
             path: [...path, k],
-            title: b.title ?? '',
-            label: [...groups, b.title ?? ''].join(' › '),
+            title,
+            label: [...groups, title].join(' › '),
+            ...(b.kind === 'flow' ? { flow: true } : {}),
           });
-        else if (b.kind === 'describe' && Array.isArray(b.body))
+        } else if (b.kind === 'describe' && Array.isArray(b.body))
           walk(b.body, [...path, k], [...groups, b.title ?? '']);
       });
     };

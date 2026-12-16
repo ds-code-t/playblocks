@@ -35,21 +35,11 @@ window.pbLook = (() => {
     ctx: 'inside what the step found',
   };
 
-  // ---- the view: Blocks or Text ----
-  const KEY = 'pb.view';
-  let view = (() => {
-    try {
-      return localStorage.getItem(KEY) === 'blocks' ? 'blocks' : 'text';
-    } catch {
-      return 'text';
-    }
-  })();
+  // ---- the view: Blocks or Text; the Workbench preference says which a test opens in ----
+  let view = window.pbPrefs?.get('firstView') === 'blocks' ? 'blocks' : 'text';
   const watched = new Set();
   function setView(v) {
     view = v === 'blocks' ? 'blocks' : 'text';
-    try {
-      localStorage.setItem(KEY, view);
-    } catch {}
     for (const ws of watched) applyView(ws);
     for (const fn of listeners) fn(view);
   }

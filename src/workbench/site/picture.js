@@ -237,11 +237,10 @@
 
   function setMode(mode) {
     const picture = mode === 'picture';
-    $('#mode-steps').setAttribute('aria-pressed', String(!picture));
-    $('#mode-picture').setAttribute('aria-pressed', String(picture));
     $('#picture').hidden = !picture;
     document.body.classList.toggle('picture-mode', picture);
     if (!picture) stopFlip();
+    window.pbApp?.pictureShown?.(picture);
     window.dispatchEvent(new Event('resize'));
   }
 
@@ -259,6 +258,8 @@
     pic.tests = r.tests;
     pic.pages.clear();
     if (!pic.tests.length) {
+      $('#pic-caption').textContent =
+        'Run this test once to get pictures: each page step saves the page it acts on.';
       pic.test = null;
       drawPicture();
       $('#pic-frame').srcdoc = '';
@@ -622,11 +623,6 @@
 
   // ---------- wiring ----------
 
-  $('#mode-steps').addEventListener('click', () => {
-    closeRun();
-    setMode('steps');
-  });
-  $('#mode-picture').addEventListener('click', openPicture);
   $('#pic-flip').addEventListener('click', flip);
   $('#pic-test').addEventListener('change', async (e) => {
     stopFlip();

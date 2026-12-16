@@ -1,7 +1,7 @@
 /* The Explorer holds what you work on, one kind of thing per mode (Dan, 2026-12-16): Tests (each
    test file with its tests), Flows (each flow file with its flows), Data (every data folder and
    file as one tree; a file opens in the data editor) and Files (the project folder). Element types
-   and definitions are things you build with: they live in the Inspector (drawn here too, when their
+   and definitions are things you build with: they live in the profile, the right panel (drawn here too, when their
    tab shows). One filter box narrows the mode that shows. Each tree is a WAI-ARIA tree: arrow keys
    move, Right opens, Left closes, Enter opens. */
 (() => {
@@ -101,7 +101,11 @@
     return out;
   };
   const short = (f) => (window.pbShortName ? window.pbShortName(f) : f.split('/').at(-1));
-  /** Draw a list of files as a tree's top rows (branches open before stay open). */
+  /**
+   * Draw files as a tree under their real folders (branches open before stay open). A single top
+   * folder over all of them is skipped: tests/a.spec.ts and tests/x/b.spec.ts show as a.spec.ts and
+   * a folder x. Folders start open; a click folds one.
+   */
   async function drawEntityFiles(ul, list, kind, empty) {
     if (!ul) return;
     ul.setAttribute('role', 'tree');
@@ -109,11 +113,39 @@
     const wasOpen = [...ul.querySelectorAll('[data-file][aria-expanded="true"]')].map(
       (li) => li.dataset.file,
     );
+    const wasFolded = [...ul.querySelectorAll('[data-folder][aria-expanded="false"]')].map(
+      (li) => li.dataset.folder,
+    );
     ul.replaceChildren();
-    for (const f of list) {
-      const li = row({ label: short(f), level: 1, expandable: true, path: [f], kind, title: f });
+    const parts = list.map((f) => f.split('/'));
+    let skip = 0;
+    while (parts.length && parts.every((p) => p.length > skip + 1 && p[skip] === parts[0][skip])) skip++;
+    const made = new Set();
+    for (const [k, f] of list.entries()) {
+      const segs = parts[k].slice(skip);
+      for (let d = 1; d < segs.length; d++) {
+        const folder = [...parts[k].slice(0, skip), ...segs.slice(0, d)].join('/');
+        if (made.has(folder)) continue;
+        made.add(folder);
+        const li = row({
+          label: segs[d - 1],
+          level: d,
+          expandable: true,
+          path: [folder],
+          kind: 'folder',
+          title: folder,
+        });
+        li.dataset.folder = folder;
+        li.setAttribute('aria-expanded', 'true');
+        ul.append(li);
+      }
+      const li = row({ label: short(f), level: segs.length, expandable: true, path: [f], kind, title: f });
       li.dataset.file = f;
       ul.append(li);
+    }
+    for (const f of wasFolded) {
+      const li = ul.querySelector(`[data-folder="${CSS.escape(f)}"]`);
+      if (li) foldFolder(li, true);
     }
     if (!list.length) ul.innerHTML = `<li class="muted">${empty}</li>`;
     const first = ul.querySelector('[role=treeitem]');
@@ -124,17 +156,28 @@
       if (li) await expandEntities(li).catch(() => {});
     }
   }
+  // Tests and Flows by what a file holds, wherever it is: a file that defines a test is under
+  // Tests, one that defines a flow under Flows (a file with both is in both).
   async function drawTests() {
-    const list = (await call('spec.list')).filter(
-      (f) => !/^flows\//.test(f) && /\.(spec|test)\.[cm]?[jt]s$/.test(f),
-    );
-    await drawEntityFiles($('#file-list'), list, 'test', 'No tests yet');
+    const list = flat((await projectFiles(true)).tree)
+      .filter((f) => f.defines?.includes('test'))
+      .map((f) => f.path);
+    await drawEntityFiles($('#file-list'), sortTests(list), 'test', 'No tests yet');
   }
   async function listFlows() {
     const list = flat((await projectFiles(true)).tree)
-      .filter((f) => f.kind === 'flow')
+      .filter((f) => f.defines?.includes('flow'))
       .map((f) => f.path);
-    await drawEntityFiles($('#flow-list'), list, 'flow', 'No flows yet (flows/)');
+    await drawEntityFiles($('#flow-list'), sortTests(list), 'flow', 'No flows yet');
+  }
+  /** Natural order (2-x before 10-x); the sample project's self-tests folder sorted to the bottom. */
+  function sortTests(list) {
+    const self = (f) => /(^|\/)playblocks-self-tests\//.test(f);
+    return [...list].sort(
+      (a, b) =>
+        Number(self(a)) - Number(self(b)) ||
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+    );
   }
   /** Open a file row: the tests (or flows, or groups) in it, one level. */
   async function expandEntities(li) {
@@ -162,10 +205,39 @@
       after.after(n);
       after = n;
     }
+    // A file's setup (what it holds outside its tests: hooks, code, groups) opens as a tab too.
+    if (!at) {
+      const n = row({
+        label: 'File setup',
+        level: lv,
+        expandable: false,
+        path: [file, 'setup'],
+        kind: 'setup',
+        title: 'What the file holds outside its tests: hooks, code and groups (each test is one locked line)',
+      });
+      n.dataset.of = file;
+      n.dataset.name = 'setup';
+      after.after(n);
+    }
     li.setAttribute('aria-expanded', 'true');
+  }
+  /** Fold or unfold a folder row of the Tests or Flows tree: the rows under it hide or show. */
+  function foldFolder(li, fold = li.getAttribute('aria-expanded') === 'true') {
+    li.setAttribute('aria-expanded', String(!fold));
+    const lv = Number(li.getAttribute('aria-level'));
+    const under = childrenOf(li);
+    for (const n of under) {
+      if (fold) n.dataset.folded = '1';
+      else delete n.dataset.folded;
+    }
+    // Unfolded: a folder inside it that is folded keeps its own rows hidden.
+    if (!fold)
+      for (const n of under)
+        if (n.dataset.folder && n.getAttribute('aria-expanded') === 'false') foldFolder(n, true);
   }
   /** A click on a file opens it (and shows what is in it); on a test or flow, opens it there. */
   async function openEntity(li, toggleOnly) {
+    if (li.dataset.folder) return foldFolder(li);
     if (toggleOnly || li.dataset.kind === 'describe') {
       if (li.getAttribute('aria-expanded') === 'true') collapse(li);
       else await expandEntities(li);
@@ -241,7 +313,8 @@
       for (const f of here) {
         const full = dir ? `${dir}/${f}` : f;
         const li = row({
-          label: f,
+          // A data file is a key, as references read it: its suffix dropped.
+          label: f.replace(/\.(ya?ml|json)$/i, ''),
           level,
           path: full.replace(/\.(ya?ml|json|xml)$/i, '').split('/'),
           kind: /\.(ya?ml|json|xml)$/i.test(f) ? 'data' : 'other',
@@ -258,9 +331,15 @@
     if (first) first.tabIndex = 0;
     window.pbTreeLines?.watch(ul);
   }
+  /** A file opens its branch's tab; a folder opens its branch's tab too and unfolds here. */
   function openData(li, viaKey) {
     if (li.dataset.datafile)
-      return window.pbDocs.data(li.dataset.datafile).catch((err) => status(err.message, true));
+      return (
+        /\.(ya?ml|json)$/i.test(li.dataset.datafile)
+          ? window.pbDocs.branch(`f:${li.dataset.datafile}`)
+          : window.pbDocs.data(li.dataset.datafile)
+      ).catch((err) => status(err.message, true));
+    if (!viaKey) window.pbDocs.branch(`d:${li.dataset.dir}`).catch((err) => status(err.message, true));
     if (li.getAttribute('aria-expanded') === 'true' && !viaKey) return collapse(li);
     // A folder: its folders and files, one level.
     const dir = li.dataset.dir;
@@ -284,7 +363,7 @@
     for (const f of rest.filter((x) => !x.includes('/')).sort()) {
       const full = `${dir}/${f}`;
       const n = row({
-        label: f,
+        label: f.replace(/\.(ya?ml|json)$/i, ''),
         level: lv,
         path: full.replace(/\.(ya?ml|json|xml)$/i, '').split('/'),
         kind: /\.(ya?ml|json|xml)$/i.test(f) ? 'data' : 'other',
@@ -429,11 +508,10 @@
     filter();
   }
   window.addEventListener('pb-explorer-mode', (e) => show(e.detail.mode));
-  // Definitions live in the profile editor, the Inspector's Profile tab: drawn when it shows.
-  window.addEventListener('pb-inspector-tab', (e) => e.detail.tab === 'defs' && show('definitions'));
+  // Definitions live in the profile, the right panel: drawn from the start.
   setTimeout(() => {
     show(mode());
-    if (window.pbShell?.state().inspectorTab === 'defs') show('definitions');
+    show('definitions');
   }, 0);
 
   /** Open the data editor at a key path (search hits and references use this). */
@@ -462,9 +540,9 @@
       : mode();
     return { mode: md, path: (m ? m[2] : p).split('/').filter(Boolean) };
   }
-  /** Show the tree a pointer lives in: a mode of the Explorer, or the Inspector's Profile tab. */
+  /** Show the tree a pointer lives in: a mode of the Explorer, or the profile in the right panel. */
   function showMode(m) {
-    if (m === 'definitions') window.pbShell.setInspectorTab('defs');
+    if (m === 'definitions') window.pbShell.showProfile();
     else if (m !== mode()) window.pbShell.setExplorerMode(m);
   }
   const treeOf = (m) => (m === 'data' ? dataTree() : filesTree());
@@ -498,7 +576,7 @@
     return li;
   }
   async function drive(e) {
-    // A defs: pointer answers with the profile editor it lives in (the Inspector's Profile tab).
+    // A defs: pointer answers with the profile editor it lives in (the right panel).
     const shown = [e.reveal, e.expand, e.collapse].some(
       (p) => typeof p === 'string' && /^(defs|definitions):/.test(p),
     )
@@ -545,5 +623,10 @@
     openFile: openFileAt,
     drawTests,
     dataDirty,
+    /** The Data tab drawn again (after a folder or file is renamed on disk). */
+    refreshData: () => {
+      drawn.delete('data');
+      return show('data', true);
+    },
   };
 })();

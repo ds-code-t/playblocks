@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
 const HERE = import.meta.dirname;
-const QUICK_TEST = 'tests/1-references.spec.ts';
+const QUICK_TEST = 'tests/playblocks-self-tests/1-references.spec.ts';
 
 /** The PlayBlocks clone this project uses. */
 function playblocksRoot() {

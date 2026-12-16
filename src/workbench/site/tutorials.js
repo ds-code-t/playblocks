@@ -97,18 +97,18 @@
         title: 'A scratch area',
         text: 'Open the scratch area: Help ▸ Scratch area. Nothing you do there is saved into your project.',
         target: '#menu-help',
-        until: { selector: '#scratch-panel:not([hidden])' },
+        until: { selector: '#scratch-panel.on' },
       },
       {
         title: 'The canvas',
         show: ['#tabs'],
-        text: 'The middle is the canvas. The tabs above it are the files you have open (a dot means unsaved edits); the scratch area sits over the canvas and is not one of them. For an open test, the view switch above the canvas has "Steps", which shows its blocks, and "Picture", which shows the page each step acted on in the last run.',
+        text: 'The middle is the canvas. Everything you open there is a tab above it: a test, a flow, a data branch, this scratch area (a dot means unsaved edits; ✕ closes it). An open test has four views above it, one at a time: Text, Blocks, Picture (the page each step acted on in the last run) and Code.',
         target: '#scratch-panel',
       },
       {
         title: 'Add a step',
-        text: 'In the scratch area\'s toolbox on its left, open "Build a step" and drag the first block, "step", into the "Scratch area" block, where the steps tried live.',
-        target: '#scratch-panel',
+        text: 'In the profile on the right, open Blocks › "Build a step" and drag the first block, "step", into the "Scratch area" block, where the steps tried live.',
+        target: '#profile-editor',
         until: { scratchBlock: 'pb_line' },
       },
       {
@@ -119,13 +119,13 @@
       },
       {
         title: 'Try it on a page',
-        text: 'With a page open (Inspector ▸ Page), "Try on the page" runs the step there. Without one, the step is still checked as you write it.',
+        text: 'With a page open (View ▸ Page and Record), "Try on the page" runs the step there. Without one, the step is still checked as you write it.',
         target: '#scratch-try',
       },
       {
-        title: 'The Inspector',
-        text: 'On the right, everything shared. "Profile" is the profile editor: pick a profile in the strip at the top, then a kind (blocks, verbs, element types, settings …) and drag what you need onto the canvas. "Page" works with the open browser page, "Record" records what you do, "Palette" holds picked elements and the values the file uses, and "Info" explains the selected block.',
-        target: '#inspector-tabs',
+        title: 'The profile',
+        text: 'On the right is the profile: everything you can use, in one tree (blocks, verbs, element types, settings …), each drawn as its block. Drag one onto the canvas; hover it to see its forms; right-click it to edit, override, copy, switch off or see examples. The search box on top finds anything in it. What you select is explained under the tree.',
+        target: '#profile-editor',
       },
       {
         title: 'Done',
@@ -136,7 +136,7 @@
   };
 
   /**
-   * The blocks the window makes itself, never dragged from the toolbox (Grok r2, HCR 72): the
+   * The blocks the window makes itself, never dragged from the profile's tree (Grok r2, HCR 72): the
    * master block of the project overview, its Playwright options, and an element type with its
    * variants in the definition editor. Their mini tutorials point at where they are.
    */
@@ -157,8 +157,8 @@
         ],
         [
           'Its options list',
-          'The full list of Playwright options is in the Profile tab: pick Project in the strip, then "Playwright" in its kinds.',
-          '#itab-defs',
+          'The full list of Playwright options is in the profile on the right: pick Project in the breadcrumb, then "Playwright config" in its tree.',
+          '#profile-editor',
         ],
       ],
     },
@@ -185,17 +185,17 @@
         [
           'An element type',
           'An element type says how to find one kind of element on a page (a Button, a Picker). It lives in a profile, or in the project itself, and every step that names the type uses it.',
-          '#itab-defs',
+          '#profile-editor',
         ],
         [
           'Open one as blocks',
-          'In the Profile tab, pick a profile in the strip at the top and "element type" in its kinds, then double-click a type: it opens in its own editor as one block, with how it is found and what it keeps.',
-          '#itab-defs',
+          'In the profile on the right, pick a profile in the breadcrumb and open Things › element types in its tree, then double-click a type: it opens in its own editor as one block, with how it is found and what it keeps.',
+          '#profile-editor',
         ],
         [
           'Copy before you change',
           'A type that comes from another profile or from PlayBlocks is never changed where it comes from: right-click it and choose "Override here", and the profile shown gets its own copy to change.',
-          '#itab-defs',
+          '#profile-editor',
         ],
       ],
     },
@@ -206,12 +206,12 @@
         [
           'A variant',
           'A variant is another way the same kind of element can look: a Picker that is a dropdown on one screen and a list on another. Variants nest inside their element type.',
-          '#itab-defs',
+          '#profile-editor',
         ],
         [
           'Add one',
           'In an element type opened as blocks, drag a variant into "its variants". Choose "found by" with its own rule, or "uses the find rule of" another type\'s variant to share it.',
-          '#itab-defs',
+          '#profile-editor',
         ],
       ],
     },

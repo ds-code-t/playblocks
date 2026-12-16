@@ -391,7 +391,19 @@ function sigOf(b: Block): string {
     params: _pa,
     ...own
   } = b as unknown as Record<string, unknown>;
-  return JSON.stringify(own);
+  // Keys in order at every level: the same block made again elsewhere (the Workbench's blocks)
+  // compares equal whatever order its keys were written in.
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  return JSON.stringify(sorted(own));
 }
 
 /** Split "lead" (whitespace and comments) from the statement's code. */

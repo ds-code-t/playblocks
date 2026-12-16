@@ -1,9 +1,12 @@
 /* Documents that open in the main area in place of the canvas, each in its own tab (Dan,
    2026-12-16): the data editor and code files.
 
-   The data editor shows every data folder and file as one tree: folders and files are its top
-   branches, and the keys and items inside each file carry on below them, so you only fold and
-   unfold and never lose your place. Values are edited in place (double-click, Enter or F2); a
+   The data editor shows the data as one tree: folders and files are its top branches, named as
+   references read them (users/alice.yaml is the key alice under users: no suffix), and the keys and
+   items inside each file carry on below them, so you only fold and unfold and never lose your
+   place. Each branch opened (a folder, a file, or the whole data root) is a tab of its own showing
+   that branch. Renaming a folder or a file renames it on disk: the references that name it are
+   listed first and changed with it; ones built at run time cannot be found and are warned of. Values are edited in place (double-click, Enter or F2); a
    right-click on any branch can add a key or an item, rename, delete, copy its {{reference}}, or
    restore it (and everything under it) to the file as last saved. Nothing is written until Save
    (or Ctrl+S): an edited file shows a dot, as a test does. Each file keeps its own undo history for
@@ -71,7 +74,14 @@
     current: '', // the file the last edit or selection was in (undo and redo act on it)
     loaded: false,
     extra: new Set(), // files outside the data root opened as trees ("@<path>")
+    scope: '', // the branch the tab showing holds: '' (all), d:<folder> or f:<file>
   };
+  /** A data file's name as a key: its suffix dropped (alice.yaml is alice). */
+  const keyName = (f) =>
+    f
+      .split('/')
+      .at(-1)
+      .replace(/\.(ya?ml|json)$/i, '');
   /** A file outside the data root (or an XML file), opened as a tree all the same, is kept as "@<its project path>". */
   const isExtra = (f) => f.startsWith('@');
   // Files in the data root that references read; an XML file there opens as a tree from "Other files".
@@ -165,7 +175,7 @@
           id,
           level,
           kind: isData(f) ? 'data' : 'other',
-          label: f.split('/').at(-1),
+          label: isData(f) ? keyName(f) : f.split('/').at(-1),
           branch: isData(f),
           dirty: dirty(f),
           file: f,
@@ -201,6 +211,15 @@
       }
     };
     walk('', 1);
+    // A tab holding one branch shows that branch alone, its row at the top.
+    if (D.scope && D.scope !== 'd:@other') {
+      const k = out.findIndex((r) => r.id === D.scope);
+      if (k < 0) return [];
+      const lv = out[k].level;
+      const mine = [out[k]];
+      for (let n = k + 1; n < out.length && out[n].level > lv; n++) mine.push(out[n]);
+      return mine.map((r) => ({ ...r, level: r.level - lv + 1 }));
+    }
     // Files from elsewhere in the project, opened as trees: under a branch of their own.
     if (D.extra.size) {
       const id = 'd:@other';
@@ -244,7 +263,7 @@
         <button type="button" data-act="undo" title="Undo the last change in this file (Ctrl+Z)">↶ Undo</button>
         <button type="button" data-act="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷ Redo</button>
         <button type="button" data-act="fold" title="Fold every branch">Fold all</button>
-        <button type="button" data-act="save" class="primary" title="Write every edited data file (Ctrl+S)">Save</button>
+        <button type="button" data-act="save" class="primary" title="Write the edited files of this branch (Ctrl+S)">Save</button>
       </div>
       <p class="doc-hint muted">Double-click a value to change it (Enter keeps it, Esc leaves it). Right-click any branch to add, rename, delete, copy its reference, or restore it to the file as saved. Nothing is written until Save.</p>
       <ul id="data-tree" class="dv-tree" role="tree" aria-label="Data"></ul>`;
@@ -314,7 +333,8 @@
     $('[data-act=save]', s).textContent = anyDirty()
       ? `Save (${[...D.docs.keys()].filter(dirty).length})`
       : 'Save';
-    tabs()?.docChanged('data');
+    // Every data tab's dot follows (a file can show in its folder's tab and in its own).
+    for (const scope of handlers.keys()) tabs()?.docChanged(tabKey(scope));
     window.pbExplorer?.dataDirty?.(new Set([...D.docs.keys()].filter(dirty)));
   }
   const rowOf = (target) => target.closest?.('#data-tree [role=treeitem]');
@@ -446,8 +466,9 @@
     await setText(D.current, from.pop());
     draw();
   }
-  async function save() {
-    const files = [...D.docs.keys()].filter(dirty);
+  /** Write the edited files (of a branch; every edited one when none is given). */
+  async function save(only) {
+    const files = (only ?? [...D.docs.keys()]).filter(dirty);
     for (const f of files) {
       const doc = D.docs.get(f);
       try {
@@ -486,7 +507,7 @@
   function toolbar(act) {
     if (act === 'undo') undo().catch((e) => status(e.message, true));
     if (act === 'redo') undo(true).catch((e) => status(e.message, true));
-    if (act === 'save') save().catch(() => {});
+    if (act === 'save') save(filesIn(D.scope)).catch(() => {});
     if (act === 'fold') {
       D.open.clear();
       draw();
@@ -519,6 +540,95 @@
       const name = text.trim();
       if (!name || name === p.at.at(-1)) return;
       edit(p.file, [{ at: p.at, rename: name }], keyId(p.file, [...p.at.slice(0, -1), name]));
+    });
+  }
+  /**
+   * Rename a folder or a file of the data on disk (keys.rename): the references that name it are
+   * listed first and changed with it; ones built at run time cannot be found, so they are warned of.
+   */
+  function renameOnDisk(li) {
+    const p = parseId(li.dataset.id);
+    const rel = p.kind === 'folder' ? p.dir : p.file.replace(/\.(ya?ml|json)$/i, '');
+    const old = rel.split('/').at(-1);
+    inlineInput(li, li.querySelector('.name'), old, `New name for ${old}`, async (text) => {
+      const name = text.trim();
+      if (!name || name === old) return draw();
+      const under = p.kind === 'folder' ? D.files.filter((f) => f.startsWith(`${p.dir}/`)) : [p.file];
+      if (under.some(dirty)) {
+        status(`Save or restore the edits in ${rel} first: renaming writes it on disk`, true);
+        return draw();
+      }
+      const from = rel.split('/').join('.');
+      const to = [...rel.split('/').slice(0, -1), name].join('.');
+      try {
+        const [r] = await call('keys.rename', { from, to });
+        const ok = await confirmRename(li, from, to, r.places ?? []);
+        if (!ok) return draw();
+        const [done] = await call('keys.rename', { from, to, apply: true });
+        status(
+          `Renamed ${old} to ${name}${done.renamed ? ` (${done.renamed})` : ''}; ${r.places.length} reference(s) changed`,
+        );
+        D.loaded = false;
+        D.docs.clear();
+        await loadList();
+        D.sel = '';
+        // The tabs of the old branch (and what was under it) close; the renamed branch opens.
+        const oldScope = li.dataset.id;
+        const base = p.kind === 'folder' ? p.dir : p.file;
+        const parent = base.split('/').slice(0, -1);
+        const fresh =
+          p.kind === 'folder'
+            ? `d:${[...parent, name].join('/')}`
+            : `f:${[...parent, name + (p.file.match(/\.[^.]+$/)?.[0] ?? '')].join('/')}`;
+        for (const t of tabs().state().tabs)
+          if (
+            t.file === tabKey(oldScope) ||
+            t.file.startsWith(`data:f:${base}/`) ||
+            t.file.startsWith(`data:d:${base}/`)
+          )
+            await tabs().close(t.file);
+        for (const s of [...handlers.keys()])
+          if (s === oldScope || s.slice(2).startsWith(`${base}/`)) handlers.delete(s);
+        await openBranch(fresh);
+        window.pbExplorer?.refreshData?.();
+      } catch (err) {
+        status(err.message, true);
+        draw();
+      }
+    });
+  }
+  /** The places a rename changes, in place under the row; resolves true to go ahead. */
+  function confirmRename(li, from, to, places) {
+    return new Promise((done) => {
+      const box = el('div', 'dv-rename');
+      box.setAttribute('role', 'alertdialog');
+      box.setAttribute('aria-label', 'Rename');
+      box.append(el('p', '', `Rename ${from} to ${to} on disk?`));
+      if (places.length) {
+        box.append(el('p', '', `These ${places.length} reference(s) name it and change with it:`));
+        const ul = el('ul', 'dv-places');
+        for (const x of places.slice(0, 40)) ul.append(el('li', '', `${x.file}:${x.line}  ${x.after ?? ''}`));
+        box.append(ul);
+      } else box.append(el('p', 'muted', 'No reference names it.'));
+      box.append(
+        el(
+          'p',
+          'muted',
+          'References built at run time (a name put together from other values) cannot be found here, and may be missed.',
+        ),
+      );
+      const go = el('button', 'primary', places.length ? `Rename and change ${places.length}` : 'Rename');
+      const no = el('button', '', 'Cancel');
+      go.type = no.type = 'button';
+      const end = (v) => {
+        box.remove();
+        done(v);
+      };
+      go.addEventListener('click', () => end(true));
+      no.addEventListener('click', () => end(false));
+      box.append(go, no);
+      li.after(box);
+      no.focus();
     });
   }
   function inlineInput(li, span, value, label, done) {
@@ -593,6 +703,11 @@
     }
     if (p.kind === 'key' && typeof p.at.at(-1) === 'string')
       items.push(['Rename', () => rename($(`#data-tree [data-id="${CSS.escape(id)}"]`))]);
+    if (
+      (p.kind === 'folder' && p.dir !== '@other') ||
+      (p.kind === 'file' && !isExtra(p.file) && isData(p.file))
+    )
+      items.push(['Rename…', () => renameOnDisk(li)]);
     if (p.kind === 'key') items.push(['Delete', () => edit(p.file, [{ at: p.at, remove: true }])]);
     if (p.kind !== 'folder' && li.dataset.kind !== 'other' && !isExtra(p.file))
       items.push([
@@ -652,27 +767,62 @@
     });
   }
 
-  const dataHandler = {
-    kind: 'data',
-    label: 'Data',
-    title: 'The data editor: every data folder and file',
-    dirty: anyDirty,
-    show() {
-      dataView().classList.add('on');
-    },
-    hide() {
-      dataSection?.classList.remove('on');
-    },
-    save,
-    discard() {
-      for (const doc of D.docs.values()) doc.text = doc.disk;
-      D.docs.clear();
-    },
-  };
-  /** Open the data editor (at a file, and a key path inside it). */
+  /** The files a branch holds: a folder's, a file, or every one. */
+  const filesIn = (scope) =>
+    !scope
+      ? [...D.docs.keys()]
+      : scope.startsWith('f:')
+        ? [scope.slice(2)]
+        : [...D.docs.keys()].filter((f) => f.startsWith(`${scope.slice(2)}/`));
+  const handlers = new Map();
+  /** The tab of one branch of the data (the whole data root when scope is ''). */
+  function handlerFor(scope) {
+    if (handlers.has(scope)) return handlers.get(scope);
+    const name = !scope
+      ? 'Data'
+      : scope.startsWith('f:')
+        ? keyName(scope.slice(2))
+        : scope.slice(2).split('/').at(-1);
+    const where = !scope ? `${D.root}/` : `${D.root}/${scope.slice(2)}${scope.startsWith('d:') ? '/' : ''}`;
+    const h = {
+      kind: 'data',
+      label: name,
+      title: !scope ? 'The data: every data folder and file' : `Data: ${where}`,
+      dirty: () => filesIn(scope).some(dirty),
+      show() {
+        D.scope = scope;
+        if (scope) D.open.add(scope);
+        dataView().classList.add('on');
+        draw();
+      },
+      hide() {
+        dataSection?.classList.remove('on');
+      },
+      save: () => save(filesIn(scope)),
+      discard() {
+        for (const f of filesIn(scope)) {
+          const doc = D.docs.get(f);
+          if (doc) doc.text = doc.disk;
+          D.docs.delete(f);
+        }
+      },
+    };
+    handlers.set(scope, h);
+    return h;
+  }
+  const tabKey = (scope) => (scope ? `data:${scope}` : 'data');
+  /** Open one branch of the data in its tab: a folder (d:users) or a file (f:users/alice.yaml). */
+  async function openBranch(scope) {
+    if (!D.loaded) await loadList();
+    if (scope.startsWith('f:') && isData(scope.slice(2))) await loadFile(scope.slice(2));
+    tabs().openDoc(tabKey(scope), handlerFor(scope));
+    return { opened: scope };
+  }
+  /** Open the data editor at a file (its tab), and a key path inside it; with no file, the whole data. */
   async function openData(file, at = []) {
     if (!D.loaded) await loadList();
-    tabs().openDoc('data', dataHandler);
+    const scope = file && !isExtra(file) ? fileId(file) : '';
+    tabs().openDoc(tabKey(scope), handlerFor(scope));
     if (file) {
       const parts = isExtra(file) ? [] : file.split('/');
       for (let k = 1; k < parts.length; k++) D.open.add(`d:${parts.slice(0, k).join('/')}`);
@@ -872,6 +1022,7 @@
     overview: openOverview,
     overviewWs: () => overview?.ws ?? null,
     data: openData,
+    branch: openBranch,
     dataFile: openDataFile,
     revealKey,
     code: openCode,

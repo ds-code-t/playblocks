@@ -1,69 +1,28 @@
-/* The block menu with search (GUI plan W2, 4.5): the same block catalog as the toolbox, with a
-   search box and the recently used blocks on top. Search narrows only while text is typed (batch
-   32: the toolbox never hides anything on its own; Q7). A click adds the block after the selected
-   step when it fits there, else at the end of the work area's root block; a value goes in a free
-   slot of the selected block. */
+/* Adding a block of the catalog by its type (wb.add, the profile's tree): after the selected step
+   when it fits there, else at the end of the work area's root block; a value goes in a free slot of
+   the selected block. A phrase block starts from a line the grammar reads (pbStarters, from
+   pbSentence.starterPieces), so it is never empty. The work area is the scratch area while its
+   tab shows, else the open test. */
 (() => {
-  const $ = (s) => document.querySelector(s);
   const catalog = () => window.pbBlockCatalog ?? { groups: [], blocks: [] };
-  const RECENT = 'pb.recentBlocks.v1';
-  const recent = () => {
-    try {
-      return JSON.parse(localStorage.getItem(RECENT) || '[]').filter((t) =>
-        catalog().blocks.some((b) => b.type === t),
-      );
-    } catch {
-      return [];
-    }
-  };
-  const remember = (type) => {
-    try {
-      localStorage.setItem(RECENT, JSON.stringify([type, ...recent().filter((t) => t !== type)].slice(0, 5)));
-    } catch {}
-  };
-  function entry(b) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.block = b.type;
-    btn.title = `${b.help} (${b.type})`;
-    btn.textContent = b.name;
-    const small = document.createElement('small');
-    small.textContent = b.help;
-    btn.append(small);
-    return btn;
-  }
-  function draw() {
-    const list = $('#block-menu-list');
-    const q = ($('#block-search')?.value || '').toLowerCase().trim();
-    list.innerHTML = '';
-    const hit = (b) => !q || `${b.name} ${b.type} ${b.help}`.toLowerCase().includes(q);
-    const rec = q ? [] : recent();
-    if (rec.length) {
-      const h = document.createElement('h3');
-      h.textContent = 'Recent';
-      list.append(h, ...rec.map((t) => entry(catalog().blocks.find((b) => b.type === t))));
-    }
-    let shown = 0;
-    for (const g of catalog().groups) {
-      const blocks = catalog().blocks.filter((b) => b.group === g.id && hit(b));
-      if (!blocks.length) continue;
-      const h = document.createElement('h3');
-      h.textContent = g.name;
-      list.append(h, ...blocks.map(entry));
-      shown += blocks.length;
-    }
-    if (!shown) {
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = 'No block matches. Clear the search to see every block.';
-      list.append(p);
-    }
+  /** The work area blocks go into: the scratch area while its tab shows, else the canvas. */
+  const target = () =>
+    document.querySelector('#scratch-panel.on') && window.pbScratch?.ws()
+      ? window.pbScratch.ws()
+      : window.pbWorkspace;
+  /** A new block of a type, from its starter line when it has one. */
+  function make(ws, type) {
+    const start = [].concat(window.pbStarters?.[type] ?? [])[0];
+    const b = start
+      ? window.Blockly.serialization.blocks.append({ ...start, x: 0, y: 0 }, ws)
+      : ws.newBlock(type);
+    for (const d of b.getDescendants(false)) d.initSvg?.();
+    b.render();
+    return b;
   }
   function add(type) {
-    const ws = window.pbWorkspace;
-    const b = ws.newBlock(type);
-    b.initSvg();
-    b.render();
+    const ws = target();
+    const b = make(ws, type);
     const sel = window.Blockly.getSelected?.();
     const mine = sel?.workspace === ws ? sel : null;
     if (b.outputConnection) {
@@ -99,34 +58,7 @@
       }
     }
     b.select?.();
-    remember(type);
     window.pbApp?.status(`Added a ${catalog().blocks.find((x) => x.type === type)?.name ?? type} block`);
   }
-  function toggle(open) {
-    const p = $('#block-menu-panel');
-    const show = open ?? p.hidden;
-    p.hidden = !show;
-    $('#block-menu').setAttribute('aria-expanded', String(show));
-    if (show) {
-      draw();
-      $('#block-search').focus();
-    }
-  }
-  $('#block-menu')?.addEventListener('click', () => toggle());
-  $('#block-search')?.addEventListener('input', draw);
-  $('#block-search')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') toggle(false);
-    if (e.key === 'Enter') $('#block-menu-list [data-block]')?.click();
-  });
-  $('#block-menu-list')?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-block]');
-    if (!b) return;
-    try {
-      add(b.dataset.block);
-    } catch (err) {
-      window.pbApp?.status(err.message, true);
-    }
-    toggle(false);
-  });
-  window.pbBlockMenu = { add, toggle };
+  window.pbBlockMenu = { add, make, target };
 })();
