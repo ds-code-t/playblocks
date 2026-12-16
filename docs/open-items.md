@@ -84,6 +84,7 @@ Platforms:
 - OCR on macOS through Vision, and PP-OCR as an optional download (only Windows OCR exists).
 - The macOS "system" proxy reads the Mac's own network settings.
 - Firefox closed shadow roots through WebDriver BiDi `locateNodes`.
+  Tried on Playwright's Firefox 159 launched with `--remote-debugging-port=0` (the port is in the profile's `WebDriverBiDiServer.json`): `locateNodes` with `includeShadowTree: "all"` does give every closed root, and a sandbox can hand them to the capture; but once BiDi touches a page's DOM or scripts, Playwright's own `page.evaluate` in that page gives `undefined` for any result holding an array, so the capture breaks. It needs Playwright on stock Firefox over BiDi (not in its public API in 1.65) or a fix on Playwright's side.
 - Small experiments: Wayland on Linux, Firefox's WebDriver BiDi, Mac CI permissions.
 
 ## To run by hand (Windows, attended)
