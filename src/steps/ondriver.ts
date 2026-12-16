@@ -35,6 +35,7 @@ const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
 import { recordEvent } from '../records/index.ts';
+import { isMany, quantityHolds } from './tally.ts';
 import { hasPicture } from './pagequery.ts';
 import { loadSelectorFiles } from './session.ts';
 
@@ -1087,8 +1088,29 @@ export async function runOnDriver(
       case 'dialog':
         throw new PbError('E_UNSUPPORTED', 'dialog checks run only in a browser');
     }
-    const d = desc(a);
     let last: string | undefined;
+    const t = a.target;
+    // Several elements (`no Dialog is visible`, every, any, a count): each is tested with the one
+    // predicate below and tallied by the page's rule (tally.ts), never the first match alone.
+    if (t && !('it' in t) && isMany(t)) {
+      const one = { ...t, every: false, plural: false, quantity: undefined } as Description;
+      const d = desc(a, one);
+      let found = 0;
+      let passed = 0;
+      return until(
+        `expected ${writeAction(a)}`,
+        async () => {
+          const snap = await h.snap();
+          const all = await matchAll(snap, d, 'full');
+          found = all.length;
+          passed = 0;
+          for (const n of all) if ((await holdsFor(snap, n)) !== not) passed++;
+          return quantityHolds(t, found, passed);
+        },
+        () => `it holds for ${passed} of ${found}`,
+      );
+    }
+    const d = desc(a);
     return until(
       `expected ${d} ${not ? 'not ' : ''}to be ${a.expect}${a.value !== undefined ? ` "${v}"` : ''}`,
       async () => {
@@ -1096,78 +1118,83 @@ export async function runOnDriver(
         const all = await matchAll(snap, d, 'full');
         const o = ordinals.get(d);
         const n = o === undefined ? all[0] : o === -1 ? all.at(-1) : all[o - 1];
-        // A text field's text is what is typed in it.
-        const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
-        const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();
-        last = !n
-          ? 'nothing matches it'
-          : `it has ${n.value !== undefined && n.value !== '' ? `value "${n.value}"` : `text "${text}"`} and is ${n.level}${n.states.length ? `, ${n.states.join(', ')}` : ''}`;
-        let ok: boolean;
-        switch (a.expect) {
-          case 'exists':
-            ok = !!n;
-            break;
-          case 'hidden':
-            ok = n?.level !== 'visible';
-            break;
-          case 'visible':
-            ok = n?.level === 'visible';
-            break;
-          case 'contains':
-            ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
-            break;
-          case 'text':
-            ok = !!n && compareValues(a.op ?? 'is', text, v, false, a.compare);
-            break;
-          case 'value':
-            ok = !!n && (n.value ?? '') === v;
-            break;
-          // is "x" (2026-12-12: has text and has value are dropped): a field's value, else its text.
-          case 'shows':
-            ok =
-              !!n &&
-              compareValues(
-                'is',
-                field || (n.value ?? '') !== '' ? (n.value ?? text) : text,
-                v,
-                false,
-                a.compare,
-              );
-            break;
-          case 'enabled':
-            ok = !!n && !n.states.includes('disabled');
-            break;
-          case 'editable':
-            ok = !!n && !n.states.includes('disabled') && !n.states.includes('readonly');
-            break;
-          case 'empty':
-            ok = !!n && !n.value && !text;
-            break;
-          case 'attribute': {
-            const have = n?.el.getAttribute(a.attr ?? '') ?? null;
-            ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'exact'));
-            break;
-          }
-          case 'marker': {
-            const kind = a.marker ?? 'error';
-            const m = n
-              ? markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css)
-              : { words: [], invalid: false };
-            if (m.words.length) last += `; ${kind} markers: ${JSON.stringify(m.words)}`;
-            ok =
-              !!n &&
-              (a.value !== undefined
-                ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare ?? 'normal'))
-                : m.words.length > 0 || m.invalid);
-            break;
-          }
-          default:
-            ok = !!n && stateOk(n, a.expect!);
-        }
-        return ok !== not;
+        return (await holdsFor(snap, n)) !== not;
       },
       () => last,
     );
+
+    /** Does one element (or none found) hold the check, before `not`? Notes what it saw in `last`. */
+    async function holdsFor(snap: Snapshot, n: SNode | undefined): Promise<boolean> {
+      // A text field's text is what is typed in it.
+      const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
+      const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();
+      last = !n
+        ? 'nothing matches it'
+        : `it has ${n.value !== undefined && n.value !== '' ? `value "${n.value}"` : `text "${text}"`} and is ${n.level}${n.states.length ? `, ${n.states.join(', ')}` : ''}`;
+      let ok: boolean;
+      switch (a.expect) {
+        case 'exists':
+          ok = !!n;
+          break;
+        case 'hidden':
+          ok = n?.level !== 'visible';
+          break;
+        case 'visible':
+          ok = n?.level === 'visible';
+          break;
+        case 'contains':
+          ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
+          break;
+        case 'text':
+          ok = !!n && compareValues(a.op ?? 'is', text, v, false, a.compare);
+          break;
+        case 'value':
+          ok = !!n && (n.value ?? '') === v;
+          break;
+        // is "x" (2026-12-12: has text and has value are dropped): a field's value, else its text.
+        case 'shows':
+          ok =
+            !!n &&
+            compareValues(
+              'is',
+              field || (n.value ?? '') !== '' ? (n.value ?? text) : text,
+              v,
+              false,
+              a.compare,
+            );
+          break;
+        case 'enabled':
+          ok = !!n && !n.states.includes('disabled');
+          break;
+        case 'editable':
+          ok = !!n && !n.states.includes('disabled') && !n.states.includes('readonly');
+          break;
+        case 'empty':
+          ok = !!n && !n.value && !text;
+          break;
+        case 'attribute': {
+          const have = n?.el.getAttribute(a.attr ?? '') ?? null;
+          ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'exact'));
+          break;
+        }
+        case 'marker': {
+          const kind = a.marker ?? 'error';
+          const m = n
+            ? markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css)
+            : { words: [], invalid: false };
+          if (m.words.length) last += `; ${kind} markers: ${JSON.stringify(m.words)}`;
+          ok =
+            !!n &&
+            (a.value !== undefined
+              ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare ?? 'normal'))
+              : m.words.length > 0 || m.invalid);
+          break;
+        }
+        default:
+          ok = !!n && stateOk(n, a.expect!);
+      }
+      return ok;
+    }
   }
 }
 

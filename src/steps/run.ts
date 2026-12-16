@@ -258,6 +258,7 @@ import {
 import { local as localPath } from '../paths/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
+import { isMany, quantityHolds } from './tally.ts';
 
 import {
   type StepMode,
@@ -7046,17 +7047,9 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     for (let i = 0; i < n; i++)
       if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
         ok++;
-    // every / all needs something to check:
-    // a page that has not drawn its checkboxes yet must not pass "every Checkbox is checked".
-    const holds = d.every
-      ? (n > 0 && ok === n) || (n === 0 && (currentSettings().emptyEvery ?? 'fail') !== 'fail')
-      : d.quantity === 'any'
-        ? ok > 0
-        : d.quantity === 'no'
-          ? ok === 0
-          : typeof d.quantity === 'number'
-            ? ok === d.quantity
-            : n >= 2 && ok === n;
+    // every needs something to check: a page that has not drawn its checkboxes yet must not pass
+    // "every Checkbox is checked" (the one tally rule, tally.ts).
+    const holds = quantityHolds(d, n, ok);
     if (holds) return;
     if (Date.now() > end) break;
     await new Promise((r) => setTimeout(r, 200));
@@ -7075,11 +7068,6 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   );
   if (softCheck(a.check)) softFail(err);
   else throw err;
-}
-
-/** A description of several elements: every / all, a plural, any, no, or exactly N. */
-function isMany(d: Description): boolean {
-  return !!d.every || !!d.plural || d.quantity !== undefined;
 }
 
 async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {

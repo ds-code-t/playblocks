@@ -71,7 +71,6 @@ Agents and the Workbench window:
 Capture, records and runs:
 
 - A desktop app's dialog that Windows places outside its owner's window (a message box centred on the monitor) is `reachable` with `~resize`, not `visible`, because the app window is the viewport: judge an owned window against the screen, so `ensure the Dialog is visible` holds while a person sees it.
-- A check with a quantity in a desktop app (`ensure no Dialog is visible`, `every`, `any`, a count) is checked as the first match only (`src/steps/ondriver.ts` `check`): give it the browser runner's quantified rule (`runQuantifiedCheck`), through the same predicate.
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
 - The recorder and shield in an isolated world in every frame, so input is caught in sandboxed frames that run no scripts.
 - The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.

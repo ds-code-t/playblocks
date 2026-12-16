@@ -436,3 +436,33 @@ test('a live session reads `next` and `previous` from `it`, as a test run does',
   await runOnDriver(h, 'click the "B" Button, then click the previous Button', { mode: 'full' });
   assert.deepEqual(acted, ['b', 'c', 'b', 'a']);
 });
+
+test('a check with a quantity in an app tallies every match, as a page does', async () => {
+  const boxes = (checked: boolean[]) => ({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: `<pb-window data-pb-id="n0" aria-label="App" data-pb-box="0,0,400,300">${checked
+      .map(
+        (c, i) =>
+          `<input type="checkbox" data-pb-id="n${i + 1}" aria-label="Box ${i + 1}" data-pb-box="10,${10 + 30 * i},20,20"${c ? ' checked' : ''}>`,
+      )
+      .join('')}</pb-window>`,
+  });
+  let now = boxes([true, false, true]);
+  const driver = { kind: 'desktop', snapshot: async () => now, act: async () => {} } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  const run = (s: string) => runOnDriver(h, s, { mode: 'full', timeout: 300 });
+  // The first match alone is checked: every and no would both have passed on it.
+  await assert.rejects(run('ensure every Checkbox is checked'), /holds for 2 of 3/);
+  await run('ensure any Checkbox is checked');
+  await assert.rejects(
+    run('ensure no Checkbox is checked'),
+    /no Checkboxes are checked, but it holds for 2 of 3/,
+  );
+  await run('ensure exactly 2 Checkboxes are checked');
+  await assert.rejects(run('ensure the Checkboxes are checked'), /holds for 2 of 3/);
+  now = boxes([false, false]);
+  await run('ensure no Checkbox is checked');
+  await assert.rejects(run('ensure any Checkbox is checked'), /holds for 0 of 2/);
+});
