@@ -3,6 +3,7 @@
 // compared by the server), then drive the machine's lowest layer: desktop backend calls, the
 // queue and lease, and tunnels for Playwright's server and an app's DevTools port. Remote mode's
 // script runs here; only raw driver calls cross the wire.
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
@@ -469,6 +470,35 @@ const unwire = (v: unknown): unknown => {
   return v;
 };
 
+/** Large results this computer already has, by SHA-256: the newest few, in memory. */
+const BLOBS = new Map<string, Buffer>();
+const BLOBS_HELD = 32;
+
+/**
+ * A large result sent by its fingerprint: the copy this computer has, else the bytes fetched once
+ * from the machine and checked against the fingerprint.
+ */
+export async function blobOf(
+  ref: { $blob: string; size: number },
+  fetch: () => Promise<unknown>,
+): Promise<Buffer> {
+  const have = BLOBS.get(ref.$blob);
+  if (have) {
+    BLOBS.delete(ref.$blob);
+    BLOBS.set(ref.$blob, have);
+    return have;
+  }
+  const got = unwire(await fetch());
+  if (!Buffer.isBuffer(got) || createHash('sha256').update(got).digest('hex') !== ref.$blob)
+    throw new PbError('E_IO', 'a large result from the machine arrived damaged (its fingerprint differs)');
+  BLOBS.set(ref.$blob, got);
+  while (BLOBS.size > BLOBS_HELD) BLOBS.delete(BLOBS.keys().next().value!);
+  return got;
+}
+
+const isBlobRef = (v: unknown): v is { $blob: string; size: number } =>
+  !!v && typeof v === 'object' && '$blob' in v;
+
 const OPTIONAL_CALLS = [
   'value',
   'drag',
@@ -503,7 +533,10 @@ export class RemoteUiaBackend implements UiaBackend {
     if (!this.handle) throw new PbError('E_STATE', 'the remote window is not attached');
     const hung = this.client.o.hungMs ?? 120_000;
     try {
-      return unwire(await this.client.call('desktop.call', { handle: this.handle, fn, args }, hung));
+      const out = await this.client.call('desktop.call', { handle: this.handle, fn, args }, hung);
+      if (isBlobRef(out))
+        return await blobOf(out, () => this.client.call('blob.get', { hash: out.$blob }, hung));
+      return unwire(out);
     } catch (e) {
       if ((e as PbError).code === 'E_TIMEOUT') {
         this.client.o.onProblem?.(

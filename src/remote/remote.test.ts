@@ -281,3 +281,34 @@ test('the installer sets the machine up itself: npm through node, a login start 
   assert.equal(planned.ran.length + planned.written.size, 0);
   assert.throws(() => installMachine({ ...o, allow: [] }, fake('linux').deps), /--allow/);
 });
+
+test('a large result crosses by its fingerprint first; the bytes only when this computer lacks them', async () => {
+  const { BLOB_FROM, wireResult } = await import('./server.ts');
+  const { blobOf } = await import('./client.ts');
+  const session: { blobs?: Map<string, Buffer> } = {};
+  assert.deepEqual(wireResult(Buffer.from('small'), session), {
+    $b64: Buffer.from('small').toString('base64'),
+  });
+  const big = Buffer.alloc(BLOB_FROM + 10, 7);
+  const ref = wireResult(big, session) as { $blob: string; size: number };
+  assert.equal(ref.size, big.length);
+  assert.match(ref.$blob, /^[0-9a-f]{64}$/);
+  assert.ok(session.blobs?.has(ref.$blob), 'kept on the machine for blob.get');
+  let fetched = 0;
+  const fetch = async () => {
+    fetched++;
+    return { $b64: session.blobs!.get(ref.$blob)!.toString('base64') };
+  };
+  assert.ok((await blobOf(ref, fetch)).equals(big));
+  assert.ok((await blobOf(ref, fetch)).equals(big));
+  assert.equal(fetched, 1, 'the same picture again is never sent twice');
+  // Bytes that do not match their fingerprint are refused.
+  const other = { $blob: 'ab'.repeat(32), size: 3 };
+  await assert.rejects(
+    blobOf(other, async () => ({ $b64: 'AAAA' })),
+    /damaged/,
+  );
+  // The machine keeps only the newest few.
+  for (let k = 0; k < 20; k++) wireResult(Buffer.alloc(BLOB_FROM, k), session);
+  assert.equal(session.blobs?.size, 16);
+});

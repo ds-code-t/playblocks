@@ -74,7 +74,6 @@ Capture, records and runs:
 - The complete copy's self-check: compare it with a screenshot of the live viewport and mark it unreliable for positions and pictures past a threshold.
 - Composite C7: facts cached per node with a dirty bit and a generation; evaluation stops early when nothing changed.
 - A heap safety valve: when memory runs low, the largest saved values move to disk; the threshold is a setting.
-- Large files from a remote machine: the fingerprint first, the file only when the starting machine lacks it.
 - Live reporting: a block that sends results to an always-on dashboard server as they happen.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
   The Perfetto trace export is built (`export.perfetto`). Lazy loading is left: sql.js reads a whole database into memory, so reading pages over HTTP range requests needs a SQLite build with a virtual file system (sql.js-httpvfs or our own), a dependency for Dan to choose.

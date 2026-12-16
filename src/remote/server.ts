@@ -14,7 +14,7 @@
 // user (the installer starts it in the user's session), so it has that user's rights and no more.
 // Where no port may be opened, the machine dials out to a relay instead (relay.ts).
 import { spawn, type ChildProcess } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
@@ -76,6 +76,7 @@ export const MACHINE_COMMANDS = [
   'desktop.attach',
   'desktop.call',
   'desktop.close',
+  'blob.get',
   'queue.enter',
   'queue.wait',
   'queue.refresh',
@@ -164,6 +165,29 @@ interface Session {
   seen: number;
   handles: Map<string, { backend: UiaBackend; root: string; launched: boolean; graftPort?: number }>;
   tickets: Set<string>;
+  /** Large results sent by fingerprint, kept until the client fetches them (the newest few). */
+  blobs?: Map<string, Buffer>;
+}
+
+/** A result this size or larger crosses by its fingerprint first (a screenshot, an OCR picture). */
+export const BLOB_FROM = 64 * 1024;
+/** How many large results a session keeps for the client to fetch. */
+const BLOBS_KEPT = 16;
+
+/**
+ * A driver call's result on the wire: small bytes as base64; large bytes as their SHA-256 and size
+ * only, the bytes kept for `blob.get`, so a starting machine that already has them (the same window
+ * picture again) never receives them twice.
+ */
+export function wireResult(out: unknown, s: { blobs?: Map<string, Buffer> }): unknown {
+  if (!Buffer.isBuffer(out)) return out ?? null;
+  if (out.length < BLOB_FROM) return { $b64: out.toString('base64') };
+  const hash = createHash('sha256').update(out).digest('hex');
+  s.blobs ??= new Map();
+  s.blobs.delete(hash);
+  s.blobs.set(hash, out);
+  while (s.blobs.size > BLOBS_KEPT) s.blobs.delete(s.blobs.keys().next().value!);
+  return { $blob: hash, size: out.length };
 }
 
 interface MapWaiter {
@@ -554,7 +578,15 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         if (typeof f !== 'function') return { $none: true };
         const out = await f.apply(h.backend, (a.args ?? []) as unknown[]);
         if (fn === 'mainWindow' && out && typeof out === 'object' && 'root' in out) h.root = String(out.root);
-        return Buffer.isBuffer(out) ? { $b64: out.toString('base64') } : (out ?? null);
+        return wireResult(out, s);
+      }
+      case 'blob.get': {
+        const b = s.blobs?.get(String(a.hash));
+        if (!b)
+          throw new PbError('E_NOT_FOUND', 'that result is no longer kept on the machine', {
+            possibleCause: 'this may be because more than 16 large results came after it; call again',
+          });
+        return { $b64: b.toString('base64') };
       }
       case 'desktop.close': {
         const h = s.handles.get(String(a.handle));
