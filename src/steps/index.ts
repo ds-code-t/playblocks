@@ -95,6 +95,7 @@ export {
   MASTER_FILE,
   type ProfileBlock,
   type ProfileBodyInput,
+  readMaster,
   runMasterBody,
 } from './master.ts';
 export {
@@ -175,7 +176,7 @@ export {
   notePersonInput,
   setDesktopDriverFactory,
 } from './apps.ts';
-export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
+export { defineShortcut, type KeysBySystem, secretFieldKey, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, holdForTest, type LockOptions, lock, lockDir, machineName } from './lock.ts';

@@ -3663,6 +3663,24 @@
       }
     };
     const keyed = ['types', 'verbs', 'shortcuts', 'programs', 'icons', 'services'];
+    // Switching off is one operation for every kind (defs.change): the section's kind in the registry.
+    const KIND_OF = {
+      types: 'type',
+      verbs: 'verb-way',
+      shortcuts: 'shortcut',
+      programs: 'program',
+      icons: 'icon',
+      services: 'service',
+    };
+    const switchOff = async (e) => {
+      try {
+        await call('defs.change', { at: `project/${name}/${KIND_OF[e.section]}/${e.key}`, action: 'off' });
+        status(`${name}: ${e.key} is switched off`);
+        await openProfileView(name);
+      } catch (err) {
+        status(err.message, true);
+      }
+    };
     const sections = [...new Set(v.entries.map((e) => e.section))];
     draw(
       html`<p class="muted">Layers, lowest first: PlayBlocks, ${v.chain.join(', ')}. Own entries are this profile's; greyed ones are inherited, shown as they will run, locked until copied.</p>
@@ -3683,9 +3701,8 @@
             .map(
               (
                 e,
-              ) => html`<div class=${`entry-block${e.own ? ' own' : ' inherited'}${e.entry?.removed ? ' removed' : ''}${e.entry?.when ? ' conditional' : ''}`} data-key=${e.key}>
+              ) => html`<div class=${`entry-block${e.own ? ' own' : ' inherited'}${e.entry?.when ? ' conditional' : ''}`} data-key=${e.key}>
                 <details><summary><b>${e.key}</b> <span class="tag from-layer" title="where it comes from">${e.own ? 'own' : e.from}</span>
-                ${e.entry?.removed ? html`<span class="tag">deleted</span>` : ''}
                 ${e.entry?.from ? html`<span class="tag">inherits from ${e.entry.from}</span>` : ''}
                 ${e.entry?.when ? html`<span class="tag">if ${e.entry.when}</span>` : ''}</summary>
                 ${defBlock(e.value)}
@@ -3701,8 +3718,8 @@
                 ${
                   keyed.includes(e.section)
                     ? html`<span class="entry-actions">
-                  ${!e.own && !e.entry?.removed ? html`<button type="button" data-act="copy" @click=${() => act(e, 'copy')} title="Make this profile's own copy to edit">Copy</button>` : ''}
-                  ${e.entry?.removed ? '' : html`<button type="button" data-act="delete" @click=${() => act(e, 'delete')} title="Not there at all while this profile is in force">Delete</button>`}
+                  ${!e.own ? html`<button type="button" data-act="copy" @click=${() => act(e, 'copy')} title="Make this profile's own copy to edit">Copy</button>` : ''}
+                  <button type="button" data-act="off" @click=${() => switchOff(e)} title="Not there at all while this profile is in force (defs.change --action off)">Switch off</button>
                   <button type="button" data-act="conditional" @click=${() => {
                     const when = prompt(
                       'Hold this entry only while this condition is true (a template):',

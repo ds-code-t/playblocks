@@ -47,6 +47,14 @@ export const DEF_KINDS: DefKind[] = [
   { id: 'trigger', about: 'Something to do when a condition happens while steps run.' },
   { id: 'service', about: 'A settings block for a service the project uses, with typed fields.' },
   { id: 'secret field', about: 'A rule for which fields count as secret, so their values are hidden.' },
+  {
+    id: 'verb way',
+    about: "How a profile does a verb: the steps it runs in the verb's place, for every element.",
+  },
+  { id: 'shortcut', about: 'A keyboard shortcut by name, with its keys on each system.' },
+  { id: 'program', about: 'A desktop program by name, with where it is on each system.' },
+  { id: 'icon', about: 'An icon meaning (close, menu …) and the icon names that stand for it.' },
+  { id: 'cause', about: 'A possible cause shown under a failure: when it applies, and what to say.' },
   { id: 'operation', about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.' },
 ];
 

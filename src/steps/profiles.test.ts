@@ -223,7 +223,7 @@ test('everything named lives in a profile: the default profile first, nested pro
   const s = profileSections();
   assert.equal(s.verbs.click, 'click it', 'the nested profile narrows the verb');
   assert.equal(shortcut('save case')?.keys.windows, 'Control+Alt+S');
-  assert.equal(s.programs['Claims client'].win32, 'C:/Apps/claims.exe');
+  assert.deepEqual(s.programs['Claims client'], { win32: 'C:/Apps/claims.exe' });
   assert.ok(meaningsOfName('shut panel').includes('close'));
   assert.deepEqual(s.secretFields, [{ words: ['member id'] }]);
   assert.equal(s.causes[0].cause, 'the VPN may be off');
@@ -239,7 +239,7 @@ test('everything named lives in a profile: the default profile first, nested pro
   assert.ok(!readServices(cwd).some((x) => x.name === 'Pega API'));
 });
 
-test('the effective view of a profile: inherited with their source; copy, delete, conditional, re-point (G143)', async (t) => {
+test('the effective view of a profile: inherited with their source; copy, conditional, re-point; a type off through the grammar', async (t) => {
   const { effectiveProfile, changeEntry, profileSections } = await import('./profiles.ts');
   const cwd = tempDir(t, 'pb-profiles-g143-');
   t.after(() => {
@@ -273,8 +273,8 @@ test('the effective view of a profile: inherited with their source; copy, delete
   assert.ok(
     row('shortcuts', 'Copy') || v.entries.some((e) => e.section === 'shortcuts' && e.from === 'PlayBlocks'),
   );
-  // Delete: Checkbox is not there at all while Pega is in force.
-  changeEntry(cwd, 'Pega', { section: 'types', key: 'Checkbox', action: 'delete' });
+  // Off: Checkbox, taken out by Pega's grammar, is not there at all while Pega is in force.
+  writeFileSync(join(cwd, 'profiles/Pega/grammar.json'), JSON.stringify({ remove: ['Checkbox'] }));
   ensureProfile('Pega', cwd);
   assert.equal(getCategory('Checkbox'), undefined);
   // Re-point: Button inherits from PlayBlocks, skipping the project's default profile.
@@ -301,8 +301,8 @@ test('the effective view of a profile: inherited with their source; copy, delete
     () => changeEntry(cwd, 'Pega', { section: 'types', key: 'Field', action: 'copy' }),
     /already/,
   );
-  // Reset drops the entry.
-  changeEntry(cwd, 'Pega', { section: 'types', key: 'Checkbox', action: 'reset' });
+  // Taken back out of the grammar, Checkbox is there again.
+  writeFileSync(join(cwd, 'profiles/Pega/grammar.json'), JSON.stringify({ remove: [] }));
   ensureProfile('Pega', cwd);
   assert.ok(getCategory('Checkbox'));
 });

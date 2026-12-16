@@ -4,7 +4,9 @@
 //
 // What a project may do:
 //   - add a kind, a template or a word;
-//   - take a shipped word out (`remove`), and so replace it: take it out and give it again.
+//   - take a shipped word, template or kind out (`remove`), and so replace it: take it out and give
+//     it again. What rests on what is taken out goes with it, unless it is given again: a word's
+//     variants (they only narrow it), a kind's words and the templates bound to it.
 // What it may not do:
 //   - take out a word that is marked fixed, or a word of a structure kind;
 //   - give a word, a template or a kind under a name that is already taken. Nothing is replaced
@@ -29,7 +31,7 @@ export interface ProjectDefinitions {
   kinds?: KindDef[];
   templates?: TemplateDef[];
   words?: WordDef[];
-  /** Keys of shipped words the project takes out. */
+  /** Keys of shipped words, ids of shipped templates and kinds, the project takes out. */
   remove?: string[];
   /** More of the narrowing tree, for slots the project adds. */
   within?: Record<string, string | string[]>;
@@ -68,16 +70,24 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
   };
 
   const removed = new Set<string>();
+  const removedTemplates = new Set<string>();
+  const removedKinds = new Set<string>();
+  const shippedTemplates = new Set(base.templates.map((t) => t.id));
   for (const key of project.remove ?? []) {
     const why = locked(key);
     if (why) refuse(key, 'take out', why);
-    else if (!shipped.has(key))
+    else if (shipped.has(key)) removed.add(key);
+    else if (shippedTemplates.has(key)) removedTemplates.add(key);
+    else if (layerOf.has(key)) {
+      if (layerOf.get(key) === 'structure')
+        refuse(key, 'take out', 'it is part of the structure of the grammar');
+      else removedKinds.add(key);
+    } else
       problems.push({
         kind: 'definition',
-        message: `"${key}" is not a shipped word, so it cannot be taken out`,
+        message: `"${key}" is not a shipped word, template or kind, so it cannot be taken out`,
         subjects: [key],
       });
-    else removed.add(key);
   }
   const added: WordDef[] = [];
   for (const w of project.words ?? []) {
@@ -107,10 +117,31 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
     }
     return [...mine, ...fresh];
   };
+  // What rests on what is taken out goes with it, unless it is given again: a kind's words and the
+  // templates bound to it, then every variant of a word taken out (a variant only narrows its parent).
+  const givenAgain = new Set(added.map((w) => w.key));
+  for (const w of base.words) if (removedKinds.has(w.kind) && !givenAgain.has(w.key)) removed.add(w.key);
+  for (const t of base.templates) if (t.boundTo && removedKinds.has(t.boundTo)) removedTemplates.add(t.id);
+  for (let more = true; more; ) {
+    more = false;
+    for (const w of base.words)
+      if (w.variantOf && removed.has(w.variantOf) && !givenAgain.has(w.variantOf) && !removed.has(w.key)) {
+        removed.add(w.key);
+        more = true;
+      }
+  }
   const defs: Definitions = {
     ...base,
-    kinds: taken('kind', base.kinds, project.kinds),
-    templates: taken('template', base.templates, project.templates),
+    kinds: taken(
+      'kind',
+      base.kinds.filter((k) => !removedKinds.has(k.id)),
+      project.kinds,
+    ),
+    templates: taken(
+      'template',
+      base.templates.filter((t) => !removedTemplates.has(t.id)),
+      project.templates,
+    ),
     words: [...base.words.filter((w) => !removed.has(w.key)), ...added],
     within: { ...base.within, ...(project.within ?? {}) },
   };

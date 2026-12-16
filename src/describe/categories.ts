@@ -291,8 +291,6 @@ const packTypes = new Map<string, Category>();
  * top-level definitions (lookup goes app, profile, project, built-ins; docs/plan.md, "Profiles").
  */
 const profileTypes = new Map<string, Category>();
-/** Built-in types a project removed (batch 5: the catalog is removable and resettable). */
-const removed = new Set<string>();
 /**
  * Types the profile in force deleted (batch 11, G143: "deleted so it is not there at all"): no
  * layer below gives them while that profile is in force.
@@ -353,9 +351,9 @@ function names(): Map<string, { own: string; plural: boolean }> {
     for (const x of n.singular) m.set(x, { own, plural: false });
     for (const x of n.plural) if (!n.singular.includes(x)) m.set(x, { own, plural: true });
   };
-  for (const [k, c] of Object.entries(builtins)) if (!removed.has(k)) add(k, c);
-  for (const [k, c] of branchTypes) if (!removed.has(k)) add(k, c);
-  for (const [k, c] of packTypes) if (!removed.has(k)) add(k, c);
+  for (const [k, c] of Object.entries(builtins)) add(k, c);
+  for (const [k, c] of branchTypes) add(k, c);
+  for (const [k, c] of packTypes) add(k, c);
   for (const [k, c] of custom) add(k, c);
   for (const [k, c] of profileTypes) add(k, c);
   for (const [x, v] of [...m]) if (profileRemoved.has(v.own)) m.delete(x);
@@ -408,7 +406,6 @@ export function registerCategory(
     roles: cat.roles ?? [],
     ...(cat.plural ? { plural: key(cat.plural) } : {}),
   });
-  removed.delete(key(name));
   index = undefined;
 }
 
@@ -545,7 +542,7 @@ function sourcesOf(own: string): { c: Category; from: string }[] {
   if (c) out.push({ c, from: "the project's default profile" });
   const t = branchTypes.get(own);
   if (t) out.push({ c: t, from: t.pack! });
-  if (builtins[own] && !removed.has(own)) out.push({ c: builtins[own], from: "PlayBlocks' default profile" });
+  if (builtins[own]) out.push({ c: builtins[own], from: "PlayBlocks' default profile" });
   return out;
 }
 
@@ -761,7 +758,7 @@ export function customCategory(name: string): Category | undefined {
   // Only a name written as a type: every word capitalised (`Order Card`, `E-Mail Box`).
   if (!/^[A-Z][\w-]*(?: [A-Z0-9][\w-]*)*$/.test(name.trim())) return undefined;
   if ((treeValue('unknownTypes') ?? 'custom') === 'off') return undefined;
-  const raw = removed.has('custom *') || profileRemoved.has('custom *') ? undefined : rawOf('custom *');
+  const raw = profileRemoved.has('custom *') ? undefined : rawOf('custom *');
   if (!raw) return undefined;
   const r = resolved(raw);
   const tag = customTagOf(name);
@@ -834,7 +831,6 @@ export function hasProjectCategory(name: string): boolean {
 /** Forget a project's own definition, so the built-in one (if any) is back (reset). */
 export function unregisterCategory(name: string): void {
   custom.delete(key(name));
-  removed.delete(key(name));
   index = undefined;
 }
 
@@ -886,20 +882,6 @@ export function packsInForce(): string[] {
   return [...new Set([...packTypes.values()].map((c) => c.pack!))].sort();
 }
 
-/** Remove a built-in type from this project (the catalog is removable, batch 5). */
-export function removeCategory(name: string): void {
-  const k = names().get(key(name))?.own ?? key(name);
-  if (!builtins[k] && !custom.has(k)) throw new PbError('E_INPUT', `no element type "${name}"`);
-  custom.delete(k);
-  if (builtins[k]) removed.add(k);
-  index = undefined;
-}
-
-/** The built-in types the project removed. */
-export function removedCategories(): string[] {
-  return [...removed].sort();
-}
-
 /** Every category with where it comes from: built-in, or the project's (overriding a built-in or new). */
 export function categoryList(): {
   name: string;
@@ -928,8 +910,8 @@ export function categoryList(): {
 export function categoryNames(): string[] {
   return [
     ...new Set([
-      ...Object.keys(builtins).filter((k) => !removed.has(k)),
-      ...[...branchTypes.keys()].filter((k) => !removed.has(k)),
+      ...Object.keys(builtins),
+      ...[...branchTypes.keys()],
       ...custom.keys(),
       ...profileTypes.keys(),
     ]),

@@ -72,7 +72,7 @@ test('element types: aliases, declared plurals (nothing guessed), references to 
     categoryWord,
     getCategory,
     registerCategory,
-    removeCategory,
+    setProfileRemoved,
     suggestPlural,
     typeDefinition,
     unregisterCategory,
@@ -135,10 +135,10 @@ test('element types: aliases, declared plurals (nothing guessed), references to 
   } finally {
     unregisterCategory('My dropdown');
   }
-  // The catalog is removable and resettable.
-  removeCategory('Card');
+  // A profile in force takes a type out (its grammar's remove): not there until it is put back.
+  setProfileRemoved(['Card']);
   assert.equal(getCategory('Card'), undefined);
-  unregisterCategory('Card');
+  setProfileRemoved([]);
   assert.ok(getCategory('Card'));
   // A definition block as listed data.
   const def = typeDefinition('Field')!;

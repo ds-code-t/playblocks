@@ -59,16 +59,22 @@ export function shortcutList(): Shortcut[] {
 /** Shortcut names from the profiles in force: above the project's and the built-ins. */
 const fromProfiles = new Map<string, Shortcut>();
 
-/** Put the profiles' shortcut names in force, replacing the set before. */
-export function setProfileShortcuts(map: Record<string, KeysBySystem>): void {
+/** Shortcut names the profiles switch off ("off"): not there, built-in or not. */
+const offInProfiles = new Set<string>();
+
+/** Put the profiles' shortcut names in force, replacing the set before; "off" switches one off. */
+export function setProfileShortcuts(map: Record<string, KeysBySystem | 'off'>): void {
   fromProfiles.clear();
+  offInProfiles.clear();
   for (const [name, keys] of Object.entries(map))
-    fromProfiles.set(name.trim().toLowerCase(), { name: name.trim(), keys, builtIn: false });
+    if (keys === 'off') offInProfiles.add(name.trim().toLowerCase());
+    else fromProfiles.set(name.trim().toLowerCase(), { name: name.trim(), keys, builtIn: false });
 }
 
 /** A shortcut by its name (any case), or undefined. */
 export function shortcut(name: string): Shortcut | undefined {
   const k = name.trim().toLowerCase();
+  if (offInProfiles.has(k)) return undefined;
   return fromProfiles.get(k) ?? table.get(k);
 }
 

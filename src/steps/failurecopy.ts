@@ -7,7 +7,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
-import { isSecretFieldBy, SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
+import {
+  isSecretFieldBy,
+  SECRET_FIELD_DEFAULTS,
+  type SecretFieldDef,
+  secretFieldKey,
+} from '../driver/index.ts';
 import { profileSections } from './profiles.ts';
 import {
   type Evidence,
@@ -230,7 +235,14 @@ export async function keepSoftCopy(
 export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
     const hide = currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets;
-    return hide ? [...SECRET_FIELD_DEFAULTS, ...profileSections().secretFields] : false;
+    if (!hide) return false;
+    // One switched off by name (replaces with off) drops every definition of that name before it.
+    const all: SecretFieldDef[] = [];
+    for (const d of [...SECRET_FIELD_DEFAULTS, ...profileSections().secretFields])
+      if (d.replaces && d.off) {
+        for (let k = all.length - 1; k >= 0; k--) if (secretFieldKey(all[k]) === d.replaces) all.splice(k, 1);
+      } else all.push(d);
+    return all;
   } catch {
     return false;
   }

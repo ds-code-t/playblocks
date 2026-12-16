@@ -1,6 +1,6 @@
 // Element types as definition blocks: the project's own copy of a built-in
-// type keeps its short history, a type built on another places the built-in reference, a built-in
-// type can be removed and reset.
+// type keeps its short history, a type built on another places the built-in reference, and reset
+// brings the built-in one back. (A type is switched off as any word is, through the grammar.)
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,19 +9,13 @@ import YAML from 'yaml';
 import { tempDir } from '../../scripts/testkit.ts';
 import { resetCatalog } from '../data/index.ts';
 import { getCategory, unregisterCategory } from '../describe/index.ts';
-import {
-  categoriesRemoveOp,
-  categoriesResetOp,
-  categoriesSetOp,
-  categoriesShowOp,
-  CATEGORIES_FILE,
-} from './ops.ts';
+import { categoriesResetOp, categoriesSetOp, categoriesShowOp, CATEGORIES_FILE } from './ops.ts';
 import { loadSelectorFiles } from './session.ts';
 
-test('categories.set, categories.show, categories.remove and categories.reset (batch 5)', async (t) => {
+test('categories.set, categories.show and categories.reset', async (t) => {
   assert.deepEqual(
-    [categoriesSetOp.name, categoriesShowOp.name, categoriesRemoveOp.name, categoriesResetOp.name],
-    ['categories.set', 'categories.show', 'categories.remove', 'categories.reset'],
+    [categoriesSetOp.name, categoriesShowOp.name, categoriesResetOp.name],
+    ['categories.set', 'categories.show', 'categories.reset'],
   );
   const cwd = tempDir(t, 'pb-types-');
   const ctx = { cwd } as never;
@@ -45,10 +39,12 @@ test('categories.set, categories.show, categories.remove and categories.reset (b
     ((await categoriesShowOp.run({ name: 'Button' }, ctx)) as { source: string }).source,
     'project copy',
   );
-  // Removable and resettable.
-  await categoriesRemoveOp.run({ name: 'Card' }, ctx);
-  assert.equal(getCategory('Card'), undefined);
-  await categoriesResetOp.run({ name: 'Card' }, ctx);
+  // Reset: the project's copy goes, the built-in one is back.
+  await categoriesResetOp.run({ name: 'Button' }, ctx);
+  assert.equal(
+    ((await categoriesShowOp.run({ name: 'Button' }, ctx)) as { source: string }).source,
+    'built-in',
+  );
   assert.ok(getCategory('Card'));
   // A type in a file with no way to find it is refused.
   writeFileSync(

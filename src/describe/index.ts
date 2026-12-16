@@ -14,8 +14,6 @@ export {
   setPackTypes,
   setProfileTypes,
   variantName,
-  removeCategory,
-  removedCategories,
   type Route,
   ROUTES,
   typeDefinition,

@@ -9,11 +9,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
 import { catalog } from '../data/index.ts';
-import { CATALOG, PACKS } from '../describe/index.ts';
-import { SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
+import { CATALOG, ICON_MEANINGS, PACKS } from '../describe/index.ts';
+import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
 import { valueTypeDef } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import { type DefEntry, type DefinedAt, kindId, lazyModule, type OpDef, opEntry } from '../registry/index.ts';
+import { BUILT_IN_PROGRAMS } from './apps.ts';
+import { BUILTIN_CAUSES } from './causes.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 import { MASTER_FILE, readMaster } from './master.ts';
@@ -31,6 +33,10 @@ const FILES = {
   signals: 'src/records/signals.ts',
   services: 'src/steps/settingsblocks.ts',
   secretFields: 'src/driver/secret.ts',
+  shortcuts: 'src/driver/shortcuts.ts',
+  icons: 'src/describe/icons.ts',
+  causes: 'src/steps/causes.ts',
+  programs: 'src/steps/apps.ts',
 };
 
 const lower = (s: string) => s.toLowerCase();
@@ -233,22 +239,24 @@ function signalEntry(key: string, s: SignalDef): Omit<DefEntry, 'where'> {
   };
 }
 
-/** A secret-field definition's name: the usual one it names, or what it looks for. */
-export function secretFieldKey(d: SecretFieldDef): string {
-  if (d.usual) return d.usual;
-  return (
-    [
-      d.type && `type ${d.type}`,
-      d.words?.length && `words ${d.words.join(', ')}`,
-      d.autocomplete?.length && `autocomplete ${d.autocomplete.join(', ')}`,
-    ]
-      .filter(Boolean)
-      .join('; ') || 'a field rule'
-  );
-}
-
 function secretEntry(d: SecretFieldDef): Omit<DefEntry, 'where'> {
   return { key: secretFieldKey(d), kind: 'secret field', about: d.about ?? '', example: d.example ?? '' };
+}
+
+/** A key block as text: "mac Meta+A, otherwise Control+A". */
+function keysText(keys: Record<string, string | undefined>): string {
+  return Object.entries(keys)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k} ${v}`)
+    .join(', ');
+}
+
+/** What a settings-block section's entry says of itself. */
+function sectionText(kind: string, v: unknown): string {
+  if (kind === 'verb way') return `Done here as: ${String(v)}`;
+  if (kind === 'icon') return `Icon names: ${(Array.isArray(v) ? v : [v]).join(', ')}`;
+  if (v && typeof v === 'object') return keysText(v as Record<string, string>);
+  return String(v);
 }
 
 /** Each profile's settings block as written: the root profile (the project's) and every named one. */
@@ -283,13 +291,85 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
     );
   for (const d of SECRET_FIELD_DEFAULTS)
     book.add(secretEntry(d), { from: SHIPPED, file: FILES.secretFields });
+  for (const sc of shortcutList().filter((x) => x.builtIn))
+    book.add(
+      {
+        key: sc.name,
+        kind: 'shortcut',
+        about: keysText(sc.keys),
+        example: `press the "${sc.name}" shortcut`,
+      },
+      { from: SHIPPED, file: FILES.shortcuts },
+    );
+  for (const [key, m] of Object.entries(ICON_MEANINGS))
+    book.add(
+      {
+        key,
+        kind: 'icon',
+        about: `Icon names: ${m.names.slice(0, 6).join(', ')}`,
+        example: `click the "${key}" Icon`,
+      },
+      { from: SHIPPED, file: FILES.icons },
+    );
+  const programs = new Map<string, Record<string, string>>();
+  for (const [platform, names] of Object.entries(BUILT_IN_PROGRAMS))
+    for (const [name, file] of Object.entries(names))
+      programs.set(name, { ...(programs.get(name) ?? {}), [platform]: file });
+  for (const [key, where] of programs)
+    book.add(
+      { key, kind: 'program', about: keysText(where), example: `open the "${key}" App` },
+      { from: SHIPPED, file: FILES.programs },
+    );
+  for (const c of BUILTIN_CAUSES.filter((x) => x.id))
+    book.add(
+      { key: c.id!, kind: 'cause', about: c.cause, example: `when ${c.when}` },
+      { from: SHIPPED, file: FILES.causes },
+    );
+  // Every profile's own, and what it switches off. One rule for every kind: in a map of the
+  // settings block, the value "off" switches off the entry of that name (signals, whenever rows,
+  // verbs, shortcuts, programs, icons, services); in a list (causes, secret fields), an entry
+  // that replaces one by its name with "off" does.
+  const MAPS: [string, string][] = [
+    ['signals', 'signal'],
+    ['whenever', 'trigger'],
+    ['verbs', 'verb way'],
+    ['shortcuts', 'shortcut'],
+    ['programs', 'program'],
+    ['icons', 'icon'],
+    ['services', 'service'],
+  ];
   for (const p of projectSettings(cwd)) {
-    for (const [key, s] of Object.entries((p.s.signals ?? {}) as Record<string, SignalDef | 'off'>))
-      if (s === 'off') book.removed('signal', key, p.label);
-      else book.add(signalEntry(key, s), { from: p.label, file: p.file });
+    for (const [section, kind] of MAPS) {
+      const m = p.s[section];
+      if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+      for (const [key, v] of Object.entries(m as Record<string, unknown>)) {
+        if (v === 'off') book.removed(kind, key, p.label);
+        else if (kind === 'signal')
+          book.add(signalEntry(key, v as SignalDef), { from: p.label, file: p.file });
+        else if (kind === 'trigger') continue;
+        else if (kind === 'service') continue;
+        else
+          book.add({ key, kind, about: sectionText(kind, v), example: '' }, { from: p.label, file: p.file });
+      }
+    }
     const sf = p.s.secretFields;
     for (const d of Array.isArray(sf) ? (sf as SecretFieldDef[]) : [])
-      if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
+      if (d.replaces && d.off) book.removed('secret field', d.replaces, p.label);
+      else if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
+    const cs = p.s.causes;
+    for (const c of Array.isArray(cs) ? (cs as { when?: string; cause?: string; replaces?: string }[]) : [])
+      if (c.replaces && /^off$/i.test(String(c.cause ?? '').trim()))
+        book.removed('cause', c.replaces, p.label);
+      else
+        book.add(
+          {
+            key: c.replaces ?? String(c.cause ?? ''),
+            kind: 'cause',
+            about: String(c.cause ?? ''),
+            example: `when ${c.when ?? ''}`,
+          },
+          { from: p.label, file: p.file },
+        );
   }
   let blocks: ReturnType<typeof settingsBlocks> = [];
   try {

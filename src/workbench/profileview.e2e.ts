@@ -59,11 +59,10 @@ test('the effective view of a profile, and the ready Main Area block', async (t)
   // Its actual definition, not a pointer.
   await page.click(`${button} details > summary`);
   assert.match((await page.textContent(`${button} .def-map`)) ?? '', /css=\.btn/);
-  // Delete: written on the profile's block.
-  await page.click(`${button} button[data-act="delete"]`);
-  await page.waitForSelector(`${button}.removed, .entry-block.removed[data-key="button"]`);
-  assert.match(
-    readFileSync(join(dir, 'profiles/Pega/profile.ts'), 'utf8'),
-    /'types:button': \{\n\s+removed: true/,
-  );
+  // Switch off: the same operation as everywhere (Pega's grammar takes it out); it leaves the view.
+  await page.click(`${button} button[data-act="off"]`);
+  await page.waitForFunction(() => !document.querySelector('.entry-block[data-key="button"]'));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'profiles/Pega/grammar.json'), 'utf8')).remove, [
+    'Button',
+  ]);
 });

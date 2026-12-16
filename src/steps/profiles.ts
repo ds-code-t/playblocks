@@ -53,7 +53,7 @@ import { loadBlocksIn } from './blocks.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { checkSettings, currentSettings } from './settings.ts';
+import { checkSettings, currentSettings, splitProfile } from './settings.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -67,7 +67,7 @@ function blockFileIn(dir: string): string | undefined {
 }
 
 const PROFILE_INTRO =
-  "// A profile's settings block (batch 11, G155): what it includes and how clashes are settled, its\n// verbs, shortcuts, program names, icon names, possible causes and trust lists. Plain values only.\n";
+  "// A profile's settings block: what it includes and how clashes are settled, its\n// verbs, shortcuts, program names, icon names, possible causes and trust lists. Plain values only.\n";
 
 /** The profile folders under profiles/. */
 export function profileNames(cwd = process.cwd()): string[] {
@@ -230,14 +230,15 @@ export const DEFAULT_PROFILE = 'default';
  * force and the ones nested in it); the later wins.
  */
 export interface ProfileSections {
+  // In each map, the value "off" switches off the entry of that name (a later profile may give it again).
   /** Action words: a verb done the profile's way for every element (a step sentence, or run <key>). */
   verbs: Record<string, string>;
   /** Keyboard shortcut names: { "Save all": { windows: Control+Shift+S, mac: Meta+Alt+S } }. */
-  shortcuts: Record<string, KeysBySystem>;
+  shortcuts: Record<string, KeysBySystem | 'off'>;
   /** Desktop program names: { "Claims client": { win32: C:/Apps/claims.exe } }. */
-  programs: Record<string, Record<string, string>>;
+  programs: Record<string, Record<string, string> | 'off'>;
   /** Icon name maps: { close: [dismiss-x] }. */
-  icons: Record<string, string[]>;
+  icons: Record<string, string[] | 'off'>;
   /**
    * Possible causes: { when, cause } entries, the project's own; `replaces` names a
    * built-in entry it overrides (cause `off` drops that one).
@@ -280,11 +281,16 @@ function readSections(cwd: string, name: string, into: ProfileSections): void {
   Object.assign(into.verbs, map('verbs'));
   Object.assign(into.shortcuts, map('shortcuts'));
   Object.assign(into.programs, map('programs'));
-  for (const [m, names] of Object.entries(map('icons') as Record<string, unknown>))
-    into.icons[m] = [
-      ...(into.icons[m] ?? []),
-      ...(Array.isArray(names) ? names.map(String) : [String(names)]),
-    ];
+  for (const [m, names] of Object.entries(map('icons') as Record<string, unknown>)) {
+    const before = into.icons[m];
+    into.icons[m] =
+      names === 'off'
+        ? 'off'
+        : [
+            ...(Array.isArray(before) ? before : []),
+            ...(Array.isArray(names) ? names.map(String) : [String(names)]),
+          ];
+  }
   Object.assign(into.services, map('services'));
   const sf = s.secretFields;
   if (sf !== undefined) {
@@ -341,8 +347,11 @@ function signature(cwd: string, name: string): string {
   const parts: string[] = [name];
   for (const n of profileNames(cwd))
     for (const f of filesIn(join(cwd, PROFILES_DIR, n)).concat(nestedFiles(join(cwd, PROFILES_DIR, n))))
-      if (/\.selectors\.(ya?ml|json)$|[\\/]profile\.(ya?ml|ts)$/i.test(f))
-        parts.push(`${f}:${statSync(f).mtimeMs}`);
+      if (/\.selectors\.(ya?ml|json)$|[\\/]profile\.(ya?ml|ts)$|[\\/]grammar\.json$/i.test(f))
+        parts.push(`${f}:${statSync(f).mtimeMs}:${statSync(f).size}`);
+  // The project's own grammar takes types out too.
+  const root = join(cwd, 'grammar.json');
+  if (existsSync(root)) parts.push(`${root}:${statSync(root).mtimeMs}:${statSync(root).size}`);
   return parts.join('|');
 }
 
@@ -428,15 +437,14 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
 /**
  * One entry of a profile's block that changes what it inherits, keyed
  * "<section>:<name>" (`types:Field`, `verbs:click`, `shortcuts:Save all`):
- *   { removed: true }            deleted, so it is not there at all
  *   { from: 'PlayBlocks' }       re-pointed: inherit from that layer instead ('PlayBlocks', 'default',
  *                                or a profile in the chain), skipping the ones between
  *   { when: '{{...}}' }          wrapped in a conditional: this profile's own value holds only
  *                                while the condition is true; otherwise the inherited one does
- * A copy is the profile's own definition, written beside the others and stamped `copied`.
+ * A copy is the profile's own definition, written beside the others and stamped `copied`. A profile
+ * switches an entry off in its grammar (a type) or with "off" in its section (a verb way, a shortcut …).
  */
 export interface ProfileEntry {
-  removed?: boolean;
   from?: string;
   when?: string;
 }
@@ -451,7 +459,7 @@ function entriesOf(cwd: string, name: string): Record<string, ProfileEntry> {
   if (e === null || typeof e !== 'object' || Array.isArray(e))
     throw new PbError('E_INPUT', `profiles/${name}/${PROFILE_FILE}: entries is a map of "<section>:<name>"`, {
       possibleCause:
-        "the entries map may be written as a list: entries: { 'types:Field': { removed: true } }",
+        "the entries map may be written as a list: entries: { 'types:Field': { from: 'PlayBlocks' } }",
     });
   for (const k of Object.keys(e))
     if (!KEYED_SECTIONS.includes(k.split(':')[0] as Keyed) || !k.includes(':'))
@@ -545,6 +553,13 @@ export function foldProfiles(cwd: string, chain: string[]): FoldedProfile {
     // Before this layer: what an entry falls back to.
     const beforeTypes = new Map(out.types);
     const beforeSections = cloneSections(out.sections);
+    // An element type the profile's grammar takes out is not there while the profile is in force
+    // (one way to switch a type off, as any word): no layer below gives it; its own folder may.
+    for (const k of grammarRemoved(cwd, n)) {
+      out.types.delete(k);
+      out.defaultTypes = out.defaultTypes.filter((t) => t.name.toLowerCase() !== k);
+      removed.add(k);
+    }
     if (n === DEFAULT_PROFILE) out.defaultTypes = [...ownTypes.values()];
     else for (const [k, t] of ownTypes) out.types.set(k, t);
     for (const k of ownTypes.keys()) removed.delete(k);
@@ -568,15 +583,6 @@ export function foldProfiles(cwd: string, chain: string[]): FoldedProfile {
             getSection(beforeSections, section as Keyed, item),
           );
         out.applied.push(`${ek} of ${n}: condition false, inherited`);
-        continue;
-      }
-      if (e.removed) {
-        if (section === 'types') {
-          out.types.delete(k);
-          out.defaultTypes = out.defaultTypes.filter((t) => t.name.toLowerCase() !== k);
-          removed.add(k);
-        } else setSection(out.sections, section as Keyed, item, undefined);
-        out.applied.push(`${ek} deleted by ${n}`);
         continue;
       }
       if (e.from) {
@@ -618,6 +624,21 @@ function typeFromLayer(f: FoldedProfile, layer: string, k: string): TypeEntry | 
   return f.layers.find((x) => x.name.toLowerCase() === layer.toLowerCase())?.types.get(k);
 }
 
+/** The keys a profile's grammar takes out (its grammar.json `remove`; the project's root one too), lower case. */
+function grammarRemoved(cwd: string, name: string): string[] {
+  const files = [join(cwd, PROFILES_DIR, ...name.split('/'), 'grammar.json')];
+  if (name === DEFAULT_PROFILE) files.push(join(cwd, 'grammar.json'));
+  const out: string[] = [];
+  for (const f of files) {
+    if (!existsSync(f)) continue;
+    try {
+      const r = (JSON.parse(readFileSync(f, 'utf8')) as { remove?: unknown }).remove;
+      if (Array.isArray(r)) out.push(...r.map((x) => String(x).toLowerCase()));
+    } catch {}
+  }
+  return out;
+}
+
 function cloneSections(s: ProfileSections): ProfileSections {
   return JSON.parse(JSON.stringify(s));
 }
@@ -627,7 +648,10 @@ function mergeSections(into: ProfileSections, s: ProfileSections): void {
   Object.assign(into.shortcuts, s.shortcuts);
   Object.assign(into.programs, s.programs);
   Object.assign(into.services, s.services);
-  for (const [m, names] of Object.entries(s.icons)) into.icons[m] = [...(into.icons[m] ?? []), ...names];
+  for (const [m, names] of Object.entries(s.icons)) {
+    const before = into.icons[m];
+    into.icons[m] = names === 'off' ? 'off' : [...(Array.isArray(before) ? before : []), ...names];
+  }
   into.causes.push(...s.causes);
   into.secretFields.push(...s.secretFields);
 }
@@ -681,7 +705,8 @@ export function writeProfileSettings(
   if (!dirOf(cwd, name))
     throw new PbError('E_NOT_FOUND', `no profile folder "${name}"`, { candidates: profileNames(cwd) });
   const was = profileSettings(cwd, name);
-  checkSettings(settings, `profiles/${name}/${PROFILE_FILE}`);
+  // Its settings are checked; the parts that say what it defines (verbs, shortcuts, causes …) are its own.
+  checkSettings(splitProfile(settings).settings, `profiles/${name}/${PROFILE_FILE}`);
   const kept = Object.fromEntries(Object.entries(was).filter(([k]) => PROFILE_KEYS.includes(k)));
   const s = { ...kept, ...settings };
   return { file: writeSettings(cwd, name, s), settings: s };
@@ -997,7 +1022,7 @@ export function effectiveProfile(
         entries.push({
           section,
           key: k,
-          value: inForceV ?? (e?.removed ? null : (base[k] ?? null)),
+          value: inForceV ?? base[k] ?? null,
           from: fromLayer ?? 'PlayBlocks',
           own: fromLayer === me && !e?.from,
           ...(e ? { entry: e } : {}),
@@ -1075,7 +1100,7 @@ export function changeEntry(
   o: {
     section: string;
     key: string;
-    action: 'copy' | 'delete' | 'conditional' | 'repoint' | 'reset';
+    action: 'copy' | 'conditional' | 'repoint' | 'reset';
     when?: string;
     from?: string;
   },
@@ -1091,9 +1116,6 @@ export function changeEntry(
   const ek = `${o.section}:${o.key}`;
   let copied: string | undefined;
   switch (o.action) {
-    case 'delete':
-      entries[ek] = { removed: true };
-      break;
     case 'repoint':
       if (!o.from)
         throw new PbError('E_INPUT', 're-pointing needs the layer to inherit from', {

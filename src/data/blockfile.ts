@@ -152,6 +152,13 @@ export function readBlockFile(
  * Write a block file's header, keeping the rest of the file (comments, a body) as it is; a new
  * file gets `intro` (comment lines) and the import.
  */
+/** A value's source put where another stood: its later lines indented as the line it starts on. */
+function indented(src: string, text: string, start: number): string {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const pad = /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
+  return src.replaceAll('\n', `\n${pad}`);
+}
+
 export function writeBlockFile(
   file: string,
   fn: string,
@@ -171,7 +178,7 @@ export function writeBlockFile(
     const at = args[0];
     const next =
       at && at.start != null && at.end != null
-        ? text.slice(0, at.start) + sourceOf(header) + text.slice(at.end)
+        ? text.slice(0, at.start) + indented(sourceOf(header), text, at.start) + text.slice(at.end)
         : text.replace(new RegExp(`${fn}\\(\\s*\\)`), `${fn}(${sourceOf(header)})`);
     writeFileSync(file, next);
   }

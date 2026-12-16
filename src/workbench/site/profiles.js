@@ -21,9 +21,22 @@
   /** The kinds, grouped. A kind not named here is a grammar kind: new kinds need no new rule. */
   const GROUPS = [
     ['Toolbox', ['blocks']],
-    ['Steps', ['verb', 'state', 'adverb', 'unit', 'claimverb', 'relation']],
-    ['Things', ['type', 'valuetype']],
-    ['Run', ['playwright', 'setting', 'signal', 'trigger', 'service', 'secret field']],
+    ['Steps', ['verb', 'verb way', 'state', 'adverb', 'unit', 'claimverb', 'relation']],
+    ['Things', ['type', 'valuetype', 'icon']],
+    [
+      'Run',
+      [
+        'playwright',
+        'setting',
+        'signal',
+        'trigger',
+        'cause',
+        'service',
+        'secret field',
+        'shortcut',
+        'program',
+      ],
+    ],
     ['Grammar', []],
     ['Program', ['operation']],
   ];
@@ -36,7 +49,9 @@
   };
   const FOLDED = new Set(['Grammar', 'Program']);
   const groupOf = (k) => (GROUPS.find(([, ks]) => ks.includes(k)) ?? ['Grammar'])[0];
-  /** Kinds an entry of which can be switched off in a profile: the words, element and value types. */
+  /** Kinds that are the program's, never switched off in a profile. */
+  const NEVER_OFF = new Set(['operation']);
+  /** Kinds whose new entry is written with what it means and an example line (the grammar's words). */
   const NOT_WORDS = new Set([
     'template',
     'word kind',
@@ -46,6 +61,11 @@
     'service',
     'secret field',
     'operation',
+    'verb way',
+    'shortcut',
+    'program',
+    'icon',
+    'cause',
   ]);
   /** Kinds that are part of the program, never added from a profile. */
   const NO_NEW = new Set(['operation', 'blocks', 'playwright']);
@@ -59,6 +79,11 @@
     trigger: '{"on":"page load","step":"…"}',
     'secret field': '{"words":["pin"],"about":"…"}',
     service: '{"help":"…","fields":{"url":{"type":"text"}}}',
+    'verb way': '{"value":"hover over it, then click it"}',
+    shortcut: '{"mac":"Meta+Shift+S","otherwise":"Control+Shift+S"}',
+    program: '{"win32":"C:/Apps/claims.exe","darwin":"/Applications/Claims.app"}',
+    icon: '{"value":["dismiss x","shut"]}',
+    cause: '{"when":"text:Session expired","cause":"The session timed out: sign in again first"}',
   };
   const MARK = {
     locked: 'built in',
@@ -403,7 +428,11 @@
     }
     if (S.kind !== 'operation') list.push(['Copy to profile…', () => copyTo(n)]);
     if (n.mark === 'own' || n.mark === 'overrides') list.push(['Reset here', () => change(n, 'inherit')]);
-    if (!NOT_WORDS.has(S.kind) && n.mark !== 'own') list.push(['Switch off here…', () => switchOff(n)]);
+    if (!NEVER_OFF.has(S.kind) && n.mark !== 'own')
+      list.push([
+        S.kind === 'setting' ? "Use PlayBlocks' default here" : 'Switch off here…',
+        () => (S.kind === 'setting' ? change(n, 'off') : switchOff(n)),
+      ]);
     return list;
   }
   function drawInspector(extra) {
@@ -501,9 +530,11 @@
   const change = (n, action) =>
     call('defs.change', { at: n.pointer, action }).then(() =>
       status(
-        action === 'off'
-          ? `${n.name} is switched off in ${labelOf(S.at)} and the profiles inside it`
-          : `${n.name}: ${labelOf(S.at)} takes it from above again`,
+        action === 'off' && S.kind === 'setting'
+          ? `${n.name} is PlayBlocks' own value in ${labelOf(S.at)}`
+          : action === 'off'
+            ? `${n.name} is switched off in ${labelOf(S.at)} and the profiles inside it${n.defKind === 'verb' || n.defKind === 'word kind' ? ' (with what rests on it: its variants, its words)' : ''}`
+            : `${n.name}: ${labelOf(S.at)} takes it from above again`,
       ),
     );
   /** The pointer of an entry where it is set (a removed one: in the profile above). */

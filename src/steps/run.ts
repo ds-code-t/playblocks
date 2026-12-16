@@ -5651,7 +5651,9 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   // A verb's own sentence does not look its verbs up again.
   if (verbDepth > 0) return { done: false };
   const cat = t.category ? getCategory(t.category) : undefined;
-  const general = profileSections().verbs[a.verb];
+  // A verb switched off in the profiles ("off") is done the usual way again.
+  const profileWay = profileSections().verbs[a.verb];
+  const general = profileWay === 'off' ? undefined : profileWay;
   const typeWay = cat?.verbs?.[a.verb];
   const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
   if (!variants.some(({ v }) => v.verbs?.[a.verb]) && !typeWay && !general) return { done: false };

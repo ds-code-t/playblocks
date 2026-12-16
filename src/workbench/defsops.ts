@@ -17,8 +17,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   addWheneverLine,
+  readMaster,
   parseSentence,
   profileSettings,
+  secretFieldKey,
   writeSecretField,
   writeSettingsBlock,
 } from '../steps/index.ts';
@@ -405,24 +407,27 @@ export const defsUsage = defineOp({
       entry: `${pointerOf(at.profile)}/${slug(at.kind)}/${at.key}`,
       profiles: reached,
       atLeast: { tests: reached.length ? specs.length : 0 },
-      ...(i.uses ? { uses: await linesUsing(ctx, specs, at.key) } : {}),
+      ...(i.uses ? { uses: await linesUsing(ctx, specs, at.key, QUOTED.has(at.kind)) } : {}),
       note: 'tests counted as at least: a step may choose its profile when it runs',
     };
   },
 });
 
+/** Kinds a step names in quotes (`press the "Copy" shortcut`, `open the "Notepad" App`). */
+const QUOTED = new Set(['shortcut', 'program']);
 /** The most step lines defs.usage lists. */
 const MOST_LINES = 200;
 /**
  * The step lines of the project's tests and flows whose reading holds a key: one rule for every
  * kind, a part of the reading (a word, a type, a state, a template) equal to the key, any case.
- * Quoted names keep their quotes in a reading, so a name never matches.
+ * Quoted names keep their quotes in a reading, so a name matches only for a kind steps name in
+ * quotes.
  */
-async function linesUsing(ctx: OpContext, files: string[], key: string) {
+async function linesUsing(ctx: OpContext, files: string[], key: string, quoted = false) {
   const want = key.toLowerCase();
   const holds = (v: unknown): boolean =>
     typeof v === 'string'
-      ? v.toLowerCase() === want
+      ? v.toLowerCase() === want || (quoted && v.toLowerCase() === `"${want}"`)
       : Array.isArray(v)
         ? v.some(holds)
         : v !== null && typeof v === 'object' && Object.values(v).some(holds);
@@ -463,6 +468,22 @@ async function linesUsing(ctx: OpContext, files: string[], key: string) {
   return out;
 }
 
+/** The kinds kept in a map of the settings block, by section: "off" there switches one off. */
+const MAP_SECTIONS: Record<string, string> = {
+  signal: 'signals',
+  trigger: 'whenever',
+  'verb way': 'verbs',
+  shortcut: 'shortcuts',
+  program: 'programs',
+  icon: 'icons',
+  service: 'services',
+};
+/** The kinds kept in a list of the settings block: an entry replacing one by name switches it off. */
+const LIST_SECTIONS: Record<string, string> = { cause: 'causes', 'secret field': 'secretFields' };
+/** The name of an entry of a list section (what `replaces` names). */
+const listKey = (kind: string, e: Record<string, unknown>) =>
+  kind === 'cause' ? String(e.replaces ?? e.cause ?? '') : secretFieldKey(e as never);
+
 /**
  * Where each kind is added: the operation that owns its file, and the input it takes. Element types
  * and value types are word kinds too, with files of their own, so they are routed first.
@@ -486,6 +507,16 @@ function routeOf(
   if (kind === 'setting') return { op: 'settings.set', input: { key, value: value.value, ...inProfile } };
   if (kind === 'signal')
     return { op: 'settings.set', input: { key: 'signals', entry: key, value, ...inProfile } };
+  if (kind !== 'service' && kind !== 'trigger' && MAP_SECTIONS[kind])
+    return {
+      op: 'settings.set',
+      input: { key: MAP_SECTIONS[kind], entry: key, value: value.value ?? value, ...inProfile },
+    };
+  if (kind === 'cause')
+    return {
+      op: 'settings.set',
+      input: { key: 'causes', append: true, value: { ...value, cause: value.cause ?? key }, ...inProfile },
+    };
   return undefined;
 }
 
@@ -651,7 +682,7 @@ export const defsCopy = defineOp({
 export const defsChange = defineOp({
   name: 'defs.change',
   summary:
-    "Switch an entry off in the project or a profile (off: it is not there, for it and the profiles inside it; a word, element type or value type, taken out through the profile's grammar), or take back what is given there (inherit: the one from above is in force again, or one switched off comes back). Each through the operation that owns the file",
+    "Switch an entry off in the project or a profile (off: it is not there, for it and the profiles inside it), or take back what is given there (inherit: the one from above is in force again, or one switched off comes back). Words, element types, value types, templates and word kinds go through the profile's grammar (what rests on one goes with it: a word's variants, a kind's words); a kind kept in a map of the settings block (signals, whenever rows, verb ways, shortcuts, programs, icons, services) is written \"off\" there; one kept in a list (causes, secret fields) gets an entry replacing it with off; a setting, which always has a value, gets PlayBlocks' own value here. Operations are the program's and never switched off",
   example: 'npx playblocks defs.change project/Pega/verb/click --action off',
   tags: WRITE,
   params: {
@@ -666,7 +697,10 @@ export const defsChange = defineOp({
         'E_INPUT',
         `defs.change changes an entry of the project or a profile (project/<profile>/<kind>/<key>), not ${i.at}`,
       );
-    const { profile, kind, key } = at as Required<At>;
+    const { profile, kind } = at as Required<At>;
+    // The key as the registry spells it (Button for button): words and types are kept in that case.
+    const all = await read<Words>(ctx, 'grammar.words', { kind });
+    const key = all.entries.find((e) => e.key.toLowerCase() === at.key!.toLowerCase())?.key ?? at.key!;
     const inProfile = profile === 'default' ? {} : { profile };
     const done = (via: string) => ({ entry: i.at, action: i.action, via });
     const grammar = (action: string) =>
@@ -676,12 +710,32 @@ export const defsChange = defineOp({
     const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
     const isWord = wordKinds.has(kind) || kind === 'type' || kind === 'valuetype';
     if (i.action === 'off') {
-      if (!isWord)
-        throw new PbError(
-          'E_INPUT',
-          `a ${kind} is not switched off: it is a setting of the block, so "inherit" takes back the value given here`,
-        );
-      return grammar('remove');
+      if (isWord || kind === 'template' || kind === 'word kind') return grammar('remove');
+      if (MAP_SECTIONS[kind]) {
+        await read(ctx, 'settings.set', { key: MAP_SECTIONS[kind], entry: key, value: 'off', ...inProfile });
+        return done(`settings.set ${MAP_SECTIONS[kind]} ${key}: off`);
+      }
+      if (LIST_SECTIONS[kind]) {
+        const value =
+          kind === 'cause' ? { replaces: key, when: '', cause: 'off' } : { replaces: key, off: true };
+        await read(ctx, 'settings.set', { key: LIST_SECTIONS[kind], append: true, value, ...inProfile });
+        return done(`settings.set ${LIST_SECTIONS[kind]}: ${key} off`);
+      }
+      if (kind === 'setting') {
+        // A setting always has a value: off is PlayBlocks' own value, given here.
+        const st = await read<{ defaults: Record<string, unknown> }>(ctx, 'settings.show');
+        if (!(key in st.defaults))
+          throw new PbError(
+            'E_INPUT',
+            `${key} has no value of PlayBlocks' own to give here: set one with settings.set`,
+          );
+        await read(ctx, 'settings.set', { key, value: st.defaults[key], ...inProfile });
+        return done(`settings.set ${key}: PlayBlocks' default`);
+      }
+      throw new PbError(
+        'E_INPUT',
+        `an ${kind} is part of the program, not of a profile: it is never switched off`,
+      );
     }
     // inherit: a word switched off here comes back first.
     const g = await read<{
@@ -718,9 +772,27 @@ export const defsChange = defineOp({
       await read(ctx, 'settings.set', { key, unset: true, ...inProfile });
       return done('settings.set --unset');
     }
-    if (kind === 'signal') {
-      await read(ctx, 'settings.set', { key: 'signals', entry: key, unset: true, ...inProfile });
+    if (MAP_SECTIONS[kind]) {
+      await read(ctx, 'settings.set', { key: MAP_SECTIONS[kind], entry: key, unset: true, ...inProfile });
       return done('settings.set --unset');
+    }
+    if (LIST_SECTIONS[kind]) {
+      const section = LIST_SECTIONS[kind];
+      const block = (
+        profile === 'default' ? readMaster(ctx.cwd).header : profileSettings(ctx.cwd, profile)
+      ) as Record<string, unknown>;
+      const list = Array.isArray(block[section]) ? (block[section] as Record<string, unknown>[]) : [];
+      const rest = list.filter((e) => listKey(kind, e).toLowerCase() !== lower);
+      if (rest.length === list.length)
+        throw new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
+      await read(
+        ctx,
+        'settings.set',
+        rest.length
+          ? { key: section, value: rest, ...inProfile }
+          : { key: section, unset: true, ...inProfile },
+      );
+      return done(`settings.set ${section}`);
     }
     throw new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
   },

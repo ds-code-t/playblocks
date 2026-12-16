@@ -586,7 +586,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, removeCategory, unregisterCategory } = await import('../describe/index.ts');
+  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
@@ -639,11 +639,6 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: ${(err as Error).message}`, {
           possibleCause: (err as PbError).possibleCause,
         });
-      }
-      if (q === 'removed' || (q as { removed?: boolean })?.removed === true) {
-        removeCategory(name);
-        fileCategories.add(name);
-        continue;
       }
       const def = (typeof q === 'string' ? { query: q } : q) as Record<string, unknown> & {
         query?: string;

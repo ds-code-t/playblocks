@@ -370,20 +370,27 @@ export const ICON_PREFIXES = [
 /** Icon names from the profiles in force: more names per meaning. */
 const profileIconNames: Record<string, string[]> = {};
 
+/** Icon meanings the profiles switch off ("off"): no name stands for them. */
+const offMeanings = new Set<string>();
+
 /** Put the profiles' icon name maps in force ({ close: [dismiss x] }), replacing the set before. */
-export function setProfileIconNames(map: Record<string, string[]>): void {
+export function setProfileIconNames(map: Record<string, string[] | 'off'>): void {
   for (const k of Object.keys(profileIconNames)) delete profileIconNames[k];
+  offMeanings.clear();
   for (const [m, names] of Object.entries(map))
-    profileIconNames[m] = names.map((n) =>
-      n
-        .toLowerCase()
-        .replace(/[-_./:]+/g, ' ')
-        .trim(),
-    );
+    if (names === 'off') offMeanings.add(m);
+    else
+      profileIconNames[m] = names.map((n) =>
+        n
+          .toLowerCase()
+          .replace(/[-_./:]+/g, ' ')
+          .trim(),
+      );
 }
 
 /** A meaning's names with the profiles' own added. */
 export function iconNamesOf(meaning: string): string[] {
+  if (offMeanings.has(meaning)) return [];
   return [...(ICON_MEANINGS[meaning]?.names ?? []), ...(profileIconNames[meaning] ?? [])];
 }
 

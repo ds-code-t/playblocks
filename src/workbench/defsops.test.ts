@@ -58,10 +58,34 @@ test('switch off and bring back: words and element types alike, with the lines t
     (await entries(agent, 'project/Pega/state')).find((n) => n.name === 'disabled')?.mark,
     'locked',
   );
-  // A setting is not switched off: it is a value of the block.
+  // What rests on a word goes with it: click's variants.
+  await agent('defs.change', 'project/Pega/verb/click', '--action', 'off');
+  const verbs = await entries(agent, 'project/Pega/verb');
+  assert.equal(verbs.find((n) => n.name === 'middle-click')?.mark, 'removed');
+  await agent('defs.change', 'project/Pega/verb/click', '--action', 'inherit');
+  // A kind kept in a map of the block is written off there; one in a list gets an entry replacing it.
+  await agent('defs.change', 'project/Pega/shortcut/Copy', '--action', 'off');
+  await agent('defs.change', 'project/Pega/cause/unfilled-template', '--action', 'off');
+  assert.equal(
+    (await entries(agent, 'project/Pega/shortcut')).find((n) => n.name === 'Copy')?.mark,
+    'removed',
+  );
+  assert.equal(
+    (await entries(agent, 'project/Pega/cause')).find((n) => n.name === 'unfilled-template')?.mark,
+    'removed',
+  );
+  await agent('defs.change', 'project/Pega/shortcut/Copy', '--action', 'inherit');
+  await agent('defs.change', 'project/Pega/cause/unfilled-template', '--action', 'inherit');
+  assert.equal(readFileSync(join(dir, 'profiles/Pega/profile.ts'), 'utf8').includes('Copy'), false);
+  // A setting always has a value: off gives PlayBlocks' own here. An operation is never switched off.
+  await agent('defs.change', 'project/Pega/setting/dialogWait', '--action', 'off');
+  assert.equal(
+    (await entries(agent, 'project/Pega/setting')).find((n) => n.name === 'dialogWait')?.mark,
+    'overrides',
+  );
   await assert.rejects(
-    agent('defs.change', 'project/Pega/setting/dialogWait', '--action', 'off'),
-    /not switched off/,
+    agent('defs.change', 'project/Pega/operation/defs.tree', '--action', 'off'),
+    /part of the program/,
   );
 });
 

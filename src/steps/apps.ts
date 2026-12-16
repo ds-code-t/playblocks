@@ -381,8 +381,11 @@ export async function openApp(
   const fromProfile = Object.entries(profileSections().programs).find(
     ([k]) => k.toLowerCase() === o.name.toLowerCase(),
   )?.[1];
+  // A name switched off in the profiles ("off") is not looked up: the name is the program.
+  const off = fromProfile === 'off';
+  const named = fromProfile === 'off' ? undefined : fromProfile?.[platform];
   let program =
-    o.program ?? fromProfile?.[platform] ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()] ?? o.name;
+    o.program ?? (off ? undefined : (named ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()])) ?? o.name;
   // A path in the project (apps/TestApp.exe) is read from the project folder.
   if (!rc && /[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
   const app = await adopt(

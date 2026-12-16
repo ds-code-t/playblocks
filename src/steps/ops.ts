@@ -37,9 +37,12 @@ import {
   RUN_WIDE,
   SETTINGS_DEFS,
   type SettingsPatch,
+  checkSettings,
+  PROFILE_PARTS,
+  splitProfile,
   writeMasterSettings,
 } from './settings.ts';
-import { MASTER_FILE } from './master.ts';
+import { MASTER_FILE, readMaster, writeMasterHeader } from './master.ts';
 import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
@@ -565,13 +568,13 @@ export const profileGrammarOp = defineOp({
 export const profileEntryOp = defineOp({
   name: 'profile.entry',
   summary:
-    "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), delete (not there at all), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry)",
+    "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry). To switch one off: defs.change <entry> --action off",
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
     section: { type: 'string', required: true, desc: 'types, verbs, shortcuts, programs, icons or services' },
     key: { type: 'string', required: true, desc: 'the entry (a type, a verb, a shortcut name ...)' },
-    action: { type: 'string', required: true, desc: 'copy, delete, conditional, repoint or reset' },
+    action: { type: 'string', required: true, desc: 'copy, conditional, repoint or reset' },
     when: {
       type: 'string',
       desc: 'the condition of a conditional, a template: \'{{$INITIATOR.os = "windows"}}\'',
@@ -583,9 +586,10 @@ export const profileEntryOp = defineOp({
     ctx,
   ) {
     const { changeEntry } = await import('./profiles.ts');
-    if (!['copy', 'delete', 'conditional', 'repoint', 'reset'].includes(i.action))
+    if (!['copy', 'conditional', 'repoint', 'reset'].includes(i.action))
       throw new PbError('E_INPUT', `"${i.action}" is not an entry action`, {
-        candidates: ['copy', 'delete', 'conditional', 'repoint', 'reset'],
+        candidates: ['copy', 'conditional', 'repoint', 'reset'],
+        possibleCause: 'this may be a switch-off, which is defs.change <entry> --action off',
       });
     await loadSelectorFiles(ctx.cwd);
     return changeEntry(ctx.cwd, i.name, i as never);
@@ -845,6 +849,17 @@ export const settingsSetOp = defineOp({
       throw new PbError('E_INPUT', 'settings.set needs the settings map, or --key and --value');
     const inProfile = !!i.profile && i.profile !== 'default';
     const { profileSettings, writeProfileSettings } = await import('./profiles.ts');
+    // A part of the root profile that says what it defines (verbs, shortcuts, causes …) is written on
+    // its header beside the settings, the rest of the header kept.
+    if (!inProfile && i.key && PROFILE_PARTS.includes(i.key.split('.')[0])) {
+      const header = readMaster(ctx.cwd).header;
+      const next = i.unset
+        ? withoutSetting(header, i.key, i.entry)
+        : withSetting(header, i.key, i.value, { entry: i.entry, append: i.append });
+      checkSettings(splitProfile(next as Record<string, unknown>).settings, MASTER_FILE);
+      const file = writeMasterHeader(ctx.cwd, next as Record<string, unknown>);
+      return { file, project: masterSettings(ctx.cwd) };
+    }
     const current = (): Record<string, unknown> => {
       if (!inProfile) return masterSettings(ctx.cwd) as Record<string, unknown>;
       const { includes: _i, ordered: _o, winners: _w, ...rest } = profileSettings(ctx.cwd, i.profile!);
@@ -878,6 +893,14 @@ function withoutSetting(current: Record<string, unknown>, key: string, entry?: s
   const last = path.at(-1)!;
   if (!at || !(last in at)) throw new PbError('E_NOT_FOUND', `this block does not set ${path.join('.')}`);
   delete at[last];
+  // A map left empty goes too: the block says nothing of it.
+  for (let k = path.length - 1; k > 0; k--) {
+    let parent: Record<string, unknown> = next;
+    for (const p of path.slice(0, k - 1)) parent = parent[p] as Record<string, unknown>;
+    const v = parent[path[k - 1]];
+    if (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) delete parent[path[k - 1]];
+    else break;
+  }
   return next;
 }
 
@@ -1057,19 +1080,6 @@ export const categoriesSetOp = defineOp({
   },
 });
 
-export const categoriesRemoveOp = defineOp({
-  name: 'categories.remove',
-  summary: `Take a built-in element type out of this project (${CATEGORIES_FILE} marks it removed); categories.reset brings it back`,
-  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: { name: { type: 'string', required: true, pos: 0 } },
-  async run(i: { name: string }, ctx) {
-    if (!builtinCategory(i.name)) throw new PbError('E_NOT_FOUND', `"${i.name}" is no built-in element type`);
-    editCategoriesFile(ctx.cwd, (cats) => cats.set(i.name, { removed: true }));
-    await loadSelectorFiles(ctx.cwd);
-    return { removed: i.name };
-  },
-});
-
 export const categoriesShowOp = defineOp({
   name: 'categories.show',
   summary:
@@ -1199,7 +1209,6 @@ export const ops: OpDef[] = [
   categoriesListOp,
   categoriesSetOp,
   categoriesResetOp,
-  categoriesRemoveOp,
   categoriesShowOp,
 ];
 
