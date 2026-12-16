@@ -370,6 +370,7 @@ export const defsUsage = defineOp({
   name: 'defs.usage',
   summary:
     'What changing an entry where it is defined would reach: the project and the profiles where that definition is the one in force, and the tests that run under them (at least)',
+  example: 'npx playblocks defs.usage project/Pega/state/disabled --uses',
   tags: READ,
   params: {
     at: { type: 'string', required: true, pos: 0, desc: 'an entry pointer: project/Pega/type/Thing' },

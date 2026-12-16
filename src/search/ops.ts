@@ -24,6 +24,7 @@ export const findOp = defineOp({
   name: 'search.find',
   summary:
     'Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer',
+  example: 'npx playblocks search.find "Out of stock" --run r42',
   tags,
   params: {
     q: {

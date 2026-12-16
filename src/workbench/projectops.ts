@@ -367,6 +367,8 @@ export const dataEdit = defineOp({
   name: 'data.edit',
   summary:
     "The data editor's change to a YAML, JSON or XML file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept (XML: @name is an attribute, #text an element's text, tag[2] the second of a tag that repeats)",
+  example:
+    'npx playblocks data.edit data/users.yaml --text "$(cat data/users.yaml)" --edits \'[{"at":["ada","name"],"set":"Ada"}]\'',
   tags: READ,
   params: {
     path: {
@@ -458,6 +460,7 @@ export const valueTypesTry = defineOp({
   name: 'valuetypes.try',
   summary:
     'Try a value type on some text: the values its pattern finds that pass its check (and those that only look like one), whether the whole text is one, and each value’s parts',
+  example: 'npx playblocks valuetypes.try "Order number" "your order ORD-104233 is ready"',
   tags: READ,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
@@ -519,6 +522,7 @@ export const valueTypesGenerate = defineOp({
 export const valueTypesSave = defineOp({
   name: 'valuetypes.save',
   summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples`,
+  example: 'npx playblocks valuetypes.save "Order number" "ORD-[0-9]{6}" --examples ORD-104233',
   tags: WRITE,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },

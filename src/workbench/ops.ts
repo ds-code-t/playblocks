@@ -367,6 +367,7 @@ export const sentenceRead = defineOp({
 export const specOpen = defineOp({
   name: 'spec.open',
   summary: 'Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks)',
+  example: 'npx playblocks spec.open tests/checkout.spec.ts --outline',
   tags: SPEC_READ,
   params: {
     file: { type: 'string', required: true, pos: 0 },
@@ -427,6 +428,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
 export const specNew = defineOp({
   name: 'spec.new',
   summary: 'Make a new test file with one test in it (tests/<name>.spec.ts); refuses a file that exists',
+  example: 'npx playblocks spec.new "Checkout with a coupon"',
   tags: SPEC_WRITE,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: "the test's title; the file is named after it" },
@@ -876,6 +878,7 @@ export const launchSet = defineOp({
   name: 'launch.set',
   summary:
     "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
+  example: 'npx playblocks launch.set --headed --baseUrl http://localhost:3000',
   tags: SPEC_WRITE,
   params: {
     projects: { type: 'strings', desc: 'Playwright projects to run (empty: as the config says)' },
@@ -1690,6 +1693,7 @@ export const wbOpen = defineOp({
   name: 'wb.open',
   summary:
     'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:project/Pega/type/Dropdown opens it in Blockly, as a click on its row does)',
+  example: 'npx playblocks wb.open defs:project/type/Picker',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1869,6 +1873,7 @@ export const wbLayout = defineOp({
   name: 'wb.layout',
   summary:
     'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector, chat), the Explorer mode, the Inspector tab, theme, density; --reset first restores the defaults',
+  example: 'npx playblocks wb.layout --tab defs',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1935,6 +1940,7 @@ export const wbExplorer = defineOp({
   name: 'wb.explorer',
   summary:
     "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… shows that profile, kind or entry in the Inspector's profile editor)",
+  example: 'npx playblocks wb.explorer --reveal defs:project/Pega/type',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1999,6 +2005,7 @@ export const wbState = defineOp({
   name: 'wb.state',
   summary:
     'What the Workbench window shows now: the file, the view, the root block and the blocks parked beside it, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
+  example: 'npx playblocks wb.state --markable',
   tags: COLLAB_READ,
   host: 'session',
   params: {

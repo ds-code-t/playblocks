@@ -138,6 +138,7 @@ export const grammarProve = defineOp({
   name: 'grammar.prove',
   summary:
     'Prove the grammar backbone: build the parser from the templates and words and report every conflict, naming the words or templates that collide; answers from the proof kept in Git when no definition changed',
+  example: 'npx playblocks grammar.prove --force',
   tags: READ,
   params: {
     force: { type: 'boolean', desc: 'build and check even when the kept proof has the same hash' },
@@ -171,6 +172,7 @@ export const grammarLookup = defineOp({
   name: 'grammar.lookup',
   summary:
     'Look up any word, form, alias, fixed word, mark, template, family, kind or slot of the grammar backbone: what it is, its forms, and the templates it fills',
+  example: 'npx playblocks grammar.lookup containing',
   tags: READ,
   params: {
     word: {
@@ -199,6 +201,7 @@ export const grammarRead = defineOp({
   name: 'grammar.read',
   summary:
     'Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read',
+  example: 'npx playblocks grammar.read \'click the "Save" Button\'',
   tags: READ,
   params: {
     line: { type: 'string', required: true, pos: 0, desc: 'the line to read' },

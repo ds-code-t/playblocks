@@ -128,6 +128,7 @@ export const keysList = defineOp({
 export const keysShow = defineOp({
   name: 'keys.show',
   summary: 'The value of a data key from the files layer',
+  example: 'npx playblocks keys.show users.ada',
   tags: READ,
   params: { key: { type: 'string', required: true, pos: 0 } },
   run(i: { key: string }, ctx) {
@@ -203,6 +204,7 @@ export const keysWrite = defineOp({
   name: 'keys.write',
   summary:
     "Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched",
+  example: 'npx playblocks keys.write users.ada.name \'"Ada"\'',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     path: { type: 'string', required: true, pos: 0, desc: 'key path, e.g. users.admin.name' },

@@ -137,6 +137,7 @@ async function revealNode(
 export const sessionStart = defineOp({
   name: 'session.start',
   summary: 'Start a browser session (optionally open a URL), or a desktop session with --app or --window',
+  example: 'npx playblocks session.start https://shop.example.com --headed',
   tags: HUMAN_WRITE,
   host: 'session',
   params: {

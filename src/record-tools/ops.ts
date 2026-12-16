@@ -24,6 +24,7 @@ const WRITE = { ...READ, effect: 'write' } as const;
 export const listOp = defineOp({
   name: 'records.list',
   summary: 'List run records, newest first',
+  example: 'npx playblocks records.list --launch l7',
   tags: READ,
   params: { launch: { type: 'string', desc: 'launch id or prefix' } },
   run: (i: { launch?: string }, ctx) => listRecords(resultsDir(ctx.cwd), i.launch).map(brief),

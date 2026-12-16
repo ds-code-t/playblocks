@@ -219,6 +219,7 @@ export const settingsShowOp = defineOp({
   name: 'settings.show',
   summary:
     "PlayBlocks' default settings, the master block's (the root profile, the project's settings for everything: profiles/default/profile.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel)",
+  example: 'npx playblocks settings.show',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: (_i, ctx) => ({
     defaults: SETTINGS_DEFAULTS,
@@ -341,6 +342,7 @@ export const profileShowOp = defineOp({
   name: 'profile.show',
   summary:
     'A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a built-in profile), the clashes its settings block has not settled, and notes for the upgrade check',
+  example: 'npx playblocks profile.show Pega',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' } },
   async run(i: { name: string }, ctx) {
@@ -359,6 +361,7 @@ export const profileSettleOp = defineOp({
   name: 'profile.settle',
   summary:
     "Settle a clash between a profile's includes on its settings block: a winner for one type (--type Field --winner Pega; no winner removes the line), or --ordered to let the includes list's order decide",
+  example: 'npx playblocks profile.settle Claims --type Field --winner Pega',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
@@ -379,6 +382,7 @@ export const profileIncludeOp = defineOp({
   name: 'profile.include',
   summary:
     'Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
+  example: 'npx playblocks profile.include Claims Pega',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (made when missing)' },
@@ -397,6 +401,7 @@ export const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   summary:
     "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional)",
+  example: 'npx playblocks profile.effective Pega --section types --inherited',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (nested: Pega/Claims)' },
@@ -421,6 +426,7 @@ export const profileNewOp = defineOp({
   name: 'profile.new',
   summary:
     'Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega)',
+  example: 'npx playblocks profile.new Pega/Claims',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile name (nested: Pega/Claims)' },
@@ -450,6 +456,7 @@ export const profileGrammarOp = defineOp({
   name: 'profile.grammar',
   summary:
     "A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
+  example: 'npx playblocks profile.grammar Pega --action remove --key Button',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: {
@@ -814,6 +821,7 @@ export const profileRowsOp = defineOp({
 export const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the settings of a settings block: the master block's (${MASTER_FILE}, its header; its body is kept) or, with --profile, a profile's (profiles/<name>/profile.ts; how the profile is made is kept). The whole map, as the panel shows it; or one setting with --key and --value, keeping the rest`,
+  example: 'npx playblocks settings.set --key dialogWait --value 5000 --profile Pega',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     settings: { type: 'json', pos: 0, desc: 'the whole map of settings' },
@@ -936,6 +944,7 @@ export const categoriesListOp = defineOp({
 export const categoriesSetOp = defineOp({
   name: 'categories.set',
   summary: `Define or edit an element type in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy, with where it was copied from`,
+  example: 'npx playblocks categories.set Picker css=.picker --where anywhere --profile Pega',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0 },
@@ -1084,6 +1093,7 @@ export const categoriesShowOp = defineOp({
   name: 'categories.show',
   summary:
     "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's",
+  example: 'npx playblocks categories.show Picker',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', required: true, pos: 0 } },
   async run(i: { name: string }, ctx) {
@@ -1098,6 +1108,7 @@ export const categoriesResetOp = defineOp({
   name: 'categories.reset',
   summary:
     "Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults",
+  example: 'npx playblocks categories.reset Picker --profile Pega',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0 },

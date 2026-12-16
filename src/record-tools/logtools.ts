@@ -141,6 +141,7 @@ export const runsSummary = defineOp({
   name: 'runs.summary',
   summary:
     'Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls',
+  example: 'npx playblocks runs.summary --run r42',
   tags,
   params: {
     run: { type: 'string', desc: 'one test attempt (r1a2b, its id, or a fragment)' },
@@ -199,6 +200,7 @@ export const logFind = defineOp({
   name: 'log.find',
   summary:
     "Entry heads in one test's log (or a launch's), filtered by kind, source, step, level, text or time; repeats folded",
+  example: 'npx playblocks log.find --run r42 --level error --text "timeout"',
   tags,
   params: {
     run: { type: 'string', desc: 'a test attempt (r1a2b); or launch' },
@@ -267,6 +269,7 @@ export const logGet = defineOp({
   name: 'log.get',
   summary:
     "Full entries by pointer (r1a2b/e212), with entries around them; stacks folded to the project's own frames",
+  example: 'npx playblocks log.get r42:118 --around 3',
   tags,
   params: {
     ref: { type: 'string', required: true, pos: 0, desc: 'r1a2b/e212, or several separated by commas' },
@@ -305,6 +308,7 @@ export const logTree = defineOp({
   name: 'log.tree',
   summary:
     'A test, step or block as a tree: one line per child with status, time and counts; expand one level at a time',
+  example: 'npx playblocks log.tree r42 --depth 2',
   tags,
   params: {
     ref: { type: 'string', required: true, pos: 0, desc: 'a run (r1a2b) or an entry in it (r1a2b/e12)' },
@@ -458,6 +462,7 @@ export const findText = defineOp({
   name: 'search.text',
   summary:
     'Search logs (and what was on screen) by words, "exact case", \'any case\' or /regex/: pointer rows with the match',
+  example: 'npx playblocks search.text "Out of stock" --run r42',
   tags,
   params: {
     q: { type: 'string', required: true, pos: 0 },
@@ -652,6 +657,7 @@ export const runsDiff = defineOp({
   name: 'runs.diff',
   summary:
     'Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge',
+  example: 'npx playblocks runs.diff r42',
   tags,
   params: {
     a: { type: 'string', required: true, pos: 0 },
@@ -1304,6 +1310,7 @@ export const logCut = defineOp({
   name: 'log.cut',
   summary:
     "Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut",
+  example: 'npx playblocks log.cut r42 --around failure --drop same-as-pass,noise',
   tags,
   params: {
     run: { type: 'string', required: true, pos: 0, desc: 'a test attempt (r1a2b)' },
