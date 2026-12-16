@@ -362,3 +362,16 @@ test("a named profile's body runs where it is switched on: its standalone whenev
     assert.ok(names.includes('whenever a step ends, log "pega"'), names.join(', '));
   });
 });
+
+test('heapValve: the heap safety valve reads its threshold from the settings in force', async () => {
+  const { currentScope, heapUse, relieveHeap, resetHeapValve } = await import('../data/index.ts');
+  assert.ok(heapUse() > 0 && heapUse() < 1);
+  withScope('test', 'valve', () => {
+    const scope = currentScope();
+    scope.set('big', 'x'.repeat(100_000));
+    profile({ heapValve: 'off' });
+    resetHeapValve();
+    assert.deepEqual(relieveHeap(scope, 0.99), [], 'off: nothing moves');
+    assert.throws(() => profile({ heapValve: 2 as never }), /share between 0 and 1/);
+  });
+});
