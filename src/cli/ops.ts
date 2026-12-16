@@ -109,7 +109,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   {
     group: 'profiles',
-    summary: 'Profiles: the chain, entries, grammar words, the Definitions tree',
+    summary: 'Profiles: the chain, entries, grammar words, the profile editor',
     ops: ['profile', 'defs'],
   },
   {

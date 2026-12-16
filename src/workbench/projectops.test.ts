@@ -137,3 +137,33 @@ test('data.edit: the data editor changes a file by key paths and keeps its comme
   assert.equal(j.text, '{\n  "z": 1,\n  "b": {\n    "c": false\n  }\n}\n');
   assert.throws(() => edit(saved, [{ at: ['__proto__'], set: 1 }]), /each edit needs/);
 });
+
+test('data.edit on XML: attributes, text and elements by key path, the declaration and comments kept', () => {
+  const saved =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!-- people -->\n<users>\n  <user id="1" role="admin">\n    <name>Ada</name> <!-- first -->\n  </user>\n  <user id="2"><name>Bo</name></user>\n</users>\n';
+  const edit = (text: string, edits: unknown[]) =>
+    dataEdit.run({ path: 'data/u.xml', text, edits } as never, {} as never) as {
+      text: string;
+      data: unknown;
+    };
+  const none = edit(saved, []);
+  assert.deepEqual(none.data, {
+    users: {
+      'user[1]': { '@id': '1', '@role': 'admin', name: 'Ada' },
+      'user[2]': { '@id': '2', name: 'Bo' },
+    },
+  });
+  let r = edit(saved, [
+    { at: ['users', 'user[1]', '@role'], set: 'buyer' },
+    { at: ['users', 'user[2]', 'name'], set: 'Bob' },
+  ]);
+  assert.match(r.text, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<!-- people -->\n<users>/);
+  assert.match(r.text, /<user id="1" role="buyer">\n {4}<name>Ada<\/name> <!-- first -->/);
+  assert.match(r.text, /<name>Bob<\/name>/);
+  // Edits apply in order: once user[2] goes, the one left is "user".
+  r = edit(r.text, [
+    { at: ['users', 'user[1]', '@role'], restore: saved },
+    { at: ['users', 'user[2]'], remove: true },
+  ]);
+  assert.deepEqual(r.data, { users: { user: { '@id': '1', '@role': 'admin', name: 'Ada' } } });
+});

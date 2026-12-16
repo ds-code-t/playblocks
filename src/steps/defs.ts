@@ -13,7 +13,7 @@ import { CATALOG, PACKS } from '../describe/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
 import { valueTypeDef } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
-import { type DefEntry, type DefinedAt, kindId, type OpDef, opEntry } from '../registry/index.ts';
+import { type DefEntry, type DefinedAt, kindId, lazyModule, type OpDef, opEntry } from '../registry/index.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 import { MASTER_FILE, readMaster } from './master.ts';
@@ -167,6 +167,35 @@ function projectFileOf(cwd: string, e: Omit<DefEntry, 'where'>): string {
     return from ? toPosix(relative(cwd, from)) : '';
   }
   return '';
+}
+
+const YAML = lazyModule<typeof import('yaml')>('yaml');
+
+/** The element types the project's own *.selectors files define (not those of a profile folder). */
+function projectTypes(
+  cwd: string,
+): { key: string; def?: { removed?: boolean; about?: string; example?: string }; file: string }[] {
+  let files: string[] = [];
+  try {
+    files = [...catalog(cwd).values()].filter((e) => e.kind === 'selectors').map((e) => e.file);
+  } catch {
+    return [];
+  }
+  const out: { key: string; def?: { removed?: boolean; about?: string; example?: string }; file: string }[] =
+    [];
+  for (const f of files) {
+    const rel = toPosix(relative(cwd, f));
+    if (rel.startsWith(`${PROFILES_DIR}/`) && !rel.startsWith(`${PROFILES_DIR}/default/`)) continue;
+    let doc: { categories?: Record<string, unknown> } | undefined;
+    try {
+      doc = YAML.parse(readFileSync(f, 'utf8'));
+    } catch {
+      continue;
+    }
+    for (const [key, def] of Object.entries(doc?.categories ?? {}))
+      out.push({ key, def: def && typeof def === 'object' ? (def as never) : undefined, file: rel });
+  }
+  return out;
 }
 
 /** The project's selector file that defines an element type (the categories of a *.selectors file). */
@@ -337,6 +366,17 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
         });
     const after = ids(now);
     for (const e of before) if (!after.has(`${e.kind}\u0000${e.key}`)) book.removed(e.kind, e.key, l.label);
+    // The project's own element types (its *.selectors files outside the profile folders): a type it
+    // defines, or a built-in one it gives again; one it marks removed is taken out.
+    if (!l.parent)
+      for (const { key, def, file } of projectTypes(cwd)) {
+        if (def?.removed === true) book.removed('type', title(key), l.label);
+        else
+          book.add(
+            { key: title(key), kind: 'type', about: def?.about ?? '', example: def?.example ?? '' },
+            { from: l.label, file },
+          );
+      }
     // A profile folder's own element types (its *.selectors files).
     if (l.parent) {
       let folder: ReturnType<typeof readProfileFolder>;

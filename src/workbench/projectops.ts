@@ -4,6 +4,7 @@
 // and the MCP server get them too, as every operation.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { parkedLines } from './spec.ts';
@@ -85,7 +86,7 @@ export const projectFiles = defineOp({
 
 export const projectFile = defineOp({
   name: 'project.file',
-  summary: 'One project file: its text, and for YAML and JSON what it holds as data',
+  summary: 'One project file: its text, and for YAML, JSON and XML what it holds as data',
   tags: READ,
   params: { path: { type: 'string', required: true, pos: 0, desc: 'the path from the project folder' } },
   run(i: { path: string }, ctx) {
@@ -97,6 +98,7 @@ export const projectFile = defineOp({
     try {
       if (/\.ya?ml$/i.test(i.path)) data = YAML.parse(text);
       else if (/\.json$/i.test(i.path)) data = JSON.parse(text);
+      else if (/\.xml$/i.test(i.path)) data = xmlData(text);
     } catch (e) {
       return { path: i.path, text, error: (e as Error).message };
     }
@@ -124,6 +126,7 @@ export const projectFileSave = defineOp({
     try {
       if (/\.ya?ml$/i.test(i.path)) YAML.parse(i.text);
       else if (/\.json$/i.test(i.path)) JSON.parse(i.text);
+      else if (/\.xml$/i.test(i.path)) xmlData(i.text);
     } catch (e) {
       throw new PbError('E_INPUT', `${i.path} would not read: ${(e as Error).message}`);
     }
@@ -131,6 +134,145 @@ export const projectFileSave = defineOp({
     return { path: i.path, saved: true };
   },
 });
+
+// ---- XML as a tree: an element is a map of its attributes (@name), its child elements (by tag;
+// tag[2] for the second of a tag that repeats) and its text (#text); an element with only text is
+// that text. The file is written back from its document, with what stands before and after its
+// root element (the declaration, comments) kept as it was. ----
+type XNode = { nodeType: number; textContent: string | null; remove(): void };
+type El = XNode & {
+  tagName: string;
+  attributes: ArrayLike<{ name: string; value: string }>;
+  children: ArrayLike<El>;
+  childNodes: ArrayLike<XNode>;
+  getAttribute(n: string): string | null;
+  setAttribute(n: string, v: string): void;
+  removeAttribute(n: string): void;
+  append(...n: unknown[]): void;
+  replaceWith(n: unknown): void;
+  cloneNode(deep: boolean): El;
+  ownerDocument: { createElement(t: string): El; createTextNode(t: string): unknown };
+  toString(): string;
+};
+function xmlRoot(text: string): El {
+  const d = new DOMParser().parseFromString(text, 'text/xml') as unknown as { documentElement?: El };
+  if (!d.documentElement) throw new PbError('E_INPUT', 'the file does not read as XML');
+  return d.documentElement;
+}
+function keyedChildren(el: El): [string, El][] {
+  const kids = Array.from(el.children);
+  const count = new Map<string, number>();
+  for (const k of kids) count.set(k.tagName, (count.get(k.tagName) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return kids.map((k) => {
+    const n = (seen.get(k.tagName) ?? 0) + 1;
+    seen.set(k.tagName, n);
+    return [(count.get(k.tagName) ?? 0) > 1 ? `${k.tagName}[${n}]` : k.tagName, k];
+  });
+}
+const ownText = (el: El) =>
+  Array.from(el.childNodes)
+    .filter((n) => n.nodeType === 3)
+    .map((n) => n.textContent ?? '')
+    .join('')
+    .trim();
+function xmlValue(el: El): unknown {
+  const attrs = Array.from(el.attributes);
+  const kids = keyedChildren(el);
+  if (!attrs.length && !kids.length) return ownText(el);
+  const out: Record<string, unknown> = {};
+  for (const a of attrs) out[`@${a.name}`] = a.value;
+  for (const [k, c] of kids) out[k] = xmlValue(c);
+  const t = ownText(el);
+  if (t) out['#text'] = t;
+  return out;
+}
+/** What an XML file holds, as the data editor's tree shows it. */
+export function xmlData(text: string): unknown {
+  const root = xmlRoot(text);
+  return { [root.tagName]: xmlValue(root) };
+}
+const xmlChild = (el: El, key: string) => keyedChildren(el).find(([k]) => k === key)?.[1];
+function setText(el: El, v: unknown) {
+  if (el.children.length)
+    throw new PbError('E_INPUT', `<${el.tagName}> holds elements: change them one by one`);
+  for (const n of Array.from(el.childNodes)) n.remove();
+  el.append(el.ownerDocument.createTextNode(String(v ?? '')));
+}
+function editXml(text: string, edits: DataEdit[]): string {
+  const root = xmlRoot(text);
+  const tag = root.tagName;
+  const start = text.search(/<(?![?!])/);
+  const close = text.lastIndexOf(`</${tag}`);
+  const end = close >= 0 ? text.indexOf('>', close) + 1 : text.length;
+  const before = start >= 0 ? text.slice(0, start) : '';
+  const after = text.slice(end);
+  /** The element that holds the last step of a path (the root's tag comes first). */
+  const holder = (r: El, at: (string | number)[]) => {
+    if (String(at[0]) !== r.tagName) throw new PbError('E_NOT_FOUND', `the root element is <${r.tagName}>`);
+    let el = r;
+    for (const k of at.slice(1, -1)) {
+      const next = xmlChild(el, String(k));
+      if (!next) throw new PbError('E_NOT_FOUND', `nothing at ${at.join('.')}`);
+      el = next;
+    }
+    return el;
+  };
+  for (const e of edits) {
+    if (e.restore !== undefined && e.at.length <= 1) return e.restore;
+    if (e.at.length < 2) throw new PbError('E_INPUT', 'an XML edit names something inside the root element');
+    const parent = holder(root, e.at);
+    const last = String(e.at.at(-1));
+    if (e.restore !== undefined) {
+      let was: El | undefined;
+      try {
+        was = holder(xmlRoot(e.restore), e.at);
+      } catch {}
+      if (last.startsWith('@')) {
+        const v = was?.getAttribute(last.slice(1));
+        if (v === null || v === undefined) parent.removeAttribute(last.slice(1));
+        else parent.setAttribute(last.slice(1), v);
+      } else if (last === '#text') setText(parent, was ? ownText(was) : '');
+      else {
+        const cur = xmlChild(parent, last);
+        const old = was ? xmlChild(was, last) : undefined;
+        if (old && cur) cur.replaceWith(old.cloneNode(true));
+        else if (old) parent.append(old.cloneNode(true));
+        else cur?.remove();
+      }
+      continue;
+    }
+    if (last.startsWith('@')) {
+      const name = last.slice(1);
+      if (e.remove) parent.removeAttribute(name);
+      else if (e.rename !== undefined) {
+        const v = parent.getAttribute(name) ?? '';
+        parent.removeAttribute(name);
+        parent.setAttribute(e.rename.replace(/^@/, ''), v);
+      } else parent.setAttribute(name, String(e.set ?? ''));
+      continue;
+    }
+    if (last === '#text') {
+      setText(parent, e.remove ? '' : e.set);
+      continue;
+    }
+    const cur = xmlChild(parent, last);
+    if (e.remove) cur?.remove();
+    else if (e.rename !== undefined) {
+      if (!cur) throw new PbError('E_NOT_FOUND', `no <${last}>`);
+      const n = parent.ownerDocument.createElement(e.rename.replace(/\[\d+\]$/, ''));
+      for (const a of Array.from(cur.attributes)) n.setAttribute(a.name, a.value);
+      n.append(...Array.from(cur.childNodes));
+      cur.replaceWith(n);
+    } else if (cur) setText(cur, e.set);
+    else {
+      const n = parent.ownerDocument.createElement(last.replace(/\[\d+\]$/, ''));
+      n.append(parent.ownerDocument.createTextNode(String(e.set ?? '')));
+      parent.append(n);
+    }
+  }
+  return before + root.toString() + after;
+}
 
 /** One change the data editor makes: a value set, a key or item removed or renamed, a branch put back. */
 interface DataEdit {
@@ -224,7 +366,7 @@ function editJson(text: string, edits: DataEdit[]): string {
 export const dataEdit = defineOp({
   name: 'data.edit',
   summary:
-    "The data editor's change to a YAML or JSON file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept",
+    "The data editor's change to a YAML, JSON or XML file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept (XML: @name is an attribute, #text an element's text, tag[2] the second of a tag that repeats)",
   tags: READ,
   params: {
     path: {
@@ -246,12 +388,19 @@ export const dataEdit = defineOp({
       if (!e || !Array.isArray(e.at) || e.at.some(BAD_KEY) || (e.rename !== undefined && BAD_KEY(e.rename)))
         throw new PbError('E_INPUT', 'each edit needs "at", a list of keys and item numbers');
     }
-    if (!/\.(ya?ml|json)$/i.test(i.path))
-      throw new PbError('E_INPUT', `${i.path} is not a YAML or JSON file`);
+    if (!/\.(ya?ml|json|xml)$/i.test(i.path))
+      throw new PbError('E_INPUT', `${i.path} is not a YAML, JSON or XML file`);
     const json = /\.json$/i.test(i.path);
+    const xml = /\.xml$/i.test(i.path);
     // No edits: the text as it is, read again (undo and redo bring back a text the editor kept).
-    const text = !edits.length ? i.text : json ? editJson(i.text, edits) : editYaml(i.text, edits);
-    const data = json ? JSON.parse(text) : YAML.parse(text);
+    const text = !edits.length
+      ? i.text
+      : json
+        ? editJson(i.text, edits)
+        : xml
+          ? editXml(i.text, edits)
+          : editYaml(i.text, edits);
+    const data = json ? JSON.parse(text) : xml ? xmlData(text) : YAML.parse(text);
     return { path: i.path, text, data };
   },
 });
@@ -515,10 +664,15 @@ export function searchProject(root: string, query: string, kinds?: string[], lim
         if (m && has(m[2]) && !parked?.has(k + 1))
           out.push({ kind: f.kind === 'test' ? 'test' : 'flow', file: f.path, label: m[2], line: k + 1 });
       });
-    } else if (f.kind === 'data' && want('data') && /\.(ya?ml|json)$/i.test(f.name)) {
+    } else if (f.kind === 'data' && want('data') && /\.(ya?ml|json|xml)$/i.test(f.name)) {
       try {
         const text = readFileSync(join(root, f.path), 'utf8');
-        dataHits(/\.json$/i.test(f.name) ? JSON.parse(text) : YAML.parse(text), [], f.path, has, out);
+        const data = /\.json$/i.test(f.name)
+          ? JSON.parse(text)
+          : /\.xml$/i.test(f.name)
+            ? xmlData(text)
+            : YAML.parse(text);
+        dataHits(data, [], f.path, has, out);
       } catch {}
     }
   }

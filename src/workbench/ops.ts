@@ -1934,7 +1934,7 @@ export const wbCommand = defineOp({
 export const wbExplorer = defineOp({
   name: 'wb.explorer',
   summary:
-    "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… opens the Inspector's Definitions tree)",
+    "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… shows that profile, kind or entry in the Inspector's profile editor)",
   tags: COLLAB,
   host: 'session',
   params: {

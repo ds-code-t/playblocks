@@ -820,6 +820,10 @@ export const settingsSetOp = defineOp({
     entry: { type: 'string', desc: 'with --key: one entry of a map setting (a signal, a trigger)' },
     append: { type: 'boolean', desc: 'with --key: add the value to the end of a list setting' },
     value: { type: 'json', desc: 'with --key: its value' },
+    unset: {
+      type: 'boolean',
+      desc: 'with --key: take the setting (or its --entry) off this block, so the value from above is in force',
+    },
     profile: {
       type: 'string',
       desc: "a profile folder (nested: Pega/Claims): its settings block; the master block's otherwise",
@@ -832,6 +836,7 @@ export const settingsSetOp = defineOp({
       entry?: string;
       append?: boolean;
       value?: unknown;
+      unset?: boolean;
       profile?: string;
     },
     ctx,
@@ -846,7 +851,11 @@ export const settingsSetOp = defineOp({
       return rest;
     };
     const next = (
-      i.key ? withSetting(current(), i.key, i.value, { entry: i.entry, append: i.append }) : i.settings
+      i.key && i.unset
+        ? withoutSetting(current(), i.key, i.entry)
+        : i.key
+          ? withSetting(current(), i.key, i.value, { entry: i.entry, append: i.append })
+          : i.settings
     ) as Record<string, unknown>;
     if (inProfile) {
       const r = writeProfileSettings(ctx.cwd, i.profile!, next);
@@ -856,6 +865,21 @@ export const settingsSetOp = defineOp({
     return { file, project: masterSettings(ctx.cwd) };
   },
 });
+
+/** A settings map without one setting (dotted for a nested one) or one entry of a map setting. */
+function withoutSetting(current: Record<string, unknown>, key: string, entry?: string) {
+  const next = structuredClone(current);
+  const path = [...key.split('.'), ...(entry ? [entry] : [])];
+  let at: Record<string, unknown> | undefined = next;
+  for (const k of path.slice(0, -1)) {
+    const v: unknown = at?.[k];
+    at = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+  }
+  const last = path.at(-1)!;
+  if (!at || !(last in at)) throw new PbError('E_NOT_FOUND', `this block does not set ${path.join('.')}`);
+  delete at[last];
+  return next;
+}
 
 /** The project's own category definitions (built-ins edited, and new ones). */
 export const CATEGORIES_FILE = 'categories.selectors.yaml';
@@ -1063,21 +1087,35 @@ export const categoriesShowOp = defineOp({
 export const categoriesResetOp = defineOp({
   name: 'categories.reset',
   summary:
-    "Remove the project's own definition of a category: a built-in one is back to PlayBlocks' defaults",
+    "Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: { name: { type: 'string', required: true, pos: 0 } },
-  async run(i: { name: string }, ctx) {
+  params: {
+    name: { type: 'string', required: true, pos: 0 },
+    profile: { type: 'string', desc: "the profile's own type (profiles/<name>/types.selectors.yaml)" },
+  },
+  async run(i: { name: string; profile?: string }, ctx) {
     let found = false;
-    if (existsSync(join(ctx.cwd, CATEGORIES_FILE)))
-      editCategoriesFile(ctx.cwd, (cats) => {
-        for (const it of [...cats.items])
-          if (String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
-            cats.delete(it.key);
-            found = true;
-          }
-      });
+    const inProfile = i.profile && i.profile !== 'default';
+    const file = inProfile
+      ? join(ctx.cwd, 'profiles', ...i.profile!.split('/'), 'types.selectors.yaml')
+      : join(ctx.cwd, CATEGORIES_FILE);
+    if (existsSync(file))
+      editCategoriesFile(
+        ctx.cwd,
+        (cats) => {
+          for (const it of [...cats.items])
+            if (String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
+              cats.delete(it.key);
+              found = true;
+            }
+        },
+        file,
+      );
     if (!found)
-      throw new PbError('E_NOT_FOUND', `the project has no definition of "${i.name}" in ${CATEGORIES_FILE}`);
+      throw new PbError(
+        'E_NOT_FOUND',
+        `${inProfile ? `the profile ${i.profile}` : 'the project'} has no definition of "${i.name}" in ${relativePosix(ctx.cwd, file)}`,
+      );
     await loadSelectorFiles(ctx.cwd);
     return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
   },

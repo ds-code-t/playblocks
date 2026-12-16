@@ -1537,6 +1537,7 @@ const PACKAGE_NAMES = [
   'inBackground',
   'waitFor',
   'parked',
+  'profile',
 ];
 
 function withImports(text: string): string {
