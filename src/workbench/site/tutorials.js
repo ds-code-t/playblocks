@@ -90,7 +90,7 @@
       },
       {
         title: 'The Explorer',
-        text: 'On the left, one kind of thing per tab: "Tests" lists your test files and their suites (with "New test" at the top). "Flows" lists the reusable flows. "Types" lists the element types a step can name. "Data" shows your data files as one tree by key. "Definitions" holds words, value types, settings and profiles. "Files" is every file of the project, as on disk.',
+        text: 'On the left, what you work on, one kind per tab, each a tree: "Tests" lists your test files, each with the tests in it, and the suites (with "New test" at the top). "Flows" lists the flow files, each with its flows. "Data" lists your data folders and files; one opens in the data editor. "Files" is every file of the project, as on disk. The "«" collapses the Explorer; the "»" on the rail it leaves brings it back.',
         target: '#explorer-modes',
       },
       {
@@ -124,7 +124,7 @@
       },
       {
         title: 'The Inspector',
-        text: 'On the right. "Page" works with the open browser page, "Control & Record" records what you do, "Palette & References" holds picked elements and the values the file uses, "Definitions" shows the selected definition, and "Block info" explains the selected block.',
+        text: 'On the right, what you build with. "Page" works with the open browser page, "Control & Record" records what you do, "Palette & References" holds picked elements and the values the file uses, "Types" lists the element types a step can name, "Definitions" holds words, value types, settings and profiles, and "Block info" explains the selected block. The blocks to drag in sit on the canvas\'s right edge, beside it, while a test or a flow is open.',
         target: '#inspector-tabs',
       },
       {
@@ -185,12 +185,12 @@
         [
           'An element type',
           'An element type says how to find one kind of element on a page (a Button, a Picker). It lives in a profile, or in the project itself, and every step that names the type uses it.',
-          '#explorer-modes',
+          '#itab-types',
         ],
         [
           'Open one as blocks',
-          'In the Explorer\'s "Definitions" mode, open a profile\'s types and pick "Open as blocks" on one: it opens in its own editor as one block, with how it is found and what it keeps.',
-          '#explorer-modes',
+          'In the Inspector\'s "Definitions" tab, open a profile\'s types and pick "Open as blocks" on one: it opens in its own editor as one block, with how it is found and what it keeps.',
+          '#itab-defs',
         ],
         [
           'Copy before you change',
@@ -206,7 +206,7 @@
         [
           'A variant',
           'A variant is another way the same kind of element can look: a Picker that is a dropdown on one screen and a list on another. Variants nest inside their element type.',
-          '#explorer-modes',
+          '#itab-types',
         ],
         [
           'Add one',

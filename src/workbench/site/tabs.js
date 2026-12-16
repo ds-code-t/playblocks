@@ -2,12 +2,17 @@
    Switching away from a tab with unsaved edits keeps them in the tab (its model is held here) and
    brings them back when the tab is chosen again, so nothing is lost, whoever opened the next file:
    an agent's wb.open never discards the person's edits. Closing a dirty tab asks Save, Discard or
-   Cancel; an agent cannot close one (wb.tab refuses). Reloading the page with unsaved edits asks. */
+   Cancel; an agent cannot close one (wb.tab refuses). Reloading the page with unsaved edits asks.
+   A tab can also hold a document of another kind (the data editor, a code file): its handler shows
+   it in place of the canvas and says whether it has unsaved edits, and saves or drops them. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const app = () => window.pbApp;
   const ws = () => window.pbWorkspace;
-  /** @type {{file: string, baseline: string, dirty: boolean, held?: object}[]} */
+  /**
+   * @type {{file: string, baseline: string, dirty: boolean, held?: object, doc?: {label: string,
+   *   dirty(): boolean, show(): void, hide(): void, save(): Promise<unknown>, discard?(): void}}[]}
+   */
   const tabs = [];
   let active = '';
   /** The model as text with its keys in order, so a test laid out again from its blocks compares equal. */
@@ -39,9 +44,10 @@
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(t.file === active));
       b.dataset.tab = t.file;
-      b.title = t.file + (t.dirty ? ' (unsaved edits)' : '');
+      b.title = (t.doc?.title ?? t.file) + (t.dirty ? ' (unsaved edits)' : '');
       const name = document.createElement('span');
-      name.textContent = window.pbShortName ? window.pbShortName(t.file) : t.file;
+      name.textContent = t.doc ? t.doc.label : window.pbShortName ? window.pbShortName(t.file) : t.file;
+      if (t.doc) b.dataset.kind = t.doc.kind ?? 'doc';
       if (t.dirty) name.className = 'dirty';
       const x = document.createElement('span');
       x.className = 'close';
@@ -62,7 +68,7 @@
   /** Before another file replaces the canvas: keep the active tab's unsaved edits in the tab. */
   function holdActive() {
     const t = find(active);
-    if (!t) return false;
+    if (!t || t.doc) return false;
     const now = modelText();
     t.dirty = now !== t.baseline;
     if (t.dirty) t.held = JSON.parse(now);
@@ -70,6 +76,7 @@
   }
   /** After a file opened: add or select its tab; bring back edits it held. */
   async function opened(file) {
+    hideDocs();
     let t = find(file);
     const fresh = modelText();
     if (!t) {
@@ -97,7 +104,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => {
         const t = find(active);
-        if (!t) return;
+        if (!t || t.doc) return;
         const d = modelText() !== t.baseline;
         if (d !== t.dirty) {
           t.dirty = d;
@@ -125,33 +132,85 @@
     const t = find(file);
     if (!t) throw new Error(`no tab ${file}`);
     if (file === active) holdActive();
+    if (t.doc) t.dirty = t.doc.dirty();
     if (t.dirty) {
       if (byAgent) throw new Error(`${file} has unsaved edits: the person decides (save or discard)`);
-      const choice = await ask(file);
+      const choice = await ask(t.doc?.label ?? file);
       if (choice === 'cancel') return { closed: false };
       if (choice === 'save') {
-        if (file !== active) await app().open(file, true);
-        await app().save();
-      }
+        if (t.doc) await t.doc.save();
+        else {
+          if (file !== active) await app().open(file, true);
+          await app().save();
+        }
+      } else if (t.doc) t.doc.discard?.();
     }
     tabs.splice(tabs.indexOf(t), 1);
+    if (t.doc) t.doc.hide();
     if (file === active) {
       active = '';
       const next = tabs.at(-1);
-      if (next) await app().open(next.file, true);
-      else draw();
+      if (next?.doc) showDoc(next);
+      else if (next) await app().open(next.file, true);
+      else {
+        hideDocs();
+        draw();
+      }
     } else draw();
     return { closed: true };
   }
   async function select(file) {
     if (file === active) return { active };
-    if (!find(file)) throw new Error(`no tab ${file}`);
-    await app().open(file, true);
+    const t = find(file);
+    if (!t) throw new Error(`no tab ${file}`);
+    if (t.doc) showDoc(t);
+    else await app().open(file, true);
     return { active, dirty: !!find(file)?.dirty };
   }
   function state() {
-    return { active: active || null, tabs: tabs.map((t) => ({ file: t.file, dirty: t.dirty })) };
+    return {
+      active: active || null,
+      tabs: tabs.map((t) => ({
+        file: t.file,
+        dirty: t.dirty,
+        ...(t.doc ? { kind: t.doc.kind ?? 'doc' } : {}),
+      })),
+    };
   }
+
+  // ---- documents of other kinds (the data editor, code files) ----
+  const main = () => document.querySelector('main');
+  function hideDocs() {
+    for (const t of tabs) if (t.doc) t.doc.hide();
+    delete main()?.dataset.doc;
+  }
+  function showDoc(t) {
+    // The canvas's own tab keeps its unsaved edits while a document shows in its place.
+    if (active && !find(active)?.doc) holdActive();
+    hideDocs();
+    active = t.file;
+    main().dataset.doc = t.doc.kind ?? 'doc';
+    t.doc.show();
+    t.dirty = t.doc.dirty();
+    draw();
+  }
+  /** Open (or bring forward) a document tab: key names it, handler shows and saves it. */
+  function openDoc(key, handler) {
+    let t = find(key);
+    if (!t) {
+      t = { file: key, baseline: '', dirty: false, doc: handler };
+      tabs.push(t);
+    } else t.doc = handler;
+    showDoc(t);
+  }
+  /** A document's edits changed: its dot and the window title follow. */
+  function docChanged(key) {
+    const t = find(key);
+    if (!t?.doc) return;
+    t.dirty = t.doc.dirty();
+    draw();
+  }
+  const activeDoc = () => find(active)?.doc;
   async function drive(e) {
     if (e.close) return { ...(await close(e.close, true)), ...state() };
     if (e.select) await select(e.select);
@@ -174,6 +233,7 @@
     });
     window.addEventListener('beforeunload', (e) => {
       if (active) holdActive();
+      for (const t of tabs) if (t.doc) t.dirty = t.doc.dirty();
       if (tabs.some((t) => t.dirty)) {
         e.preventDefault();
         e.returnValue = '';
@@ -182,5 +242,5 @@
     watch();
   }
   init();
-  window.pbTabs = { opened, holdActive, close, select, state, drive };
+  window.pbTabs = { opened, holdActive, close, select, state, drive, openDoc, docChanged, activeDoc };
 })();

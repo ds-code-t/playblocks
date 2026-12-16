@@ -61,7 +61,7 @@
     // Settings
     C('settings.settings', 'Settings…', 'Settings', 'settings.show', { click: '#settings' }),
     C('settings.master', 'Master block', 'Settings', 'settings.show', { click: '#master' }),
-    C('settings.definitions', 'Definitions…', 'Settings', 'wb.explorer', { do: 'explorer:definitions' }),
+    C('settings.definitions', 'Definitions…', 'Settings', 'wb.layout', { do: 'inspector:defs' }),
     C('settings.shortcuts', 'Keyboard shortcuts', 'Settings', 'wb.command', { do: 'shortcuts' }, '?'),
     // Help: the tutorials and the scratch area
     C('help.tutorial', 'Tutorial: build your first test', 'Help', 'tutorial.start', {
@@ -72,12 +72,10 @@
     // Explorer modes and focus
     C('explorer.tests', 'Explorer: tests', 'Explorer', 'wb.explorer', { do: 'explorer:tests' }),
     C('explorer.flows', 'Explorer: flows', 'Explorer', 'wb.explorer', { do: 'explorer:flows' }),
-    C('explorer.types', 'Explorer: element types', 'Explorer', 'wb.explorer', { do: 'explorer:types' }),
     C('explorer.data', 'Explorer: data', 'Explorer', 'wb.explorer', { do: 'explorer:data' }),
     C('explorer.files', 'Explorer: files', 'Explorer', 'wb.explorer', { do: 'explorer:files' }),
-    C('explorer.definitions', 'Explorer: definitions', 'Explorer', 'wb.explorer', {
-      do: 'explorer:definitions',
-    }),
+    C('inspector.types', 'Inspector: element types', 'Inspector', 'wb.layout', { do: 'inspector:types' }),
+    C('inspector.definitions', 'Inspector: definitions', 'Inspector', 'wb.layout', { do: 'inspector:defs' }),
     C('focus.explorer', 'Focus the Explorer', 'Focus', 'wb.layout', { do: 'focus:explorer' }, 'Alt+1'),
     C('focus.canvas', 'Focus the canvas', 'Focus', 'wb.layout', { do: 'focus:canvas' }, 'Alt+2'),
     C('focus.inspector', 'Focus the Inspector', 'Focus', 'wb.layout', { do: 'focus:inspector' }, 'Alt+3'),

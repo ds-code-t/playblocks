@@ -1,0 +1,759 @@
+/* Documents that open in the main area in place of the canvas, each in its own tab (Dan,
+   2026-12-16): the data editor and code files.
+
+   The data editor shows every data folder and file as one tree: folders and files are its top
+   branches, and the keys and items inside each file carry on below them, so you only fold and
+   unfold and never lose your place. Values are edited in place (double-click, Enter or F2); a
+   right-click on any branch can add a key or an item, rename, delete, copy its {{reference}}, or
+   restore it (and everything under it) to the file as last saved. Nothing is written until Save
+   (or Ctrl+S): an edited file shows a dot, as a test does. Each file keeps its own undo history for
+   the session, across saves (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y). The server makes each change on the
+   file's text (data.edit), so its comments and layout stay.
+
+   A code file opens in a code editor (CodeMirror: highlighting, its own undo), with Save. */
+(() => {
+  const $ = (s, root = document) => root.querySelector(s);
+  const call = (op, args) => window.pbApi.call(op, args);
+  const status = (m, bad) => window.pbApp?.status(m, bad);
+  const tabs = () => window.pbTabs;
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  function sectionFor(id, label) {
+    let s = document.getElementById(id);
+    if (!s) {
+      s = el('section', 'doc-view');
+      s.id = id;
+      s.setAttribute('aria-label', label);
+      $('main').append(s);
+    }
+    return s;
+  }
+  const kindOfValue = (v) => (Array.isArray(v) ? 'list' : v && typeof v === 'object' ? 'object' : 'value');
+  const typeOfValue = (v) =>
+    v === null
+      ? 'null'
+      : typeof v === 'string'
+        ? 'string'
+        : typeof v === 'number'
+          ? 'number'
+          : typeof v === 'boolean'
+            ? 'bool'
+            : 'other';
+  /**
+   * What a typed value means: a number, true, false or null as such; "quoted" text as text; a JSON
+   * list or object as one (a key gets nested values that way); anything else as text.
+   */
+  function parseTyped(t) {
+    const s = t.trim();
+    if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+    if (s === 'true' || s === 'false') return s === 'true';
+    if (s === 'null' || s === '~') return null;
+    if (/^".*"$/.test(s) || /^[[{][\s\S]*[\]}]$/.test(s)) {
+      try {
+        return JSON.parse(s);
+      } catch {}
+    }
+    return t;
+  }
+  const shownValue = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+
+  // ================= the data editor =================
+  const D = {
+    root: 'data',
+    files: [], // file paths under the data root
+    docs: new Map(), // file -> { path, kind, disk, text, data, error, undo: [], redo: [] }
+    open: new Set(), // ids of open branches
+    sel: '', // id of the selected row
+    current: '', // the file the last edit or selection was in (undo and redo act on it)
+    loaded: false,
+  };
+  const isData = (f) => /\.(ya?ml|json)$/i.test(f);
+  const fileId = (f) => `f:${f}`;
+  const keyId = (f, at) => `k:${f}\u0001${JSON.stringify(at)}`;
+  const parseId = (id) => {
+    if (id.startsWith('d:')) return { kind: 'folder', dir: id.slice(2) };
+    if (id.startsWith('f:')) return { kind: 'file', file: id.slice(2), at: [] };
+    const [f, at] = id.slice(2).split('\u0001');
+    return { kind: 'key', file: f, at: JSON.parse(at) };
+  };
+  const dirty = (f) => {
+    const d = D.docs.get(f);
+    return !!d && d.text !== d.disk;
+  };
+  const anyDirty = () => [...D.docs.keys()].some(dirty);
+  /** The {{reference}} a key is read by: the file's folders and name, then its keys. */
+  function referenceOf(f, at) {
+    const base = f.replace(/\.(ya?ml|json)$/i, '').split('/');
+    return `{{${[...base, ...at].join('.')}}}`;
+  }
+  const valueAt = (data, at) =>
+    at.reduce((o, k) => (o === null || typeof o !== 'object' ? undefined : o[k]), data);
+
+  async function loadList() {
+    const [r] = await call('data.files', {});
+    D.root = r.root;
+    D.files = r.files;
+    D.loaded = true;
+  }
+  async function loadFile(f) {
+    if (D.docs.has(f)) return D.docs.get(f);
+    const path = `${D.root === '.' ? '' : `${D.root}/`}${f}`;
+    const [r] = await call('project.file', { path });
+    const doc = {
+      path,
+      kind: /\.json$/i.test(f) ? 'json' : 'yaml',
+      disk: r.text,
+      text: r.text,
+      data: r.data,
+      error: r.error,
+      undo: [],
+      redo: [],
+    };
+    D.docs.set(f, doc);
+    return doc;
+  }
+
+  /** The tree as rows: folders, files, then each open file's keys and items. */
+  function rows() {
+    const out = [];
+    const dirs = new Map(); // dir -> { dirs: Set, files: [] }
+    const node = (d) => {
+      if (!dirs.has(d)) dirs.set(d, { dirs: new Set(), files: [] });
+      return dirs.get(d);
+    };
+    node('');
+    for (const f of D.files) {
+      const parts = f.split('/');
+      let d = '';
+      for (const p of parts.slice(0, -1)) {
+        const next = d ? `${d}/${p}` : p;
+        node(d).dirs.add(next);
+        node(next);
+        d = next;
+      }
+      node(d).files.push(f);
+    }
+    const walk = (d, level) => {
+      const n = dirs.get(d);
+      for (const sub of [...n.dirs].sort()) {
+        const id = `d:${sub}`;
+        const files = D.files.filter((f) => f.startsWith(`${sub}/`));
+        out.push({
+          id,
+          level,
+          kind: 'folder',
+          label: sub.split('/').at(-1),
+          branch: true,
+          dirty: files.some(dirty),
+        });
+        if (D.open.has(id)) walk(sub, level + 1);
+      }
+      for (const f of n.files.sort()) {
+        const id = fileId(f);
+        const doc = D.docs.get(f);
+        out.push({
+          id,
+          level,
+          kind: isData(f) ? 'data' : 'other',
+          label: f.split('/').at(-1),
+          branch: isData(f),
+          dirty: dirty(f),
+          file: f,
+          title: isData(f) ? `${referenceOf(f, [])} · ${D.root}/${f}` : `${D.root}/${f}`,
+          error: doc?.error,
+        });
+        if (D.open.has(id) && doc && !doc.error) keys(f, doc.data, [], level + 1);
+      }
+    };
+    const keys = (f, v, at, level) => {
+      const entries = Array.isArray(v)
+        ? v.map((x, i) => [i, x])
+        : v && typeof v === 'object'
+          ? Object.entries(v)
+          : [];
+      for (const [k, x] of entries) {
+        const here = [...at, k];
+        const id = keyId(f, here);
+        const kind = kindOfValue(x);
+        out.push({
+          id,
+          level,
+          kind,
+          label: Array.isArray(v) ? `[${k}]` : String(k),
+          inList: Array.isArray(v),
+          branch: kind !== 'value',
+          value: x,
+          file: f,
+          at: here,
+          title: referenceOf(f, here),
+        });
+        if (kind !== 'value' && D.open.has(id)) keys(f, x, here, level + 1);
+      }
+    };
+    walk('', 1);
+    return out;
+  }
+
+  let dataSection;
+  function dataView() {
+    if (dataSection) return dataSection;
+    dataSection = sectionFor('data-editor', 'Data editor');
+    dataSection.innerHTML = `
+      <div class="doc-bar" role="toolbar" aria-label="Data editor">
+        <strong>Data</strong><span class="muted" id="data-root"></span>
+        <span class="bar-gap"></span>
+        <button type="button" data-act="undo" title="Undo the last change in this file (Ctrl+Z)">↶ Undo</button>
+        <button type="button" data-act="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷ Redo</button>
+        <button type="button" data-act="fold" title="Fold every branch">Fold all</button>
+        <button type="button" data-act="save" class="primary" title="Write every edited data file (Ctrl+S)">Save</button>
+      </div>
+      <p class="doc-hint muted">Double-click a value to change it (Enter keeps it, Esc leaves it). Right-click any branch to add, rename, delete, copy its reference, or restore it to the file as saved. Nothing is written until Save.</p>
+      <ul id="data-tree" class="dv-tree" role="tree" aria-label="Data"></ul>`;
+    const tree = $('#data-tree', dataSection);
+    window.pbTreeLines?.watch(tree);
+    dataSection.addEventListener('click', onClick);
+    dataSection.addEventListener('dblclick', onDblClick);
+    dataSection.addEventListener('contextmenu', onMenu);
+    dataSection.addEventListener('keydown', onKey);
+    return dataSection;
+  }
+  function draw() {
+    const s = dataView();
+    $('#data-root', s).textContent = `${D.root}/`;
+    const tree = $('#data-tree', s);
+    const scroll = tree.scrollTop;
+    tree.replaceChildren(
+      ...rows().map((r) => {
+        const li = el('li');
+        li.setAttribute('role', 'treeitem');
+        li.setAttribute('aria-level', String(r.level));
+        li.dataset.id = r.id;
+        li.dataset.kind = r.kind;
+        // Its path as a reference reads it (users/alice/name): how an agent names the row.
+        const stem = r.file ? r.file.replace(/\.(ya?ml|json)$/i, '').split('/') : r.id.slice(2).split('/');
+        li.dataset.path = JSON.stringify([...stem, ...(r.at ?? []).map(String)]);
+        if (r.branch) li.setAttribute('aria-expanded', String(D.open.has(r.id)));
+        li.setAttribute('aria-selected', String(r.id === D.sel));
+        li.tabIndex = r.id === D.sel ? 0 : -1;
+        if (r.title) li.title = r.title;
+        const name = el('span', `name${r.inList ? ' item' : ''}`, r.label);
+        li.append(name);
+        if (r.dirty) li.append(el('span', 'dv-dot', '●'));
+        if (r.kind === 'value') {
+          li.append(el('span', 'dv-sep', ':'));
+          // An empty text still has something to double-click.
+          const v = el(
+            'span',
+            `dv-val dv-${typeOfValue(r.value)}${r.value === '' ? ' dv-empty' : ''}`,
+            r.value === '' ? '""' : shownValue(r.value),
+          );
+          li.append(v);
+        } else if (r.kind === 'object' || r.kind === 'list') {
+          const n = r.kind === 'list' ? r.value.length : Object.keys(r.value).length;
+          li.append(
+            el(
+              'span',
+              'dv-count',
+              r.kind === 'list' ? `${n} item${n === 1 ? '' : 's'}` : `${n} key${n === 1 ? '' : 's'}`,
+            ),
+          );
+        } else if (r.error) li.append(el('span', 'dv-error', `does not read: ${r.error}`));
+        return li;
+      }),
+    );
+    if (!D.files.length) tree.append(el('li', 'muted', `No data files under ${D.root}/ yet`));
+    tree.scrollTop = scroll;
+    const doc = D.docs.get(D.current);
+    $('[data-act=undo]', s).disabled = !doc?.undo.length;
+    $('[data-act=redo]', s).disabled = !doc?.redo.length;
+    $('[data-act=save]', s).disabled = !anyDirty();
+    $('[data-act=save]', s).textContent = anyDirty()
+      ? `Save (${[...D.docs.keys()].filter(dirty).length})`
+      : 'Save';
+    tabs()?.docChanged('data');
+    window.pbExplorer?.dataDirty?.(new Set([...D.docs.keys()].filter(dirty)));
+  }
+  const rowOf = (target) => target.closest?.('#data-tree [role=treeitem]');
+  /** Selection only: the rows stay (a redraw between the two clicks of a double-click would lose it). */
+  function marks() {
+    for (const li of dataView().querySelectorAll('#data-tree [role=treeitem]')) {
+      const on = li.dataset.id === D.sel;
+      li.setAttribute('aria-selected', String(on));
+      li.tabIndex = on ? 0 : -1;
+    }
+    const doc = D.docs.get(D.current);
+    $('[data-act=undo]', dataView()).disabled = !doc?.undo.length;
+    $('[data-act=redo]', dataView()).disabled = !doc?.redo.length;
+  }
+  function select(id, focus = true) {
+    D.sel = id;
+    const p = parseId(id);
+    if (p.file) D.current = p.file;
+    marks();
+    if (focus) $(`#data-tree [data-id="${CSS.escape(id)}"]`)?.focus();
+  }
+  async function toggle(id, open) {
+    const p = parseId(id);
+    const want = open ?? !D.open.has(id);
+    if (want) {
+      if (p.kind === 'file') {
+        try {
+          await loadFile(p.file);
+        } catch (err) {
+          return status(err.message, true);
+        }
+      }
+      D.open.add(id);
+    } else D.open.delete(id);
+    draw();
+  }
+  async function onClick(e) {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act) return toolbar(act);
+    const li = rowOf(e.target);
+    if (!li) return;
+    const id = li.dataset.id;
+    D.sel = id;
+    const p = parseId(id);
+    if (p.file) D.current = p.file;
+    if (li.dataset.kind === 'other') return openCode(`${D.root === '.' ? '' : `${D.root}/`}${p.file}`);
+    if (li.hasAttribute('aria-expanded') && !e.target.closest('.dv-val')) await toggle(id);
+    else marks();
+    $(`#data-tree [data-id="${CSS.escape(id)}"]`)?.focus();
+  }
+  function onDblClick(e) {
+    const li = rowOf(e.target);
+    if (!li) return;
+    if (e.target.closest('.dv-val')) editValue(li);
+    else if (e.target.closest('.name') && li.dataset.id.startsWith('k:')) rename(li);
+  }
+  function onKey(e) {
+    if (e.target.closest('input')) return;
+    const li = rowOf(e.target);
+    const list = [...dataView().querySelectorAll('#data-tree [role=treeitem]')];
+    const k = list.indexOf(li);
+    const go = (r) => {
+      if (!r) return;
+      e.preventDefault();
+      select(r.dataset.id);
+    };
+    if (!li) return;
+    if (e.key === 'ArrowDown') go(list[k + 1]);
+    else if (e.key === 'ArrowUp') go(list[k - 1]);
+    else if (e.key === 'ArrowRight' && li.getAttribute('aria-expanded') === 'false') {
+      e.preventDefault();
+      toggle(li.dataset.id, true);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (li.getAttribute('aria-expanded') === 'true') toggle(li.dataset.id, false);
+      else {
+        const lv = Number(li.getAttribute('aria-level'));
+        go(
+          list
+            .slice(0, k)
+            .reverse()
+            .find((r) => Number(r.getAttribute('aria-level')) < lv),
+        );
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (li.dataset.kind === 'value') editValue(li);
+      else if (li.hasAttribute('aria-expanded')) toggle(li.dataset.id);
+    } else if (e.key === 'F2' && li.dataset.id.startsWith('k:')) {
+      e.preventDefault();
+      rename(li);
+    } else if (e.key === 'Delete' && li.dataset.id.startsWith('k:')) {
+      e.preventDefault();
+      const p = parseId(li.dataset.id);
+      edit(p.file, [{ at: p.at, remove: true }]);
+    }
+  }
+
+  /** One change to a file: made on its text by the server, kept for undo, not yet written. */
+  async function edit(f, edits, selectAfter) {
+    const doc = await loadFile(f);
+    try {
+      const [r] = await call('data.edit', { path: doc.path, text: doc.text, edits });
+      doc.undo.push(doc.text);
+      doc.redo = [];
+      // Back to what the file holds as saved: its saved text, byte for byte.
+      doc.text = JSON.stringify(r.data) === doc.diskData ? doc.disk : r.text;
+      doc.data = r.data;
+      D.current = f;
+      if (selectAfter) D.sel = selectAfter;
+      draw();
+      $(`#data-tree [data-id="${CSS.escape(D.sel)}"]`)?.focus();
+    } catch (err) {
+      status(err.message, true);
+    }
+  }
+  async function setText(f, text) {
+    const doc = await loadFile(f);
+    const [r] = await call('data.edit', { path: doc.path, text, edits: [] });
+    doc.text = r.text;
+    doc.data = r.data;
+  }
+  async function undo(redo = false) {
+    const doc = D.docs.get(D.current);
+    const from = redo ? doc?.redo : doc?.undo;
+    if (!from?.length) return status(redo ? 'Nothing to redo in this file' : 'Nothing to undo in this file');
+    (redo ? doc.undo : doc.redo).push(doc.text);
+    await setText(D.current, from.pop());
+    draw();
+  }
+  async function save() {
+    const files = [...D.docs.keys()].filter(dirty);
+    for (const f of files) {
+      const doc = D.docs.get(f);
+      try {
+        await call('project.save', { path: doc.path, text: doc.text });
+        doc.disk = doc.text;
+        doc.diskData = JSON.stringify(doc.data);
+      } catch (err) {
+        status(err.message, true);
+        draw();
+        throw err;
+      }
+    }
+    status(files.length ? `Saved ${files.join(', ')}` : 'No changes');
+    draw();
+  }
+  /** Put a branch back as last saved: a folder's files, a whole file, or one key with what is under it. */
+  async function restore(id) {
+    const p = parseId(id);
+    if (p.kind === 'folder') {
+      for (const f of D.files.filter((x) => x.startsWith(`${p.dir}/`) && dirty(x))) {
+        const doc = D.docs.get(f);
+        doc.undo.push(doc.text);
+        await setText(f, doc.disk);
+      }
+      return draw();
+    }
+    const doc = await loadFile(p.file);
+    if (!p.at.length) {
+      doc.undo.push(doc.text);
+      await setText(p.file, doc.disk);
+      return draw();
+    }
+    await edit(p.file, [{ at: p.at, restore: doc.disk }]);
+  }
+  function toolbar(act) {
+    if (act === 'undo') undo().catch((e) => status(e.message, true));
+    if (act === 'redo') undo(true).catch((e) => status(e.message, true));
+    if (act === 'save') save().catch(() => {});
+    if (act === 'fold') {
+      D.open.clear();
+      draw();
+    }
+  }
+
+  /** Edit a value in place: Enter or leaving keeps it, Esc leaves it as it was. */
+  function editValue(li) {
+    const p = parseId(li.dataset.id);
+    if (p.kind !== 'key') return;
+    const doc = D.docs.get(p.file);
+    const v = valueAt(doc.data, p.at);
+    if (kindOfValue(v) !== 'value') return;
+    inlineInput(
+      li,
+      li.querySelector('.dv-val'),
+      shownValue(v),
+      `Value of ${referenceOf(p.file, p.at)}`,
+      (text) => {
+        const next = parseTyped(text);
+        if (next === v) return;
+        edit(p.file, [{ at: p.at, set: next }], li.dataset.id);
+      },
+    );
+  }
+  function rename(li) {
+    const p = parseId(li.dataset.id);
+    if (p.kind !== 'key' || typeof p.at.at(-1) === 'number') return;
+    inlineInput(li, li.querySelector('.name'), String(p.at.at(-1)), `New name for ${p.at.at(-1)}`, (text) => {
+      const name = text.trim();
+      if (!name || name === p.at.at(-1)) return;
+      edit(p.file, [{ at: p.at, rename: name }], keyId(p.file, [...p.at.slice(0, -1), name]));
+    });
+  }
+  function inlineInput(li, span, value, label, done) {
+    if (!span) return;
+    const input = el('input', 'dv-input');
+    input.value = value;
+    input.setAttribute('aria-label', label);
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const finish = (keep) => {
+      if (finished) return;
+      finished = true;
+      if (keep) done(input.value);
+      else draw();
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+  }
+  async function addKey(id) {
+    const p = parseId(id);
+    const doc = await loadFile(p.file);
+    const v = valueAt(doc.data, p.at);
+    if (Array.isArray(v)) {
+      const at = [...p.at, v.length];
+      D.open.add(id);
+      await edit(p.file, [{ at, set: '' }], keyId(p.file, at));
+      return editValue($(`#data-tree [data-id="${CSS.escape(keyId(p.file, at))}"]`));
+    }
+    let name = 'new key';
+    for (let n = 2; v && Object.hasOwn(v, name); n++) name = `new key ${n}`;
+    D.open.add(id);
+    await edit(p.file, [{ at: [...p.at, name], set: '' }], keyId(p.file, [...p.at, name]));
+    rename($(`#data-tree [data-id="${CSS.escape(keyId(p.file, [...p.at, name]))}"]`));
+  }
+
+  // ---- the right-click menu ----
+  function onMenu(e) {
+    const li = rowOf(e.target);
+    if (!li) return;
+    e.preventDefault();
+    select(li.dataset.id, false);
+    const id = li.dataset.id;
+    const p = parseId(id);
+    const doc = p.file ? D.docs.get(p.file) : undefined;
+    const v = p.kind === 'key' ? valueAt(doc?.data, p.at) : p.kind === 'file' ? doc?.data : undefined;
+    const items = [];
+    if (p.kind === 'key' && kindOfValue(v) === 'value')
+      items.push(['Change the value', () => editValue(rowOf($(`#data-tree [data-id="${CSS.escape(id)}"]`)))]);
+    if (kindOfValue(v) === 'object' || (p.kind === 'file' && doc && !Array.isArray(doc.data)))
+      items.push(['Add a key', () => addKey(id)]);
+    if (Array.isArray(v)) items.push(['Add an item', () => addKey(id)]);
+    if (p.kind === 'key' && typeof p.at.at(-1) === 'string')
+      items.push(['Rename', () => rename($(`#data-tree [data-id="${CSS.escape(id)}"]`))]);
+    if (p.kind === 'key') items.push(['Delete', () => edit(p.file, [{ at: p.at, remove: true }])]);
+    if (p.kind !== 'folder' && li.dataset.kind !== 'other')
+      items.push([
+        'Copy its reference',
+        () =>
+          navigator.clipboard
+            ?.writeText(referenceOf(p.file, p.at ?? []))
+            .then(() => status(`Copied ${referenceOf(p.file, p.at ?? [])}`)),
+      ]);
+    const changed =
+      p.kind === 'folder'
+        ? D.files.some((f) => f.startsWith(`${p.dir}/`) && dirty(f))
+        : !!doc &&
+          JSON.stringify(valueAt(doc.data, p.at ?? [])) !== JSON.stringify(savedValue(doc, p.at ?? []));
+    items.push(['Restore to saved', () => restore(id), !changed]);
+    if (p.kind === 'file') items.push(['Open as text', () => openCode(doc?.path ?? `${D.root}/${p.file}`)]);
+    menu(e.clientX, e.clientY, items);
+  }
+  function savedValue(doc, at) {
+    try {
+      if (doc.savedData === undefined || doc.savedFor !== doc.disk) {
+        doc.savedFor = doc.disk;
+        doc.savedData = doc.kind === 'json' ? JSON.parse(doc.disk) : null;
+      }
+    } catch {}
+    // YAML is read by the server; until then the saved text equal to the text means unchanged.
+    if (doc.kind !== 'json') return doc.text === doc.disk ? valueAt(doc.data, at) : Symbol('unknown');
+    return valueAt(doc.savedData, at);
+  }
+  function menu(x, y, items) {
+    document.querySelector('.dv-menu')?.remove();
+    const m = el('div', 'dv-menu');
+    m.setAttribute('role', 'menu');
+    for (const [label, run, disabled] of items) {
+      const b = el('button', '', label);
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.disabled = !!disabled;
+      b.addEventListener('click', () => {
+        m.remove();
+        Promise.resolve(run()).catch((err) => status(err.message, true));
+      });
+      m.append(b);
+    }
+    m.style.left = `${x}px`;
+    m.style.top = `${y}px`;
+    document.body.append(m);
+    m.querySelector('button:not(:disabled)')?.focus();
+    const away = (ev) => {
+      if (m.contains(ev.target)) return;
+      m.remove();
+      document.removeEventListener('pointerdown', away, true);
+    };
+    document.addEventListener('pointerdown', away, true);
+    m.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') m.remove();
+    });
+  }
+
+  const dataHandler = {
+    kind: 'data',
+    label: 'Data',
+    title: 'The data editor: every data folder and file',
+    dirty: anyDirty,
+    show() {
+      dataView().classList.add('on');
+    },
+    hide() {
+      dataSection?.classList.remove('on');
+    },
+    save,
+    discard() {
+      for (const doc of D.docs.values()) doc.text = doc.disk;
+      D.docs.clear();
+    },
+  };
+  /** Open the data editor (at a file, and a key path inside it). */
+  async function openData(file, at = []) {
+    if (!D.loaded) await loadList();
+    tabs().openDoc('data', dataHandler);
+    if (file) {
+      const parts = file.split('/');
+      for (let k = 1; k < parts.length; k++) D.open.add(`d:${parts.slice(0, k).join('/')}`);
+      if (isData(file)) {
+        await loadFile(file);
+        D.open.add(fileId(file));
+        for (let k = 1; k < at.length; k++) D.open.add(keyId(file, at.slice(0, k)));
+      }
+      D.sel = at.length ? keyId(file, at) : fileId(file);
+      D.current = file;
+    }
+    draw();
+    const li = $(`#data-tree [data-id="${CSS.escape(D.sel)}"]`);
+    li?.scrollIntoView({ block: 'nearest' });
+    li?.focus();
+    return { file, at };
+  }
+  /** Open the data editor at a key path as references write it (users.alice.name). */
+  async function revealKey(segs) {
+    if (!D.loaded) await loadList();
+    for (let k = segs.length; k >= 1; k--) {
+      const stem = segs.slice(0, k).join('/');
+      const f = D.files.find((x) => x.replace(/\.(ya?ml|json)$/i, '') === stem);
+      if (f) return openData(f, segs.slice(k));
+    }
+    return openData();
+  }
+
+  // ================= code files =================
+  const codeDocs = new Map(); // path -> { section, cm, disk }
+  let codeN = 0;
+  const LANG = (p) =>
+    /\.ya?ml$/i.test(p) ? 'yaml' : /\.json$/i.test(p) ? 'json' : /\.(xml|html?)$/i.test(p) ? 'xml' : 'code';
+  async function openCode(path) {
+    let d = codeDocs.get(path);
+    if (!d) {
+      const [f] = await call('project.file', { path });
+      const s = sectionFor(`code-doc-${++codeN}`, `Code: ${path}`);
+      s.classList.add('code-doc');
+      s.innerHTML = `
+        <div class="doc-bar" role="toolbar" aria-label="Code editor">
+          <strong></strong><span class="muted" data-note></span>
+          <span class="bar-gap"></span>
+          <button type="button" data-act="undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button type="button" data-act="redo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+          <button type="button" data-act="save" class="primary" title="Write the file (Ctrl+S)">Save</button>
+        </div>
+        <textarea spellcheck="false"></textarea>`;
+      $('strong', s).textContent = path;
+      const ta = $('textarea', s);
+      ta.value = f.text;
+      ta.setAttribute('aria-label', path);
+      d = { section: s, disk: f.text, ta };
+      const changed = () => {
+        $('[data-act=save]', s).disabled = ta.value === d.disk;
+        tabs().docChanged(`code:${path}`);
+      };
+      d.cm = window.pbCodeMirror?.attach(ta, LANG(path), changed);
+      changed();
+      s.addEventListener('click', (e) => {
+        const act = e.target.closest('[data-act]')?.dataset.act;
+        if (act === 'undo') d.cm?.undo();
+        if (act === 'redo') d.cm?.redo();
+        if (act === 'save') d.handler.save().catch(() => {});
+      });
+      d.handler = {
+        kind: 'code',
+        label: path.split('/').at(-1),
+        title: path,
+        dirty: () => ta.value !== d.disk,
+        show: () => s.classList.add('on'),
+        hide: () => s.classList.remove('on'),
+        async save() {
+          const text = ta.value;
+          try {
+            if (/\.(ts|mts|js|mjs)$/.test(path)) await call('code.save', { file: path, text });
+            else await call('project.save', { path, text });
+            d.disk = text;
+            $('[data-note]', s).textContent = 'saved';
+            status(`Saved ${path}`);
+            changed();
+          } catch (err) {
+            $('[data-note]', s).textContent = err.message;
+            status(err.message, true);
+            throw err;
+          }
+        },
+        discard() {
+          codeDocs.delete(path);
+          s.remove();
+        },
+      };
+      codeDocs.set(path, d);
+    }
+    tabs().openDoc(`code:${path}`, d.handler);
+    d.cm?.focus();
+    return { path };
+  }
+
+  // Ctrl+S, and in the data editor Ctrl+Z and Ctrl+Y, go to the document showing (never the canvas
+  // behind it). A code editor's own Ctrl+Z is its undo.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const doc = tabs()?.activeDoc?.();
+      if (!doc || !(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        doc.save().catch(() => {});
+        return;
+      }
+      if (doc.kind !== 'data' || e.target.closest?.('input, textarea, [contenteditable]')) return;
+      if (k === 'z' || k === 'y') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        undo(k === 'y' || e.shiftKey).catch((err) => status(err.message, true));
+      }
+    },
+    true,
+  );
+
+  /** What an agent sees of the data editor (wb.state). */
+  function state() {
+    return {
+      root: D.root,
+      selected: D.sel || null,
+      unsaved: [...D.docs.keys()].filter(dirty),
+      open: [...D.open],
+    };
+  }
+  window.pbDocs = {
+    data: openData,
+    revealKey,
+    code: openCode,
+    dataState: state,
+    dataFiles: () => (D.loaded ? D.files : null),
+    loadDataList: loadList,
+  };
+})();

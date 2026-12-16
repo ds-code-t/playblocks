@@ -76,9 +76,12 @@
       // The Explorer shows the row (its mode, its parents open) and focuses it.
       await window.pbExplorer.drive({ reveal: `${kind}:${arg}` });
       const path = JSON.stringify(arg.split('/').filter(Boolean));
-      const rows = [...document.querySelectorAll('#explorer [role=treeitem]')].filter(
-        (r) => r.dataset.path === path,
-      );
+      // A data key past its file shows in the data editor; a definition in the Inspector's tree.
+      const rows = [
+        ...document.querySelectorAll(
+          '#explorer [role=treeitem], #explorer-defs [role=treeitem], #data-tree [role=treeitem]',
+        ),
+      ].filter((r) => r.dataset.path === path);
       const el = rows.find((r) => seen(r).visible) ?? rows[0];
       if (!el) throw new Error(`no ${kind} row ${arg}`);
       return { el };

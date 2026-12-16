@@ -10,9 +10,9 @@
     // phrase. Everything rarer sits in the lower groups, out of the way until wanted.
     groups: [
       { id: 'build', name: 'Build a step' },
-      { id: 'tests', name: 'Tests and groups' },
-      { id: 'flows', name: 'Flows and calls' },
-      { id: 'more', name: 'More', secondary: true },
+      { id: 'tests', name: 'Test and group blocks' },
+      { id: 'flows', name: 'Flow and call blocks' },
+      { id: 'more', name: 'More blocks', secondary: true },
     ],
     blocks: [
       B(

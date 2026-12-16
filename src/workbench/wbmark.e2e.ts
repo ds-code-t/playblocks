@@ -70,6 +70,8 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   const snap = await agent('wb.snap');
   const marked = (snap.parts as { mark?: string }[]).filter((p) => p.mark);
   assert.ok(marked.length >= 3, JSON.stringify(marked));
+  // A data key shows in the data editor's tab: back to the test's tab.
+  await agent('wb.tab', '--select', 'tests/a.spec.ts');
   // A component not showing: an error naming how to show it.
   await agent('wb.layout', '--inspector', '{"collapsed": true}');
   assert.match(await fails('wb.mark', 'itab:info'), /not showing/);

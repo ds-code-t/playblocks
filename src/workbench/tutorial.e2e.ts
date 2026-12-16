@@ -71,7 +71,7 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   assert.equal(await page.locator('dialog[open]').count(), 0);
   await page.click('#tutorial-next');
   c = await card(page);
-  for (const m of ['Tests', 'Data', 'Files', 'Definitions']) assert.ok(c.text!.includes(`"${m}"`), m);
+  for (const m of ['Tests', 'Flows', 'Data', 'Files']) assert.ok(c.text!.includes(`"${m}"`), m);
   assert.deepEqual(c.marked, ['explorer-modes']);
   // The scratch step waits for the person, then goes on by itself.
   await page.click('#tutorial-next');
@@ -86,24 +86,13 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   assert.match(c.text!, /tabs above it are the files you have open/);
   assert.equal(await page.locator('#tabs').isVisible(), true, 'the canvas tabs stay in view');
   await page.click('#tutorial-next');
-  // Placing a typed step and writing a click (as a drag and typing would) moves it on.
-  await page.evaluate(() => {
+  // Placing a step line in the scratch area's root (as a drag from its toolbox would) moves it on;
+  // a click in it moves it on again.
+  await page.evaluate(async () => {
     const w = window as any;
     const ws = w.pbScratch.ws();
-    const b = ws.newBlock('pb_step');
-    b.initSvg();
-    b.render();
-    // Into the scratch area's root: the steps tried live there.
+    const b = await w.pbSentence.lineFromText(ws, 'click the "Save" Button');
     w.pbBlocks.rootOf(ws).getInput('BODY').connection.connect(b.previousConnection);
-  });
-  await page.waitForFunction(() =>
-    /step 6 of 9/.test(document.querySelector('#tutorial-where')!.textContent!),
-  );
-  await page.evaluate(() => {
-    const ws = (window as any).pbScratch.ws();
-    ws.getAllBlocks(false)
-      .find((b: any) => b.type === 'pb_step')
-      .setFieldValue('click the "Save" Button', 'SENTENCE');
   });
   await page.waitForFunction(() =>
     /step 7 of 9/.test(document.querySelector('#tutorial-where')!.textContent!),
@@ -120,9 +109,9 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
   await page.click('#menu-help');
   await page.click('#help-scratch');
   // Its root block and the step inside it.
-  assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().blocks), [
+  assert.deepEqual((await page.evaluate(() => (window as any).pbScratch.state().blocks)).slice(0, 2), [
     'pb_holder',
-    'pb_step',
+    'pb_line',
   ]);
   assert.deepEqual(await page.evaluate(() => (window as any).pbScratch.state().sentences), [
     'click the "Save" Button',

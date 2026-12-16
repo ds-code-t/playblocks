@@ -57,7 +57,7 @@ test('the Definitions explorer: profiles, kinds, entries with their files; a cli
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await agent('wb.explorer', '--mode', 'definitions');
+  await agent('wb.layout', '--tab', 'defs');
   const row = (pointer: string) =>
     page.locator(`#explorer-defs [role=treeitem][title^="defs:${pointer}"]`).first();
   // A click on the project opens it: its kinds, then its profiles.
@@ -74,12 +74,12 @@ test('the Definitions explorer: profiles, kinds, entries with their files; a cli
   await picker.click();
   await page.waitForSelector('#def-editor:not([hidden])');
   await page.locator('#defs-inspector', { hasText: 'Defined in categories.selectors.yaml' }).waitFor();
-  // The jump opens the file in the Files view beside it.
+  // The jump shows the file in the Files tree and opens it in its own code tab.
   await page.locator('#defs-inspector button', { hasText: 'Open categories.selectors.yaml' }).click();
-  await page.waitForSelector('#file-editor:not([hidden])');
-  assert.match(await page.inputValue('#file-editor textarea'), /Picker/);
+  await page.waitForSelector('.code-doc.on .cm-content');
+  assert.match(await page.inputValue('.code-doc.on textarea'), /Picker/);
   // Any other entry opens as its definition block: a built-in verb, read only.
-  await agent('wb.explorer', '--mode', 'definitions');
+  await agent('wb.layout', '--tab', 'defs');
   await row('PlayBlocks').click();
   await row('PlayBlocks/verb').click();
   await row('PlayBlocks/verb/click').click();

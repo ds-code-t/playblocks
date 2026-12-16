@@ -145,13 +145,11 @@
 
   // ---- explorer modes and inspector tabs ----
   function setExplorerMode(mode, remember = true) {
-    const modes = ['tests', 'flows', 'types', 'data', 'definitions', 'files'];
+    const modes = ['tests', 'flows', 'data', 'files'];
     const m = modes.includes(mode) ? mode : 'tests';
     for (const b of $$('#explorer-modes [role=tab]'))
       b.setAttribute('aria-selected', String(b.dataset.mode === m));
     for (const el of $$('#explorer [data-mode]:not([role=tab])')) el.hidden = el.dataset.mode !== m;
-    for (const b of $$('#rail [data-command^="explorer."]'))
-      b.setAttribute('aria-pressed', String(b.dataset.command === `explorer.${m}`));
     window.dispatchEvent(new CustomEvent('pb-explorer-mode', { detail: { mode: m } }));
     if (remember) set({ explorerMode: m, explorer: { collapsed: false } });
   }
@@ -164,6 +162,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     for (const p of $$('#side [role=tabpanel]')) p.hidden = p.dataset.tab !== t;
+    window.dispatchEvent(new CustomEvent('pb-inspector-tab', { detail: { tab: t } }));
     if (remember) set({ inspectorTab: t, inspector: { collapsed: false } });
   }
 
@@ -287,6 +286,7 @@
     else if (what === 'density') set({ density: layout.density === 'compact' ? 'comfortable' : 'compact' });
     else if (what === 'reset') reset();
     else if (what === 'explorer') setExplorerMode(arg);
+    else if (what === 'inspector') setInspectorTab(arg);
     else if (what === 'focus') focusPanel(arg);
     else if (what === 'search') $('#search')?.focus();
     else if (what === 'shortcuts') showShortcuts();

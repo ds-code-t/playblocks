@@ -65,6 +65,9 @@
   const themeNow = () => (document.documentElement.dataset.theme === 'light' ? LIGHT : THEME);
   const ws = Blockly.inject('blockly', {
     toolbox: window.pbBlocks.TOOLBOX,
+    // The blocks to drag in sit on the canvas's right edge, beside the Inspector (what you build
+    // with); the Explorer on the left holds what you work on.
+    toolboxPosition: 'end',
     theme: themeNow(),
     trashcan: true,
     grid: { spacing: 22, length: 2, colour: '#2b3240', snap: true },
@@ -2738,20 +2741,9 @@
   });
 
   // ---- files ----
+  /** The Tests tree (each test file with its tests) is the Explorer's (explorer.js). */
   async function listFiles() {
-    // Only tests: flows have their own tab.
-    const files = (await call('spec.list')).filter(
-      (f) => !/^flows\//.test(f) && /\.(spec|test)\.[cm]?[jt]s$/.test(f),
-    );
-    draw(
-      files.length
-        ? html`${files.map(
-            (f) =>
-              html`<li><a href="#" data-file=${f} title=${f}>${window.pbShortName ? window.pbShortName(f) : f}</a></li>`,
-          )}`
-        : html`<li class="muted">no tests</li>`,
-      $('#file-list'),
-    );
+    await window.pbExplorer?.drawTests();
   }
   // ---- categories as editable blocks ----
   const MAIN_AREA_INFO =
@@ -3119,7 +3111,11 @@
     pills(model);
     if (!quiet) status(`Opened ${file}`);
     refreshValueStyles();
+    const firstOpen = !document.body.dataset.opened;
     document.body.dataset.opened = file;
+    // The toolbox shows from the first file opened on: Blockly measures it again, so its blocks
+    // open beside it and not under it.
+    if (firstOpen) Blockly.svgResize(ws);
     await window.pbTabs?.opened(file);
     window.pbSelection.restoreFor(viewKey());
     // Blockly draws blocks in a queue: open is done only once they are drawn, so an agent's next
@@ -3151,12 +3147,6 @@
     );
     return r;
   }
-  $('#file-list').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-file]');
-    if (!a) return;
-    e.preventDefault();
-    open(a.dataset.file).catch((err) => status(err.message, true));
-  });
   $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));
   $('#code').addEventListener('click', async () => {
     const showing = !$('#code-view').hidden;

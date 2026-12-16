@@ -28,6 +28,8 @@ test('categories: listed, edited as a query with where to look, and reset', asyn
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
+  // The element types are an Inspector tab.
+  await page.click('#itab-types');
   await page.waitForSelector('#category-list li[data-category="loading"]');
   assert.match(
     (await page.getAttribute('li[data-category="loading"]', 'title')) ?? '',

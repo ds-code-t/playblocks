@@ -35,6 +35,8 @@ test('the effective view of a profile, and the ready Main Area block', async (t)
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
   // The Main Area: ready, undefined, its own style and info text.
+  // The element types are an Inspector tab.
+  await page.click('#itab-types');
   await page.waitForSelector('#category-list li.main-area:not(.defined)');
   assert.match(
     (await page.getAttribute('#category-list li.main-area', 'title')) ?? '',

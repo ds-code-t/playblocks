@@ -1,0 +1,176 @@
+// The panels and the documents (Dan, 2026-12-16): each panel collapses from its own header and
+// comes back from the rail it leaves on its own side; the Explorer holds what you work on (Tests,
+// Flows, Data, Files) as trees with lines; Types and Definitions are Inspector tabs; the toolbox sits
+// on the canvas's right edge only while a test is open; the data editor is one tree of every data
+// folder and file, edited in place, undone per file, restored to saved, written only on Save with
+// its comments kept; a code file opens in its own tab. Real mouse clicks and keys.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { startWorkbench } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+const SPEC = `import { pb, test } from 'playblocks';
+
+test('first', async () => {
+  await pb('click the "Save" Button');
+});
+
+test('second', async () => {
+  await pb('click the "Next" Button');
+});
+`;
+const ALICE = '# A user\nname: Alice # her first name\nroles: [admin, buyer]\n';
+
+const center = async (page: Page, sel: string) => {
+  const box = await page.locator(sel).first().boundingBox();
+  assert.ok(box, sel);
+  return { x: box.x + Math.min(box.width / 2, 30), y: box.y + box.height / 2 };
+};
+const click = async (page: Page, sel: string) => {
+  const c = await center(page, sel);
+  await page.mouse.click(c.x, c.y);
+};
+
+test('panels with their own buttons, trees with lines, the data editor and a code file', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'tests/a.spec.ts': SPEC,
+    'data/users/alice.yaml': ALICE,
+    'data/extra.ts': 'export default { a: 1 };\n',
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+  t.after(() => page.close());
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+
+  // The Explorer holds what you work on; Types and Definitions are Inspector tabs.
+  const tabs = (sel: string) => page.locator(`${sel} [role=tab]`).allTextContents();
+  assert.deepEqual(await tabs('#explorer-modes'), ['Tests', 'Flows', 'Data', 'Files']);
+  assert.ok((await tabs('#inspector-tabs')).includes('Types'));
+  // No toolbox until a test is open.
+  assert.equal(await page.locator('#blockly .blocklyToolbox').isVisible(), false);
+
+  // Each panel collapses from its own header and comes back from the rail on its own side.
+  await click(page, '#explorer .panel-head .collapse');
+  assert.equal(await page.getAttribute('#layout', 'data-explorer'), 'collapsed');
+  assert.ok(await page.locator('#rail-explorer').isVisible());
+  assert.equal(await page.locator('#rail-right').isVisible(), false);
+  await click(page, '#rail-explorer');
+  assert.equal(await page.getAttribute('#layout', 'data-explorer'), 'open');
+  await click(page, '#side .panel-head .collapse');
+  assert.ok(await page.locator('#rail-inspector').isVisible());
+  await click(page, '#rail-inspector');
+  assert.equal(await page.getAttribute('#layout', 'data-inspector'), 'open');
+
+  // The Tests tree: a file with its tests, joined by lines; a test opens at itself.
+  const file = '#file-list [data-file="tests/a.spec.ts"]';
+  await page.waitForSelector(file);
+  assert.ok(await page.locator(`${file} .tl-box`).isVisible());
+  await click(page, `${file} .tl-box`);
+  await page.waitForSelector('#file-list [data-name="second"]');
+  assert.equal(await page.getAttribute('#file-list [data-name="second"]', 'aria-level'), '2');
+  assert.equal(await page.locator('#file-list [data-name="second"] .tl-end').count(), 1);
+  await click(page, '#file-list [data-name="second"] .name');
+  await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
+  await page.waitForFunction(() =>
+    document.querySelector('#test-bar [aria-selected="true"]')?.textContent?.includes('second'),
+  );
+  // The toolbox shows on the canvas's right edge now that a test is open.
+  const tb = await page.locator('#blockly .blocklyToolbox').boundingBox();
+  const canvas = await page.locator('#blockly').boundingBox();
+  assert.ok(tb && canvas && tb.x > canvas.x + canvas.width / 2, 'the toolbox is on the right');
+
+  // Data: a file opens in the data editor, one tree of folders, files and keys.
+  await click(page, '#explorer-modes [data-mode="data"]');
+  await page.waitForSelector('#explorer-data [data-dir="users"]');
+  await click(page, '#explorer-data [data-dir="users"] .name');
+  await click(page, '#explorer-data [data-datafile="users/alice.yaml"] .name');
+  await page.waitForSelector('#data-editor.on');
+  assert.equal(await page.getAttribute('main', 'data-doc'), 'data');
+  const row = (key: string) => `#data-tree [title="{{users.alice.${key}}}"]`;
+  await page.waitForSelector(row('name'));
+  // Double-click a value, type, Enter: changed in the tree, nothing written yet.
+  const v = await center(page, `${row('name')} .dv-val`);
+  await page.mouse.dblclick(v.x, v.y);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Ada');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => document.querySelector('#data-tree [title="{{users.alice.name}}"] .dv-val')?.textContent === 'Ada',
+  );
+  assert.equal(readFileSync(join(dir, 'data/users/alice.yaml'), 'utf8'), ALICE);
+  assert.match((await page.locator('#tabs [data-tab="data"]').getAttribute('title')) ?? '', /unsaved/);
+  // Undo and redo, per file.
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#data-tree [title="{{users.alice.name}}"] .dv-val')?.textContent === 'Alice',
+  );
+  await page.keyboard.press('Control+Shift+z');
+  await page.waitForFunction(
+    () => document.querySelector('#data-tree [title="{{users.alice.name}}"] .dv-val')?.textContent === 'Ada',
+  );
+  // An item added to a list from the right-click menu, then put back as saved from its branch.
+  await page.click(`${row('roles')} .name`, { button: 'right' });
+  await click(page, '.dv-menu button:has-text("Add an item")');
+  await page.waitForSelector('#data-tree [title="{{users.alice.roles.2}}"] input');
+  await page.keyboard.type('auditor');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#data-tree [title="{{users.alice.roles.2}}"] .dv-val')?.textContent ===
+      'auditor',
+  );
+  await page.click(`${row('roles')} .name`, { button: 'right' });
+  await click(page, '.dv-menu button:has-text("Restore to saved")');
+  await page.waitForFunction(() => !document.querySelector('#data-tree [title="{{users.alice.roles.2}}"]'));
+  // Save writes the file, its comments kept.
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(
+    () => !document.querySelector('#tabs [data-tab="data"]')?.getAttribute('title')?.includes('unsaved'),
+  );
+  assert.equal(
+    readFileSync(join(dir, 'data/users/alice.yaml'), 'utf8'),
+    '# A user\nname: Ada # her first name\nroles: [admin, buyer]\n',
+  );
+
+  // Another file opens in a code editor tab; Save writes it.
+  await click(page, '#data-tree [title="data/extra.ts"] .name');
+  await page.waitForSelector('.code-doc.on .cm-content');
+  assert.equal(await page.getAttribute('main', 'data-doc'), 'code');
+  await click(page, '.code-doc.on .cm-content');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('// the end');
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(
+    () =>
+      !document
+        .querySelector('#tabs [data-tab="code:data/extra.ts"]')
+        ?.getAttribute('title')
+        ?.includes('unsaved'),
+  );
+  assert.equal(readFileSync(join(dir, 'data/extra.ts'), 'utf8'), 'export default { a: 1 };\n// the end');
+  // Back to the test: the canvas shows again, the documents stay in their tabs.
+  await page.click('#tabs [data-tab="tests/a.spec.ts"] span:first-child');
+  await page.waitForFunction(() => !document.querySelector('main')?.dataset.doc);
+  assert.ok(await page.locator('#blockly').isVisible());
+  assert.deepEqual(errors, []);
+});

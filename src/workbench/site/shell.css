@@ -6,7 +6,6 @@
 :root {
   --space: 4px;
   --radius: 7px;
-  --rail-w: 40px;
   --row-h: 24px;
   --focus: var(--accent);
   --explorer-w: 260px;
@@ -208,26 +207,53 @@ kbd {
   border-radius: 0 var(--radius) var(--radius) 0;
   padding: 0.32rem 0.45rem;
 }
-.panel-toggles {
-  display: inline-flex;
-  gap: 0.15rem;
-}
-.panel-toggles button {
-  padding: 0.25rem 0.45rem;
-}
-
-/* ---- the four panels ---- */
+/* ---- the panels: Explorer | Canvas | Inspector and Chat. A collapsed panel leaves a rail on its
+   own side holding the button that brings it back. ---- */
 #layout {
-  grid-template-columns: var(--rail-w) var(--explorer-w) 6px minmax(0, 1fr) 6px var(--right-w);
+  --lrail: 0px;
+  --rrail: 0px;
+  --lpanel: var(--explorer-w);
+  --lsplit: 6px;
+  --rpanel: var(--right-w);
+  --rsplit: 6px;
+  grid-template-columns:
+    var(--lrail) var(--lpanel) var(--lsplit) minmax(0, 1fr) var(--rsplit) var(--rpanel)
+    var(--rrail);
+}
+/* Each part keeps its own column, so a hidden one never shifts the others. */
+#layout > #rail {
+  grid-column: 1;
+}
+#layout > #explorer {
+  grid-column: 2;
+}
+#layout > .splitter[data-panel="explorer"] {
+  grid-column: 3;
+}
+#layout > main {
+  grid-column: 4;
+}
+#layout > .splitter[data-panel="right"] {
+  grid-column: 5;
+}
+#layout > #rightcol {
+  grid-column: 6;
+}
+#layout > #rail-right {
+  grid-column: 7;
 }
 #layout[data-explorer="collapsed"] {
-  grid-template-columns: var(--rail-w) 0 0 minmax(0, 1fr) 6px var(--right-w);
+  --lrail: 30px;
+  --lpanel: 0px;
+  --lsplit: 0px;
+}
+#layout[data-inspector="collapsed"],
+#layout[data-chat="collapsed"] {
+  --rrail: 30px;
 }
 #layout[data-inspector="collapsed"][data-chat="collapsed"] {
-  grid-template-columns: var(--rail-w) var(--explorer-w) 6px minmax(0, 1fr) 0 0;
-}
-#layout[data-explorer="collapsed"][data-inspector="collapsed"][data-chat="collapsed"] {
-  grid-template-columns: var(--rail-w) 0 0 minmax(0, 1fr) 0 0;
+  --rpanel: 0px;
+  --rsplit: 0px;
 }
 #layout[data-explorer="collapsed"] > #explorer,
 #layout[data-explorer="collapsed"] > .splitter[data-panel="explorer"],
@@ -235,23 +261,40 @@ kbd {
 #layout[data-inspector="collapsed"][data-chat="collapsed"] > .splitter[data-panel="right"] {
   display: none;
 }
-#rail {
+.rail {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.4rem;
   padding: 0.4rem 0;
   background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+#rail {
   border-right: 1px solid var(--line);
 }
-#rail button {
-  width: 32px;
-  height: 32px;
+#rail-right {
+  border-left: 1px solid var(--line);
+}
+#layout:not([data-explorer="collapsed"]) > #rail,
+#layout:not([data-inspector="collapsed"]):not([data-chat="collapsed"]) > #rail-right,
+#layout:not([data-inspector="collapsed"]) #rail-inspector,
+#layout:not([data-inspector="collapsed"]) .rail-inspector-label,
+#layout:not([data-chat="collapsed"]) #rail-chat {
+  display: none;
+}
+.rail button {
+  width: 24px;
+  height: 28px;
   padding: 0;
   position: relative;
 }
-#rail button[aria-pressed="true"] {
-  border-color: var(--accent);
+.rail-label {
+  writing-mode: vertical-rl;
+  font-size: 0.75rem;
+  color: var(--muted);
+  letter-spacing: 0.04em;
 }
 .rail-gap {
   flex: 1;
@@ -656,7 +699,8 @@ body.resizing iframe {
 /* ---- small widths: Inspector and Chat overlay under 1100 px, Explorer a drawer under 800 px ---- */
 @media (max-width: 1100px) {
   #layout {
-    grid-template-columns: var(--rail-w) var(--explorer-w) 6px minmax(0, 1fr) 0 0;
+    --rpanel: 0px;
+    --rsplit: 0px;
   }
   #layout > .splitter[data-panel="right"] {
     display: none;
@@ -681,11 +725,12 @@ body.resizing iframe {
 @media (max-width: 800px) {
   #layout,
   #layout[data-explorer="collapsed"] {
-    grid-template-columns: var(--rail-w) 0 0 minmax(0, 1fr) 0 0;
+    --lpanel: 0px;
+    --lsplit: 0px;
   }
   #layout > #explorer {
     position: fixed;
-    left: var(--rail-w);
+    left: var(--lrail);
     top: 3rem;
     bottom: 1.6rem;
     width: min(var(--explorer-w), 80vw);
@@ -696,10 +741,9 @@ body.resizing iframe {
     display: none;
   }
   #menubar .menu-btn,
-  #rail button {
+  .rail button {
     min-height: 32px;
   }
-  .panel-toggles,
   #control-chip button {
     display: none;
   }
@@ -711,14 +755,9 @@ body.resizing iframe {
   }
 }
 
-fieldset.chip,
-fieldset.panel-toggles {
+fieldset.chip {
   margin: 0;
   min-width: 0;
-}
-fieldset.panel-toggles {
-  border: 0;
-  padding: 0;
 }
 search#search-box {
   display: block;
@@ -891,23 +930,6 @@ header#topbar > * {
   gap: 0.3em;
   align-items: center;
 }
-#file-editor {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg, #151920);
-}
-#file-editor[hidden] {
-  display: none;
-}
-#file-editor textarea {
-  flex: 1;
-  font-family: monospace;
-  resize: none;
-}
-
 /* The pill magnifier (Dan, voice, about 3:40 PM): the pill grown in place, no dialog, no buttons. */
 .pill-magnifier {
   position: fixed;
@@ -1201,4 +1223,316 @@ text.pb-mark-word.pb-mark-done {
 }
 #explorer-modes [role="tab"] {
   padding: 0.15rem 0.45rem;
+}
+
+/* ---- tree lines (treelines.js): a classic file tree. Each level is indented; a dotted line runs
+   down beside the items of a branch and joins each one; a + or − box sits on each branch. ---- */
+:root {
+  --tree-line: #9aa3b2;
+  --tree-box: #8a94a6;
+}
+:root[data-theme="dark"] {
+  --tree-line: #5b6474;
+  --tree-box: #7a8496;
+}
+ul.tree.tl-tree,
+.tl-tree ul.tree {
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+}
+.tl-tree li[role="treeitem"] {
+  margin: 0;
+}
+.tl-tree [role="treeitem"] {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-height: 22px;
+  padding: 0 0.4rem 0 0.15rem;
+  border-radius: 0;
+}
+.tl-tree [role="treeitem"] > :not(.tl) {
+  align-self: center;
+}
+.tl-tree [role="treeitem"] .twisty {
+  display: none;
+}
+.tl-tree [role="treeitem"] > .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-tree [role="treeitem"] > .detail,
+.tl-tree [role="treeitem"] > .count {
+  margin-left: 0.5rem;
+}
+.tl {
+  display: inline-flex;
+  flex: none;
+  align-self: stretch;
+}
+.tl-c {
+  position: relative;
+  width: 16px;
+  flex: none;
+}
+.tl-c::before,
+.tl-c::after {
+  content: "";
+  position: absolute;
+}
+.tl-pipe::before,
+.tl-tee::before {
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dotted var(--tree-line);
+}
+.tl-end::before {
+  left: 7px;
+  top: 0;
+  height: 50%;
+  border-left: 1px dotted var(--tree-line);
+}
+.tl-tee::after,
+.tl-end::after {
+  left: 7px;
+  width: 9px;
+  top: 50%;
+  border-top: 1px dotted var(--tree-line);
+}
+.tl-box {
+  position: absolute;
+  z-index: 1;
+  left: 2px;
+  top: calc(50% - 5.5px);
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 1px solid var(--tree-box);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    700 10px / 9px ui-monospace,
+    monospace;
+  text-align: center;
+  cursor: pointer;
+}
+.tl-ico {
+  position: relative;
+  width: 16px;
+  flex: none;
+  margin-right: 5px;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+.tl-ico.tl-down::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 17px;
+  bottom: 0;
+  border-left: 1px dotted var(--tree-line);
+}
+/* Icons that are glyphs, not pictures, take the colour of their kind. */
+.tl-ico[data-kind="object"],
+.tl-ico[data-kind="list"] {
+  font:
+    700 10px / 22px ui-monospace,
+    monospace;
+  letter-spacing: -0.05em;
+}
+.tl-ico[data-kind="object"] {
+  color: #7c3aed;
+}
+.tl-ico[data-kind="list"] {
+  color: #0891b2;
+}
+.tl-ico[data-kind="value"],
+.tl-ico[data-kind="entry"] {
+  color: var(--muted);
+}
+.tl-ico[data-kind="test-case"] {
+  color: #16a34a;
+}
+.tl-ico[data-kind="flow"],
+.tl-ico[data-kind="flow-def"] {
+  color: #2563eb;
+  font-weight: 700;
+}
+.tl-tree [role="treeitem"].dirty > .name::after,
+.tl-tree [role="treeitem"] > .dv-dot {
+  color: var(--accent);
+}
+.tl-tree [role="treeitem"].dirty > .name::after {
+  content: " ●";
+}
+
+/* ---- documents in the main area (docs.js): the data editor and code files, each in its own tab,
+   in place of the canvas ---- */
+/* A definition opened from the Inspector still shows over a document (it is its own panel). */
+main[data-doc] > :not(#tabs):not(.doc-view.on):not(#def-editor) {
+  display: none !important;
+}
+main[data-doc] {
+  position: relative;
+}
+.doc-view {
+  display: none;
+}
+.doc-view.on {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+main[data-doc] {
+  display: flex;
+  flex-direction: column;
+}
+.doc-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.doc-bar .bar-gap {
+  flex: 1;
+}
+.doc-hint {
+  margin: 0.35rem 0.7rem 0.1rem;
+  font-size: 0.78rem;
+}
+.code-doc .cm-host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.code-doc .cm-host .cm-editor {
+  height: 100%;
+}
+/* The data tree: folders, files, keys and items; values coloured by their kind. */
+.dv-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0.6rem 2rem;
+  overflow: auto;
+  flex: 1;
+  font-size: 0.86rem;
+}
+.dv-tree [role="treeitem"] {
+  cursor: default;
+}
+.dv-tree [role="treeitem"]:hover {
+  background: var(--raised-2);
+}
+.dv-tree [role="treeitem"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.dv-tree [role="treeitem"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.dv-tree [data-kind="folder"] > .name {
+  color: #b7791f;
+  font-weight: 600;
+}
+.dv-tree [data-kind="data"] > .name {
+  color: #2563eb;
+  font-weight: 600;
+}
+.dv-tree [data-kind="object"] > .name,
+.dv-tree [data-kind="list"] > .name,
+.dv-tree [data-kind="value"] > .name {
+  color: var(--ink);
+}
+.dv-tree .name.item {
+  color: var(--muted);
+}
+.dv-sep {
+  color: var(--muted);
+  margin: 0 0.35rem 0 0.1rem;
+}
+.dv-val {
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  cursor: text;
+}
+.dv-val:hover {
+  outline: 1px dashed var(--line);
+}
+.dv-string {
+  color: #a16207;
+}
+.dv-number {
+  color: #0f766e;
+}
+.dv-bool {
+  color: #7c3aed;
+}
+.dv-empty {
+  color: var(--muted);
+}
+.dv-null {
+  color: var(--muted);
+  font-style: italic;
+}
+.dv-count {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-left: 0.5rem;
+}
+.dv-dot {
+  margin-left: 0.3rem;
+  font-size: 0.7rem;
+}
+.dv-error {
+  color: var(--bad);
+  margin-left: 0.5rem;
+  font-size: 0.78rem;
+}
+.dv-input {
+  font: inherit;
+  min-width: 12rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.dv-menu {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: 0.25rem 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.dv-menu button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  padding: 0.3rem 0.8rem;
+}
+.dv-menu button:hover:not(:disabled),
+.dv-menu button:focus-visible {
+  background: var(--raised-2);
+}
+.dv-menu button:disabled {
+  opacity: 0.45;
+}
+#ipanel-types ul {
+  list-style: none;
+  padding-left: 0;
 }

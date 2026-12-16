@@ -171,7 +171,8 @@ test('a phrase dropped from the toolbox becomes a step; the gallery plays an exa
   // Dropped on the empty canvas, it becomes a step line of its own (parked until moved into a test).
   await page.mouse.move(flyoutIf.x, flyoutIf.y);
   await page.mouse.down();
-  await page.mouse.move(flyoutIf.x + 420, Math.min(flyoutIf.y + 260, 880), { steps: 12 });
+  // The toolbox is on the canvas's right edge: the canvas is to its left.
+  await page.mouse.move(flyoutIf.x - 520, Math.min(flyoutIf.y + 260, 880), { steps: 12 });
   await page.mouse.up();
   await page.waitForTimeout(500);
   const after = await lines(page);

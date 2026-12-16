@@ -153,10 +153,10 @@
     ],
     [
       'row',
-      '#explorer [role=treeitem], #file-list [data-file], #flow-list [data-file]',
+      '#explorer [role=treeitem], #explorer-defs [role=treeitem], #data-tree [role=treeitem]',
       (el) => ({
         label: el.querySelector('.name')?.textContent ?? el.textContent,
-        id: el.dataset.path ?? el.dataset.file,
+        id: el.dataset.path ?? el.dataset.file ?? el.dataset.id,
         selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('active'),
       }),
     ],

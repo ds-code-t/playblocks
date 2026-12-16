@@ -1878,8 +1878,12 @@ export const wbLayout = defineOp({
       type: 'json',
       desc: '{"size": 240, "collapsed": false}; W13: {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
     },
-    mode: { type: 'string', enum: ['tests', 'data', 'files', 'definitions'], desc: 'the Explorer mode' },
-    tab: { type: 'string', enum: ['page', 'control', 'refs', 'defs', 'info'], desc: 'the Inspector tab' },
+    mode: { type: 'string', enum: ['tests', 'flows', 'data', 'files'], desc: 'the Explorer mode' },
+    tab: {
+      type: 'string',
+      enum: ['page', 'control', 'refs', 'types', 'defs', 'info'],
+      desc: 'the Inspector tab',
+    },
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
     density: { type: 'string', enum: ['comfortable', 'compact'] },
     reset: { type: 'boolean', desc: 'restore the default layout first' },
@@ -1930,11 +1934,11 @@ export const wbCommand = defineOp({
 export const wbExplorer = defineOp({
   name: 'wb.explorer',
   summary:
-    'Drive the Explorer: pick its mode (tests, flows, types, data, definitions, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…, defs:…)',
+    "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… opens the Inspector's Definitions tree)",
   tags: COLLAB,
   host: 'session',
   params: {
-    mode: { type: 'string', enum: ['tests', 'flows', 'types', 'data', 'definitions', 'files'] },
+    mode: { type: 'string', enum: ['tests', 'flows', 'data', 'files'] },
     filter: { type: 'string', desc: 'text to narrow the tree' },
     expand: {
       type: 'string',
