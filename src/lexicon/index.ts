@@ -89,11 +89,16 @@ export {
 } from './data.ts';
 export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';
 export {
+  compareTyped,
+  convertTo,
   DURATION_UNITS,
   defineValueType,
+  hasReading,
   isWholeValue,
+  readAs,
   removeValueType,
   resetValueTypes,
+  unitFamily,
   type ValueTypeDef,
   valuesIn,
   valueTypeDef,

@@ -14,7 +14,14 @@ import type { Description } from '../describe/index.ts';
 import { getCategory, categoryWord } from '../describe/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
-import { checkQuantifiedSlots, writeCheck, writeOperand } from '../lexicon/index.ts';
+import {
+  checkQuantifiedSlots,
+  DURATION_UNITS,
+  hasReading,
+  unitFamily,
+  writeCheck,
+  writeOperand,
+} from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Phrase, Plan, StepAction, WheneverRow } from './grammar.ts';
 
@@ -74,13 +81,8 @@ export function textOf(tok: string): string {
   return v.text;
 }
 
-const UNIT_MS: Record<string, number> = {
-  millisecond: 1,
-  second: 1000,
-  minute: 60_000,
-  hour: 3_600_000,
-  day: 86_400_000,
-};
+/** The milliseconds of a unit of time, from the duration's definition. */
+const UNIT_MS: Readonly<Record<string, number>> = DURATION_UNITS;
 
 /** An amount of time in milliseconds (`2 minutes`). */
 function msOf(n: N): number | undefined {
@@ -95,6 +97,16 @@ function slotText(r: Reading | undefined): string | undefined {
   if (idOf(r) === 'lit.amount') return `${r.count} ${r.unit}${Number(r.count) === 1 ? '' : 's'}`;
   if (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') return slotText(r.of as Reading);
   return undefined;
+}
+
+/** A piece of the line as it was written (`2 megabytes`). */
+function writtenText(r: N, c: BindCtx): string {
+  return c.line.slice(r.at, endAt(r) ?? r.at).trim();
+}
+
+/** A margin as written: a number, or an amount in a unit (`within 10 minutes`). */
+function marginText(by: Reading, c: BindCtx): string {
+  return isNode(by) ? writtenText(by, c) : textOf(by);
 }
 
 // ---------- things: the evaluator's query tree, from the noun templates ----------
@@ -351,14 +363,23 @@ export function operand(r: Reading, c: BindCtx): Operand {
     case 'lit.typed':
     case 'ref.typed': {
       const base = litValue(r.of as string);
-      const parts = many(r.parts);
-      const last = parts.at(-1);
-      return { ...base, vtype: isNode(last) ? str(last.type) : undefined };
+      // Each type in turn: `"{{x}}" date text` reads it as a date, then writes that as text.
+      const types = many(r.parts).map((p) => (isNode(p) ? str(p.type) : undefined));
+      const via = types.slice(0, -1).filter((t): t is string => !!t);
+      return { ...base, vtype: types.at(-1), ...(via.length ? { via } : {}) };
     }
     case 'lit.amount':
       return { kind: 'value', quote: 'double', text: slotText(r) ?? '', vtype: 'duration' };
+    case 'lit.measure': {
+      // An amount in a unit: the value type the unit measures (2 megabytes is a size).
+      const family = unitFamily(str(r.unit) ?? '');
+      if (!family) throw cannot(r, c.line, `"${str(r.unit)}" is not the unit of a kind of value in force`);
+      return { kind: 'value', quote: 'double', text: writtenText(r, c), vtype: family.vtype };
+    }
     case 'lit.within':
-      return operand(r.value as Reading, c);
+      return { ...(operand(r.value as Reading, c) as Value), margin: marginText(r.by as Reading, c) };
+    case 'lit.about':
+      return { ...(operand(r.value as Reading, c) as Value), about: true };
     case 'noun.window':
       throw cannot(r, c.line, 'a time window stands after `in`, where a claim looks back');
     default:
@@ -521,7 +542,7 @@ const pastOf = (tense: Reading | undefined): boolean => isNode(tense) && tagOf(t
 
 /** `equals "12.5" within '0.01'`: the margin the compared value carries (never dropped). */
 const marginOf = (x: Reading): { margin?: number } =>
-  isNode(x) && idOf(x) === 'lit.within' ? { margin: Number(textOf(x.by as string)) } : {};
+  isNode(x) && idOf(x) === 'lit.within' && !isNode(x.by) ? { margin: Number(textOf(x.by as string)) } : {};
 
 function claimOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
@@ -557,12 +578,9 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const wid = idOf(what);
       if (wid === 'lit.within')
         return {
-          claim: not(
-            { kind: 'couple', word: 'equals', is: true, object: mod(operand(what.value as Reading, c)) },
-            r.not,
-          ),
+          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
           past,
-          margin: Number(textOf(what.by as string)),
+          ...marginOf(what),
         };
       if (wid === 'noun.a') {
         const det = str(what.det);
@@ -579,7 +597,13 @@ function claimOf(r: Reading, c: BindCtx): Bound {
           past,
         };
       }
-      if (wid === 'lit.typed' || wid === 'ref.typed' || wid === 'lit.amount')
+      if (
+        wid === 'lit.typed' ||
+        wid === 'ref.typed' ||
+        wid === 'lit.amount' ||
+        wid === 'lit.measure' ||
+        wid === 'lit.about'
+      )
         return {
           claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
           past,
@@ -877,6 +901,28 @@ function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exac
   return 'plain';
 }
 
+/**
+ * Is a comparison made by a value type's definition: a value read as a type with a plain form
+ * (`the "Total" Text money`, `"{{t}}" minute-time`, `2 megabytes`), `about`, or a margin on
+ * something that is not a written value?
+ */
+function typedCompare(subject: Operand, b: Bound): boolean {
+  if (b.claim.kind !== 'couple' || b.past || b.special) return false;
+  const typed = (o: Operand) => o.kind === 'value' && !!o.vtype && o.quote !== 'kind' && hasReading(o.vtype);
+  const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
+  if (objects.some((o) => o.kind === 'value' && o.about)) return true;
+  // A margin in a unit (`within 10 minutes`) is read by the type.
+  if (objects.some((o) => o.kind === 'value' && o.margin !== undefined && Number.isNaN(Number(o.margin))))
+    return true;
+  if (b.margin !== undefined && subject.kind !== 'value') return true;
+  if (!['equals', 'greater than', 'less than', 'at least', 'at most'].includes(b.claim.word)) return false;
+  return (
+    typed(subject) ||
+    (subject.kind === 'thing' && !!subject.vtype && subject.vtype !== 'count' && hasReading(subject.vtype)) ||
+    objects.some(typed)
+  );
+}
+
 /** A check as the runner's assert. */
 /**
  * With no claim written, the last filter is the claim (the locked grammar): `ensure the Row
@@ -920,6 +966,10 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     many(subjR.parts).length === 1 &&
     str((many(subjR.parts)[0] as N).type) === 'option';
   const held = heldValueCompare(operand(subjR, c), b.claim);
+  // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
+  // something read off the page) is the evaluator's.
+  if (!optionsOf && typedCompare(operand(subjR, c), b))
+    return { ...base, lex: { text: '', check: { subject: operand(subjR, c), claim: b.claim } } };
   if (
     !optionsOf &&
     held === undefined &&
@@ -1554,6 +1604,10 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (isNode(r) && idOf(r) === 'lit.typed') {
     const last = many(r.parts).at(-1);
     const type = isNode(last) ? str(last.type) : undefined;
+    // A value converted to a value type with a plain form (`"{{c}}" hex`, `"{{x}}" date text`): the
+    // evaluator converts it.
+    if (many(r.parts).some((p) => isNode(p) && hasReading(str(p.type) ?? '')))
+      return { lex: { text: '', query: operand(r, v.ctx) } };
     return {
       value: textOf(r.of as string),
       ...(type === 'mask' || type === 'raw' || type === 'key' ? { saveType: type } : {}),

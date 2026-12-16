@@ -434,3 +434,25 @@ test('as written on a page (held 2026-12-12 02:14): no clean-up of spacing', asy
   await fails('ensure the "Note" Textbox literally equals "a b"');
   await fails('ensure the "Note" Textbox literally equals "a b"');
 });
+
+test('values compared by their kind on a page: about, units, a margin, colours, conversions', async (t) => {
+  const browser = await chromium.launch({
+    channel: detectBrowsers()[0]?.channel === 'chromium' ? undefined : detectBrowsers()[0]?.channel,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(
+    '<table><tr><td>$10.40</td><td>1.5 MB</td><td>125 minutes</td><td>rgb(254, 1, 0)</td><td>10:05:30</td></tr></table>',
+  );
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), Error, s);
+  await ok('ensure the 1st Cell money is about "$10"');
+  await fails('ensure the 1st Cell money equals "$10"');
+  await ok('ensure the 2nd Cell size is less than 2 megabytes');
+  await ok('ensure the 3rd Cell duration equals 2 hours within 10 minutes');
+  await fails('ensure the 3rd Cell duration equals 2 hours within 1 minute');
+  await ok('ensure the 4th Cell color equals "red"');
+  await ok('ensure the 5th Cell minute-time equals "10:05"');
+  await ok('save the 4th Cell hex as "h"');
+  assert.equal(data.get('h'), '#fe0100');
+});

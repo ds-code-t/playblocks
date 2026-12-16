@@ -93,14 +93,14 @@ test('a project adds a kind and a template of its own, and the proof covers them
         makes: 'Lit0',
         pattern: 'NUMBER:count Currency:in | NUMBER:count Currency.many:in',
         about: 'An amount of money.',
-        example: '5 dollars',
+        example: '5 kronas',
       },
     ],
     words: [
-      { key: 'dollar', kind: 'currency' },
+      { key: 'krona', kind: 'currency' },
       { key: 'euro', kind: 'currency' },
     ],
-    examples: ['ensure the "Total" Text is 5 dollars', 'enter 1 euro into the "Tip" Textbox'],
+    examples: ['ensure the "Total" Text is 5 kronas', 'enter 1 euro into the "Tip" Textbox'],
   };
   const proof = proveProject(DEFINITIONS, money);
   assert.deepEqual(proof.problems, []);

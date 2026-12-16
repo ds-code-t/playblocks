@@ -25,8 +25,14 @@ export interface Value {
   quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
   /** A value type after it: "5" number, {{x}} number. */
   vtype?: string;
+  /** Value types it is read as first, in order, before `vtype` (`"{{x}}" date text`: date). */
+  via?: string[];
   /** A comparison modifier after it: `"x" ignoring case`. */
   modifier?: string;
+  /** A margin written after it, as written (`5 within 1`, `2 hours within 10 minutes`). */
+  margin?: string;
+  /** Written after `about`: as near as its value type allows. */
+  about?: true;
 }
 
 export interface ValueList {
@@ -294,8 +300,10 @@ function valueText(v: Value): string {
             : v.quote === 'kind'
               ? `${/^[aeiou]/i.test(v.text) ? 'an' : 'a'} ${v.text}`
               : v.text;
-  const typed = v.vtype ? `${body} ${v.vtype}` : body;
-  return v.modifier ? `${typed} ${v.modifier}` : typed;
+  const typed = v.vtype ? `${body} ${[...(v.via ?? []), v.vtype].join(' ')}` : body;
+  const near = v.about ? `about ${typed}` : typed;
+  const within = v.margin !== undefined ? `${near} within ${v.margin}` : near;
+  return v.modifier ? `${within} ${v.modifier}` : within;
 }
 
 /** Is the operand several things (the claim agrees with it)? */

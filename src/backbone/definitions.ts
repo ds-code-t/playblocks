@@ -179,6 +179,16 @@ export const KINDS: KindDef[] = [
       { id: 'many', what: 'after any other number', make: 'plural' },
     ],
   },
+  {
+    id: 'measure',
+    example: 'ensure the "Upload" Text size is less than 2 megabytes',
+    layer: 'grammar',
+    about: 'the unit of an amount that is not time: a size, a length, a share or money',
+    roles: [
+      { id: 'one', what: 'after 1, and after any number when it has no other form', make: 'key' },
+      { id: 'many', what: 'after any other number', optional: true },
+    ],
+  },
   // Vocabulary: open sets every project adds to.
   {
     id: 'verb',
@@ -1437,6 +1447,21 @@ export const TEMPLATES: TemplateDef[] = [
     example: '30 seconds',
   },
   {
+    id: 'lit.measure',
+    makes: 'Lit0',
+    pattern: 'NUMBER:count Measure:unit | NUMBER:count Measure.many:unit',
+    about: 'An amount in a unit of its kind of value: a size, a length, a share or money.',
+    example: '2 megabytes',
+  },
+  {
+    id: 'lit.about',
+    makes: 'Lit',
+    pattern: "'about' Lit0:value | 'about' Ref:value",
+    about:
+      'A value compared loosely by its kind: as near to it as the kind allows (5% of a number, five minutes of a time).',
+    example: 'is about 10',
+  },
+  {
     id: 'ref',
     makes: 'Ref',
     pass: true,
@@ -1906,6 +1931,34 @@ export const WORDS: WordDef[] = [
     },
     (k) => word('unit', k),
   ),
+  ...explained(
+    {
+      byte: ['A byte of data.', 'ensure the "Upload" Text size is at least 512 bytes'],
+      kilobyte: ['A thousand bytes (KB).', 'ensure the "Upload" Text size is less than 900 kilobytes'],
+      megabyte: ['A million bytes (MB).', 'ensure the "Upload" Text size is less than 2 megabytes'],
+      gigabyte: ['A thousand million bytes (GB).', 'ensure the "Disk" Text size is at least 1 gigabyte'],
+      terabyte: ['A million million bytes (TB).', 'ensure the "Disk" Text size is less than 2 terabytes'],
+      kibibyte: ['1024 bytes (KiB).', 'ensure the "Upload" Text size is less than 512 kibibytes'],
+      mebibyte: ['1024 kibibytes (MiB).', 'ensure the "Upload" Text size is less than 2 mebibytes'],
+      gibibyte: ['1024 mebibytes (GiB).', 'ensure the "Disk" Text size is at least 1 gibibyte'],
+      pixel: ['A CSS pixel, a 96th of an inch.', 'ensure the "Width" Text length equals 320 pixels'],
+      point: ['A point, a 72nd of an inch.', 'ensure the "Font" Text length equals 12 points'],
+      millimeter: ['A millimetre.', 'ensure the "Margin" Text length is about 5 millimeters'],
+      centimeter: ['A centimetre.', 'ensure the "Margin" Text length equals 1 centimeter'],
+      dollar: ['A dollar, the main unit of money.', 'ensure the "Total" Text money is about 10 dollars'],
+      cent: ['A hundredth of a dollar.', 'ensure the "Fee" Text money equals 50 cents'],
+    },
+    (k) => word('measure', k, { forms: { many: `${k}s` } }),
+  ),
+  word('measure', 'inch', {
+    about: 'An inch: 96 CSS pixels.',
+    example: 'ensure the "Width" Text length equals 1 inch',
+    forms: { many: 'inches' },
+  }),
+  word('measure', 'percent', {
+    about: 'A hundredth: 50 percent is 50%.',
+    example: 'ensure the "Progress" Text percentage is at least 50 percent',
+  }),
 
   // ----- verbs
   ...explained(
@@ -2420,6 +2473,15 @@ export const WORDS: WordDef[] = [
   word('valuetype', 'integer', { forms: { many: 'integers' }, variantOf: 'number' }),
   word('valuetype', 'float', { forms: { many: 'floats' }, variantOf: 'number' }),
   word('valuetype', 'date', { forms: { many: 'dates' } }),
+  word('valuetype', 'minute-time', { forms: { many: 'minute-times' }, variantOf: 'time' }),
+  word('valuetype', 'hex', { variantOf: 'color' }),
+  word('valuetype', 'rgb', { variantOf: 'color' }),
+  word('valuetype', 'hsl', { variantOf: 'color' }),
+  word('valuetype', 'color-name', { forms: { many: 'color-names' }, variantOf: 'color' }),
+  word('valuetype', 'money'),
+  word('valuetype', 'percentage', { forms: { many: 'percentages' } }),
+  word('valuetype', 'size', { forms: { many: 'sizes' } }),
+  word('valuetype', 'length', { forms: { many: 'lengths' } }),
   word('valuetype', 'data', {
     about: 'Stored data read by a query, as values.',
     example: 'save the "users" data as "users"',
@@ -2656,6 +2718,10 @@ export const MARKS: [string, string][] = [
   ['times', 'After a number: how many times.'],
   ['only', 'In `the only`: these and no others.'],
   ['within', 'Right after a written or stored value: how far off what is compared with it may be.'],
+  [
+    'about',
+    'Right before a written or stored value: what is compared with it may be as near as its kind of value allows.',
+  ],
   ['"…"', 'A name or a text, in double quotes.'],
   ["'…'", 'A value, in single quotes; doubled single quotes fence a value that holds one.'],
   ['[~raw: …~]', 'A tagged literal: a value with its kind written inside the brackets.'],

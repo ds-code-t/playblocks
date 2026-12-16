@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, its words in `grammar.json`. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Value type (46)
+## Value type (55)
 
 A value type: a kind of value, written as a literal, read and compared.
 
@@ -11,7 +11,8 @@ A value type: a kind of value, written as a literal, read and compared.
 | `address` | A US street address whose ZIP code exists and belongs to the state it names (the US Census list) | `200 W Washington St, Phoenix, AZ 85003` | src/lexicon/valuetypes.ts |
 | `attribute` | A value from its markup, by name; outside human mode. | `log the "Logo" Image "src" attribute` | src/backbone/definitions.ts |
 | `boolean` | A value that is true or false. | `ensure "{{done}}" boolean is true` | src/backbone/definitions.ts |
-| `color` | A colour written as hex, rgb() or hsl(). | `#d32f2f` | src/lexicon/valuetypes.ts |
+| `color` | A colour: red, green and blue with transparency, written as hex, rgb(), hsl() or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same). | `#d32f2f` | src/lexicon/valuetypes.ts |
+| `color-name` | A colour written as a CSS colour name; converting to it gives the name that looks closest. | `red` | src/lexicon/valuetypes.ts |
 | `content` | Everything inside it as text, hidden parts included. | `log the "Terms" Section content` | src/backbone/definitions.ts |
 | `cookie` | A cookie of the Browser, by name. | `clear the Browser "token" cookie` | src/backbone/definitions.ts |
 | `count` | How many there are: a whole number from 0. | `0` | src/lexicon/valuetypes.ts |
@@ -22,27 +23,35 @@ A value type: a kind of value, written as a literal, read and compared.
 | `email` | An email address. | `ada@example.com` | src/lexicon/valuetypes.ts |
 | `error` | The error it shows. | `ensure the "Email" Textbox error contains "required"` | src/backbone/definitions.ts |
 | `float` | A number with a decimal point. | `0.5` | src/lexicon/valuetypes.ts |
+| `hex` | A colour written as hex (#rrggbb, with two more digits when it is see-through). | `#ff0000` | src/lexicon/valuetypes.ts |
+| `hsl` | A colour written as hsl() (hue, saturation, lightness), or hsla() when it is see-through. | `hsl(0, 100%, 50%)` | src/lexicon/valuetypes.ts |
 | `identifier` | The name a page gives it in its markup (an id or a name). | `log the "Email" Textbox identifier` | src/backbone/definitions.ts |
 | `info` | The hint it shows. | `ensure the "Password" Textbox info contains "8 characters"` | src/backbone/definitions.ts |
 | `integer` | A whole number. | `7` | src/lexicon/valuetypes.ts |
 | `key` | The key a value was saved under. | `log the "order" key` | src/backbone/definitions.ts |
 | `label` | The words that name it. | `ensure the "Email" Textbox label is "Email address"` | src/backbone/definitions.ts |
+| `length` | A length on the screen, in CSS units: pixels, points, millimetres, centimetres or inches (96 pixels to the inch). | `16px` | src/lexicon/valuetypes.ts |
 | `likeness` | How alike, in percent. | `ensure the "Checkout" Clip likeness is at least 95` | src/backbone/definitions.ts |
 | `local-storage` | A value the page keeps in its local storage, by name. | `log the Browser "cart" local-storage` | src/backbone/definitions.ts |
 | `loose-address` | Anything that looks like a US street address with a five-digit code; nothing is checked | `12 Nowhere Rd, Springfield 99999` | src/lexicon/valuetypes.ts |
 | `lowercase` | Its text in lowercase. | `ensure the "Code" Text lowercase is "a-1"` | src/backbone/definitions.ts |
 | `mask` | A value masked: it never shows in logs, records or pictures. | `save "{{token}}" mask as "token"` | src/backbone/definitions.ts |
+| `minute-time` | A time of day to the minute: seconds are not counted when it is compared. | `10:05` | src/lexicon/valuetypes.ts |
+| `money` | An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. | `$12.50` | src/lexicon/valuetypes.ts |
 | `number` | A number: digits, with a sign, a decimal point and thousands commas as written | `42` | src/lexicon/valuetypes.ts |
 | `option` | The options a Dropdown offers. | `ensure the "Colour" Dropdown options contain "Blue"` | src/backbone/definitions.ts |
 | `path` | A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\Users\dan\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on. | `uploads/report.pdf` | src/lexicon/valuetypes.ts |
+| `percentage` | A share in percent: 50% and 50 percent are the same, and a bare number is percent. | `50%` | src/lexicon/valuetypes.ts |
 | `phone` | A US phone number (ten digits; area code and exchange do not start with 0 or 1) | `(602) 555-0143` | src/lexicon/valuetypes.ts |
 | `query` | The description that found it, as words. | `log the "Save" Button query` | src/backbone/definitions.ts |
 | `raw` | A value exactly as it came, nothing cleaned up. | `log the "Notes" Textarea raw` | src/backbone/definitions.ts |
 | `regex` | A pattern written between slashes. | `ensure the "Order" Text equals /R-\d+/` | src/backbone/definitions.ts |
 | `resolve` | Takes a tagged value back to its plain form. | `log "{{price}}" resolve` | src/backbone/definitions.ts |
+| `rgb` | A colour written as rgb(), or rgba() when it is see-through: the form a browser reports. | `rgb(255, 0, 0)` | src/lexicon/valuetypes.ts |
 | `round` | How many times a loop has gone round. | `log the Step round` | src/backbone/definitions.ts |
 | `session-storage` | A value the page keeps in its session storage, by name. | `log the Browser "step" session-storage` | src/backbone/definitions.ts |
 | `setting` | A setting of the Browser, by name. | `set the Browser "Screen size" setting to "390, 844"` | src/backbone/definitions.ts |
+| `size` | An amount of data: bytes, kilobytes (1000 bytes), megabytes and up, or KiB and MiB (1024). | `2 MB` | src/lexicon/valuetypes.ts |
 | `status` | An HTTP status. | `answer "/api/orders" with a "500" status` | src/backbone/definitions.ts |
 | `text` | The text a person sees in it. | `save the "Total" Cell text as "total"` | src/backbone/definitions.ts |
 | `time` | A time of day: hours and minutes, with seconds and AM or PM as written. | `9:30` | src/lexicon/valuetypes.ts |

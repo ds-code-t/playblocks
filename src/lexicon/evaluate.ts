@@ -11,7 +11,15 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
-import { durationUnit, isWholeValue, unitOf, valueTypeDef, valuesIn } from './valuetypes.ts';
+import {
+  compareTyped,
+  convertTo,
+  hasReading,
+  isWholeValue,
+  readAs,
+  valueTypeDef,
+  valuesIn,
+} from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
@@ -72,6 +80,12 @@ export interface EvalOptions {
 export interface CompareOptions {
   modifier?: string;
   at?: UseContext;
+  /** The value type both sides are compared as: its definition's precision and tolerance apply. */
+  vtype?: string;
+  /** A margin written after the value (`5 within 1`, `2 hours within 10 minutes`). */
+  margin?: string;
+  /** `about 10`: as near as the type's definition allows. */
+  about?: boolean;
 }
 
 /** What a coupling word holds on its right side, for definitions per kind of object. */
@@ -104,6 +118,7 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
         ? a.value?.(v)
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;
+  for (const t of v.via ?? []) x = convert(x, t);
   return v.vtype ? convert(x, v.vtype) : x;
 }
 
@@ -153,9 +168,6 @@ const RECOGNISE: Record<string, (x: unknown) => boolean> = {
   date: isDate,
   duration: (x) =>
     typeof x === 'number' || (typeof x === 'string' && x.trim() !== '' && !Number.isNaN(durationOf(x))),
-  color: (x) =>
-    typeof x === 'string' &&
-    /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\([^)]*\))$/i.test(x.trim()),
   regex: (x) => {
     if (x instanceof RegExp) return true;
     if (typeof x !== 'string') return false;
@@ -236,34 +248,22 @@ const hasKind = (o: Value | ValueList): boolean =>
 
 /**
  * A duration in milliseconds, its plain form: a number is taken as it is; text is a number and a
- * unit ("90 minutes", "1.5 h"). Anything else is not a duration (NaN, so no comparison holds).
+ * unit ("90 minutes", "1.5 h"), read by the duration's definition. Anything else is not a duration
+ * (NaN, so no comparison holds).
  */
 export function durationOf(x: unknown): number {
-  if (typeof x === 'number') return x;
-  const m = /^\s*(\d+(?:\.\d+)?)\s*([a-z]+)?\s*$/i.exec(String(x ?? ''));
-  if (!m) return Number.NaN;
-  const unit = m[2] ? durationUnit(m[2]) : 1;
-  return unit === undefined ? Number.NaN : Number(m[1]) * unit;
+  const p = readAs(x, 'duration');
+  return typeof p === 'number' ? p : Number.NaN;
 }
 
-/** Read a value as a value type (it reads its left side, batch 18). */
+/**
+ * Read a value as a value type (it reads its left side): by the type's definition (valuetypes.ts),
+ * which reads it to its plain form and writes it in the type's own form; a variant goes through its
+ * parent. What is not a value type (an element's text, content, value, label or name; a pattern; a
+ * number of times) is read here.
+ */
 export function convert(x: unknown, vtype: string): unknown {
-  // A unit is a variant of duration: 2 hours is two hours, in milliseconds.
-  const unit = unitOf(vtype);
-  if (unit !== undefined) {
-    const n = typeof x === 'number' ? x : Number(String(x ?? '').trim());
-    return Number.isNaN(n) ? durationOf(x) : n * unit;
-  }
   switch (vtype) {
-    case 'duration':
-      return durationOf(x);
-    case 'number':
-    case 'float': {
-      const n = typeof x === 'number' ? x : Number(String(x ?? '').replace(/[^\d.eE+-]/g, ''));
-      return n;
-    }
-    case 'integer':
-      return Math.trunc(Number(String(x ?? '').replace(/[^\d.eE+-]/g, '')));
     case 'text':
     case 'content':
     case 'value':
@@ -272,8 +272,6 @@ export function convert(x: unknown, vtype: string): unknown {
       return x === undefined || x === null ? '' : String(x);
     case 'regex':
       return x instanceof RegExp ? x : new RegExp(String(x));
-    case 'count':
-      return Array.isArray(x) ? x.length : Number(x);
     case 'times': {
       const n = Array.isArray(x) ? x.length : Number(x);
       if (!Number.isInteger(n) || n < 0)
@@ -283,9 +281,22 @@ export function convert(x: unknown, vtype: string): unknown {
         });
       return n;
     }
-    default:
-      return x;
   }
+  const by = convertTo(x, vtype);
+  return by ? by.value : x;
+}
+
+/** A claim whose written values with no value type of their own are read as `vtype`. */
+function typedAs(c: Claim, vtype: string): Claim {
+  const value = (o: Operand): Operand =>
+    o.kind === 'value' && !o.vtype && o.quote !== 'kind' && o.quote !== 'regex'
+      ? { ...o, vtype }
+      : o.kind === 'list'
+        ? { ...o, items: o.items.map(value) }
+        : o;
+  if (c.kind === 'couple') return { ...c, object: value(c.object) };
+  if (c.kind === 'all' || c.kind === 'any') return { ...c, items: c.items.map((x) => typedAs(x, vtype)) };
+  return c;
 }
 
 /** How the finder matches an identifier: `is` and `equals` are its exact match (no mode). */
@@ -318,6 +329,17 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   // A coupling word defined by a type, variant or profile, or for what it holds, comes first.
   const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
   if (own) return own.def(have, want);
+  // A value type with a plain form compares by its definition: precision, tolerance, margin, about.
+  // A margin or `about` with no type compares numbers.
+  const typed =
+    o.vtype && hasReading(o.vtype) ? o.vtype : o.margin !== undefined || o.about ? 'number' : undefined;
+  if (typed) {
+    const r = compareTyped(word === 'is' ? 'equals' : word, have, want, typed, {
+      ...(o.margin !== undefined ? { margin: o.margin } : {}),
+      ...(o.about ? { about: true } : {}),
+    });
+    if (r !== undefined) return r;
+  }
   // is with a value: a word of its own that a project can define apart from
   // equals; with no definition of its own it means what equals means.
   if (word === 'is') return compareValues('equals', have, want, o);
@@ -707,9 +729,18 @@ export class Evaluator<N> {
         : object.kind === 'list'
           ? object.items.map((x) => (x.kind === 'value' ? x.modifier : undefined)).find(Boolean)
           : undefined;
+    const first =
+      object.kind === 'value'
+        ? object
+        : object.kind === 'list'
+          ? (object.items.find((x) => x.kind === 'value') as Value | undefined)
+          : undefined;
     return {
       ...(mod || this.opts.modifier ? { modifier: mod ?? this.opts.modifier } : {}),
       at: { ...(type ? { type } : {}), ...(this.opts.profiles ? { profiles: this.opts.profiles } : {}) },
+      ...(first?.vtype ? { vtype: first.vtype } : {}),
+      ...(first?.margin !== undefined ? { margin: first.margin } : {}),
+      ...(first?.about ? { about: true } : {}),
     };
   }
 
@@ -854,7 +885,11 @@ export class Evaluator<N> {
    * default), any when at least one does (false on empty), no when none does (true on empty). With
    * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
    */
-  async check(subject: Operand, claim: Claim, scope?: N): Promise<CheckResult> {
+  async check(subject: Operand, given: Claim, scope?: N): Promise<CheckResult> {
+    // A subject read as a value type compares as that type: a value written on the other side with
+    // no type of its own is read the same way (`the "Total" Text money is about 10`).
+    const sv = subject.kind === 'thing' || subject.kind === 'value' ? subject.vtype : undefined;
+    const claim = sv && sv !== 'count' && hasReading(sv) ? typedAs(given, sv) : given;
     // The subject's how-many word (quantity.ts): a wrapping word or a count. It is taken off before
     // the members are found, and then says how many of them must pass.
     const how = subject.kind === 'thing' ? quantityIn(subject) : undefined;

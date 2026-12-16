@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   type Adapter,
+  compareTyped,
+  convertTo,
   defineValueType,
+  readAs,
   Evaluator,
   isWholeValue,
   resetValueTypes,
@@ -126,4 +129,89 @@ test('a path: found in text for every OS, never a web address or a date, its par
     name: 'report.pdf',
     extension: 'pdf',
   });
+});
+
+test('a value type compares by its definition: its precision, its tolerance, a margin and about', async () => {
+  // A time read to the minute: seconds are not counted.
+  assert.equal(await check('"10:05:30" minute-time equals "10:05"'), true);
+  assert.equal(await check('"10:05:30" time equals "10:05"'), false);
+  assert.equal(await check('"9:30 PM" time equals "21:30"'), true, 'the same time, written another way');
+  // about: as near as the type allows (5% of a number or of money, five minutes of a time).
+  assert.equal(await check('"$10.40" money is about "$10"'), true);
+  assert.equal(await check('"$10.60" money is about "$10"'), false);
+  assert.equal(await check('"104" is about 100'), true);
+  assert.equal(await check('"9:34" time is about "9:30"'), true);
+  // A margin in the type's own units.
+  assert.equal(await check('"125 minutes" duration equals 2 hours within 10 minutes'), true);
+  assert.equal(await check('"135 minutes" duration equals 2 hours within 10 minutes'), false);
+  assert.equal(await check('"5.5" number equals 5 within 1'), true);
+  // One rule for every order word: greater than is more than the tolerance above.
+  assert.equal(await check('"6.5" number is greater than 5 within 1'), true);
+  assert.equal(await check('"5.5" number is greater than 5 within 1'), false);
+  assert.equal(compareTyped('at least', '4.5', '5', 'number', { margin: 1 }), true);
+  // Money in two currencies is never compared.
+  assert.equal(compareTyped('equals', '$10', '10 EUR', 'money'), false);
+  // A date that could be either of two days is not read.
+  assert.equal(readAs('12/10/2026', 'date'), undefined);
+  assert.equal(readAs('13/10/2026', 'date'), readAs('2026-10-13', 'date'));
+});
+
+test('units are variants of their value type: sizes, lengths, money, percentages and time', async () => {
+  assert.equal(await check('"1.5 MB" size is less than 2 megabytes'), true);
+  assert.equal(await check('"2 KiB" size equals 2048 bytes'), true);
+  assert.equal(await check('"96px" length equals 1 inch'), true);
+  assert.equal(await check('"50%" percentage equals 50 percent'), true);
+  assert.equal(await check('"$0.50" money equals 50 cents'), true);
+  assert.equal(await check('"90 minutes" duration equals 5400 seconds'), true);
+  // A bare number read as a unit is that many of it, in the type's plain units.
+  assert.equal(convertTo('2', 'megabytes')?.value, 2_000_000);
+  assert.equal(convertTo(3, 'inch')?.value, '288px', 'written as its type writes a length');
+  assert.deepEqual(valuesIn('took 2 MB and 3 hours', 'size'), ['2 MB']);
+});
+
+test('colours: RGB with transparency, compared by how different they look, written any way', async () => {
+  assert.equal(await check('"#ff0000" color equals "red"'), true);
+  assert.equal(await check('"rgb(254, 1, 0)" color equals "red"'), true, 'a difference no one can see');
+  assert.equal(await check('"rgb(230, 40, 40)" color equals "red"'), false);
+  assert.equal(await check('"rgb(230, 40, 40)" color is about "red"'), true);
+  assert.equal(await check('"rgba(255, 0, 0, 0.5)" color equals "red"'), false, 'transparency counts');
+  assert.equal(await check('"transparent" color equals "rgba(1, 2, 3, 0)"'), true);
+  assert.throws(() => compareTyped('greater than', 'red', 'blue', 'color'), /have no order/);
+  // Converting: a colour already written in the form asked for stays exactly as it came.
+  assert.equal(convertTo('rgb(255, 0, 0)', 'hex')?.value, '#ff0000');
+  assert.equal(convertTo('#FF0000', 'hex')?.value, '#FF0000');
+  assert.equal(convertTo('#ff000080', 'rgb')?.value, 'rgba(255, 0, 0, 0.502)');
+  assert.equal(convertTo('red', 'hsl')?.value, 'hsl(0, 100%, 50%)');
+  // The nearest CSS colour name, on request.
+  assert.equal(convertTo('rgb(100, 149, 240)', 'color-name')?.value, 'cornflowerblue');
+  assert.deepEqual(valueTypeDef('color')?.parts?.('#6495ed80'), {
+    red: '100',
+    green: '149',
+    blue: '237',
+    alpha: '0.502',
+    hex: '#6495ed80',
+    name: 'cornflowerblue',
+  });
+});
+
+test('conversions come from the definitions: to the parent and back, siblings through the parent', () => {
+  // A variant reads what its parent reads: a time with seconds read as a minute-time.
+  assert.equal(convertTo('10:05:30', 'minute-time')?.value, '10:05');
+  assert.equal(convertTo('9:30 PM', 'minute-time')?.value, '9:30 PM', 'already one: kept as written');
+  // Any type to any other through its text: a number written as a percentage.
+  assert.equal(convertTo(12.5, 'percentage')?.value, '12.5%');
+  assert.equal(convertTo('2026-12-31T23:00', 'date')?.value, '2026-12-31T23:00');
+  // A value that cannot be read is kept, never guessed.
+  assert.equal(convertTo('soon', 'duration')?.value, 'soon');
+  assert.equal(convertTo('x', 'uuid'), undefined, 'a type with no plain form converts nothing');
+});
+
+test('a value read as several types in turn: each converts what the last one gave', async () => {
+  const typed: Adapter<{ t: string }> = { ...adapter, value: () => '12/31/2026' };
+  const q = parseQuery('"{{x}}" date text', P).query;
+  assert.deepEqual(q, { kind: 'value', quote: 'double', text: '{{x}}', vtype: 'text', via: ['date'] });
+  const got = await new Evaluator(typed).set(q);
+  assert.deepEqual(got, [{ value: '12/31/2026' }], 'already a date: kept as written, then its text');
+  const rgb: Adapter<{ t: string }> = { ...adapter, value: () => 'rgb(255, 0, 0)' };
+  assert.deepEqual(await new Evaluator(rgb).set(parseQuery('"{{c}}" hex', P).query), [{ value: '#ff0000' }]);
 });
