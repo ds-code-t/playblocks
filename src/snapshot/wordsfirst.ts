@@ -465,7 +465,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return [undefined, ''];
   };
 
-  // ---- rows named by a label column, only by a clue (item 13) ----
+  // ---- rows named by a label column, only by a clue ----
   const ROWSEL = 'tr, [role=row]';
   const cellsOf = (row: Element) =>
     [...row.children].filter(
@@ -736,7 +736,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         )
         .join(' ');
       // "x" is a close sign only as the drawn glyph, a whole word, or an icon library's name for it
-      // (`bi-x`, `fa-x`, `lucide-x`); never a bare class or a class prefix (G139: Ext JS's `x-btn`).
+      // (`bi-x`, `fa-x`, `lucide-x`); never a bare class or a class prefix (Ext JS's `x-btn`).
       // A whole class token the type lists (Close Button: `x`) counts on a real button (row 11).
       if (
         kind === 'class' &&

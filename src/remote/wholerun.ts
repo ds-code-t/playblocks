@@ -1,4 +1,4 @@
-// Whole-run mode on the machine (design part 7): an initiator asks the machine server to run a
+// Whole-run mode on the machine: an initiator asks the machine server to run a
 // branch or commit of a repository here, and the tests run on this machine as the test user. The
 // server keeps one checkout per repository and ref: cloned the first time, only updated after
 // (a shallow fetch of that ref), its packages installed again only when the lockfile changed, and

@@ -392,7 +392,7 @@ export class MachineQueue {
 
 /**
  * A Selenium Grid on the same machine counts as the desktop taken while it runs a session
- * (Dan, 2026-12-06: during the move from the Grid on 4444). Its /status endpoint lists each node's
+ * (during the move from the Grid on 4444). Its /status endpoint lists each node's
  * slots with their session.
  */
 export function gridBusy(url: string): () => Promise<string | undefined> {

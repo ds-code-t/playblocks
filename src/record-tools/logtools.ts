@@ -1512,7 +1512,7 @@ export const logOps = [
 ];
 
 /**
- * The failure's composite snapshot as one timeline entry (roadmap Phase 68 item 4): its pointer
+ * The failure's composite snapshot as one timeline entry: its pointer
  * (`snap:<run>.failure`), its picture (`img:<hash>`, when the PNG was kept) and the outline's
  * first line, so one hit couples the structure to the picture. Undefined when there is none or
  * it does not read.

@@ -61,7 +61,7 @@ export async function changeKey(page: Page): Promise<string> {
     .catch(() => `gone:${Date.now()}`);
 }
 
-/** Pages whose capture went over the recipe's budget (said once per page; no step-down, CS 45). */
+/** Pages whose capture went over the recipe's budget (said once per page; no step-down). */
 const overBudget = new WeakSet<Page>();
 
 /** The composite snapshot of the page now, reusing the last one while nothing changed. */

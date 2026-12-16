@@ -1,4 +1,4 @@
-// From pickleball's Java API (Phase 52): throttle(key, time) keeps calls with one key at least that
+// From pickleball's Java API: throttle(key, time) keeps calls with one key at least that
 // far apart across every worker (for rate-limited services), and afterTest(fn) registers cleanup
 // from inside a step or flow that runs when the test ends, whatever happened.
 import {

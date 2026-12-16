@@ -1,4 +1,4 @@
-// The Trials page's data (Phase 63): every field trial in the project (trials/*/report.json),
+// The Trials page's data: every field trial in the project (trials/*/report.json),
 // summarised for comparing runs over time, with each trial's readable report beside it.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

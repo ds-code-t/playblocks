@@ -212,7 +212,7 @@ export async function acquire(o: LockOptions): Promise<Held> {
       recordEvent({ type: 'lock', key: o.key, status: 'waiting' });
     }
     // An unreadable last entry is the reason when the wait runs out with it still unreadable
-    // (CI, 2026-12-05: on a slow machine the plain time-out came first and named no file).
+    // (on a slow machine the plain time-out came first and named no file).
     if (
       unreadableSince &&
       (Date.now() - unreadableSince > Math.min(5000, maxWait) || Date.now() - start > maxWait)
@@ -304,7 +304,7 @@ export function machineName(wsEndpoint?: string): string {
 }
 
 /**
- * $MACHINE (shape 2026-12-06, design part 7): the machine where the action takes
+ * $MACHINE (shape 2026-12-06): the machine where the action takes
  * place now, read-only, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session).
  * The focused app's machine, else the machine the test's browsers run on, else this computer.
  * `here` is true when that is the initiator.

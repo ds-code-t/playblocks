@@ -1,4 +1,4 @@
-// The machine server (Dan, voice, 2026-12-06 11:00 to 12:19, design part 7). One PlayBlocks
+// The machine server. One PlayBlocks
 // server per machine, on its own configurable port (never 4444, where a Selenium Grid may still
 // run during the move). It serves the machine's lowest layer only: the raw desktop driver (the
 // platform's accessibility backend) and the capture sources under it (the window's tree, its

@@ -90,7 +90,7 @@ export interface Driver {
   act(ref: string, action: Action): Promise<void>;
   /**
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
-   * let go, the way a person drags (Phase 61).
+   * let go, the way a person drags.
    */
   drag?(
     ref: string,

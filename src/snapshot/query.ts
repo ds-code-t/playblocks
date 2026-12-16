@@ -588,7 +588,7 @@ function caseOnly(q: string, close: string[]): string | undefined {
 
 /**
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->
- * "Archive"), for the error's fix (field trial 2026-12-04).
+ * "Archive"), for the error's fix.
  */
 export function closeNames(snap: Snapshot, q: string): string[] {
   const m = /["'`~]([^"'`~]+)["'`~]/.exec(q);

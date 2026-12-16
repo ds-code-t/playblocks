@@ -1,4 +1,4 @@
-// A synchronous HTTPS POST (2026-12-06, remote machines): the run map's saves are synchronous, so
+// A synchronous HTTPS POST (remote machines): the run map's saves are synchronous, so
 // when the map is held elsewhere (whole-run mode: by the initiator, through the machine's server)
 // each read and write waits for its answer. A worker thread does the request; this thread waits on
 // a shared flag. Only for the machine's own server on loopback, pinned to its certificate.

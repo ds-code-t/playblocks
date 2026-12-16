@@ -1,4 +1,4 @@
-// The initiator's side of a machine (Dan, 2026-12-06, design part 7): connect once per machine and
+// The initiator's side of a machine: connect once per machine and
 // run (TLS pinned to the machine's fingerprint, the GitHub token sent once, the PlayBlocks version
 // compared by the server), then drive the machine's lowest layer: desktop backend calls, the
 // queue and lease, and tunnels for Playwright's server and an app's DevTools port. Remote mode's

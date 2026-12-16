@@ -1,4 +1,4 @@
-// The machines list, benching and load balancing (Dan, voice, 2026-12-06, design part 7).
+// The machines list, benching and load balancing.
 // - The list is data: named entries (address, port, fingerprint, tags, relay, proxy entry, notes,
 //   a minimum share), kept in the master block's `machines` setting like every other setting.
 // - Benching: three machine problems in a row (failed connections, browsers that do not start,

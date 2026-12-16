@@ -102,7 +102,7 @@ export function keep(loc: Locator, tree: PageTree): Locator {
 }
 
 /**
- * The variant an element matched first ("depending on", G138), by its find rule; undefined when the
+ * The variant an element matched first ("depending on"), by its find rule; undefined when the
  * type has no variants or the element matches none.
  */
 export async function matchedVariant(el: Locator, type: string, holds?: Holds): Promise<string | undefined> {

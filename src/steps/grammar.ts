@@ -399,7 +399,7 @@ export interface StepAction {
    * into watches it while its nested steps run.
    */
   whenever?: WheneverRow;
-  /** save "x" mask as "k" (written after the value, 2026-12-12): the value is stored as that data type. */
+  /** save "x" mask as "k" (written after the value): the value is stored as that data type. */
   saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
@@ -412,13 +412,13 @@ export interface StepAction {
   /** A picture of part of the screen: this many pixels around the element. */
   around?: number;
   /**
-   * The network (Phase 52): answer matching requests with a value (and a status), block them,
+   * The network: answer matching requests with a value (and a status), block them,
    * stop answering, go offline or online, or wait for a request's response.
    */
   net?: 'answer' | 'block' | 'stop' | 'offline' | 'online' | 'await';
   /** An answer's HTTP status. */
   status?: number;
-  /** The clock (Phase 52): set it to a time (fixed), pause it at a time, move it forward, or let it run. */
+  /** The clock: set it to a time (fixed), pause it at a time, move it forward, or let it run. */
   clock?: 'set' | 'pause' | 'forward' | 'resume';
   /** Passkeys: add a virtual device, save the passkeys, use saved ones. */
   passkey?: 'add' | 'save' | 'use';
@@ -460,7 +460,7 @@ export interface StepAction {
   /** "... in Alice's Browser" / "... in the \"Admin\" Browser": the browser for this phrase only. */
   inBrowser?: { owner?: string; name?: string };
   /**
-   * A desktop app as the context (Phase 61: apps are contexts like browsers). On a context phrase
+   * A desktop app as the context (apps are contexts like browsers). On a context phrase
    * ("in the \"Calculator\" App," / "in the Root Context,") it holds for the rest of the sentence; as
    * inApp at the end of a phrase ("... in the \"Calculator\" App") for that phrase only.
    */
@@ -486,7 +486,7 @@ export interface StepAction {
   /**
    * The run block's toggles: "without my settings" (the
    * caller's settings, hooks and triggers stay out; they come in by default), "passing the current
-   * context" (held 2026-12-12 02:37: everything the calling step can read passes, saved values included).
+   * context" (everything the calling step can read passes, saved values included).
    */
   callSettings?: 'without' | 'nested';
   /** For custom steps: the regex groups. */
@@ -521,7 +521,7 @@ export interface Plan {
   colon?: boolean;
   /**
    * The colon ends a line whose last phrase an inline if guards (`if X then save Y:`): the nested
-   * steps stand under the same condition, so they run only when that phrase ran (Dan, 2026-12-15).
+   * steps stand under the same condition, so they run only when that phrase ran.
    */
   colonGuard?: boolean;
   phrases: Phrase[];
@@ -1100,12 +1100,12 @@ function keysBySystemText(k: KeysBySystem, _V?: (v: string | undefined) => strin
 const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
 
 /**
- * An explicit list of elements (Dan, 2026-12-02: no implicit carrying forward): "all of (the "A"
+ * An explicit list of elements (no implicit carrying forward): "all of (the "A"
  * Button, the "B" Button)" or "any of (...)". The action or check applies to every item (all) or
  * passes when one item does (any); nothing is guessed from commas outside the parentheses.
  */
 export interface ListTarget {
-  /** all of, any of, none of (2026-12-04: none of is new); each item keeps its own quantity. */
+  /** all of, any of, none of (none of is new); each item keeps its own quantity. */
   quantifier: 'all' | 'any' | 'none';
   items: Target[];
   /**

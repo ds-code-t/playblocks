@@ -34,7 +34,7 @@ export type PageOperand =
   | { k: 'text'; v: string; exact: boolean }
   | { k: 'role'; roles: string[]; name?: string; exact: boolean; states: string[] }
   | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number }
-  /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
+  /** The words are shown in ink a person can see (human mode names). */
   | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean }
   | { k: 'name'; re: string; flags: string }
   /** What the element holds, against the step's pattern: what is typed in a field, the options chosen in a dropdown, else its text. */
@@ -51,7 +51,7 @@ export type PageOperand =
   | { k: 'severity'; v: string }
   /** No words of its own (an icon button). */
   | { k: 'wordless' }
-  /** Shown or not (item 19: visible and displayed keep the shown ones, invisible the hidden ones). */
+  /** Shown or not (visible and displayed keep the shown ones, invisible the hidden ones). */
   | { k: 'shownState'; want: boolean }
   /** A state word's built-in meaning: the one predicate of filters and checks. */
   | { k: 'state'; s: string; not?: boolean };
@@ -220,7 +220,7 @@ export function engineSource(): string {
     }
     return c.roots;
   }
-  // A small mask of an SVG icon, drawn synchronously from its shapes (the picture match, G109).
+  // A small mask of an SVG icon, drawn synchronously from its shapes (the picture match).
   const MASKS = new Map();
   function raster(svg) {
     const key = typeof svg === 'string' ? svg : null;
@@ -543,7 +543,7 @@ export function engineSource(): string {
   // Pins: on a page where finding an element is slow, a step
   // finds it once and holds it for the rest of the step. "pinSet" is chained on the found element
   // and keeps it with its signature; "pin" gives it back, or, if the page replaced it, finds it
-  // again by scoring (Dan, 2026-12-06 12:24, locked: never the first fit): every element of the
+  // again by scoring (never the first fit): every element of the
   // same tag is scored on its id, text, name, label, link, test id, row text and place; the only
   // exact match wins, otherwise one wins only by a clear lead. No clear winner: nothing is
   // returned, and the step fails as not found rather than act on the wrong element.

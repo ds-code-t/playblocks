@@ -435,7 +435,7 @@ export default class PlayBlocksReporter implements Reporter {
       }
     }
 
-    // The failure recording (Phase 57): its folder is copied whole, so the flip-book's frames and
+    // The failure recording: its folder is copied whole, so the flip-book's frames and
     // the trace stay next to the page that shows them.
     const diag = result.attachments.find((a) => a.name.startsWith('diagnosis: ') && a.path)?.path;
     if (diag) {
@@ -572,7 +572,7 @@ export default class PlayBlocksReporter implements Reporter {
     }
     const masked = this.#mask(record);
     // Written whole or not at all: a reader (the dashboard, a test reading results) never sees half
-    // a file (CI, 2026-12-04: "Unexpected end of JSON input").
+    // a file ("Unexpected end of JSON input").
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
     // Whole-run mode: the finished test's records go back to the initiator now.

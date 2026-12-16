@@ -1,4 +1,4 @@
-// The initiator's commands for remote machines (design part 7): the
+// The initiator's commands for remote machines: the
 // machines list (kept in the master block's `machines` setting), each machine's state for the
 // Machines page (reachable, version, queue, lease, paused, benched, failure stats), pausing
 // centrally, benching and putting back, which machine a requirement would get, whole-run mode

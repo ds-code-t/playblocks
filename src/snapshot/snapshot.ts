@@ -172,7 +172,7 @@ export class Snapshot {
   constructor(file: SnapshotFile) {
     if (!file || typeof file.html !== 'string') {
       // A raw desktop tree (scripts/composite-dump.ts --desktop) is the sources' own reading, not a
-      // snapshot yet (Grok's composite check, part 5): say what to open instead.
+      // snapshot yet: say what to open instead.
       const raw = file as unknown as { meta?: unknown; states?: unknown[] };
       if (raw && raw.meta && Array.isArray(raw.states))
         throw new PbError('E_INPUT', 'this is a raw desktop tree, not a snapshot', {

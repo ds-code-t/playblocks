@@ -1,7 +1,7 @@
 // Possible causes as a registry of blocks (batch 10, G135; Dan, voice, 2026-12-07 09:39 to 09:40,
 // locked). Each entry says "when this error or condition shows up, add this possible cause".
 // PlayBlocks ships its own entries as references (BUILTIN_CAUSES); a project adds its own on a
-// profile's block (`causes: [{ when, cause }]`, the default profile or any profile in force, G142)
+// profile's block (`causes: [{ when, cause }]`, the default profile or any profile in force)
 // and may override a built-in one by its id (`replaces: '<id>'`, or `cause: off` to drop it).
 // The project's lines show first, marked as the project's (the dashboard and Workbench colour them
 // differently); the built-in ones are still listed below them.

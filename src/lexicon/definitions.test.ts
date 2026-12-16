@@ -1,4 +1,4 @@
-// Definition maps for the grammar's words (lexicon rows 3, 7 and 8): comparison modifiers, coupling
+// Definition maps for the grammar's words: comparison modifiers, coupling
 // words per what they hold, quantifiers and acting words, overridable by type, variant and profile.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

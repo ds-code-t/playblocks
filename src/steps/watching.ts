@@ -1,4 +1,4 @@
-// Every test's pages are watched (Phase 51): the rows go into the test's run record as
+// Every test's pages are watched: the rows go into the test's run record as
 // watch.ndjson, and a failed test also gets diagnosis.md, a short summary for an agent.
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
@@ -38,7 +38,7 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
         void captureAppeared(ti, page, `${row.role ?? ''} ${row.target ?? ''}`.trim()).catch(() => undefined);
     });
   }
-  // The failure recording, when the setting asks for it (Phase 57).
+  // The failure recording, when the setting asks for it.
   await recordPage(ti, page).catch(() => undefined);
 }
 
@@ -82,7 +82,7 @@ export function watchStep(ti: TestInfo | undefined, title: string): void {
 }
 
 /**
- * Every failed test (Dan, 22:07, a rule for all of PlayBlocks): when no known cause explains it, or
+ * Every failed test (a rule for all of PlayBlocks): when no known cause explains it, or
  * the sources disagree, or something could not be checked, a "needs investigation" marker goes into
  * its record (investigate.json, attached) and its diagnosis.
  */

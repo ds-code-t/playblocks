@@ -68,7 +68,7 @@ export async function buildSite(
   const sq = sqljsDir();
   for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
-  // The Services page's data (Phase 59): the services list with its health history.
+  // The Services page's data: the services list with its health history.
   writeServicesJson(resultsDir, outDir);
   writeTrialsJson(resultsDir, outDir);
   const mode = opts.mode ?? 'local';
@@ -163,7 +163,7 @@ export function recordsSignature(resultsDir: string): string {
       try {
         const l = statSync(join(p, 'launch.json'));
         // Finished records, not folders: a test's folder appears before its record.json is in it,
-        // and a rebuild in between would never be followed by another (Windows CI, 2026-12-05).
+        // and a rebuild in between would never be followed by another.
         const records = readdirSync(p, { withFileTypes: true }).filter(
           (e) => e.isDirectory() && existsSync(join(p, e.name, 'record.json')),
         ).length;

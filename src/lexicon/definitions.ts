@@ -266,7 +266,7 @@ export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'act
 
 /**
  * A word's meaning given as data, as a profile's or the project's grammar.json writes it under
- * `meanings` (Dan, 2026-12-14 1:47 PM: one profile and inheritance system for every word):
+ * `meanings` (one profile and inheritance system for every word):
  *
  * - `{ like: "<word>" }`: mean what that word of the same kind means (any kind);
  * - `{ soft: true | false }`: an acting word that notes and goes on, or stops the test;

@@ -143,7 +143,7 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(readdirSync(join(failed.dir, 'diagnosis', 'screen')).length >= 1);
     const env = await cli(dir, 'records', 'open', failed.record.id as string, '--perf');
     assert.ok(env.ok, JSON.stringify(env.err));
-    // One command: the record with its diagnosis (field trial 2026-12-04).
+    // One command: the record with its diagnosis.
     const item = (env.items![0] as { diagnosis: { perf: string; text: string } }).diagnosis;
     assert.match(item.text, /Failure recording \(full\)/);
     assert.match(item.perf, /^- /);

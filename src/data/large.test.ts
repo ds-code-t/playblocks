@@ -1,4 +1,4 @@
-// Large saved values as plain files (held by Dan on 2026-12-11 17:45 to 17:58, not locked): a file
+// Large saved values as plain files: a file
 // named by a fingerprint of its content, with a small reference kept in its place.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';

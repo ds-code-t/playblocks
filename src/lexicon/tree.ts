@@ -56,7 +56,7 @@ export interface Position {
 
 export interface Thing {
   kind: 'thing';
-  /** every / any / no: wraps the description to its right (batch 21, 25). */
+  /** every / any / no: wraps the description to its right. */
   quant?: Quantifier;
   /** every Nth: with quant every. */
   nth?: Position;
@@ -111,7 +111,7 @@ export type Filter =
   | PartFilter
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand }
   /**
-   * Filters joined by `or` (the backbone, 2026-12-13): a candidate passes when one of them does. All
+   * Filters joined by `or`: a candidate passes when one of them does. All
    * that describes one thing is one list with one joiner; `and` is the plain list of filters.
    */
   | { kind: 'any'; items: Filter[]; not?: boolean };
@@ -182,7 +182,7 @@ export type Claim =
   /** `is` set: written `is "Open"`: a comparison word of its own, equals by default. */
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand; is?: true }
   /**
-   * Claims joined by `and` (all) or `or` (any), or a group of them (the backbone, 2026-12-13):
+   * Claims joined by `and` (all) or `or` (any), or a group of them:
    * `is visible and (checked or enabled)`, `contains "A" and is enabled`.
    */
   | { kind: 'all' | 'any'; items: Claim[]; not?: boolean };
@@ -244,7 +244,7 @@ export function popClaim(subject: Operand): Check {
   return { subject, claim: { kind: 'exists' }, popped: 'exists' };
 }
 
-/** Push a claim back in as the subject's last filter (when another piece is added, batch 24). */
+/** Push a claim back in as the subject's last filter (when another piece is added). */
 export function pushClaim(c: Check): Operand {
   // exists has no filter form; is the … (same) stays a claim; is a <Type> goes in as its filter.
   if (
@@ -276,7 +276,7 @@ export function pushClaim(c: Check): Operand {
   return { ...c.subject, filters: [...c.subject.filters, f] };
 }
 
-// ---------- writing back: the form each position calls for (batch 20, 24) ----------
+// ---------- writing back: the form each position calls for ----------
 
 const ORD = (n: number) =>
   `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
@@ -320,9 +320,9 @@ export function isPlural(o: Operand): boolean {
 
 function typeText(th: Thing): string {
   if (!th.type) return '';
-  // In a chain `no` keeps the plural as written (`Row with no Cells checked`, batch 25); a subject's
+  // In a chain `no` keeps the plural as written (`Row with no Cells checked`); a subject's
   // quantifier is written singular by writeCheck.
-  // `some` takes the plural (batch 29: with some Cells); every, any and a subject's no the singular.
+  // `some` takes the plural (with some Cells); every, any and a subject's no the singular.
   const many =
     th.quant === 'no'
       ? !!th.plural
@@ -431,7 +431,7 @@ function writeTest(c: Claim): string {
   return c.kind === 'state' ? `${c.not ? 'not ' : ''}${c.state}` : '';
 }
 
-/** The claim in its claim form, agreeing with its subject (batch 20, 24). */
+/** The claim in its claim form, agreeing with its subject. */
 export function writeClaim(c: Claim, plural: boolean): string {
   const be = plural ? 'are' : 'is';
   switch (c.kind) {

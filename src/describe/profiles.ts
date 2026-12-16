@@ -1,4 +1,4 @@
-// Profiles as folders (batch 5, item 10, G116). A
+// Profiles as folders. A
 // profile is not a special construct: it is a folder that may hold anything (element types, verbs
 // by variant, flows, service calls, URLs, logins by secret name, browser settings). It includes other
 // folders by reference (a shipped platform pack can be pinned to a version, principle 20) or as a

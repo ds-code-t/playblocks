@@ -47,7 +47,7 @@ export interface Settings {
   /** How long an if, while or until condition looks before it counts as false, in ms. */
   conditionLook: number;
   /**
-   * Auto-scroll (held 2026-12-12 03:11: a setting like any other): steps scroll what they act on and
+   * Auto-scroll (a setting like any other): steps scroll what they act on and
    * check into view (on, the default). Off: an action on something out of view fails, and `visible`
    * means in the viewport now (`displayed` still means rendered, scrolled away or not).
    */
@@ -68,12 +68,12 @@ export interface Settings {
    */
   hooks: Hooks;
   /**
-   * The failure recording (Phase 57): a rolling recording kept
+   * The failure recording: a rolling recording kept
    * while a test runs and saved into the diagnosis when it fails. Off everywhere by default.
    */
   diagnosis: DiagnosisLevel | DiagnosisSetting;
   /**
-   * The audit toggle (Phase 58): a Lighthouse timespan from the
+   * The audit toggle: a Lighthouse timespan from the
    * start of the block that switches it on to its end, covering everything nested; a nested block
    * can switch it off or start its own. Workbench runs only: nothing at all on plain runs.
    */
@@ -160,16 +160,16 @@ export interface Settings {
    * Names inside attributes: the platform prefixes dropped from the front of a name
    * (px, py, pz, and a project's own) and the noise words dropped anywhere (btn, icon, ...), when
    * an id, name, title, href or src names an element; and whether the picture match against the
-   * reference icons runs as the last resort for buttons named by their look (G109, on).
+   * reference icons runs as the last resort for buttons named by their look (on).
    */
   names: { prefixes: string[]; noise: string[]; iconPictures: boolean };
   /**
-   * Built-in profiles (called packs until batch 11, G146): switched on per frame by
+   * Built-in profiles (called packs until batch 11): switched on per frame by
    * what the frame shows (auto), or pinned on or off by name: { pega: 'on', salesforce: 'off' }.
    */
   builtInProfiles: Record<string, 'auto' | 'on' | 'off'>;
   /**
-   * The profile in force (batch 5, item 10, G116): a folder under profiles/ whose element types,
+   * The profile in force: a folder under profiles/ whose element types,
    * with what it includes, sit above the project's own. Empty: none.
    */
   profile: string;
@@ -209,9 +209,9 @@ export interface Settings {
    */
   health: Record<string, HealthItem | 'off'>;
   /**
-   * How much the log keeps (Dan, voice, 2026-12-06 11:52, locked: diagnostic depth by scope):
+   * How much the log keeps (diagnostic depth by scope):
    * normal (the default), deep (also finding, waiting, hooks, triggers and full values) or trace.
-   * Workbench runs default to deep, kept only on failure (open item 34).
+   * Workbench runs default to deep, kept only on failure.
    */
   logDepth: 'normal' | 'deep' | 'trace';
   /** Deep entries kept onFailure (default: only when the test or the step that raised depth failed) or always. */
@@ -262,7 +262,7 @@ export interface Settings {
    */
   network: NetworkSettings;
   /**
-   * Remote machines (Dan, voice, 2026-12-06 11:00 to 12:19, design part 7). The machines list:
+   * Remote machines. The machines list:
    * named entries (address, port, fingerprint, tags, relay, min, proxy, notes, off), found by name
    * wherever they are defined; a block adds or replaces entries by name, "off" removes one.
    */
@@ -953,7 +953,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   return { patch: patch as SettingsPatch, from };
 }
 
-// PLAYBLOCKS_ variables that are not settings (R12-9: the rest are checked for typos).
+// PLAYBLOCKS_ variables that are not settings (the rest are checked for typos).
 const OTHER_ENV = new Set(
   (
     'BASE_URL LAUNCH_ID BLOCKS_DIR BREAKPOINTS CALLS_DIR CDP_BASE CHANNEL DATA_ROOT DEMO_PORT DESKTOP_DIR DESKTOP_WAIT_MS ' +
@@ -1025,7 +1025,7 @@ export function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
 export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
-  // Workbench runs log deep, kept only on failure (open item 34, the suggestion taken).
+  // Workbench runs log deep, kept only on failure (the suggestion taken).
   const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { logDepth: 'deep' } : {};
   if (!raw) return base;
   try {

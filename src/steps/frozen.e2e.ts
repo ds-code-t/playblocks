@@ -1,4 +1,4 @@
-// The frozen snapshot (composite deep test, 2026-12-05): a frozen page keeps boxes and hit tests,
+// The frozen snapshot: a frozen page keeps boxes and hit tests,
 // so read as a snapshot it shows what was on screen, what needed a scroll and what lay under a cover.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

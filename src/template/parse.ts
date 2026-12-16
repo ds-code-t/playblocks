@@ -9,7 +9,7 @@ export type Part =
 
 /**
  * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template counts
- * (batch 9, D5 8, 9, 12): `{{` and `}}` with no whitespace just inside either
+ * (D5 8, 9, 12): `{{` and `}}` with no whitespace just inside either
  * brace and no line break inside. Anything else (`{{ price }}`, a pairing spread over lines in a
  * document) is plain text. Spaces in the middle stay allowed (`{{price * 2}}`).
  */
@@ -17,7 +17,7 @@ export function scan(src: string): Part[] {
   const parts: Part[] = [];
   let text = '';
   let i = 0;
-  // Tagged literals ([~raw: …~], batch 16, G164) are text: nothing inside is ever a template.
+  // Tagged literals ([~raw: …~]) are text: nothing inside is ever a template.
   const spans = src.includes('[~') ? taggedSpans(src) : [];
   let nextSpan = 0;
   while (i < src.length) {

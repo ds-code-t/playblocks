@@ -9,7 +9,7 @@ export interface FrozenLike {
 }
 
 /**
- * A frozen page as a snapshot (the "frozen snapshot", composite deep test 2026-12-05): every
+ * A frozen page as a snapshot (the "frozen snapshot"): every
  * query, outline and level works on it. Pages frozen with their window size carry boxes and get
  * the human view; older ones are read without geometry.
  */

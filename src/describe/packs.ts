@@ -3,7 +3,7 @@
 // name prefixes, name attributes and icon names for one platform, built on the catalog by
 // reference. It is switched on by markers the page shows (any two of its markers, counted once per
 // page), logged, and pinnable on or off on the master block (setting platformPacks). A pack is a
-// shipped profile (item 10): a project's own definitions win over it, and it wins over the
+// shipped profile: a project's own definitions win over it, and it wins over the
 // built-ins. The markers are from public documentation and pickleball (Pega) and are still to be
 // confirmed on real pages (attended).
 import { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';

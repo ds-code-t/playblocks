@@ -127,7 +127,7 @@ defineHint({
   },
 });
 
-// A key read but never saved or checked (Dan, 2026-12-05, unfilled templates): a typo there quietly
+// A key read but never saved or checked (unfilled templates): a typo there quietly
 // reads as null, or stays unfilled in text. Saved earlier in the same list, a data file's key, a
 // named step, a reserved $ value, a source (env:, data:, ...) or a check (has a value, $default,
 // is fully resolved) all count as known.

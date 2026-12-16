@@ -26,11 +26,11 @@ export interface Signature {
   /** Its place among the set's matches when the signature was taken. */
   index?: number;
   /**
-   * A stable key of its row or item (row id, data-key, the grid's row index; item 13, batch 5):
+   * A stable key of its row or item (row id, data-key, the grid's row index):
    * the same key keeps a row the same row whatever its text says.
    */
   key?: string;
-  /** The texts of its item and the items beside it, in order (the neighbour line-up, item 13). */
+  /** The texts of its item and the items beside it, in order (the neighbour line-up). */
   siblings?: string[];
   /** Its item's place among those siblings. */
   itemPos?: number;
@@ -69,7 +69,7 @@ const FIELDS: (keyof Signature)[] = [
 ];
 
 /**
- * The neighbour line-up (item 13, batch 5; Dan, 01:16, held into the lock): where an item that sat
+ * The neighbour line-up: where an item that sat
  * at `pos` among `before` should sit among `after`. The two lists are lined up like a text diff,
  * anchored where neighbouring items differ (an anchor's text is unique in both lists) and on the
  * first and last items, never on one neighbour alone. Anchors on both sides in place: the item kept
@@ -177,7 +177,7 @@ export function scoreSignature(want: Signature, c: Signature, now: Signature[]):
   if (want.placeholder && c.placeholder === want.placeholder) s += 1;
   if (want.type && c.type === want.type) s += 0.5;
   if (want.context) s += c.context === want.context ? 3 : 2 * similarText(want.context, c.context ?? '');
-  // A stable key of the row keeps it the same row whatever its text says (item 13).
+  // A stable key of the row keeps it the same row whatever its text says.
   if (want.key) {
     const holders = now.filter((x) => x.key === want.key).length;
     if (c.key === want.key && holders === 1) s += 6;

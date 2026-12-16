@@ -44,7 +44,7 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.equal((lines[0] as { title: string }).title, 'Agent page');
     assert.ok(lines.some((l) => typeof l === 'string' && /button "Deep" ~scroll page dy=\d+/.test(l)));
     assert.ok(!lines.some((l) => typeof l === 'string' && l.includes('secret note')));
-    // Text drawn on a canvas is found in a session too (composite deep test).
+    // Text drawn on a canvas is found in a session too.
     assert.equal((await cli('find', 'text="Painted hello"')).items?.length, 1);
     const found = await cli('find', 'the "Deep" Button');
     assert.match(String(found.items![0]), /~scroll page/);
@@ -113,7 +113,7 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const seen = ((await cli('eval', 'window.__keys')).items![0] as { value: string[] }).value;
     for (const want of ['CapsLock/20', 'F13/124', 'F24/135', 'F15/126+ctrl'])
       assert.ok(seen.includes(want), `keydown ${want} arrived (saw ${seen.join(', ')})`);
-    // The page itself scrolls (round 8, R8-18: `act scroll page --dy 400` said "unknown ref page").
+    // The page itself scrolls (`act scroll page --dy 400` said "unknown ref page").
     await cli('eval', '() => window.scrollTo(0, 0)');
     const scrolled = await cli('act', 'scroll', 'page', '--dy', '400');
     assert.ok(scrolled.ok, JSON.stringify(scrolled.err));
@@ -171,7 +171,7 @@ class McpClient {
 
 test('MCP: same flow; human-mode server lists and runs only human tools', async (t) => {
   const cwd = tempDir(t, 'pb-mcp-');
-  // The default lists the core tools plus op (Phase 66); --tools all lists every operation, as here.
+  // The default lists the core tools plus op; --tools all lists every operation, as here.
   const core = new McpClient([], cwd);
   try {
     await core.request('initialize', { protocolVersion: '2025-06-18', capabilities: {} });

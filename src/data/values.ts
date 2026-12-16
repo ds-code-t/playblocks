@@ -23,7 +23,7 @@ export interface TableOptions {
    */
   key?: string;
   /**
-   * Rows switched off (Dan, 2026-12-03, locked: disable anything): their numbers, counted from 1
+   * Rows switched off (disable anything): their numbers, counted from 1
    * over the data rows. They stay in the table, marked `$skip: true`; row tests and repeats skip
    * them, and reports show them as skipped.
    */

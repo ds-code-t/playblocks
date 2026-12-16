@@ -101,7 +101,7 @@ export function unitFamily(word: string): { vtype: string; unit: string; size: n
 }
 const TYPES = new Map<string, ValueTypeDef>();
 const SHIPPED = new Set<string>();
-/** A profile's own value types (Dan, 2026-12-14 1:47 PM: every word in the profile chain): name, then profile. */
+/** A profile's own value types (every word in the profile chain): name, then profile. */
 const SCOPED = new Map<string, Map<string, ValueTypeDef>>();
 /** The profiles in force, outermost first: the runner tells the lexicon (it knows the settings). */
 let inForce: () => string[] = () => [];

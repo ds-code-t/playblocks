@@ -200,7 +200,7 @@ function keepRefs(line: string, f: (x: string) => string): string {
 const grammarOnly = (line: string): string => keepRefs(line, grammarOnly0);
 const grammarOnly0 = (line: string): string => {
   let out = line;
-  // Lists in parentheses join by `and` or `or`, with no comma (held: commas only join steps).
+  // Lists in parentheses join by `and` or `or`, with no comma (commas only join steps).
   for (let k = 0; k < 4; k++)
     out = out.replace(/\(([^()"]*(?:"(?:[^"\\]|\\.)*"[^()"]*)*)\)/g, (all, inner: string) => {
       if (!/,/.test(outside(inner, (x) => x))) return all;
@@ -693,7 +693,7 @@ function modern(s: string): string {
           (_, how: string, list: string) =>
             `${/^\d/.test(how) ? `exactly ${how}` : how}of (${(list.match(/"(?:[^"\\]|\\.)*"/g) ?? []).join(' and ')})`,
         )
-        // A part's name stands in front (question 2): `the Link "href" attribute`.
+        // A part's name stands in front: `the Link "href" attribute`.
         .replace(/\battribute "([^"]*)"/g, '"$1" attribute')
         // A part compared is written after `with` (the grammar has no `where`): `with a label containing "x"`.
         .replace(
@@ -717,7 +717,7 @@ function modern(s: string): string {
   );
 }
 
-/** `with every Checkbox checked` (an in-chain test, batch 25): `with no Checkbox that is not checked`. */
+/** `with every Checkbox checked` (an in-chain test): `with no Checkbox that is not checked`. */
 function noTests<T>(x: T): T {
   if (Array.isArray(x)) return x.map(noTests) as T;
   if (!x || typeof x !== 'object') return x;

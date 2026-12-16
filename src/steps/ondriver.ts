@@ -1,6 +1,6 @@
 // Step sentences run on any driver (browser or desktop) through the snapshot engine: each phrase
 // finds its element in a fresh snapshot and acts by ref. Saved tests use it for desktop apps
-// (Phase 61: apps are contexts like browsers) and the Workbench's `step` tool uses it for its
+// (apps are contexts like browsers) and the Workbench's `step` tool uses it for its
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
 import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
@@ -363,7 +363,7 @@ export async function revealOn(
 
 /** A node in the words a test uses: the "Save" Button. */
 function describeNode(n: SNode): string {
-  // The project's own element type when one fits (call 20, a Toggle), else the role.
+  // The project's own element type when one fits (a Toggle), else the role.
   const own = categoryList()
     .filter((c) => c.source === 'project')
     .find((c) => {
@@ -598,7 +598,7 @@ export async function runOnDriver(
    * a driver session: the same rules as on a page (run.ts outcomeVerb), on the snapshot's signs. A
    * disclosure (expanded or collapsed) is clicked open or shut; a window's Minimize, Maximize or
    * Close button inside it is clicked. Then the step waits for the verb's state and fails clearly
-   * when it never comes (desktop outcome verbs, 2026-12-12).
+   * when it never comes (desktop outcome verbs).
    */
   const outcome = async (a: StepAction) => {
     const q = desc(a);
@@ -849,7 +849,7 @@ export async function runOnDriver(
         if (!h.driver.drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
         const from = await target(desc(a));
         const to = a.to ? await target(desc(a, a.to)) : undefined;
-        // The mouse path (batch 12, G151, the page rule): the phrase's, else the destination type's.
+        // The mouse path (the page rule): the phrase's, else the destination type's.
         const dest = a.to && !('it' in a.to) ? (a.to as Description) : undefined;
         const path = a.path ?? (dest?.category ? getCategory(dest.category)?.mousePath : undefined);
         await h.input(() =>
@@ -1151,7 +1151,7 @@ export async function runOnDriver(
         case 'value':
           ok = !!n && (n.value ?? '') === v;
           break;
-        // is "x" (2026-12-12: has text and has value are dropped): a field's value, else its text.
+        // is "x" (has text and has value are dropped): a field's value, else its text.
         case 'shows':
           ok =
             !!n &&

@@ -31,7 +31,7 @@ export function resultsOf(root: string): string {
 
 export default async function runSetup(config: FullConfig): Promise<void> {
   const root = rootOf(config);
-  // The global map's names (2026-12-06, design part 7): a clash is a hard error at load.
+  // The global map's names: a clash is a hard error at load.
   checkTreeNames(root);
   const results = resultsOf(root);
   const id = newLaunchId();

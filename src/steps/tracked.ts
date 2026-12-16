@@ -1,4 +1,4 @@
-// The tracked map (Dan, voice, 2026-12-04 14:26 to 14:38, agreed): one global map of things saved
+// The tracked map (agreed): one global map of things saved
 // to the run's log for later analysis: case IDs, account numbers, anything worth following.
 // Business entities are one use of it. It is not scoped to a test or a step; tests can read it;
 // the dashboard links runs through it (the same ID seen in two runs or two scripts). A step can say

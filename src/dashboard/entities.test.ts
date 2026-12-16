@@ -1,4 +1,4 @@
-// Business entities and their links (Phase 64 polish): which entities the failing runs used, and
+// Business entities and their links: which entities the failing runs used, and
 // for one entity its tests, runs, steps, linked entities, calls and errors.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';

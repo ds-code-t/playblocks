@@ -44,7 +44,7 @@ export function isMissing(v: unknown): boolean {
 }
 
 /**
- * The one path selector (Dan, 2026-12-06, design part 7: "one selector for every path into it"):
+ * The one path selector ("one selector for every path into it"):
  * a dotted path with indexes (orders[0].id, orders[-1].id, a["b.c"]) read from a value.
  * Undefined when a part is missing. Every place that takes a path apart uses parsePath and this,
  * never its own split on dots.

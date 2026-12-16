@@ -1,4 +1,4 @@
-// `as "d"` after anything (held by Dan on 2026-12-11 09:36, not locked): the name of what a phrase
+// `as "d"` after anything: the name of what a phrase
 // found, written into the step's map. It names the nearest thing before it; parentheses name the
 // whole. save, get and a loop keep the `as` they always had.
 import assert from 'node:assert/strict';

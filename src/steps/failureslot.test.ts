@@ -1,4 +1,4 @@
-// The failure-mode slot (held by Dan on 2026-12-11 09:44, not locked): ensure, verify and try are one
+// The failure-mode slot: ensure, verify and try are one
 // family and differ only in what a failure does. In front of a step they are its "if it fails"
 // (stop, soft, ignore); inside a condition they are `if verified` and `if able to`.
 import assert from 'node:assert/strict';

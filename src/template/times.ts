@@ -1,4 +1,4 @@
-// Dates and times as $ functions (Phase 52; pickleball's date language as the idea): plain-language
+// Dates and times as $ functions (pickleball's date language as the idea): plain-language
 // arithmetic, formats with time zones, durations, business days, and comparing within a margin.
 // Times go in as ISO text, epoch milliseconds or "now", "today", "tomorrow", "yesterday"; they
 // come out as ISO text (UTC) unless formatted.

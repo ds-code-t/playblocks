@@ -1,4 +1,4 @@
-// Remote machines in tests (design part 7).
+// Remote machines in tests.
 //
 // Remote mode: the script runs here, on the initiator, and drives a machine's lowest layer through
 // its server. Browsers go through Playwright's own server on the machine (a worker connects once,

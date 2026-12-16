@@ -1,4 +1,4 @@
-// Desktop detection (Dan, voice, 2026-12-06, design part 7). A scan of the project's source says
+// Desktop detection. A scan of the project's source says
 // which tests control a desktop, so their desktop lease is taken when they start, in the machine's
 // queue, rather than in the middle of the test. A test controls a desktop when its own steps open
 // or use an app ("open the "Calculator" App", "in the "X" App, ...", "in the Root Context, ...", "close

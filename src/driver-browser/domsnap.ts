@@ -1,4 +1,4 @@
-// The browser snapshot's base on ordinary pages (open item 3):
+// The browser snapshot's base on ordinary pages:
 // DevTools' DOMSnapshot, read from outside the page. One call gives the flat tree (open and closed
 // shadow roots, slots resolved), every same-process frame, layout boxes, paint order, computed
 // styles and live form values. This file turns that reply into the same canonical markup the

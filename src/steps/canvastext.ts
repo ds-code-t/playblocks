@@ -1,4 +1,4 @@
-// Canvas text (Dan, voice, 2026-12-04 16:55, last of the obscured-content order). Text drawn on a
+// Canvas text (last of the obscured-content order). Text drawn on a
 // canvas is pixels: no DOM path sees it. PlayBlocks keeps a note of each piece of text as the page
 // draws it (fillText and strokeText, with the transform in force), per canvas, cleared with the
 // canvas; the capture turns the notes into pb-canvas-text children with their boxes, so a step can

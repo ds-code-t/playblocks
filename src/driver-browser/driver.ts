@@ -35,7 +35,7 @@ import {
 
 useParser(parseMarkup);
 
-/** The snapshot's base (open item 3): which reader built the tree, and why. */
+/** The snapshot's base: which reader built the tree, and why. */
 export interface BaseChoice {
   base: 'domsnapshot' | 'walker';
   why: string;
@@ -602,7 +602,7 @@ export class BrowserDriver implements Driver {
       await press(a.key ?? 'Enter');
       return;
     }
-    // The page itself scrolls with the wheel, as a person scrolls it (HCR-02).
+    // The page itself scrolls with the wheel, as a person scrolls it.
     if (a.name === 'scroll' && ref === 'page') {
       const vp = this.page.viewportSize() ?? { width: 1280, height: 720 };
       await this.page.mouse.move(vp.width / 2, vp.height / 2);
@@ -696,7 +696,7 @@ export class BrowserDriver implements Driver {
     await cdp.detach().catch(() => {});
   }
 
-  /** Drag an element onto another one, or by an offset in pixels, with the real mouse (Phase 61). */
+  /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
   async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
     const centre = async (r: string) => {
       const el = await this.handle(r);

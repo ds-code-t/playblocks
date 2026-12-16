@@ -25,7 +25,7 @@ export interface ValueMeta {
   test?: string;
   attrs: string[];
   /**
-   * Templates the saved text still holds unfilled (2026-12-05, unfilled templates, Grok's step 4):
+   * Templates the saved text still holds unfilled (unfilled templates):
    * the text is resolved again when read, so a template filled since then fills in.
    */
   holes?: string[];
@@ -89,7 +89,7 @@ export class Scope {
    */
   readonly history = new Map<string, unknown[]>();
   /**
-   * The keys of an ordered linked map's entries (2026-12-06, design part 7), one per entry of the
+   * The keys of an ordered linked map's entries, one per entry of the
    * name's history, in the same order: who wrote each (or the key the save gave).
    */
   readonly linked = new Map<string, string[]>();

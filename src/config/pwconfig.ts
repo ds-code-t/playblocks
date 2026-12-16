@@ -208,7 +208,7 @@ export interface PwOption {
   help: string;
 }
 
-/** Recording options PlayBlocks has its own version of (batch 4: both may run; noted). */
+/** Recording options PlayBlocks has its own version of (both may run; noted). */
 export const PW_OVERLAPS: Record<string, string> = {
   'use.screenshot':
     "PlayBlocks keeps its own step pictures (masked); Playwright's screenshots run as well and are not masked",

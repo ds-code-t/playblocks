@@ -1,4 +1,4 @@
-// What a comparison word reads (held by Dan on 2026-12-11 17:35, not locked): what the element
+// What a comparison word reads: what the element
 // holds. The catalog says which types hold a value of their own, apart from what they are called.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

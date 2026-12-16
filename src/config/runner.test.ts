@@ -1,4 +1,4 @@
-// A failure in one line an agent can act on (field trial 2026-12-04, findings 1 to 3).
+// A failure in one line an agent can act on.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { failureText, runTiming } from './runner.ts';

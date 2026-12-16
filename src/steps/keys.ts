@@ -1,4 +1,4 @@
-// The key expression language (Phase 52; pickleball's keyboard DSL as the idea): a space means
+// The key expression language (pickleball's keyboard DSL as the idea): a space means
 // one after another, "+" means together, and KEY[ ... ] holds a key (or a chord) down while the
 // keys inside run. Holds nest: "Control+Shift[A B Alt[C]]". A single character is that key; a
 // longer word must be a key name (Enter, Tab, Escape, ArrowDown, F5, ...), any case.

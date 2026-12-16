@@ -50,10 +50,10 @@ test('the locked grammar on a page: checks', async (t) => {
   await ok('ensure the Row has exactly 1 checked Checkbox');
   await ok('ensure the Row with at least 2 checked Checkboxes');
   await fails('ensure the Row with more than 2 checked Checkboxes');
-  // A pick, then a state on it (batch 19, 24).
+  // A pick, then a state on it.
   await ok('ensure Checkbox #2 is checked');
   await fails('ensure Checkbox #4 is checked');
-  // Ranges and every Nth (batch 18, 27).
+  // Ranges and every Nth.
   await ok('ensure every Checkbox in the 1st to 3rd Checkboxes is checked');
   await fails('ensure every 2nd Checkbox is checked');
   // The quantifier wrappers as checks (worked table).
@@ -87,12 +87,12 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
     [false, false, false, true, true, true],
   );
   // A bare {{x}} can stand for a word: where the step does not read with it as a value, it is filled
-  // before the step is read (batch 17, the data side's fillWildcards); filled with nothing it vanishes.
+  // before the step is read (the data side's fillWildcards); filled with nothing it vanishes.
   data.set('neg', '');
   await run('ensure the "Add" Button is {{neg}} visible');
   data.set('neg', 'not');
   await assert.rejects(runSentence(page, 'ensure the "Add" Button is {{neg}} visible', { timeout: 300 }));
-  // no with an action does nothing (`do not` is dropped, 2026-12-12).
+  // no with an action does nothing (`do not` is dropped).
   await run('click no Button');
   assert.equal(await logOf(page), '');
   // any with an action on nothing does nothing; every fails.
@@ -209,7 +209,7 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   await ok('for the only 1 unchecked Checkbox, click it');
   assert.deepEqual(await checked(), [true, true, true, true, true, true]);
   await fails('for 3 Buttons, click it', /2 found, and it needs 3/);
-  // A comparison word takes a kind of value (Dan, 22:09: the Cell contains a number); is a <type>
+  // A comparison word takes a kind of value (the Cell contains a number); is a <type>
   // asks the owner itself, so a Button is a Button and never a number.
   await page.evaluate(() => {
     const b = document.createElement('button');
@@ -349,7 +349,7 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure exactly 2 /Name|Email/ Textboxes are visible');
   await ok('ensure the "Name" Textbox label equals "Name"');
   await ok('ensure the "Size" Dropdown label equals "Size"');
-  // has a value (Dan, 23:33: an empty Textbox does not have a value).
+  // has a value (an empty Textbox does not have a value).
   await ok('ensure the "Name" Textbox has a value');
   await ok('clear the "Notes" Textbox');
   await ok('ensure the "Notes" Textbox has no value');

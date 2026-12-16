@@ -1,5 +1,5 @@
 // The reference forms a source prefix takes (env:, secret:, file:, key:, config:). Everything else
-// inside {{ }} is JSONata, read by reading.ts and resolve.ts (Phase 31); pipes are gone.
+// inside {{ }} is JSONata, read by reading.ts and resolve.ts; pipes are gone.
 //
 //   {{users.admin.name}}                      a key, looked up through the layers
 //   {{data:users.admin.name}}  {{run,data:x}} pinned to one layer, or a custom list of layers
@@ -17,7 +17,7 @@ export type Expr =
   | { t: 'call'; name: string; args: Expr[]; piped?: boolean }
   | { t: 'ref'; layers?: string[]; source?: string; key: string; path: (string | number)[] };
 
-/** Layers a reference can be pinned to (decisions 3 and 4). */
+/** Layers a reference can be pinned to. */
 /** Layers a reference can be pinned to; `data` is the data tree (file: is a file path, not a layer). */
 export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'] as const;
 export type Layer = (typeof LAYERS)[number];

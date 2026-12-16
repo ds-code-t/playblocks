@@ -1,6 +1,6 @@
-// Profiles as folders on disk (batch 5, item 10, G116): profiles/<Name>/ holds anything; its element
+// Profiles as folders on disk: profiles/<Name>/ holds anything; its element
 // types are the `categories:` of the *.selectors.yaml (or .json) files inside it, and its settings
-// block is an ordinary block (AGENTS.md principle 18, batch 11, G155), profiles/<Name>/profile.ts:
+// block is an ordinary block (AGENTS.md principle 18), profiles/<Name>/profile.ts:
 //
 //   export default profile({
 //     includes: ['Pega', 'builtin:pega', { builtIn: 'salesforce', version: '0.4.0' }], // by reference

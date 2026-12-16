@@ -61,7 +61,7 @@ export function templateOf(msg: string): string {
 }
 
 /**
- * Templates within a launch (Grok's session D, 2026-12-06, measured): the regex mask above, then a
+ * Templates within a launch (measured): the regex mask above, then a
  * message joins a template of the same length whose words match at least half of its own (the
  * differing words become <*>); otherwise it starts a new one. A linear scan at similarity 0.5 tied
  * a Drain-shaped tree; 0.6 minted false new templates. Ids: T1, T2, ... in the order first seen.

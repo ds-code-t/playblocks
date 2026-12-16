@@ -10,7 +10,7 @@
 // - a routing slot per comparison word (the words in front, contains, starts with, ends with,
 //   matches): a query with $words in it; an empty slot uses the built-in meaning;
 // - its settings: state looks, the hidden-name rule, the mouse path, where it looks.
-// A type built on another places the built-in reference (CS 36, principle 20): a variant
+// A type built on another places the built-in reference (principle 20): a variant
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
@@ -21,7 +21,7 @@ import { CATALOG } from './catalog.ts';
 import { STATE_SLOTS } from './states.ts';
 import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 
-/** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
+/** The routes quoted words can take to an element of a type (words first). */
 export const ROUTES = [
   'on it',
   // Its own words, but only when nothing else names it: a Cell with no column header above it.
@@ -71,7 +71,7 @@ export interface Variant {
   /** Keep only what also matches this query (AND). */
   keep?: string;
   /**
-   * Verbs this variant does its own way ("depending on" the matched variant, item 10): verb to a
+   * Verbs this variant does its own way ("depending on" the matched variant): verb to a
    * step sentence or a flow key ("run <key>"); "usual" hands back to the default.
    */
   verbs?: Record<string, string>;
@@ -103,7 +103,7 @@ export interface Variant {
   variants?: Variant[] | Record<string, Variant>;
 }
 
-/** A list of variants, or a map of them by name (batch 10, G138: definitions as maps). */
+/** A list of variants, or a map of them by name (definitions as maps). */
 export type Variants = Variant[] | Record<string, Variant>;
 
 /** Variants as a list, a map's keys becoming their names (sub-definitions too). */
@@ -135,7 +135,7 @@ export interface Category {
    */
   query?: string;
   /**
-   * The unrestricted query (locked 2026-12-12 01:45: two queries per definition): what may also find
+   * The unrestricted query (two queries per definition): what may also find
    * this kind of element outside human mode, using what a person cannot see (an aria-label, a test
    * id, any attribute). Human mode uses only the type's own (human) query; a sentence that starts
    * `under the hood, …` may use this one too.
@@ -170,7 +170,7 @@ export interface Category {
   states?: Record<string, string>;
   /**
    * Names a person cannot see (an icon button's aria-label) count in human mode for this type
-   * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default; on for the look-named
+   * (only when a profile says so). Off by default; on for the look-named
    * buttons and icons of the catalog, and the run log says what named them.
    */
   hiddenNames?: boolean;
@@ -223,7 +223,7 @@ export interface Category {
   /** Elements with no words of their own (an icon button). */
   wordless?: boolean;
   /**
-   * A data element type (lexicon row 16: Data Table, Data Row, Data Cell): found inside a value, never
+   * A data element type (Data Table, Data Row, Data Cell): found inside a value, never
    * on the page; the lexicon's data side reads it.
    */
   data?: boolean;
@@ -283,16 +283,16 @@ const shipped = new Map<string, Record<string, Category>>();
 const custom = new Map<string, Category>();
 /**
  * Types from the built-in profiles switched on for the page in focus: above the project's
- * own top-level definitions and the built-ins (batch 10: a loaded profile beats the project's default profile).
+ * own top-level definitions and the built-ins (a loaded profile beats the project's default profile).
  */
 const packTypes = new Map<string, Category>();
 /**
- * Types from the profile in force (item 10, G116): the most specific layer, above the project's own
+ * Types from the profile in force: the most specific layer, above the project's own
  * top-level definitions (lookup goes app, profile, project, built-ins; docs/plan.md, "Profiles").
  */
 const profileTypes = new Map<string, Category>();
 /**
- * Types the profile in force deleted (batch 11, G143: "deleted so it is not there at all"): no
+ * Types the profile in force deleted ("deleted so it is not there at all"): no
  * layer below gives them while that profile is in force.
  */
 const profileRemoved = new Set<string>();
@@ -622,7 +622,7 @@ export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>(
 }
 
 /**
- * A type narrowed to one of its named variants (batch 10, G138: `the "Country" searchable_Dropdown`):
+ * A type narrowed to one of its named variants (`the "Country" searchable_Dropdown`):
  * the type's elements that the variant's find rule tells, with the variant's slots over the type's.
  */
 export function narrowCategory(name: string, variant: string, holds?: Holds): Category {
@@ -773,7 +773,7 @@ export function customCategory(name: string): Category | undefined {
   };
 }
 
-/** The variant of a type that an element matched first ("depending on", item 10): by name. */
+/** The variant of a type that an element matched first ("depending on"): by name. */
 export function variantNames(name: string): string[] {
   const hit = names().get(key(name));
   const c = hit ? rawOf(hit.own) : undefined;
@@ -933,7 +933,7 @@ export function categorySource(
 }
 
 /**
- * The definition block of a type as listed data (item 18): what it is, its names, routes, word
+ * The definition block of a type as listed data: what it is, its names, routes, word
  * slots, variants and settings, and whether it is the built-in, the project's copy or its own.
  */
 export function typeDefinition(name: string): Record<string, unknown> | undefined {

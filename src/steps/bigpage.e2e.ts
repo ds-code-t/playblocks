@@ -1,4 +1,4 @@
-// A page of 3,000 rows, the cap for torture and stress pages (first run at 20,000 rows in Grok's Casita retest, 2026-12-06, part G): `click the 100th "Go" Button`
+// A page of 3,000 rows, the cap for torture and stress pages : `click the 100th "Go" Button`
 // took 22 s per click because the step found its element seven times, each a pass over every row.
 // Now a step finds it once and, where that was slow, holds it for the rest of the step; the first
 // slow find says so in the run log, against the step budget.

@@ -40,7 +40,7 @@ export interface Session {
   snaps: number;
   logs: LogEntry[];
   network: NetEntry[];
-  /** The page's event stream (Phase 51): console, errors, network, input, DOM, ... */
+  /** The page's event stream: console, errors, network, input, DOM,... */
   watch?: Watch;
   /** One DevTools session for commands and subscriptions. Not one per call. */
   cdp?: CDPSession;
@@ -192,7 +192,7 @@ export class SessionManager {
 
   /** Start a desktop session on a Windows app or window. */
   async startDesktop(target: { app?: string; window?: string; pid?: number }): Promise<Session> {
-    // Windows, Mac or Linux: the platform's accessibility API behind one desktop driver (Phase 64).
+    // Windows, Mac or Linux: the platform's accessibility API behind one desktop driver.
     const { desktopDriver } = await import('../steps/index.ts');
     const driver = await desktopDriver(target);
     return this.adopt(driver);
@@ -245,7 +245,7 @@ export class SessionManager {
   }
 
   /**
-   * Reopen a browser session's page as another device (call 14, for agents): a new context with
+   * Reopen a browser session's page as another device (for agents): a new context with
    * the device's size, touch, mobile flag and browser identity, at the same address. The old one closes.
    */
   async reopenAs(s: Session, options: Record<string, unknown>): Promise<void> {
@@ -386,7 +386,7 @@ export class SessionManager {
         url: closed ? undefined : s.page?.url(),
         current: s.id === this.current,
         startedAt: s.startedAt,
-        // What a person would see at a glance: the window gone, or a dialog waiting (HCR-35, 40).
+        // What a person would see at a glance: the window gone, or a dialog waiting.
         ...(closed ? { closed: true } : {}),
         ...(dialog ? { blocked: dialog } : {}),
       };
@@ -406,7 +406,7 @@ export function dialogLine(s: Session): string | undefined {
  */
 export function blockedBy(s: Session): void {
   // A browser session whose page was closed (the person closed the window, or it crashed) says so
-  // at once, not with the driver's own words (HCR-40, 2026-12-14 evening).
+  // at once, not with the driver's own words.
   if (s.kind === 'browser' && s.page?.isClosed?.())
     throw new PbError('E_STATE', `the page of session ${s.id} was closed`, {
       possibleCause:

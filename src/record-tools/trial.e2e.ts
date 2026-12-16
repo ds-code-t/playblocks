@@ -1,4 +1,4 @@
-// A field trial end to end (Phase 63): the kit, a trial started, every CLI call logged, the agent's
+// A field trial end to end: the kit, a trial started, every CLI call logged, the agent's
 // own words, the report written when it stops, and the dashboard's Trials page data.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// The machine server's own certificate (Dan, 2026-12-06, design part 7: TLS). A machine without a
+// The machine server's own certificate (TLS). A machine without a
 // certificate from the organisation gets a self-signed one on first start, written beside its
 // state; initiators pin its SHA-256 fingerprint (from the machines list, or trusted on first use and
 // remembered). Built here with node:crypto alone (no OpenSSL on the machine, no dependency): an

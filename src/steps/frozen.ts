@@ -208,7 +208,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
     };
     // Hit tests, as a live capture does for what one can act on: an element whose middle shows
     // another element is under it (a dialog, a band), so the frozen snapshot's human view sees the
-    // cover too (composite deep test). The cover gets an id; the covered element points to it.
+    // cover too. The cover gets an id; the covered element points to it.
     const coverIds = new Map<Element, string>();
     const covered = new Map<Element, string>();
     const actable = Array.from(

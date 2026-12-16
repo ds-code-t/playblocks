@@ -1,4 +1,4 @@
-// Views of the complete copy (Dan, voice, 2026-12-06 01:47, call 14, locked: build now).
+// Views of the complete copy.
 //
 // - Other sizes: the copy opened at other window sizes, and one element's level at each ("off the
 //   page at 390x844, visible at 1280x800"). Run on request or after a failure, never on normal steps.

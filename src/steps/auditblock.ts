@@ -1,4 +1,4 @@
-// The audit toggle (Phase 58).
+// The audit toggle.
 // The cascading setting `audit` runs a Lighthouse timespan from the start of the block that switches
 // it on to its end, covering the block's own steps and everything nested in it. Every moment of the
 // test belongs to the innermost block that set `audit`: a nested block that switches it off, or on

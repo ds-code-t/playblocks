@@ -17,7 +17,7 @@ export type Relation =
   | 'below'
   | 'left of'
   | 'right of'
-  /** "the Section containing the "Total" Text" (batch 5, item 14): the element holds a match. */
+  /** "the Section containing the "Total" Text": the element holds a match. */
   | 'contains';
 
 export interface Description {
@@ -97,16 +97,16 @@ export const STATES: string[] = [
   'focused',
   'editable',
   'read-only',
-  // The predicate words (batch 5, item 19): visible and displayed (shown), invisible (present but
+  // The predicate words: visible and displayed (shown), invisible (present but
   // not shown). As filters they keep those of the set.
   'visible',
   'displayed',
   'invisible',
-  // Added 2026-12-05 (states, Dan 22:16, locked): src/describe/states.ts.
+  // The states: src/describe/states.ts.
   ...NEW_STATE_NAMES,
 ];
 
-/** The filter a "not" turns a state into (item 19: "not displayed" keeps the hidden ones). */
+/** The filter a "not" turns a state into ("not displayed" keeps the hidden ones). */
 const OPPOSITE: Record<string, string> = {
   displayed: 'invisible',
   visible: 'invisible',
@@ -286,7 +286,7 @@ function parseHead(tokens: Token[], src: string): Description {
       d.exact = false;
       continue;
     }
-    // "that are not displayed", "which is visible" (batch 5, item 19): states as filters after the
+    // "that are not displayed", "which is visible": states as filters after the
     // type. "not displayed" and "not visible" keep the hidden ones of the set.
     if (w === 'that' && /^(is|are)$/i.test(tokens[i + 1]?.text ?? '')) {
       let k = i + 2;
@@ -302,13 +302,13 @@ function parseHead(tokens: Token[], src: string): Description {
     words.push(t.text);
   }
   // "group", "parent group", "grandparent group" in lowercase are the group modifier, not the Group
-  // element type (Dan, 2026-12-05 23:45, locked: lowercase words are modifiers).
+  // element type (lowercase words are modifiers).
   const g = /^(?:(parent|grandparent)\s+)?group$/.exec(words.join(' '));
   if (g) {
     d.group = g[1] === 'grandparent' ? 2 : g[1] === 'parent' ? 1 : 0;
     words.length = 0;
   }
-  // "the parent Section", "the grandparent Section" (the same step as for groups, Dan 2026-12-06).
+  // "the parent Section", "the grandparent Section" (the same step as for groups).
   const up = /^(parent|grandparent)$/.exec(words[0] ?? '');
   if (up && words.length > 1 && getCategory(words.slice(1).join(' '))) {
     d.parentLevel = up[1] === 'parent' ? 1 : 2;
@@ -351,7 +351,7 @@ function parseHead(tokens: Token[], src: string): Description {
 
 /** Parse an element description. */
 export function parseDescription(src: string): Description {
-  // "the item of the 2nd Row" (lowercase item, Dan 2026-12-05 23:45, locked).
+  // "the item of the 2nd Row" (lowercase item).
   const it = /^(?:the\s+)?item\s+of\s+([\s\S]+)$/.exec(src.trim());
   if (it) return { ...parseDescription(it[1]), item: true };
   const tokens = tokenize(src.trim());

@@ -31,7 +31,7 @@ export interface Engine {
   roleSets: Map<string, [string, string]>;
   /**
    * A run of capitalised words no definition names is read as a type of its own, marked `open`
-   * (the fallback definition `Custom *`, lexicon row 9, held 2026-12-11 09:55 to 10:00): a project
+   * (the fallback definition `Custom *`): a project
    * reads its own types this way. The proof is the same: a type is one lexeme whatever its name.
    */
   openNames?: boolean;

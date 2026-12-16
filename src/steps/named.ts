@@ -21,7 +21,7 @@ import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from './settings.ts';
 
-// Each type's definition sets its default value (`defaultValue` in its definition, G170).
+// Each type's definition sets its default value (`defaultValue` in its definition).
 useTypeDefaultValue((type) => getCategory(type)?.defaultValue);
 useNamedFallback(() => {
   const v = (currentSettings() as { namedFallback?: string }).namedFallback;

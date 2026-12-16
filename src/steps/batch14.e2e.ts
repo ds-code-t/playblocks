@@ -1,5 +1,5 @@
-// Batch 14 (design.md, locked 2026-12-08 09:34): G158, an unfilled template that is used is a
-// warning and a flag, and a later failure names the flagged step; G135's registry on a real failure.
+// An unfilled template that is used is a warning and a flag, and a later failure names the
+// flagged step; the cause registry on a real failure.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

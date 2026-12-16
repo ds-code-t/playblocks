@@ -202,7 +202,7 @@ export const test = dataTest.extend<StepFixtures>({
         }
         await finishWatch(info).catch(() => {});
         await closeTestSessions(info);
-        // Apps the test launched are closed; windows it only found stay open (Phase 61).
+        // Apps the test launched are closed; windows it only found stay open.
         await closeTestApps(info);
         // The locks the test held for itself (the machine's desktop) go with it.
         releaseTestLocks(info);
@@ -255,8 +255,8 @@ export const test = dataTest.extend<StepFixtures>({
       if (st.reportPortal !== 'off' && st.reportPortal.pictures)
         info.annotations.push({ type: RP_PICTURES_ANNOTATION, description: st.reportPortal.pictures });
     } catch {}
-    // While the pages are still open: finish the test's audits (Phase 58), then save the failure
-    // recording, or just stop it (Phase 57).
+    // While the pages are still open: finish the test's audits, then save the failure
+    // recording, or just stop it.
     await finishAudits(info).catch(() => undefined);
     // A failed test keeps the complete copy of its page and the composite, before anything
     // else touches the page.

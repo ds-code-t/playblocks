@@ -1,4 +1,4 @@
-// JSONata inside {{ }} (Dan, 2026-12-02: "one engine for references"). A plain dotted path is
+// JSONata inside {{ }} ("one engine for references"). A plain dotted path is
 // already valid JSONata, so every reference without a prefix is a JSONata expression: a simple
 // path is a normal lookup; filters, partial matches, $ functions and positions just work.
 //

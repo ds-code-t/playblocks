@@ -1,4 +1,4 @@
-// Large saved values as plain files (held by Dan on 2026-12-11 17:45 to 17:58, not locked). A large
+// Large saved values as plain files. A large
 // value is a file on disk named by a fingerprint of its content, and what is kept in its place is a
 // small reference to it. Binary values always go to a file; text and parsed data go to a file when
 // they are larger than the limit (1 MB unless set). The files sit in the run's own folder, beside

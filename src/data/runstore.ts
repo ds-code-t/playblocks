@@ -1,4 +1,4 @@
-// The run store (Dan, 2026-12-02, new call 5): one global store for the whole run, shared by all
+// The run store: one global store for the whole run, shared by all
 // tests and all parallel workers. Workers are separate processes, so it is a small file with a
 // lock, not memory. Any test can save to it, read it and change it; the next run starts without
 // it (the reporter deletes it when a run starts). Using it is always opt-in (principle 15).
@@ -21,7 +21,7 @@ import { Scope, useRunStore, type ValueMeta } from './scope.ts';
 import { syncPost } from './syncpost.ts';
 
 /**
- * Where the run map is held when it is not this computer's file (2026-12-06, design part 7): in
+ * Where the run map is held when it is not this computer's file: in
  * whole-run mode the tests run on a machine and the map is held by the initiator, reached through
  * the machine's own server (which keeps it for the run when no initiator serves it). Set by the
  * run's start: PLAYBLOCKS_RUN_MAP (the server's https address), PLAYBLOCKS_RUN_MAP_KEY (the

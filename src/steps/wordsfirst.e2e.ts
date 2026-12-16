@@ -159,7 +159,7 @@ for (const which of ['chromium', 'firefox'] as const) {
       await (await locate(page, parseDescription('the "Qty" Column header'))).first().textContent(),
       'Qty',
     );
-    // The predicate words (item 19).
+    // The predicate words.
     await runSentence(page, 'ensure the "Gone" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is invisible', { timeout: 500 });

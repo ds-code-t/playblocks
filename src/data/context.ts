@@ -128,7 +128,7 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
 /** Flows' own scopes: who writes an ordered linked map's entry from inside one. */
 const flowScopes = new WeakSet<Scope>();
 
-// Who writes now (an ordered linked map's default key, 2026-12-06): the innermost flow, else the test.
+// Who writes now (an ordered linked map's default key): the innermost flow, else the test.
 useWriter(() => {
   for (let s: Scope | undefined = als.getStore(); s; s = s.parent) if (flowScopes.has(s)) return s.name;
   try {
@@ -269,7 +269,7 @@ const scopeEnders = new WeakMap<Scope, (() => Promise<void>)[]>();
 
 /**
  * Run fn when a block's scope ends (passed or failed), before its step closes: for work that spans
- * a block, such as an audit (Phase 58). Errors in fn are ignored.
+ * a block, such as an audit. Errors in fn are ignored.
  */
 export function onScopeEnd(scope: Scope, fn: () => Promise<void>): void {
   const list = scopeEnders.get(scope) ?? [];
@@ -459,7 +459,7 @@ export interface FlowCallOptions {
   bringSettings?: boolean;
   asIfNested?: boolean;
   /**
-   * Templates still unfilled in the input as it was resolved (unfilled templates, Grok's step 6):
+   * Templates still unfilled in the input as it was resolved (unfilled templates):
    * the input values that hold them keep them, to fill when read inside the flow.
    */
   holes?: string[];
@@ -623,7 +623,7 @@ export function allFlows(): Flow<unknown>[] {
 }
 
 /**
- * The values of the step a call is nested in (Dan, 2026-12-03, locked: "pass the parent's map"),
+ * The values of the step a call is nested in ("pass the parent's map"),
  * to pass into a flow, a test or a service call: inside a repeat for every row, the current row's
  * values. Names starting with $ ($current, $loop) and the row itself are left out.
  */

@@ -99,7 +99,7 @@ const isSpec = (file: string) => /\.(spec|test)\.[cm]?[jt]s$/.test(file);
 export type PathTarget =
   | { kind: 'flow'; flow: Flow<unknown> }
   | { kind: 'test'; file: string; title: string }
-  /** A service call kept as data (2026-12-04: calls are ordinary things the run block runs). */
+  /** A service call kept as data (calls are ordinary things the run block runs). */
   | { kind: 'call'; def: Record<string, unknown>; file: string };
 
 /** Find what a path reference names. */

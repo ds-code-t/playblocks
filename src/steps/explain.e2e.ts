@@ -1,4 +1,4 @@
-// Grok's composite check (PR #5, part 3), as a regression: failures say what the composite knows,
+// The composite's failures as a regression: failures say what the composite knows,
 // a closed tab fails at once with what a person would do first, a transparent button is not
 // clicked, and passwords typed into fields are masked in every file about the failure.
 import assert from 'node:assert/strict';

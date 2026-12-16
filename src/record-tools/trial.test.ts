@@ -1,4 +1,4 @@
-// The measured part of a field trial (Phase 63): time to the first useful action, dead ends, per
+// The measured part of a field trial: time to the first useful action, dead ends, per
 // tool numbers, channel round trips; and the shape of the agent's own words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

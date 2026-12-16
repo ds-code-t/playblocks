@@ -1,4 +1,4 @@
-// Triage (Phase 59): the routine for a reported or found
+// Triage: the routine for a reported or found
 // failure, like finding a leak in plumbing, in one call that gives back a few lines:
 //   1. find the matching test (by title, or by the error's text);
 //   2. its history: when it first failed, every time or only sometimes;
@@ -128,7 +128,7 @@ export function triage(cwd: string, target: string): Triage {
     else {
       changed = true;
       lines.push('Not the same test: its code changed between the last pass and the first failure.');
-      // Which lines (field trial 2026-12-04: the verdict named no line).
+      // Which lines (the verdict named no line).
       lines.push(...changedLines(raw(lastPass), raw(firstFail)).map((l) => `  ${l}`));
     }
   }

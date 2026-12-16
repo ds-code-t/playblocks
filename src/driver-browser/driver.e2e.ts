@@ -179,7 +179,7 @@ test('C8: an unnamed control is named by the accessibility tree; the top layer p
     await page.evaluate(() => (document.getElementById('p') as any).showPopover());
     const file = await new BrowserDriver(page).snapshot();
     const snap = new Snapshot(file);
-    // A name only a screen reader hears: full mode (human mode names what a person sees, Dan 2026-12-06).
+    // A name only a screen reader hears: full mode (human mode names what a person sees).
     const g = queryOne(snap, 'the "Settings" Button', { mode: 'full' });
     assert.equal(g.ref, snap.nodes.find((n) => n.el.getAttribute('id') === 'g')?.ref);
     assert.ok(file.sources?.some((s) => s.name === 'ax-browser'));

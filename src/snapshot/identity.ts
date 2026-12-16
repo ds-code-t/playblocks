@@ -31,9 +31,9 @@ export interface Fingerprint {
    * the row, list item or card around it, less its own text. Says which of the lookalikes it is.
    */
   context?: string;
-  /** A stable key of its row or item (row id, data-key, the grid's row index; item 13). */
+  /** A stable key of its row or item (row id, data-key, the grid's row index). */
   key?: string;
-  /** Its row or item among the items beside it: their texts in order and its place (item 13). */
+  /** Its row or item among the items beside it: their texts in order and its place. */
   lineup?: { texts: string[]; pos: number };
   /**
    * The trusted key of its nearest meaningful container: `attr=value` of the first
@@ -214,7 +214,7 @@ function itemOf(snap: Snapshot, n: SNode): SNode | undefined {
   return CONTEXT_ROLES.has(n.role) ? n : snap.ancestors(n).find((a) => CONTEXT_ROLES.has(a.role));
 }
 
-/** The row's stable key and its neighbour line-up (item 13, batch 5). */
+/** The row's stable key and its neighbour line-up. */
 function rowFacts(snap: Snapshot, n: SNode): Pick<Fingerprint, 'key' | 'lineup'> {
   const item = itemOf(snap, n);
   if (!item) return {};
@@ -236,7 +236,7 @@ function rowFacts(snap: Snapshot, n: SNode): Pick<Fingerprint, 'key' | 'lineup'>
 }
 
 /**
- * Whether the neighbour line-up puts this node's row where the remembered one was (item 13): the
+ * Whether the neighbour line-up puts this node's row where the remembered one was: the
  * same place among the same neighbours, and, for an element inside a row, the same place in it.
  */
 function linedUp(snap: Snapshot, f: Fingerprint, n: SNode): boolean | undefined {
@@ -303,7 +303,7 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (structuralPath(n) === f.structure) s += 0.5;
   if (f.visible && n.level === 'hidden') s -= 2;
   if (f.context) s += 2 * similar(f.context, contextOf(snap, n) ?? '');
-  // A stable key keeps a row the same row; the neighbour line-up is one more clue (item 13).
+  // A stable key keeps a row the same row; the neighbour line-up is one more clue.
   if (f.key) {
     const k = rowFacts(snap, n).key;
     if (k === f.key) s += 4;
@@ -324,8 +324,8 @@ export function identifies(f: Fingerprint, n: SNode, snap?: Snapshot): boolean {
   if (f.visible && n.level === 'hidden') return false;
   // Its nearest meaningful container's key changed: a different element, not the same one moved.
   if (snap && otherAnchor(snap, f, n)) return false;
-  // A stable key, or the neighbour line-up, keeps a row the same row whatever its text says now
-  // (item 13): a complete rename is not gone.
+  // A stable key, or the neighbour line-up, keeps a row the same row whatever its text says now:
+  // a complete rename is not gone.
   // The key and the line-up name the row; an element inside the row must still be itself (its own
   // name), or a cell that took a removed cell's place would pass for it.
   if (snap && n.role === f.role && n.tag === f.tag) {

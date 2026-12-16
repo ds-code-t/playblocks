@@ -13,7 +13,7 @@ export function modifierOf(adverb: string | undefined): string | undefined {
   return definitionOf('modifier', adverb) ? adverb : undefined;
 }
 
-/** What each comparing adverb binds to: the value the runner stores (A43, the Workbench menus). */
+/** What each comparing adverb binds to: the value the runner stores (the Workbench menus). */
 export function comparingAdverbs(): [string, 'normal' | 'ignore-case' | 'exact'][] {
   return modifierNames().flatMap((w): [string, 'normal' | 'ignore-case' | 'exact'][] => {
     const m = storedMode(w);

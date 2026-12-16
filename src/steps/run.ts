@@ -502,7 +502,7 @@ function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boole
 }
 
 /**
- * How the words-first locator reached an element (batch 5: every answer logs its route), read in
+ * How the words-first locator reached an element (every answer logs its route), read in
  * the page with the same function the engine runs. Only for the deep log.
  */
 const routeFn = new Function(
@@ -732,7 +732,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       loc = keep(loc, tree);
       continue;
     }
-    // Shown or not (batch 5, item 19): visible and displayed keep
+    // Shown or not: visible and displayed keep
     // the shown ones; invisible and hidden keep those present but not shown (by default they agree;
     // a type can tell them apart).
     if (s === 'visible' || s === 'displayed' || s === 'invisible' || s === 'hidden') {
@@ -866,7 +866,7 @@ export async function locate(
       possibleCause:
         'this may be because a group is only a context for what is in it (every Row in the 2nd group)',
     });
-  // "the first Cell with the text "Ann"" counts first, then filters (batch 5, item 14): the first
+  // "the first Cell with the text "Ann"" counts first, then filters: the first
   // Cell, if its text is Ann. "the first "Ann" Cell" filters first.
   if (d.spelling?.textWord === 'with the text' && d.ordinal !== undefined && d.text !== undefined) {
     const counted = await locate(
@@ -906,7 +906,7 @@ export async function locate(
   );
   if (rowCtx && d.category && getCategory(d.category)?.routes?.length && !rowBandNow) {
     // Only where no row markup holds the words at all: a marked-up row is named by its label
-    // cell (on a clue) or its whole text, never guessed (item 13).
+    // cell (on a clue) or its whole text, never guessed.
     const rows = await locate(
       page,
       { ...rowCtx.target, exact: false, match: undefined, every: true },
@@ -1003,7 +1003,7 @@ async function locateIn(
     const byLabel = await sectionsByLabel(root, d);
     if (byLabel) base = base.or(byLabel);
   }
-  // "containing the "Total" Text" (batch 5, item 14): the elements that hold a match. A position in
+  // "containing the "Total" Text": the elements that hold a match. A position in
   // the inner description counts inside each candidate first ("the Row containing the first Cell
   // with the text "Ann"": rows whose first cell is Ann).
   for (const c of d.context.filter((x) => x.rel === 'contains'))
@@ -1042,7 +1042,7 @@ const isFrameLocator = (r: Root): boolean =>
 
 /**
  * The parent (or grandparent) of a Section: the nearest container that takes in another Section's
- * label, then the next one up (Dan, 2026-12-05 23:45, locked: the same step as for groups).
+ * label, then the next one up (the same step as for groups).
  */
 async function parentOf(picked: Locator, level: 1 | 2): Promise<Locator> {
   const one = picked.first();
@@ -1155,7 +1155,7 @@ async function nodeOf(
 /**
  * What the composite says it takes to show an element no section or control names in the markup's
  * own words (a tab, a popover, a hover menu): do it when the setting "reveal" allows each step,
- * else fail at once and say what a person would do first (Grok's composite check, part 3). Covers
+ * else fail at once and say what a person would do first. Covers
  * are left to the wait (they often go away by themselves); their reason is added if it times out.
  */
 async function compositeReveal(first: Locator): Promise<void> {
@@ -1186,7 +1186,7 @@ async function compositeReveal(first: Locator): Promise<void> {
  * what, transparent, the reveal it needs), so the failure says why and not only that time ran out.
  */
 /**
- * Which filter emptied a set (item 19: "3 Links start with "A", none of them is displayed"): the
+ * Which filter emptied a set ("3 Links start with "A", none of them is displayed"): the
  * description applied one filter at a time on the composite, counting after each.
  */
 export function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): string | undefined {
@@ -1262,7 +1262,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
     const snap = new Snapshot((await pageCapture(page)).file);
     const hit = query(snap, writeTarget(t), { mode: 'full' })[0];
     if (!hit) {
-      // An empty set (item 19): name the filter that emptied it.
+      // An empty set: name the filter that emptied it.
       const line = emptiedBy(snap, t as Description, ctx.mode);
       if (line) addToError(e, `The filters: ${line}`);
       return;
@@ -1357,7 +1357,7 @@ async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Lo
 
 /**
  * Expand collapsed ancestors the way a person would, so the element can be seen. Only when the
- * setting "reveal" allows expanding (off by default, Dan 2026-12-05 22:14); otherwise a step whose
+ * setting "reveal" allows expanding (off by default); otherwise a step whose
  * element sits in a closed section fails and names the control that opens it.
  */
 export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
@@ -2275,7 +2275,7 @@ function armWait(a: StepAction, ctx: RunCtx): Promise<() => Promise<unknown>> {
 /** Answers and blocks per page and pattern, so "stop answering" can remove them. */
 const routes = new WeakMap<Page, Map<string, (u: URL) => boolean>>();
 
-/** The network in steps (Phase 52): answer, block, stop, offline, online, wait for a response. */
+/** The network in steps: answer, block, stop, offline, online, wait for a response. */
 async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const page = ctx.page;
   if (a.net === 'offline' || a.net === 'online') return page.context().setOffline(a.net === 'offline');
@@ -2307,7 +2307,7 @@ async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
 }
 
 const clocks = new WeakSet<Page>();
-/** The page's clock (Phase 52), through Playwright's clock. */
+/** The page's clock, through Playwright's clock. */
 async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   const when = () => {
@@ -2329,7 +2329,7 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
     case 'pause': {
       // Set and pause both stop the clock at that time; moving it forward then starts from there.
       // The clock starts a second early: pausing at the time itself can race the running clock
-      // ("Cannot fast-forward to the past" on a slow machine, CI 2026-12-05). A clock already past
+      // ("Cannot fast-forward to the past" on a slow machine). A clock already past
       // the time is set back first.
       const t = when();
       const before = new Date(t.getTime() - 1000);
@@ -2433,7 +2433,7 @@ async function actOnEach(
         }
       }
       const around = item && item !== el ? clip(item.textContent, 400) : '';
-      // Its row's stable key and its neighbours in order (item 13: the key and the line-up).
+      // Its row's stable key and its neighbours in order (the key and the line-up).
       const keyOf = (e: Element | null) =>
         e
           ? (e.getAttribute('data-key') ??
@@ -2548,7 +2548,7 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
 }
 
-/** The mouse phrases (Phase 52): press it on an element, release it, move it. */
+/** The mouse phrases: press it on an element, release it, move it. */
 /**
  * The path the mouse takes for this phrase: what the phrase says, else
  * its element type's default (a menu item goes horizontally first), else straight.
@@ -2621,7 +2621,7 @@ export function keysToPress(a: StepAction, text: (v: string) => string = (v) => 
 }
 
 /**
- * A key expression (Phase 52): "Control+A Backspace" presses two chords in turn; "Control[A B]"
+ * A key expression: "Control+A Backspace" presses two chords in turn; "Control[A B]"
  * holds Control while A then B are pressed; holds nest. A key held when something fails is
  * released, so the page is never left with a key down.
  */
@@ -2644,7 +2644,7 @@ async function runKeys(page: Page, expr: string): Promise<void> {
 }
 
 /**
- * Text as a compare mode sees it: one set of modes everywhere (describe/match.ts, Dan, 2026-12-03).
+ * Text as a compare mode sees it: one set of modes everywhere (describe/match.ts).
  * `lines`: the expected text has a line break, so line breaks count.
  */
 export function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {
@@ -2810,7 +2810,7 @@ async function checkState(
     // when it was missing: that is `not visible` now). By default it agrees with invisible.
     case 'hidden':
     case 'invisible': {
-      // Present but not shown (item 19): a missing element is not invisible, it is not present.
+      // Present but not shown: a missing element is not invisible, it is not present.
       const holds = async () => (await loc.count()) > 0 && !(await seen());
       return (not ? e.poll(holds, { timeout }).not : e.poll(holds, { timeout })).toBe(true);
     }
@@ -3005,7 +3005,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
   }
-  // "invisible" looks for what is present but not shown, so it looks in full (item 19).
+  // "invisible" looks for what is present but not shown, so it looks in full.
   const loc = await find(
     a.target!,
     ctx,
@@ -3405,7 +3405,7 @@ function placeOf(
   };
   const user = userInfo(currentActor(ctx.ti, ctx.caller));
   let def = pick(user[folder]) ?? pick(resolve(`{{data:${folder}}}`));
-  // An app folder (apps/<Name>/, 2026-12-04): its typed values and what its values flow worked out.
+  // An app folder (apps/<Name>/): its typed values and what its values flow worked out.
   if (def === undefined && kind === 'app') {
     const v = appValues(name);
     if (Object.keys(v).length) def = v;
@@ -3857,7 +3857,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     await refreshReserved(ctx.sentence, currentSettings().liveCache);
   let r: unknown;
   let status = 'passed';
-  // Hooks before the phrase (Phase 56): by default, the page an element action acts on is frozen
+  // Hooks before the phrase: by default, the page an element action acts on is frozen
   // first, for picture mode.
   const pos = phrasePos.get(a);
   const hookInfo = (extra: Partial<HookInfo>): HookInfo => ({
@@ -3993,7 +3993,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   // The viewer after each page interaction, when the block asks for it (setting "viewer": steps).
   if (currentSettings().viewer === 'steps' && ctx.ti && ctx.page && PAGE_VERBS.has(a.verb))
     await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
-  // Hooks after the phrase (Phase 56): by default, a screenshot after each page interaction.
+  // Hooks after the phrase: by default, a screenshot after each page interaction.
   await runHooks(
     'afterPhrase',
     hookInfo({
@@ -4323,7 +4323,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       });
       continue;
     }
-    // "in every Row, ..." (batch 5, item 19): the rest of the sentence runs once in each match; a
+    // "in every Row,...": the rest of the sentence runs once in each match; a
     // context matching several elements otherwise takes the first.
     const only =
       a.verb !== 'context'
@@ -4454,7 +4454,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
 }
 
 /**
- * Read a step (batch 17, the bare template form): as written first, where a bare {{x}} stands as a
+ * Read a step (the bare template form): as written first, where a bare {{x}} stands as a
  * value; when that does not read, the bare forms are filled in (the data side's fillWildcards) and
  * the step is read from the filled text, so a bare {{x}} can stand for a word (`click {{which}}
  * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
@@ -5315,7 +5315,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
   try {
-    // PNG (Grok's session A, 2026-12-06): a reshoot is byte-identical, PlayBlocks decodes PNG
+    // PNG: a reshoot is byte-identical, PlayBlocks decodes PNG
     // already, and on flat UI JPEG quality 60 was not smaller.
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
     // What changed on the page since the last capture, from its change log: the
@@ -5345,7 +5345,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
       await page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' });
     });
-    // Stored once (open item 33): a picture with the same bytes as this
+    // Stored once: a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
     const last = lastShot.get(ti);
@@ -5580,7 +5580,7 @@ function restsOnTrusted(want: Signature, got: Signature): boolean {
 }
 
 /**
- * In the page: whether an element a browser shows can be seen and read by a person (CS 50, 51):
+ * In the page: whether an element a browser shows can be seen and read by a person:
  * its opacity down the tree at least the floor; when it has text of its own, some of that text drawn
  * at least the "too small to read" floor (after zoom and scaling) and standing out from the colour
  * behind it by at least the ink floor (a background picture counts as standing out).
@@ -5639,7 +5639,7 @@ const readableBy = (el: Element, t: { opacity: number; text: number; ink: number
 const ownWay = new WeakSet<StepAction>();
 
 /**
- * "Depending on" (item 10, G116): when the target's type has variants with their own way for this
+ * "Depending on": when the target's type has variants with their own way for this
  * verb, find which variant the element matched (the first, in order) and run that way: a step
  * sentence with "it" standing for the element, "run <key>" for a flow or step by key, or "usual"
  * for the default. The run log says which branch ran.
@@ -6046,7 +6046,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       focusCtx(ctx);
     }
   }
-  // Desktop apps are contexts like browsers (Phase 61).
+  // Desktop apps are contexts like browsers.
   if (a.inApp) {
     const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
     const { inApp: _a, ...rest } = a;
@@ -6438,7 +6438,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const s = ctx.session;
         if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
         if (a.index !== undefined) {
-          // The Nth tab, in the order they opened (Phase 52; pickleball's Index Window).
+          // The Nth tab, in the order they opened (pickleball's Index Window).
           const t = s.pages.at(a.index > 0 ? a.index - 1 : a.index);
           if (!t) throw new PbError('E_NOT_FOUND', `there is no tab ${a.index} (${s.pages.length} open)`);
           s.current = t;
@@ -6772,7 +6772,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     } catch {
       inert = false;
     }
-    // Transparent (Grok's composite check: an opacity 0.01 button was clicked): a person cannot see it.
+    // Transparent (an opacity 0.01 button was clicked): a person cannot see it.
     if (faded < currentSettings().visibility.opacity)
       throw new PbError(
         'E_STATE',
@@ -7306,7 +7306,7 @@ export async function pb(
     return undefined;
   }
   // After the selection's last step the rest of the test's steps do nothing, so a selection that
-  // ran reports passed (Grok r4: ending the test by skipping it reported "skipped" for a good run).
+  // ran reports passed (ending the test by skipping it reported "skipped" for a good run).
   if (verdict === 'end') {
     recordEvent({ type: 'deep', kind: 'skipped', msg: `after the selection: ${sentence}` });
     return undefined;
@@ -7386,8 +7386,8 @@ export async function pb(
               if (dogs.length) watchTriggers(data.scope, dogs, ti);
             }
             if (opts.profile) useProfile(data.scope, opts.profile);
-            // A block or step may raise the failure recording for itself (Phase 57), and the audit
-            // follows the block the step is in (Phase 58).
+            // A block or step may raise the failure recording for itself, and the audit
+            // follows the block the step is in.
             await recordPage(ti, ctx.page).catch(() => undefined);
             await syncAudit(ti, ctx.page);
             if (opts.table) useTable(opts.table, data.scope);
@@ -7402,7 +7402,7 @@ export async function pb(
               ...(opts.tags?.length ? { tags: opts.tags } : {}),
               ...(opts.kind ? { kind: opts.kind } : {}),
             });
-            // Hooks before and after the step (Phase 56).
+            // Hooks before and after the step.
             const stepInfo: HookInfo = {
               moment: 'beforeStep',
               kind: 'step',

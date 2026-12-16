@@ -199,7 +199,7 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
 
 /**
  * `with a "Name" label`, `with an identifier containing "Case"`, `with a value`: a part of the thing
- * compared (`with` takes parts, 2026-12-13 01:09).
+ * compared (`with` takes parts).
  */
 function partOf(r: Reading, c: BindCtx): Filter | undefined {
   if (!isNode(r) || idOf(r) !== 'noun.value') return undefined;
@@ -946,7 +946,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   const base: StepAction = { verb: 'assert', check: mode === 'verify' ? 'verify' : 'ensure' };
   if (idOf(r) === 'check.bare') {
     const subject = operand(r.subject as Reading, c);
-    // A value on its own is judged by its truth (the false-values rule, 2026-12-03).
+    // A value on its own is judged by its truth (the false-values rule).
     if (subject.kind === 'value')
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
     const popped = bareCheck(subject);
@@ -1247,7 +1247,7 @@ function valueText(o: Operand): string {
   return o.text;
 }
 
-/** A claim in the past: the runner looks back over what the page did (two tenses, 21:21). */
+/** A claim in the past: the runner looks back over what the page did (two tenses). */
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
   const d = runnerTarget(subject);
   if (!d) throw cannot(at, c.line, 'a past check looks back at one described thing');

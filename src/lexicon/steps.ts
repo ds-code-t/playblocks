@@ -13,7 +13,7 @@ export interface Limits {
 }
 
 export type LoopHead =
-  /** for every|any|no <what> [as "name"] (batch 21, 28). */
+  /** for every|any|no <what> [as "name"]. */
   | { kind: 'for'; need: 'every' | 'any' | 'no' | 'count'; what: string; as?: string }
   /** repeat N times (a number, {{n}}, or anything read as times: `Rows count times`). */
   | { kind: 'times'; times: string }

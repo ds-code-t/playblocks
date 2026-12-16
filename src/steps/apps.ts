@@ -1,4 +1,4 @@
-// Desktop apps as contexts, exactly like browsers (Phase 61; desktop-coverage-trials decision 4).
+// Desktop apps as contexts, exactly like browsers.
 //
 // `open the "Calculator" App` launches it (owned by the user in context) and puts it in focus;
 // `switch to the "Calculator" App` focuses one the test opened, or finds an open window by its
@@ -7,7 +7,7 @@
 // $BROWSER. There is no separate desktop actor and no desktop-only code object: a phrase means
 // the same thing in a browser and in an app (src/steps/ondriver.ts runs it on the app's driver).
 //
-// Desktop steps take turns, one at a time per machine (decision 5): every input holds a lock that
+// Desktop steps take turns, one at a time per machine: every input holds a lock that
 // all workers share, and waits while the person is using the machine (shared control).
 import { profileSections } from './profiles.ts';
 import { networkEnv } from '../config/index.ts';
@@ -164,7 +164,7 @@ async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number 
     if (plan) d.graft = { port: plan.port };
     return d;
   };
-  // One desktop driver; the backend is the platform's accessibility API (Phase 64).
+  // One desktop driver; the backend is the platform's accessibility API.
   if (process.platform === 'win32') return graft(await new WindowsDriver(defaultBackend(), t).attach());
   if (process.platform === 'darwin') {
     const { jxaBackend } = await import('../driver-mac/index.ts');

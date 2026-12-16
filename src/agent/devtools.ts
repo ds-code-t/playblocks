@@ -1,4 +1,4 @@
-// DevTools operations for a live session (Phase 68). Each one is a defineOp. The heavy read
+// DevTools operations for a live session. Each one is a defineOp. The heavy read
 // (bodies, traces, the accessibility tree, matched rules) stays here and the reply stays small.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { relative, join } from 'node:path';

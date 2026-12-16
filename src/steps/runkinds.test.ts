@@ -1,4 +1,4 @@
-// run test "…" and run flow "…" (held by Dan on 2026-12-11 15:20, not locked): the run step with the
+// run test "…" and run flow "…": the run step with the
 // kind of thing it runs said. They are ordinary steps: the failure-mode slot, use as a condition,
 // saving and nested steps are the run step's own.
 import assert from 'node:assert/strict';

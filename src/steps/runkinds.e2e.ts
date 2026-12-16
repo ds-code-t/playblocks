@@ -1,4 +1,4 @@
-// run test "…" and run flow "…" in a real project (held by Dan on 2026-12-11 15:20, not locked):
+// run test "…" and run flow "…" in a real project:
 // the kind is said, so only that kind is run; a written name finds the one test with that title.
 // The same project holds the raw phrase's test, to start Playwright once.
 import assert from 'node:assert/strict';

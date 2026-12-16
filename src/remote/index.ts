@@ -1,4 +1,4 @@
-// Remote machines (design part 7): the machine server, the initiator's client, the relay, the queue
+// Remote machines: the machine server, the initiator's client, the relay, the queue
 // with slots and the desktop lease, the machines list with benching and load balancing, and the
 // machine installer.
 export { checkAllowEntry, ipAllowed, isLoopback } from './allow.ts';

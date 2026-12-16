@@ -105,7 +105,7 @@ export function onSecret(fn: (value: string) => void): void {
 }
 
 /**
- * The mask map (Dan, voice, 2026-12-04 11:06 to 11:58, decided): every value that gets the mark
+ * The mask map (decided): every value that gets the mark
  * (a value saved under a secret key, $mask(...), a secret: reference, a PLAYBLOCKS_SECRET_ variable)
  * goes in under its own fixed, generated id and stays there. A value's life follows the key's
  * scope: one saved for a test is dropped when that test ends, one for the run stays. Each entry
@@ -486,7 +486,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           break;
         }
       }
-      // The run store: saved "to the run" by any test in any worker (new call 5).
+      // The run store: saved "to the run" by any test in any worker.
       if (base === MISSING && layer === 'run') {
         const d = readRunStore();
         if (Object.hasOwn(d.values, head)) {
@@ -688,7 +688,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     jsonText: (x) => JSON.stringify(x === undefined ? null : x),
   };
   for (const [name, fn] of Object.entries(fns)) registerQueryFunction(name, { fn });
-  // Dates and times (Phase 52).
+  // Dates and times.
   for (const [name, [fn, help]] of Object.entries(TIME_FUNCTIONS)) {
     registerQueryFunction(name, { fn });
     FUNCTION_HELP[name] = help;
@@ -1059,7 +1059,7 @@ export function setResolveDepthLimit(n: number): void {
   depthLimit = n;
 }
 
-/** The order references resolve in, within one top-level resolve (the trace, G166). */
+/** The order references resolve in, within one top-level resolve (the trace). */
 let order: string[] = [];
 
 /** Options of the resolve in progress, for $__pbref (a sealed operand resolves with them). */
@@ -1098,7 +1098,7 @@ function resolveRef(raw: string, o: ResolveOptions): Resolved {
   }
 }
 
-// A sealed operand ('{{x}}' inside an expression, G166): resolved only when JSONata reaches it.
+// A sealed operand ('{{x}}' inside an expression): resolved only when JSONata reaches it.
 // Reached and missing, it has no value (false by the truthiness rule), with a note, not an error.
 registerQueryFunction('__pbref', {
   fn: (raw: unknown) => {
@@ -1278,7 +1278,7 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
 
 /**
  * Resolve one reference (the text inside the braces) and say whether anything was found at all: a
- * null that exists is a value, nothing found is missing (G166: empty on purpose versus missing).
+ * null that exists is a value, nothing found is missing (empty on purpose versus missing).
  */
 export function resolveReference(
   raw: string,
@@ -1360,7 +1360,7 @@ export function resolveRaw<T>(value: T, opts: ResolveOptions = {}): T {
 }
 
 /**
- * Resolve a template that may read async definitions (a where block's subflow, G166). Lazy as
+ * Resolve a template that may read async definitions (a where block's subflow). Lazy as
  * always: when the resolution reaches an async definition, that one is worked out and the template
  * is read again, every definition value already made handed back as it was (nothing runs twice).
  */

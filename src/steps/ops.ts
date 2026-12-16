@@ -85,7 +85,7 @@ const QUOTES: Record<string, { quotes: string; rule: string }> = {
 };
 
 /**
- * The parse reply an agent reads (field trial 2026-12-04): a quoted
+ * The parse reply an agent reads: a quoted
  * part is a `value` with its quote kind, the matching rule its quotes give and its role (an
  * element's text, one of its attributes, or a value of its own); never the internal `exact`,
  * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
@@ -307,7 +307,7 @@ export const profileLearnOp = defineOp({
   },
 });
 
-// Profiles as folders (batch 5, item 10, G116).
+// Profiles as folders.
 export const profileListOp = defineOp({
   name: 'profile.list',
   summary:

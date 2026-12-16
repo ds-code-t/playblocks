@@ -1,4 +1,4 @@
-// The machine installer (design part 7): `npx playblocks machine.install`, run once on the machine
+// The machine installer: `npx playblocks machine.install`, run once on the machine
 // as the test user. It installs PlayBlocks for that user and starts the machine server at each
 // logon in the user's own session, so it has the user's rights and can reach the desktop: Windows
 // through the Windows helper (a Task Scheduler task at least privilege), Linux through a systemd

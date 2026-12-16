@@ -1,4 +1,4 @@
-// What a comparison word reads (held by Dan on 2026-12-11 17:35, not locked): what the element
+// What a comparison word reads: what the element
 // holds. The text in front of a type is its identifier (what the type is found by); a part of the
 // element is compared by naming it: `the Textbox where the label contains "Nam"`, `where the
 // identifier is "name" ignoring case` (locked 2026-12-12 01:45; `labelled` and `with the label` are

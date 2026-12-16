@@ -1,4 +1,4 @@
-// Agent field trials (Phase 63; desktop-coverage-trials, section 4 and decisions 6 to 8).
+// Agent field trials.
 //
 // An AI agent in a consumer project tries PlayBlocks the way its users will and reports back.
 // `trial init` writes the kit (instructions and three scripts) into the project; `trial start`
@@ -28,7 +28,7 @@ const ORIENTING =
 export const BUDGETS = { wordyChars: 12_000, slowMs: 3_000 };
 
 export interface TrialAnswers {
-  /** Did the agent remember earlier sessions (decision 6)? */
+  /** Did the agent remember earlier sessions? */
   cold: boolean;
   /** What was missing or unclear in the guide and the replies. */
   missing?: string[];

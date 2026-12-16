@@ -1,4 +1,4 @@
-// Profiles as folders (batch 5, item 10, G116): profiles/<Name>/ with its types and settings block,
+// Profiles as folders: profiles/<Name>/ with its types and settings block,
 // includes by reference or copy, its own definitions first, a clash between includes a hard failure
 // until settled (profile.settle), and the profile in force through the `profile` setting.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { getCategory } from '../describe/index.ts';
 import { profileIncludeOp, profileListOp, profileSettleOp, profileShowOp } from './ops.ts';
 import { ensureProfile, type LearnedLike } from './profiles.ts';
 
-/** A block file's header (G155: profile.ts, catalog-map.ts). */
+/** A block file's header (profile.ts, catalog-map.ts). */
 const header = (file: string, fn: string) => readBlockFile(file, fn)?.header as Record<string, never>;
 
 test('profile.list, profile.show, profile.settle and profile.include; ensureProfile (G116)', async (t) => {

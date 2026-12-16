@@ -51,7 +51,7 @@ export function envConfig(env: Record<string, string | undefined> = process.env)
   if (env.PLAYBLOCKS_HEADED === '1') use.headless = false;
   // A Workbench person's own base URL (their preferences, never committed).
   if (env.PLAYBLOCKS_BASE_URL) use.baseURL = env.PLAYBLOCKS_BASE_URL;
-  // Workbench runs only (Phase 58): each worker's Chrome gets a debugging port of its own, so the
+  // Workbench runs only: each worker's Chrome gets a debugging port of its own, so the
   // audit toggle can attach Lighthouse to the test's own browser. The base port is picked once in
   // the main process and passed to the workers; each worker adds its index.
   if (env.PLAYBLOCKS_RUN_KIND === 'workbench') {

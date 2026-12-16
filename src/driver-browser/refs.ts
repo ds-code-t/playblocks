@@ -1,4 +1,4 @@
-// Refs of a DOMSnapshot capture and the live page (open item 3). The walker keeps its refs in the
+// Refs of a DOMSnapshot capture and the live page. The walker keeps its refs in the
 // page; a DOMSnapshot capture keeps them outside (ref to DevTools' backend node id). These map
 // between the two by a node's path: child indices from its document, a "s" hop into a shadow root
 // and an "f" hop into a frame's document.

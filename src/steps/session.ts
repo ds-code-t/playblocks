@@ -1,5 +1,5 @@
 // Users and browsers: two separate kinds of entity that may refer to each other but never
-// depend on each other (AGENTS.md principle 16, Dan 2026-12-02).
+// depend on each other (AGENTS.md principle 16).
 //
 // A user ("User Alice" in a sentence; called an actor in the code and in actors.yaml) is
 // information only: a name, credentials, settings, any other fields. Naming a user makes that

@@ -1,6 +1,6 @@
 // Per-phrase counters in a saved test's record: the change in Chrome's nodes,
 // listeners, documents and heap across each phrase, on the phrase event. Read only when the log is
-// deep or trace (the Workbench's default, open item 34): a plain run at the normal depth opens no
+// deep or trace (the Workbench's default): a plain run at the normal depth opens no
 // DevTools session for this. Chromium only; another browser records none.
 import type { CDPSession, Page } from '@playwright/test';
 import { counterDelta, readSample, type StepCounters } from '../watch/index.ts';

@@ -1,4 +1,4 @@
-// The application's own version (Dan, voice, 2026-12-04 14:00, agreed): an app's definition says
+// The application's own version: an app's definition says
 // where its version lives, and when a test opens or logs into that app PlayBlocks reads it once and
 // records it as run metadata. Tests never use it; the dashboard and agents do (when did this error
 // start?). No guessing from the HTML.

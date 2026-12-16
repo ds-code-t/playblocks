@@ -1,7 +1,7 @@
 // Named and saved elements.
 //
 // Saving or naming an element (`for every Row as "order":`, a save of an element) stores three things
-// together: the description it was found by, its trusted key (identity, batch 14), and a snapshot of
+// together: the description it was found by, its trusted key (identity), and a snapshot of
 // that element's values (only that element). `{{order}}` gives the element type's default value, set
 // in each type's definition like a toString (a Textbox its typed value, a toggle on or off, a Label
 // its text); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the

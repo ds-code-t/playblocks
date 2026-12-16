@@ -44,7 +44,7 @@ export interface Mark {
   /** Masked everywhere it could leak; works as usual in steps. */
   secret?: boolean;
   /**
-   * An ordered linked map (Dan, 2026-12-06, design part 7): each save is one entry, keyed by who
+   * An ordered linked map: each save is one entry, keyed by who
    * wrote it (the innermost named step or flow, else the test) unless the save gives a key; a key
    * written again replaces its entry and moves it last. Read as the last ({{name}}), all
    * ({{$all(name)}}), or by key ({{$linked(name, "key")}}; {{$linked(name)}} is the whole map).

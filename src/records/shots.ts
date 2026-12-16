@@ -308,7 +308,7 @@ export function compareGrids(
 }
 
 /**
- * Volatile areas, learned (Dan's open item 43, the suggestion taken): cells that change in small
+ * Volatile areas, learned (the suggestion taken): cells that change in small
  * areas between two consecutive pictures, again and again at the same place, while the rest of the
  * screen holds still (a clock, a caret, a spinner). Reported, never hidden.
  */
@@ -350,7 +350,7 @@ export interface ShotRow {
   big?: boolean;
   /** The same bytes as the step before (the only "no change"). */
   same?: boolean;
-  /** Part of chg that came from areas changing by themselves (learned; item 43). */
+  /** Part of chg that came from areas changing by themselves (learned). */
   self?: number;
   /** Scoring was off for this test (visual.score: false). */
   unscored?: boolean;
@@ -364,7 +364,7 @@ export interface ShotRow {
   ext?: string;
 }
 
-/** A change share as people read it: never "0%" for a picture whose bytes changed (item 36). */
+/** A change share as people read it: never "0%" for a picture whose bytes changed. */
 export const pct = (x: number | undefined): string =>
   !x || x <= 0 ? '0%' : x < 0.001 ? 'under 0.1%' : `${Math.round(x * 1000) / 10}%`;
 
@@ -437,8 +437,8 @@ export function processShots(
       `ignored ${volatile.size} volatile cell${volatile.size > 1 ? 's' : ''} (an area that changed by itself, step after step)`,
     );
   const ignore = new Set([...ignoreBase, ...volatile]);
-  // Kept by its bytes' hash (exact repeats once: Dan, 2026-12-06, item 33), or not kept at all
-  // (score only, G85).
+  // Kept by its bytes' hash (an exact repeat once), or not kept at all
+  // (score only).
   const put = (i: number, ext: string): string =>
     pics[i].keep === false || !v.keepPictures ? '' : storePicture(launchDir, readFileSync(pics[i].file), ext);
   let shownId = '';

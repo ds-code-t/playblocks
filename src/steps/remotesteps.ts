@@ -1,4 +1,4 @@
-// Remote machines and maps as sentences (Dan, 2026-12-06, design part 7): each is an ordinary
+// Remote machines and maps as sentences: each is an ordinary
 // phrase, so it is a phrase block in the Workbench and runs in plain Playwright tests.
 import { test as base } from '@playwright/test';
 import { PbError } from '../registry/index.ts';

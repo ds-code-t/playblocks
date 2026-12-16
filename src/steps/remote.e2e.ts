@@ -1,4 +1,4 @@
-// Remote machines over loopback (design part 7): a machine server and a relay started through the
+// Remote machines over loopback: a machine server and a relay started through the
 // CLI, an initiator's tests in remote mode (browsers through the machine's Playwright server, an
 // app through its desktop backend, the slot and the desktop lease, a desktop step with nothing
 // reserved failing at once), and the guards (version, allowlist, pinning, driver commands only).

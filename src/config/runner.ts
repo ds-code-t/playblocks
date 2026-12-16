@@ -84,7 +84,7 @@ export interface TestSummary {
   failures: string[];
   report?: string;
   /**
-   * Where a run's time went (round 10, R10-4: a nested run is about 6 times slower on Windows):
+   * Where a run's time went (a nested run is about 6 times slower on Windows):
    * starting Playwright and loading its config, then until the first test began (web server,
    * worker, browser), the first test's setup (fixtures such as the browser), the tests, and
    * from the last test's end until Playwright exited (reporters, records, shutdown).
@@ -125,7 +125,7 @@ interface JsonSuite {
 }
 
 /**
- * One failure in a line an agent can act on (field trial 2026-12-04, findings 1 and 3): the error's
+ * One failure in a line an agent can act on: the error's
  * first line, what was expected and what the page had, and where it failed, with the sentence.
  */
 export function failureText(
@@ -171,7 +171,7 @@ export function failureText(
 /**
  * Playwright exited before writing a report: say why. The first error line (where the cause is,
  * such as "Cannot find module '@playwright/test'") and the last lines, and a fix for a missing
- * package (round 8, R8-16: only the last three stack frames were kept).
+ * package (only the last three stack frames were kept).
  */
 export function noReport(code: number, output: string): PbError {
   const lines = output
@@ -325,7 +325,7 @@ export interface TestOptions {
   workers?: number;
   stream?: boolean;
   /**
-   * A run started from inside another run (a test called by path, Dan 2026-12-03): its own
+   * A run started from inside another run (a test called by path): its own
    * summary, config wrapper and output folder, and the outer run's web servers reused.
    */
   nested?: string;
@@ -350,7 +350,7 @@ export async function runTests(
   const config = writeWrapper(cwd, summaryFile, o.nested ? `.${o.nested}` : '');
   const args = [resolvePlaywrightCli(cwd), 'test', '--config', config, ...(o.files ?? [])];
   if (o.grep) args.push('--grep', o.grep);
-  // One or several Playwright projects (Dan, 2026-12-03, locked: profiles are Playwright projects).
+  // One or several Playwright projects (profiles are Playwright projects).
   if (o.project)
     for (const p of o.project
       .split(',')

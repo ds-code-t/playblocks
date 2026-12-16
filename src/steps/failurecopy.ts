@@ -250,8 +250,8 @@ export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
 
 /**
  * The values in secret-looking fields of every frame, reported as secrets when a test fails, so
- * every file written about the failure masks them, Playwright's own error-context.md included
- * (Grok's composite check, part 3). Only with the setting hideSecrets on (off by default); which
+ * every file written about the failure masks them, Playwright's own error-context.md included.
+ * Only with the setting hideSecrets on (off by default); which
  * fields count is defined in the profiles in force. Values explicitly marked secret are
  * masked anyway. Read-only; never throws.
  */

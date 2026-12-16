@@ -1,4 +1,4 @@
-// The call log of an agent field trial (desktop-coverage-trials, section 4 and decision 7). While a
+// The call log of an agent field trial. While a
 // trial is active in a project (`playblocks trial start` writes .playblocks/trial/active.json), every
 // call an agent makes through the CLI or MCP is appended to the trial's calls.ndjson: which tool,
 // where from, how long, how big the reply, whether it failed. The trial's report is worked out from

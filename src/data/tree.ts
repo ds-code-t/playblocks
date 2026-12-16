@@ -1,4 +1,4 @@
-// The data tree (Dan, 2026-12-02, new calls 3 and 4). The data root (a `data/` folder at the top
+// The data tree. The data root (a `data/` folder at the top
 // of the project by default, or PLAYBLOCKS_DATA_ROOT, or setDataRoot) is one nested value: folder
 // and file names, without their extensions, are the names of its parts, so data/users/alice.yaml
 // is users.alice. Kind folders (users, apps, pages, calls, flows, selectors, categories) that live
@@ -73,7 +73,7 @@ const TTL = process.env.TEST_WORKER_INDEX !== undefined ? Number.POSITIVE_INFINI
 
 /**
  * A name as the tree compares it: no extension, letter case, spaces and punctuation ignored
- * (Dan, 2026-12-06: "Order Items.yaml", "order-items/" and "orderItems.json" are one name).
+ * ("Order Items.yaml", "order-items/" and "orderItems.json" are one name).
  */
 export function treeNameKey(name: string): string {
   return stemOf(name)
@@ -210,7 +210,7 @@ function mountsOf(cwd: string): Map<string, string> {
       }
       if (!isDir) continue;
       const k = name.toLowerCase();
-      // The project's apps/ folder holds app folders (apps/<Name>/, 2026-12-04), read by the app
+      // The project's apps/ folder holds app folders (apps/<Name>/), read by the app
       // loader; beside a data/apps of one-file apps it is not mounted, so the two do not clash.
       if (k === 'apps' && resolve(dir) === resolve(cwd) && hasEntry(root, 'apps')) continue;
       if (kinds.has(k) && dir !== root) {

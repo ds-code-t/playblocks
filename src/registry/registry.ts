@@ -43,7 +43,7 @@ export interface OpContext {
    */
   progress?: (note: ProgressNote) => void;
   /**
-   * Who the call acts for (desktop-coverage-trials decision 8): the agent (default), or the person,
+   * Who the call acts for: the agent (default), or the person,
    * when an agent plays the person in a trial with the human-mode tools. The Workbench treats the
    * person's input as the person's own: not marked as agent input, never refused by shared control.
    */

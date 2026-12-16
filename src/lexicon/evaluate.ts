@@ -925,7 +925,7 @@ export class Evaluator<N> {
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
     } else if (how && (subject as Thing).count?.within !== undefined && how.row.shape === 'count') {
-      // A count with a margin (the backbone: `exactly 3 Rows within 1`): the number may be off by that much.
+      // A count with a margin (`exactly 3 Rows within 1`): the number may be off by that much.
       const want = this.countNumber(how.n);
       const by = (subject as Thing).count!.within!;
       pass = [...Array(2 * by + 1).keys()].some((k) => how.row.holds(passed, n, want - by + k));
@@ -936,7 +936,7 @@ export class Evaluator<N> {
   }
 
   /**
-   * What an action acts on (batch 21, 22): every and any act on each member; on an empty set every
+   * What an action acts on: every and any act on each member; on an empty set every
    * fails (the setting), any does nothing; no acts on nothing (the "no action" label).
    */
   async targets(o: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {

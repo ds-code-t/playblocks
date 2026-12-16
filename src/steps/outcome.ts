@@ -318,7 +318,7 @@ export async function works(fn: () => Promise<unknown>): Promise<boolean> {
   return (await guarded('ignore', fn)).ok;
 }
 
-/** End the test here, as passed (Phase 52): the later PlayBlocks steps are skipped and recorded so. */
+/** End the test here, as passed: the later PlayBlocks steps are skipped and recorded so. */
 export function endTest(why = ''): void {
   outcome().ended = why;
   recordEvent({ type: 'log', msg: `the test ends here${why ? `: ${why}` : ''}`, level: 'info' });
@@ -345,7 +345,7 @@ export function verify(
 }
 
 /**
- * Try (the one condition block, Dan 2026-12-05): the steps inside are the question. True when they
+ * Try (the one condition block): the steps inside are the question. True when they
  * all worked; when one fails, false, the test goes on quietly and the failure stays on the record.
  * Like `works`, but a titled step of its own in the report. With `if (await attempt(...))` the
  * steps nested under it run on yes, and an `else` runs on no.

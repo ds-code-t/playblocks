@@ -1,4 +1,4 @@
-// Desktop apps as contexts (Phase 61): the Library's sentence runner on a recorded Windows app,
+// Desktop apps as contexts: the Library's sentence runner on a recorded Windows app,
 // the app list, and the machine-wide turn every desktop input takes.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -22,7 +22,7 @@ import { driverHost, runOnDriver } from './ondriver.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const FIXTURE = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'notepad.uia.json');
-// Removed after the file's tests (round 9, R9-11: it was left in the temp folder).
+// Removed after the file's tests (it was left in the temp folder).
 process.env.PLAYBLOCKS_DESKTOP_DIR = tempDir({ after }, 'pb-desktop-');
 
 async function notepad() {

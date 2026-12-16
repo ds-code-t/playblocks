@@ -188,9 +188,9 @@ export function freezeSystem(): void {
 }
 
 /**
- * $INITIATOR (Dan, 2026-12-06, design part 7): the computer that starts the run, in the same shape
+ * $INITIATOR: the computer that starts the run, in the same shape
  * as a machine (name, os with its version and label, ip, screens, scaling, session), plus what
- * $INITIATOR always had (user, host, cpus, memoryGb, node, ci, vars, run). Screens and the session are
+ * $INITIATOR always had (user, host, cpus, memoryGb, node, vars, run). Screens and the session are
  * worked out once in the run's main process (PLAYBLOCKS_INITIATOR_FACTS).
  */
 export function initiatorValue(): Record<string, unknown> {

@@ -234,7 +234,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     .map((e) => {
       const id = (e.ref?.[0] ?? '').replace(/^img:/, '');
       const d = (e.d ?? {}) as { file?: string; keep?: boolean };
-      // A dropped picture (score only, G85) is read from where the worker left it.
+      // A dropped picture (score only) is read from where the worker left it.
       const file =
         d.keep === false
           ? d.file && existsSync(d.file)
@@ -275,7 +275,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     e.ref = s.img ? [`img:${s.img}`] : [];
   });
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
-  // The flipbook (Grok's session C): a manifest over the pictures already kept, played by the
+  // The flipbook: a manifest over the pictures already kept, played by the
   // still viewer with a playhead. Each frame shows from its own time until the next one's.
   if (shots.length) {
     const frames = shots
@@ -438,7 +438,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
         );
     }
     analysis.slow = slow;
-    // "This run changed" (Grok's session D, measured): three rules, each saying which fired. A
+    // "This run changed" (measured): three rules, each saying which fired. A
     // template never seen in the baseline; a count above the baseline's highest; a pair of
     // templates in a row the baseline never had.
     const changes: { rule: 'new template' | 'count above baseline' | 'unseen pair'; what: string }[] = [];

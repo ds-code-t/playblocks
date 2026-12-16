@@ -10,7 +10,7 @@ import type { Snapshot } from './snapshot.ts';
 
 export interface OutlineOptions {
   mode?: 'human' | 'full';
-  /** Each line ends with `fp:<12 hex>` (A29, default true). `false` leaves them off (opt-in, A45). */
+  /** Each line ends with `fp:<12 hex>` (default true). `false` leaves them off (opt-in). */
   fp?: boolean;
   /** Maximum lines (default 300). */
   max?: number;

@@ -89,7 +89,7 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
   scannedAt.set(root, Date.now());
   const out = new Map<string, Entry>();
   const skip = new Set([...IGNORED, ...extra]);
-  // Element types in profile folders (profiles/<Name>/*.selectors.yaml, G116) belong to their
+  // Element types in profile folders (profiles/<Name>/*.selectors.yaml) belong to their
   // profile, put in force by the profile setting: the catalog leaves them out.
   const walk = (dir: string, depth: number, inProfile = false) => {
     if (depth > 8) return;
