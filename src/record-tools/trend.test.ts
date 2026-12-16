@@ -133,6 +133,7 @@ test('runs.baseline, runs.trend, runs.diff, export.har and export.otel read the 
   assert.equal(runsDiff.name, 'runs.diff');
   assert.equal(exportHar.name, 'export.har');
   assert.equal(exportOtel.name, 'export.otel');
+  assert.equal(exportPerfetto.name, 'export.perfetto');
 
   const marked = (await runsBaseline.run({ run: 'Lgold/pay-0-r0', action: 'set', tag: 'golden' }, ctx)) as {
     tags: string[];
