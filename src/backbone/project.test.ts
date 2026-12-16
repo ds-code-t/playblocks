@@ -313,7 +313,7 @@ test("word tags: a tag library per profile, many tags per word, locked tags are 
 test('grammar.tags lists the tag library in force and the tags of one word', async () => {
   const reg = new Registry().add(...ops);
   const run = async (input: Record<string, unknown>): Promise<any> =>
-    (await invoke(reg, 'grammar.tags', input, { surface: SURFACES.agent, cwd: tmpdir() })).items[0];
+    (await invoke(reg, 'grammar.tags', input, { surface: SURFACES.agent, cwd: tmpdir() })).items?.[0];
   assert.deepEqual((await run({})).tags, []);
   assert.deepEqual(
     (await run({ hidden: true })).tags.map((t: { name: string; words: string[] }) => [t.name, t.words]),
