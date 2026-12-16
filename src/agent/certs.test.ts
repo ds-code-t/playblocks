@@ -49,7 +49,8 @@ test('cert.chain: the chain a site serves and why this machine does not trust it
     { address: `127.0.0.1:${port}`, proxy: false, pem: true },
     { surface: SURFACES.mcp },
   );
-  assert.equal((op.items?.[0] as { chain: { pem?: string }[] }).chain[0].pem?.trim(), CERT.trim());
+  const first = op.items?.[0] as { chain: { pem?: string }[] } | undefined;
+  assert.equal(first?.chain[0].pem?.trim(), CERT.trim());
   // With the certificate as an authority it is trusted.
   assert.equal((await fetchChain(`https://127.0.0.1:${port}/x`, { proxy: false, ca: [CERT] })).trusted, true);
 });
