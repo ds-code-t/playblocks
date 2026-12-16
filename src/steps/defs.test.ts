@@ -63,10 +63,7 @@ test('every behaviour is looked up by the key of a word in the registry', () => 
     ...Object.keys(ORDER_WORDS).map((k): [string, string] => ['order word', k]),
     ...Object.keys(DURATION_UNITS).map((k): [string, string] => ['unit', k]),
     ...valueTypeNames().map((k): [string, string] => ['value type', k]),
-    // A comparison modifier is named by its adverb in a step (docs/open-items.md).
-    ...shippedMeanings()
-      .filter((m) => m.kind !== 'modifier')
-      .map((m): [string, string] => [m.kind, m.word]),
+    ...shippedMeanings().map((m): [string, string] => [m.kind, m.word]),
   ];
   assert.ok(behaviours.length > 25);
   assert.deepEqual(

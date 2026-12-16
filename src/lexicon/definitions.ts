@@ -2,9 +2,11 @@
 // AGENTS.md principle 22): every keyword is a definition with a shipped default
 // that a type, a variant or a profile can override, with no exceptions. Kinds:
 //
-// - comparison modifiers: small flows returning true or false, chosen per comparison (`containing
-//   "x" ignoring case`); the global default is whitespace-normalised and case-sensitive (`normal`);
-//   PlayBlocks ships `ignoring case` and `as written` (no clean-up of spacing); a profile can define more or change one;
+// - comparison modifiers, keyed by the adverb a step writes: small flows returning true or false,
+//   chosen per comparison (`loosely contains "x"`); the default (`numerically`) is
+//   whitespace-normalised and case-sensitive, with numbers compared as numbers; PlayBlocks ships
+//   `loosely` (case not counted) and `precisely` and `literally` (no clean-up of spacing); a profile
+//   can define more or change one;
 // - coupling words over values (`containing`, `equaling`, `starting with`, ...), definable per what
 //   they hold (text, a number, a regex), per type, variant and profile;
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;
@@ -25,13 +27,20 @@ export interface DefScope {
 /** What a coupling word holds on its right side (row 8: "the redefinition may depend on what the word holds"). */
 export type Holds = 'text' | 'number' | 'regex' | 'element';
 
-/** A comparison modifier: does `have` meet `want` for this comparison word? `base` is the plain test. */
-export type Modifier = (
+/**
+ * A comparison modifier: does `have` meet `want` for this comparison word? `base` is the plain test.
+ * `raw`: the texts are compared as they come, spacing not tidied. `stored`: the compare mode the
+ * runner keeps for it, when it is one of the runner's own (a project's modifier has none).
+ */
+export type Modifier = ((
   have: string,
   want: string,
   word: string,
   base: (have: string, want: string) => boolean,
-) => boolean;
+) => boolean) & { raw?: boolean; stored?: 'normal' | 'ignore-case' | 'exact' };
+
+/** The comparison where a comparison names none and no setting chooses another. */
+export const DEFAULT_MODIFIER = 'numerically';
 
 /** A coupling word's own meaning over values. */
 export type Coupling = (have: unknown, want: unknown) => boolean;
@@ -200,9 +209,14 @@ export function shippedMeanings(): { kind: string; word: string }[] {
   return out;
 }
 
-/** Every modifier name in force. */
+/** Every modifier name in force: the adverbs that compare. */
 export function modifierNames(): string[] {
   return [...table.keys()].filter((k) => k.startsWith('modifier:')).map((k) => k.slice('modifier:'.length));
+}
+
+/** The compare mode the runner keeps for a comparing adverb, when it is one of the runner's own. */
+export function storedMode(adverb: string | undefined): Modifier['stored'] {
+  return definitionOf('modifier', adverb ?? DEFAULT_MODIFIER)?.def.stored;
 }
 
 function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
@@ -215,12 +229,31 @@ function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
 
 // ---------- the shipped defaults ----------
 
-/** The global default modifier: whitespace-normalised (done before), case-sensitive. */
-ship('modifier', 'normal', (h, w, _word, base) => base(h, w));
-/** Shipped: ignoring case. */
-ship('modifier', 'ignoring case', (h, w, _word, base) => base(h.toLowerCase(), w.toLowerCase()));
-/** Shipped: as written, the text as it comes with no clean-up of spacing (evaluate.ts skips it). */
-ship('modifier', 'as written', (h, w, _word, base) => base(h, w));
+const modifier = (f: Modifier, extra: { raw?: boolean; stored?: Modifier['stored'] }): Modifier =>
+  Object.assign(f, extra);
+/** Loosely: case is not counted. */
+ship(
+  'modifier',
+  'loosely',
+  modifier((h, w, _word, base) => base(h.toLowerCase(), w.toLowerCase()), { stored: 'ignore-case' }),
+);
+/** Precisely and literally: the text as it comes, spacing not tidied (evaluate.ts skips the clean-up). */
+ship(
+  'modifier',
+  'precisely',
+  modifier((h, w, _word, base) => base(h, w), { raw: true, stored: 'exact' }),
+);
+ship(
+  'modifier',
+  'literally',
+  modifier((h, w, _word, base) => base(h, w), { raw: true, stored: 'exact' }),
+);
+/** The default: whitespace-normalised (done before), case-sensitive. */
+ship(
+  'modifier',
+  'numerically',
+  modifier((h, w, _word, base) => base(h, w), { stored: 'normal' }),
+);
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });
 ship('quantifier', 'any', { check: (p) => p > 0 });

@@ -45,6 +45,8 @@ export {
   type Holds,
   type Modifier,
   modifierNames,
+  DEFAULT_MODIFIER,
+  storedMode,
   type QuantifierDef,
   resetDefinition,
   resetDefinitions,

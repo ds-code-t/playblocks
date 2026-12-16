@@ -247,6 +247,7 @@ import {
   convert,
   coreOverrides,
   DataNode,
+  DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
   writeOperand as lexWriteOperand,
@@ -4720,7 +4721,7 @@ function lexEvaluator(
   // Data elements (row 16) answer beside the page's: a query can mix them.
   return new Evaluator(withData(adapter), {
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
-    modifier: currentSettings().comparison ?? 'normal',
+    modifier: currentSettings().comparison ?? DEFAULT_MODIFIER,
     profiles: profilesNow(),
     warn: (msg) => recordEvent({ type: 'log', level: 'warn', msg }),
   });

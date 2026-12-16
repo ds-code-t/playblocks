@@ -1,12 +1,18 @@
-// A comparing adverb names a comparison modifier: the shipped ones by the table, a project's own by
-// its own name once the project defines a modifier of that name.
+// A comparing adverb names a comparison modifier: the meaning is keyed by the adverb itself, shipped
+// or a project's own once the project defines a modifier of that name.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defineDefinition, resetDefinition } from '../lexicon/index.ts';
-import { modifierOf } from './adverbs.ts';
+import { comparingAdverbs, modifierOf } from './adverbs.ts';
 
-test("a comparing adverb names its modifier: shipped by the table, a project's by its own name", (t) => {
-  assert.equal(modifierOf('loosely'), 'ignoring case');
+test("a comparing adverb names its modifier by its own name, shipped or a project's", (t) => {
+  assert.equal(modifierOf('loosely'), 'loosely');
+  assert.deepEqual(comparingAdverbs(), [
+    ['loosely', 'ignore-case'],
+    ['precisely', 'exact'],
+    ['literally', 'exact'],
+    ['numerically', 'normal'],
+  ]);
   assert.equal(modifierOf('accent-blindly'), undefined);
   const strip = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '');
   defineDefinition('modifier', 'accent-blindly', (have, want) => strip(String(have)) === strip(String(want)));

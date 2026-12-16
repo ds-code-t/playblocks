@@ -65,7 +65,7 @@ const PAGE: F[] = [
 const adapter: Adapter<F> = {
   async find(type, { name, how }) {
     // What the type is found by: here, its label, compared by the word given (none: the name match).
-    const fold = (x: string) => (name?.modifier === 'ignoring case' ? x.toLowerCase() : x);
+    const fold = (x: string) => (name?.modifier === 'loosely' ? x.toLowerCase() : x);
     const re = name?.quote === 'regex' ? new RegExp(name.text) : undefined;
     const named = (n: F) =>
       name === undefined ||
@@ -139,7 +139,7 @@ test('the identifier and the label are compared by naming them', async () => {
   assert.deepEqual(await find(box(where('identifier', undefined, V('Email')))), ['Email']);
   assert.deepEqual(await find(box(where('identifier', undefined, V('ada@example.com')))), []);
   assert.deepEqual(await find(box(where('identifier', 'contains', V('mail')))), ['Email']);
-  assert.deepEqual(await find(box(where('identifier', undefined, V('email', 'ignoring case')))), ['Email']);
+  assert.deepEqual(await find(box(where('identifier', undefined, V('email', 'loosely')))), ['Email']);
   assert.deepEqual(await find(box(where('identifier', undefined, V('email')))), []);
   assert.deepEqual(await find(box(where('identifier', 'starts with', V('N')))), ['Name', 'Notes']);
   // A pattern in front of the type: the identifier contains it.
@@ -148,7 +148,7 @@ test('the identifier and the label are compared by naming them', async () => {
   // The label itself, with any comparison word and modifier.
   assert.deepEqual(await find(box(where('label', undefined, V('Email')))), ['Email']);
   assert.deepEqual(await find(box(where('label', 'contains', V('mail')))), ['Email']);
-  assert.deepEqual(await find(box(where('label', undefined, V('EMAIL', 'ignoring case')))), ['Email']);
+  assert.deepEqual(await find(box(where('label', undefined, V('EMAIL', 'loosely')))), ['Email']);
   assert.deepEqual(await find(box(where('label', undefined, RE('Name|Email')))), ['Name', 'Email']);
   assert.deepEqual(await find(box(where('label', undefined, V('Email'), true))), ['Name', 'Notes']);
   // What it holds is named the same way.

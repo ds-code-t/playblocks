@@ -23,7 +23,7 @@ import {
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
-import { definitionOf, type Holds, type UseContext } from './definitions.ts';
+import { DEFAULT_MODIFIER, definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -350,10 +350,16 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
     if (Number.isNaN(h) || Number.isNaN(w)) return false;
     return order(h, w);
   }
-  // `as written` switches off the clean-up of spacing (held 2026-12-12 02:14: a mechanism other
-  // than `exactly`): the text is compared as it comes, spaces, tabs and line breaks included.
-  const raw = (o.modifier ?? 'normal') === 'as written';
-  const clean = raw ? (s: string) => s : norm;
+  // The comparison modifier: the one the comparison names, else the default (`numerically`:
+  // whitespace-normalised and case-sensitive). One that compares raw text skips the clean-up of spacing.
+  const name = o.modifier ?? DEFAULT_MODIFIER;
+  const m = definitionOf('modifier', name, o.at);
+  if (!m)
+    throw new PbError('E_INPUT', `no comparison modifier "${name}"`, {
+      possibleCause:
+        'this may be because the adverb is not defined in the profiles in force (loosely, precisely and literally are shipped)',
+    });
+  const clean = m.def.raw ? (s: string) => s : norm;
   const h = clean(String(have ?? ''));
   if (want instanceof RegExp || word === 'match') {
     const re = want instanceof RegExp ? want : new RegExp(String(want));
@@ -373,15 +379,6 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   const by = TEXT_WORDS[word];
   if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
   const base = (a: string, b: string): boolean => by(a, b);
-  // The comparison modifier: the one the comparison names, else the default (`normal`:
-  // whitespace-normalised, done above, and case-sensitive).
-  const name = o.modifier ?? 'normal';
-  const m = definitionOf('modifier', name, o.at);
-  if (!m)
-    throw new PbError('E_INPUT', `no comparison modifier "${name}"`, {
-      possibleCause:
-        'this may be because the modifier is not defined in the profiles in force (ignoring case is shipped)',
-    });
   return m.def(h, w, word, base);
 }
 

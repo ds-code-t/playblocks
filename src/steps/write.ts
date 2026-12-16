@@ -6,7 +6,7 @@
 // grammar's; the actions the grammar writes another way are written here, each in the wording of its
 // template (definitions in src/backbone/definitions.ts).
 import { type Description, quote } from '../describe/index.ts';
-import { writeCheck, writeOperand } from '../lexicon/index.ts';
+import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 import { comparingAdverbs, PATH_ADVERBS } from './adverbs.ts';
@@ -308,7 +308,7 @@ function writeStep0(given: StepAction): string {
     const out = writeStep0({ ...given, target: { ...rest, exact: true, text: marker } as Description });
     const re = new RegExp(`"${marker}" (\\w+)`);
     if (!re.test(out))
-      throw new NoWording(writeAction(given), 'this name compared ignoring case has no place to go');
+      throw new NoWording(writeAction(given), 'this name compared loosely has no place to go');
     return out.replace(
       re,
       (_all, type: string) => `${type} with a label that ${adv} equals "${text.replace(/"/g, '\\"')}"`,
@@ -650,7 +650,11 @@ function notOf(claim: string): string {
 /** A comparison modifier is an adverb before the verb: `literally`, `loosely`. */
 function adverbs(s: string): string {
   const VAL = String.raw`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/(?:[^/\\]|\\.)+\/`;
-  const ADV: Record<string, string> = { 'as written': 'literally', 'ignoring case': 'loosely' };
+  // The evaluator's tree keeps a comparison's modifier after its value, by its adverb.
+  const MOD = modifierNames()
+    .sort((a, b) => b.length - a.length)
+    .map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
   const FINITE: Record<string, string> = {
     equaling: 'equals',
     containing: 'contains',
@@ -660,21 +664,21 @@ function adverbs(s: string): string {
   return s
     .replace(
       new RegExp(
-        String.raw`\b(not )?(equaling|containing|starting with|ending with) (${VAL}) (as written|ignoring case)\b`,
+        String.raw`\b(not )?(equaling|containing|starting with|ending with) (${VAL}) (${MOD})\b`,
         'g',
       ),
       (_, not: string | undefined, w: string, v: string, m: string) =>
-        `that ${not ? 'does not ' : ''}${ADV[m]} ${not ? FINITE[w].replace(/s( |$)/, '$1') : FINITE[w]} ${v}`,
+        `that ${not ? 'does not ' : ''}${m} ${not ? FINITE[w].replace(/s( |$)/, '$1') : FINITE[w]} ${v}`,
     )
     .replace(
       new RegExp(
-        String.raw`\b(is not|does not equal|does not contain|is|equals|contains|starts with|ends with) (${VAL}) (as written|ignoring case)\b`,
+        String.raw`\b(is not|does not equal|does not contain|is|equals|contains|starts with|ends with) (${VAL}) (${MOD})\b`,
         'g',
       ),
       (_, w: string, v: string, m: string) =>
         w === 'is not' || w.startsWith('does not')
-          ? `does not ${ADV[m]} ${w === 'is not' ? 'equal' : w.replace('does not ', '')} ${v}`
-          : `${ADV[m]} ${w === 'is' ? 'equals' : w} ${v}`,
+          ? `does not ${m} ${w === 'is not' ? 'equal' : w.replace('does not ', '')} ${v}`
+          : `${m} ${w === 'is' ? 'equals' : w} ${v}`,
     );
 }
 

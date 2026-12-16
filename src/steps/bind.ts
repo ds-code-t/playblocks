@@ -18,6 +18,7 @@ import {
   checkQuantifiedSlots,
   DURATION_UNITS,
   hasReading,
+  storedMode,
   unitFamily,
   writeCheck,
   writeOperand,
@@ -892,9 +893,10 @@ function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exac
   const mods = [subject.modifier, claim.object.modifier].filter((m): m is string => !!m);
   if (mods.length && (subject.quote === 'regex' || claim.object.quote === 'regex')) return undefined;
   if (!mods.length) return 'plain';
-  const modes = mods.map((m) =>
-    m === 'ignoring case' ? 'ignore-case' : m === 'as written' ? 'exact' : m === 'normal' ? 'plain' : 'other',
-  );
+  const modes = mods.map((m) => {
+    const stored = storedMode(m);
+    return stored === 'normal' ? 'plain' : (stored ?? 'other');
+  });
   if (modes.includes('other') || (modes.includes('ignore-case') && modes.includes('exact'))) return undefined;
   if (modes.includes('ignore-case')) return 'ignore-case';
   if (modes.includes('exact')) return 'exact';
@@ -1009,9 +1011,9 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
           values: items.map((x) => valueText(x)),
           ...(b.claim.word === 'equals' ? { exactOptions: true } : {}),
           // `options loosely contain "red"`: the older `('red')`, any case.
-          ...(items.some((x) => x.kind === 'value' && x.modifier === 'ignoring case')
+          ...(items.some((x) => x.kind === 'value' && storedMode(x.modifier) === 'ignore-case')
             ? { compare: 'ignore-case' as const }
-            : items.some((x) => x.kind === 'value' && x.modifier === 'as written')
+            : items.some((x) => x.kind === 'value' && x.modifier && storedMode(x.modifier) === 'exact')
               ? { compare: 'exact' as const }
               : {}),
         };

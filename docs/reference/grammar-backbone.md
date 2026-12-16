@@ -340,7 +340,7 @@ says how something is done or compared
 | `loosely` | word: `loosely` |  |  | comparing | Compares loosely: case and spacing are not counted. |
 | `precisely` | word: `precisely` |  |  | comparing | Compares exactly as written, nothing cleaned up. |
 | `literally` | word: `literally` |  |  | comparing | Takes the value as plain text: no template is filled and nothing is read as a pattern. |
-| `numerically` | word: `numerically` |  |  | comparing | Compares the numbers in the values, not their text. |
+| `numerically` | word: `numerically` |  |  | comparing | The plain comparison, and the one used when none is written: spacing tidied, case counted, numbers compared as numbers. |
 | `immediately` | word: `immediately` |  |  | timing | Looks once, now, without waiting. |
 | `horizontally` | word: `horizontally` |  |  | path | The mouse moves along first, then up or down, to reach what it acts on. |
 | `vertically` | word: `vertically` |  |  | path | The mouse moves up or down first, then along, to reach what it acts on. |

@@ -27,7 +27,7 @@ export interface Value {
   vtype?: string;
   /** Value types it is read as first, in order, before `vtype` (`"{{x}}" date text`: date). */
   via?: string[];
-  /** A comparison modifier after it: `"x" ignoring case`. */
+  /** A comparison modifier after it, by its adverb: `"x" loosely` (written before the verb in a step). */
   modifier?: string;
   /** A margin written after it, as written (`5 within 1`, `2 hours within 10 minutes`). */
   margin?: string;

@@ -1764,7 +1764,7 @@ export const WORDS: WordDef[] = [
         'ensure the "Help" Text literally contains "{{name}}"',
       ],
       numerically: [
-        'Compares the numbers in the values, not their text.',
+        'The plain comparison, and the one used when none is written: spacing tidied, case counted, numbers compared as numbers.',
         'ensure the "Total" Text numerically equals "40.00"',
       ],
     },

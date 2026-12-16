@@ -67,7 +67,7 @@ test('row 9: an unknown type name goes through Custom *: tried as a custom tag, 
   );
 });
 
-test('row 3: comparison modifiers on a page: ignoring case per comparison, the comparison setting, a profile override of verify noted', async (t) => {
+test('row 3: comparison modifiers on a page: loosely per comparison, the comparison setting, a profile override of verify noted', async (t) => {
   const { browser, page } = await open('<table><tr><td>Order DONE</td></tr></table>');
   t.after(() => browser.close());
   const { setSettings } = await import('./settings.ts');
@@ -77,11 +77,11 @@ test('row 3: comparison modifiers on a page: ignoring case per comparison, the c
   await assert.rejects(ok('ensure the Cell containing "order done"'));
   await ok('ensure the Cell loosely contains "order done"');
   await withScope('step', 'lenient', async () => {
-    setSettings(currentScope(), { comparison: 'ignoring case' });
+    setSettings(currentScope(), { comparison: 'loosely' });
     await ok('ensure the Cell containing "order done"');
   });
   t.after(() => resetDefinitions());
-  defineDefinition('modifier', 'normal', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
+  defineDefinition('modifier', 'numerically', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
   await ok('ensure the Cell containing "order done"');
 });
 

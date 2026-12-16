@@ -117,7 +117,7 @@ export interface Settings {
    * G170): warn (default: the step is flagged and the run log says so), error, or silent.
    */
   namedFallback: 'warn' | 'error' | 'silent';
-  /** The comparison modifier where a comparison names none: normal by default. */
+  /** The comparison where a comparison names none, by its adverb: numerically by default. */
   comparison: string;
   /**
    * The publish block: when the block that sets it
@@ -503,7 +503,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   desktopGuide: 'chat window',
   unresolved: 'warn',
   namedFallback: 'warn',
-  comparison: 'normal',
+  comparison: 'numerically',
   publish: 'off',
   localDashboard: false,
   failureDiagnosis: 'on',
@@ -610,8 +610,8 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   comparison: {
     about:
-      'The comparison modifier a comparison uses when it names none: normal (the default: white space normalised, case-sensitive), ignoring case (shipped), as written (shipped: no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with an adverb before its word: loosely contains "x".',
-    example: "comparison: 'ignoring case'",
+      'The comparison a comparison makes when it names none, by its adverb: numerically (the default: white space tidied, case counted, numbers compared as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x".',
+    example: "comparison: 'loosely'",
   },
   namedFallback: {
     about:
@@ -1142,7 +1142,10 @@ function check(p: unknown, where: string): SettingsPatch {
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
     if (k === 'comparison' && (typeof v !== 'string' || !v.trim()))
-      throw new PbError('E_INPUT', `setting "comparison" in ${where} is the name of a comparison modifier`);
+      throw new PbError(
+        'E_INPUT',
+        `setting "comparison" in ${where} is a comparing adverb (loosely, precisely …)`,
+      );
     if (k === 'autoScroll' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "autoScroll" in ${where} is true or false`);
     if (k === 'emptyEvery' && !['fail', 'warn', 'silent'].includes(String(v)))
