@@ -1836,8 +1836,11 @@ main[data-doc] {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }
 .code-inline .cm-host {
+  min-height: 0;
   max-height: 40vh;
   overflow: auto;
+  border: 0;
+  border-radius: 6px 6px 0 0;
 }
 .code-inline-bar {
   display: flex;

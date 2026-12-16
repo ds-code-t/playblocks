@@ -36,6 +36,23 @@ test('a spec opens as blocks and saves back byte for byte', () => {
   );
 });
 
+test("a block made again with its keys in another order is still the file's own text", () => {
+  // The Workbench's blocks give a block back with its keys in their own order (Dan saw a test marked
+  // unsaved, and a save rewrote a repeat's table and dropped its comment).
+  const m = parseSpec(fixture);
+  const shuffle = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(shuffle)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v)
+              .reverse()
+              .map((k) => [k, shuffle((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  assert.equal(emitSpec(shuffle(m) as typeof m), fixture);
+});
+
 test('JSON round trip through the wire format keeps exactness', () => {
   const m = JSON.parse(JSON.stringify(parseSpec(fixture)));
   assert.equal(emitSpec(m), fixture);

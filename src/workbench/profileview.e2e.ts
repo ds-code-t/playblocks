@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { openKind } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -35,8 +36,7 @@ test('the effective view of a profile, and the ready Main Area block', async (t)
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
   // The Main Area: ready, undefined, pinned at the top of the project's element types.
-  await page.click('#itab-defs');
-  await page.click('.pf-kind[data-kind="type"]');
+  await openKind(page, 'type');
   await page.waitForSelector('.pf-pinned.main-area:not(.defined)');
   assert.match(
     (await page.getAttribute('.pf-pinned.main-area button', 'title')) ?? '',

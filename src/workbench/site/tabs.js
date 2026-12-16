@@ -18,6 +18,7 @@
    *   dirty(): boolean, show(): void, hide(): void, save(): Promise<unknown>, discard?(): void}}[]}
    */
   const tabs = [];
+  const DRAG_TAB = 'application/x-playblocks-tab';
   /** Per file of the canvas: the text it was opened or saved with, whether it differs, its held edits. */
   const files = new Map();
   const fileOf = (f) => {
@@ -62,6 +63,8 @@
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(t.key === active));
       b.dataset.tab = t.key;
+      // A test's tab dragged to the canvas's right half opens beside the open test (Split right).
+      if (!t.doc) b.draggable = true;
       const dirty = dirtyOf(t);
       b.title =
         (t.doc?.title ?? (t.test ? `${t.file} › ${t.test === 'setup' ? 'File setup' : t.test}` : t.file)) +
@@ -281,6 +284,31 @@
     $('#tabs')?.addEventListener('auxclick', (e) => {
       const b = e.target.closest('[data-tab]');
       if (b && e.button === 1) close(b.dataset.tab).catch((err) => app().status(err.message, true));
+    });
+    $('#tabs')?.addEventListener('dragstart', (e) => {
+      const b = e.target.closest?.('[data-tab]');
+      if (!b) return;
+      e.dataTransfer.setData(DRAG_TAB, b.dataset.tab);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    const canvas = $('#blockly');
+    canvas?.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer?.types?.includes(DRAG_TAB)) return;
+      const r = canvas.getBoundingClientRect();
+      if (e.clientX > r.left + r.width / 2) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    canvas?.addEventListener('drop', (e) => {
+      const key = e.dataTransfer?.getData(DRAG_TAB);
+      if (!key) return;
+      e.preventDefault();
+      const t = find(key);
+      if (t && !t.doc && activeFile() && t.file !== activeFile())
+        app()
+          .openSplit(t.file)
+          .catch((err) => app().status(err.message, true));
     });
     // Right-click a tab: Split right (its file beside the open test), Close, Close the others.
     $('#tabs')?.addEventListener('contextmenu', (e) => {

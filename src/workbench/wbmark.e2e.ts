@@ -62,9 +62,9 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   await page.mouse.wheel(0, 200);
   await page.waitForTimeout(200);
   assert.notDeepEqual(await root.locator('text.pb-mark-word').boundingBox(), before1);
-  // A built-in block in the toolbox, a control and an Explorer row; snap lists the marks.
+  // A built-in block in the profile's tree, a control and an Explorer row; snap lists the marks.
   await agent('wb.mark', 'palette:pb_if', '--style', 'point', '--note', 'Drag this in');
-  assert.equal(await page.locator('g[data-pb="palette"][data-pb-mark="point"]').count(), 1);
+  assert.equal(await page.locator('#profile-editor [data-pb="palette"][data-pb-mark="point"]').count(), 1);
   await agent('wb.mark', 'button:file.save', '--style', 'done');
   await agent('wb.mark', 'row:users/admin', '--reveal');
   const snap = await agent('wb.snap');
@@ -74,8 +74,8 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   await agent('wb.tab', '--select', 'tests/a.spec.ts');
   // A component not showing: an error naming how to show it.
   await agent('wb.layout', '--inspector', '{"collapsed": true}');
-  assert.match(await fails('wb.mark', 'itab:info'), /not showing/);
-  await agent('wb.mark', 'itab:info', '--reveal');
+  assert.match(await fails('wb.mark', 'palette:pb_line'), /not showing/);
+  await agent('wb.mark', 'palette:pb_line', '--reveal');
   await agent('wb.unmark', '--all');
   assert.equal(await page.locator('[data-pb-mark]').count(), 0);
 

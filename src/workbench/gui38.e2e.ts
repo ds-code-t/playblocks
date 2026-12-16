@@ -62,7 +62,9 @@ test('the agent drives the Workbench window: open, select, code, log, dashboard,
   assert.equal(await page.isVisible('#code-view'), true);
   assert.match(await page.inputValue('#code-text'), /save "second" as "other"/);
   await ok(agent('wb', 'view', 'log'));
-  await page.waitForFunction(() => /resolved values/.test(document.querySelector('#log')!.textContent!));
+  await page.waitForFunction(
+    () => (document.querySelector('#last-run') as HTMLSelectElement).value === 'resolved',
+  );
   assert.equal(((await ok(agent('wb', 'state'))) as { view: string }[])[0].view, 'log');
   await ok(agent('wb', 'view', 'blocks'));
   assert.equal(await page.isVisible('#blockly'), true);

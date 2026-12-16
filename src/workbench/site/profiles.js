@@ -170,6 +170,7 @@
     }
     S.loading = false;
     draw();
+    if (S.kind === 'playwright') await window.pbApp?.showMasterPanel?.();
     drawInspector();
     if (mapDoc?.section.classList.contains('on')) drawMap();
     return { profile: S.at, kind: S.kind, entries: S.all.length };
@@ -321,6 +322,29 @@
         <span class="pf-count muted">${count}</span>${extra}</button>
       ${open ? html`<ul role="group">${body()}</ul>` : nothing}</li>`;
   }
+  /** A word's forms and where it stands, from the grammar, once per word: shown on hover. */
+  const formsSeen = new Map();
+  function showForms(n, el) {
+    if (NOT_WORDS.has(n.defKind) || n.defKind === 'type' || n.defKind === 'valuetype') return;
+    const key = `${n.defKind}:${n.name}`;
+    const put = (line) => {
+      if (line && !el.title.includes(line)) el.title = `${el.title}\n${line}`;
+    };
+    if (formsSeen.has(key)) return put(formsSeen.get(key));
+    formsSeen.set(key, '');
+    call('grammar.lookup', { word: n.name })
+      .then(([r]) => {
+        const hit = (r.hits ?? []).find((h) => h.key === n.name && h.kind === n.defKind) ?? r.hits?.[0];
+        if (!hit) return;
+        const forms = (hit.forms ?? []).map((f) => f.text).join(', ');
+        const line = [forms ? `forms: ${forms}` : '', hit.where ? `where: ${hit.where}` : '']
+          .filter(Boolean)
+          .join(' · ');
+        formsSeen.set(key, line);
+        put(line);
+      })
+      .catch(() => {});
+  }
   /** One entry as its block: the colour of the block it makes, its mark as the leaf's edge. */
   function leaf(n) {
     const greyed = n.runWide && S.at !== ROOT;
@@ -344,6 +368,7 @@
       title=${forms}
       @click=${() => select(n)}
       @dblclick=${() => openEntry(n)}
+      @mouseenter=${(e) => showForms(n, e.currentTarget)}
       @contextmenu=${(e) => menu(e, n)}
       @dragstart=${(e) => dragStart(e, n)}>
       <span class="pf-dot" aria-hidden="true">${n.mark === 'own' || n.mark === 'overrides' ? '●' : ''}</span>
@@ -839,6 +864,8 @@
       best.connect(prev);
       if (after && b.nextConnection) b.nextConnection.connect(after.previousConnection);
     }
+    // A phrase left loose is a step of its own, as when it is dragged from anywhere else.
+    if (window.pbSentence?.isPhrase(b) && !b.getParent()) window.pbSentence.dropLoose(b);
     b.select?.();
   }
 
@@ -938,7 +965,11 @@
   }
   /** Copy from another profile: tick its entries of the kind shown, each copied in as this one's own. */
   async function copyFrom() {
-    if (PSEUDO[S.kind]) return status('Pick a kind first (verbs, element types, settings …)', true);
+    if (!S.kind || PSEUDO[S.kind])
+      return status(
+        'Open a kind in the tree first (verbs, element types, settings …): its entries are copied',
+        true,
+      );
     const sources = [SHIPPED, ...profileChoices(S.at)].filter((p) => p !== S.at);
     let src = sources.find((p) => p !== SHIPPED) ?? SHIPPED;
     let found = [];
@@ -1176,6 +1207,7 @@
     refresh,
     reveal,
     revealBlock,
+    openKind: pickKind,
     state,
     search,
     select,

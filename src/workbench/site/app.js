@@ -212,8 +212,9 @@
     ed?.focus();
     return host;
   }
+  // Pointer, not mouse: the canvas takes its pointer events and no mouse event follows.
   document.addEventListener(
-    'mousedown',
+    'pointerdown',
     (e) => inline && !inline.host.contains(e.target) && foldInline(),
     true,
   );
@@ -4888,13 +4889,17 @@
     },
     weight: 5,
   });
-  // Last run: off, templates, values; the switch sets it directly.
-  $('#last-run').addEventListener('change', async (e) => {
-    try {
-      for (let i = 0; i < 3 && logView.mode !== e.target.value; i++) await logView.toggle();
-    } catch (err) {
-      status(err.message, true);
-    }
+  // Last run: off, templates, values; the switch sets it directly, one change after another.
+  let lastRunQueue = Promise.resolve();
+  $('#last-run').addEventListener('change', (e) => {
+    const want = e.target.value;
+    lastRunQueue = lastRunQueue.then(async () => {
+      try {
+        for (let i = 0; i < 3 && logView.mode !== want; i++) await logView.toggle();
+      } catch (err) {
+        status(err.message, true);
+      }
+    });
   });
   window.pbLogView = logView;
 

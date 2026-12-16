@@ -1,5 +1,5 @@
 // Marks on the Workbench's own components: the agent names a
-// component as wb.snap names it (block:<id>, palette:<type>, row:<path>, tab:<file>, itab:<tab>,
+// component as wb.snap names it (block:<id>, palette:<type>, row:<path>, tab:<file>, view:<id>,
 // button:<command>, menuitem:<command>, panel:<id>, …; or a wb: target) and gives a style; the window
 // puts a class and a word on that real element, with the note inside it, so the mark moves, hides and
 // closes with it. No x/y, no layout knowledge: a component not showing is an error that says how to

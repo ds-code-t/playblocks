@@ -68,10 +68,10 @@ test('a test opens on its own; the project overview holds the master block with 
     slim: false,
     lines: ['▷ tests/m.spec.ts', '▷ tests/n.spec.ts'],
   });
-  // The tab is the overview's; the Profile tab shows the project's Playwright options.
+  // The tab is the overview's; the profile shows the project's Playwright options under its tree.
   assert.match((await page.textContent('#tabs')) ?? '', /Project overview/);
   assert.equal(await page.isVisible('#master-panel'), true);
-  assert.equal(await page.getAttribute('.pf-kind[data-kind="playwright"]', 'aria-selected'), 'true');
+  assert.equal(await page.evaluate(() => (window as any).pbProfiles.current().kind), 'playwright');
 });
 
 test("PlayBlocks' defaults sit above the master block, locked and view only; copying one puts it on the root profile as a one-field block", async (t) => {

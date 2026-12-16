@@ -112,8 +112,12 @@ test('the root block of each work area, and loose blocks parked in the file', as
   assert.equal(c.loose.length, 1);
   assert.match(c.loose[0][0], /Later/);
   assert.deepEqual(c.loose[0].slice(1), [true, true]);
-  const bar = await page.$$eval('#test-bar [data-test]', (bs) => bs.map((b) => b.textContent));
-  assert.deepEqual(bar, ['one', 'two', 'File setup']);
+  // Each test is a tab of its own; the one open is "one".
+  const tests = await page.evaluate(() =>
+    (window as any).pbTestView.tests((window as any).pbApp.currentModel()).map((x: any) => x.label),
+  );
+  assert.deepEqual(tests, ['one', 'two']);
+  assert.match((await page.getAttribute('#tabs [aria-selected="true"]', 'data-tab')) ?? '', /#one$/);
   let st = await agent('wb.state');
   assert.deepEqual(st.root, { kind: 'test', title: 'one', label: 'one' });
   assert.equal(st.parked.length, 1);

@@ -9,7 +9,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
-import { clickMoved } from './e2ereveal.ts';
+import { clickMoved, openChild, profileAction } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -108,16 +108,15 @@ test('a clash between two parents is flagged in the profile editor, and settled 
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await page.click('#itab-defs');
-  await page.click('.pf-child[data-profile="project/Claims"]');
-  // Its parents: the project it sits in, and the two it includes.
+  await openChild(page, 'project/Claims');
+  // Its parents: the project it sits in (the breadcrumb), and the two it includes (the fork).
   await page.waitForSelector('.pf-parent.inc');
   assert.deepEqual(await page.locator('.pf-parent.inc').allTextContents(), ['Pega×', 'Common×']);
   const clash = page.locator('.pf-clash');
   assert.equal(await clash.count(), 1);
   assert.match((await clash.textContent()) ?? '', /"field" comes from Pega and Common/);
   // The map flags it too.
-  await page.click('.pf-tools button:has-text("Map")');
+  await profileAction(page, 'Inheritance map');
   await page.waitForSelector('#profile-map .node.clash[data-profile="project/Claims"]');
   // Use Common's: the winner is written on the profile block, profile.ts.
   await clash.locator('button:has-text("Use Common\'s")').click();

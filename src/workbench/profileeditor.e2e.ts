@@ -14,6 +14,7 @@ import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { startWorkbench } from './index.ts';
+import { openChild, openKind, profileAction } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -54,28 +55,26 @@ async function open(t: TestContext, files: Record<string, string>) {
   await page.waitForSelector('body[data-ready]');
   return { dir, page, agent };
 }
-const kind = (page: Page, k: string) => page.click(`.pf-kind[data-kind="${k}"]`);
+const kind = (page: Page, k: string) => openKind(page, k);
 
-test('the strip, a profile, and switching a word off: warned with the lines that use it, folded, brought back', async (t) => {
+test('the breadcrumb, a profile, and switching a word off: warned with the lines that use it, marked, brought back', async (t) => {
   const { dir, page } = await open(t, { 'tests/a.spec.ts': SPEC });
-  // The Profile tab is the first; the project is shown, Pega is the profile inside it.
-  assert.equal(await page.getAttribute('#itab-defs', 'aria-selected'), 'true');
+  // The right panel is the profile; the project is shown, Pega is the profile inside it.
   await page.waitForSelector('.pf-crumb.on[data-profile="project"]');
-  assert.deepEqual(await page.locator('.pf-strip button').allTextContents(), [
+  assert.deepEqual(await page.locator('.pf-crumbs .pf-crumb').allTextContents(), ['PlayBlocks', 'Project']);
+  await openChild(page, 'project/Pega');
+  // The breadcrumb is its parents, the current one bold.
+  assert.deepEqual(await page.locator('.pf-crumbs .pf-crumb').allTextContents(), [
     'PlayBlocks',
     'Project',
     'Pega',
-    '＋',
   ]);
-  await page.click('.pf-child[data-profile="project/Pega"]');
-  await page.waitForSelector('.pf-crumb.on[data-profile="project/Pega"]');
-  assert.match((await page.textContent('.pf-parents')) ?? '', /Inherits from\s*Project/);
-  // Its states: built-in ones faded and tagged with their source.
+  // Its states: built-in ones faded, where they come from on hover.
   await kind(page, 'state');
   const disabled = entry('project/Pega/state/disabled');
   await page.waitForSelector(disabled);
   assert.equal(await page.getAttribute(disabled, 'data-mark'), 'locked');
-  assert.equal((await page.textContent(`${disabled} .pf-from`))?.trim(), 'PlayBlocks');
+  assert.match((await page.getAttribute(disabled, 'title')) ?? '', /from PlayBlocks/);
   // Switch off here…: it says first which lines use it.
   await page.click(disabled, { button: 'right' });
   await page.click('.pf-menu button:has-text("Switch off here")');
@@ -85,16 +84,14 @@ test('the strip, a profile, and switching a word off: warned with the lines that
     /tests\/a\.spec\.ts:4\s*ensure the "Code" Textbox is disabled/,
   );
   await page.click('.pf-confirm button:has-text("Switch it off")');
-  // Folded at the bottom, crossed out; written to Pega's grammar only.
-  await page.waitForSelector('.pf-removed summary:has-text("Switched off here (1)")');
+  // Marked switched off in its place (crossed out); written to Pega's grammar only.
+  await page.waitForSelector(`${disabled}[data-mark="removed"]`);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'profiles/Pega/grammar.json'), 'utf8')).remove, [
     'disabled',
   ]);
-  await page.click('.pf-removed summary');
   await page.click(disabled, { button: 'right' });
   await page.click('.pf-menu button:has-text("Bring back")');
   await page.waitForSelector(`${disabled}[data-mark="locked"]`);
-  assert.equal(await page.locator('.pf-removed').count(), 0);
 });
 
 test('an entry dragged onto the canvas is its example line, joined to the step it is dropped under', async (t) => {
@@ -102,7 +99,7 @@ test('an entry dragged onto the canvas is its example line, joined to the step i
   await page.click('[data-file="tests/a.spec.ts"]');
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await kind(page, 'verb');
-  await page.fill('.pf-find', 'double-click');
+  await page.fill('#pf-find', 'double-click');
   const row = entry('project/verb/double-click');
   await page.waitForSelector(`${row}[draggable="true"]`);
   // The last step's bottom: drop just under it.
@@ -135,7 +132,7 @@ test('an entry dragged onto the canvas is its example line, joined to the step i
 
 test('settings: their values and where they are set; run-wide ones greyed below the root; set and reset in a profile', async (t) => {
   const { dir, page } = await open(t, {});
-  await page.click('.pf-child[data-profile="project/Pega"]');
+  await openChild(page, 'project/Pega');
   await kind(page, 'setting');
   const pub = entry('project/Pega/setting/publish');
   await page.waitForSelector(pub);
@@ -161,7 +158,7 @@ test('a profile of its own for the open test: made, and switched on at the top o
   const { dir, page } = await open(t, { 'tests/a.spec.ts': SPEC });
   await page.click('[data-file="tests/a.spec.ts"]');
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
-  await page.click('.pf-tools button:has-text("Profile for this test")');
+  await profileAction(page, 'Profile for this test');
   assert.equal(await page.inputValue('#defs-inspector input[name=name]'), 'a');
   await page.click('#defs-inspector form button[type=submit]');
   await page.waitForSelector('.pf-crumb.on[data-profile="project/a"]');

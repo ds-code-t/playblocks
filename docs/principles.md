@@ -101,8 +101,8 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Every work area says what it holds through its one root block. Nothing on a canvas is lost on save: a block left loose beside the root is kept in the file, parked, and never runs; a value lives only in a slot.
 - The Workbench reads the project's code; it never runs it.
 - The work area shows one test at a time; switching tests never loses edits. Layout (where panels sit) is personal, kept in browser storage, never in the project.
-- Confirmations show inside the definition or the Inspector, never as a modal popup.
-- The toolbox never hides anything; hiding is only for slot menus, where the place is already chosen.
+- Confirmations show inside the definition or the profile panel, never as a modal popup.
+- The profile's tree never hides anything on its own; only the search typed narrows it. Hiding is only for slot menus, where the place is already chosen.
 - Removing something still in use never strips it silently: it stays, shown as an error that says where it came from.
 - Playing a selection is a debugging tool: skipped steps are not run, and the next step runs on the page as it is.
 - A person and an agent never send input at the same time; waiting for a person never blocks the agent's other work. Text shown to the person quotes concrete values.

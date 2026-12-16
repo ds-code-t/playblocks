@@ -153,10 +153,11 @@
     ],
     [
       'row',
-      '#explorer [role=treeitem], #profile-editor [role=option], #data-tree [role=treeitem]',
+      // A block of the profile's tree is palette:<type>, not a row.
+      '#explorer [role=treeitem], #profile-editor [role=treeitem]:not([data-block]), #data-tree [role=treeitem]',
       (el) => ({
-        label: el.querySelector('.name')?.textContent ?? el.textContent,
-        id: el.dataset.path ?? el.dataset.file ?? el.dataset.id,
+        label: el.querySelector(':scope > .name, :scope > .pf-twisty')?.textContent ?? el.textContent,
+        id: el.dataset.path ?? el.dataset.file ?? el.dataset.id ?? el.dataset.branch,
         selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('active'),
       }),
     ],
@@ -170,11 +171,12 @@
       }),
     ],
     [
-      'itab',
-      '#inspector-tabs [role=tab]',
+      // The views of the open test: Text, Blocks, Picture, Code (view:look-text …).
+      'view',
+      '#views [role=tab]',
       (el) => ({
         label: el.textContent,
-        id: el.dataset.tab,
+        id: el.id,
         selected: el.getAttribute('aria-selected') === 'true',
       }),
     ],

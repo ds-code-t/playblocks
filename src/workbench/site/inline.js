@@ -104,7 +104,7 @@
     shut();
     if (!wired) {
       wired = true;
-      document.addEventListener('mousedown', (ev) => shown && !shown.contains(ev.target) && shut());
+      document.addEventListener('pointerdown', (ev) => shown && !shown.contains(ev.target) && shut());
       document.addEventListener('keydown', (ev) => ev.key === 'Escape' && shut());
     }
     shown = document.createElement('div');

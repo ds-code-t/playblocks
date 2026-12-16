@@ -42,7 +42,7 @@ test.describe('group', () => {
 });
 `;
 
-test('the work area holds one test; the test bar switches; saving keeps the rest of the file', async (t) => {
+test('the work area holds one test, each a tab of its own; saving keeps the rest of the file', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'tests/m.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
   t.after(() => wb.stop());
@@ -69,21 +69,26 @@ test('the work area holds one test; the test bar switches; saving keeps the rest
     });
   // The first test only, with its one step.
   assert.deepEqual(await canvas(), { tests: ['one'], steps: 1 });
-  const bar = await page.$$eval('#test-bar [data-test]', (bs) =>
-    bs.map((b) => [b.textContent, b.getAttribute('aria-selected')]),
-  );
-  assert.deepEqual(bar, [
-    ['one', 'true'],
-    ['group › two', 'false'],
-    ['group › three', 'false'],
-    ['File setup', 'false'],
+  // The tab is the test, not its file.
+  const tabs = () =>
+    page.$$eval('#tabs [data-tab]', (bs) =>
+      bs.map((b) => [b.getAttribute('data-tab'), b.getAttribute('aria-selected')]),
+    );
+  assert.deepEqual(await tabs(), [['tests/m.spec.ts#one', 'true']]);
+  // The Explorer lists the file's tests, its groups and its setup.
+  await page.waitForSelector('#file-list [data-name="one"]');
+  assert.deepEqual(await page.locator('#file-list [data-of="tests/m.spec.ts"] .name').allTextContents(), [
+    'one',
+    'group',
+    'File setup',
   ]);
   const st = await agent('wb.state');
   assert.equal(st.test, 'one');
   assert.deepEqual(st.tests, ['one', 'group › two', 'group › three']);
 
-  // The person switches to "three": only it, inside its group.
-  await page.click('#test-bar [data-test="group › three"]');
+  // The person opens "three" from the Explorer: only it, inside its group, in a tab of its own.
+  await page.click('#file-list [data-of="tests/m.spec.ts"][data-kind="describe"] .name');
+  await page.click('#file-list [data-name="three"] .name');
   await page.waitForFunction(() =>
     (window as any).pbWorkspace.getAllBlocks(true).some((b: any) => b.getFieldValue?.('TITLE') === 'three'),
   );

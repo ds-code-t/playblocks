@@ -68,8 +68,8 @@ test('run selector, compare, trace, replay, the run panel and split view', async
   await page.waitForSelector('body[data-ready]');
   await page.click('[data-file="order.spec.ts"]');
   await page.waitForSelector('body[data-opened="order.spec.ts"]');
-  await page.click('#log'); // templates
-  await page.click('#log'); // resolved values
+  await page.selectOption('#last-run', 'template'); // Last run: templates
+  await page.selectOption('#last-run', 'resolved'); // Last run: values
   // The run selector lists both runs; the latest shows BO.
   await page.waitForFunction(() => document.querySelectorAll('#log-run option').length === 3);
   const pillLabel = () =>
@@ -145,29 +145,10 @@ test('run selector, compare, trace, replay, the run panel and split view', async
   await page.waitForSelector('#run-panel:not([hidden])');
   assert.match((await page.textContent('#run-panel-title')) ?? '', /flows\.ts, read-only/);
   await page.waitForFunction(() => (window as any).pbRunWorkspace?.getAllBlocks(false).length > 0);
-  // With the toolbox's flyout open, the panel is still on top: its close button is what a click
-  // there reaches (round 8, R8-7: the flyout swallowed it on a 1600x1000 screen).
-  await page.evaluate(() => (window as any).pbWorkspace.getToolbox()?.selectItemByPosition(0));
-  await page.waitForFunction(() => {
-    const f = document.querySelector('.blocklyFlyout') as SVGElement | null;
-    return !!f && getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().width > 0;
-  });
-  const onTop = await page.evaluate(() => {
-    const b = document.getElementById('run-panel-close')!.getBoundingClientRect();
-    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-    return hit?.id === 'run-panel-close' || !!hit?.closest('#run-panel-close');
-  });
-  assert.ok(onTop, 'the run panel is above the flyout');
-  const panelTop = await page.evaluate(() => {
-    const p = document.getElementById('run-panel')!.getBoundingClientRect();
-    const hit = document.elementFromPoint(p.x + 10, p.y + p.height / 2);
-    return !!hit?.closest('#run-panel');
-  });
-  assert.ok(panelTop, "the run panel's left side is above the flyout");
   await page.click('#run-panel-close');
 
   // Split view: the other spec beside this one; drag its step across, Save writes both files.
-  await page.click('#log'); // off
+  await page.selectOption('#last-run', 'off'); // Last run: off
   await page.evaluate(() => (window as any).pbOpenSplit('other.spec.ts'));
   await page.waitForFunction(() =>
     /beside order\.spec\.ts/.test(document.querySelector('#status')!.textContent!),

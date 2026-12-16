@@ -1,0 +1,146 @@
+// The Workbench as tabs (Dan, 2026-12-16): the most tabs open is a preference and the tab untouched
+// longest closes; Page and Record is one tool in a tab; a code block edits in place over its step;
+// a data folder renamed on disk lists its references first and changes them with it.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { clickMoved } from './e2ereveal.ts';
+import { startWorkbench } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+const SPEC = `import { expect } from '@playwright/test';
+import { pb, resolve, test } from 'playblocks';
+
+test('one', async () => {
+  await pb('click the "A" Button');
+  expect(resolve('{{users.ada.name}}')).toBe('Ada');
+});
+
+test('two', async () => {
+  await pb('click the "B" Button');
+});
+
+test('three', async () => {
+  await pb('click the "C" Button');
+});
+`;
+
+async function open(t: { after(f: () => unknown): void }) {
+  const dir = freshProject(t as never, {
+    'package.json': '{ "type": "module" }\n',
+    'tests/m.spec.ts': SPEC,
+    'data/users/ada.yaml': 'name: Ada\n',
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+  t.after(() => page.close());
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  return { dir, page };
+}
+const tabKeys = (page: import('@playwright/test').Page) =>
+  page.$$eval('#tabs [data-tab]', (bs) => bs.map((b) => b.getAttribute('data-tab')));
+
+test('the most tabs open is a preference: past it, the tab untouched longest closes', async (t) => {
+  const { page } = await open(t);
+  // Settings ▸ Workbench preferences: a tab of its own, kept in this browser.
+  await clickMoved(page, '#menu-settings + .menu-list [data-command="settings.preferences"]');
+  await page.waitForSelector('#prefs-view.on');
+  await page.fill('#prefs-view input[type=number]', '3');
+  await page.locator('#prefs-view input[type=number]').dispatchEvent('change');
+  for (const name of ['one', 'two', 'three'])
+    await page.evaluate((n) => (window as any).pbApp.open('tests/m.spec.ts', true, n), name);
+  // Four would be open (the preferences and three tests): the preferences, untouched longest, closed.
+  assert.deepEqual(await tabKeys(page), [
+    'tests/m.spec.ts#one',
+    'tests/m.spec.ts#two',
+    'tests/m.spec.ts#three',
+  ]);
+});
+
+test('Page and Record is one tool in a tab: no page open says so, with Open', async (t) => {
+  const { page } = await open(t);
+  await clickMoved(page, '#menu-view + .menu-list [data-command="view.page"]');
+  await page.waitForSelector('#page-tool.on[data-empty]');
+  assert.ok(await page.isVisible('#page-empty'));
+  assert.ok(await page.isVisible('#start'));
+  assert.equal(await page.isVisible('#rec'), false);
+  assert.deepEqual(await tabKeys(page), ['page']);
+  // Closed and opened again like any tab.
+  await page.click('#tabs [data-close="page"]');
+  assert.deepEqual(await tabKeys(page), []);
+});
+
+test('a code block edits in place: double-click, type, click away; Open in file goes to the Code view', async (t) => {
+  const { page } = await open(t);
+  await page.evaluate(() => (window as any).pbApp.open('tests/m.spec.ts', false, 'one'));
+  await page.waitForTimeout(300);
+  const where = await page.evaluate(() => {
+    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_code');
+    const r = b.getField('PREVIEW').getSvgRoot().getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.dblclick(where.x, where.y);
+  await page.waitForSelector('.code-inline .cm-content');
+  await page.click('.code-inline .cm-content');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' // checked');
+  // Click away: folded back to its one line, the text kept in the block, the tab unsaved.
+  await page.mouse.click(where.x + 600, where.y + 300);
+  await page.waitForSelector('.code-inline', { state: 'detached' });
+  const text = await page.evaluate(
+    () =>
+      JSON.parse((window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_code').data)
+        .code,
+  );
+  assert.match(text, /toBe\('Ada'\); \/\/ checked$/);
+  await page.waitForSelector('#tabs .dirty');
+  // Open in file: the Code view, at that line.
+  const again = await page.evaluate(() => {
+    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_code');
+    const r = b.getField('PREVIEW').getSvgRoot().getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.dblclick(again.x, again.y);
+  await page.click('.code-inline button:has-text("Open in file")');
+  await page.waitForSelector('#code[aria-selected="true"]');
+  assert.ok(await page.isVisible('#code-view'));
+});
+
+test('a data folder renamed on disk: its references listed first and changed with it', async (t) => {
+  const { dir, page } = await open(t);
+  await page.click('#explorer-modes [data-mode="data"]');
+  await page.click('#explorer-data [data-dir="users"] .name');
+  // The folder is a branch of the data in a tab of its own; its file is a key, no suffix.
+  await page.waitForSelector('#tabs [data-tab="data:d:users"][aria-selected="true"]');
+  await page.waitForSelector('#data-tree [data-id="d:users"]');
+  assert.equal(await page.textContent('#data-tree [data-id="f:users/ada.yaml"] .name'), 'ada');
+  await page.click('#data-tree [data-id="d:users"] .name', { button: 'right' });
+  await page.click('.dv-menu button:has-text("Rename…")');
+  await page.fill('#data-tree .dv-input', 'people');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.dv-rename');
+  assert.match((await page.textContent('.dv-places')) ?? '', /tests\/m\.spec\.ts/);
+  assert.match((await page.textContent('.dv-rename')) ?? '', /built at run time/);
+  await page.click('.dv-rename button:has-text("Rename and change 1")');
+  await page.waitForSelector('#tabs [data-tab="data:d:people"]');
+  assert.ok(existsSync(join(dir, 'data/people/ada.yaml')));
+  assert.match(readFileSync(join(dir, 'tests/m.spec.ts'), 'utf8'), /\{\{people\.ada\.name\}\}/);
+});

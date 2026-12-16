@@ -2005,6 +2005,14 @@ g.sb-paint .sb-bracket {
   fill: color-mix(in srgb, var(--c) 14%, transparent);
   stroke: color-mix(in srgb, var(--c) 60%, transparent);
 }
+/* A selected step keeps the selection's strong outline in Text too (P15). */
+.pb-view-text g.sb-s.pb-selected > .blocklyPath {
+  stroke: #2f7de1;
+  stroke-width: 3px;
+}
+.pb-view-text g.sb-s.pb-selected.pb-anchor > .blocklyPath {
+  stroke-width: 4px;
+}
 .pb-view-text g.sb-s:not(.sb-full) > g > text {
   fill: var(--sb-ink) !important;
   font-weight: 500;

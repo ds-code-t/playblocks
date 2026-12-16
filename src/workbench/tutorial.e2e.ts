@@ -83,10 +83,10 @@ test('the Workbench tutorial builds a click step in the scratch area, step by st
     /step 4 of 9/.test(document.querySelector('#tutorial-where')!.textContent!),
   );
   c = await card(page);
-  assert.match(c.text!, /tabs above it are the files you have open/);
+  assert.match(c.text!, /Everything you open there is a tab above it/);
   assert.equal(await page.locator('#tabs').isVisible(), true, 'the canvas tabs stay in view');
   await page.click('#tutorial-next');
-  // Placing a step line in the scratch area's root (as a drag from its toolbox would) moves it on;
+  // Placing a step line in the scratch area's root (as a drag from the profile's tree would) moves it on;
   // a click in it moves it on again.
   await page.evaluate(async () => {
     const w = window as any;

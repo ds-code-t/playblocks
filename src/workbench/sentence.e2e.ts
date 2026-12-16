@@ -12,6 +12,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { clickMoved } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -145,7 +146,7 @@ test('lines of phrase blocks: fold and open in place, the joint, the C and its e
   assert.deepEqual(errors, []);
 });
 
-test('a phrase dropped from the toolbox becomes a step; the gallery plays an example with a narrated log', async (t) => {
+test("a phrase dropped from the profile's tree becomes a step; the gallery plays an example with a narrated log", async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'tests/a.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -154,31 +155,22 @@ test('a phrase dropped from the toolbox becomes a step; the gallery plays an exa
   await page.goto(`${wb.url}&file=tests/a.spec.ts`);
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await page.waitForTimeout(400);
-  // The toolbox is the profile editor's: its first block group holds the main pieces, each a real
-  // block from a line the grammar reads; a click opens the group beside the canvas.
-  await page.click('#itab-defs');
-  await page.click('.pf-kind[data-kind="blocks"]');
-  await page.click('.pf-cat[data-category="Build a step"]');
-  await page.waitForTimeout(400);
-  const flyoutIf = await page.evaluate(() => {
-    const fly = (window as any).pbWorkspace.getFlyout().getWorkspace();
-    const b = fly.getTopBlocks(true).find((x: any) => x.type === 'sb_if');
-    const r = b.getSvgRoot().getBoundingClientRect();
-    return { x: r.x + 22, y: r.y + r.height / 2, text: b.toString() };
-  });
-  assert.match(flyoutIf.text, /^if the "Total" Text is visible/);
+  // The blocks are the profile's tree: "Build a step" holds the main pieces, each drawn as its
+  // block; dragged in, a phrase starts from a line the grammar reads.
+  const leaf = '#profile-editor [data-block="sb_if"]';
+  await page.waitForSelector(leaf);
   // Dropped on the empty canvas, it becomes a step line of its own (parked until moved into a test).
-  await page.mouse.move(flyoutIf.x, flyoutIf.y);
-  await page.mouse.down();
-  // The group opens on the canvas's right edge: the canvas is to its left.
-  await page.mouse.move(flyoutIf.x - 360, Math.min(flyoutIf.y + 120, 800), { steps: 12 });
-  await page.mouse.up();
+  const box = (await page.locator('#blockly').boundingBox())!;
+  await page.dragAndDrop(leaf, '#blockly', {
+    targetPosition: { x: box.width - 260, y: Math.min(box.height - 80, 520) },
+  });
   await page.waitForTimeout(500);
   const after = await lines(page);
   assert.ok(after.includes('if the "Total" Text is visible then:'), JSON.stringify(after));
 
-  // The gallery: examples open in the scratch area, never in the project; Run says what happened.
-  await page.click('#gallery-open');
+  // The gallery (Help ▸ Examples gallery): examples open in the scratch area, never in the
+  // project; Run says what happened.
+  await clickMoved(page, '#help-gallery');
   await page.waitForSelector('#gallery-bar:not([hidden])');
   await page.getByRole('listitem').filter({ hasText: 'An if over nested steps (the colon)' }).click();
   await page.waitForTimeout(500);

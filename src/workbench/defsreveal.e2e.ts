@@ -10,6 +10,7 @@ import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { startWorkbench } from './index.ts';
+import { openChild, openKind } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -38,7 +39,7 @@ test('the first wb.explorer --reveal of a defs: pointer shows that profile and k
   assert.equal(r.mode, 'definitions');
   assert.equal(r.profile, 'project/Pega');
   await page.locator('.pf-crumb.on[data-profile="project/Pega"]').waitFor();
-  await page.locator('.pf-kind[data-kind="type"][aria-selected="true"]').waitFor();
+  await page.locator('[data-branch="kind:type"][aria-expanded="true"]').waitFor();
 });
 
 // The profile editor: a profile in the strip, a kind, its entries with where each is set; a
@@ -58,12 +59,11 @@ test('the profile editor: entries with where they are set; a double-click opens 
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  await agent('wb.layout', '--tab', 'defs');
   const entry = (pointer: string) =>
     page.locator(`.pf-entry[data-path='${JSON.stringify(pointer.split('/'))}']`).first();
   // The project's element types: Picker is its own, bright with a dot, and names its file.
   await page.click('.pf-crumb[data-profile="project"]');
-  await page.click('.pf-kind[data-kind="type"]');
+  await openKind(page, 'type');
   await entry('project/type/Picker').waitFor();
   assert.equal(await entry('project/type/Picker').getAttribute('data-mark'), 'own');
   assert.equal((await entry('project/type/Picker').locator('.pf-dot').textContent())?.trim(), '●');
@@ -71,26 +71,24 @@ test('the profile editor: entries with where they are set; a double-click opens 
   await page.locator('#defs-inspector', { hasText: 'categories.selectors.yaml' }).waitFor();
   // A double-click opens it in its editor.
   await entry('project/type/Picker').dblclick();
-  await page.waitForSelector('#def-editor:not([hidden])');
+  await page.waitForSelector('#def-editor.on');
   // The jump shows the file in the Files tree and opens it in its own code tab.
   await page.locator('#defs-inspector button', { hasText: 'Open categories.selectors.yaml' }).click();
   await page.waitForSelector('.code-doc.on .cm-content');
   assert.match(await page.inputValue('.code-doc.on textarea'), /Picker/);
   // Any other entry opens as its definition block: a built-in verb, read only.
-  await agent('wb.layout', '--tab', 'defs');
   await page.click('.pf-crumb[data-profile="PlayBlocks"]');
-  await page.click('.pf-kind[data-kind="verb"]');
+  await openKind(page, 'verb');
   await entry('PlayBlocks/verb/click').dblclick();
-  await page.waitForSelector('#def-editor:not([hidden])');
+  await page.waitForSelector('#def-editor.on');
   assert.match(String(await page.textContent('#def-title')), /verb click/);
   assert.equal(((await agent('wb.state')).definition as { entry?: string })?.entry, 'click');
   // ＋ New state in Pega writes it to Pega's grammar file, and it shows as its own.
-  await agent('wb.layout', '--tab', 'defs');
   // From PlayBlocks, the project is the profile inside it, and Pega the one inside the project.
-  await page.click('.pf-strip [data-profile="project"]');
-  await page.click('.pf-child[data-profile="project/Pega"]');
-  await page.click('.pf-kind[data-kind="state"]');
-  await page.click('.pf-new');
+  await openChild(page, 'project');
+  await openChild(page, 'project/Pega');
+  await openKind(page, 'state');
+  await page.click('[data-branch="kind:state"] .pf-newrow button');
   await page.fill('#defs-inspector input[name=key]', 'archived');
   await page.fill('#defs-inspector input[name=about]', 'Moved to the archive.');
   await page.fill('#defs-inspector input[name=example]', 'ensure the "Case" Row is archived');
@@ -100,6 +98,6 @@ test('the profile editor: entries with where they are set; a double-click opens 
   assert.match(readFileSync(join(dir, 'profiles', 'Pega', 'grammar.json'), 'utf8'), /"archived"/);
   // wb.open on a pointer opens the entry as a double-click does.
   await agent('wb.open', 'defs:project/type/picker');
-  await page.waitForSelector('#def-editor:not([hidden])');
+  await page.waitForSelector('#def-editor.on');
   assert.equal(((await agent('wb.state')).definition as { type?: string })?.type?.toLowerCase(), 'picker');
 });

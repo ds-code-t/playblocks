@@ -73,7 +73,8 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
       document.querySelector('#block-info')!.textContent!,
     ),
   );
-  assert.equal(await page.getAttribute('#itab-info', 'aria-selected'), 'true');
+  // The details under the profile's tree show the block's info.
+  assert.equal(await page.getAttribute('#side-details', 'data-showing'), 'block');
 });
 
 test('closing a tab with unsaved edits asks in place under the tabs, never in a modal (Q27)', async (t) => {
@@ -92,13 +93,14 @@ test('closing a tab with unsaved edits asks in place under the tabs, never in a 
     test.setFieldValue('clean canvas, edited', 'TITLE');
   });
   await page.waitForSelector('#tabs .dirty');
-  await page.click('#tabs [data-close="clean.spec.ts"]');
+  // The tab is the test (clean.spec.ts#its title); it is the file's only one, so closing it asks.
+  await page.click('#tabs [data-close^="clean.spec.ts#"]');
   const bar = page.locator('#tab-guard .inline-bar');
   await bar.waitFor();
   assert.equal(await page.locator('dialog[open]').count(), 0, 'no modal dialog');
   assert.deepEqual(await bar.locator('button').allTextContents(), ['Cancel', 'Discard', 'Save']);
   await bar.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForSelector('#tabs [data-tab="clean.spec.ts"]');
+  await page.waitForSelector('#tabs [data-tab^="clean.spec.ts#"]');
   assert.equal(readFileSync(join(dir, 'clean.spec.ts'), 'utf8'), SPEC, 'nothing saved on Cancel');
 });
 

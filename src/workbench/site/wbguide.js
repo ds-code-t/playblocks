@@ -44,7 +44,7 @@
 
   /**
    * The element a name gives: a wb.snap part name `<kind>:<id>` (block:<id>, row:<path>, tab:<file>,
-   * itab:<tab>, emode:<mode>, menu:<name>, menuitem:<command>, button:<command>, message:<id>,
+   * view:<id>, emode:<mode>, menu:<name>, menuitem:<command>, button:<command>, message:<id>,
    * panel:<id>, …: the data-pb tags wb.snap lists), or a `wb:` target (below).
    */
   async function elementOf(target, reveal = false) {
@@ -184,7 +184,7 @@
       throw new Error(
         `no built-in block ${type}${known.length ? ` (${known.slice(0, 40).join(', ')})` : ''}`,
       );
-    window.pbShell?.showProfile();
+    // Its branch opens in the tree; a folded panel stays folded (a mark with --reveal opens it).
     const el = window.pbProfiles?.revealBlock(type);
     if (!el) throw new Error(`the profile's tree did not show ${type}`);
     el.setAttribute('data-pb', 'palette');

@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
+import { openKind } from './e2ereveal.ts';
 
 let browser: Browser;
 before(async () => {
@@ -28,13 +29,13 @@ test('element types: listed in the profile editor, overridden at the project, an
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
-  // The Profile tab is the first: the project's element types.
-  await page.click('#itab-defs');
-  await page.click('.pf-kind[data-kind="type"]');
+  // The profile on the right: the project's element types.
+  await openKind(page, 'type');
   const loading = '.pf-entry[data-path=\'["project","type","Loading"]\']';
   await page.waitForSelector(loading);
   assert.equal(await page.getAttribute(loading, 'data-mark'), 'locked');
-  assert.equal((await page.textContent(`${loading} .pf-from`))?.trim(), 'PlayBlocks');
+  // Where it comes from is on hover, with its forms.
+  assert.match((await page.getAttribute(loading, 'title')) ?? '', /from PlayBlocks/);
   // Right-click ▸ Override here: the project's own copy, looking anywhere as the built-in does.
   await page.click(loading, { button: 'right' });
   await page.click('.pf-menu button:has-text("Override here")');

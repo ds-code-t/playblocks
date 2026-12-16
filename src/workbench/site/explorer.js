@@ -333,12 +333,18 @@
   }
   /** A file opens its branch's tab; a folder opens its branch's tab too and unfolds here. */
   function openData(li, viaKey) {
-    if (li.dataset.datafile)
+    // A data file opens its branch; any other file there (code, XML) opens as itself.
+    if (li.dataset.datafile) {
+      const f = li.dataset.datafile;
+      const root = window.pbDocs.dataState().root;
       return (
-        /\.(ya?ml|json)$/i.test(li.dataset.datafile)
-          ? window.pbDocs.branch(`f:${li.dataset.datafile}`)
-          : window.pbDocs.data(li.dataset.datafile)
+        /\.(ya?ml|json)$/i.test(f)
+          ? window.pbDocs.branch(`f:${f}`)
+          : /\.xml$/i.test(f)
+            ? window.pbDocs.dataFile(root === '.' ? f : `${root}/${f}`)
+            : window.pbDocs.code(root === '.' ? f : `${root}/${f}`)
       ).catch((err) => status(err.message, true));
+    }
     if (!viaKey) window.pbDocs.branch(`d:${li.dataset.dir}`).catch((err) => status(err.message, true));
     if (li.getAttribute('aria-expanded') === 'true' && !viaKey) return collapse(li);
     // A folder: its folders and files, one level.

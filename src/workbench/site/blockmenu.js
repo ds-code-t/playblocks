@@ -22,12 +22,12 @@
   }
   function add(type) {
     const ws = target();
-    const b = make(ws, type);
+    let b = make(ws, type);
     const sel = window.Blockly.getSelected?.();
     const mine = sel?.workspace === ws ? sel : null;
-    if (b.outputConnection) {
-      // A value lives in a slot: the selected block's first free one that takes it.
-      const slot = mine?.inputList
+    const slot =
+      b.outputConnection &&
+      mine?.inputList
         .map((x) => x.connection)
         .find(
           (c) =>
@@ -36,25 +36,30 @@
             c.type === window.Blockly.ConnectionType.INPUT_VALUE &&
             ws.connectionChecker.canConnect(c, b.outputConnection, false),
         );
-      if (!slot) {
+    if (slot) slot.connect(b.outputConnection);
+    else {
+      // A phrase with no slot to go in is a step of its own, as when it is dropped loose.
+      if (b.outputConnection && window.pbSentence?.isPhrase(b)) b = window.pbSentence.dropLoose(b);
+      if (b.outputConnection) {
         b.dispose(false);
         throw new Error('A value goes in a slot: select the block it belongs in first');
       }
-      slot.connect(b.outputConnection);
-    } else if (mine?.nextConnection && b.previousConnection) {
-      const after = mine.nextConnection.targetBlock();
-      mine.nextConnection.connect(b.previousConnection);
-      if (after && b.nextConnection) b.nextConnection.connect(after.previousConnection);
-    } else {
-      // Nothing selected: at the end of the work area's root block, where it is used.
-      const body = window.pbBlocks.rootOf(ws)?.getInput('BODY')?.connection;
-      if (body && b.previousConnection) {
-        let last = body.targetBlock();
-        while (last?.getNextBlock()) last = last.getNextBlock();
-        (last ? last.nextConnection : body).connect(b.previousConnection);
+      if (b.previousConnection?.isConnected()) b.previousConnection.disconnect();
+      if (mine?.nextConnection && b.previousConnection && mine !== b) {
+        const after = mine.nextConnection.targetBlock();
+        mine.nextConnection.connect(b.previousConnection);
+        if (after && b.nextConnection) b.nextConnection.connect(after.previousConnection);
       } else {
-        const m = ws.getMetricsManager?.().getViewMetrics?.(true);
-        if (m) b.moveBy(m.left + 40, m.top + 40);
+        // Nothing selected: at the end of the work area's root block, where it is used.
+        const body = window.pbBlocks.rootOf(ws)?.getInput('BODY')?.connection;
+        if (body && b.previousConnection) {
+          let last = body.targetBlock();
+          while (last?.getNextBlock()) last = last.getNextBlock();
+          (last ? last.nextConnection : body).connect(b.previousConnection);
+        } else {
+          const m = ws.getMetricsManager?.().getViewMetrics?.(true);
+          if (m) b.moveBy(m.left + 40, m.top + 40);
+        }
       }
     }
     b.select?.();

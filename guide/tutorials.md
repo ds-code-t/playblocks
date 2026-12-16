@@ -4,7 +4,7 @@ The Workbench ships with tutorials that teach it in the window itself. They are 
 
 Open them from **Help**:
 
-- **Tutorial: build your first test** walks through the top bar, the Explorer and its tabs (Tests, Flows, Data, Files), the canvas with its tabs and its Steps and Picture views, and the Inspector tabs (Profile, Page, Record, Palette, Info), saying what each is for. On the way the person places a typed step in the scratch area and writes a click, `click the "Save" Button`, and can try it on an open page.
+- **Tutorial: build your first test** walks through the top bar, the Explorer and its tabs (Tests, Flows, Data, Files), the main area with its tabs and an open test's views (Text, Blocks, Picture, Code), and the profile on the right with its one tree, saying what each is for. On the way the person places a typed step in the scratch area and writes a click, `click the "Save" Button`, and can try it on an open page.
 - **All tutorials…** lists every tutorial, including one short tutorial for each kind of block in the block menu. Right-click any block and choose **Show me how** to open its own.
 - **Scratch area (not saved)** opens a canvas to try blocks on.
 

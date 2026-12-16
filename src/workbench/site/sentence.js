@@ -1172,6 +1172,7 @@ window.pbSentence = (() => {
           line.nextConnection.connect(after.previousConnection);
       }
       lineChanged(line);
+      return line;
     } finally {
       B.Events.setGroup(false);
     }

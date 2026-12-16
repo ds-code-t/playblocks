@@ -61,12 +61,13 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
 
-  // The Explorer holds what you work on; the profile editor is the Inspector's first tab.
+  // The Explorer holds what you work on; the right panel is only the profile.
   const tabs = (sel: string) => page.locator(`${sel} [role=tab]`).allTextContents();
   assert.deepEqual(await tabs('#explorer-modes'), ['Tests', 'Flows', 'Data', 'Files']);
-  assert.equal((await tabs('#inspector-tabs'))[0], 'Profile');
-  // The canvas has no toolbox column: the blocks to drag in are the profile editor's.
-  assert.equal(await page.locator('#blockly .blocklyToolbox').isVisible(), false);
+  assert.equal((await page.textContent('#side .panel-head h2'))?.trim(), 'Profile');
+  assert.equal(await page.locator('#side [role=tablist]').count(), 0);
+  // The canvas has no toolbox: the blocks to drag in are the profile's tree.
+  assert.equal(await page.locator('#blockly .blocklyToolbox').count(), 0);
 
   // Each panel collapses from its own header and comes back from the rail on its own side.
   await click(page, '#explorer .panel-head .collapse');
@@ -87,22 +88,30 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   await click(page, `${file} .tl-box`);
   await page.waitForSelector('#file-list [data-name="second"]');
   assert.equal(await page.getAttribute('#file-list [data-name="second"]', 'aria-level'), '2');
+  // The file's setup is the last row under it, a tab of its own too.
+  assert.equal(await page.getAttribute('#file-list [data-name="setup"]', 'aria-level'), '2');
   // The lines are drawn just after the rows (a MutationObserver): wait for the last one's end.
-  await page.waitForSelector('#file-list [data-name="second"] .tl-end');
-  assert.equal(await page.locator('#file-list [data-name="second"] .tl-end').count(), 1);
+  await page.waitForSelector('#file-list [data-name="setup"] .tl-end');
+  assert.equal(await page.locator('#file-list [data-name="setup"] .tl-end').count(), 1);
   await click(page, '#file-list [data-name="second"] .name');
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
-  await page.waitForFunction(() =>
-    document.querySelector('#test-bar [aria-selected="true"]')?.textContent?.includes('second'),
+  // The tab is that test, not its file.
+  await page.waitForSelector('#tabs [data-tab="tests/a.spec.ts#second"][aria-selected="true"]');
+  // The profile's tree holds the blocks, each drawn as a block in its colour; one goes into the test.
+  const step = '#profile-editor [data-block="pb_line"]';
+  await page.waitForSelector(step);
+  assert.match((await page.getAttribute(step, 'style')) ?? '', /--leaf:/);
+  const lines = () =>
+    page.evaluate(
+      () => (window as any).pbWorkspace.getAllBlocks(false).filter((b: any) => b.type === 'pb_line').length,
+    );
+  const before = await lines();
+  await page.dblclick(step);
+  await page.waitForFunction(
+    (n) =>
+      (window as any).pbWorkspace.getAllBlocks(false).filter((b: any) => b.type === 'pb_line').length > n,
+    before,
   );
-  // A block group from the profile editor opens on the canvas's right edge now that a test is open.
-  await click(page, '#itab-defs');
-  await click(page, '.pf-kind[data-kind="blocks"]');
-  await click(page, '.pf-cat[data-category="Build a step"]');
-  const fly = await page.locator('#blockly .blocklyFlyout').first().boundingBox();
-  const canvas = await page.locator('#blockly').boundingBox();
-  assert.ok(fly && canvas && fly.x > canvas.x + canvas.width / 2, 'its blocks open on the right');
-  assert.equal(await page.locator('#blockly .blocklyToolbox').isVisible(), false);
 
   // Data: a file opens in the data editor, one tree of folders, files and keys.
   await click(page, '#explorer-modes [data-mode="data"]');
@@ -123,7 +132,9 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
     () => document.querySelector('#data-tree [title="{{users.alice.name}}"] .dv-val')?.textContent === 'Ada',
   );
   assert.equal(readFileSync(join(dir, 'data/users/alice.yaml'), 'utf8'), ALICE);
-  assert.match((await page.locator('#tabs [data-tab="data"]').getAttribute('title')) ?? '', /unsaved/);
+  // The file is a branch of the data, in a tab of its own.
+  const dataTab = '#tabs [data-tab="data:f:users/alice.yaml"]';
+  assert.match((await page.locator(dataTab).getAttribute('title')) ?? '', /unsaved/);
   // Undo and redo, per file.
   await page.keyboard.press('Control+z');
   await page.waitForFunction(
@@ -151,15 +162,16 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   // Save writes the file, its comments kept.
   await page.keyboard.press('Control+s');
   await page.waitForFunction(
-    () => !document.querySelector('#tabs [data-tab="data"]')?.getAttribute('title')?.includes('unsaved'),
+    (sel) => !document.querySelector(sel)?.getAttribute('title')?.includes('unsaved'),
+    dataTab,
   );
   assert.equal(
     readFileSync(join(dir, 'data/users/alice.yaml'), 'utf8'),
     '# A user\nname: Ada # her first name\nroles: [admin, buyer]\n',
   );
 
-  // Another file opens in a code editor tab; Save writes it.
-  await click(page, '#data-tree [title="data/extra.ts"] .name');
+  // Another file there opens in a code editor tab; Save writes it.
+  await click(page, '#explorer-data [data-datafile="extra.ts"] .name');
   await page.waitForSelector('.code-doc.on .cm-content');
   assert.equal(await page.getAttribute('main', 'data-doc'), 'code');
   await click(page, '.code-doc.on .cm-content');
@@ -175,7 +187,7 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   );
   assert.equal(readFileSync(join(dir, 'data/extra.ts'), 'utf8'), 'export default { a: 1 };\n// the end');
   // Back to the test: the canvas shows again, the documents stay in their tabs.
-  await page.click('#tabs [data-tab="tests/a.spec.ts"] span:first-child');
+  await page.click('#tabs [data-tab="tests/a.spec.ts#second"] span:first-child');
   await page.waitForFunction(() => !document.querySelector('main')?.dataset.doc);
   assert.ok(await page.locator('#blockly').isVisible());
   assert.deepEqual(errors, []);

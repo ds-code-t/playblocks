@@ -53,14 +53,14 @@ test('the log view shows the last run on the blocks, with resolved values and wh
   await page.waitForSelector('body[data-ready]');
   await page.click('[data-file="order.spec.ts"]');
   await page.waitForSelector('body[data-opened="order.spec.ts"]');
-  await page.click('#log'); // templates
+  await page.selectOption('#last-run', 'template'); // Last run: templates
   await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 4);
-  await page.click('#log'); // resolved values
+  await page.selectOption('#last-run', 'resolved'); // Last run: values
   await page.waitForFunction(() =>
     (window as any).pbWorkspace
       .getAllBlocks(true)
       .some(
-        (b: any) => b.type === 'pb_pill' && b.getFieldValue('LABEL') === '"A1"' && b.text_ === '{{orderId}}',
+        (b: any) => b.type === 'sb_value' && b.getFieldValue('LABEL') === '"A1"' && b.text_ === '{{orderId}}',
       ),
   );
   // Clicking a resolved pill tells where the value came from and jumps to the step that set it.
@@ -68,14 +68,14 @@ test('the log view shows the last run on the blocks, with resolved values and wh
     const w = window as any;
     const pill = w.pbWorkspace
       .getAllBlocks(true)
-      .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{orderId}}');
+      .find((b: any) => b.type === 'sb_value' && b.text_ === '{{orderId}}');
     w.Blockly.Events.fire(new (w.Blockly.Events.get(w.Blockly.Events.CLICK))(pill, w.pbWorkspace, 'block'));
   });
   await page.waitForFunction(() =>
     /set in "save "A1" as "orderId""/.test(document.querySelector('#status')!.textContent!),
   );
   assert.equal(await page.evaluate(() => (window as any).pbLogView.lastJump), 'save "A1" as "orderId"');
-  await page.click('#log'); // off
+  await page.selectOption('#last-run', 'off'); // Last run: off
   await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 0);
   // The flow map: the test runs "Fill name"; the last run is highlighted; Mermaid for docs.
   await clickMoved(page, '#map');

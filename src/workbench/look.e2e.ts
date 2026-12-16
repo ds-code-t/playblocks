@@ -55,7 +55,7 @@ test('Text and Blocks, roles and regions, reference chips, run marks', async (t)
       const div = (window as any).pbWorkspace.getInjectionDiv();
       return {
         text: div.classList.contains('pb-view-text'),
-        pressed: document.querySelector('#look-text')!.getAttribute('aria-pressed'),
+        pressed: document.querySelector('#look-text')!.getAttribute('aria-selected'),
       };
     });
   assert.deepEqual(await view(), { text: true, pressed: 'true' });
