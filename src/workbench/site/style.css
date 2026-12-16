@@ -407,23 +407,36 @@ dialog menu {
   stroke-width: 3px !important;
 }
 
-#flow-map {
-  position: relative;
-  height: 100%;
-  min-height: 480px;
-  display: flex;
-  flex-direction: column;
+/* The map of tests and flows (app.js flowMap): an indented tree in a tab. */
+#flow-map-view.on {
+  overflow: auto;
 }
-#flow-map[hidden] {
-  display: none;
+.fm-body {
+  padding: 0.6rem 1rem;
 }
-#flow-map-bar {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
+.fm-tree,
+.fm-tree ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 1.2rem;
+  border-left: 1px dotted var(--line);
 }
-#flow-map-graph {
-  flex: 1;
-  min-height: 440px;
+.fm-tree {
+  padding-left: 0;
+  border-left: 0;
+}
+.fm-tree li {
+  margin: 0.15rem 0;
+}
+.fm-tree li > .link {
+  font-weight: 600;
+}
+.fm-tree li.fm-flow > .link::before {
+  content: "⇢ ";
+  color: var(--muted);
+}
+.fm-tree li.ran > .link {
+  color: var(--good);
 }
 
 /* Pill editor (Phase 29): kinds, the click-in tree, layers to drag, list chips, info icons. */

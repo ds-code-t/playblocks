@@ -2114,9 +2114,37 @@
     };
   }
   $('#settings').addEventListener('click', () => editSettings(null));
-  // The Machines page: its own simple page, in a tab of its own.
+  // The Machines page: its own simple page, in a tab of the main area.
+  const pageTabs = new Map();
+  function openPageTab(key, label, url) {
+    let s = pageTabs.get(key);
+    if (!s) {
+      s = document.createElement('section');
+      s.className = 'doc-view page-tab';
+      s.setAttribute('aria-label', label);
+      const f = document.createElement('iframe');
+      f.title = label;
+      f.src = url;
+      s.append(f);
+      $('main').append(s);
+      pageTabs.set(key, s);
+    }
+    window.pbTabs.openDoc(key, {
+      kind: 'page',
+      label,
+      title: label,
+      dirty: () => false,
+      show: () => s.classList.add('on'),
+      hide: () => s.classList.remove('on'),
+      async save() {},
+      closed: () => {
+        s.remove();
+        pageTabs.delete(key);
+      },
+    });
+  }
   $('#machines').addEventListener('click', () =>
-    window.open(`machines.html?t=${encodeURIComponent(window.PB?.token ?? '')}`, '_blank'),
+    openPageTab('machines', 'Machines', `machines.html?t=${encodeURIComponent(window.PB?.token ?? '')}`),
   );
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
@@ -3500,6 +3528,9 @@
       // Rows to run: only those rows of table-driven tests.
       const rows = $('#run-rows').value.trim();
       const bps = breakList();
+      // A project that names PlayBlocks but has not installed it cannot run: say so plainly.
+      const [ready] = await call('project.ready');
+      if (!ready.ready) throw new Error(`${ready.why}: ${ready.fix}`);
       // Your own choices (the launch block's Workbench layer) are added by the run itself.
       const [r] = await call('test', {
         files: [state.file],
@@ -4161,110 +4192,101 @@
   window.pbOpenMaster = openMaster;
   window.pbOpenProfiles = openProfiles;
 
-  // ---- the flow map (data-model decision 19): tests and flows as a zoomable, draggable graph ----
+  // ---- the map of tests and flows: an indented tree in a tab (Dan, 2026-12-16) ----
+  // Each test with the flows it runs under it, and the flows those run under them; flows nothing
+  // runs listed at the bottom. What the last run of the open file ran is marked. A click opens it.
   const flowMap = {
-    on: false,
-    cy: undefined,
+    section: null,
     data: undefined,
+    ran: new Set(),
+    handler: {
+      kind: 'flowmap',
+      label: 'Tests and flows',
+      title: 'Which test runs which flow, and which flow runs which (read only)',
+      dirty: () => false,
+      show: () => {
+        flowMap.section.classList.add('on');
+        flowMap.show().catch((e) => status(e.message, true));
+      },
+      hide: () => flowMap.section.classList.remove('on'),
+      async save() {},
+      menu: () => [['Copy as Mermaid', () => flowMap.copyMermaid()]],
+    },
     async show() {
       const [g] = await call('flows.map');
       this.data = g;
-      const ran = new Set();
+      this.ran = new Set();
       if (state.file) {
         try {
           const [log] = await call('runs.log', { file: state.file });
           for (const t of log.tests) {
-            ran.add(`test:${state.file}:${t.title}`);
-            for (const st of t.steps) ran.add(`c:${st.title}`);
+            this.ran.add(`test:${state.file}:${t.title}`);
+            for (const st of t.steps) this.ran.add(`c:${st.title}`);
           }
         } catch {
           // no runs yet
         }
       }
-      const colour = { test: '#0969da', flow: '#8250df', target: '#bf8700' };
-      const shape = { test: 'round-rectangle', flow: 'ellipse', target: 'hexagon' };
-      this.cy?.destroy();
-      this.cy = window.pbCytoscape({
-        container: $('#flow-map-graph'),
-        elements: [
-          ...g.nodes.map((n) => ({
-            data: { id: n.id, label: n.label, kind: n.kind, file: n.file, ran: ran.has(n.id) },
-          })),
-          ...g.edges.map((e, k) => ({
-            data: {
-              id: `e${k}`,
-              source: e.from,
-              target: e.to,
-              how: e.how,
-              ran: ran.has(e.from) && ran.has(e.to),
-            },
-          })),
-        ],
-        style: [
-          {
-            selector: 'node',
-            style: {
-              label: 'data(label)',
-              'background-color': (n) => colour[n.data('kind')],
-              shape: (n) => shape[n.data('kind')],
-              color: '#1f2328',
-              'font-size': 11,
-              'text-valign': 'bottom',
-              'text-margin-y': 4,
-              width: 26,
-              height: 26,
-            },
-          },
-          { selector: 'node[?ran]', style: { 'border-width': 4, 'border-color': '#1a7f37' } },
-          {
-            selector: 'edge',
-            style: {
-              width: 2,
-              'line-color': '#afb8c1',
-              'target-arrow-color': '#afb8c1',
-              'target-arrow-shape': 'triangle',
-              'curve-style': 'bezier',
-            },
-          },
-          {
-            selector: 'edge[?ran]',
-            style: { 'line-color': '#1a7f37', 'target-arrow-color': '#1a7f37', width: 3 },
-          },
-          { selector: 'edge[how *= "run time"]', style: { 'line-style': 'dashed' } },
-        ],
-        layout: { name: 'breadthfirst', directed: true, spacingFactor: 1.2 },
-        wheelSensitivity: 0.3,
-      });
-      this.cy.on('tap', 'node', (e) => {
-        const f = e.target.data('file');
-        if (f && /\.(spec|test)\.[cm]?[jt]s$/.test(f)) {
-          this.toggle(false);
-          open(f.replaceAll('\\', '/'));
-        } else if (f) status(`${e.target.data('label')} is defined in ${f}`);
-      });
+      const byId = new Map(g.nodes.map((n) => [n.id, n]));
+      const out = new Map();
+      for (const e of g.edges) {
+        if (!out.has(e.from)) out.set(e.from, []);
+        out.get(e.from).push(e);
+      }
+      const called = new Set(g.edges.map((e) => e.to));
+      const row = (n, e, depth, seen) => {
+        const again = seen.has(n.id);
+        const kids = again ? [] : (out.get(n.id) ?? []);
+        const nextSeen = new Set(seen).add(n.id);
+        return html`<li class=${`fm-${n.kind}${this.ran.has(n.id) ? ' ran' : ''}`}>
+          <button type="button" class="link" title=${n.file ?? ''} @click=${() => this.go(n)}>${n.label}</button>
+          <span class="muted">${n.kind === 'test' ? 'test' : n.kind === 'target' ? 'picked at run time' : 'flow'}${e?.how?.startsWith('runs (') ? ' · at run time' : ''}${again ? ' · runs itself again (shown above)' : ''}</span>
+          ${kids.length ? html`<ul>${kids.map((k) => byId.get(k.to) && row(byId.get(k.to), k, depth + 1, nextSeen))}</ul>` : nothing}
+        </li>`;
+      };
+      const tests = g.nodes.filter((n) => n.kind === 'test');
+      const loose = g.nodes.filter((n) => n.kind !== 'test' && !called.has(n.id));
+      draw(
+        html`<div class="doc-bar" role="toolbar" aria-label="Tests and flows"><strong>Tests and flows</strong>
+            <span class="muted">Each test with the flows it runs, and the flows those run. Green: run in the last run of the open file. Click one to open it.</span></div>
+          <div class="fm-body">
+            <ul class="fm-tree">${tests.map((n) => row(n, null, 0, new Set()))}</ul>
+            ${loose.length ? html`<h3>Flows nothing runs</h3><ul class="fm-tree">${loose.map((n) => row(n, null, 0, new Set()))}</ul>` : nothing}
+            ${tests.length || loose.length ? nothing : html`<p class="muted">No tests or flows yet.</p>`}
+          </div>`,
+        this.section,
+      );
       document.body.dataset.map = String(g.nodes.length);
     },
-    async toggle(on = !this.on) {
-      this.on = on;
-      $('#flow-map').hidden = !on;
-      $('#blockly').hidden = on;
-      $('#map').textContent = on ? 'Blocks' : 'Map';
-      if (on) await this.show();
-      else Blockly.svgResize(ws);
+    /** A test opens at itself; a flow opens in its file at itself. */
+    go(n) {
+      if (!n.file) return status(`${n.label} is picked when the test runs`);
+      const f = n.file.replaceAll('\\', '/');
+      open(f, false, n.kind === 'test' || n.kind === 'flow' ? n.label : undefined).catch(() =>
+        open(f).catch((e) => status(e.message, true)),
+      );
+    },
+    async copyMermaid() {
+      const [text] = await call('flows.map', { mermaid: true });
+      await navigator.clipboard?.writeText(text).catch(() => {});
+      status('Copied the map as Mermaid text (it draws itself in GitHub pages and docs)');
+    },
+    /** View ▸ Map of tests and flows: its tab. */
+    async open() {
+      if (!this.section) {
+        this.section = document.createElement('section');
+        this.section.className = 'doc-view';
+        this.section.id = 'flow-map-view';
+        this.section.setAttribute('aria-label', 'Tests and flows');
+        $('main').append(this.section);
+      }
+      window.pbTabs.openDoc('flowmap', this.handler);
     },
   };
-  $('#map').addEventListener('click', () => flowMap.toggle().catch((e) => status(e.message, true)));
+  $('#map').addEventListener('click', () => flowMap.open().catch((e) => status(e.message, true)));
   $('#project').addEventListener('click', () =>
     window.pbOpenProject?.().catch((e) => status(e.message, true)),
   );
-  $('#map-mermaid').addEventListener('click', async () => {
-    const [text] = await call('flows.map', { mermaid: true });
-    navigator.clipboard?.writeText(text).catch(() => {});
-    $('#editor-title').textContent = 'Flow map as Mermaid (copied)';
-    setText('#editor-text', text);
-    $('#editor').showModal();
-    $('#editor').onclose = null;
-  });
   window.pbFlowMap = flowMap;
 
   // ---- the log view (data-model decision 16): the last run shown on the spec's own blocks ----
@@ -5499,9 +5521,13 @@
   events((e) => {
     chat.onEvent(e);
     if (e.type === 'state') {
-      $('#control').textContent = e.control ? `${e.control} drives` : 'nobody drives';
-      // The control chip: who drives, also as a word for screen readers and a shape (●).
+      $('#control').textContent =
+        e.control === 'person' ? 'you drive' : e.control ? `${e.control} drives` : 'nobody drives';
+      // The control chip: who drives as plain text, and one toggle beside it: Take control, or
+      // Release while you hold it.
       $('#control-chip').dataset.driver = e.control || 'nobody';
+      $('#take').hidden = e.control === 'person';
+      $('#release').hidden = e.control !== 'person';
       recording = !!e.recording;
       $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
       if (e.palette) {

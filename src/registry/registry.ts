@@ -308,7 +308,9 @@ export async function invoke(
           'the call may come through a full-mode surface (--surface cli-human, or the MCP server with --person, is the human one)',
       });
     const ctx: OpContext = {
-      actor: opts.actor ?? 'agent',
+      // The Workbench page is the person: what they do there (Run, Play from here, Try on the page)
+      // is theirs, never refused while they hold control.
+      actor: opts.actor ?? (s.name === 'gui' ? 'person' : 'agent'),
       mode,
       surface: s.name,
       verbose: !!opts.verbose,

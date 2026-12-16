@@ -28,6 +28,19 @@ project's own steps and functions in `blocks/`.
 
 ## Run it
 
+Double-click a `.cmd` file here (Windows), or run its npm script (`npm run <name>`) anywhere:
+
+| File | What it does |
+| --- | --- |
+| `build.cmd` | Builds PlayBlocks from this clone and installs it here (after a pull, or any time) |
+| `workbench.cmd` | The Workbench, on this project |
+| `site.cmd` | The demo site the tests use, at http://127.0.0.1:4791/ |
+| `dashboard.cmd` | The dashboard of this project's runs, at http://127.0.0.1:4173/ |
+| `ledger.cmd` | The same server, at the ledger (the dashboard's Admin page) |
+| `regression.cmd` | Every test of this project |
+
+Each rebuilds PlayBlocks first when its source changed. A run starts the demo site by itself (Playwright's `webServer`) and uses the one `site.cmd` started, if it runs. By hand:
+
 ```sh
 npm install
 npx playwright install chromium

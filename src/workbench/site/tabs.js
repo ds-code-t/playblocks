@@ -199,6 +199,7 @@
     tabs.splice(tabs.indexOf(t), 1);
     if (!t.doc && last) files.delete(t.file);
     if (t.doc) t.doc.hide();
+    t.doc?.closed?.();
     if (key === active) {
       active = '';
       const next = [...tabs].sort((a, b) => b.used - a.used)[0];
@@ -265,6 +266,39 @@
     draw();
   }
   const activeDoc = () => find(active)?.doc;
+  /**
+   * A dialog that is a place of its own (Settings, Run configurations, the query builder …) opens
+   * as a tab of the main area, never as a pop-up: its showModal opens the tab, its close (OK,
+   * Cancel) closes it, and closing the tab closes it.
+   */
+  function dialogTab(dlg) {
+    if (!dlg || dlg.dataset.tabbed) return;
+    dlg.dataset.tabbed = '1';
+    const key = `dialog:${dlg.id}`;
+    dlg.classList.add('doc-view', 'dialog-tab');
+    document.querySelector('main')?.append(dlg);
+    const handler = {
+      kind: 'dialog',
+      label: dlg.dataset.tabLabel,
+      title: dlg.dataset.tabLabel,
+      dirty: () => false,
+      show() {
+        dlg.classList.add('on');
+        if (!dlg.open) HTMLDialogElement.prototype.show.call(dlg);
+      },
+      hide() {
+        dlg.classList.remove('on');
+      },
+      async save() {},
+      closed() {
+        if (dlg.open) dlg.close();
+      },
+    };
+    dlg.showModal = () => openDoc(key, handler);
+    dlg.addEventListener('close', () => {
+      if (tabs.some((t) => t.key === key)) close(key, true).catch(() => {});
+    });
+  }
   async function drive(e) {
     if (e.close) return { ...(await close(e.close, true)), ...state() };
     if (e.select) await select(e.select);
@@ -318,6 +352,7 @@
       if (!t) return;
       const other = activeFile() && !t.doc && t.key !== active && t.file !== activeFile();
       window.pbInline.menu(e, [
+        ...(t.doc?.menu?.() ?? []),
         other && ['Split right (beside the open test)', () => app().openSplit(t.file)],
         ['Close', () => close(t.key)],
         tabs.length > 1 && [
@@ -338,7 +373,9 @@
     watch();
   }
   init();
+  for (const d of document.querySelectorAll('dialog[data-tab-label]')) dialogTab(d);
   window.pbTabs = {
+    dialogTab,
     opened,
     recheck,
     holdActive,

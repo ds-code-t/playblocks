@@ -476,10 +476,29 @@
 
   const run = { test: null };
 
+  // One run is a tab of the main area (View ▸ Runs); Back to the steps closes it.
+  const runTab = {
+    kind: 'run',
+    label: 'Run',
+    title: 'One run, view only: each step passed or failed, and the page it saw beside the saved one',
+    dirty: () => false,
+    show() {
+      $('#runview').classList.add('doc-view', 'on');
+      $('#runview').hidden = false;
+      document.body.classList.add('run-mode');
+      window.dispatchEvent(new Event('resize'));
+    },
+    hide() {
+      $('#runview').classList.remove('on');
+      $('#runview').hidden = true;
+      document.body.classList.remove('run-mode');
+      window.dispatchEvent(new Event('resize'));
+    },
+    async save() {},
+  };
   function closeRun() {
-    $('#runview').hidden = true;
-    document.body.classList.remove('run-mode');
-    window.dispatchEvent(new Event('resize'));
+    if (window.pbTabs.state().tabs.some((t) => t.file === 'runs')) window.pbTabs.close('runs', true);
+    else runTab.hide();
   }
 
   async function openRun() {
@@ -506,8 +525,8 @@
     } catch {}
     run.saved = saved.tests.find((t) => t.title === run.test.title);
     setMode('steps');
-    $('#runview').hidden = false;
-    document.body.classList.add('run-mode');
+    runTab.label = `Run: ${run.test.title}`;
+    window.pbTabs.openDoc('runs', runTab);
     run.step = run.test.steps.findIndex((s) => !s.ok);
     if (run.step < 0) run.step = 0;
     drawRun();

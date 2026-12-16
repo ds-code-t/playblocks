@@ -736,7 +736,35 @@ export const projectSearch = defineOp({
   },
 });
 
+/**
+ * Whether the project can run its tests: a project that names PlayBlocks as a dependency needs it
+ * installed (node_modules/playblocks); without it every test file's `import … from 'playblocks'`
+ * fails before PlayBlocks can say why.
+ */
+export const projectReady = defineOp({
+  name: 'project.ready',
+  summary:
+    'Whether the project can run its tests: PlayBlocks installed where its package.json names it (node_modules/playblocks), and what to do when it is not',
+  tags: READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    let pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = {};
+    try {
+      pkg = JSON.parse(readFileSync(join(ctx.cwd, 'package.json'), 'utf8'));
+    } catch {}
+    const named = !!(pkg.dependencies?.playblocks ?? pkg.devDependencies?.playblocks);
+    const installed = existsSync(join(ctx.cwd, 'node_modules', 'playblocks', 'package.json'));
+    if (!named || installed) return { ready: true };
+    return {
+      ready: false,
+      why: 'PlayBlocks is not installed in this project (no node_modules/playblocks), so its test files cannot import it',
+      fix: 'run `npm install` in the project folder (in the sample project, double-click build.cmd)',
+    };
+  },
+});
+
 export const projectOps: OpDef[] = [
+  projectReady,
   projectFiles,
   projectFile,
   projectFileSave,

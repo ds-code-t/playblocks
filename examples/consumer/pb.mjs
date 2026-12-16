@@ -1,15 +1,21 @@
 // Convenience commands for a project that uses PlayBlocks from a local clone (the dependency
 // "playblocks": "file:../.."). They are this project's own scripts: npm never publishes them.
 //
+//   npm run build            build PlayBlocks and install it here (after a pull, or any time)
+//   npm run workbench        the Workbench, on this project
+//   npm run site             the demo site the tests use (http://127.0.0.1:4791/)
+//   npm run dashboard        the dashboard of this project's runs (its Admin page is the ledger)
+//   npm run ledger           the same server, opened at the ledger (the dashboard's Admin page)
+//   npm run regression       every test of this project
 //   npm run pb:test [-- <playblocks test arguments>] [--pull]
-//   npm run pb:workbench [-- <playblocks workbench arguments>] [--pull]
 //   npm run pb:release-check
 //
-// pb:test and pb:workbench rebuild PlayBlocks only when its source changed since the last build
-// (a hash of the files the build reads; on Windows the build also makes the Windows helper), then
-// run it. --pull first updates the clone from Git (fast-forward only). pb:release-check packs
-// PlayBlocks as npm would publish it, checks the Windows helper is inside, and runs one quick test
-// against the packed copy in a temporary copy of this project.
+// Each has a .cmd file beside it to double-click on Windows. Every command but build rebuilds
+// PlayBlocks first only when its source changed since the last build (a hash of the files the
+// build reads; on Windows the build also makes the Windows helper). --pull first updates the
+// clone from Git (fast-forward only). pb:release-check packs PlayBlocks as npm would publish it,
+// checks the Windows helper is inside, and runs one quick test against the packed copy in a
+// temporary copy of this project.
 //
 // Every program runs from a list of arguments: no shell reads them.
 import { spawnSync } from 'node:child_process';
@@ -21,9 +27,10 @@ import { join, relative, resolve } from 'node:path';
 const HERE = import.meta.dirname;
 const QUICK_TEST = 'tests/playblocks-self-tests/1-references.spec.ts';
 
-/** The PlayBlocks clone this project uses. */
+/** The PlayBlocks clone this project uses (installed from ../.. by `npm run build` when missing). */
 function playblocksRoot() {
   const linked = join(HERE, 'node_modules', 'playblocks');
+  if (!existsSync(linked)) npm(['install', '--no-audit', '--no-fund'], HERE, 'installing PlayBlocks here');
   if (!existsSync(linked)) fail('PlayBlocks is not installed here: run `npm install` first');
   const root = realpathSync(linked);
   if (!existsSync(join(root, 'src'))) fail(`${root} is not a PlayBlocks clone (it has no src folder)`);
@@ -118,13 +125,42 @@ function releaseCheck(root) {
   }
 }
 
+/** Build PlayBlocks from its clone, whatever changed: its own packages, then the build. */
+function buildNow(root) {
+  npm(['install', '--no-audit', '--no-fund'], root, "installing PlayBlocks' own packages");
+  npm(['run', 'build'], root, 'the PlayBlocks build');
+  mkdirSync(join(HERE, '.playblocks'), { recursive: true });
+  writeFileSync(join(HERE, '.playblocks', 'pb-build.hash'), sourceHash(root));
+  npm(['install', '--no-audit', '--no-fund'], HERE, 'installing PlayBlocks here');
+  console.log('pb: PlayBlocks is built and installed here.');
+}
+
 const [command, ...rest] = process.argv.slice(2);
 const pull = rest.includes('--pull');
 const args = rest.filter((a) => a !== '--pull');
 const root = playblocksRoot();
 if (pull) run('git', ['-C', root, 'pull', '--ff-only'], HERE, 'git pull');
-if (command === 'test' || command === 'workbench') {
+if (command === 'build') buildNow(root);
+else if (command === 'test' || command === 'workbench') {
   buildIfChanged(root);
   playblocks(root, [command, ...args], HERE);
+} else if (command === 'regression') {
+  buildIfChanged(root);
+  playblocks(root, ['test', ...args], HERE);
+} else if (command === 'site') {
+  // The demo site on its own, until Ctrl+C (a run started meanwhile uses it instead of its own).
+  run(process.execPath, [join(HERE, 'serve.mjs')], HERE, 'the demo site');
+} else if (command === 'dashboard' || command === 'ledger') {
+  buildIfChanged(root);
+  const port = 4173;
+  console.log(
+    command === 'ledger'
+      ? `pb: the ledger is the dashboard's Admin page: http://127.0.0.1:${port}/admin.html`
+      : `pb: the dashboard: http://127.0.0.1:${port}/ (the ledger is its Admin page)`,
+  );
+  playblocks(root, ['dashboard.serve', '--port', String(port), ...args], HERE);
 } else if (command === 'release-check') releaseCheck(resolve(root));
-else fail(`unknown command "${command ?? ''}": use test, workbench or release-check`);
+else
+  fail(
+    `unknown command "${command ?? ''}": use build, workbench, site, dashboard, ledger, regression, test or release-check`,
+  );

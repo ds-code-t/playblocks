@@ -71,7 +71,6 @@
     "@reportportal/agent-js-playwright": "^5.5.0",
     "@types/node": "22.20.7",
     "codemirror": "^6.0.2",
-    "cytoscape": "^3.35.0",
     "esbuild": "^0.28.2",
     "lit": "^3.3.3",
     "mysql2": "^3.26.0",

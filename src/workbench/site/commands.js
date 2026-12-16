@@ -17,7 +17,7 @@
   window.pbCommands = [
     // File
     C('file.save', 'Save', 'File', 'spec.save', { click: '#save' }, 'Ctrl+S'),
-    C('file.new-step', 'New step or function…', 'File', 'blocks.write', { click: '#build' }),
+    C('file.new-step', 'New step or function', 'File', 'blocks.write', { click: '#build' }),
     // View
     C('view.text', 'Text', 'View', 'wb.view', { click: '#look-text' }),
     C('view.blocks', 'Blocks', 'View', 'wb.view', { click: '#look-blocks' }),
@@ -55,20 +55,20 @@
     C('view.reset', 'Reset layout', 'View', 'wb.layout', { do: 'reset' }),
     // Run
     C('run.test', 'Run test', 'Run', 'test', { click: '#run' }, 'Ctrl+Enter'),
-    C('run.configurations', 'Run configurations and launch settings…', 'Run', 'launch.show', {
+    C('run.configurations', 'Run configurations', 'Run', 'launch.show', {
       click: '#profiles',
     }),
     C('run.machines', 'Machines', 'Run', 'machines.list', { click: '#machines' }),
     // Settings
-    C('settings.settings', 'Settings…', 'Settings', 'settings.show', { click: '#settings' }),
-    C('settings.definitions', 'Profiles and definitions…', 'Settings', 'wb.layout', { do: 'profile' }),
+    C('settings.settings', 'Project settings', 'Settings', 'settings.show', { click: '#settings' }),
+    C('settings.definitions', 'Profiles and definitions', 'Settings', 'wb.layout', { do: 'profile' }),
     C('settings.preferences', 'Workbench preferences', 'Settings', 'wb.layout', { do: 'prefs' }),
     C('settings.shortcuts', 'Keyboard shortcuts', 'Settings', 'wb.command', { do: 'shortcuts' }, '?'),
     // Help: the tutorials and the scratch area
     C('help.tutorial', 'Tutorial: build your first test', 'Help', 'tutorial.start', {
       click: '#help-tutorial',
     }),
-    C('help.tutorials', 'All tutorials…', 'Help', 'tutorial.list', { click: '#help-tutorials' }),
+    C('help.tutorials', 'All tutorials', 'Help', 'tutorial.list', { click: '#help-tutorials' }),
     C('help.scratch', 'Scratch area (not saved)', 'Help', 'scratch.open', { click: '#help-scratch' }),
     // Explorer modes and focus
     C('explorer.tests', 'Explorer: tests', 'Explorer', 'wb.explorer', { do: 'explorer:tests' }),

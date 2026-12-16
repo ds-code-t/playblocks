@@ -199,7 +199,7 @@
         e.stopPropagation();
         if (list.hidden) {
           openMenu(m);
-          $('[role=menuitem]:not([disabled])', list)?.focus();
+          $('[role=menuitem]:not([disabled])', list)?.focus({ preventScroll: true });
         } else closeMenus();
       });
       list.addEventListener('click', (e) => {

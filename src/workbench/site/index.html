@@ -22,7 +22,7 @@
     <div class="menu" data-menu="file"><button type="button" class="menu-btn" id="menu-file" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-file" hidden>
         <button type="button" role="menuitem" data-command="file.save">Save <kbd>Ctrl+S</kbd></button>
-        <button id="build" type="button" role="menuitem" title="Make a new step or function, saved into blocks/">New step or function…</button>
+        <button id="build" type="button" role="menuitem" title="Make a new step or function, saved into blocks/">New step or function</button>
       </div></div>
     <div class="menu" data-menu="view"><button type="button" class="menu-btn" id="menu-view" role="menuitem" aria-haspopup="menu" aria-expanded="false">View</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-view" hidden>
@@ -49,20 +49,20 @@
       <div class="menu-list" role="menu" aria-labelledby="menu-run" hidden>
         <button type="button" role="menuitem" data-command="run.test">Run test <kbd>Ctrl+Enter</kbd></button>
         <label class="menu-field">Rows to run <input id="run-rows" type="text" size="9" placeholder="all rows" aria-label="Rows to run" title="Rows to run of table-driven tests, counted from 1: 1 2 5 7-11 (empty: all)"></label>
-        <button id="profiles" type="button" role="menuitem" title="The project's Playwright projects, and your own preferences for Workbench runs">Run configurations and launch settings…</button>
+        <button id="profiles" type="button" role="menuitem" title="The project's Playwright projects, and your own preferences for Workbench runs">Run configurations</button>
         <button id="machines" type="button" role="menuitem" title="Machines: the remote machines tests run on, their state, failure stats and settings">Machines</button>
       </div></div>
     <div class="menu" data-menu="settings"><button type="button" class="menu-btn" id="menu-settings" role="menuitem" aria-haspopup="menu" aria-expanded="false">Settings</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-settings" hidden>
-        <button id="settings" type="button" role="menuitem" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Settings…</button>
-        <button type="button" role="menuitem" data-command="settings.definitions">Profiles and definitions…</button>
+        <button id="settings" type="button" role="menuitem" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Project settings</button>
+        <button type="button" role="menuitem" data-command="settings.definitions">Profiles and definitions</button>
         <button type="button" role="menuitem" data-command="settings.preferences">Workbench preferences</button>
         <button type="button" role="menuitem" data-command="settings.shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
       </div></div>
     <div class="menu" data-menu="help"><button type="button" class="menu-btn" id="menu-help" role="menuitem" aria-haspopup="menu" aria-expanded="false">Help</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-help" hidden>
         <button id="help-tutorial" type="button" role="menuitem" title="A short walk through the Workbench that builds one click step, one step at a time">Tutorial: build your first test</button>
-        <button id="help-tutorials" type="button" role="menuitem" title="Every tutorial, including one for each kind of block">All tutorials…</button>
+        <button id="help-tutorials" type="button" role="menuitem" title="Every tutorial, including one for each kind of block">All tutorials</button>
         <button id="help-gallery" type="button" role="menuitem" title="Every example, each opening in the scratch area (never in your project); a block's own examples are on its right-click menu">Examples gallery</button>
         <button id="help-scratch" type="button" role="menuitem" title="A canvas to try blocks on; never saved into the project, kept in this browser until you clear it">Scratch area (not saved)</button>
       </div></div>
@@ -73,7 +73,7 @@
   </search>
   <fieldset id="control-chip" class="chip" aria-label="Who drives">
     <span id="control" aria-live="polite">nobody drives</span>
-    <button id="take" type="button">Take control</button><button id="release" type="button">Release</button>
+    <button id="take" type="button" title="Take control of the page under test: the agent's input waits until you release it">Take control</button><button id="release" type="button" hidden title="Hand control of the page back">Release</button>
   </fieldset>
   <button id="question-chip" type="button" class="chip warn" hidden title="The agent is waiting for an answer">1 question waiting</button>
   <span class="run-split"><button id="run" type="button" disabled>▶ Run test</button><button id="run-more" type="button" class="menu-btn" aria-haspopup="menu" aria-label="More run choices" data-opens="menu-run">▾</button></span>
@@ -147,7 +147,6 @@
       </div>
       <div id="run-foot"><span id="run-verdict"></span> <button id="run-accept" type="button" hidden>Accept as the new saved page</button></div>
     </section>
-      <div id="flow-map" hidden><div id="flow-map-bar"><button id="map-mermaid" type="button">Copy as Mermaid</button> <span class="muted">Tests are boxes, flows are rounded, steps picked at run time are hexagons; the last run of the open spec is highlighted. Click a node to open its file.</span></div><div id="flow-map-graph"></div></div>
     <section id="page-tool" class="doc-view" aria-label="Page and Record">
       <h2>Page</h2>
       <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
@@ -199,11 +198,11 @@
   </nav>
 </div>
 <footer id="statusbar"><p id="status" role="status" aria-live="polite"></p><span id="status-dirty" class="muted"></span><span id="status-selection" class="muted" aria-live="polite"></span><span id="status-agent" class="muted" aria-live="polite"></span><span id="status-theme" class="muted"></span></footer>
-<dialog id="shortcuts-dialog"><form method="dialog"><h3>Keyboard shortcuts</h3><table id="shortcuts-table"></table><menu><button type="submit" value="ok">Close</button></menu></form></dialog>
+<dialog id="shortcuts-dialog" data-tab-label="Keyboard shortcuts"><form method="dialog"><h3>Keyboard shortcuts</h3><table id="shortcuts-table"></table><menu><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="editor"><form method="dialog"><h3 id="editor-title">Edit</h3><textarea id="editor-text" spellcheck="false"></textarea>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" id="editor-ok" value="ok">OK</button></menu></form></dialog>
-<dialog id="type-dialog" class="wide"><form method="dialog"><div id="type-body"></div><p><button type="submit" value="close">Close</button></p></form></dialog>
-<dialog id="query-dialog"><form method="dialog"><h3>Query</h3>
+<dialog id="type-dialog" data-tab-label="Element type" class="wide"><form method="dialog"><div id="type-body"></div><p><button type="submit" value="close">Close</button></p></form></dialog>
+<dialog id="query-dialog" data-tab-label="Query builder"><form method="dialog"><h3>Query</h3>
   <p class="muted">Each block finds a set of elements; AND keeps the overlap, OR adds, NOT removes, and "inside" searches within. Counts come from the current session.</p>
   <div id="query-ws"></div>
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
@@ -212,11 +211,11 @@
 <dialog id="diag-dialog"><form method="dialog"><h3 id="diag-title">Diagnosis</h3>
   <div id="diag-files"></div><pre id="diag-text"></pre>
   <menu><button type="button" id="diag-perf" hidden>Read the performance trace</button><button type="submit" value="ok">Close</button></menu></form></dialog>
-<dialog id="profiles-dialog"><form method="dialog"><h3>Profiles</h3>
+<dialog id="profiles-dialog" data-tab-label="Run configurations"><form method="dialog"><h3>Profiles</h3>
   <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
   <div id="profiles-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="profiles-ok">Save</button></menu></form></dialog>
-<dialog id="profile-view-dialog" class="wide"><form method="dialog"><h3 id="profile-view-title">Profile</h3>
+<dialog id="profile-view-dialog" data-tab-label="Effective view" class="wide"><form method="dialog"><h3 id="profile-view-title">Profile</h3>
   <div id="profile-view-body"></div>
   <menu><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="pic-options-dialog"><form method="dialog"><h3 id="pic-options-title">Required options</h3>
@@ -226,10 +225,10 @@
   <label><input type="checkbox" id="pic-options-case"> Any case ('single quotes')</label>
   <p><code id="pic-options-preview"></code></p>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pic-options-ok">Add the check</button></menu></form></dialog>
-<dialog id="audit-dialog"><form method="dialog"><h3>Lighthouse audit</h3>
+<dialog id="audit-dialog" data-tab-label="Audit"><form method="dialog"><h3>Lighthouse audit</h3>
   <div id="audit-body"></div>
   <menu><button type="button" id="audit-report">Open the full report</button><button type="submit" value="ok">Close</button></menu></form></dialog>
-<dialog id="flip-dialog" class="wide"><form method="dialog"><h3 id="flip-title">Flipbook</h3>
+<dialog id="flip-dialog" data-tab-label="Flip-book" class="wide"><form method="dialog"><h3 id="flip-title">Flipbook</h3>
 <p><button type="button" id="flip-prev">◀</button> <input id="flip-head" type="range" min="0" value="0" style="width:50%"> <button type="button" id="flip-next">▶</button> <span id="flip-where"></span>
 <label title="The picture exactly as it was taken, with nothing drawn on it"><input id="flip-raw" type="checkbox"> Raw</label></p>
 <div id="flip-stage" style="position:relative;display:inline-block;max-width:100%"><img id="flip-pic" alt="the screen at this frame" style="max-width:min(80vw,1000px);display:block;border:1px solid #888"></div>
@@ -242,12 +241,12 @@
 <dialog id="table-dialog"><form method="dialog"><h3>Table</h3>
   <div id="table-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="table-ok">OK</button></menu></form></dialog>
-<dialog id="settings-dialog"><form method="dialog"><h3 id="settings-title">Settings</h3>
+<dialog id="settings-dialog" data-tab-label="Settings"><form method="dialog"><h3 id="settings-title">Settings</h3>
   <p class="muted">The nearest setting wins: PlayBlocks' defaults, the project, then each block around this one, then the block itself. Inherited values are shown faintly, with where they come from; clear a field to inherit again.</p>
   <div id="settings-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="settings-ok">OK</button></menu></form></dialog>
 <fieldset id="pill-magnifier" class="pill-magnifier" aria-label="The value, magnified" hidden><div id="pill-body"></div></fieldset>
-<dialog id="builder"><form method="dialog"><h3>New step or function</h3>
+<dialog id="builder" data-tab-label="New step or function"><form method="dialog"><h3>New step or function</h3>
   <div id="builder-body"></div>
   <div id="builder-ws" style="height: 220px"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="button" id="builder-save">Save into blocks/</button></menu></form></dialog>
@@ -266,7 +265,6 @@
   <button type="button" id="data-rename-open">Rename everywhere…</button>
   <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
-<script src="vendor/cytoscape.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>
 <script src="commands.js"></script>

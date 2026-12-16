@@ -800,7 +800,9 @@ main {
 header#topbar {
   min-width: 0;
   max-width: 100vw;
-  overflow: hidden;
+  /* Clipped sideways only: an open menu drops below the bar, and never scrolls the bar away. */
+  overflow-x: clip;
+  overflow-y: visible;
 }
 header#topbar > * {
   min-width: 0;
@@ -1874,4 +1876,33 @@ main[data-doc] {
 /* With nothing open the canvas bar keeps only its place: no views, no last run, no undo. */
 body:not([data-opened]) #canvas-bar :is(#views, .last-run, #undo, #redo, #save) {
   visibility: hidden;
+}
+
+/* A dialog that is a place of its own is a tab of the main area (tabs.js dialogTab). */
+main > dialog.dialog-tab {
+  position: static;
+  inset: auto;
+  margin: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0.8rem 1rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+main > dialog.dialog-tab:not(.on) {
+  display: none;
+}
+main > dialog.dialog-tab.on {
+  overflow: auto;
+  display: block;
+}
+.page-tab iframe {
+  flex: 1;
+  border: 0;
+  width: 100%;
 }

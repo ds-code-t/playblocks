@@ -19,7 +19,8 @@ export default defineConfig({
     command: 'node serve.mjs',
     cwd: import.meta.dirname,
     url: `http://127.0.0.1:${port}/`,
-    reuseExistingServer: false,
+    // A site already running (npm run site) is used as it is.
+    reuseExistingServer: true,
     env: { PLAYBLOCKS_DEMO_PORT: String(port) },
   },
 });

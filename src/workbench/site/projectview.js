@@ -565,12 +565,15 @@
   async function openProject() {
     let host = $('#project-view');
     if (!host) {
+      // A tab of the main area (View ▸ Project map), never a pop-up.
       host = document.createElement('dialog');
       host.id = 'project-view';
+      host.dataset.tabLabel = 'Project map';
       document.body.append(host);
+      window.pbTabs.dialogTab(host);
       wire(host);
     }
-    if (!host.open) host.showModal();
+    host.showModal();
     draw(html`<p class="muted" style="padding:2rem">Reading the project…</p>`, host);
     await load();
     paint();
