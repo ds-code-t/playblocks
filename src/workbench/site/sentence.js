@@ -1927,5 +1927,7 @@ window.pbSentence = (() => {
     starterPieces,
     appendPhrase,
     optionsMenu: openOptionsMenu,
+    optionOffers,
+    lineOf,
   };
 })();

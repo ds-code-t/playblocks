@@ -451,9 +451,68 @@
     S.kind = n.defKind;
     draw();
   }
+  // ---- what fits the selected block (principle 24: the grammar's answer for the line it would make) ----
+  /** Leaves that cannot attach to the selected block, by `kind:name`, each with the grammar's reason. */
+  let refused = new Map();
+  let fitsGen = 0;
+  /**
+   * The words that would make a line the grammar refuses with the selected block: a state or an
+   * action on a selected thing (`ensure <it> is <state>`, `<verb> <it>`), an adverb or option on a
+   * selected phrase. Each line is read by the grammar; the refused ones grey their leaf.
+   */
+  async function fitsSelected(block) {
+    const gen = ++fitsGen;
+    const next = new Map();
+    const Sn = window.pbSentence;
+    const entries = S.all ?? [];
+    if (block?.type === 'sb_query' && Sn) {
+      const thing = Sn.queryText(block);
+      const tries = [];
+      for (const n of entries) {
+        if (n.defKind === 'state') tries.push([n, `ensure ${thing} is ${n.name}`]);
+        else if (n.defKind === 'verb' && n.example?.startsWith(`${n.name} the `))
+          tries.push([n, `${n.name} ${thing}`]);
+      }
+      if (tries.length) {
+        try {
+          const rs = await call('sentence.read', { lines: tries.map(([, l]) => l) });
+          tries.forEach(([n, line], k) => {
+            const r = rs[k];
+            if (!r.ok || r.refused)
+              next.set(`${n.defKind}:${n.name}`, `${line}: ${r.ok ? r.refused : r.message}`);
+          });
+        } catch {}
+      }
+    } else if (block && Sn?.isPhrase(block)) {
+      const offers = await Sn.optionOffers(block);
+      const fits = new Set(offers.map((o) => o.word));
+      for (const n of entries)
+        if (
+          ['adverb', 'saveoption', 'runoption', 'trackoption', 'endoption'].includes(n.defKind) &&
+          !fits.has(n.name)
+        )
+          next.set(`${n.defKind}:${n.name}`, 'the grammar takes it nowhere in this phrase');
+    }
+    if (gen !== fitsGen) return;
+    refused = next;
+    draw();
+  }
+  {
+    const watch = () => {
+      const ws = window.pbWorkspace;
+      if (!ws) return setTimeout(watch, 200);
+      ws.addChangeListener((e) => {
+        if (e.type !== window.Blockly.Events.SELECTED) return;
+        fitsSelected(e.newElementId ? ws.getBlockById(e.newElementId) : null).catch(() => {});
+      });
+    };
+    watch();
+  }
+
   /** One entry as its block: its colour, its mark as its outline; variants unfold under it. */
   function leaf(n, kids = []) {
-    const greyed = n.runWide && S.at !== ROOT;
+    const why = refused.get(`${n.defKind}:${n.name}`);
+    const greyed = (n.runWide && S.at !== ROOT) || !!why;
     const on = S.sel.has(n.pointer);
     const c = S.tab === 'blocks' ? colourOf(BLOCK_OF[n.defKind]) : '';
     // A word is a part of a step: drawn as the part it makes, plugging in from its left.
@@ -476,7 +535,7 @@
       data-path=${JSON.stringify(n.pointer.split('/'))}
       data-mark=${n.mark ?? ''}
       draggable=${n.example && n.mark !== 'removed' && S.tab === 'blocks' ? 'true' : 'false'}
-      title=${forms}
+      title=${why ? `Not with the selected block: ${why}\n${forms}` : forms}
       @click=${(e) => {
         // A variant sits inside its word's row: what is done to it is not done to the word too.
         e.stopPropagation();
@@ -504,7 +563,7 @@
         ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>${sourceTag(n)}` : nothing}
         ${n.defKind === 'tag' ? menusSwitch(n) : nothing}
         ${n.mark === 'overrides' ? html`<span class="mark">overrides</span>` : nothing}
-        ${greyed ? html`<span class="pf-from">root only</span>` : nothing}
+        ${greyed && !why ? html`<span class="pf-from">root only</span>` : nothing}
         <button type="button" class="pf-edit" title="Open its definition in the middle" aria-label=${`Open ${n.name}`} @click=${() => openEntry(n)}>✎</button>
       </span>
       ${kids.length && openV ? html`<ul role="group">${kids.map((k) => leaf(k))}</ul>` : nothing}
@@ -1317,15 +1376,64 @@
   function wireDrop() {
     for (const id of ['#blockly', '#scratch-ws']) wireDropOn($(id), id === '#scratch-ws');
   }
+  /**
+   * While a leaf is dragged over the canvas, the place it would join lights up: the nearest step's
+   * foot or statement slot to the pointer, the one a drop there joins (as place() snaps).
+   */
+  let lit = null;
+  const unlight = () => {
+    lit?.unhighlight?.();
+    lit = null;
+  };
+  function slotAt(ws, x, y) {
+    const B = window.Blockly;
+    const at = B.utils.svgMath.screenToWsCoordinates(ws, new B.utils.Coordinate(x, y));
+    let best = null;
+    let bestD = 60;
+    for (const b of ws.getAllBlocks(false)) {
+      if (b.isInFlyout || !b.rendered) continue;
+      const conns = [
+        b.nextConnection,
+        ...b.inputList.filter((i) => i.type === B.inputs.inputTypes.STATEMENT).map((i) => i.connection),
+      ];
+      for (const c of conns) {
+        if (!c) continue;
+        const d = Math.hypot(c.x - at.x, c.y - at.y);
+        if (d < bestD) {
+          best = c;
+          bestD = d;
+        }
+      }
+    }
+    return best;
+  }
   function wireDropOn(target, scratch) {
     if (!target) return;
     target.addEventListener('dragover', (e) => {
       if (e.dataTransfer?.types?.includes(DRAG) || e.dataTransfer?.types?.includes(DRAG_BLOCK)) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
+        const ws = scratch ? window.pbScratch?.ws() : window.pbApp?.mainWs?.();
+        const c = ws ? slotAt(ws, e.clientX, e.clientY) : null;
+        if (c !== lit) {
+          unlight();
+          if (c) {
+            c.highlight?.();
+            lit = c;
+          }
+        }
+        target.dataset.slotLit = lit ? '1' : '';
+      }
+    });
+    target.addEventListener('dragleave', (e) => {
+      if (!target.contains(e.relatedTarget)) {
+        unlight();
+        target.dataset.slotLit = '';
       }
     });
     target.addEventListener('drop', async (e) => {
+      unlight();
+      target.dataset.slotLit = '';
       const text = e.dataTransfer?.getData(DRAG);
       const type = e.dataTransfer?.getData(DRAG_BLOCK);
       if (!text && !type) return;
