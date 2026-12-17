@@ -19,9 +19,9 @@ The definition kinds' sections (the registry), an element type's and a value typ
 7. **Joiners**: `JOINS` (`sentence.js`). Master: the grammar's joiners and marks.
 8. **If it fails, and true when**: `FAILS` and `TRUE_WHEN` (`blocks.js`). Master: the library's failure modes and condition helpers.
 9. **Parameter types of a new step or function**: `TYPES` (`app.js`). Master: the value type registry.
-11. **Position words without a number**: a word filter in `sentence.js`. Master: the grammar's position words, by their templates.
-12. **Small words skipped when a run's phrase is matched to its block**: `SMALL` (`look.js`). Master: the grammar's articles, joiners and fixed words.
-13. **The block groups of the Blocks tab**: `BLOCK_GROUPS` (`profiles.js`). Master: the block catalog (`blockcatalog.js`) and the grammar's kinds.
-14. **Quote kinds**: `QUOTES` (`sentence.js`). Master: the grammar's lexer. Waits on Dan's quote kinds answer for what the list holds; the editor reads it either way.
-15. **The describe module's own reader** (`parseDescription`). Waits on Dan's quote kinds answer (`docs/open-items.md`).
-16. **Mouse paths**: the driver's `path` option type repeats the type parts' `MOUSE_PATHS`; the driver sits below the describe module, so the table moves to the driver and the parts read it.
+10. **Position words without a number**: a word filter in `sentence.js`. Master: the grammar's position words, by their templates.
+11. **Small words skipped when a run's phrase is matched to its block**: `SMALL` (`look.js`). Master: the grammar's articles, joiners and fixed words.
+12. **The block groups of the Blocks tab**: `BLOCK_GROUPS` (`profiles.js`). Master: the block catalog (`blockcatalog.js`) and the grammar's kinds.
+13. **Quote kinds**: `QUOTES` (`sentence.js`). Master: the grammar's lexer. Waits on Dan's quote kinds answer for what the list holds; the editor reads it either way.
+14. **The describe module's own reader** (`parseDescription`). Waits on Dan's quote kinds answer (`docs/open-items.md`).
+15. **Mouse paths**: the driver's `path` option type repeats the type parts' `MOUSE_PATHS`; the driver sits below the describe module, so the table moves to the driver and the parts read it.
