@@ -506,9 +506,12 @@ body.resizing iframe {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#tabs .dirty::after {
-  content: "●";
+#tabs .dot {
+  flex: none;
   color: var(--accent);
+}
+#tabs .dot:empty {
+  display: none;
 }
 #tabs .close {
   padding: 0 0.3rem;

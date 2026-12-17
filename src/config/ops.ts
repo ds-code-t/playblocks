@@ -46,7 +46,7 @@ export const testRun = defineOp({
     },
     from: {
       type: 'string',
-      desc: 'Workbench runs: play from this step (its sentence) on; the steps before it are skipped, and it runs on the page as it is (the playhead)',
+      desc: 'Workbench runs: play from this step (its sentence, the playhead) on; the steps before it run first, quickly (no pause, no pace), so it starts on the page they made',
     },
     only: {
       type: 'strings',

@@ -129,6 +129,20 @@
     // not select). A press and release on the same block without a drag is a click.
     const svg = ws.getParentSvg?.();
     let down;
+    // The selection stays until something else is selected: the first click that comes back to the
+    // canvas from anywhere else (a panel, a menu, Run, Play) only brings the canvas back, even on its
+    // empty space. Only a click on empty space while the canvas was already in use clears it.
+    let inUse = false;
+    let cameBack = false;
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const inside = !!svg?.contains(e.target);
+        cameBack = inside && !inUse;
+        inUse = inside;
+      },
+      true,
+    );
     const blockAt = (target) => {
       const g = target?.closest?.('g[data-id]');
       return g ? ws.getBlockById(g.getAttribute('data-id')) : undefined;
@@ -147,6 +161,7 @@
           toggle: e.ctrlKey || e.metaKey,
           b: blockAt(e.target),
           blank: !!e.target?.classList?.contains('blocklyMainBackground'),
+          cameBack,
         };
       },
       true,
@@ -162,7 +177,7 @@
           // A part inside a step (a pill, a query part) selects alone and never starts a range.
           const step = !b.outputConnection;
           sel.click(b.id, step ? { shift: d.shift, toggle: d.toggle } : {}, 'person');
-        } else if (d.blank && !d.shift && !d.toggle) sel.clear('person');
+        } else if (d.blank && !d.shift && !d.toggle && !d.cameBack) sel.clear('person');
       },
       true,
     );

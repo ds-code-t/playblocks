@@ -72,14 +72,17 @@
       const name = document.createElement('span');
       name.textContent = labelOf(t);
       b.dataset.kind = t.doc ? (t.doc.kind ?? 'doc') : 'test';
-      if (dirty) name.className = 'dirty';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.textContent = dirty ? '●' : '';
+      if (dirty) dot.title = 'Unsaved edits';
       const x = document.createElement('span');
       x.className = 'close';
       x.setAttribute('role', 'button');
       x.setAttribute('aria-label', `Close ${labelOf(t)}`);
       x.dataset.close = t.key;
       x.textContent = '×';
-      b.append(name, x);
+      b.append(name, dot, x);
       bar.append(b);
     }
     const dirty = [...new Set(tabs.filter(dirtyOf).map((t) => (t.doc ? t.doc.label : t.file)))];
@@ -162,14 +165,30 @@
       timer = setTimeout(recheck, 250);
     });
   }
-  /** The unsaved-edit choice, in place under the tab bar (Q27: never a modal); Cancel has the focus. */
-  function ask(name) {
+  /**
+   * The unsaved-edit choice, in place under the tab bar (Q27: never a modal); Cancel has the focus.
+   * It belongs to the tab it asks about: that tab is shown while it asks, and going to another tab
+   * (or closing another) answers Cancel, so the question never stays up naming a tab not shown.
+   */
+  let asking = '';
+  function dropQuestion() {
+    if (!asking) return;
+    asking = '';
+    $('#tab-guard .inline-bar')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+  }
+  async function ask(t) {
     let host = $('#tab-guard');
     if (!host) {
       host = document.createElement('div');
       host.id = 'tab-guard';
       $('#tabs')?.after(host);
     }
+    dropQuestion();
+    if (t.key !== active) await select(t.key);
+    asking = t.key;
+    const name = t.doc?.title ?? (t.test ? `${t.file} › ${labelOf(t)}` : t.file);
     return window.pbInline.choose(host, 'Unsaved edits', `${name} has unsaved edits.`, [
       ['cancel', 'Cancel'],
       ['discard', 'Discard'],
@@ -180,13 +199,15 @@
     const t = find(key);
     if (!t) throw new Error(`no tab ${key}`);
     key = t.key;
+    if (asking && asking !== key) dropQuestion();
     if (key === active) holdActive();
     // Another tab of the same file keeps its edits: only the file's last tab asks.
     const last = t.doc || !tabs.some((x) => x !== t && !x.doc && x.file === t.file);
     const dirty = dirtyOf(t);
     if (dirty && last) {
       if (byAgent) throw new Error(`${labelOf(t)} has unsaved edits: the person decides (save or discard)`);
-      const choice = await ask(t.doc?.label ?? t.file);
+      const choice = await ask(t);
+      asking = '';
       if (choice === 'cancel') return { closed: false };
       if (choice === 'save') {
         if (t.doc) await t.doc.save();
@@ -214,6 +235,7 @@
   async function select(key) {
     const t = find(key);
     if (!t) throw new Error(`no tab ${key}`);
+    if (asking && asking !== t.key) dropQuestion();
     t.used = Date.now();
     if (t.key === active) return { active };
     if (t.doc) showDoc(t);

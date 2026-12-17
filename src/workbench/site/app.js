@@ -3587,11 +3587,13 @@
     }
     // Beside the block's first line, to its right, so it never covers the step above or below it
     // (Grok r4: placed above the block, it took the click meant for the step before).
+    // Always inside the canvas: a block wider than the canvas has it at the canvas's right edge.
     const r = top.getSvgRoot().getBoundingClientRect();
+    const box = $('#blockly').getBoundingClientRect();
     const bar = playBar.getBoundingClientRect();
-    const right = r.right + 6;
-    playBar.style.left = `${right + bar.width > window.innerWidth ? Math.max(0, r.left - bar.width - 6) : right}px`;
-    playBar.style.top = `${Math.max(0, r.top)}px`;
+    const left = Math.max(box.left + 6, Math.min(r.right + 6, box.right - bar.width - 18));
+    playBar.style.left = `${left}px`;
+    playBar.style.top = `${Math.min(Math.max(box.top + 4, r.top), box.bottom - bar.height - 4)}px`;
     playBar.hidden = false;
     // Play selection shows for two or more steps (one block with steps nested in it counts).
     $('#play-sel').hidden = !window.pbPlaySel.buttons(stepsOf(ids)).selection;

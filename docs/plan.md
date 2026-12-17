@@ -12,9 +12,6 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 Built in this order; each step deleted from here when it is built.
 
-1. **Saving and closing are one rule.** A tab is unsaved only while its text differs from the file, whatever the file type; the dot shows that and nothing else. A tab's ✕ always closes it; with unsaved edits it first asks Save, Discard or Cancel, naming that tab. Saving never reports a grammar error the edit did not cause.
-2. **The selection stays** until something else is selected: a click outside the canvas, a menu, Run or Play never clears it.
-3. **Play from here works from a fresh browser**: the steps before the playhead run first, quickly and unlit, then the run plays from the playhead.
 4. **Playwright's options are rows of Definitions**, each with a plain name and its real key small under it, all searchable. Its tab opens on General, the options people touch (browser, show the browser window, screenshots, video, trace, viewport, base URL, timeout, retries, workers), then tabs in Playwright's own structure; they are the same settings, so a change in one place is the change everywhere.
 5. **Inherited values read clearly.** A value still coming from PlayBlocks, however many profiles down, says "default"; one from a profile above says which. The value is real text in its box (select, copy, edit one character); an edit makes it this profile's own. Reset here (the parent's value), reset to any profile above (from the breadcrumb), and reset to default (PlayBlocks' own), on one setting, a group or the whole profile; clearing the box is a value, never a reset. After a PlayBlocks upgrade, a short "defaults changed" list: keep the new value or pin the old one.
 6. **New is the same everywhere**: File ▸ New (test, flow, data), a + in each Explorer tab's header, and right-click a folder ▸ New….

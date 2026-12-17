@@ -136,14 +136,16 @@ function runScope() {
 }
 
 /**
- * Before each step: run it, skip it (not selected, or before the playhead; the next step runs on
- * the page as it is), or end the test (the selection has all run, like a small flow).
+ * Before each step: run it; lead up to the playhead (a step before it runs first, quickly: no
+ * pause, no pace, not on the trail, since every run starts in a fresh browser and the steps
+ * after the playhead need the page those steps made); skip it (not selected); or end the test
+ * (the selection has all run, like a small flow).
  */
-export function scopeVerdict(sentence: string): 'run' | 'skip' | 'end' {
+export function scopeVerdict(sentence: string): 'run' | 'lead' | 'skip' | 'end' {
   const st = runScope();
   if (!st.raw) return 'run';
   if (!st.started) {
-    if (sentence !== st.scope.from) return 'skip';
+    if (sentence !== st.scope.from) return st.scope.only ? 'skip' : 'lead';
     st.started = true;
   }
   if (!st.scope.only) return ranInScope(sentence);

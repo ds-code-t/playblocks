@@ -43,6 +43,7 @@ async function open(t: { after(f: () => unknown): void }) {
     'package.json': '{ "type": "module" }\n',
     'tests/m.spec.ts': SPEC,
     'data/users/ada.yaml': 'name: Ada\n',
+    'go.cmd': '@echo off\r\ncall npm run go\r\n',
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -73,6 +74,48 @@ test('the most tabs open is a preference: past it, the tab untouched longest clo
     'tests/m.spec.ts#two',
     'tests/m.spec.ts#three',
   ]);
+});
+
+test('a tab is unsaved only while its text differs from the file; the close question names that tab', async (t) => {
+  const { dir, page } = await open(t);
+  // A Windows file (\r\n line breaks) opened and not edited: no dot.
+  await page.evaluate(() => (window as any).pbDocs.code('go.cmd'));
+  await page.waitForSelector('#tabs [data-tab="code:go.cmd"]');
+  assert.equal(await page.textContent('#tabs [data-tab="code:go.cmd"] .dot'), '');
+  // A test edited (a step removed) shows the dot, however long its name.
+  await page.evaluate(() => (window as any).pbApp.open('tests/m.spec.ts', true, 'one'));
+  await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const test = ws.getTopBlocks().find((b: any) => b.type === 'pb_test');
+    test.getInputTargetBlock('BODY').dispose(true);
+  });
+  await page.waitForFunction(
+    () => document.querySelector('#tabs [data-tab="tests/m.spec.ts#one"] .dot')?.textContent === '●',
+  );
+  // Closing it from another tab: the question shows on its tab and names it.
+  await page.click('#tabs [data-tab="code:go.cmd"]');
+  await page.click('#tabs [data-close="tests/m.spec.ts#one"]');
+  await page.waitForSelector('#tab-guard .inline-bar');
+  assert.match(
+    (await page.textContent('#tab-guard .inline-bar')) ?? '',
+    /tests\/m\.spec\.ts › one has unsaved edits/,
+  );
+  assert.equal(await page.getAttribute('#tabs [data-tab="tests/m.spec.ts#one"]', 'aria-selected'), 'true');
+  // Going to another tab answers Cancel: the question never stays up for a tab not shown.
+  await page.click('#tabs [data-tab="code:go.cmd"]');
+  assert.equal(await page.locator('#tab-guard .inline-bar').count(), 0);
+  // The code file edited and saved keeps its own line breaks.
+  await page.click('.code-doc.on .cm-content');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('pause');
+  await page.waitForFunction(
+    () => document.querySelector('#tabs [data-tab="code:go.cmd"] .dot')?.textContent === '●',
+  );
+  await page.click('.code-doc.on [data-act=save]');
+  await page.waitForFunction(
+    () => document.querySelector('#tabs [data-tab="code:go.cmd"] .dot')?.textContent === '',
+  );
+  assert.equal(readFileSync(join(dir, 'go.cmd'), 'utf8'), '@echo off\r\ncall npm run go\r\npause');
 });
 
 test('Page and Record is one tool in a tab: no page open says so, with Open', async (t) => {

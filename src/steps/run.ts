@@ -7311,14 +7311,18 @@ export async function pb(
     recordEvent({ type: 'deep', kind: 'skipped', msg: `after the selection: ${sentence}` });
     return undefined;
   }
-  noteStep(sentence, ti);
-  // A Workbench run may stop here first (a breakpoint, stepping, or a pause or stop asked from outside).
-  const asked = takeRequest();
-  if (asked === 'stop')
-    throw new PbError('E_STATE', `stopped from the Workbench before: ${sentence}`, {
-      possibleCause: 'this may be because the person or the agent pressed Stop',
-    });
-  await maybePause(sentence, ti, ctx.page, asked === 'pause');
+  // A step before the playhead runs first, quickly: not on the trail, never paused.
+  const lead = verdict === 'lead';
+  if (!lead) {
+    noteStep(sentence, ti);
+    // A Workbench run may stop here first (a breakpoint, stepping, or a pause or stop asked from outside).
+    const asked = takeRequest();
+    if (asked === 'stop')
+      throw new PbError('E_STATE', `stopped from the Workbench before: ${sentence}`, {
+        possibleCause: 'this may be because the person or the agent pressed Stop',
+      });
+    await maybePause(sentence, ti, ctx.page, asked === 'pause');
+  }
   if (opts.reuse === 'run') {
     if (!opts.name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {
@@ -7539,7 +7543,7 @@ export async function pb(
   // its own gives it. Its record holds its status, its parent and its children.
   const status = outcome().soft > softBefore ? 'soft-failed' : 'passed';
   // The pause between steps (a setting; none by default).
-  const gap = currentSettings().stepPause;
+  const gap = lead ? 0 : currentSettings().stepPause;
   if (gap > 0) await new Promise((r) => setTimeout(r, gap));
   const done = {
     ...saved,

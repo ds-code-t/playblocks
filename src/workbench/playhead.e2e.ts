@@ -19,14 +19,15 @@ after(async () => {
   await browser?.close();
 });
 
-// Each step saves a value (no page needed), so the trail shows which steps ran. Every line reads
-// in the grammar (Grok r2: the first version's lines did not, so no step ever ran).
+// Each step saves or checks a value (no page needed), so the trail shows which steps ran; the last
+// checks what the first saved, so it passes only when the first ran. Every line reads in the
+// grammar (Grok r2: the first version's lines did not, so no step ever ran).
 const SPEC = `import { pb, test } from 'playblocks';
 
 test('three', async () => {
   await pb('save "1" as "a"');
   await pb('save "2" as "b"');
-  await pb('save "3" as "c"');
+  await pb('ensure "{{a}}" is "1"');
 });
 `;
 
@@ -60,9 +61,11 @@ test('the play bar plays from the top selected block, and Play selection runs on
       timeout: 120000,
     },
   );
+  // The step before the playhead led up to it (the last step's check passed on what it saved),
+  // quickly and off the trail.
   const log = readFileSync(join(dir, '.playblocks', 'trail.json'), 'utf8');
-  assert.match(log, /save \\"3\\" as \\"c\\"/, 'the trail holds the last step');
-  assert.doesNotMatch(log, /save \\"1\\" as \\"a\\"/, 'the step before the playhead did not run');
+  assert.match(log, /ensure \\"\{\{a\}\}\\" is \\"1\\"/, 'the trail holds the last step');
+  assert.doesNotMatch(log, /save \\"1\\" as \\"a\\"/, 'the step before the playhead is off the trail');
 
   // Play selection: the first two steps of three play, and the third does not (Grok r3: it sent the
   // steps after the selection too).
@@ -96,7 +99,7 @@ test('the play bar plays from the top selected block, and Play selection runs on
   );
   const sel = readFileSync(join(dir, '.playblocks', 'trail.json'), 'utf8');
   assert.match(sel, /save \\"2\\" as \\"b\\"/, 'the selection ran to its last step');
-  assert.doesNotMatch(sel, /save \\"3\\" as \\"c\\"/, 'the step after the selection did not run');
+  assert.doesNotMatch(sel, /ensure/, 'the step after the selection did not run');
 
   // The trail is drawn on the blocks while running and cleared after.
   assert.equal(await page.locator('.pb-trail-0').count(), 0);

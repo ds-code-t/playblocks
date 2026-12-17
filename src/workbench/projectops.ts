@@ -126,7 +126,7 @@ export const projectFile = defineOp({
 export const projectFileSave = defineOp({
   name: 'project.save',
   summary:
-    'Write one project data file (YAML, JSON, CSV or text) from the Project view; YAML and JSON must still read',
+    'Write one project file that is not code (data, text, scripts such as .cmd): YAML, JSON and XML must still read; code goes through code.save',
   tags: WRITE,
   params: {
     path: { type: 'string', required: true, pos: 0, desc: 'the path from the project folder' },
@@ -136,9 +136,9 @@ export const projectFileSave = defineOp({
     const full = join(ctx.cwd, i.path);
     if (!full.startsWith(ctx.cwd + sep) || !existsSync(full) || statSync(full).isDirectory())
       throw new PbError('E_NOT_FOUND', `no file ${i.path} in the project`);
-    if (!/\.(ya?ml|json|csv|txt|xml|md)$/i.test(i.path))
-      throw new PbError('E_INPUT', `${i.path} is edited in its own editor`, {
-        possibleCause: 'this may be because tests and flows are edited as blocks or code in the Workbench',
+    if (/\.(m?[jt]sx?|cjs|cts)$/i.test(i.path))
+      throw new PbError('E_INPUT', `${i.path} is code: code.save writes it`, {
+        possibleCause: 'this may be because code is checked before it is written (code.save)',
       });
     try {
       if (/\.ya?ml$/i.test(i.path)) YAML.parse(i.text);

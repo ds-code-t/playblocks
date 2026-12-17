@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { main } from '../cli/index.ts';
 import { noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 
-// Q19 and the playhead: a Workbench run plays from a step,
+// Q19 and the playhead: a Workbench run plays from a step (the steps before it leading up),
 // or only the selected steps and then ends; pause and stop between steps from outside; the trail.
 
 test('a selection plays only its steps, in order, then ends the test', () => {
@@ -18,12 +18,12 @@ test('a selection plays only its steps, in order, then ends the test', () => {
   delete process.env.PLAYBLOCKS_SCOPE;
 });
 
-test('the playhead plays from its step on; inside a loop the later passes run whole', () => {
+test('the playhead plays from its step on, the steps before it leading up quickly; inside a loop the later passes run whole', () => {
   process.env.PLAYBLOCKS_SCOPE = JSON.stringify({ from: 'b' });
-  // a loop of a, b, c twice: the first pass starts at b, the second runs whole.
+  // a loop of a, b, c twice: a leads up to b (every run starts in a fresh browser), the second pass runs whole.
   assert.deepEqual(
     ['a', 'b', 'c', 'a', 'b', 'c'].map((s) => scopeVerdict(s)),
-    ['skip', 'run', 'run', 'run', 'run', 'run'],
+    ['lead', 'run', 'run', 'run', 'run', 'run'],
   );
   process.env.PLAYBLOCKS_SCOPE = JSON.stringify({ from: 'b', only: ['b', 'c'] });
   assert.deepEqual(

@@ -81,6 +81,14 @@ test('the selection persists, takes ranges and toggles, and is the one the agent
   await page.focus('#chat-text');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   assert.equal(await selectedCount(page), 2);
+  // Coming back to the canvas on its empty space only brings the canvas back; a second click on
+  // empty space, the canvas in use, clears it (checked below, after the agent's part).
+  const blank = await page.evaluate(() => {
+    const r = document.querySelector('#blockly')!.getBoundingClientRect();
+    return { x: r.right - 120, y: r.bottom - 60 };
+  });
+  await page.mouse.click(blank.x, blank.y);
+  assert.equal(await selectedCount(page), 2, 'the click that comes back keeps the selection');
   // Every selected block the same strength, the anchor labelled.
   const widths = await page.$$eval('g.pb-selected > .blocklyPath', (ps) =>
     ps.map((p) => getComputedStyle(p).strokeWidth),
@@ -101,6 +109,8 @@ test('the selection persists, takes ranges and toggles, and is the one the agent
   await page.waitForSelector('g.pb-highlight[data-pb-sel*="highlighted by agent"]', { state: 'attached' });
   assert.equal(await selectedCount(page), 3);
   assert.match((await page.textContent('#status-selection')) ?? '', /3 blocks selected/);
+  await page.mouse.click(blank.x, blank.y);
+  assert.equal(await selectedCount(page), 0, 'a click on empty space, the canvas in use, clears it');
   // A change the person makes reaches the agent as an event.
   await page.mouse.click(one.x, one.y);
   const ev = await agent('events.wait', '--after', '0', '--types', 'selection', '--timeout', '5000');

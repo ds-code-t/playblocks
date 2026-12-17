@@ -887,9 +887,13 @@
         <textarea spellcheck="false"></textarea>`;
       $('strong', s).textContent = path;
       const ta = $('textarea', s);
-      ta.value = f.text;
+      // A text box holds line breaks as \n only: the file's own (\r\n on Windows) is kept for
+      // writing back, so opening a file never counts as an edit.
+      const crlf = /\r\n/.test(f.text);
+      const disk = f.text.replace(/\r\n/g, '\n');
+      ta.value = disk;
       ta.setAttribute('aria-label', path);
-      d = { section: s, disk: f.text, ta };
+      d = { section: s, disk, ta };
       const changed = () => {
         $('[data-act=save]', s).disabled = ta.value === d.disk;
         tabs().docChanged(`code:${path}`);
@@ -911,9 +915,10 @@
         hide: () => s.classList.remove('on'),
         async save() {
           const text = ta.value;
+          const out = crlf ? text.replace(/\n/g, '\r\n') : text;
           try {
-            if (/\.(ts|mts|js|mjs)$/.test(path)) await call('code.save', { file: path, text });
-            else await call('project.save', { path, text });
+            if (/\.(ts|mts|js|mjs)$/.test(path)) await call('code.save', { file: path, text: out });
+            else await call('project.save', { path, text: out });
             d.disk = text;
             $('[data-note]', s).textContent = 'saved';
             status(`Saved ${path}`);
