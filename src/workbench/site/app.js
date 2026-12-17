@@ -2236,7 +2236,7 @@
    * own). Closing the tab, or answering every one, takes them as seen.
    */
   async function defaultsChanged() {
-    const [r] = await call('defaults.changes', {});
+    const [r] = await call('defs.changed', {});
     if (!r?.changed?.length) return;
     const s = document.createElement('section');
     s.className = 'doc-view defaults-changed';
@@ -2244,7 +2244,7 @@
     $('main').append(s);
     const left = [...r.changed];
     const shown = (v) => (v === undefined ? 'not set' : typeof v === 'string' ? v : JSON.stringify(v));
-    const seen = () => call('defaults.changes', { seen: true }).catch(() => {});
+    const seen = () => call('defs.changed', { seen: true }).catch(() => {});
     const answer = async (c, pin) => {
       if (pin && c.was !== undefined) {
         if (c.where === 'setting') await call('settings.set', { key: c.key, value: c.was });

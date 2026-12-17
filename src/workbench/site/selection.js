@@ -134,10 +134,10 @@
     // empty space. Only a click on empty space while the canvas was already in use clears it.
     let inUse = false;
     let cameBack = false;
-    document.addEventListener(
+    document.addEventListener?.(
       'pointerdown',
       (e) => {
-        const inside = !!svg?.contains(e.target);
+        const inside = !!svg?.contains?.(e.target);
         cameBack = inside && !inUse;
         inUse = inside;
       },

@@ -295,7 +295,7 @@ const PW_NEEDED = new Set(['reporter', 'globalSetup', 'globalTeardown', 'testIgn
 export const pwconfigOptions = defineOp({
   name: 'pwconfig.options',
   summary:
-    "Every option the installed Playwright supports, from its own type definitions, with its plain name, its value and where it comes from (your file; default, PlayBlocks' own value; needed to run, PlayBlocks' plumbing; or Playwright's default when unset), Playwright's description, whether it is one of the General ones most projects set, and a note where PlayBlocks has its own version",
+    "Every option the installed Playwright supports: plain name, value, where it comes from (your file, default, needed to run, Playwright's default), its description, whether it is General",
   tags: { ...PW_TAGS, effect: 'read' },
   params: { group: { type: 'string', desc: 'Run, Browser and page, or Recording' } },
   run(i: { group?: string }, ctx) {

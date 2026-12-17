@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
-test('defaults.changes: the first look only takes them as seen; a changed one is listed until seen', async (t) => {
+test('defs.changed: the first look only takes them as seen; a changed one is listed until seen', async (t) => {
   const dir = tempDir(t, 'pb-defaults-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
   const cli = async (...argv: string[]) => {
@@ -17,8 +17,8 @@ test('defaults.changes: the first look only takes them as seen; a changed one is
       first?: boolean;
     };
   };
-  assert.deepEqual(await cli('defaults.changes'), { changed: [], first: true });
-  assert.deepEqual((await cli('defaults.changes')).changed, []);
+  assert.deepEqual(await cli('defs.changed'), { changed: [], first: true });
+  assert.deepEqual((await cli('defs.changed')).changed, []);
   // As if the version before had another value for one setting and one Playwright option.
   const file = join(dir, '.playblocks', 'defaults-seen.json');
   const seen = JSON.parse(readFileSync(file, 'utf8'));
@@ -26,7 +26,7 @@ test('defaults.changes: the first look only takes them as seen; a changed one is
   seen['setting:dialogWait'] = 1234;
   seen['playwright:retries'] = 2;
   writeFileSync(file, JSON.stringify(seen));
-  const r = await cli('defaults.changes');
+  const r = await cli('defs.changed');
   assert.deepEqual(
     r.changed.map((c) => [c.where, c.key, c.was]),
     [
@@ -36,6 +36,6 @@ test('defaults.changes: the first look only takes them as seen; a changed one is
   );
   assert.equal(r.changed[0].now, now);
   // Answered: seen, and listed no more.
-  await cli('defaults.changes', '--seen');
-  assert.deepEqual((await cli('defaults.changes')).changed, []);
+  await cli('defs.changed', '--seen');
+  assert.deepEqual((await cli('defs.changed')).changed, []);
 });

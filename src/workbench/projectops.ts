@@ -125,8 +125,7 @@ export const projectFile = defineOp({
 
 export const projectFileSave = defineOp({
   name: 'project.save',
-  summary:
-    'Write one project file that is not code (data, text, scripts such as .cmd): YAML, JSON and XML must still read; code goes through code.save',
+  summary: 'Write one project file that is not code (data, text, .cmd); YAML, JSON and XML must still read',
   tags: WRITE,
   params: {
     path: { type: 'string', required: true, pos: 0, desc: 'the path from the project folder' },

@@ -369,7 +369,7 @@ const parse = (at?: string) =>
 export const defsTree = defineOp({
   name: 'defs.tree',
   summary:
-    'The profile editor, one level at a time, from the registry of definitions (grammar.words for each profile): the profile hierarchy (PlayBlocks, the project, each profile folder nested), then the kinds in force there with counts, then each entry with the file that defines it and its mark (locked, inherited, own, overrides, removed); a setting with its value and the layer that gives it, and whether it is run-wide',
+    'The profile editor, one level at a time: the profiles (PlayBlocks, the project, each folder nested), the kinds in force with counts, then each entry with its file and mark (locked, inherited, own, overrides, removed); a setting with its value, the layers that set it and whether it is run-wide',
   example: 'npx playblocks defs.tree project/Pega/verb --inherited',
   tags: READ,
   params: {
@@ -715,7 +715,7 @@ export const defsCopy = defineOp({
 export const defsChange = defineOp({
   name: 'defs.change',
   summary:
-    "Switch an entry off in the project or a profile (off: it is not there, for it and the profiles inside it), or take back what is given there (inherit: the one from above is in force again, or one switched off comes back). Words, element types, value types, templates and word kinds go through the profile's grammar (what rests on one goes with it: a word's variants, a kind's words); a kind kept in a map of the settings block (signals, whenever rows, verb ways, shortcuts, programs, icons, services) is written \"off\" there; one kept in a list (causes, secret fields) gets an entry replacing it with off; a setting, which always has a value, gets PlayBlocks' own value here. Operations are the program's and never switched off",
+    'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Words, types, templates and word kinds go through the profile\'s grammar (with what rests on them); map kinds (signals, whenever rows, verb ways, shortcuts, programs, icons, services) are written "off"; list kinds (causes, secret fields) get an entry replacing them; a setting gets PlayBlocks\' own value. Operations are never switched off',
   example: 'npx playblocks defs.change project/Pega/verb/click --action off',
   tags: WRITE,
   params: {
@@ -847,10 +847,10 @@ async function defaultsNow(ctx: OpContext): Promise<Record<string, unknown>> {
   return out;
 }
 export const defaultsChanges = defineOp({
-  name: 'defaults.changes',
+  name: 'defs.changed',
   summary:
-    "What PlayBlocks' own values (its settings' defaults and its Playwright defaults) are now that differ from the ones this project last saw, after an upgrade: each with its value then and now, to keep the new one or pin the old one (settings.set, pwconfig.set). --seen takes the values now as seen. The first time, it only takes them as seen",
-  example: 'npx playblocks defaults.changes',
+    'After a PlayBlocks upgrade, which of its own values (settings, Playwright defaults) changed since this project last saw them, then and now; --seen takes them as seen',
+  example: 'npx playblocks defs.changed',
   tags: READ,
   params: { seen: { type: 'boolean', desc: 'take the values now as seen (the list is answered)' } },
   async run(i: { seen?: boolean }, ctx) {
