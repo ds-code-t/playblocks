@@ -640,10 +640,18 @@ export const act = defineOp({
     values: { type: 'strings' },
     dx: { type: 'number' },
     dy: { type: 'number' },
+    x: { type: 'number', desc: 'with target page: click, double-click or hover at this point (CSS pixels)' },
+    y: { type: 'number', desc: "with target page: the point's height" },
     files: { type: 'strings' },
     ...sessionParam,
   },
-  async run(i: { action: ActionName; target: string; session?: string } & Omit<Action, 'name'>, ctx) {
+  async run(
+    i: { action: ActionName; target: string; session?: string; x?: number; y?: number } & Omit<
+      Action,
+      'name'
+    >,
+    ctx,
+  ) {
     if (ctx.mode === 'human' && !HUMAN_ACTIONS.has(i.action)) {
       throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
         possibleCause:
@@ -663,13 +671,19 @@ export const act = defineOp({
       values: i.values,
       dx: i.dx,
       dy: i.dy,
+      ...(i.x !== undefined && i.y !== undefined ? { at: [i.x, i.y] as [number, number] } : {}),
       files: i.files,
       signal: ctx.signal,
     };
     if (i.target === 'page') {
+      if (action.at && !['click', 'dblclick', 'rightclick', 'hover'].includes(i.action))
+        throw new PbError(
+          'E_INPUT',
+          `a point on the page takes click, dblclick, rightclick or hover, not ${i.action}`,
+        );
       m.gate?.(s, 'agent');
       await m.input(s, () => s.driver.act('page', action), ctx.signal);
-      return { target: 'page', action: i.action };
+      return { target: 'page', action: i.action, ...(action.at ? { at: action.at } : {}) };
     }
     m.gate?.(s, 'agent');
     const loc = await locate(m, s, i.target, ctx.mode);

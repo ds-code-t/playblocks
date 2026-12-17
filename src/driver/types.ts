@@ -47,6 +47,8 @@ export interface Action {
   values?: string[];
   dx?: number;
   dy?: number;
+  /** A point on the page (CSS pixels from its top left): a click, double-click or hover there, on the page itself. */
+  at?: [number, number];
   files?: string[];
   /** Stops a long action (typing) between chunks when the caller has gone (the client disconnected). */
   signal?: AbortSignal;

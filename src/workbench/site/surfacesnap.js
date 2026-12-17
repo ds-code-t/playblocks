@@ -89,6 +89,13 @@
         try {
           label = b.toString(60);
         } catch {}
+        // A block is a target a person can name: an item of the canvas with its words, so an outline of the page
+        // (snap, human mode) lists it, and a click at its place reaches it.
+        if (label) {
+          root.setAttribute('role', 'treeitem');
+          root.setAttribute('aria-roledescription', 'block');
+          root.setAttribute('aria-label', label);
+        }
         setAttrs(root, {
           pb: kindOf(b),
           id: b.id,

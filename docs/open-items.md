@@ -48,8 +48,6 @@ Agents and the Workbench window:
 
 - Split with each half its own tabs (locked 2026-12-16): Split right puts a file beside the open test on the one canvas. Two halves, each with its own tabs, need a second canvas, and the Workbench reaches its canvas as one workspace everywhere (`pbWorkspace`, in about thirty modules): give the canvas an owner per half first.
 
-- Human mode cannot drive the block canvas: the blocks on it are not on the outline's list of targets and there is no click at a point on the screen, so a human-mode session on the Workbench can add blocks from the profile's tree but stops at the canvas itself (found walking through the Workbench in human mode, 2026-12-15).
-
 - A size and time budget for `wb.snap`, set from a measured Windows run.
 
 Capture, records and runs:

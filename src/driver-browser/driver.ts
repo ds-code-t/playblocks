@@ -613,6 +613,16 @@ export class BrowserDriver implements Driver {
       await this.page.keyboard.type(a.text ?? '');
       return;
     }
+    // A point on the page, as a person's pointer goes there: what is drawn rather than listed (a
+    // canvas, a block of the Workbench's editor) is reached this way.
+    if (ref === 'page' && a.at && ['click', 'dblclick', 'rightclick', 'hover'].includes(a.name)) {
+      const [x, y] = a.at;
+      await this.page.mouse.move(x, y, { steps: 4 });
+      if (a.name === 'click') await this.page.mouse.click(x, y);
+      else if (a.name === 'dblclick') await this.page.mouse.dblclick(x, y);
+      else if (a.name === 'rightclick') await this.page.mouse.click(x, y, { button: 'right' });
+      return;
+    }
     const el = await this.handle(ref);
     switch (a.name) {
       case 'click':
