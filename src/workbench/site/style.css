@@ -2376,3 +2376,23 @@ g.sb-value[data-pb-style="fixed"] > path {
   stroke-dasharray: 1 3;
   stroke-width: 2px;
 }
+
+/* A type's accepts as a checklist of the menus' words. */
+.pb-checklist {
+  position: fixed;
+  z-index: 60;
+  max-height: 320px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(9rem, auto));
+  gap: 2px 12px;
+  padding: 8px 10px;
+  background: var(--bg, #fff);
+  border: 1px solid #c8ced8;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px #0002;
+  font-size: 12px;
+}
+.pb-checklist label.other {
+  font-style: italic;
+}

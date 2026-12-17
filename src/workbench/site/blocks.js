@@ -1019,8 +1019,22 @@ window.pbBlocks = (() => {
     { id: 'content', label: 'its content is its', kind: 'text', key: 'content', on: 'type' },
     { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
     { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
-    { id: 'acceptsStates', label: 'takes only the states', kind: 'csv', key: 'accepts.states', on: 'type' },
-    { id: 'acceptsVerbs', label: 'takes only the verbs', kind: 'csv', key: 'accepts.verbs', on: 'type' },
+    {
+      id: 'acceptsStates',
+      label: 'takes only the states',
+      kind: 'csv',
+      pick: 'states',
+      key: 'accepts.states',
+      on: 'type',
+    },
+    {
+      id: 'acceptsVerbs',
+      label: 'takes only the verbs',
+      kind: 'csv',
+      pick: 'verbs',
+      key: 'accepts.verbs',
+      on: 'type',
+    },
     {
       id: 'mouse',
       label: 'the mouse goes to it',
@@ -1082,6 +1096,78 @@ window.pbBlocks = (() => {
   ];
   /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header. */
   const DEF_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'narrowedTo'];
+  /**
+   * A list of words picked from the menus' own (a type's accepts): a click opens a check box per
+   * word the menus offer; the value stays the words, comma-separated.
+   */
+  const PICKS = {
+    states: () => [...(schema().grammar?.state ?? [])].map((w) => [w, w]),
+    verbs: () =>
+      (schema().verbs ?? []).map((v) => [
+        v.verb,
+        `${v.verb}${v.words?.[0] && v.words[0] !== v.verb ? ` (${v.words[0]})` : ''}`,
+      ]),
+  };
+  class ChecklistField extends B.FieldTextInput {
+    constructor(pick) {
+      super('');
+      this.pick_ = pick;
+    }
+    showEditor_() {
+      const now = new Set(
+        String(this.getValue() ?? '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      );
+      const box = document.createElement('div');
+      box.className = 'pb-checklist';
+      const put = () => this.setValue([...now].join(', '));
+      const seen = new Set();
+      for (const [w, label] of PICKS[this.pick_]?.() ?? []) {
+        if (seen.has(w)) continue;
+        seen.add(w);
+        const l = document.createElement('label');
+        const c = document.createElement('input');
+        c.type = 'checkbox';
+        c.value = w;
+        c.checked = now.has(w);
+        c.onchange = () => {
+          if (c.checked) now.add(w);
+          else now.delete(w);
+          put();
+        };
+        l.append(c, ` ${label}`);
+        box.append(l);
+      }
+      // A word written by hand that the menus do not offer stays, ticked.
+      for (const w of now)
+        if (!seen.has(w)) {
+          const l = document.createElement('label');
+          l.className = 'other';
+          const c = document.createElement('input');
+          c.type = 'checkbox';
+          c.checked = true;
+          c.onchange = () => {
+            if (c.checked) now.add(w);
+            else now.delete(w);
+            put();
+          };
+          l.append(c, ` ${w}`);
+          box.append(l);
+        }
+      const r = this.getSvgRoot()?.getBoundingClientRect();
+      box.style.left = `${Math.round(r?.left ?? 0)}px`;
+      box.style.top = `${Math.round((r?.bottom ?? 0) + 4)}px`;
+      document.body.append(box);
+      const close = (e) => {
+        if (box.contains(e.target)) return;
+        box.remove();
+        document.removeEventListener('pointerdown', close, true);
+      };
+      setTimeout(() => document.addEventListener('pointerdown', close, true));
+    }
+  }
   const partBlock = (p) => ({
     init() {
       this.setPreviousStatement(true, 'pb_part');
@@ -1093,8 +1179,10 @@ window.pbBlocks = (() => {
       switch (p.kind) {
         case 'text':
         case 'list':
-        case 'csv':
           row.appendField(new B.FieldTextInput(''), 'V');
+          break;
+        case 'csv':
+          row.appendField(p.pick ? new ChecklistField(p.pick) : new B.FieldTextInput(''), 'V');
           break;
         case 'number':
           row.appendField(new B.FieldNumber(0, 0), 'V');
