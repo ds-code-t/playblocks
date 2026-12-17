@@ -1,0 +1,10 @@
+PlayBlocks
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This package includes data from third parties:
+
+- US postal code place names: GeoNames (https://www.geonames.org), licensed under the
+  Creative Commons Attribution 4.0 License (https://creativecommons.org/licenses/by/4.0/).
+  Used in src/lexicon/uscities.ts, reduced to each ZIP code's place name.
+- US ZIP codes in use: the US Census Bureau's ZIP Code Tabulation Areas, as listed by the
+  us-zips package (MIT, Copyright (c) 2021 Blake Knight). Used in src/lexicon/uszips.ts.

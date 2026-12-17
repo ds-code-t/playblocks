@@ -1,4 +1,5 @@
-// Dependency license check. Only permissive licenses may ship with PlayBlocks.
+// Dependency license check. Only permissive licenses may ship with PlayBlocks. CC BY 4.0 asks
+// only for credit, given in NOTICE (GeoNames' place names, Dan, 2026-12-17).
 // Reads package-lock.json (lockfile v3 records each package's license) and checks
 // every package that is not dev-only.
 import { readFileSync } from 'node:fs';
@@ -14,6 +15,7 @@ export const ALLOWED = new Set([
   'ISC',
   '0BSD',
   'BlueOak-1.0.0',
+  'CC-BY-4.0',
 ]);
 
 /**

@@ -8,7 +8,7 @@ A value type: a kind of value, written as a literal, read and compared.
 
 | Name | What it is | Example | Defined in |
 | --- | --- | --- | --- |
-| `address` | A US street address whose ZIP code exists and belongs to the state it names (the US Census list) | `200 W Washington St, Phoenix, AZ 85003` | src/lexicon/valuetypes.ts |
+| `address` | A US street address whose ZIP code exists (the US Census list), belongs to the state it names, and fits the city it names (GeoNames: the code's place or another in its mail area) | `200 W Washington St, Phoenix, AZ 85003` | src/lexicon/valuetypes.ts |
 | `attribute` | A value from its markup, by name; outside human mode. | `log the "Logo" Image "src" attribute` | src/backbone/definitions.ts |
 | `boolean` | A value that is true or false. | `ensure "{{done}}" boolean is true` | src/backbone/definitions.ts |
 | `color` | A colour: red, green and blue with transparency, written as hex, rgb(), hsl() or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same). | `#d32f2f` | src/lexicon/valuetypes.ts |

@@ -82,6 +82,11 @@ test('extraction keeps only what passes the check; the loose variant keeps what 
   assert.equal(valuesIn(text, 'loose-address').length, 2);
   // A ZIP code in the wrong state is not an address.
   assert.deepEqual(valuesIn('1 Main St, Albany, AZ 12207', 'address'), []);
+  // The city must fit the ZIP code (GeoNames): its own place or another in the same mail area.
+  assert.deepEqual(valuesIn('200 W Washington St, Tucson, AZ 85003', 'address'), []);
+  assert.equal(valuesIn('1 Market St, St. Louis, MO 63101', 'address').length, 1);
+  assert.equal(valuesIn('1 Market St, Saint Louis, MO 63101', 'address').length, 1);
+  assert.equal(valuesIn('200 W Washington St, PHOENIX, AZ 85003', 'address').length, 1);
   assert.deepEqual(valuesIn(text, 'phone'), ['(602) 555-0143']);
   assert.deepEqual(valuesIn('on 2026-02-30 and 2026-02-28', 'date'), ['2026-02-28']);
   assert.deepEqual(valuesIn('ada@example.com, bo@x.org', 'email'), ['ada@example.com', 'bo@x.org']);

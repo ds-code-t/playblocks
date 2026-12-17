@@ -8,6 +8,7 @@
 // The core: plain functions and data (principle 21).
 import { pathKind, pathProblem } from '../paths/kinds.ts';
 import { PbError } from '../registry/index.ts';
+import { US_CITY_NAMES, US_ZIP_CITIES } from './uscities.ts';
 import { US_ZIP_BITS } from './uszips.ts';
 import {
   COLOR_NAMES,
@@ -594,7 +595,60 @@ const stateCode = (s: string) => {
   return /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : STATE_NAMES[t.toLowerCase()];
 };
 
-/** A US address: the ZIP code exists, and its state is the one the address names. */
+let zipCities: Map<number, string> | undefined;
+let prefixCities: Map<number, Set<string>> | undefined;
+/** A place name as compared: case, dots and apostrophes aside, St, Ft and Mt spelt out. */
+export function placeKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[.'’]/g, '')
+    .replace(/-/g, ' ')
+    .replace(/\bst\b/g, 'saint')
+    .replace(/\bft\b/g, 'fort')
+    .replace(/\bmt\b/g, 'mount')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function cities(): Map<number, string> {
+  if (zipCities) return zipCities;
+  const names = US_CITY_NAMES.split('|');
+  zipCities = new Map();
+  prefixCities = new Map();
+  let zip = 0;
+  for (const e of US_ZIP_CITIES.split(',')) {
+    const [gap, i] = e.split('.');
+    zip += Number.parseInt(gap, 36);
+    const name = names[Number.parseInt(i, 36)];
+    zipCities.set(zip, name);
+    const p = Math.floor(zip / 100);
+    const set = prefixCities.get(p) ?? new Set<string>();
+    set.add(placeKey(name));
+    prefixCities.set(p, set);
+  }
+  return zipCities;
+}
+/** The place a US ZIP code belongs to (GeoNames), or undefined when the list does not have it. */
+export function zipCity(zip: string): string | undefined {
+  const m = /^(\d{5})(?:-\d{4})?$/.exec(zip.trim());
+  return m ? cities().get(Number(m[1])) : undefined;
+}
+/**
+ * Does a city name fit a ZIP code? It is the code's place, or the place of another code with the
+ * same first three digits (the same mail area: a neighbourhood's own name is often accepted there).
+ * A code the list does not have fits any city.
+ */
+export function cityFitsZip(city: string, zip: string): boolean {
+  const own = zipCity(zip);
+  if (own === undefined) return true;
+  const key = placeKey(city);
+  if (key === placeKey(own)) return true;
+  return prefixCities?.get(Math.floor(Number(zip.trim().slice(0, 5)) / 100))?.has(key) ?? false;
+}
+
+/**
+ * A US address: the ZIP code exists, its state is the one the address names, and a city it names
+ * fits the code.
+ */
 function addressHolds(text: string): boolean {
   const m = /,?\s*([A-Za-z][A-Za-z .]*?)\s*,?\s+(\d{5})(?:-\d{4})?\s*$/.exec(text);
   if (!m) return false;
@@ -606,7 +660,9 @@ function addressHolds(text: string): boolean {
       .split(/\s{2,}/)
       .pop()!,
   );
-  return !!st && STATES.has(st) && zipExists(m[2]) && zipState(m[2]) === st;
+  if (!(st && STATES.has(st) && zipExists(m[2]) && zipState(m[2]) === st)) return false;
+  const city = addressParts(text).city;
+  return city === undefined || cityFitsZip(city, m[2]);
 }
 
 /** An address's parts: number, street, city, state, ZIP code (read from its end). */
@@ -881,11 +937,13 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'address',
     pattern: String.raw`\b\d{1,6}\s+[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*(?:[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*)?[A-Za-z][A-Za-z .'-]*,\s*${STATE_WORD}\s+\d{5}(?:-\d{4})?\b`,
     check: addressHolds,
-    about: 'A US street address whose ZIP code exists and belongs to the state it names (the US Census list)',
+    about:
+      "A US street address whose ZIP code exists (the US Census list), belongs to the state it names, and fits the city it names (GeoNames: the code's place or another in its mail area)",
     examples: ['200 W Washington St, Phoenix, AZ 85003'],
     generate: () => {
       const st = pick(Object.keys(CITIES));
-      return `${1 + Math.floor(Math.random() * 9000)} ${pick(STREETS)}, ${CITIES[st]}, ${st} ${zipIn(st)}`;
+      const zip = zipIn(st);
+      return `${1 + Math.floor(Math.random() * 9000)} ${pick(STREETS)}, ${zipCity(zip) ?? CITIES[st]}, ${st} ${zip}`;
     },
     parts: addressParts,
   },
