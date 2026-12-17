@@ -86,7 +86,8 @@ window.pbSentence = (() => {
   }
 
   // ---- the words a menu offers, from the grammar in force ----
-  const JOINS = [', then ', ', ', ' then ', ' and ', '; ', ' '];
+  /** How two phrases may be joined: the grammar's marks and joiners (the schema's phraseJoins). */
+  const JOINS = () => window.pbSchema?.phraseJoins ?? [', then '];
   /** Claims a check can make, each with whether it compares with a value. */
   function claims() {
     const states = (schema().states || []).slice(0, 24).map((s) => [` is ${s}`, false]);
@@ -847,14 +848,10 @@ window.pbSentence = (() => {
         if (!k) inp.appendField(new B.FieldLabel('⠿', 'sb-grip'), 'GRIP');
         if (k)
           inp.appendField(
-            openDropdown(
-              () => JOINS,
-              joins[k - 1] ?? ', then ',
-              (v) => {
-                later(() => lineChanged(this));
-                return v;
-              },
-            ),
+            openDropdown(JOINS, joins[k - 1] ?? ', then ', (v) => {
+              later(() => lineChanged(this));
+              return v;
+            }),
             `J${k}`,
           );
         this.moveInputBefore(`P${k}`, 'END');

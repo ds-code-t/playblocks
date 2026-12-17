@@ -253,6 +253,24 @@ export const schemaOp = defineOp({
           ].flatMap((x) => x.toLowerCase().split(/\s+/)),
         ),
       ],
+      // How two phrases of a line may be joined, as written: every way the grammar's step and
+      // condition marks allow (a colon opens a block, so it joins nothing), its joiners in front of a
+      // verb, and no mark at all.
+      phraseJoins: [
+        ...new Set([
+          ...['mark.step', 'mark.cond'].flatMap((id) =>
+            (TEMPLATES.find((t) => t.id === id)?.pattern ?? '').split('|').flatMap((alt) => {
+              const toks = [...alt.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+              if (!toks.length)
+                return alt.includes('~Phrase') ? DEFINITIONS.joiners.map((j) => ` ${j} `) : [];
+              if (toks.includes(':')) return [];
+              // A comma or a semicolon sits against the phrase before it; anything else has a space.
+              return [`${toks.map((x) => (/^[,;]$/.test(x) ? x : ` ${x}`)).join('')} `];
+            }),
+          ),
+          ' ',
+        ]),
+      ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
       // The types a project step's slot may have.
       slotTypes: SLOT_TYPES,
       // What a failure does, and when a code condition is true (the library's modes), in words.
