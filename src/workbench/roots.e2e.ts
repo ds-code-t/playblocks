@@ -222,10 +222,11 @@ test('the root block of each work area, and loose blocks parked in the file', as
   await page.click('#def-save');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#def-note')?.textContent ?? ''));
   const yaml = readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8');
-  assert.match(yaml, /parked:\n\s+- name: plain\n\s+find: css=.plain/);
+  // A parked variant keeps the key its find rule was written under.
+  assert.match(yaml, /parked:\n\s+- name: plain\n\s+query: css=.plain/);
   const shown = await agent('categories.show', 'Card');
   assert.equal(shown.variants, undefined, 'a parked variant is never read as one');
-  assert.deepEqual(shown.parked, [{ name: 'plain', find: 'css=.plain' }]);
+  assert.deepEqual(shown.parked, [{ name: 'plain', query: 'css=.plain' }]);
   // Opened again, it lies loose beside the type, greyed.
   await page.evaluate(() => (window as any).pbDefEditor.open('Card'));
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parked === 1);

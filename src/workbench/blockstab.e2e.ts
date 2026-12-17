@@ -97,15 +97,20 @@ test('an element type opens as its definition; a built-in one is edited as a cop
   await leaf.hover();
   await leaf.locator('.pf-edit').click();
   await page.waitForSelector('#def-editor.on');
-  // Read only (built in): its query and "variants: none" show; one button makes it the project's own.
+  // Read only (built in): how it is found (its roles) and "variants: none" show; one button makes
+  // it the project's own.
   const read = await page.evaluate(() => {
     const ws = (window as any).Blockly.Workspace.getAll().find((w: any) =>
       w.getTopBlocks(false).some((b: any) => b.type === 'pb_typedef'),
     );
     const r = ws.getTopBlocks(false).find((b: any) => b.type === 'pb_typedef');
-    return { query: r.getFieldValue('QUERY'), none: r.getFieldValue('NOVAR'), ro: ws.options.readOnly };
+    return {
+      roles: (window as any).pbDefEditor.definition().roles,
+      none: r.getFieldValue('NOVAR'),
+      ro: ws.options.readOnly,
+    };
   });
-  assert.deepEqual(read, { query: 'role=checkbox', none: 'none', ro: true });
+  assert.deepEqual(read, { roles: ['checkbox'], none: 'none', ro: true });
   assert.match((await page.textContent('#def-own')) ?? '', /Edit: make it Project's own/);
   await page.click('#def-own');
   await page.waitForFunction(() =>

@@ -32,6 +32,7 @@ export {
   type Target,
   type Verb,
 } from './grammar.ts';
+export { refusedPairings } from './hints.ts';
 export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks } from './blocks.ts';
 export { ops } from './ops.ts';
 export { afterTest, throttle } from './pacing.ts';

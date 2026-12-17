@@ -41,6 +41,7 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
+  refusedPairings,
   withBlockGrammar,
   RECORD_BASE,
   type StepAction,
@@ -350,12 +351,15 @@ export const sentenceRead = defineOp({
       const r = readPieces(engine, line);
       if (!r.ok) return { ok: false, at: r.at, message: r.message };
       // What the line means is checked too (a colon only where nested steps can stand).
+      let actions: Parameters<typeof refusedPairings>[0];
       try {
-        readStep(line);
+        actions = readStep(line).actions;
       } catch (e) {
         return { ok: false, at: 0, message: (e as Error).message, pieces: r.pieces };
       }
-      return { ok: true, pieces: r.pieces };
+      // A pairing a type does not take (its accepts part): the line reads, and the menus grey it.
+      const refused = refusedPairings(actions);
+      return { ok: true, pieces: r.pieces, ...(refused.length ? { refused: refused.join('; ') } : {}) };
     });
   },
 });

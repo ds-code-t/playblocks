@@ -995,6 +995,14 @@
   function openEntry(n) {
     // Switched off, or a setting: its details (Bring back; the setting's value form).
     if (n.mark === 'removed' || n.defKind === 'setting') return openDetails(n);
+    // A value type in its block editor: its file parts as blocks, its code parts listed.
+    if (n.defKind === 'valuetype') {
+      const here = S.at === SHIPPED ? ROOT : S.at;
+      return window.pbDefEditor.openValueType(n.name, {
+        profile: here === ROOT ? undefined : nameOf(here),
+        readOnly: !(n.mark === 'own' || n.mark === 'overrides') && n.mark !== 'locked',
+      });
+    }
     if (n.defKind === 'type') {
       const here = S.at === SHIPPED ? ROOT : S.at;
       const profile = here === ROOT ? undefined : nameOf(here);

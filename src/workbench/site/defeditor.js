@@ -26,26 +26,280 @@
   let at = null;
 
   const nameOf = (v, k) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
-  const KINDS = ['ref', 'usual', 'find', 'query'];
-  function variantBlock(v, k) {
-    const b = ws.newBlock('pb_variant');
-    const kind = v.ref ? 'ref' : v.usual ? 'usual' : 'find';
-    b.setFieldValue(v.name ?? '', 'NAME');
-    b.setFieldValue(kind, 'KIND');
-    b.setFieldValue(v.ref ?? v.usual ?? v.find ?? v.query ?? '', 'VALUE');
-    b.setFieldValue(v.keep ?? '', 'KEEP');
-    // Every other slot a variant has (states, words, verbs, when, unless …) rides along unchanged.
-    const rest = Object.fromEntries(
-      Object.entries(v).filter(([x]) => !['name', 'keep', 'variants', ...KINDS].includes(x)),
+  const PARTS = () => window.pbBlocks.TYPE_PARTS;
+  /** The parts a holder block takes: a value type's, or an element type's (and its variants'). */
+  const tableOf = (holder) =>
+    holder?.type === 'pb_valuetypedef' ? window.pbBlocks.VALUE_PARTS : window.pbBlocks.TYPE_PARTS;
+  const META = () => window.pbBlocks.DEF_META;
+  /** Variants as a list, a map's keys becoming their names (a definition may write either). */
+  const variantList = (vs) =>
+    Array.isArray(vs)
+      ? vs
+      : vs && typeof vs === 'object'
+        ? Object.entries(vs).map(([name, v]) => ({ name, ...v }))
+        : [];
+  const getPath = (o, key) => key.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
+  function setPath(o, key, v) {
+    const ks = key.split('.');
+    let x = o;
+    for (const k of ks.slice(0, -1)) x = x[k] ??= {};
+    x[ks.at(-1)] = v;
+  }
+  /** A map part's entry (a state, a word, a verb) under its own key, never split on a dot. */
+  function setIn(o, key, k, v) {
+    const m = getPath(o, key) ?? {};
+    m[k] = v;
+    setPath(o, key, m);
+  }
+  /** The keys in the order the stored definition had them, new ones after. */
+  function ordered(out, base) {
+    const plain = (x) => x && typeof x === 'object' && !Array.isArray(x);
+    const res = {};
+    const take = (k) => {
+      res[k] = plain(out[k]) && plain(base?.[k]) ? ordered(out[k], base[k]) : out[k];
+    };
+    for (const k of Object.keys(base ?? {})) if (k in out) take(k);
+    for (const k of Object.keys(out)) if (!(k in res)) take(k);
+    return res;
+  }
+  // The query parts: parsed once when drawn (select.parse), each kept as it was written when its
+  // blocks are not changed, so an untouched part is saved byte for byte.
+  const trees = new Map();
+  /** As the runner reads a state's part: a built-in meaning, a query, or else a CSS selector. */
+  const QUERY_LIKE =
+    /^(css|xpath[13]?|text|role|words|severity|color|colour|bg|fg|image|paint|ref)[=:~]|^\(|^\/|^@|\s(AND|OR|NOT)\s|>>/;
+  function treeOf(text, isState) {
+    if (/^builtin:/.test(text)) return { op: 'operand', src: text };
+    if (isState && !QUERY_LIKE.test(text)) return { op: 'operand', src: `css=${text}` };
+    return trees.get(text) ?? { op: 'operand', src: text };
+  }
+  function queriesIn(def, out = new Set()) {
+    for (const p of PARTS()) {
+      if (p.kind === 'query')
+        for (const k of p.id === 'find' ? ['query', 'find'] : [p.key]) {
+          const v = getPath(def, k);
+          if (typeof v === 'string' && v.trim()) out.add(v);
+        }
+      if (p.kind === 'map-query')
+        for (const v of Object.values(getPath(def, p.key) ?? {})) if (typeof v === 'string') out.add(v);
+    }
+    for (const v of variantList(def.variants)) queriesIn(v, out);
+    for (const v of variantList(def.parked)) queriesIn(v, out);
+    return out;
+  }
+  async function prefetch(def) {
+    await Promise.all(
+      [...queriesIn(def)]
+        .filter((t) => !trees.has(t) && !/^builtin:/.test(t))
+        .map(async (t) => {
+          try {
+            const [r] = await call('select.parse', { q: t });
+            trees.set(t, r.tree);
+          } catch (err) {
+            // Not kept: drawn as one test with the text as written, and asked again next time.
+            console.warn(`select.parse ${t}: ${err.message}`);
+          }
+        }),
     );
-    b.data = JSON.stringify(rest);
+  }
+  function putQuery(part, text, isState) {
+    const tree = treeOf(text, isState);
+    const q = window.pbBlocks.queryToBlocks(ws, tree);
+    part.getInput('Q').connection.connect(q.outputConnection);
+    part.data = JSON.stringify({ orig: text, normal: window.pbBlocks.formatQuery(tree) });
+  }
+  function readQuery(part) {
+    const tree = window.pbBlocks.blocksToQuery(part.getInputTargetBlock('Q'));
+    if (!tree) return '';
+    const text = window.pbBlocks.formatQuery(tree);
+    const d = part.data ? JSON.parse(part.data) : {};
+    return d.orig !== undefined && d.normal === text ? d.orig : text;
+  }
+  /** A starter for a new query part: one CSS test to fill in. */
+  function starterQuery(part) {
+    const q = ws.newBlock('q_op');
+    q.setFieldValue('css', 'KIND');
+    q.setFieldValue('', 'TEXT');
+    q.initSvg();
+    q.render();
+    part.getInput('Q').connection.connect(q.outputConnection);
+  }
+  function wayLines(part, text) {
+    let prev = null;
+    for (const line of String(text ?? '').split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const l = ws.newBlock('pb_wayline');
+      l.setFieldValue(line.trim(), 'S');
+      l.initSvg();
+      l.render();
+      (prev ? prev.nextConnection : part.getInput('LINES').connection).connect(l.previousConnection);
+      prev = l;
+    }
+  }
+  /** One part block, filled from its stored value (or empty, to fill in, when added). */
+  function newPart(p, { value, k, fresh } = {}) {
+    const b = ws.newBlock(p.block);
+    try {
+      if (p.kind === 'text' || p.kind === 'list') b.setFieldValue(String(value ?? ''), 'V');
+      if (p.kind === 'csv') b.setFieldValue([].concat(value ?? []).join(', '), 'V');
+      if (p.kind === 'number') b.setFieldValue(Number(value ?? 300), 'V');
+      if ((p.kind === 'choice' || p.kind === 'map-choice') && value !== undefined)
+        b.setFieldValue(String(value), 'V');
+      if ((p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'verb') && k !== undefined)
+        b.setFieldValue(String(k), 'K');
+    } catch {}
     b.initSvg();
     b.render();
+    if (p.kind === 'query' || p.kind === 'map-query') {
+      if (typeof value === 'string' && value.trim()) putQuery(b, value, p.key === 'states');
+      else if (fresh) starterQuery(b);
+    }
+    if (p.kind === 'verb') wayLines(b, fresh ? 'click it' : value);
+    return b;
+  }
+  /** The top keys a holder's parts draw (everything else is kept as it is, shown read only). */
+  function drawnKeys(on) {
+    const keys = new Set(META());
+    for (const p of PARTS()) if (p.on === 'both' || p.on === on) keys.add(p.key.split('.')[0]);
+    keys.add('find');
+    keys.add('query');
+    return keys;
+  }
+  /** Draw a type's or a variant's parts under it, in the order of the parts list. */
+  function drawParts(holder, def, on) {
+    const conn = holder.getInput('PARTS').connection;
     let prev = null;
-    for (const [j, sub] of (v.variants ?? []).entries()) {
+    const put = (b) => {
+      (prev ? prev.nextConnection : conn).connect(b.previousConnection);
+      prev = b;
+    };
+    for (const p of PARTS()) {
+      if (p.on !== 'both' && p.on !== on) continue;
+      const key = p.id === 'find' && def.find !== undefined && def.query === undefined ? 'find' : p.key;
+      const v = getPath(def, key);
+      if (v === undefined || v === null || v === false || v === '') continue;
+      if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
+      else if (p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'verb')
+        for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
+      else if (p.kind === 'fixed') {
+        if (v === p.value) put(newPart(p));
+      } else if (p.kind === 'flag') {
+        if (v === true) put(newPart(p));
+      } else put(newPart(p, { value: v }));
+    }
+    const drawn = drawnKeys(on);
+    for (const [k, v] of Object.entries(def)) {
+      if (drawn.has(k)) continue;
+      const b = ws.newBlock('pd_kept');
+      b.setFieldValue(k, 'K');
+      const text = typeof v === 'string' ? v : JSON.stringify(v);
+      b.setFieldValue(text.length > 60 ? `${text.slice(0, 57)}…` : text, 'V');
+      b.data = JSON.stringify({ key: k, value: v });
+      b.initSvg();
+      b.render();
+      put(b);
+    }
+  }
+  /** Read a type's or a variant's parts back: the stored definition's bookkeeping, then each part. */
+  function readParts(holder, base, on) {
+    const table = tableOf(holder);
+    const out = {};
+    for (const k of META())
+      if (!['name', 'variants', 'parked'].includes(k) && base?.[k] !== undefined) out[k] = base[k];
+    const hd = holder.data ? JSON.parse(holder.data) : {};
+    for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) {
+      if (b.type === 'pd_kept') {
+        const d = JSON.parse(b.data);
+        out[d.key] = d.value;
+        continue;
+      }
+      const p = table.find((x) => x.block === b.type);
+      if (!p) continue;
+      const key = p.id === 'find' && on === 'variant' ? (hd.findKey ?? 'find') : p.key;
+      const v = () => String(b.getFieldValue('V') ?? '').trim();
+      switch (p.kind) {
+        case 'text':
+          if (v()) setPath(out, key, v());
+          break;
+        case 'list':
+          if (v()) setPath(out, key, [...(getPath(out, key) ?? []), v()]);
+          break;
+        case 'csv': {
+          const l = v()
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean);
+          if (l.length) setPath(out, key, l);
+          break;
+        }
+        case 'number': {
+          const was = getPath(base ?? {}, key);
+          const n = Number(b.getFieldValue('V'));
+          setPath(out, key, was !== undefined && Number(was) === n ? was : String(n));
+          break;
+        }
+        case 'choice':
+          setPath(out, key, b.getFieldValue('V'));
+          break;
+        case 'query': {
+          const q = readQuery(b);
+          if (q) setPath(out, key, q);
+          break;
+        }
+        case 'map-query': {
+          const k = String(b.getFieldValue('K') ?? '').trim();
+          const q = readQuery(b);
+          if (k && q) setIn(out, key, k, q);
+          break;
+        }
+        case 'map-choice': {
+          const k = String(b.getFieldValue('K') ?? '').trim();
+          if (k) setIn(out, key, k, b.getFieldValue('V'));
+          break;
+        }
+        case 'verb': {
+          const k = String(b.getFieldValue('K') ?? '').trim();
+          const lines = [];
+          for (let l = b.getInputTargetBlock('LINES'); l; l = l.getNextBlock())
+            if (String(l.getFieldValue('S')).trim()) lines.push(String(l.getFieldValue('S')).trim());
+          if (k && lines.length) setIn(out, key, k, lines.join('\n'));
+          break;
+        }
+        case 'fixed':
+          setPath(out, key, p.value);
+          break;
+        case 'flag':
+          setPath(out, key, true);
+          break;
+      }
+    }
+    return out;
+  }
+  /** Variants back as the stored definition wrote them: a list, or a map by name. */
+  function variantsOut(list, asMap) {
+    if (!asMap) return list;
+    return Object.fromEntries(
+      list.map((v, k) => {
+        const { name, ...rest } = v;
+        return [name ?? nameOf(v, k), rest];
+      }),
+    );
+  }
+  function variantBlock(v, k) {
+    const b = ws.newBlock('pb_variant');
+    b.setFieldValue(v.name ?? '', 'NAME');
+    b.data = JSON.stringify({
+      base: v,
+      findKey: v.query !== undefined && v.find === undefined ? 'query' : 'find',
+      asMap: !!v.variants && !Array.isArray(v.variants),
+    });
+    b.initSvg();
+    b.render();
+    drawParts(b, v, 'variant');
+    let prev = null;
+    for (const [j, sub] of variantList(v.variants).entries()) {
       const c = variantBlock(sub, j);
-      if (prev) prev.nextConnection.connect(c.previousConnection);
-      else b.getInput('VARIANTS').connection.connect(c.previousConnection);
+      (prev ? prev.nextConnection : b.getInput('VARIANTS').connection).connect(c.previousConnection);
       prev = c;
     }
     b.setCollapsed(true);
@@ -58,29 +312,33 @@
     return out;
   }
   function readVariant(b) {
-    const rest = b.data ? JSON.parse(b.data) : {};
-    const name = b.getFieldValue('NAME').trim();
-    const value = b.getFieldValue('VALUE').trim();
-    const keep = b.getFieldValue('KEEP').trim();
+    const d = b.data ? JSON.parse(b.data) : {};
+    const base = d.base ?? {};
+    const name = String(b.getFieldValue('NAME') ?? '').trim();
     const subs = chain(b.getInput('VARIANTS'));
-    return {
+    const out = {
       ...(name ? { name } : {}),
-      ...rest,
-      ...(value ? { [b.getFieldValue('KIND')]: value } : {}),
-      ...(keep ? { keep } : {}),
-      ...(subs.length ? { variants: subs } : {}),
+      ...readParts(b, base, 'variant'),
+      ...(subs.length ? { variants: variantsOut(subs, d.asMap) } : {}),
     };
+    return ordered(out, base);
   }
   /** The variant list with the node at path replaced (or read). */
   function nodeAt(variants, path) {
-    let vs = variants;
+    let vs = variantList(variants);
     let node;
     for (const seg of path) {
       node = vs.find((v, k) => nameOf(v, k).toLowerCase() === seg.toLowerCase());
       if (!node) throw new Error(`no variant ${path.join('/')}`);
-      vs = node.variants ?? [];
+      vs = variantList(node.variants);
     }
     return node;
+  }
+  /** The variant reference a variant block uses (its "uses the find rule of" part), for Open. */
+  function refOf(b) {
+    for (let p = b.getInputTargetBlock('PARTS'); p; p = p.getNextBlock())
+      if (p.type === 'pd_ref') return String(p.getFieldValue('V') ?? '').trim() || null;
+    return null;
   }
 
   /** The editor's one workspace, made on first use; its root block says what it holds. */
@@ -92,6 +350,8 @@
         zoom: { controls: true, startScale: 0.9 },
         // As the canvas: scrollbars, so what it holds starts at the top left and a long list scrolls.
         move: { scrollbars: true, drag: true, wheel: false },
+        // The query blocks to drag into a query part (and right-click any of them to wrap it).
+        toolbox: window.pbBlocks.QUERY_TOOLBOX,
         trashcan: false,
       });
       window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
@@ -99,6 +359,14 @@
       // An edit marks the tab unsaved (its dot).
       ws.addChangeListener((e) => {
         if (e.type === window.Blockly.Events.BLOCK_MOVE) markEmpty();
+        // A verb's line is read by the grammar as it is typed (a warning says why not).
+        if (
+          (e.type === window.Blockly.Events.BLOCK_CHANGE || e.type === window.Blockly.Events.BLOCK_CREATE) &&
+          !drawing
+        ) {
+          const b = ws.getBlockById(e.blockId);
+          if (b?.type === 'pb_wayline') checkLine(b);
+        }
         if (e.isUiEvent || drawing || !current || ws.options.readOnly || current.changed) return;
         current.changed = true;
         window.pbTabs.docChanged(current.key);
@@ -198,28 +466,43 @@
     );
   }
   async function drawType(type, opts = {}) {
-    const [d] = await call('categories.show', { name: type });
-    at = { type: d.name, path: opts.path ?? [], profile: opts.profile, readOnly: !!opts.readOnly, def: d };
+    const [d] = await call('categories.show', {
+      name: type,
+      ...(opts.profile ? { profile: opts.profile } : {}),
+    });
+    const raw = d.definition ?? {};
+    // Its name as the person wrote it (the tree and the file), the catalog's key otherwise.
+    const shownName = type.toLowerCase() === String(d.name).toLowerCase() ? type : d.name;
+    at = {
+      type: d.name,
+      path: opts.path ?? [],
+      profile: opts.profile,
+      readOnly: !!opts.readOnly,
+      def: d,
+      raw,
+    };
+    await prefetch(raw);
     fresh();
     let root;
     if (!at.path.length) {
       root = ws.newBlock('pb_typedef');
-      root.setFieldValue(d.name, 'NAME');
-      root.setFieldValue(d.plurals?.[0] ?? '', 'PLURAL');
-      root.setFieldValue((d.names ?? []).filter((n) => n !== d.name).join(', '), 'ALIASES');
-      root.setFieldValue(d.settings?.where ?? 'here', 'WHERE');
-      root.setFieldValue(d.own ?? '', 'QUERY');
+      root.setFieldValue(shownName, 'NAME');
+      root.setFieldValue(
+        raw.copied ? `  copied from ${raw.copied.from}, PlayBlocks ${raw.copied.version}` : `  ${d.source}`,
+        'META',
+      );
+      root.data = JSON.stringify({ asMap: !!raw.variants && !Array.isArray(raw.variants) });
       root.initSvg();
       root.render();
+      drawParts(root, raw, 'type');
       let prev = null;
-      for (const [k, v] of (d.variants ?? []).entries()) {
+      for (const [k, v] of variantList(raw.variants).entries()) {
         const b = variantBlock(v, k);
-        if (prev) prev.nextConnection.connect(b.previousConnection);
-        else root.getInput('VARIANTS').connection.connect(b.previousConnection);
+        (prev ? prev.nextConnection : root.getInput('VARIANTS').connection).connect(b.previousConnection);
         prev = b;
       }
     } else {
-      root = variantBlock(nodeAt(d.variants ?? [], at.path), 0);
+      root = variantBlock(nodeAt(raw.variants, at.path), 0);
       root.setCollapsed(false);
       root.setDeletable(false);
       root.setMovable(false);
@@ -227,11 +510,12 @@
     root.moveBy(16, 16);
     window.pbBlocks.setRoot(ws, root);
     // Variants left loose are kept with the type (parked:), never used; they lie greyed beside it.
-    for (const [k, v] of (d.parked ?? []).entries()) variantBlock(v, k);
+    for (const [k, v] of variantList(raw.parked).entries()) variantBlock(v, k);
     window.pbBlocks.placeLoose(ws);
     window.pbBlocks.refreshParked(ws);
+    window.pbQueryParts.keepAll(ws);
     ws.options.readOnly = at.readOnly;
-    $('#def-title').textContent = at.path.length ? `Variant ${at.path.at(-1)}` : `Element type ${d.name}`;
+    $('#def-title').textContent = at.path.length ? `Variant ${at.path.at(-1)}` : `Element type ${shownName}`;
     $('#def-where').textContent = at.readOnly
       ? `read only (${d.source})`
       : `editing in: ${at.profile ?? 'the project'}`;
@@ -263,14 +547,233 @@
   }
   /** A new variant at the end of a block's variants, found by a query of its own. */
   function addVariant(parent) {
-    const b = variantBlock({ name: 'new variant', find: '' }, 0);
+    const b = variantBlock({ name: 'new variant' }, 0);
     b.setCollapsed(false);
+    const p = PARTS().find((x) => x.id === 'find');
+    const f = newPart(p, { fresh: true });
+    b.getInput('PARTS').connection.connect(f.previousConnection);
     const slot = parent.getInput('VARIANTS').connection;
     let last = slot.targetBlock();
     while (last?.getNextBlock()) last = last.getNextBlock();
     (last ? last.nextConnection : slot).connect(b.previousConnection);
     markEmpty();
     b.select?.();
+  }
+  /** The parts a type or a variant may still take: one of each, and as many as wanted of a list or map. */
+  function partsFor(holder) {
+    const on =
+      holder.type === 'pb_typedef' ? 'type' : holder.type === 'pb_valuetypedef' ? 'value' : 'variant';
+    const have = new Set();
+    for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) have.add(b.type);
+    const many = new Set(['list', 'map-query', 'map-choice', 'verb']);
+    return tableOf(holder).filter(
+      (p) => (p.on === 'both' || p.on === on) && (many.has(p.kind) || !have.has(p.block)),
+    );
+  }
+  /** Right-click › Add a part…: the parts it may still take, as a menu where the right-click was. */
+  function addPart(holder) {
+    const items = partsFor(holder).map((p) => [
+      `${p.label}${p.after && p.kind !== 'map-choice' ? ` … ${p.after}` : ''}`,
+      () => {
+        const b = newPart(p, { fresh: true });
+        const slot = holder.getInput('PARTS').connection;
+        let last = slot.targetBlock();
+        while (last?.getNextBlock()) last = last.getNextBlock();
+        (last ? last.nextConnection : slot).connect(b.previousConnection);
+        window.pbQueryParts.keepAll(ws);
+        b.select?.();
+      },
+    ]);
+    // After Blockly's own menu has closed (its click would close this one at once).
+    const at = lastMenu ?? new MouseEvent('contextmenu', { clientX: 300, clientY: 200 });
+    setTimeout(() => window.pbInline.menu(at, items), 0);
+  }
+  /** A verb part's right-click › Add a line. */
+  function addLine(verb) {
+    const l = ws.newBlock('pb_wayline');
+    l.setFieldValue('click it', 'S');
+    l.initSvg();
+    l.render();
+    const slot = verb.getInput('LINES').connection;
+    let last = slot.targetBlock();
+    while (last?.getNextBlock()) last = last.getNextBlock();
+    (last ? last.nextConnection : slot).connect(l.previousConnection);
+    l.select?.();
+  }
+  // Where the last right-click on the editor was: Add a part… opens its menu there.
+  let lastMenu = null;
+  panel.addEventListener('contextmenu', (e) => (lastMenu = e), true);
+  /** Each line of a verb done the type's way is read by the grammar as it is typed: a warning says why not. */
+  const lineChecks = new Map();
+  function checkLine(b) {
+    clearTimeout(lineChecks.get(b.id));
+    lineChecks.set(
+      b.id,
+      setTimeout(async () => {
+        const line = String(b.getFieldValue('S') ?? '').trim();
+        if (!line || /^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line))
+          return b.setWarningText?.(null);
+        try {
+          await call('parse', { sentence: line });
+          b.setWarningText?.(null);
+        } catch (err) {
+          b.setWarningText?.(`The grammar does not read this line: ${err.message}`);
+        }
+      }, 300),
+    );
+  }
+  /** The definition the blocks say, as Save writes it (the whole type). */
+  function definition() {
+    if (!at?.raw) return null;
+    const raw = at.raw;
+    const top = window.pbBlocks.rootOf(ws);
+    let def;
+    if (!at.path.length) {
+      const rd = top.data ? JSON.parse(top.data) : {};
+      const vs = chain(top.getInput('VARIANTS'));
+      def = { ...readParts(top, raw, 'type'), ...(vs.length ? { variants: variantsOut(vs, rd.asMap) } : {}) };
+    } else {
+      def = structuredClone(raw);
+      const parentPath = at.path.slice(0, -1);
+      const host = parentPath.length ? nodeAt(def.variants, parentPath) : def;
+      const asMap = host.variants && !Array.isArray(host.variants);
+      const list = variantList(host.variants);
+      const k = list.findIndex((v, j) => nameOf(v, j).toLowerCase() === at.path.at(-1).toLowerCase());
+      list[k] = readVariant(top);
+      host.variants = variantsOut(list, asMap);
+    }
+    // Variant blocks left loose stay with the type, never used (parked:).
+    const parked = window.pbBlocks.looseOf(ws).flatMap((t) => {
+      const out = [];
+      for (let b = t; b; b = b.getNextBlock()) if (b.type === 'pb_variant') out.push(readVariant(b));
+      return out;
+    });
+    if (parked.length) def.parked = parked;
+    else delete def.parked;
+    return ordered(def, raw);
+  }
+
+  // ---- a value type in its tab ----
+  /** A value type's parts written only in code, by name: listed read only on its block. */
+  const CODE_PARTS = {
+    check: 'its own check',
+    read: 'how it reads a value',
+    write: 'how it writes one',
+    diff: 'how two compare',
+    distance: 'how far apart two are',
+    tolerance: 'how far apart still counts as equal',
+    near: 'what "about" allows',
+    step: 'the precision it compares at',
+    unit: 'the unit of a bare number',
+    units: 'its units',
+    generate: 'how it makes one up',
+    parts: 'its parts',
+  };
+  /** A value type (or a new one, `newOf` its parent) in its tab. */
+  function openValueType(name, opts = {}) {
+    const key = `def:valuetype:${name ?? `new ${Date.now()}`}${opts.profile ? `@${opts.profile}` : ''}`;
+    return inTab(key, name ?? 'New value type', () => drawValueType(name, opts));
+  }
+  async function drawValueType(name, opts = {}) {
+    const list = await call('valuetypes.list', opts.profile ? { profile: opts.profile } : {});
+    const found = name ? list.find((x) => x.name === name) : undefined;
+    if (name && !found) throw new Error(`no value type "${name}"`);
+    const parent = opts.newOf ? list.find((x) => x.name === opts.newOf) : undefined;
+    const d = found ?? {
+      name: '',
+      ...(opts.newOf ? { of: opts.newOf, pattern: parent?.pattern ?? '' } : { pattern: '' }),
+      ...(parent?.flags ? { flags: parent.flags } : {}),
+    };
+    const builtIn = d.from === 'PlayBlocks';
+    at = {
+      valueType: d.name || '(new)',
+      isNew: !found,
+      profile: opts.profile,
+      readOnly: builtIn || !!opts.readOnly,
+      vt: d,
+      raw: d,
+      path: [],
+    };
+    fresh();
+    const root = ws.newBlock('pb_valuetypedef');
+    root.setFieldValue(d.name, 'NAME');
+    root.setFieldValue(found ? `  ${builtIn ? 'built in' : `in ${d.from}`}` : '  new', 'META');
+    const code = (d.code ?? []).map((k) => CODE_PARTS[k] ?? k);
+    root.setFieldValue(code.length ? `written in code (${d.from}): ${code.join(', ')}` : '', 'CODE');
+    root.initSvg();
+    root.render();
+    if (found) root.getField('NAME').setEnabled?.(false);
+    const conn = root.getInput('PARTS').connection;
+    let prev = null;
+    for (const p of window.pbBlocks.VALUE_PARTS) {
+      const v = d[p.key];
+      if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
+      for (const x of p.kind === 'list' ? [].concat(v) : [v]) {
+        const b = newPart(p, { value: x });
+        (prev ? prev.nextConnection : conn).connect(b.previousConnection);
+        prev = b;
+      }
+    }
+    if (!found && !d.pattern) {
+      const b = newPart(
+        window.pbBlocks.VALUE_PARTS.find((p) => p.id === 'pattern'),
+        { value: '' },
+      );
+      (prev ? prev.nextConnection : conn).connect(b.previousConnection);
+    }
+    root.moveBy(16, 16);
+    window.pbBlocks.setRoot(ws, root);
+    ws.options.readOnly = at.readOnly;
+    $('#def-title').textContent = found ? `Value type ${d.name}` : 'New value type';
+    $('#def-where').textContent = at.readOnly
+      ? 'read only (built in)'
+      : `editing in: ${opts.profile ?? 'the project'}`;
+    $('#def-parent').hidden = true;
+    $('#def-save').disabled = at.readOnly;
+    $('#def-note').textContent = '';
+    // A built-in value type is changed by a variant of it, under a name of its own.
+    ownButton(
+      builtIn
+        ? {
+            label: 'Make a variant of it',
+            go: () => openValueType(null, { newOf: d.name, profile: opts.profile }),
+          }
+        : null,
+    );
+    window.pbReportGui?.();
+    return state();
+  }
+  async function saveValueType() {
+    const root = window.pbBlocks.rootOf(ws);
+    const v = readParts(root, at.vt, 'value');
+    const name = String(root.getFieldValue('NAME') ?? '').trim();
+    try {
+      if (!name) throw new Error('A value type needs a name (lowercase, words joined by dashes)');
+      if (!v.pattern) throw new Error('A value type needs the pattern it is found by');
+      await call('valuetypes.save', {
+        name,
+        pattern: v.pattern,
+        ...(v.flags ? { flags: v.flags } : {}),
+        ...(v.mustMatch ? { mustMatch: v.mustMatch } : {}),
+        ...(v.of ? { of: v.of } : {}),
+        ...(v.about ? { about: v.about } : {}),
+        ...(v.examples?.length ? { examples: v.examples } : {}),
+        ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
+      });
+      $('#def-note').textContent = 'Saved: every example is recognised.';
+      status(`Saved the value type ${name}`);
+      at.vt = { ...at.vt, ...v, name };
+      at.valueType = name;
+      root.getField('NAME').setEnabled?.(false);
+      if (current) {
+        current.changed = false;
+        window.pbTabs.docChanged(current.key);
+      }
+      await window.pbDefs?.draw();
+    } catch (e) {
+      $('#def-note').textContent = e.message;
+      status(e.message, true);
+    }
   }
 
   /** Any other entry of the registry as its definition block: what it is, its example and its file, read only. */
@@ -363,52 +866,22 @@
 
   async function save() {
     if (!at || at.readOnly) return;
+    if (at.valueType) return saveValueType();
     const d = at.def;
-    const top = window.pbBlocks.rootOf(ws);
-    // Variant blocks left loose stay with the type, never used (parked:).
-    const parked = window.pbBlocks.looseOf(ws).flatMap((t) => {
-      const out = [];
-      for (let b = t; b; b = b.getNextBlock()) if (b.type === 'pb_variant') out.push(readVariant(b));
-      return out;
-    });
-    let variants = structuredClone(d.variants ?? []);
-    let plural = d.plurals?.[0];
-    let where = d.settings?.where;
-    let aliases = (d.names ?? []).filter((n) => n !== d.name);
-    let query = d.own;
-    if (!at.path.length) {
-      plural = top.getFieldValue('PLURAL').trim() || undefined;
-      aliases = top
-        .getFieldValue('ALIASES')
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean);
-      where = top.getFieldValue('WHERE');
-      query = top.getFieldValue('QUERY').trim() || undefined;
-      variants = chain(top.getInput('VARIANTS'));
-    } else {
-      const parentPath = at.path.slice(0, -1);
-      const list = parentPath.length ? (nodeAt(variants, parentPath).variants ??= []) : variants;
-      const k = list.findIndex((v, j) => nameOf(v, j).toLowerCase() === at.path.at(-1).toLowerCase());
-      list[k] = readVariant(top);
-    }
     try {
       await call('categories.set', {
         name: d.name,
-        ...(query ? { query } : {}),
-        ...(where && where !== 'here' ? { where } : {}),
-        ...(aliases.length ? { aliases } : {}),
-        ...(plural ? { plural } : {}),
-        ...(variants.length ? { variants } : {}),
-        ...(parked.length ? { parked } : {}),
+        definition: definition(),
         ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
       });
-      $('#def-note').textContent = 'Saved: every type still resolves.';
+      $('#def-note').textContent = 'Saved: every type still resolves, every verb line reads.';
       status(`Saved ${d.name}${at.profile ? ` in ${at.profile}` : ''}`);
       if (current) {
         current.changed = false;
         window.pbTabs.docChanged(current.key);
       }
+      // What was saved is what is stored now: untouched parts compare against it next time.
+      at.raw = definition();
       await window.pbDefs?.draw();
     } catch (e) {
       // The check refused it: the file is as it was; the blocks keep the edit to fix.
@@ -416,6 +889,7 @@
       status(e.message, true);
     }
   }
+
   /** Close the definition showing (its tab). */
   async function close() {
     if (current) await window.pbTabs.close(current.key);
@@ -441,14 +915,35 @@
     const root = window.pbBlocks.rootOf(ws)?.toString() ?? null;
     if (at.collection) return { collection: at.collection.pointer, entries: at.count, readOnly: true, root };
     if (at.entry) return { entry: at.entry.key, kind: at.entry.kind, readOnly: true, root };
+    const top = window.pbBlocks.rootOf(ws);
+    const parts = [];
+    for (let b = top?.getInputTargetBlock('PARTS'); b; b = b.getNextBlock())
+      parts.push(b.type.replace(/^p[dv]_/, ''));
+    if (at.valueType)
+      return { valueType: at.valueType, profile: at.profile ?? null, readOnly: at.readOnly, root, parts };
     return {
       type: at.type,
       path: at.path,
       profile: at.profile ?? null,
       readOnly: at.readOnly,
       root,
+      parts,
       parked: window.pbBlocks.looseOf(ws).length,
     };
   }
-  window.pbDefEditor = { open, openEntry, openCollection, openRef, save, close, state, addVariant };
+  window.pbDefEditor = {
+    open,
+    openValueType,
+    openEntry,
+    openCollection,
+    openRef,
+    save,
+    close,
+    state,
+    definition,
+    addVariant,
+    addPart,
+    addLine,
+    refOf,
+  };
 })();

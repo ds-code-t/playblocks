@@ -423,6 +423,22 @@ export const dataEdit = defineOp({
   },
 });
 
+/** A value type's parts only code can give, as `valuetypes.list` names them. */
+const VALUE_CODE_PARTS = [
+  'check',
+  'read',
+  'write',
+  'diff',
+  'distance',
+  'tolerance',
+  'near',
+  'step',
+  'unit',
+  'units',
+  'generate',
+  'parts',
+];
+
 /** The file a project's own value types are written to (a selectors file, read with the types). */
 export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 
@@ -457,6 +473,11 @@ export const valueTypesList = defineOp({
           ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
           generates: !!d.generate,
           parts: !!d.parts,
+          // What only code says about it (how it reads, writes and compares values …): its names.
+          code: VALUE_CODE_PARTS.filter(
+            (k) =>
+              (d as unknown as Record<string, unknown>)[k] !== undefined && !(k === 'check' && d.mustMatch),
+          ),
           from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
         },
       ];

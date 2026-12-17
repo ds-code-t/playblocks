@@ -864,34 +864,261 @@ window.pbBlocks = (() => {
   // The master block: E-shaped. Its top slot holds
   // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
   // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
-  // ---- a definition as blocks (GUI plan W7, Dan 2026-12-14 2:16 PM) ----
-  // An element type: its names, where it looks, its own find rule, and its variants nested inside,
-  // each collapsed to one line. A variant finds by a query of its own, by another definition's find
-  // rule (a reference: type or type/variant), or by the usual built-in; it nests variants of its own.
+  // ---- a definition as blocks (GUI plan W7, Dan 2026-12-14 2:16 PM; every part, 2026-12-16) ----
+  // An element type is one block: its name on top, then one block per part it has (what it is, its
+  // names, how it is found, each state, each comparison word, how a relation reads for it, each verb
+  // done its way, what it takes …), then its variants nested inside, each collapsed to one line. A
+  // variant is the same: a name, its parts (its find rule, a reference, when or unless it applies)
+  // and its own variants. A part is added from the type's or variant's right-click menu, which
+  // offers only the parts not there yet, and taken off with Delete. A query part holds query blocks.
+  const DEF_COLOUR = '#7a5c2e';
+  const VARIANT_COLOUR = '#9a7a44';
+  const PART_COLOUR = '#8c6d3f';
+  /**
+   * The parts of a type or a variant: what each says, how it is drawn, and where it is stored.
+   * kind: text (one value), list (each value its own block), csv (a list in one field), query (query
+   * blocks), map-query (a key and a query per block), map-choice, choice, number, fixed (present or
+   * not), flag (true when present), verb (a verb and its lines). on: type, variant or both.
+   */
+  const TYPE_PARTS = [
+    { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'type' },
+    { id: 'example', label: 'an example step', kind: 'text', key: 'example', on: 'type' },
+    { id: 'alias', label: 'also called', kind: 'list', key: 'aliases', on: 'type' },
+    { id: 'plural', label: 'more than one is called', kind: 'text', key: 'plural', on: 'type' },
+    { id: 'find', label: 'found on the page by', kind: 'query', key: 'query', on: 'both' },
+    { id: 'roles', label: 'found by the roles', kind: 'csv', key: 'roles', on: 'both' },
+    { id: 'css', label: 'found by the CSS selector', kind: 'text', key: 'css', on: 'both' },
+    {
+      id: 'unrestricted',
+      label: 'outside human mode, also found by',
+      kind: 'query',
+      key: 'unrestricted',
+      on: 'type',
+    },
+    { id: 'usual', label: 'is found as PlayBlocks finds the', kind: 'text', key: 'usual', on: 'variant' },
+    { id: 'ref', label: 'uses the find rule of', kind: 'text', key: 'ref', on: 'variant' },
+    { id: 'when', label: 'only where this is on the page', kind: 'query', key: 'when', on: 'variant' },
+    {
+      id: 'unless',
+      label: 'only where this is not on the page',
+      kind: 'query',
+      key: 'unless',
+      on: 'variant',
+    },
+    { id: 'keep', label: 'keeping only what also matches', kind: 'query', key: 'keep', on: 'both' },
+    { id: 'where', label: 'looks', kind: 'choice', key: 'where', values: ['here', 'anywhere'], on: 'type' },
+    { id: 'state', label: 'it is', kind: 'map-query', key: 'states', after: 'when it matches', on: 'both' },
+    {
+      id: 'word',
+      label: 'quoted words it',
+      kind: 'map-query',
+      key: 'words',
+      keys: ['is', 'contains', 'starts', 'ends', 'matches'],
+      after: 'are found by',
+      on: 'both',
+    },
+    {
+      id: 'of',
+      label: 'a',
+      kind: 'map-choice',
+      key: 'of',
+      after: 'is one of it by',
+      values: [
+        ['its label', 'builtin:label'],
+        ['the column header above it', 'builtin:header'],
+        ['being inside it', 'in'],
+      ],
+      on: 'both',
+    },
+    {
+      id: 'in',
+      label: 'what it opens is in it too',
+      kind: 'fixed',
+      key: 'relations.in',
+      value: 'opens',
+      on: 'both',
+    },
+    {
+      id: 'near',
+      label: 'near it means within',
+      kind: 'number',
+      key: 'relations.near',
+      after: 'pixels',
+      on: 'both',
+    },
+    { id: 'verb', label: 'to', kind: 'verb', key: 'verbs', on: 'both' },
+    { id: 'content', label: 'its content is its', kind: 'text', key: 'content', on: 'type' },
+    { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
+    { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
+    { id: 'acceptsStates', label: 'takes only the states', kind: 'csv', key: 'accepts.states', on: 'type' },
+    { id: 'acceptsVerbs', label: 'takes only the verbs', kind: 'csv', key: 'accepts.verbs', on: 'type' },
+    {
+      id: 'mouse',
+      label: 'the mouse goes to it',
+      kind: 'choice',
+      key: 'mousePath',
+      values: ['straight', 'horizontal', 'vertical'],
+      on: 'both',
+    },
+    {
+      id: 'waitFor',
+      label: 'waiting for it waits until it',
+      kind: 'choice',
+      key: 'waitFor',
+      values: ['appears', 'gone'],
+      on: 'type',
+    },
+    { id: 'hidden', label: 'names a person cannot see count', kind: 'flag', key: 'hiddenNames', on: 'both' },
+    { id: 'movable', label: 'it can move to another container', kind: 'flag', key: 'movable', on: 'both' },
+    { id: 'wordless', label: 'it has no words of its own', kind: 'flag', key: 'wordless', on: 'type' },
+    { id: 'look', label: 'named by its look:', kind: 'text', key: 'look', on: 'type' },
+    {
+      id: 'severity',
+      label: 'it stands for',
+      kind: 'choice',
+      key: 'severity',
+      values: ['error', 'warning', 'info', 'success'],
+      on: 'type',
+    },
+  ];
+  /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header. */
+  const DEF_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'narrowedTo'];
+  const partBlock = (p) => ({
+    init() {
+      this.setPreviousStatement(true, 'pb_part');
+      this.setNextStatement(true, 'pb_part');
+      this.setColour(PART_COLOUR);
+      this.setInputsInline(true);
+      this.setTooltip(`${p.label}${p.after ? ` … ${p.after}` : ''} (${p.key})`);
+      const row = this.appendDummyInput('ROW').appendField(p.label);
+      switch (p.kind) {
+        case 'text':
+        case 'list':
+        case 'csv':
+          row.appendField(new B.FieldTextInput(''), 'V');
+          break;
+        case 'number':
+          row.appendField(new B.FieldNumber(300, 0), 'V');
+          break;
+        case 'choice':
+          row.appendField(new B.FieldDropdown(p.values.map((v) => [v, v])), 'V');
+          break;
+        case 'map-query':
+          row.appendField(
+            p.keys ? new B.FieldDropdown(p.keys.map((k) => [k, k])) : new B.FieldTextInput('checked'),
+            'K',
+          );
+          break;
+        case 'map-choice':
+          row.appendField(new B.FieldTextInput('label'), 'K');
+          row.appendField(p.after);
+          row.appendField(new B.FieldDropdown(p.values), 'V');
+          break;
+        case 'verb':
+          row.appendField(new B.FieldTextInput('click'), 'K').appendField('it:');
+          break;
+      }
+      if (p.kind === 'query' || p.kind === 'map-query')
+        this.appendValueInput('Q')
+          .setCheck('Q')
+          .appendField(p.kind === 'map-query' ? p.after : '');
+      if (p.kind === 'number' || p.kind === 'text' || p.kind === 'csv')
+        if (p.after && p.kind !== 'map-choice') row.appendField(p.after);
+      if (p.kind === 'verb') {
+        this.setInputsInline(false);
+        this.appendStatementInput('LINES').setCheck('pb_wayline');
+      }
+    },
+    ...(p.kind === 'verb'
+      ? {
+          customContextMenu(options) {
+            if (this.workspace.options.readOnly) return;
+            options.push({
+              text: 'Add a line',
+              enabled: true,
+              callback: () => window.pbDefEditor?.addLine(this),
+            });
+          },
+        }
+      : {}),
+  });
+  for (const p of TYPE_PARTS) {
+    p.block = `pd_${p.id}`;
+    B.Blocks[p.block] = partBlock(p);
+  }
+  /**
+   * A value type's parts a file can hold (its pattern, check, what it is a variant of, examples); what
+   * only code can say (how it reads, writes and compares values, its tolerance and units) is listed
+   * read only on the block, with where it is written.
+   */
+  const VALUE_PARTS = [
+    { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'value' },
+    { id: 'of', label: 'a variant of the value type', kind: 'text', key: 'of', on: 'value' },
+    { id: 'pattern', label: 'found in text by the pattern', kind: 'text', key: 'pattern', on: 'value' },
+    { id: 'flags', label: 'the pattern’s flags', kind: 'text', key: 'flags', on: 'value' },
+    { id: 'mustMatch', label: 'and the whole value must match', kind: 'text', key: 'mustMatch', on: 'value' },
+    { id: 'example', label: 'an example', kind: 'list', key: 'examples', on: 'value' },
+  ];
+  for (const p of VALUE_PARTS) {
+    p.block = `pv_${p.id}`;
+    B.Blocks[p.block] = partBlock(p);
+  }
+  B.Blocks.pb_valuetypedef = {
+    init() {
+      this.setColour('#5b7a8c');
+      this.setTooltip(
+        'A value type: how a value of it is found in text and checked, and what it is a variant of. How it reads, writes and compares values is code, listed here read only.',
+      );
+      this.appendDummyInput('T')
+        .appendField('Value type')
+        .appendField(new B.FieldTextInput(''), 'NAME')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'META');
+      this.appendStatementInput('PARTS').setCheck('pb_part');
+      this.appendDummyInput('CODE').appendField(new B.FieldLabel('', 'pb-readonly'), 'CODE');
+      this.setDeletable(false);
+      this.setMovable(false);
+    },
+    customContextMenu(options) {
+      if (this.workspace.options.readOnly || !window.pbDefEditor?.addPart) return;
+      options.push({ text: 'Add a part…', enabled: true, callback: () => window.pbDefEditor.addPart(this) });
+    },
+  };
+  // One line of a verb done a type's way: a step sentence, `it` the element, {{value}} what was typed.
+  B.Blocks.pb_wayline = {
+    init() {
+      this.setPreviousStatement(true, 'pb_wayline');
+      this.setNextStatement(true, 'pb_wayline');
+      this.setColour(140);
+      this.appendDummyInput().appendField(new B.FieldTextInput('click it'), 'S');
+      this.setTooltip(
+        'A step: "it" is the element, {{value}} what the step typed or chose; "run <key>" runs a flow; "usual" does it the usual way. Read by the grammar when saved.',
+      );
+    },
+  };
+  // A part no block draws yet: kept as it is in the file, shown read only (principle 14).
+  B.Blocks.pd_kept = {
+    init() {
+      this.setPreviousStatement(true, 'pb_part');
+      this.setNextStatement(true, 'pb_part');
+      this.setColour('#8a8f9c');
+      this.appendDummyInput()
+        .appendField('kept as it is:')
+        .appendField(new B.FieldLabel(''), 'K')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'V');
+      this.setTooltip('A part of the definition the editor does not draw: written back exactly as it is.');
+    },
+  };
   B.Blocks.pb_typedef = {
     init() {
-      this.setColour('#7a5c2e');
+      this.setColour(DEF_COLOUR);
       this.setTooltip(
-        'An element type: how its elements are found, and its variants. Saved with categories.set; checked so no reference loops.',
+        'An element type: its parts (right-click › Add a part…) and its variants. Saved whole; checked so every type still resolves and every verb line reads.',
       );
-      this.appendDummyInput('T').appendField('Element type').appendField(new B.FieldLabel(''), 'NAME');
-      this.appendDummyInput('NAMES')
-        .appendField('plural')
-        .appendField(new B.FieldTextInput(''), 'PLURAL')
-        .appendField('also called')
-        .appendField(new B.FieldTextInput(''), 'ALIASES');
-      this.appendDummyInput('WHERE')
-        .appendField('looks')
-        .appendField(
-          new B.FieldDropdown([
-            ['here', 'here'],
-            ['anywhere', 'anywhere'],
-          ]),
-          'WHERE',
-        );
-      this.appendDummyInput('FIND')
-        .appendField('found on the page by the query')
-        .appendField(new B.FieldTextInput(''), 'QUERY');
+      this.appendDummyInput('T')
+        .appendField('Element type')
+        .appendField(new B.FieldLabel(''), 'NAME')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'META');
+      this.appendStatementInput('PARTS').setCheck('pb_part');
       this.appendStatementInput('VARIANTS')
         .setCheck('pb_variant')
         .appendField('variants')
@@ -900,12 +1127,13 @@ window.pbBlocks = (() => {
       this.setMovable(false);
     },
     customContextMenu(options) {
-      addVariantItem(this, options);
+      addPartItems(this, options);
     },
   };
-  /** Right-click on a type or a variant: a new variant at the end of its variants. */
-  function addVariantItem(block, options) {
+  /** Right-click on a type or a variant: a part, or a variant at the end of its variants. */
+  function addPartItems(block, options) {
     if (block.workspace.options.readOnly || !window.pbDefEditor?.addVariant) return;
+    options.push({ text: 'Add a part…', enabled: true, callback: () => window.pbDefEditor.addPart(block) });
     options.push({
       text: 'Add a variant',
       enabled: true,
@@ -930,23 +1158,12 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_variant = {
     init() {
-      this.setColour('#9a7a44');
+      this.setColour(VARIANT_COLOUR);
       this.setTooltip(
-        'A variant: accepted wherever its type is, and maps to it. Only its find rule is its own definition.',
+        'A variant: accepted wherever its type is, and only stricter. Its find rule tells its elements; every other part it has is its own for them.',
       );
-      this.appendDummyInput('T')
-        .appendField('variant')
-        .appendField(new B.FieldTextInput(''), 'NAME')
-        .appendField(
-          new B.FieldDropdown([
-            ['found by', 'find'],
-            ['uses the find rule of', 'ref'],
-            ['the usual', 'usual'],
-          ]),
-          'KIND',
-        )
-        .appendField(new B.FieldTextInput(''), 'VALUE');
-      this.appendDummyInput('KEEP').appendField('keeping only').appendField(new B.FieldTextInput(''), 'KEEP');
+      this.appendDummyInput('T').appendField('variant').appendField(new B.FieldTextInput(''), 'NAME');
+      this.appendStatementInput('PARTS').setCheck('pb_part');
       this.appendStatementInput('VARIANTS')
         .setCheck('pb_variant')
         .appendField('its variants')
@@ -954,11 +1171,27 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true, 'pb_variant');
       this.setNextStatement(true, 'pb_variant');
     },
+    /** Folded to one line: its name and how it is found. */
+    toString(max) {
+      const name = this.getFieldValue('NAME') || 'variant';
+      const parts = [];
+      for (let p = this.getInputTargetBlock('PARTS'); p; p = p.getNextBlock())
+        if (/^pd_(find|ref|usual|when|unless|css|roles)$/.test(p.type))
+          parts.push(p.toString().replace(/\s+\?/g, ''));
+      const n = [];
+      for (let v = this.getInputTargetBlock('VARIANTS'); v; v = v.getNextBlock()) n.push(v);
+      const text = `variant ${name}${parts.length ? `: ${parts.join(', ')}` : ''}${n.length ? ` (+${n.length} variants)` : ''}`;
+      return max && text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    },
     customContextMenu(options) {
-      addVariantItem(this, options);
-      if (this.getFieldValue('KIND') !== 'ref' || !this.getFieldValue('VALUE')) return;
-      const ref = this.getFieldValue('VALUE');
-      options.push({ text: `Open ${ref}`, enabled: true, callback: () => window.pbDefEditor?.openRef(ref) });
+      addPartItems(this, options);
+      const ref = window.pbDefEditor?.refOf?.(this);
+      if (ref)
+        options.push({
+          text: `Open ${ref}`,
+          enabled: true,
+          callback: () => window.pbDefEditor?.openRef(ref),
+        });
     },
   };
 
@@ -2366,6 +2599,10 @@ window.pbBlocks = (() => {
     ['background', 'bg', 'bg~'],
     ['image', 'image', 'image='],
     ['painted', 'paint', 'paint~'],
+    ['severity', 'severity', 'severity='],
+    ["a type's words", 'words', 'words='],
+    ['a snapshot ref', 'ref', 'ref='],
+    ['a built-in meaning', 'builtin', 'builtin:'],
     ['named', 'named', '@'],
   ];
   const opOfSrc = (src) => {
@@ -2376,8 +2613,64 @@ window.pbBlocks = (() => {
   };
   // A part inside a query is selectable but not dragged out of it (queryparts.js).
   const keepInQuery = window.pbQueryParts.keepInQuery;
+  /**
+   * The right-click of every query block: wrap it in all of, any of, NOT or "inside" (it becomes the
+   * first part of the new block), and on all of and any of, add another part or take an empty one off.
+   */
+  function queryMenu(block, options) {
+    if (block.workspace.options.readOnly || block.isInFlyout) return;
+    const wrap = (type, input) => {
+      const ws = block.workspace;
+      const up = block.outputConnection.targetConnection;
+      const w = ws.newBlock(type);
+      w.initSvg();
+      w.render();
+      if (up) {
+        block.unplug();
+        up.connect(w.outputConnection);
+      } else {
+        const xy = block.getRelativeToSurfaceXY();
+        w.moveTo(xy);
+      }
+      w.getInput(input).connection.connect(block.outputConnection);
+      window.pbQueryParts.keepAll(ws);
+      w.select?.();
+    };
+    options.push(
+      { text: 'Wrap in all of (AND)', enabled: true, callback: () => wrap('q_and', 'X0') },
+      { text: 'Wrap in any of (OR)', enabled: true, callback: () => wrap('q_or', 'X0') },
+      { text: 'Wrap in NOT', enabled: true, callback: () => wrap('q_not', 'X') },
+      {
+        text: 'Wrap: look inside what this finds (>>)',
+        enabled: true,
+        callback: () => wrap('q_within', 'SCOPE'),
+      },
+    );
+    if (block.type === 'q_and' || block.type === 'q_or') {
+      options.push({
+        text: 'Add another part',
+        enabled: true,
+        callback: () => {
+          block.count_++;
+          block.updateShape_();
+        },
+      });
+      const last = block.count_ - 1;
+      options.push({
+        text: 'Take off the last empty part',
+        enabled: block.count_ > 2 && !block.getInputTargetBlock(`X${last}`),
+        callback: () => {
+          block.count_--;
+          block.updateShape_();
+        },
+      });
+    }
+  }
   B.Blocks.q_op = {
     onchange: keepInQuery,
+    customContextMenu(options) {
+      queryMenu(this, options);
+    },
     init() {
       this.appendDummyInput()
         .appendField(new B.FieldDropdown(KINDS.map(([l, k]) => [l, k])), 'KIND')
@@ -2392,6 +2685,9 @@ window.pbBlocks = (() => {
   };
   const group = (word, colour) => ({
     onchange: keepInQuery,
+    customContextMenu(options) {
+      queryMenu(this, options);
+    },
     init() {
       this.count_ = 2;
       this.setOutput(true, 'Q');
@@ -2422,6 +2718,9 @@ window.pbBlocks = (() => {
   B.Blocks.q_or = group('OR', 60);
   B.Blocks.q_not = {
     onchange: keepInQuery,
+    customContextMenu(options) {
+      queryMenu(this, options);
+    },
     init() {
       this.appendValueInput('X')
         .setCheck('Q')
@@ -2433,6 +2732,9 @@ window.pbBlocks = (() => {
   };
   B.Blocks.q_within = {
     onchange: keepInQuery,
+    customContextMenu(options) {
+      queryMenu(this, options);
+    },
     init() {
       this.appendValueInput('SCOPE')
         .setCheck('Q')
@@ -2575,6 +2877,9 @@ window.pbBlocks = (() => {
     setData,
     firstLine,
     QUERY_TOOLBOX,
+    TYPE_PARTS,
+    VALUE_PARTS,
+    DEF_META,
     queryToBlocks,
     blocksToQuery,
     formatQuery,

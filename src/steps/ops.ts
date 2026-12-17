@@ -1156,7 +1156,9 @@ async function writeWholeType(
   if (!given || typeof given !== 'object' || Array.isArray(given))
     throw new PbError('E_INPUT', "definition is the type's definition as a map ({ query, variants, states … })");
   const { checkTypeName, checkCategories } = await import('../describe/index.ts');
-  if (!builtinCategory(name)) checkTypeName(name);
+  const file = typesFile(cwd, profile);
+  // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
+  if (!builtinCategory(name) && !storedType(file, name)) checkTypeName(name);
   const def: Record<string, unknown> = structuredClone(given);
   delete def.name;
   const roles = def.roles as unknown[] | undefined;
@@ -1176,7 +1178,6 @@ async function writeWholeType(
   // Editing a built-in makes the project's own copy, with a short history (principle 20).
   if (builtinCategory(name) && !hasProjectCategory(name) && !def.copied)
     def.copied = { from: name.toLowerCase(), version: v, at: new Date().toISOString() };
-  const file = typesFile(cwd, profile);
   const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
   const takeBack = async () => {
     if (before === undefined) rmSync(file, { force: true });

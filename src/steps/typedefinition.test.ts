@@ -149,3 +149,18 @@ test('a pairing its type does not take gets a hint; one it takes, or a type that
   assert.equal((await hints('ensure the Promo Card contains "Sale"')).length, 0);
   assert.equal((await hints('ensure the "Save" Button is enabled')).length, 0);
 });
+
+test("the Workbench's offers: a line that pairs a type with what it does not take reads, and says why it is greyed", async () => {
+  await run(
+    'categories.set',
+    'Promo Card',
+    '--definition',
+    JSON.stringify({ query: 'css=.promo', accepts: { states: ['checked'] } }),
+  );
+  const r = (
+    await run('sentence.read', 'ensure the Promo Card is enabled', 'ensure the Promo Card is checked')
+  ).items as { ok: boolean; refused?: string }[];
+  assert.equal(r[0]!.ok, true);
+  assert.match(r[0]!.refused ?? '', /the Promo Card does not take enabled/);
+  assert.equal(r[1]!.refused, undefined);
+});

@@ -711,6 +711,14 @@ export type SlotKind = 'states' | 'words' | 'of' | 'relations';
  * The more specific level wins; within it the higher source; an empty slot falls through. Undefined:
  * the built-in meaning.
  */
+/** A slot's entry by its key, in any case (`of` is looked up by a part type's name, `Label` or `label`). */
+function inSlot(m: Record<string, string> | undefined, slot: string): string | undefined {
+  if (!m) return undefined;
+  if (m[slot] !== undefined) return m[slot];
+  const k = Object.keys(m).find((x) => x.toLowerCase() === slot.toLowerCase());
+  return k === undefined ? undefined : m[k];
+}
+
 export function slotOf(
   type: string | undefined,
   kind: SlotKind,
@@ -729,12 +737,12 @@ export function slotOf(
       if (lv.variant) {
         const vs = c.variants ?? [];
         const k = vs.findIndex((v, i) => variantName(v, i) === lv.variant);
-        const val = k >= 0 ? (vs[k][kind] as Record<string, string> | undefined)?.[slot] : undefined;
+        const val = k >= 0 ? inSlot(vs[k][kind] as Record<string, string> | undefined, slot) : undefined;
         if (val) return { value: val, from: `${lv.own} variant ${lv.variant} (${from})` };
         // A reference's own definition counts as the variant's (its usual).
         continue;
       }
-      const val = (c[kind] as Record<string, string> | undefined)?.[slot];
+      const val = inSlot(c[kind] as Record<string, string> | undefined, slot);
       if (val)
         return { value: val, from: `${lv.own === 'element' ? 'the default element' : lv.own} (${from})` };
     }

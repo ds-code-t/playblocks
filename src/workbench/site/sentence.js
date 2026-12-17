@@ -1047,9 +1047,12 @@ window.pbSentence = (() => {
       const rs = await call('sentence.read', { lines: offers.map((o) => o.line) });
       const out = {};
       offers.forEach((o, k) => {
-        if (rs[k].ok) return;
+        // A line that reads may still pair a type with a state or a verb it does not take.
+        if (rs[k].ok && !rs[k].refused) return;
         const [field, value] = o.key.includes('\u0000') ? o.key.split('\u0000') : ['MENU', o.key];
-        (out[field] ??= {})[value] = rs[k].message;
+        (out[field] ??= {})[value] = rs[k].ok
+          ? `${rs[k].refused} (its type lists what it takes)`
+          : rs[k].message;
       });
       block.refusals_ = out;
     } catch {}
