@@ -211,7 +211,8 @@
   async function loadProfiles() {
     S.list = (await call('profile.list', {})) ?? [];
     S.names = S.list.map((x) => x.name).filter((n) => n !== 'default');
-    if (S.at !== SHIPPED && S.at !== ROOT && !S.names.includes(nameOf(S.at))) S.at = ROOT;
+    // A profile inside another (Pega/Claims) is a folder of its top profile's folder.
+    if (S.at !== SHIPPED && S.at !== ROOT && !S.names.includes(nameOf(S.at).split('/')[0])) S.at = ROOT;
   }
   async function loadGroups() {
     const [r] = await call('defs.tree', { at: S.at });
@@ -237,8 +238,7 @@
     }
     S.loading = false;
     draw();
-    if (S.kind === 'playwright' && S.at === ROOT) await openPlaywright();
-    else drawInspector();
+    drawInspector();
     if (mapDoc?.section.classList.contains('on')) drawMap();
     return { profile: S.at, kind: S.kind, entries: S.all.length };
   }
@@ -253,7 +253,8 @@
     return g ? { tab: 'blocks', group: g.name } : null;
   }
   /** Open a kind's branch (and its tab and group). */
-  async function pickKind(k) {
+  /** Unfold a kind in its tab of the tree; Playwright's options also open their tab unless `tab` is false. */
+  async function pickKind(k, { tab = true } = {}) {
     S.kind = k;
     S.pick = undefined;
     const at = placeOf(k);
@@ -263,7 +264,7 @@
       S.open.add(`kind:${k}`);
     }
     draw();
-    if (k === 'playwright') await openPlaywright();
+    if (k === 'playwright' && tab) await openPlaywright();
   }
 
   // ---- the breadcrumb: the path to the profile in force, a chevron after each crumb for its children ----
@@ -393,10 +394,17 @@
     draw();
   }
   /** A heading that unfolds: ▸ folded, ▾ open; a click on it, or its sign, folds and unfolds. */
-  function branch(id, label, count, body, extra = nothing) {
+  function branch(id, label, count, body, extra = nothing, items = undefined) {
     const open = !!q() || S.open.has(id);
     return html`<li role="treeitem" aria-expanded=${open ? 'true' : 'false'} class="pf-branch" data-branch=${id}>
-      <button type="button" class="pf-twisty" @click=${() => toggle(id)}><span class="pf-sign" aria-hidden="true">${open ? '▾' : '▸'}</span> ${label}
+      <button type="button" class="pf-twisty" @click=${() => toggle(id)}
+        @contextmenu=${(e) => {
+          if (!items) return;
+          e.stopPropagation();
+          const list = items();
+          if (list.length) menuAt(e, list);
+          else e.preventDefault();
+        }}><span class="pf-sign" aria-hidden="true">${open ? '▾' : '▸'}</span> ${label}
         <span class="pf-count muted">${count}</span>${extra}</button>
       ${open ? html`<ul role="group">${body()}</ul>` : nothing}</li>`;
   }
@@ -483,7 +491,7 @@
         ${kids.length ? html`<span class="pf-sign" aria-hidden="true">${openV ? '▾' : '▸'}</span>` : nothing}
         <span class="pf-dot" aria-hidden="true">${n.mark === 'own' || n.mark === 'overrides' ? '●' : ''}</span>
         <span class="name">${n.name}</span>
-        ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>` : nothing}
+        ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>${sourceTag(n)}` : nothing}
         ${n.mark === 'overrides' ? html`<span class="mark">overrides</span>` : nothing}
         ${greyed ? html`<span class="pf-from">root only</span>` : nothing}
         <button type="button" class="pf-edit" title="Open its definition in the middle" aria-label=${`Open ${n.name}`} @click=${() => openEntry(n)}>✎</button>
@@ -582,12 +590,28 @@
     if (!words.length) return nothing;
     const areaOf = (n) => window.pbSettingAreas?.[n.name] ?? 'Main';
     const areas = [...new Set(words.map((x) => areaOf(x.n)))];
-    return branch('kind:setting', 'Settings', words.length, () =>
-      areas.map((a) =>
-        branch(`area:${a}`, a, words.filter((x) => areaOf(x.n) === a).length, () =>
-          words.filter((x) => areaOf(x.n) === a).map((x) => leaf(x.n, x.kids)),
+    const inArea = (a) => words.filter((x) => areaOf(x.n) === a).map((x) => x.n);
+    return branch(
+      'kind:setting',
+      'Settings',
+      words.length,
+      () =>
+        areas.map((a) =>
+          branch(
+            `area:${a}`,
+            a,
+            inArea(a).length,
+            () => words.filter((x) => areaOf(x.n) === a).map((x) => leaf(x.n, x.kids)),
+            nothing,
+            () => groupResets(inArea(a), a),
+          ),
         ),
-      ),
+      nothing,
+      () =>
+        groupResets(
+          words.map((x) => x.n),
+          'every setting',
+        ),
     );
   }
   /**
@@ -830,14 +854,62 @@
       b,
     );
   }
+  /**
+   * Where a value comes from, in words: nothing for its own here (the ● says so), "default" for
+   * PlayBlocks' own value however many profiles down, else the profile above that sets it.
+   */
+  function sourceTag(n) {
+    if (n.mark === 'own' || n.mark === 'overrides') return nothing;
+    const giver = n.chain?.at(-1);
+    return html`<span class="pf-tag muted">${giver ? `from ${labelOf(giver.at)}` : 'default'}</span>`;
+  }
+  /** The settings blocks a reset to `to` takes the value out of: every one below it, this one included. */
+  const below = (n, to) =>
+    (n.chain ?? []).filter(
+      (c) => (to === SHIPPED ? true : c.at !== to && c.at.startsWith(`${to}/`)) && isAtOrAbove(c.at),
+    );
+  const isAtOrAbove = (p) => p === S.at || S.at.startsWith(`${p}/`);
+  /** Take a setting's value out of each of those blocks, after naming the other profiles it changes. */
+  async function resetTo(ns, to) {
+    const plan = ns.flatMap((n) => below(n, to).map((c) => ({ n, at: c.at })));
+    if (!plan.length) return false;
+    const others = [...new Set(plan.map((p) => p.at).filter((p) => p !== S.at))];
+    if (others.length) {
+      const ok = await window.pbInline.choose(
+        box(),
+        'Reset',
+        `This also takes the value out of ${others.map(labelOf).join(', ')}, which the profiles inside ${others.length === 1 ? 'it' : 'them'} use too.`,
+        [
+          ['cancel', 'Cancel'],
+          ['go', 'Reset'],
+        ],
+      );
+      if (ok !== 'go') return false;
+    }
+    for (const p of plan)
+      await call('defs.change', { at: entryPtr(p.at, 'setting', p.n.name), action: 'inherit' });
+    status(
+      `${ns.length === 1 ? ns[0].name : `${ns.length} settings`}: ${to === SHIPPED ? "PlayBlocks' default" : `${labelOf(to)}'s value`} again in ${labelOf(S.at)}`,
+    );
+  }
+  /** Right-click on a group of settings: reset them all here, or all the way to PlayBlocks' default. */
+  function groupResets(ns, what) {
+    if (S.at === SHIPPED) return [];
+    const here = ns.filter((n) => n.mark === 'own' || n.mark === 'overrides');
+    const set = ns.filter((n) => below(n, SHIPPED).length);
+    return [
+      here.length && [`Reset ${what} here (${here.length})`, () => resetTo(here, parentOf(S.at) ?? ROOT)],
+      set.length && [`Reset ${what} to default (${set.length})`, () => resetTo(set, SHIPPED)],
+    ].filter(Boolean);
+  }
   function settingForm(n, greyed) {
     if (S.at === SHIPPED) return html`<p>Default: <code>${shortValue(n.value)}</code></p>`;
     if (greyed)
       return html`<p class="muted">Run-wide: it is set on the root profile (Project) only, for the whole run. Value: <code>${shortValue(n.value)}</code></p>`;
     const id = 'pf-setting-value';
-    return html`<form class="pf-setting" @submit=${(e) => {
-      e.preventDefault();
-      const raw = e.target.querySelector(`#${id}`).value;
+    // The value is real text whoever gives it: select it, copy it, change one character; a change
+    // makes it this profile's own. An empty box is a value (empty text), never a reset.
+    const set = (raw) => {
       let value;
       try {
         value = JSON.parse(raw);
@@ -851,7 +923,25 @@
           ...(S.at === ROOT ? {} : { profile: nameOf(S.at) }),
         }).then(() => status(`${n.name} is ${shortValue(value)} in ${labelOf(S.at)}`)),
       );
-    }}><label for=${id}>Value here</label> <input id=${id} .value=${JSON.stringify(n.value) ?? ''}> <button type="submit">Set here</button></form>`;
+    };
+    const text = typeof n.value === 'string' ? n.value : (JSON.stringify(n.value) ?? '');
+    const own = n.mark === 'own' || n.mark === 'overrides';
+    const above = (n.chain ?? []).filter((c) => c.at !== S.at && isAtOrAbove(c.at));
+    return html`<form class="pf-setting" @submit=${(e) => {
+      e.preventDefault();
+      set(e.target.querySelector(`#${id}`).value);
+    }}><label for=${id}>Value</label> <input id=${id} .value=${text} @change=${(e) => set(e.target.value)}> ${sourceTag(n)}
+      <div class="pf-resets">
+        ${own ? html`<button type="button" title="Take it out of this profile: the value from above again" @click=${() => run(() => change(n, 'inherit'))}>Reset here</button>` : nothing}
+        ${above
+          .slice(0, -1)
+          .reverse()
+          .map(
+            (c) =>
+              html`<button type="button" @click=${() => run(() => resetTo([n], c.at))}>Reset to ${labelOf(c.at)} (${shortValue(c.value)})</button>`,
+          )}
+        ${below(n, SHIPPED).length ? html`<button type="button" title="Take it out of every profile from here up to the project: PlayBlocks' own value" @click=${() => run(() => resetTo([n], SHIPPED))}>Reset to default</button>` : nothing}
+      </div></form>`;
   }
   /** Run an action; a change redraws what it touched. */
   async function run(fn) {
@@ -1049,13 +1139,18 @@
       S.kind = n.defKind;
       draw();
     }
+    const items = many ? manyActions() : actionsOf(n);
+    if (!many && !readOnlyHere() && !NO_NEW.has(S.kind))
+      items.push([`＋ New (${KIND_LABEL[S.kind] ?? S.kind})`, () => addEntry().then(() => false)]);
+    menuAt(e, items);
+  }
+  /** A right-click menu of [label, action] items at the pointer. */
+  function menuAt(e, items) {
+    e.preventDefault();
     closeMenu();
     menuEl = document.createElement('div');
     menuEl.className = 'dv-menu pf-menu';
     menuEl.setAttribute('role', 'menu');
-    const items = many ? manyActions() : actionsOf(n);
-    if (!many && !readOnlyHere() && !NO_NEW.has(S.kind))
-      items.push([`＋ New (${KIND_LABEL[S.kind] ?? S.kind})`, () => addEntry().then(() => false)]);
     for (const [label, fn] of items) {
       const b = document.createElement('button');
       b.type = 'button';

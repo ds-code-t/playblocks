@@ -12,8 +12,8 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 Built in this order; each step deleted from here when it is built.
 
-5. **Inherited values read clearly.** A value still coming from PlayBlocks, however many profiles down, says "default"; one from a profile above says which. The value is real text in its box (select, copy, edit one character); an edit makes it this profile's own. Reset here (the parent's value), reset to any profile above (from the breadcrumb), and reset to default (PlayBlocks' own), on one setting, a group or the whole profile; clearing the box is a value, never a reset. After a PlayBlocks upgrade, a short "defaults changed" list: keep the new value or pin the old one.
 6. **New is the same everywhere**: File ▸ New (test, flow, data), a + in each Explorer tab's header, and right-click a folder ▸ New….
 7. **The Data tree starts at the data folder.** Add a container by name: under a folder it is a new YAML file, under a file a key. A file is split into a folder by hand.
 8. **The profile panel holds only the profile** (breadcrumb, Blocks, Definitions): Picked on the page goes to Page and Record, the value styles key to Help, what the open test uses to the open test.
 9. **The page in the Workbench**: Page and Record shows the page as a live mirror of its browser (its screen streamed), and clicks, typing, scrolling and picking on the mirror go back to the page; the browser's own window can still be shown.
+10. **The Blocks tab draws its blocks as small blocks** (Dan, 2026-12-16 evening): each the block it puts on the canvas, in its colour and shape, small, one per row, so it reads as a menu and plainly drags.

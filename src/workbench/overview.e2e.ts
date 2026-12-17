@@ -68,9 +68,10 @@ test('a test opens on its own; the project overview holds the master block with 
     slim: false,
     lines: ['▷ tests/m.spec.ts', '▷ tests/n.spec.ts'],
   });
-  // The tab is the overview's; the profile shows the project's Playwright options under its tree.
+  // The tab is the overview's; the profile shows the project's Playwright options unfolded in Definitions.
   assert.match((await page.textContent('#tabs')) ?? '', /Project overview/);
-  assert.equal(await page.isVisible('#master-panel'), true);
+  await page.waitForSelector('[data-pftab="definitions"][aria-selected="true"]');
+  await page.waitForSelector('[data-branch="kind:playwright"][aria-expanded="true"]');
   assert.equal(await page.evaluate(() => (window as any).pbProfiles.current().kind), 'playwright');
 });
 

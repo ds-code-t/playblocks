@@ -13,8 +13,9 @@ import {
   PbError,
   type Registry,
 } from '../registry/index.ts';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { defaultConfig } from '../config/index.ts';
 import { WORDS } from '../backbone/index.ts';
 import {
   addWheneverLine,
@@ -55,6 +56,11 @@ export interface DefNode {
   readOnly?: string;
   /** A setting's value in force here (the layer that gives it is `from`). */
   value?: unknown;
+  /**
+   * A setting: each settings block on the way from the project down to this profile that sets it,
+   * outermost first (`project`, `project/Pega` …), with its value: where a reset can go back to.
+   */
+  chain?: { at: string; value: unknown }[];
   /** A run-wide setting: set at the root profile only. */
   runWide?: boolean;
 }
@@ -225,6 +231,9 @@ async function settingValues(ctx: OpContext, nodes: DefNode[], profile: string) 
   for (const n of nodes) {
     const key = n.name;
     n.runWide = shown.runWide.includes(key);
+    n.chain = blocks
+      .filter((b) => key in b.values)
+      .map((b) => ({ at: b.name === 'default' ? 'project' : `project/${b.name}`, value: b.values[key] }));
     const giver = [...blocks].reverse().find((b) => key in b.values);
     if (!giver) {
       n.value = shown.defaults[key];
@@ -822,4 +831,53 @@ export const defsChange = defineOp({
   },
 });
 
-export const defsOps: OpDef[] = [defsTree, defsUsage, defsAdd, defsCopy, defsChange];
+/** PlayBlocks' own values as this project last saw them, to tell what an upgrade changed. */
+const SEEN = (cwd: string) => join(cwd, '.playblocks', 'defaults-seen.json');
+/** PlayBlocks' own values now: its settings' defaults and its Playwright defaults, flat by key. */
+async function defaultsNow(ctx: OpContext): Promise<Record<string, unknown>> {
+  const st = await read<{ defaults: Record<string, unknown> }>(ctx, 'settings.show');
+  const pw = defaultConfig() as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(st.defaults ?? {})) out[`setting:${k}`] = v;
+  // Its plumbing (reporter, run start and end, what it never reads) is not a value a project picks.
+  for (const k of ['timeout', 'retries', 'fullyParallel', 'outputDir'])
+    if (k in pw) out[`playwright:${k}`] = pw[k];
+  for (const [k, v] of Object.entries((pw.use as Record<string, unknown>) ?? {}))
+    if (k !== 'channel') out[`playwright:use.${k}`] = v;
+  return out;
+}
+export const defaultsChanges = defineOp({
+  name: 'defaults.changes',
+  summary:
+    "What PlayBlocks' own values (its settings' defaults and its Playwright defaults) are now that differ from the ones this project last saw, after an upgrade: each with its value then and now, to keep the new one or pin the old one (settings.set, pwconfig.set). --seen takes the values now as seen. The first time, it only takes them as seen",
+  example: 'npx playblocks defaults.changes',
+  tags: READ,
+  params: { seen: { type: 'boolean', desc: 'take the values now as seen (the list is answered)' } },
+  async run(i: { seen?: boolean }, ctx) {
+    const now = await defaultsNow(ctx);
+    const file = SEEN(ctx.cwd);
+    const write = () => {
+      mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
+    };
+    if (!existsSync(file)) {
+      write();
+      return { changed: [], first: true };
+    }
+    let was: Record<string, unknown> = {};
+    try {
+      was = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {}
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])]
+      .filter((k) => !same(was[k], now[k]))
+      .map((k) => {
+        const [where, key] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+        return { where, key, was: was[k], now: now[k] };
+      });
+    if (i.seen) write();
+    return { changed };
+  },
+});
+
+export const defsOps: OpDef[] = [defsTree, defsUsage, defsAdd, defsCopy, defsChange, defaultsChanges];

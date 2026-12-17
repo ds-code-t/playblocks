@@ -2230,6 +2230,61 @@
   $('#settings').addEventListener('click', () => editSettings(null));
   // The Machines page: its own simple page, in a tab of the main area.
   const pageTabs = new Map();
+  /**
+   * After a PlayBlocks upgrade, the defaults that changed since this project last saw them: a short
+   * list in a tab, each kept as it is now or pinned to its value before (written as the project's
+   * own). Closing the tab, or answering every one, takes them as seen.
+   */
+  async function defaultsChanged() {
+    const [r] = await call('defaults.changes', {});
+    if (!r?.changed?.length) return;
+    const s = document.createElement('section');
+    s.className = 'doc-view defaults-changed';
+    s.setAttribute('aria-label', 'Defaults changed');
+    $('main').append(s);
+    const left = [...r.changed];
+    const shown = (v) => (v === undefined ? 'not set' : typeof v === 'string' ? v : JSON.stringify(v));
+    const seen = () => call('defaults.changes', { seen: true }).catch(() => {});
+    const answer = async (c, pin) => {
+      if (pin && c.was !== undefined) {
+        if (c.where === 'setting') await call('settings.set', { key: c.key, value: c.was });
+        else await call('pwconfig.set', { path: c.key, value: JSON.stringify(c.was) });
+        status(`${c.key} pinned to ${shown(c.was)} for this project`);
+      }
+      left.splice(left.indexOf(c), 1);
+      if (!left.length) {
+        await seen();
+        window.pbTabs.close('defaults-changed').catch(() => {});
+      } else paint();
+    };
+    const paint = () =>
+      draw(
+        html`<div class="doc-bar"><strong>Defaults changed</strong><span class="muted">PlayBlocks was updated: these of its own values differ from the ones this project had. Keep the new value, or pin the one before (it becomes this project's own).</span></div>
+        <table class="settings"><tbody>${left.map(
+          (
+            c,
+          ) => html`<tr data-key=${c.key}><th>${c.key} <span class="muted">${c.where === 'setting' ? 'setting' : "Playwright's option"}</span></th>
+            <td>was <code>${shown(c.was)}</code>, now <code>${shown(c.now)}</code></td>
+            <td><button type="button" @click=${() => answer(c, false).catch((e) => status(e.message, true))}>Keep the new value</button>
+            ${c.was === undefined ? '' : html`<button type="button" @click=${() => answer(c, true).catch((e) => status(e.message, true))}>Pin the old value</button>`}</td></tr>`,
+        )}</tbody></table>`,
+        s,
+      );
+    paint();
+    window.pbTabs.openDoc('defaults-changed', {
+      kind: 'defaults',
+      label: 'Defaults changed',
+      title: "PlayBlocks' own values that changed with the update",
+      dirty: () => false,
+      show: () => s.classList.add('on'),
+      hide: () => s.classList.remove('on'),
+      async save() {},
+      closed: () => {
+        if (left.length) seen();
+        s.remove();
+      },
+    });
+  }
   function openPageTab(key, label, url) {
     let s = pageTabs.get(key);
     if (!s) {
@@ -4247,10 +4302,11 @@
     }
   }
 
-  /** View ▸ Project overview: the overview, and Playwright's options in the root profile. */
+  /** View ▸ Project overview: the overview, and Playwright's options unfolded in the root profile. */
   async function openMaster() {
     await window.pbDocs.overview();
-    window.pbProfiles?.show('project', 'playwright');
+    await window.pbProfiles?.show('project');
+    await window.pbProfiles?.openKind('playwright', { tab: false });
   }
   /**
    * Playwright's options in their tab: General first (the ones most projects set), then a tab per
@@ -5765,6 +5821,7 @@
     .then(sessions)
     .then(() => {
       document.body.dataset.ready = '1';
+      defaultsChanged().catch(() => {});
       const file = new URLSearchParams(location.search).get('file');
       if (file) return open(file);
     })

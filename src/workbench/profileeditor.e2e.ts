@@ -5,7 +5,7 @@
 // lines that use it first; run-wide settings are greyed below the root; a test can get a profile of
 // its own; a YAML, JSON or XML file anywhere opens as a tree. Real mouse clicks and keys.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
@@ -143,7 +143,7 @@ test('settings: their values and where they are set; run-wide ones greyed below 
   const wait = entry('project/Pega/setting/dialogWait');
   await page.click(wait);
   await page.fill('#pf-setting-value', '7000');
-  await page.click('.pf-setting button[type=submit]');
+  await page.press('#pf-setting-value', 'Enter');
   await page.waitForSelector(`${wait}[data-mark="overrides"]`);
   assert.equal((await page.textContent(`${wait} .pf-value`))?.trim(), '7000');
   assert.match(readFileSync(join(dir, 'profiles/Pega/profile.ts'), 'utf8'), /dialogWait: 7000/);
@@ -152,6 +152,55 @@ test('settings: their values and where they are set; run-wide ones greyed below 
   await page.click('.pf-menu button:has-text("Reset here")');
   await page.waitForSelector(`${wait}[data-mark="locked"]`);
   assert.doesNotMatch(readFileSync(join(dir, 'profiles/Pega/profile.ts'), 'utf8'), /dialogWait/);
+});
+
+test('inherited values say where they come from and stay real text; reset here, to a profile above, or to default', async (t) => {
+  const { dir, page, agent } = await open(t, {});
+  await agent('profile.new', 'Pega/Claims');
+  // The project sets dialogWait, Pega sets it again; Claims inherits Pega's.
+  await agent('settings.set', '--key', 'dialogWait', '--value', '4000');
+  await agent('settings.set', '--key', 'dialogWait', '--value', '6000', '--profile', 'Pega');
+  await page.evaluate(() => (window as any).pbProfiles.show('project/Pega/Claims', 'setting'));
+  await kind(page, 'setting');
+  const wait = entry('project/Pega/Claims/setting/dialogWait');
+  await page.waitForSelector(wait);
+  assert.equal((await page.textContent(`${wait} .pf-tag`))?.trim(), 'from Pega');
+  // A setting nobody sets says default.
+  assert.equal(
+    (await page.textContent(`${entry('project/Pega/Claims/setting/stepPause')} .pf-tag`))?.trim(),
+    'default',
+  );
+  // Its value is real text in its box; changing it makes it Claims' own.
+  await page.click(wait);
+  assert.equal(await page.inputValue('#pf-setting-value'), '6000');
+  await page.fill('#pf-setting-value', '6500');
+  await page.press('#pf-setting-value', 'Enter');
+  await page.waitForSelector(`${wait}[data-mark="overrides"]`);
+  assert.match(readFileSync(join(dir, 'profiles/Pega/Claims/profile.ts'), 'utf8'), /dialogWait: 6500/);
+  // Reset to the project: Claims' and Pega's values go (Pega's after a question naming it).
+  await page.click(wait);
+  await page.click('.pf-resets button:has-text("Reset to Project")');
+  await page.click('.inline-bar button:has-text("Reset")');
+  await page.waitForFunction(
+    (sel) => document.querySelector(`${sel} .pf-value`)?.textContent?.trim() === '4000',
+    wait,
+  );
+  assert.doesNotMatch(readFileSync(join(dir, 'profiles/Pega/profile.ts'), 'utf8'), /^\s*dialogWait:/m);
+  assert.equal((await page.textContent(`${wait} .pf-tag`))?.trim(), 'from Project');
+  // Reset to default, from the group's right-click: PlayBlocks' own value, set nowhere.
+  await page.click('[data-branch="kind:setting"] > .pf-twisty', { button: 'right' });
+  await page.click('.pf-menu button:has-text("Reset every setting to default")');
+  await page.click('.inline-bar button:has-text("Reset")');
+  await page.waitForFunction(
+    (sel) => document.querySelector(`${sel} .pf-tag`)?.textContent?.trim() === 'default',
+    wait,
+  );
+  for (const f of [
+    'profiles/default/profile.ts',
+    'profiles/Pega/profile.ts',
+    'profiles/Pega/Claims/profile.ts',
+  ])
+    assert.doesNotMatch(readFileSync(join(dir, f), 'utf8'), /^\s*dialogWait:/m, f);
 });
 
 test('a profile of its own for the open test: made, and switched on at the top of the test', async (t) => {
@@ -192,4 +241,27 @@ test('an XML file anywhere in the project opens as a tree, edited and saved with
     () => !document.querySelector('#tabs [data-tab="data"]')?.getAttribute('title')?.includes('unsaved'),
   );
   assert.equal(readFileSync(join(dir, 'config/app.xml'), 'utf8'), XML.replace('version="1"', 'version="2"'));
+});
+
+test('after an upgrade, the defaults that changed: keep the new value or pin the old one', async (t) => {
+  const { dir, page } = await open(t, {});
+  // The first look took PlayBlocks' values as seen; as if the version before had another one.
+  const file = join(dir, '.playblocks', 'defaults-seen.json');
+  for (let i = 0; i < 50 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
+  const seen = JSON.parse(readFileSync(file, 'utf8'));
+  seen['setting:dialogWait'] = 1234;
+  seen['setting:stepPause'] = 7;
+  writeFileSync(file, JSON.stringify(seen));
+  await page.reload();
+  await page.waitForSelector('.defaults-changed.on tr[data-key="dialogWait"]');
+  // Pin the old one: the project's own now. Keep the other: the list is answered and closes.
+  await page.click('.defaults-changed tr[data-key="dialogWait"] button:has-text("Pin the old value")');
+  await page.waitForFunction(() => !document.querySelector('.defaults-changed tr[data-key="dialogWait"]'));
+  assert.match(readFileSync(join(dir, 'profiles/default/profile.ts'), 'utf8'), /^\s*dialogWait: 1234,/m);
+  await page.click('.defaults-changed tr[data-key="stepPause"] button:has-text("Keep the new value")');
+  await page.waitForFunction(() => !document.querySelector('#tabs [data-tab="defaults-changed"]'));
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await page.locator('.defaults-changed').count(), 0);
 });

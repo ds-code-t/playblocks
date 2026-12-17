@@ -2030,3 +2030,17 @@ main > dialog.dialog-tab.on {
 .pw-focus {
   outline: 2px solid var(--accent);
 }
+.pf-resets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.pf-setting input {
+  min-width: 14rem;
+}
+.defaults-changed.on {
+  display: block;
+  overflow: auto;
+  padding: 0.6rem 1rem;
+}
