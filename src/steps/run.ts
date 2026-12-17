@@ -4273,6 +4273,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
     if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
+      const t0 = Date.now();
       if (a.verb === 'if') {
         inIf = true;
         active = await conditionHolds(a, ctx);
@@ -4280,6 +4281,14 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       else active = !taken;
       taken ||= active;
       recordEvent({ type: 'condition', text: writeAction(a), holds: active });
+      // The condition is a phrase of its own: the live sweep and the log view light it like any.
+      recordEvent({
+        type: 'phrase',
+        phrase: writeAction(a),
+        status: 'passed',
+        ms: Date.now() - t0,
+        value: active,
+      });
       continue;
     }
     if (inIf && !active) {
