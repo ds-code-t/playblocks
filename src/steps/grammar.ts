@@ -1117,17 +1117,10 @@ export interface ListTarget {
   paren?: boolean;
 }
 
-
-
-
-
-
 /** The list of a target written as "all of (...)" / "any of (...)", if it is one. */
 export function listOf(t?: Target): ListTarget | undefined {
   return t && !('it' in t) ? (t as { list?: ListTarget }).list : undefined;
 }
-
-
 
 /** A check written back in its tense, with its window. */
 function tensed(text: string, a: StepAction): string {
