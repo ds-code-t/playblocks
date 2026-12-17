@@ -364,7 +364,7 @@
       if (t && !t.doc && !window.pbPane)
         window.pbSplit.open(t.file).catch((err) => app().status(err.message, true));
     });
-    // Right-click a tab: Split right (its file beside the open test), Close, Close the others.
+    // Right-click a tab: Split right (its file in the right half), Close, Close the others.
     $('#tabs')?.addEventListener('contextmenu', (e) => {
       const b = e.target.closest('[data-tab]');
       if (!b) return;
