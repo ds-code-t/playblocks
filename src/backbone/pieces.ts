@@ -2,6 +2,8 @@
 // Nothing here reads text: every cut comes from where the reading's nodes start and end, and
 // joining the pieces' text gives the line back exactly.
 import { endAt, type Engine, type Reading, type ReadingNode, read } from './engine.ts';
+import type { Definitions } from './language.ts';
+import { wordsTagged } from './tags.ts';
 
 /** One piece of a phrase: grammar words, a value, or a thing found on the page (a query). */
 export type Piece =
@@ -26,7 +28,14 @@ export type QueryPiece = {
 /** What a phrase does, for its block's look. */
 export type PhraseKind = 'do' | 'check' | 'if' | 'else' | 'within' | 'other';
 
-export type PhrasePiece = { kind: PhraseKind; pieces: Piece[] };
+/**
+ * How a phrase is drawn, from the grammar alone: `quiet` when its verb carries the `quiet` tag (it
+ * does not work the page), `loop` when a word in it carries the `repeats` tag (or it is a `whenever`
+ * line, whose fixed word carries no tags), `actsOn` the type of the thing its action acts on.
+ */
+export type PhraseLook = { quiet?: true; loop?: true; actsOn?: string };
+
+export type PhrasePiece = { kind: PhraseKind; pieces: Piece[]; look?: PhraseLook };
 
 /** A line: its phrases, the text between each pair, and what stands before and after them. */
 export type LinePieces = {
@@ -258,8 +267,43 @@ function claimAt(n: N): number | undefined {
   return find(n);
 }
 
-/** Cut a reading of a line into its phrases and pieces. */
-export function piecesOf(line: string, reading: Reading): LinePieces {
+/** The words of a phrase's own node, not those of a phrase nested in it. */
+function ownWords(n: N, out: string[] = []): string[] {
+  if (typeof n.word === 'string') out.push(n.word);
+  for (const [k, v] of Object.entries(n)) {
+    if (k === 'is' || k === 'at') continue;
+    for (const x of Array.isArray(v) ? v : [v]) if (isNode(x) && !PHRASE_BASES.has(base(x))) ownWords(x, out);
+  }
+  return out;
+}
+const PHRASE_BASES = new Set(['step.act', 'step.check', 'cond.branch', 'cond.loop', 'else', 'opener']);
+/** The type an action acts on: its object's type (the first item's, in a list). */
+function actsOn(n: N): string | undefined {
+  const act = isNode(n.action) ? n.action : undefined;
+  let obj = act && isNode(act.obj) ? act.obj : undefined;
+  if (obj && Array.isArray(obj.items)) obj = (obj.items as unknown[]).find(isNode);
+  return obj && typeof obj.type === 'string' ? obj.type : undefined;
+}
+const tagSets = new WeakMap<Definitions, { quiet: Set<string>; repeats: Set<string> }>();
+function lookOf(n: N, defs: Definitions | undefined): PhraseLook | undefined {
+  if (!defs) return undefined;
+  let t = tagSets.get(defs);
+  if (!t) {
+    t = { quiet: new Set(wordsTagged(defs, 'quiet')), repeats: new Set(wordsTagged(defs, 'repeats')) };
+    tagSets.set(defs, t);
+  }
+  const words = ownWords(n);
+  const act = isNode(n.action) && typeof n.action.word === 'string' ? n.action.word : undefined;
+  const look: PhraseLook = {};
+  if (base(n) === 'step.act' && act && t.quiet.has(act)) look.quiet = true;
+  if (base(n) === 'step.whenever' || words.some((w) => t.repeats.has(w))) look.loop = true;
+  const on = base(n) === 'step.act' ? actsOn(n) : undefined;
+  if (on) look.actsOn = on;
+  return Object.keys(look).length ? look : undefined;
+}
+
+/** Cut a reading of a line into its phrases and pieces (with its look, given the definitions). */
+export function piecesOf(line: string, reading: Reading, defs?: Definitions): LinePieces {
   const tailM = /[\s:.]*$/.exec(line);
   const bodyEnd = tailM ? tailM.index : line.length;
   const flat: N[] = [];
@@ -281,9 +325,11 @@ export function piecesOf(line: string, reading: Reading): LinePieces {
     const kind = kindOf(n);
     const skip = base(n) === 'else' ? (k: string) => k === 'then' : undefined;
     const pieces = piecesIn(line, n, n.at, stop, skip);
+    const look = lookOf(n, defs);
     phrases.push({
       kind,
       pieces: kind === 'check' || kind === 'if' ? markJoint(pieces, n.at, claimAt(n)) : pieces,
+      ...(look ? { look } : {}),
     });
     prevEnd = stop;
   });
@@ -297,7 +343,7 @@ export function readPieces(
 ): { ok: true; pieces: LinePieces } | { ok: false; at: number; message: string } {
   const r = read(engine, line);
   if (!r.ok) return { ok: false, at: r.at, message: r.message };
-  const pieces = piecesOf(line, r.reading);
+  const pieces = piecesOf(line, r.reading, engine.defs);
   // The pieces always give the line back; a reading they cannot cut is one plain phrase.
   if (lineText(pieces) !== line)
     return {

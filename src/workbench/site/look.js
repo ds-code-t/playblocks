@@ -377,7 +377,8 @@ window.pbLook = (() => {
   }
   // ---- an action's colour shaded by the type it acts on ----
   // One rule for every type: the type's name picks one of five shades of the action's colour, so the
-  // same type always gives the same shade and a new type needs nothing. An action on no thing keeps
+  // same type always gives the same shade and a new type needs nothing. Which type it acts on is the
+  // grammar's reading (the phrase's look), never read again here. An action on no thing keeps
   // its colour as it is.
   const SHADES = [
     [0, '#000'],
@@ -386,31 +387,8 @@ window.pbLook = (() => {
     [18, '#fff'],
     [34, '#fff'],
   ];
-  let singularOf = null;
-  let singularFrom = null;
-  /** The type a query names, singular and in lower case ('' for none): "the "Save" Buttons" → button. */
-  function typeOfQuery(q) {
-    const sc = window.pbSchema;
-    if (sc?.plurals && singularFrom !== sc.plurals) {
-      singularFrom = sc.plurals;
-      singularOf = new Map(Object.entries(sc.plurals).map(([one, many]) => [many, one]));
-    }
-    const typed = q.getField?.('TYPE') ? q.getFieldValue('TYPE') : '';
-    const text = typed || (q.getField?.('HEAD') ? q.getFieldValue('HEAD') : '');
-    const tail = String(text ?? '')
-      .replace(/^[\s\S]*["'/]/, ' ')
-      .match(/([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s*$/);
-    const name = (tail?.[1] ?? '').toLowerCase();
-    return singularOf?.get(name) ?? name;
-  }
-  /** The type an action acts on: its first thing. */
-  function typeActedOn(b) {
-    for (const inp of b.inputList) {
-      const c = inp.connection?.targetBlock?.();
-      if (c?.type === 'sb_query') return typeOfQuery(c);
-    }
-    return '';
-  }
+  /** The type an action acts on, as the grammar read it (the phrase's look). */
+  const typeActedOn = (b) => b.look_?.actsOn ?? '';
   function shadeOf(type) {
     if (!type) return SHADES[0];
     let h = 2166136261;

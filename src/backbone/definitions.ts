@@ -2742,6 +2742,14 @@ export const MARKS: [string, string][] = [
 
 /** The tag library PlayBlocks ships. */
 const TAGS: Definitions['tags'] = {
+  quiet: {
+    about:
+      'An action that does not work the page (keeping a value, writing to the log, waiting, ending the test): the editor draws its phrase muted.',
+  },
+  repeats: {
+    about:
+      'Runs what follows again and again (`until`, `for every`): the editor draws its phrase in the loop colour.',
+  },
   metadata: {
     about:
       'Says something about the run rather than what is on the screen (the key a value is saved under): `it` and `them` pass over it.',
@@ -2749,6 +2757,45 @@ const TAGS: Definitions['tags'] = {
     locked: true,
   },
 };
+
+/** The shipped words that carry the editor's look tags (a project tags its own words in its grammar). */
+const LOOK_TAGS: Record<string, string[]> = {
+  quiet: [
+    'save',
+    'get',
+    'insert',
+    'track',
+    'forget',
+    'log',
+    'trace',
+    'debug',
+    'warn',
+    'wait for',
+    'pause',
+    'resume',
+    'take a screenshot',
+    'audit the page',
+    'use',
+    'return',
+    'pass the test',
+    'fail',
+    'soft-fail',
+    'fail the test',
+    'soft-fail the test',
+    'fail the step',
+    'fail this flow',
+    'soft-fail this flow',
+    'leave',
+    'leave this flow',
+  ],
+  repeats: ['until', 'for'],
+};
+for (const [tag, keys] of Object.entries(LOOK_TAGS))
+  for (const key of keys) {
+    const w = WORDS.find((x) => x.key === key && (tag === 'quiet' ? x.kind === 'verb' : true));
+    if (!w) throw new Error(`the ${tag} tag names no word "${key}"`);
+    w.tags = [...(w.tags ?? []), tag];
+  }
 
 export const DEFINITIONS: Definitions = {
   kinds: KINDS,

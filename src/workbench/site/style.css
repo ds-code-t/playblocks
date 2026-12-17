@@ -1847,7 +1847,8 @@ g.sb-else {
 g.sb-within {
   --c: #0891b2;
 }
-g.sb-other.sb-r-loop {
+/* A phrase whose words repeat (the grammar's repeats tag) takes the loop colour, whatever its kind. */
+g.sb-s.sb-r-loop {
   --c: #db2777;
 }
 /* A thing takes the colour of what its phrase does with it. */

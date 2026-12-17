@@ -280,14 +280,21 @@ test("a project's proof is kept beside its file, answers while nothing changed, 
 test("word tags: a tag library per profile, many tags per word, locked tags are PlayBlocks' own", () => {
   // The shipped library: `metadata`, hidden and locked, on the key a value is saved under.
   assert.deepEqual(wordsTagged(DEFINITIONS, 'metadata'), ['key']);
-  assert.deepEqual(tagLibrary(DEFINITIONS), [], 'hidden tags are not offered');
+  // The editor's look tags are offered (a project tags its own verbs and words with them); hidden ones are not.
+  assert.deepEqual(
+    tagLibrary(DEFINITIONS).map((t) => t.name),
+    ['quiet', 'repeats'],
+    'hidden tags are not offered',
+  );
   const merged = withProject(DEFINITIONS, {
     tags: { money: { about: 'An amount of money.' }, page: { about: 'On the page.' } },
     tagged: { Price: ['money', 'page'], dollar: ['money'] },
   });
   assert.deepEqual(merged.problems, []);
   assert.deepEqual(
-    tagLibrary(merged.defs).map((t) => [t.name, t.words]),
+    tagLibrary(merged.defs)
+      .filter((t) => t.name !== 'quiet' && t.name !== 'repeats')
+      .map((t) => [t.name, t.words]),
     [
       ['money', ['dollar', 'Price']],
       ['page', ['Price']],
@@ -314,9 +321,14 @@ test('grammar.tags lists the tag library in force and the tags of one word', asy
   const reg = new Registry().add(...ops);
   const run = async (input: Record<string, unknown>): Promise<any> =>
     (await invoke(reg, 'grammar.tags', input, { surface: SURFACES.agent, cwd: tmpdir() })).items?.[0];
-  assert.deepEqual((await run({})).tags, []);
   assert.deepEqual(
-    (await run({ hidden: true })).tags.map((t: { name: string; words: string[] }) => [t.name, t.words]),
+    (await run({})).tags.map((t: { name: string }) => t.name),
+    ['quiet', 'repeats'],
+  );
+  assert.deepEqual(
+    (await run({ hidden: true })).tags
+      .filter((t: { name: string }) => t.name === 'metadata')
+      .map((t: { name: string; words: string[] }) => [t.name, t.words]),
     [['metadata', ['key']]],
   );
   assert.deepEqual(await run({ word: 'key', hidden: true }), { word: 'key', tags: ['metadata'] });

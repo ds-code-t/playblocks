@@ -143,18 +143,6 @@ window.pbSentence = (() => {
   }
 
   // ---- blocks ----
-  /** Actions that do not work the page: their phrases are drawn muted. */
-  const QUIET = (
-    'save|set|log|warn|trace|track|debug|forget|get|wait for|pause|resume|take a screenshot|' +
-    'audit the page|use|return|pass the test|fail|soft-fail|leave'
-  ).split('|');
-  const quiet = (verb) => {
-    const v = String(verb ?? '')
-      .trim()
-      .toLowerCase();
-    return QUIET.some((q) => v === q || v.startsWith(`${q} `));
-  };
-  const LOOP = /^(repeat|until|while|for each|every|each|whenever)\b/i;
   /** The classes the look keys on: the kind of block, its role, and each field's part in it. */
   function decorate(b) {
     setTimeout(() => {
@@ -163,8 +151,9 @@ window.pbSentence = (() => {
       if (!root) return;
       root.classList.add(`sb-${b.type.replace(/^sb_|^pb_/, '')}`, 'sb-s');
       if (isPhrase(b)) root.classList.add('sb-phrase');
-      root.classList.toggle('sb-r-rest', b.type === 'sb_do' && quiet(b.getFieldValue('W0')));
-      root.classList.toggle('sb-r-loop', b.type === 'sb_other' && LOOP.test(phraseText(b).trim()));
+      // How the phrase is drawn is the grammar's (its look: a quiet verb, a repeating word).
+      root.classList.toggle('sb-r-rest', b.type === 'sb_do' && !!b.look_?.quiet);
+      root.classList.toggle('sb-r-loop', !!b.look_?.loop);
       if (b.type === 'sb_value') {
         for (const k of ['ref', 'text', 'num', 'raw']) root.classList.remove(`sb-v-${k}`);
         root.classList.add(`sb-v-${b.cut_ ? b.kind_ : 'raw'}`);
@@ -202,9 +191,10 @@ window.pbSentence = (() => {
         this.setTooltip(`${KIND_NAME[kind]} phrase: right-click for more, or drop another phrase after it`);
       },
       saveExtraState() {
-        return { tpl: this.tpl_ };
+        return { tpl: this.tpl_, ...(this.look_ ? { look: this.look_ } : {}) };
       },
       loadExtraState(st) {
+        this.look_ = st.look ?? null;
         this.setTemplate_(st.tpl ?? []);
         if (st.build) buildSlots(this, st.build);
       },
@@ -1143,7 +1133,7 @@ window.pbSentence = (() => {
   }
   function phraseBlock(ws, ph) {
     const b = newBlock(ws, `sb_${ph.kind}`);
-    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces });
+    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces, look: ph.look });
     return b;
   }
   /** Fill a line from its pieces: the phrases chained, the joins between them, the lead and the tail. */
@@ -1234,11 +1224,23 @@ window.pbSentence = (() => {
           const [r] = await readLines([text], line);
           line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
           line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
+          if (r.ok) applyLooks(line, r.pieces);
         } catch {}
       }, 350),
     );
   }
   const later = (fn) => setTimeout(fn, 0);
+  /** The grammar's look for each phrase of a line read again (a verb changed in place, a new thing). */
+  function applyLooks(line, pieces) {
+    const ps = phrasesOf(line).map((x) => x.p);
+    if (!pieces?.phrases || ps.length !== pieces.phrases.length) return;
+    ps.forEach((p, i) => {
+      const look = pieces.phrases[i].look ?? null;
+      if (JSON.stringify(look) === JSON.stringify(p.look_ ?? null)) return;
+      p.look_ = look;
+      decorate(p);
+    });
+  }
 
   /**
    * Ask the grammar about each offer before a menu opens: every candidate line is read once, and
@@ -1970,7 +1972,11 @@ window.pbSentence = (() => {
     const inputs = {};
     for (const [k, p] of ph.pieces.filter((x) => x.t !== 'word').entries())
       inputs[`X${k}`] = { block: operandJson(p) };
-    return { type: `sb_${ph.kind}`, extraState: { tpl: templateOf(ph.pieces) }, inputs };
+    return {
+      type: `sb_${ph.kind}`,
+      extraState: { tpl: templateOf(ph.pieces), ...(ph.look ? { look: ph.look } : {}) },
+      inputs,
+    };
   }
   function lineJson(pieces) {
     const inputs = {};
