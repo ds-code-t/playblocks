@@ -1042,7 +1042,18 @@ window.pbBlocks = (() => {
         }
       : {}),
   });
+  /** How a part is offered in Add a part…, where its own words alone would not say what it is. */
+  const PART_MENU = {
+    where: 'where it looks: here, or anywhere on the page',
+    state: 'a state: how it shows it is checked, selected …',
+    word: 'a comparison word: how quoted words find it',
+    of: 'a part of it (of): how a Label or a Header belongs to it',
+    verb: 'a verb done its own way: the steps it runs',
+    in: 'in: what it opens is in it too',
+    near: 'near: how close counts, in pixels',
+  };
   for (const p of TYPE_PARTS) {
+    if (PART_MENU[p.id]) p.menu = PART_MENU[p.id];
     p.block = `pd_${p.id}`;
     B.Blocks[p.block] = partBlock(p);
   }

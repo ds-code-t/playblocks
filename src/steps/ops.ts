@@ -1126,7 +1126,10 @@ function checkVerbLines(name: string, d: Record<string, unknown>): void {
     for (const [verb, way] of Object.entries((x.verbs ?? {}) as Record<string, unknown>)) {
       if (typeof way !== 'string')
         throw new PbError('E_INPUT', `${where}: the way to ${verb} is text (one line or several)`);
-      for (const line of way.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+      for (const line of way
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)) {
         if (/^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line)) continue;
         try {
           parseSentence(line);
@@ -1154,7 +1157,10 @@ async function writeWholeType(
   cwd: string,
 ): Promise<unknown> {
   if (!given || typeof given !== 'object' || Array.isArray(given))
-    throw new PbError('E_INPUT', "definition is the type's definition as a map ({ query, variants, states … })");
+    throw new PbError(
+      'E_INPUT',
+      "definition is the type's definition as a map ({ query, variants, states … })",
+    );
   const { checkTypeName, checkCategories } = await import('../describe/index.ts');
   const file = typesFile(cwd, profile);
   // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
@@ -1240,7 +1246,9 @@ export const categoriesShowOp = defineOp({
     } catch {}
     const inForce =
       stored ??
-      ((builtinCategory(String(d.name)) ?? getCategory(String(d.name))) as Record<string, unknown> | undefined);
+      ((builtinCategory(String(d.name)) ?? getCategory(String(d.name))) as
+        | Record<string, unknown>
+        | undefined);
     return { ...d, definition: inForce ? structuredClone(inForce) : {} };
   },
 });

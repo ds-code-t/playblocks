@@ -25,6 +25,8 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Hints are editor-only: they never stop a step, change its meaning or show in the log as warnings.
 - Actions name the input a person makes (`click the Checkbox`); outcome verbs name an end state each type reaches its own way.
 - An operation's definition never names a specific type; anything specific lives in that type's definition. Platforms are tags, not element types.
+- The whole owns the word. A state, a comparison word and a verb belong to the thing they describe or act on (its matched variant, its type, the profile, PlayBlocks). A word relating two things belongs to the whole: `in` and `of` to the thing that holds the other, the place and order words to the thing being placed. A type may only say how a word reads for it, never which words exist.
+- A definition's behaviour is written in one of three languages: the query language (which elements), the step language (what to do), or code; the blocks draw the first two and keep code as code.
 - A variant is accepted wherever its parent is and may only be stricter.
 - A value type can be written as a literal and converted; an element type can only be found in a context.
 - Every comparison word follows one rule: a value type's format and tolerance apply the same way to equals, greater than and less than; exact types have a tolerance of zero.

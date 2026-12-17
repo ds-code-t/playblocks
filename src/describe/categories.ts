@@ -471,7 +471,9 @@ function checkSlots(
     if (k === 'states')
       for (const st of v as string[])
         if (!STATE_SLOTS.includes(st))
-          throw new PbError('E_INPUT', `category "${name}": "${st}" is not a state`, { candidates: STATE_SLOTS });
+          throw new PbError('E_INPUT', `category "${name}": "${st}" is not a state`, {
+            candidates: STATE_SLOTS,
+          });
   }
   for (const st of Object.keys(d.states ?? {}))
     if (!STATE_SLOTS.includes(st))

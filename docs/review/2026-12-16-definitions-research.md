@@ -1,6 +1,6 @@
 # How definitions work today, before they are drawn as blocks
 
-Research for Dan, 2026-12-16 night (chat research-1216). Nothing here is built or decided. I read `main` and ran small experiments; every statement below points at the file it comes from. Section 7 lists the gaps and contradictions, and section 9 the questions, to go through one at a time.
+Research for Dan, 2026-12-16 night (chat research-1216). Its six questions are answered by Claude's judgment calls, built on 2026-12-17 and listed for review in `docs/open-items.md` ("Judgment calls in the definitions-as-blocks round"); what stays open is listed there too. I read `main` and ran small experiments; every statement below points at the file it comes from. Section 7 lists the gaps and contradictions, and section 9 the questions, to go through one at a time.
 
 ## 1. The short answer
 

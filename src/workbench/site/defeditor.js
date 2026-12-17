@@ -515,6 +515,7 @@
     window.pbBlocks.refreshParked(ws);
     window.pbQueryParts.keepAll(ws);
     ws.options.readOnly = at.readOnly;
+    ws.getFlyout?.()?.setVisible?.(true);
     $('#def-title').textContent = at.path.length ? `Variant ${at.path.at(-1)}` : `Element type ${shownName}`;
     $('#def-where').textContent = at.readOnly
       ? `read only (${d.source})`
@@ -573,7 +574,7 @@
   /** Right-click › Add a part…: the parts it may still take, as a menu where the right-click was. */
   function addPart(holder) {
     const items = partsFor(holder).map((p) => [
-      `${p.label}${p.after && p.kind !== 'map-choice' ? ` … ${p.after}` : ''}`,
+      p.menu ?? `${p.label}${p.after && p.kind !== 'map-choice' ? ` … ${p.after}` : ''}`,
       () => {
         const b = newPart(p, { fresh: true });
         const slot = holder.getInput('PARTS').connection;
@@ -656,17 +657,17 @@
   // ---- a value type in its tab ----
   /** A value type's parts written only in code, by name: listed read only on its block. */
   const CODE_PARTS = {
-    check: 'its own check',
-    read: 'how it reads a value',
-    write: 'how it writes one',
-    diff: 'how two compare',
-    distance: 'how far apart two are',
-    tolerance: 'how far apart still counts as equal',
-    near: 'what "about" allows',
-    step: 'the precision it compares at',
-    unit: 'the unit of a bare number',
-    units: 'its units',
-    generate: 'how it makes one up',
+    check: 'its check',
+    read: 'reading',
+    write: 'writing',
+    diff: 'comparing',
+    distance: 'distance',
+    tolerance: 'tolerance',
+    near: '"about"',
+    step: 'precision',
+    unit: 'bare-number unit',
+    units: 'units',
+    generate: 'making one up',
     parts: 'its parts',
   };
   /** A value type (or a new one, `newOf` its parent) in its tab. */
@@ -699,7 +700,7 @@
     root.setFieldValue(d.name, 'NAME');
     root.setFieldValue(found ? `  ${builtIn ? 'built in' : `in ${d.from}`}` : '  new', 'META');
     const code = (d.code ?? []).map((k) => CODE_PARTS[k] ?? k);
-    root.setFieldValue(code.length ? `written in code (${d.from}): ${code.join(', ')}` : '', 'CODE');
+    root.setFieldValue(code.length ? `in code (${d.from}): ${code.join(', ')}` : '', 'CODE');
     root.initSvg();
     root.render();
     if (found) root.getField('NAME').setEnabled?.(false);
@@ -724,6 +725,8 @@
     root.moveBy(16, 16);
     window.pbBlocks.setRoot(ws, root);
     ws.options.readOnly = at.readOnly;
+    // A value type has no query parts: the query blocks' flyout is put away.
+    ws.getFlyout?.()?.setVisible?.(false);
     $('#def-title').textContent = found ? `Value type ${d.name}` : 'New value type';
     $('#def-where').textContent = at.readOnly
       ? 'read only (built in)'
@@ -796,6 +799,7 @@
     b.moveBy(16, 16);
     window.pbBlocks.setRoot(ws, b);
     ws.options.readOnly = true;
+    ws.getFlyout?.()?.setVisible?.(false);
     $('#def-title').textContent = `${e.kind} ${e.key}`;
     $('#def-where').textContent = `read only here: change it in ${e.file || e.from}`;
     ownButton(null);
@@ -849,6 +853,7 @@
         : `Profile ${n.name}: ${lines.length} ${lines.length === 1 ? 'kind' : 'kinds'}`;
     window.pbBlocks.setRoot(ws, root, label);
     ws.options.readOnly = true;
+    ws.getFlyout?.()?.setVisible?.(false);
     $('#def-title').textContent = label;
     $('#def-where').textContent = 'read only: click a line to open it';
     ownButton(null);

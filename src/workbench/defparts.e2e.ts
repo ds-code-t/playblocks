@@ -114,7 +114,7 @@ test('a part added from the right-click menu, and a query changed in its blocks,
   const file = join(dir, 'categories.selectors.yaml');
   await page.evaluate(() => (window as any).pbDefEditor.open('Promo Card'));
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parts?.length > 5);
-  // Right-click the type › Add a part… › "it is … when it matches": a new state part to fill in.
+  // Right-click the type › Add a part… › "a state: how it shows it is checked, selected …": a new state part to fill in.
   const at = await page.evaluate(
     (id) => {
       const ws = (window as any).Blockly.Workspace.getById(id);
@@ -127,10 +127,10 @@ test('a part added from the right-click menu, and a query changed in its blocks,
   await page.click('.blocklyContextMenu .blocklyMenuItem:has-text("Add a part…")');
   await page.waitForSelector('.dv-menu [role=menuitem]');
   const offered = await page.$$eval('.dv-menu [role=menuitem]', (bs) => bs.map((b) => b.textContent));
-  assert.ok(offered.includes('it is … when it matches'), JSON.stringify(offered));
+  assert.ok(offered.includes('a state: how it shows it is checked, selected …'), JSON.stringify(offered));
   // One of each: the find rule is there already, so it is not offered again; a state always is.
   assert.ok(!offered.includes('found on the page by'), JSON.stringify(offered));
-  await page.click('.dv-menu [role=menuitem]:text-is("it is … when it matches")');
+  await page.click('.dv-menu [role=menuitem]:text-is("a state: how it shows it is checked, selected …")');
   await page.evaluate(
     (id) => {
       const ws = (window as any).Blockly.Workspace.getById(id);
@@ -186,7 +186,7 @@ test('a value type opens as blocks: a built-in one read only with its code parts
   const st = await page.evaluate(() => (window as any).pbDefEditor.state());
   assert.equal(st.readOnly, true);
   assert.ok(st.parts.includes('pattern'), JSON.stringify(st));
-  assert.match(st.root, /written in code/);
+  assert.match(st.root, /in code \(PlayBlocks\): its check/);
   assert.match((await page.textContent('#def-own')) ?? '', /Make a variant of it/);
   await page.click('#def-own');
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.valueType === '(new)');

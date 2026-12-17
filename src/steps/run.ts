@@ -991,10 +991,15 @@ async function locateIn(
     root = inner;
     // The whole owns `in`: a type whose relations part says `in: opens` also holds what it opens
     // (aria-controls, aria-owns), a list drawn elsewhere on the page.
-    if (c.target.category && slotOf(c.target.category, 'relations', 'in', c.target.variant)?.value === 'opens') {
+    if (
+      c.target.category &&
+      slotOf(c.target.category, 'relations', 'in', c.target.variant)?.value === 'opens'
+    ) {
       const ids = await inner
         .evaluate((e) =>
-          `${e.getAttribute('aria-controls') ?? ''} ${e.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean),
+          `${e.getAttribute('aria-controls') ?? ''} ${e.getAttribute('aria-owns') ?? ''}`
+            .split(/\s+/)
+            .filter(Boolean),
         )
         .catch(() => [] as string[]);
       for (const id of ids) root = (root as Locator).or(page.locator(`[id="${id.replace(/"/g, '\\"')}"]`));
