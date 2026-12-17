@@ -30,6 +30,15 @@ export interface DefEntry {
 export interface DefKind {
   id: string;
   about: string;
+  /**
+   * Where a profile keeps its own of this kind: a map of the settings block (`signals: { … }`),
+   * where "off" switches one off, or a list (`causes: [ … ]`), where an entry replacing one by name
+   * does. Element types are kept in the profile's selector files (`types`).
+   */
+  section?: string;
+  list?: true;
+  /** A profile's entries (copy, conditional, repoint, reset) may name one of this kind. */
+  entries?: true;
 }
 
 /**
@@ -39,28 +48,86 @@ export interface DefKind {
 export const DEF_KINDS: DefKind[] = [
   { id: 'word kind', about: 'A category of words: the forms its words have and the slots they fill.' },
   { id: 'template', about: 'What may stand next to what in a step, in what order: a pairing of kinds.' },
-  { id: 'type', about: 'An element type: a kind of thing on the screen, found in a context.' },
+  {
+    id: 'type',
+    about: 'An element type: a kind of thing on the screen, found in a context.',
+    section: 'types',
+    entries: true,
+  },
   { id: 'valuetype', about: 'A value type: a kind of value, written as a literal, read and compared.' },
   { id: 'state', about: 'A state: something that is or is not true of a thing or a value now.' },
   { id: 'setting', about: 'A setting on a block, inherited below it and overridden at any level.' },
-  { id: 'signal', about: 'Something to flag in a run: text, a picture or a log line. It never acts.' },
-  { id: 'trigger', about: 'Something to do when a condition happens while steps run.' },
-  { id: 'service', about: 'A settings block for a service the project uses, with typed fields.' },
-  { id: 'secret field', about: 'A rule for which fields count as secret, so their values are hidden.' },
+  {
+    id: 'signal',
+    about: 'Something to flag in a run: text, a picture or a log line. It never acts.',
+    section: 'signals',
+  },
+  {
+    id: 'trigger',
+    about: 'Something to do when a condition happens while steps run.',
+    section: 'whenever',
+  },
+  {
+    id: 'service',
+    about: 'A settings block for a service the project uses, with typed fields.',
+    section: 'services',
+    entries: true,
+  },
+  {
+    id: 'secret field',
+    about: 'A rule for which fields count as secret, so their values are hidden.',
+    section: 'secretFields',
+    list: true,
+  },
   {
     id: 'verb way',
     about: "How a profile does a verb: the steps it runs in the verb's place, for every element.",
+    section: 'verbs',
+    entries: true,
   },
-  { id: 'shortcut', about: 'A keyboard shortcut by name, with its keys on each system.' },
-  { id: 'program', about: 'A desktop program by name, with where it is on each system.' },
-  { id: 'icon', about: 'An icon meaning (close, menu …) and the icon names that stand for it.' },
+  {
+    id: 'shortcut',
+    about: 'A keyboard shortcut by name, with its keys on each system.',
+    section: 'shortcuts',
+    entries: true,
+  },
+  {
+    id: 'program',
+    about: 'A desktop program by name, with where it is on each system.',
+    section: 'programs',
+    entries: true,
+  },
+  {
+    id: 'icon',
+    about: 'An icon meaning (close, menu …) and the icon names that stand for it.',
+    section: 'icons',
+    entries: true,
+  },
   {
     id: 'tag',
     about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
   },
-  { id: 'cause', about: 'A possible cause shown under a failure: when it applies, and what to say.' },
+  {
+    id: 'cause',
+    about: 'A possible cause shown under a failure: when it applies, and what to say.',
+    section: 'causes',
+    list: true,
+  },
   { id: 'operation', about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.' },
 ];
+
+/** The kinds a profile keeps in a map of its settings block, by section: "off" there switches one off. */
+export const MAP_SECTIONS: Record<string, string> = Object.fromEntries(
+  DEF_KINDS.filter((k) => k.section && !k.list && k.id !== 'type').map((k) => [k.id, k.section!]),
+);
+/** The kinds a profile keeps in a list of its settings block: an entry replacing one by name switches it off. */
+export const LIST_SECTIONS: Record<string, string> = Object.fromEntries(
+  DEF_KINDS.filter((k) => k.section && k.list).map((k) => [k.id, k.section!]),
+);
+/** The sections a profile's entries may name (`types:Button`), each with its kind. */
+export const ENTRY_SECTIONS: { section: string; kind: string }[] = DEF_KINDS.filter((k) => k.entries).map(
+  (k) => ({ section: k.section!, kind: k.id }),
+);
 
 /** The kind names people use for three grammar kinds. */
 export const KIND_NAMES: Record<string, string> = {

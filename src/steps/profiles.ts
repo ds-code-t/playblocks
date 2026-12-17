@@ -54,7 +54,7 @@ import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { checkSettings, currentSettings, splitProfile } from './settings.ts';
-import { lazyModule, PbError } from '../registry/index.ts';
+import { ENTRY_SECTIONS, lazyModule, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -450,8 +450,8 @@ export interface ProfileEntry {
 }
 
 /** The sections an entry may name (lists such as causes are added to, not keyed). */
-export const KEYED_SECTIONS = ['types', 'verbs', 'shortcuts', 'programs', 'icons', 'services'] as const;
-type Keyed = (typeof KEYED_SECTIONS)[number];
+export const KEYED_SECTIONS = ENTRY_SECTIONS.map((x) => x.section);
+type Keyed = 'types' | 'verbs' | 'shortcuts' | 'programs' | 'icons' | 'services';
 
 function entriesOf(cwd: string, name: string): Record<string, ProfileEntry> {
   const e = profileSettings(cwd, name).entries;
@@ -1004,7 +1004,7 @@ export function effectiveProfile(
         { [process.platform]: v },
       ]),
     );
-    for (const section of ['verbs', 'shortcuts', 'programs', 'icons', 'services'] as const) {
+    for (const section of KEYED_SECTIONS.filter((x) => x !== 'types') as Exclude<Keyed, 'types'>[]) {
       const keys = new Set<string>();
       const base: Record<string, unknown> =
         section === 'shortcuts' ? builtInShortcuts : section === 'programs' ? platformPrograms : {};

@@ -13,7 +13,15 @@ import { CATALOG, ICON_MEANINGS, PACKS } from '../describe/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
 import { valueTypeDef } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
-import { type DefEntry, type DefinedAt, kindId, lazyModule, type OpDef, opEntry } from '../registry/index.ts';
+import {
+  type DefEntry,
+  type DefinedAt,
+  kindId,
+  lazyModule,
+  MAP_SECTIONS,
+  type OpDef,
+  opEntry,
+} from '../registry/index.ts';
 import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
@@ -345,15 +353,7 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
   // settings block, the value "off" switches off the entry of that name (signals, whenever rows,
   // verbs, shortcuts, programs, icons, services); in a list (causes, secret fields), an entry
   // that replaces one by its name with "off" does.
-  const MAPS: [string, string][] = [
-    ['signals', 'signal'],
-    ['whenever', 'trigger'],
-    ['verbs', 'verb way'],
-    ['shortcuts', 'shortcut'],
-    ['programs', 'program'],
-    ['icons', 'icon'],
-    ['services', 'service'],
-  ];
+  const MAPS: [string, string][] = Object.entries(MAP_SECTIONS).map(([kind, section]) => [section, kind]);
   for (const p of projectSettings(cwd)) {
     for (const [section, kind] of MAPS) {
       const m = p.s[section];

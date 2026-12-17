@@ -4224,16 +4224,11 @@
         status(err.message, true);
       }
     };
-    const keyed = ['types', 'verbs', 'shortcuts', 'programs', 'icons', 'services'];
+    // The sections a profile's entries name, each with its kind of definition: the registry's.
+    const entrySections = window.pbSchema?.sections ?? [];
+    const keyed = entrySections.map((x) => x.section);
     // Switching off is one operation for every kind (defs.change): the section's kind in the registry.
-    const KIND_OF = {
-      types: 'type',
-      verbs: 'verb-way',
-      shortcuts: 'shortcut',
-      programs: 'program',
-      icons: 'icon',
-      services: 'service',
-    };
+    const KIND_OF = Object.fromEntries(entrySections.map((x) => [x.section, x.kind]));
     const switchOff = async (e) => {
       try {
         await call('defs.change', { at: `project/${name}/${KIND_OF[e.section]}/${e.key}`, action: 'off' });

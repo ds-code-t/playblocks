@@ -38,6 +38,9 @@ export {
 } from './registry.ts';
 export {
   DEF_KINDS,
+  ENTRY_SECTIONS,
+  LIST_SECTIONS,
+  MAP_SECTIONS,
   type DefEntry,
   type DefKind,
   type DefinedAt,

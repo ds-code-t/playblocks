@@ -8,6 +8,8 @@
 import {
   type DefEntry,
   defineOp,
+  LIST_SECTIONS,
+  MAP_SECTIONS,
   type OpContext,
   type OpDef,
   PbError,
@@ -504,18 +506,6 @@ async function linesUsing(ctx: OpContext, files: string[], key: string, quoted =
   return out;
 }
 
-/** The kinds kept in a map of the settings block, by section: "off" there switches one off. */
-const MAP_SECTIONS: Record<string, string> = {
-  signal: 'signals',
-  trigger: 'whenever',
-  'verb way': 'verbs',
-  shortcut: 'shortcuts',
-  program: 'programs',
-  icon: 'icons',
-  service: 'services',
-};
-/** The kinds kept in a list of the settings block: an entry replacing one by name switches it off. */
-const LIST_SECTIONS: Record<string, string> = { cause: 'causes', 'secret field': 'secretFields' };
 /** The name of an entry of a list section (what `replaces` names). */
 const listKey = (kind: string, e: Record<string, unknown>) =>
   kind === 'cause' ? String(e.replaces ?? e.cause ?? '') : secretFieldKey(e as never);

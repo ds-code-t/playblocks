@@ -8,7 +8,6 @@ How it was searched: every table, word list and regular expression in the Workbe
 
 1. **The parts of an element type** (what a type definition is made of): the editor's `TYPE_PARTS` (`blocks.js`), the loader's list of keys a file may set (`src/steps/session.ts`) and the `where` check. Master: one table of type parts in the describe module, with each part's key, label, kind, choices and where it applies; the loader checks against it and the editor draws it.
 2. **The parts of a value type**: the editor's `VALUE_PARTS` (`blocks.js`). Master: one table of value type parts beside the value type registry.
-3. **A profile's keyed sections and their registry kinds**: `KEYED_SECTIONS` (`src/steps/profiles.ts`), the export's list (`src/steps/ops.ts`), another in `profiles.ts`, and the editor's `keyed` and `KIND_OF` (`app.js`). Master: one table in `src/steps/profiles.ts`, section with its kind.
 4. **Settings: labels, choices and groups**: the editor's `SETTING_ROWS` (`app.js`) and the hand-written choice checks in the settings check (`src/steps/settings.ts`). Master: the settings registry entry (about, example, label, group, choices); the check and the panel read it.
 5. **The reference language's words**: layers, picks, prefixes and truth modes in `pills.js`. Master: the template module's own tables.
 6. **Trigger moments of the `whenever` block**: `WHEN_CONDS` (`blocks.js`) and the moments in `app.js`. Master: the library's trigger table.

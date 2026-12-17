@@ -6,7 +6,7 @@ import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+import { defineOp, ENTRY_SECTIONS, type OpDef, PbError, lazyModule } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -211,6 +211,8 @@ export const schemaOp = defineOp({
         flags: pattern.flags,
       })),
       paths: pathWords(),
+      // The sections a profile's entries name, each with its kind of definition (the registry's).
+      sections: ENTRY_SECTIONS,
     };
   },
 });
@@ -490,7 +492,8 @@ export const profileExportOp = defineOp({
       types[e.key] = def;
     }
     // The keyed sections and the lists: the profile's header, a comment above each entry.
-    const keyed = ['verbs', 'shortcuts', 'programs', 'icons', 'services'] as const;
+    const { KEYED_SECTIONS } = await import('./profiles.ts');
+    const keyed = KEYED_SECTIONS.filter((x) => x !== 'types');
     const parts: string[] = [];
     for (const section of keyed) {
       const list = mine.filter((x) => x.section === section);
