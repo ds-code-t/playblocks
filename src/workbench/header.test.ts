@@ -17,7 +17,7 @@ const pb = ctx.window.pbHeader!;
 const examples = join(import.meta.dirname, '..', '..', 'examples', 'consumer', 'tests');
 
 test('the leading imports and comments are the header; the first test starts the body', () => {
-  const src = readFileSync(join(examples, 'playblocks-self-tests', '9-tables-and-rows.spec.ts'), 'utf8');
+  const src = readFileSync(join(examples, 'playblocks-self-tests', 'S9-tables-and-rows.spec.ts'), 'utf8');
   const { header, body } = pb.split(parseSpec(src).blocks);
   assert.deepEqual(
     [...header].map((b) => b.kind),

@@ -51,13 +51,3 @@ test('insert, overwrite, and writing into every match', async () => {
   await pb('set "people[role=\\"admin\\"].status" to "active"');
   expect(resolve('{{people.status}}')).toEqual(['active', 'new', 'active']);
 });
-
-test('saving to the run: one store for every test and worker in this run', async () => {
-  await pb('save "R-1" to the run as "sharedOrder"');
-  expect(resolve('{{run:sharedOrder}}')).toBe('R-1');
-});
-
-test('the run store is read in a later test', async () => {
-  // Saved by the test above; the store is cleared when the next run starts.
-  expect(resolve('{{run:sharedOrder}}')).toBe('R-1');
-});

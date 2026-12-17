@@ -1,12 +1,8 @@
 // States and attributes: every state a check can test, and attributes read off the page.
-import { expect } from '@playwright/test';
-import { pb, resolve, test } from 'playblocks';
-
-test.beforeEach(async () => {
-  await pb('navigate to the "Kitchen" Page');
-});
+import { pb, test } from 'playblocks';
 
 test('enabled, disabled, read-only, editable, required, empty', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('ensure the "Locked code" Textbox is disabled');
   await pb('ensure the "Full name" Textbox is enabled');
   await pb('ensure the "Archive" Button is disabled');
@@ -19,6 +15,7 @@ test('enabled, disabled, read-only, editable, required, empty', async () => {
 });
 
 test('visible, hidden, expanded, collapsed, selected, focused', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('ensure the "Invisible note" Text is hidden');
   await pb('ensure the "More details" Button is collapsed');
   await pb('click the "More details" Button');
@@ -30,13 +27,14 @@ test('visible, hidden, expanded, collapsed, selected, focused', async () => {
 });
 
 test('attributes: read through the page as data, and saved with get', async () => {
+  await pb('navigate to the "Kitchen" Page');
   // {{page: ...}} reads the page's elements as data: each has its name, role and attributes.
   await pb('save "{{page: elements[name=\\"Top\\"].attributes.title}}" as "topTitle"');
-  expect(resolve('{{topTitle}}')).toBe('Back to the top');
+  await pb('ensure "{{topTitle}}" is "Back to the top"');
   // get collects frozen copies with every attribute, read like any data.
   await pb('get the "Top" Link as "topLink"');
-  expect(resolve('{{topLink.attributes.class}}')).toBe('link small');
-  expect(resolve('{{topLink.attributes.data-kind}}')).toBe('nav');
+  await pb('ensure "{{topLink.attributes.class}}" is "link small"');
+  await pb('ensure "{{topLink.attributes.data-kind}}" is "nav"');
   await pb('get the "Postcode" Textbox as "post"');
-  expect(resolve('{{post.attributes.placeholder}}')).toBe('e.g. 85001');
+  await pb('ensure "{{post.attributes.placeholder}}" is "e.g. 85001"');
 });

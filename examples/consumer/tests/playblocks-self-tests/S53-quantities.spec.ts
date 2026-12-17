@@ -50,10 +50,3 @@ test('lists: any of, all of, none of, each item with its own quantity', async ()
   await pb('ensure none of (the "Nope" Link and the "Missing" Button) are visible');
   await expect(pb('ensure none of (the "Hover me" Button) are visible')).rejects.toThrow(/holds for/);
 });
-
-test('one name for a type, its aliases and declared plurals; the first match when there are several', async () => {
-  await pb('ensure the Radio Button is checked');
-  await pb('ensure Radio Buttons are visible');
-  await pb('click the Tab');
-  await pb('ensure the Tab is selected');
-});

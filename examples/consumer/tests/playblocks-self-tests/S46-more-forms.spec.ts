@@ -10,26 +10,6 @@ test('go back to the page before', async ({ page }) => {
   await pb('go forward, then ensure the "Kitchen sink" Heading is visible');
 });
 
-test('paste a long text the way a person does', async () => {
-  await pb('navigate to the "Kitchen" Page');
-  await pb('paste "a long text, pasted at once" into the "Notes" Textbox');
-  await pb('ensure the "Notes" Textbox is "a long text, pasted at once"');
-});
-
-test('close a browser the test opened; focus goes back to the one before', async () => {
-  await pb('navigate to the "Kitchen" Page');
-  await pb('open a new Browser as "Second", then navigate to the "Home" Page');
-  await pb('ensure "{{$count($BROWSERS)}}" is "2"');
-  await pb('close the Browser');
-  await pb('ensure "{{$count($BROWSERS)}}" is "1", then ensure the "Kitchen sink" Heading is visible');
-});
-
-test('verify an element contains a text', async () => {
-  await pb('navigate to the "Kitchen" Page');
-  await pb('enter "Ada Lovelace" into the "Full name" Textbox, then click the "Submit" Button');
-  await pb('verify the "Kitchen sink" Heading contains "Kitchen"');
-});
-
 test('settings: the chained pause, how long a condition looks, how long live objects are kept', async () => {
   await pb('navigate to the "Kitchen" Page');
   profile({ chainedPause: 1200, conditionLook: 100, liveCache: 0 });

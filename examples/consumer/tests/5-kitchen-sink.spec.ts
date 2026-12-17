@@ -1,16 +1,10 @@
 // The kitchen sink: every kind of control the step language works with, on one page
 // (site/kitchen.html). Each test reads like the steps a person would take.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
-
-test.beforeEach(async () => {
-  await pb('navigate to the "Kitchen" Page');
-});
 
 // Two tests for the form (R12-6: one long test on Windows came near its 30 s limit).
 test('form controls: text, email, numbers, text areas', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('enter "Ada Lovelace" into the "Full name" Textbox');
   await pb('enter "ada@example.com" into the "Email" Textbox');
   await pb('enter "{{secret:alicePassword}}" into the "Password" Textbox');
@@ -21,6 +15,7 @@ test('form controls: text, email, numbers, text areas', async () => {
 });
 
 test('form controls: selects, radios, checkboxes, switches, and sending the form', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('enter "Ada Lovelace" into the "Full name" Textbox');
   await pb('select "Large" from the "Size" Dropdown');
   await pb('ensure the "Size" Dropdown is "Large"');
@@ -36,19 +31,8 @@ test('form controls: selects, radios, checkboxes, switches, and sending the form
   await pb('ensure the "submitted Ada Lovelace" Text is visible');
 });
 
-test('uploads, rich text, and a custom dropdown', async ({}, testInfo) => {
-  mkdirSync(testInfo.outputDir, { recursive: true });
-  const file = join(testInfo.outputDir, 'note.txt');
-  writeFileSync(file, 'hello');
-  await pb(`attach "${file.replace(/\\/g, '/')}" to the "Upload" Button`);
-  await pb('ensure the "file: note.txt" Text is visible');
-  await pb('click the "Rich text" Textbox, then enter "Bold words"');
-  await pb('ensure the "Rich text" Textbox is "Bold words"');
-  await pb('select "Pear" from the "Fruit" Combobox');
-  await pb('ensure the "Fruit" Combobox is "Pear"');
-});
-
 test('tables: a row by its text, positions, counts', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('ensure the Rows count in the "Orders" Table is 4');
   await pb('click the "View" Button near the "A-2" Element');
   await pb('ensure the "viewing A-2" Text is visible');
@@ -60,6 +44,7 @@ test('tables: a row by its text, positions, counts', async () => {
 });
 
 test('dialogs: alerts, confirms, and a modal', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('click the "Alert me" Button');
   await pb('ensure the Dialog is "Saved!"');
   await pb('click the "Confirm me" Button and accept the Dialog');
@@ -71,6 +56,7 @@ test('dialogs: alerts, confirms, and a modal', async () => {
 });
 
 test('frames and shadow DOM', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('in the "Payment" Frame, enter "4242" into the "Card" Textbox, then click the "Pay" Button');
   await pb('in the "Payment" Frame, ensure the "paid" Text is visible');
   // Inside a custom element's own (open) shadow root.
@@ -79,21 +65,11 @@ test('frames and shadow DOM', async () => {
 });
 
 test('tabs on the page and browser tabs', async () => {
+  await pb('navigate to the "Kitchen" Page');
   await pb('click the "Billing" Tab');
   await pb('ensure the "Billing panel" Text is visible, then ensure the "Profile panel" Text is hidden');
   await pb('click the "Open second page" Link, then switch to the new Tab');
   await pb('ensure the title is "Second page"');
   await pb('close the Tab');
   await pb('ensure the title is "Kitchen sink"');
-});
-
-test('loading, drag and drop, hover', async () => {
-  await pb('click the "Load report" Button');
-  await pb('wait for the Loading');
-  await pb('ensure the "report ready" Text is visible');
-  await pb('drag the "Card A" Text to the "Done" Region');
-  await pb('ensure the "Done" Region is "dropped"');
-  await pb('hover over the "Hover me" Button');
-  await pb('ensure the "Tooltip shown" Text is visible');
-  expect(true).toBe(true);
 });

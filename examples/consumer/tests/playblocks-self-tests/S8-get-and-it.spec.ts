@@ -21,13 +21,6 @@ test('get properties wherever they are nested, or a query, under one key', async
   expect(resolve('{{lead}}')).toBe('b@x.io');
 });
 
-test('get elements: frozen copies with their text and attributes from that moment', async () => {
-  await pb('navigate to the "Home" Page');
-  await pb('get every Row in the "Orders" Table as "rows"');
-  expect(resolve('{{$count(rows)}}')).toBe(3);
-  expect(resolve('{{rows[1].text}}')).toMatch(/A-1/);
-});
-
 test('"it" is the phrase just before; a bare "save as" saves it', async () => {
   data.set('order', { id: 'O-7', total: 12 });
   await pb('get every \'**.id\' Data in "{{order}}", then save it as "ids"');

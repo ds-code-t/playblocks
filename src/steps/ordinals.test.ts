@@ -2,7 +2,7 @@
 // (the 1st, the 2nd, the last, every), counted in reading order of the drawn boxes, not in the
 // order of the app's tree. The window is the test app's "Red buttons" tab
 // (examples/consumer/winapp/TestApp.cs) drawn here as a snapshot and a picture; the real window is
-// checked on Windows (attended, examples/consumer/tests/45-windows-apps.spec.ts).
+// checked on Windows (attended, examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';

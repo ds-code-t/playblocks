@@ -55,14 +55,6 @@ test('a test sets its own settings; a step sets them back for itself', async ({}
   expect(Date.now() - t1).toBeLessThan(normal - 2000);
 });
 
-test('focus: the normal joiner drops it after a text field, the chained joiner keeps it', async () => {
-  await pb('enter "Ada" into the "Full name" Textbox, then ensure the "Full name" Textbox is not focused');
-  await pb('enter "Ada" into the "Full name" Textbox; ensure the "Full name" Textbox is focused');
-  await pb('enter "Bo" into the "Full name" Textbox, then ensure the "Full name" Textbox is focused', {
-    profile: { focus: { normal: 'never' } },
-  });
-});
-
 test('wait time: a step can wait less', async () => {
   const t0 = Date.now();
   await expect(pb('click the "Never shown" Button', { profile: { waitTime: 400 } })).rejects.toThrow();

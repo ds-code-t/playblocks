@@ -2,7 +2,7 @@
 // describe blocks inside describe blocks, and test steps grouped with step().
 import { expect } from '@playwright/test';
 import { data, flow, pb, resolve, step, test } from 'playblocks';
-import { checkout, chooseAndFill } from '../flows/checkout.ts';
+import { checkout, chooseAndFill } from '../../flows/checkout.ts';
 
 // A flow that reports what it can see, to prove the seal.
 const peek = flow(

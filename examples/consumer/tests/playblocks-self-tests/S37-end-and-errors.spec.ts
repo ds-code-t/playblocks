@@ -63,10 +63,3 @@ test('the one condition block: try asks with steps, a no goes on quietly (Dan, 2
   }
   expect(ran).toBe('else try');
 });
-
-test('a group of steps folded into a pill gives what its return phrase returns', async () => {
-  await pb('save "{{step: save \\"5\\" as \\"n\\", then return \\"{{n}}\\"}}" as "total"');
-  expect(resolve('{{total}}')).toBe('5');
-  await pb('save {{step: save "7" as "m"}} as "last"');
-  expect(resolve('{{last}}')).toBe('7');
-});

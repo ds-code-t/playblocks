@@ -12,7 +12,7 @@ test('each element action freezes the page it acts on, values and all', async ({
   await pb('navigate to the "Kitchen" Page');
   await pb('enter "Ada" into the "Full name" Textbox');
   await pb('click the "More details" Button');
-  const dir = join('frozen', 'tests', '30-frozen-page.spec', test.info().title.replace(/[^\w.-]+/g, '-').slice(0, 60));
+  const dir = join('frozen', 'tests', 'playblocks-self-tests', 'S30-frozen-page.spec', test.info().title.replace(/[^\w.-]+/g, '-').slice(0, 60));
   const idx = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
   expect(idx.steps.map((s: { phrase: string }) => s.phrase)).toEqual([
     'enter "Ada" into the "Full name" Textbox',

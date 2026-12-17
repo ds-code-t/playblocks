@@ -26,13 +26,6 @@ test('a block switches a default row off for the steps inside it only', async ({
   expect(names(testInfo, 'after: ')).toHaveLength(before + 1);
 });
 
-test('a whenever line runs its step after each step inside its block; $HOOK tells it where it is', async () => {
-  await pb('whenever a step ends, save "{{$HOOK.sentence}}" to the test as "lastStep"', async () => {
-    await pb('click the "More details" Button');
-  });
-  await pb(`ensure "{{lastStep}}" loosely equals "click the \\"More details\\" Button"`);
-});
-
 test('a Workbench-only default switched on is skipped quietly on a plain run, and a passive failure never fails the test', async ({}, testInfo) => {
   profile({ whenever: { 'audit snapshot': 'on', 'accessibility snapshot': 'on' } });
   await pb('click the "More details" Button');

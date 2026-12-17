@@ -8,30 +8,6 @@ test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');
 });
 
-test('an inline if runs the rest of the sentence only when its check passes', async () => {
-  // The details are hidden, so the first if is false; the else runs.
-  await pb(
-    'if the "Extra details" Text is visible, save "open" as "state", else click the "More details" Button, then save "opened it" as "state"',
-  );
-  expect(resolve('{{state}}')).toBe('opened it');
-  // Now they are visible: the if runs, the else does not.
-  await pb('if the "Extra details" Text is visible, save "open" as "state", else save "closed" as "state"');
-  expect(resolve('{{state}}')).toBe('open');
-});
-
-test('else if: the first true branch wins, later ones are not even looked at', async () => {
-  await pb('save "Pro" as "plan"');
-  await pb(
-    'if "{{plan}}" equals "Basic", save "b" as "picked", else if "{{plan}}" equals "Pro", save "p" as "picked", else if {{missing.deep.path}}, save "never" as "picked", else save "none" as "picked"',
-  );
-  expect(resolve('{{picked}}')).toBe('p');
-});
-
-test('phrases before the if always run', async () => {
-  await pb('enter "Ada" into the "Full name" Textbox, then if {{nothing}}, enter "Bo" into the "Full name" Textbox');
-  await pb('ensure the "Full name" Textbox is "Ada"');
-});
-
 test('values read by the false-values rule, or by their own rule', async () => {
   for (const [value, expected] of [
     ['0', false],

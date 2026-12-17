@@ -16,7 +16,7 @@ const server = /server/i.test(version());
 
 // Desktop tests are slower than page tests; opening an app has its own 15 s deadline inside this.
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
-test.skip(!windows, 'these are Windows apps; tests/47-linux-apps.spec.ts is the Linux twin');
+test.skip(!windows, 'these are Windows apps; S47-linux-apps.spec.ts is the Linux twin');
 
 /** Whether a Notepad window is open already: it belongs to someone and may hold unsaved tabs. */
 function notepadOpen(): boolean {

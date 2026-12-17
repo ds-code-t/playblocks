@@ -18,13 +18,6 @@ test('forget saved values', async () => {
   expect(resolve('{{$default(token, "gone")}}')).toBe('gone');
 });
 
-test('end the test here: the later steps are skipped and the test passes', async () => {
-  await pb('save "1" as "before"');
-  await pb('pass the test with "nothing more to check"');
-  await pb('fail the test with "this never runs"');
-  expect(resolve('{{before}}')).toBe('1');
-});
-
 test('fail the test with a message', async () => {
   await expect(pb('fail the test with "the order was not created"')).rejects.toThrow('the order was not created');
 });

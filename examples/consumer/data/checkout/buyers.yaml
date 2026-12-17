@@ -1,4 +1,4 @@
-# Rows for a test that runs once per row (tests/playblocks-self-tests/9-tables-and-rows.spec.ts).
+# Rows for a test that runs once per row (tests/playblocks-self-tests/S9-tables-and-rows.spec.ts).
 - name: Ada
   plan: pro
 - name: Bo

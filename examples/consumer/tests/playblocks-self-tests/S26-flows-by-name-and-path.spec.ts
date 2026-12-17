@@ -38,7 +38,7 @@ test("passing the current context: each row of a repeat goes into the call", asy
 
 test('a test called by path runs as its own run and gives back what it saved', async () => {
   test.setTimeout(90_000);
-  await pb('run "tests/27-target.spec.ts > saves what it was given" passing {{({"given": "from the caller"})}}', {
+  await pb('run "tests/12-target.spec.ts > saves what it was given" passing {{({"given": "from the caller"})}}', {
     name: 'nested',
   });
   // What the called test saved comes back as the step's result.

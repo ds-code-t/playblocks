@@ -65,7 +65,7 @@ Results:
 
 - **npm 11 blocks install scripts.** `npm ci` on Node 26 warns that the install scripts of `@dolthub/doltlite` (optional) and `esbuild` (dev) did not run until approved with `npm install-scripts approve`. The build still worked. This affects anyone installing with npm 11, consumers included, so it is a distribution question for Dan.
 - **A Workbench that ends without `stop()` leaves its window open.** When the process that started the Workbench crashed in the first try of this run, the Chrome app window (profile under the project's `.playblocks\app-profile`) stayed open after the Workbench was gone and held the project folder. `host.stop` then reported `not-listening`. The window was closed by hand.
-- **Notepad's restored tab.** On TPHS, Notepad reopened with an unsaved tab "hello from PlayBlocks", the text of `examples/consumer/tests/45-windows-apps.spec.ts`, left over from an earlier run whose cleanup did not close its tab. This is checked again in the full run.
+- **Notepad's restored tab.** On TPHS, Notepad reopened with an unsaved tab "hello from PlayBlocks", the text of `examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts`, left over from an earlier run whose cleanup did not close its tab. This is checked again in the full run.
 
 ## Fixes from part 1, verified
 
@@ -118,7 +118,7 @@ Test executables: `PbConfirmApp.exe` was built once into `%LOCALAPPDATA%\playblo
 
 ### Notepad residue (no fix asked for)
 
-Windows 11 Notepad brings back the last session's unsaved tabs. On TPHS it held two unsaved tabs reading exactly "hello from PlayBlocks", the text of `examples/consumer/tests/45-windows-apps.spec.ts`, left by earlier runs. A test that launches Notepad then gets those tabs in its window. It closes only its own tab, so the window stays open, and the next Notepad tests skip as designed. One tab was discarded at 10:52 MST, after its text was checked to be exactly the test string. One tab remains, so the two Notepad tests that need their own window still skip on TPHS until it is closed with "Don't save".
+Windows 11 Notepad brings back the last session's unsaved tabs. On TPHS it held two unsaved tabs reading exactly "hello from PlayBlocks", the text of `examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts`, left by earlier runs. A test that launches Notepad then gets those tabs in its window. It closes only its own tab, so the window stays open, and the next Notepad tests skip as designed. One tab was discarded at 10:52 MST, after its text was checked to be exactly the test string. One tab remains, so the two Notepad tests that need their own window still skip on TPHS until it is closed with "Don't save".
 
 ## Fixes from part 2, and the second full run (11:19 to 11:25 MST)
 

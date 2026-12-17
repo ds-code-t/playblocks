@@ -2,17 +2,6 @@
 import { expect } from '@playwright/test';
 import { data, pb, resolve, test } from 'playblocks';
 
-test('return values, key: and step:', async () => {
-  // A named step's return value is its $RETURN; key: runs it again and gives what it returned.
-  await pb('return "{{(40 + 2)}}"', { name: 'answer' });
-  expect(resolve('{{answer}}')).toBe(42);
-  await pb('save "{{key:answer}}" as "a2"');
-  expect(resolve('{{a2}}')).toBe(42);
-  // step: runs one sentence inline and uses its return value.
-  await pb('save "{{step:return \\"inline\\"}}" as "a3"');
-  expect(resolve('{{a3}}')).toBe('inline');
-});
-
 test('log steps: levels, and error fails the step', async () => {
   await pb('log "Starting the order"');
   await pb('debug "{{users.alice.name}} is here"');

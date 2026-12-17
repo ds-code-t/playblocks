@@ -9,8 +9,8 @@ Why these cannot run in CI: GitHub's Windows runner gives UI Automation an app's
 | ID | What | Where it is written |
 |---|---|---|
 | A-W01 | The HCR's Windows section: PB-HCR-W01 to W15, including W02 (the step sentence as rewritten), W06, W13 (display scaling), W14 (an elevated window), W15 (a hard-killed host) | `hcr.md`, Windows section |
-| A-W02 | Desktop controls in a running app: typing, `accept/dismiss the next Dialog` (with the dialog wait setting), drag, tabs | `examples/consumer/tests/45-windows-apps.spec.ts`, run on the PC with a screen |
-| A-W03 | Picture operands (colour and image) on a desktop window | `examples/consumer/tests/45-windows-apps.spec.ts`; `gaps.md` G3 |
+| A-W02 | Desktop controls in a running app: typing, `accept/dismiss the next Dialog` (with the dialog wait setting), drag, tabs | `examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts`, run on the PC with a screen |
+| A-W03 | Picture operands (colour and image) on a desktop window | `examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts`; `gaps.md` G3 |
 | A-W04 | Locks: two runs sharing one desktop wait for each other (the machine lock, held for the whole test) | `docs/plan.md`, "Locks and throttling" |
 
 ## Mac (a real Mac, a person to grant permissions)

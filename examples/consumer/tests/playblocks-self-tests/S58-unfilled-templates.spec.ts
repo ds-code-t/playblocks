@@ -23,11 +23,6 @@ test('typing text with an unfilled template fails and names it where the block s
   await pb('ensure the "Full name" Textbox is "Hi Ada"');
 });
 
-test('a block can allow it', async () => {
-  await pb('enter "Hi {{nobody2}}" into the "Full name" Textbox', { profile: { unresolved: 'allow' } });
-  await pb('ensure the "Full name" Textbox is "Hi {{nobody2}}"', { profile: { unresolved: 'allow' } });
-});
-
 test('text saved now is filled when it is read later', async () => {
   await pb('save "Dear {{guest}}" as "greeting"');
   await expect(

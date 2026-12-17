@@ -34,8 +34,8 @@ test('references are read from strings, unescaped and listed once (P7)', () => {
 test('a short name drops the folders and the spec suffix', () => {
   const { shortName } = load();
   assert.equal(
-    shortName('examples/consumer/tests/playblocks-self-tests/1-references.spec.ts'),
-    '1-references',
+    shortName('examples/consumer/tests/playblocks-self-tests/S1-references.spec.ts'),
+    'S1-references',
   );
   assert.equal(shortName('flows\\checkout.ts'), 'checkout');
   assert.equal(shortName('data/users/admin.yaml'), 'admin');

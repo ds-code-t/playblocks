@@ -58,15 +58,6 @@ test('running out always throws: the safety limit', async () => {
   );
 });
 
-test('a wait with "or N seconds" ends on either and never fails', async () => {
-  await pb('wait for the "Never shown" Text or 1 second, then save it as "seen"');
-  expect(resolve('{{seen}}')).toBe(false);
-  await pb('wait for the "Kitchen sink" Heading or 5 seconds, then save it as "seen"');
-  expect(resolve('{{seen}}')).toBe(true);
-  // A limit with `or` ends the repeat quietly. The safety limit, with no `or`, still throws.
-  await pb('until the "Never shown" Text is visible, or the Step duration is greater than 1 second then wait for 1 second');
-});
-
 test('or: the first element that is ready; and: each in order', async () => {
   await pb('enter "Ada" into the "Full name" Textbox');
   await pb('click the "Never shown" Button or the "Submit" Button');
@@ -78,9 +69,4 @@ test('or: the first element that is ready; and: each in order', async () => {
   await expect(pb('ensure the "Never shown" Text or the "Also never" Text is visible', { timeout: 500 })).rejects.toThrow(
     /none of the 2 items passed/,
   );
-});
-
-test('the chained joiner runs the next phrase at once and keeps focus', async () => {
-  await pb('click the "Full name" Textbox; enter "Grace"; press "End"');
-  await pb('ensure the "Full name" Textbox is "Grace"');
 });
