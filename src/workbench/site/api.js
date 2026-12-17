@@ -24,6 +24,19 @@ window.pbApi = (() => {
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
 
+  /**
+   * Show what a message is about: a Workbench target is marked in the window (wb.mark's look), an
+   * element on the page is highlighted there.
+   */
+  async function showAnchor(anchor) {
+    try {
+      if (anchor.startsWith('wb:') && window.pbGuide)
+        await window.pbGuide.place([{ kind: 'highlight', target: anchor, text: 'this' }], true);
+      else await call('guide.place', { items: [{ kind: 'highlight', target: anchor }], replace: true });
+    } catch (e) {
+      window.pbApp?.status?.(`Cannot show it: ${e.message}`, true);
+    }
+  }
   /** Chat panel shared by the Workbench and the separate chat window. */
   function chat(root) {
     // Elements are looked up once, so the panel keeps working when it moves to a floating window.
@@ -39,6 +52,10 @@ window.pbApi = (() => {
           (m) =>
             html`<div class="msg ${m.from}" data-id=${m.id}>${m.text}${
               m.file ? html` <a href=${m.file.url} download=${m.file.name}>${m.file.name}</a>` : nothing
+            }${
+              m.anchor
+                ? html` <button type="button" class="link anchor" data-anchor=${m.anchor} title=${`Show what this is about: ${m.anchor}`} @click=${() => showAnchor(m.anchor)}>Show</button>`
+                : nothing
             }${m.from === 'person' ? html`<span class="muted">${m.read ? ' ✓ read' : ''}</span>` : nothing}</div>`,
         )}`,
         $('#chat'),

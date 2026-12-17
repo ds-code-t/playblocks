@@ -1599,9 +1599,13 @@ export const chatSend = defineOp({
   params: {
     text: { type: 'string', required: true, pos: 0 },
     file: { type: 'string', desc: 'attach a file for the person' },
+    anchor: {
+      type: 'string',
+      desc: 'what it is about: a wb: target (wb:block:…, wb:file:…) or an element on the page; the message gets a Show that points at it',
+    },
     ...sessionParam,
   },
-  async run(i: { text: string; file?: string; session?: string }, ctx) {
+  async run(i: { text: string; file?: string; anchor?: string; session?: string }, ctx) {
     const c = collabOf(ctx);
     const m = sessionsOf(ctx);
     if (m.sessions.size) {
@@ -1614,8 +1618,8 @@ export const chatSend = defineOp({
         ? safePath(ctx.cwd, i.file)
         : resolve(ctx.cwd, i.file)
       : undefined;
-    const msg = await c.say('agent', i.text, file);
-    return { id: msg.id };
+    const msg = await c.say('agent', i.text, file, i.anchor);
+    return { id: msg.id, ...(i.anchor ? { anchor: i.anchor } : {}) };
   },
 });
 

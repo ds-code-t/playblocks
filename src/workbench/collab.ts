@@ -23,6 +23,11 @@ export interface Message {
   at: number;
   read: boolean;
   file?: { name: string; url: string };
+  /**
+   * What the message is about: a Workbench target (wb:block:…, wb:file:…, wb:control:…) or an element
+   * on the page; the person's "Show" points at it.
+   */
+  anchor?: string;
 }
 
 export interface Question {
@@ -733,8 +738,15 @@ export class Collab extends EventEmitter {
 
   // ---- chat ----
 
-  async say(from: 'agent' | 'person', text: string, file?: string): Promise<Message> {
-    const m: Message = { id: this.id('m'), from, text, at: Date.now(), read: false };
+  async say(from: 'agent' | 'person', text: string, file?: string, anchor?: string): Promise<Message> {
+    const m: Message = {
+      id: this.id('m'),
+      from,
+      text,
+      at: Date.now(),
+      read: false,
+      ...(anchor ? { anchor } : {}),
+    };
     if (file) {
       // Attachments travel inline to every page and subscriber, so they are kept small.
       const size = statSync(file).size;

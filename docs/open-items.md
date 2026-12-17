@@ -54,7 +54,6 @@ Agents and the Workbench window:
 - Marks on the dashboard and ledger pages (`wb.mark` reaches only the Workbench window).
 - `guide.walkthrough` and `demo` with `wb:` targets in the Workbench window.
 - The agent's lock-out of the Workbench window (it covers the page only).
-- A chat message that carries its own anchor.
 
 Capture, records and runs:
 
