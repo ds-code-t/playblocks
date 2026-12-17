@@ -1,6 +1,6 @@
 // Human and agent collaboration state: chat, questions, placements, pointing,
 // walkthroughs, recording, and shared control. One Collab per Workbench process.
-import type { Frame } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -8,6 +8,7 @@ import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/
 import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
 import { currentSettings, notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { type FrameAt, FrameWorlds } from './frameworld.ts';
 import { installOverlay } from './overlay.ts';
 
 /** Floating UI, vendored for overlay placements (see scripts/vendor.ts). */
@@ -311,6 +312,8 @@ export class Collab extends EventEmitter {
   readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
   readonly #didWaiters = new Set<Waiter<string>>();
   #recQueue: Promise<void> = Promise.resolve();
+  /** Each page's child-frame worlds (the recorder and the shield). */
+  readonly #worlds = new WeakMap<Page, FrameWorlds>();
   /** The agent's input in progress: what a frame records meanwhile is the agent's own. */
   #agentActing = 0;
   /** Each page's document, counted: a new one on every main-frame load of a new document. */
@@ -374,11 +377,10 @@ export class Collab extends EventEmitter {
       // Every frame carries the mark: a frame from another origin cannot read the top page's.
       const mark = async (on: boolean) => {
         if (!s.page || s.page.isClosed()) return;
-        await Promise.all(
-          s.page
-            .frames()
-            .map((f) => f.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {})),
-        );
+        await Promise.all([
+          s.page.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {}),
+          this.#worlds.get(s.page)?.call('(v) => (window.__pbAgentActing = v)', on),
+        ]);
       };
       this.#agentActing++;
       await mark(true);
@@ -427,9 +429,15 @@ export class Collab extends EventEmitter {
     if (!this.attached.has(page)) {
       this.attached.add(page);
       await page.exposeBinding('__pbToHost', (src, msg: Record<string, unknown>) => {
-        // A child frame's recorder says which frame it is in, so its element is looked up there.
-        void this.fromPage(s, msg, msg.frame ? src.frame : undefined).catch((e) => this.emit('error', e));
+        if (src.frame !== page.mainFrame()) return;
+        void this.fromPage(s, msg).catch((e) => this.emit('error', e));
       });
+      // Child frames: the recorder and the shield in an isolated world of their own (frameworld.ts).
+      const worlds = new FrameWorlds(page, (msg, at) => {
+        void this.fromPage(s, msg, at).catch((e) => this.emit('error', e));
+      });
+      this.#worlds.set(page, worlds);
+      await worlds.start().catch((e) => this.emit('error', e));
       if (this.overlayOpen)
         await page.addInitScript(() => {
           (window as any).__pbOverlayOpen = true;
@@ -462,9 +470,6 @@ export class Collab extends EventEmitter {
         .catch(() => {});
     if (existsSync(FLOATING)) await page.evaluate(readFileSync(FLOATING, 'utf8')).catch(() => {});
     await page.evaluate(installOverlay).catch(() => {});
-    // Frames already on the page get their recorder and shield now; new ones get them at load.
-    for (const f of page.frames())
-      if (f !== page.mainFrame()) await f.evaluate(installOverlay).catch(() => {});
     await this.push(s);
   }
 
@@ -621,21 +626,15 @@ export class Collab extends EventEmitter {
    * Who drives and whether a recording runs, to the page's child frames: their shield holds the
    * person's input there, and their recorder keeps only text typed since the recording started.
    */
-  async toFrames(s: Session, only?: Frame): Promise<void> {
+  async toFrames(s: Session, only?: FrameAt): Promise<void> {
     if (!s.page || s.page.isClosed()) return;
-    const main = s.page.mainFrame();
-    const frames = only ? [only] : s.page.frames().filter((f) => f !== main);
-    await Promise.all(
-      frames.map((f) =>
-        f
-          .evaluate((m) => (window as any).__pbFromHost?.(m), {
-            type: 'state',
-            control: this.control,
-            recording: this.recording,
-          })
-          .catch(() => {}),
-      ),
-    );
+    await this.#worlds
+      .get(s.page)
+      ?.call(
+        '(m) => window.__pbFromHost?.(m)',
+        { type: 'state', control: this.control, recording: this.recording },
+        only,
+      );
   }
 
   /**
@@ -916,8 +915,8 @@ export class Collab extends EventEmitter {
         // A page held by a dialog answers nothing, and a closed one has nothing left to send.
         if (!page || !this.attached.has(page) || page.isClosed() || this.sessions.get(id).watch?.openDialog)
           continue;
-        for (const f of page.frames())
-          await f.evaluate(() => (window as any).__pbRecFlush?.()).catch(() => undefined);
+        await page.evaluate(() => (window as any).__pbRecFlush?.()).catch(() => undefined);
+        await this.#worlds.get(page)?.call('() => window.__pbRecFlush?.()', null);
       }
       // What a page sent before its flush returned is already queued; an action being turned
       // into a step may queue no more, so the queue is drained until it stays the same.
@@ -932,14 +931,16 @@ export class Collab extends EventEmitter {
   async nodeOf(
     s: Session,
     index: number,
-    frame?: Frame,
+    at?: FrameAt,
   ): Promise<{ snap: Snapshot; node: SNode } | undefined> {
     const snap = await this.sessions.snap(s);
-    const ref = await (frame ?? s.page!).evaluate(
-      ([i, key]) =>
-        (window as any)[Symbol.for(key)]?.byEl.get((window as any).__pbRecEls?.[i]) as string | undefined,
-      [index, 'playblocks.refs'] as const,
-    );
+    const ref = at
+      ? await this.#worlds.get(s.page!)?.refOf(at, index)
+      : await s.page!.evaluate(
+          ([i, key]) =>
+            (window as any)[Symbol.for(key)]?.byEl.get((window as any).__pbRecEls?.[i]) as string | undefined,
+          [index, 'playblocks.refs'] as const,
+        );
     if (!ref) return undefined;
     // Clicks often land on an inner span: use the nearest named, meaningful ancestor.
     let n: SNode | undefined = snap.node(ref);
@@ -948,8 +949,8 @@ export class Collab extends EventEmitter {
     return { snap, node: n?.name ? n : snap.node(ref) };
   }
 
-  async #record(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
-    let hit = await this.nodeOf(s, Number(msg.el), frame).catch(() => undefined);
+  async #record(s: Session, msg: Record<string, unknown>, at?: FrameAt): Promise<void> {
+    let hit = await this.nodeOf(s, Number(msg.el), at).catch(() => undefined);
     const hint = msg.hint as { role: string; name: string; tag: string } | undefined;
     if (!hit && hint?.name) {
       // The page moved on (a submit navigated): describe the element from what the page saw.
@@ -983,11 +984,11 @@ export class Collab extends EventEmitter {
 
   // ---- messages from the page ----
 
-  async fromPage(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
+  async fromPage(s: Session, msg: Record<string, unknown>, at?: FrameAt): Promise<void> {
     switch (msg.type) {
       case 'ready':
         // A child frame's recorder and shield: it only needs to know who drives.
-        if (frame) await this.toFrames(s, frame);
+        if (at) await this.toFrames(s, at);
         else await this.push(s);
         break;
       case 'chat':
@@ -1091,9 +1092,9 @@ export class Collab extends EventEmitter {
         if (!this.recording) break;
         // In a frame from another origin the agent's mark may not be read in time: what a frame
         // sends while the agent acts is the agent's own.
-        if (frame && this.#agentActing > 0) break;
+        if (at && this.#agentActing > 0) break;
         // One recorded action at a time, in the order the page sent them.
-        const run = this.#recQueue.then(() => this.#record(s, msg, frame));
+        const run = this.#recQueue.then(() => this.#record(s, msg, at));
         this.#recQueue = run.catch(() => {});
         await run;
         break;

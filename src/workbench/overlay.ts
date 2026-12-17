@@ -239,6 +239,9 @@ export function installOverlay(): void {
   // recorder: the person's clicks, changes and keys there are sent up as recorded actions, and the
   // Workbench keeps them only while it records. The element is looked up in this frame.
   if (window !== window.top) {
+    // Only in the frame's isolated world (frameworld.ts): a frame sandboxed without scripts runs
+    // none in its own world, and two recorders would send everything twice.
+    if (!w.__pbIsolated) return;
     // Each frame carries its own flag: the Workbench sets it in every frame while the agent acts,
     // since a frame from another origin cannot read the top page's.
     const agentActing = () => !!w.__pbAgentActing;
