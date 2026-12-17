@@ -21,8 +21,8 @@
   /**
    * The Blocks tab: what lands on the canvas, by what it is in a step. Each group holds blocks of
    * the catalog and the words of its kinds, each word under a plain label (never the grammar's
-   * internal kind name). A kind not named here is the grammar's own and shows nowhere: new kinds
-   * need no new rule, only a place here when they are words a step writes.
+   * internal kind name). Which kinds a group lists is the program's (each kind names its group, More
+   * when it names none), so a new kind shows with no change here.
    */
   /** The block every step starts from: first in the tab, above the groups. */
   const FIRST_BLOCK = 'pb_line';
@@ -30,72 +30,34 @@
    * The groups, each block where it is used in a step. A test, a group of tests and a flow are not
    * here: a file holds them, and New (or the canvas's right-click) makes them.
    */
-  const BLOCK_GROUPS = [
-    { name: 'Things', blocks: ['sb_query', 'sb_value'], kinds: ['type', 'valuetype', 'icon'] },
-    { name: 'Actions', blocks: ['sb_do', 'pb_call', 'pb_log'], kinds: ['verb'] },
-    { name: 'Checks', blocks: ['sb_check'], kinds: ['claimverb', 'state'] },
+  const BLOCK_GROUPS_ = [
+    { name: 'Things', blocks: ['sb_query', 'sb_value'] },
+    { name: 'Actions', blocks: ['sb_do', 'pb_call', 'pb_log'] },
+    { name: 'Checks', blocks: ['sb_check'] },
     {
       name: 'Conditions, groups and flows',
       blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever', 'pb_group', 'pb_run', 'pb_lock'],
-      kinds: ['condition'],
     },
-    { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'], kinds: ['relation', 'position'] },
-    {
-      name: 'More',
-      blocks: ['pb_table', 'pb_data', 'pb_step', 'pb_if', 'pb_loop', 'pb_code'],
-      kinds: [
-        'adverb',
-        'unit',
-        'quantifier',
-        'measure',
-        'order',
-        'saveoption',
-        'runoption',
-        'trackoption',
-        'endoption',
-        'mode',
-        'actor',
-      ],
-    },
+    { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'] },
+    { name: 'More', blocks: ['pb_table', 'pb_data', 'pb_step', 'pb_if', 'pb_loop', 'pb_code'] },
   ];
-  /** The Definitions tab: what shapes a run but never lands on the canvas, one level by kind. */
-  const DEF_GROUPS = [
-    ['template', 'Templates'],
-    ['trigger', 'Whenever rows'],
-    ['signal', 'Signals'],
-    ['cause', 'Possible causes'],
-    ['tag', 'Word tags'],
-    ['service', 'Services'],
-    ['secret field', 'Secret fields'],
-    ['shortcut', 'Shortcuts'],
-    ['program', 'Programs'],
-    ['verb way', "Verbs done this profile's way"],
-    ['setting', 'Settings'],
-  ];
-  /** Plain names for the kinds a step writes, as headings inside a group. */
-  const KIND_LABEL = {
-    type: 'Element types',
-    valuetype: 'Value types',
-    icon: 'Icons',
-    verb: 'Actions',
-    claimverb: 'Comparisons',
-    state: 'States',
-    condition: 'Conditions',
-    relation: 'Context words',
-    position: 'Positions',
-    adverb: 'Adverbs',
-    unit: 'Units',
-    quantifier: 'How many',
-    measure: 'Measures',
-    order: 'Orders',
-    saveoption: 'Save options',
-    runoption: 'Run options',
-    trackoption: 'Tracking options',
-    endoption: 'End options',
-    mode: 'Modes',
-    actor: 'Actors',
-    ...Object.fromEntries(DEF_GROUPS),
+  /** Each group with the kinds whose words it lists: the program's (kindGroups, from the schema). */
+  const blockGroups = () => {
+    const groups = window.pbSchema?.kindGroups ?? {};
+    return BLOCK_GROUPS_.map((g) => ({
+      ...g,
+      kinds: Object.keys(groups).filter((k) => groups[k] === g.name),
+    }));
   };
+
+  /**
+   * The Definitions tab (what shapes a run but never lands on the canvas, one level by kind): the
+   * definition kinds listed there, each with its heading, and every kind's name
+   * for people: the registry's and the grammar's (from the schema), never a list of the editor's own.
+   */
+  const DEF_GROUPS_ = () =>
+    (window.pbSchema?.definitionTabs ?? []).map((k) => [k, window.pbSchema.kindLabels?.[k] ?? k]);
+  const KIND_LABEL = new Proxy({}, { get: (_, k) => window.pbSchema?.kindLabels?.[k] });
   const PSEUDO = {
     playwright: {
       name: "Playwright's options",
@@ -239,8 +201,8 @@
   }
   /** The tab and the group a kind is shown in. */
   function placeOf(k) {
-    if (DEF_GROUPS.some(([dk]) => dk === k) || k === 'playwright') return { tab: 'definitions', group: k };
-    const g = BLOCK_GROUPS.find((x) => x.kinds.includes(k));
+    if (DEF_GROUPS_().some(([dk]) => dk === k) || k === 'playwright') return { tab: 'definitions', group: k };
+    const g = blockGroups().find((x) => x.kinds.includes(k));
     return g ? { tab: 'blocks', group: g.name } : null;
   }
   /** Open a kind's branch (and its tab and group). */
@@ -691,7 +653,7 @@
     const out = [];
     const first = cat.blocks.find((b) => b.type === FIRST_BLOCK);
     if (first && fitsBlock(first)) out.push(blockLeaf(first));
-    for (const g of BLOCK_GROUPS) {
+    for (const g of blockGroups()) {
       const blocks = g.blocks
         .map((t) => cat.blocks.find((b) => b.type === t))
         .filter((b) => b && fitsBlock(b));
@@ -798,7 +760,7 @@
     const present = new Set(S.groups.map((g) => g.defKind));
     const out = [];
     if (S.at === ROOT) out.push(playwrightBranch());
-    for (const [k] of DEF_GROUPS) {
+    for (const [k] of DEF_GROUPS_()) {
       if (!present.has(k)) continue;
       out.push(k === 'setting' ? settingsBranch() : kindBranch(k, false));
     }
@@ -1792,7 +1754,7 @@
     const b = window.pbBlockCatalog?.blocks.find((x) => x.type === type);
     if (!b) return null;
     S.tab = 'blocks';
-    const g = BLOCK_GROUPS.find((x) => x.blocks.includes(type));
+    const g = blockGroups().find((x) => x.blocks.includes(type));
     if (g) S.open.add(`g:${g.name}`);
     S.find.blocks = '';
     draw();

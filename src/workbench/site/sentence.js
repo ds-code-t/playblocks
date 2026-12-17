@@ -1610,13 +1610,8 @@ window.pbSentence = (() => {
 
   /** The relation words as a small menu at the pointer, each greyed when the grammar refuses it. */
   /** The kinds of word that say how a phrase is done: comparison adverbs and the options. */
-  const OPTION_KINDS = [
-    ['adverb', 'how'],
-    ['saveoption', 'saving'],
-    ['runoption', 'running'],
-    ['trackoption', 'tracking'],
-    ['endoption', 'ending'],
-  ];
+  /** The kinds of option a phrase may take, each with its word (the grammar's KIND_LABELS). */
+  const OPTION_KINDS = () => window.pbSchema?.optionKinds ?? [];
   /**
    * Every way a phrase could take one of these words, each a line the grammar is asked about: the
    * word in place of one of its kind already there, or put in at each gap between the phrase's
@@ -1639,7 +1634,7 @@ window.pbSentence = (() => {
     const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const has = (piece, w) => new RegExp(`(^|\\s)${esc(w)}(?=\\s|$)`).test(piece);
     const cands = [];
-    for (const [kind, group] of OPTION_KINDS) {
+    for (const [kind, group] of OPTION_KINDS()) {
       const list = words(kind);
       const here = list.filter((w) => parts.some((p, k) => isWord[k] && has(p, w)));
       for (const w of list) {

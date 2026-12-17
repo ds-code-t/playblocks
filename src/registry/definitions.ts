@@ -30,6 +30,12 @@ export interface DefEntry {
 export interface DefKind {
   id: string;
   about: string;
+  /** Its name for people, as a heading over its entries (Element types, Whenever rows …). */
+  label: string;
+  /** The Workbench tab its entries are listed in: with the words, or with the other definitions. */
+  tab?: 'words' | 'definitions';
+  /** For a kind whose entries are words of a step: the Blocks tab group they are listed in. */
+  group?: string;
   /**
    * Where a profile keeps its own of this kind: a map of the settings block (`signals: { … }`),
    * where "off" switches one off, or a list (`causes: [ … ]`), where an entry replacing one by name
@@ -46,74 +52,128 @@ export interface DefKind {
  * three of them are named here as people say them.
  */
 export const DEF_KINDS: DefKind[] = [
-  { id: 'word kind', about: 'A category of words: the forms its words have and the slots they fill.' },
-  { id: 'template', about: 'What may stand next to what in a step, in what order: a pairing of kinds.' },
+  {
+    id: 'word kind',
+    label: 'Word kinds',
+    about: 'A category of words: the forms its words have and the slots they fill.',
+  },
+  {
+    id: 'template',
+    label: 'Templates',
+    tab: 'definitions',
+    about: 'What may stand next to what in a step, in what order: a pairing of kinds.',
+  },
   {
     id: 'type',
+    label: 'Element types',
+    tab: 'words',
+    group: 'Things',
     about: 'An element type: a kind of thing on the screen, found in a context.',
     section: 'types',
     entries: true,
   },
-  { id: 'valuetype', about: 'A value type: a kind of value, written as a literal, read and compared.' },
-  { id: 'state', about: 'A state: something that is or is not true of a thing or a value now.' },
-  { id: 'setting', about: 'A setting on a block, inherited below it and overridden at any level.' },
+  {
+    id: 'valuetype',
+    label: 'Value types',
+    tab: 'words',
+    group: 'Things',
+    about: 'A value type: a kind of value, written as a literal, read and compared.',
+  },
+  {
+    id: 'state',
+    label: 'States',
+    tab: 'words',
+    group: 'Checks',
+    about: 'A state: something that is or is not true of a thing or a value now.',
+  },
+  {
+    id: 'setting',
+    label: 'Settings',
+    tab: 'definitions',
+    about: 'A setting on a block, inherited below it and overridden at any level.',
+  },
   {
     id: 'signal',
+    label: 'Signals',
+    tab: 'definitions',
     about: 'Something to flag in a run: text, a picture or a log line. It never acts.',
     section: 'signals',
   },
   {
     id: 'trigger',
+    label: 'Whenever rows',
+    tab: 'definitions',
     about: 'Something to do when a condition happens while steps run.',
     section: 'whenever',
   },
   {
     id: 'service',
+    label: 'Services',
+    tab: 'definitions',
     about: 'A settings block for a service the project uses, with typed fields.',
     section: 'services',
     entries: true,
   },
   {
     id: 'secret field',
+    label: 'Secret fields',
+    tab: 'definitions',
     about: 'A rule for which fields count as secret, so their values are hidden.',
     section: 'secretFields',
     list: true,
   },
   {
     id: 'verb way',
+    label: "Verbs done this profile's way",
+    tab: 'definitions',
     about: "How a profile does a verb: the steps it runs in the verb's place, for every element.",
     section: 'verbs',
     entries: true,
   },
   {
     id: 'shortcut',
+    label: 'Shortcuts',
+    tab: 'definitions',
     about: 'A keyboard shortcut by name, with its keys on each system.',
     section: 'shortcuts',
     entries: true,
   },
   {
     id: 'program',
+    label: 'Programs',
+    tab: 'definitions',
     about: 'A desktop program by name, with where it is on each system.',
     section: 'programs',
     entries: true,
   },
   {
     id: 'icon',
+    label: 'Icons',
+    tab: 'words',
+    group: 'Things',
     about: 'An icon meaning (close, menu …) and the icon names that stand for it.',
     section: 'icons',
     entries: true,
   },
   {
     id: 'tag',
+    label: 'Word tags',
+    tab: 'definitions',
     about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
   },
   {
     id: 'cause',
+    label: 'Possible causes',
+    tab: 'definitions',
     about: 'A possible cause shown under a failure: when it applies, and what to say.',
     section: 'causes',
     list: true,
   },
-  { id: 'operation', about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.' },
+  {
+    id: 'operation',
+    label: 'Operations',
+    about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.',
+  },
 ];
 
 /** The kinds a profile keeps in a map of its settings block, by section: "off" there switches one off. */

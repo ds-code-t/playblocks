@@ -2758,6 +2758,34 @@ const TAGS: Definitions['tags'] = {
   },
 };
 
+/**
+ * Each word kind's name for people (a heading over its words in the Workbench), and for a kind of
+ * option a phrase may take, the word naming that option in the phrase's menu (how, saving …), and
+ * the Blocks tab group its words are listed in (More when it names none: a new kind needs nothing).
+ * The kinds that are definitions too (element types, value types, states) are named by the
+ * registry's kinds; every other kind outside the structure layer has one here (the test checks).
+ */
+export const KIND_LABELS: Record<string, { label: string; option?: string; group?: string }> = {
+  verb: { label: 'Actions', group: 'Actions' },
+  claimverb: { label: 'Comparisons', group: 'Checks' },
+  condition: { label: 'Conditions', group: 'Conditions, groups and flows' },
+  relation: { label: 'Context words', group: 'Context' },
+  position: { label: 'Positions', group: 'Context' },
+  adverb: { label: 'Adverbs', option: 'how' },
+  unit: { label: 'Units' },
+  quantifier: { label: 'How many' },
+  measure: { label: 'Measures' },
+  order: { label: 'Orders' },
+  saveoption: { label: 'Save options', option: 'saving' },
+  runoption: { label: 'Run options', option: 'running' },
+  trackoption: { label: 'Tracking options', option: 'tracking' },
+  endoption: { label: 'End options', option: 'ending' },
+  mode: { label: 'Modes' },
+  actor: { label: 'Actors' },
+  // The articles are part of every thing: none listed as words of their own.
+  article: { label: 'Articles', group: '' },
+};
+
 /** The shipped words that carry the editor's look tags (a project tags its own words in its grammar). */
 const LOOK_TAGS: Record<string, string[]> = {
   quiet: [

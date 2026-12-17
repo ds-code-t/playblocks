@@ -11,7 +11,7 @@ export {
   LEXEMES,
   type Problem,
 } from './compile.ts';
-export { DEFINITIONS, KINDS, MARKS, TEMPLATES, WORDS } from './definitions.ts';
+export { DEFINITIONS, KIND_LABELS, KINDS, MARKS, TEMPLATES, WORDS } from './definitions.ts';
 export {
   build,
   ENGINE_VERSION,

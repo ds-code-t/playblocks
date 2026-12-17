@@ -6,7 +6,7 @@ import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, ENTRY_SECTIONS, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+import { DEF_KINDS, defineOp, ENTRY_SECTIONS, type OpDef, PbError, lazyModule } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -32,7 +32,7 @@ import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
-import { wordsOffMenus } from '../backbone/index.ts';
+import { KIND_LABELS, wordsOffMenus } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
@@ -224,6 +224,21 @@ export const schemaOp = defineOp({
       typeParts: TYPE_PARTS,
       // The settings panel's rows: each setting's label, kind or choices, and group.
       settingRows: SETTING_ROWS,
+      // Each kind's name for people (the registry's definition kinds, then the grammar's word kinds),
+      // the Workbench tab a definition kind is listed in, and the option word of an option kind.
+      kindLabels: {
+        ...Object.fromEntries(Object.entries(KIND_LABELS).map(([k, v]) => [k, v.label])),
+        ...Object.fromEntries(DEF_KINDS.map((k) => [k.id, k.label])),
+      },
+      definitionTabs: DEF_KINDS.filter((k) => k.tab === 'definitions').map((k) => k.id),
+      optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
+      // The Blocks tab group of each kind whose words a step writes (More when its entry names none).
+      kindGroups: {
+        ...Object.fromEntries(
+          Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.group === '' ? [] : [[k, v.group ?? 'More']])),
+        ),
+        ...Object.fromEntries(DEF_KINDS.flatMap((k) => (k.group ? [[k.id, k.group]] : []))),
+      },
       // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
       wheneverOn: WHENEVER_ON,
       // What an audit covers (the audit module's categories).
