@@ -14,7 +14,6 @@ How it was searched: every table, word list and regular expression in the Workbe
 7. **Word kind names in the menus**: `KIND_LABEL` (`profiles.js`) and `OPTION_KINDS` (`sentence.js`). Master: a label beside each kind in the grammar's definitions.
 8. **Joiners**: `JOINS` (`sentence.js`). Master: the grammar's joiners and marks.
 9. **Quote kinds**: `QUOTES` (`sentence.js`). Master: the grammar's lexer. Waits on Dan's quote kinds answer for what the list holds; the editor reads it either way.
-10. **Playwright option groups**: `PW_TABS` (`app.js`) and `PW_GROUPS` (`profiles.js`), the same list twice. Master: the Playwright option table in the config module.
 11. **If it fails, and true when**: `FAILS` and `TRUE_WHEN` (`blocks.js`). Master: the library's failure modes and condition helpers.
 12. **Parameter types of a new step or function**: `TYPES` (`app.js`). Master: the value type registry.
 13. **Position words without a number**: a word filter in `sentence.js`. Master: the grammar's position words, by their templates.

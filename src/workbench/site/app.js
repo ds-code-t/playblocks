@@ -4600,13 +4600,6 @@
    * as real text (select, copy, edit one character), and where the value comes from. An edit
    * writes it into playwright.config.ts; Reset takes it out again. `at` opens a tab, or one option.
    */
-  const PW_TABS = ['General', 'Run', 'Browser and page', 'Recording'];
-  const PW_TAG = {
-    'your file': 'set here',
-    default: 'default',
-    'needed to run': 'needed to run',
-    "Playwright's default": "Playwright's default",
-  };
   let pwTab = 'General';
   async function showMasterPanel(at = {}) {
     const { pw, st } = state.master ?? (await masterData()) ?? {};
@@ -4652,15 +4645,15 @@
           : typeof o.value === 'string'
             ? o.value
             : JSON.stringify(o.value);
-      return html`<tr class=${`pw-row from-${o.from === 'your file' ? 'own' : 'inherited'}`} data-pw=${o.path}>
+      return html`<tr class=${`pw-row from-${o.mark === 'own' ? 'own' : 'inherited'}`} data-pw=${o.path}>
         <th><b>${o.label}</b><code class="pw-key">${o.path}</code><div class="setting-help muted">${o.help}</div>${
           o.note ? html`<div class="setting-help">⚠ ${o.note}</div>` : ''
         }</th>
         <td><input type="text" .value=${live(text)} placeholder=${o.unset ? 'not set' : ''} ?readonly=${fixed}
           title=${o.code ? 'worked out in code: edit it in the file' : fixed ? 'PlayBlocks needs this to run' : 'Edit it to set it here'}
           @change=${(e) => write(o, e.target.value.trim()).catch((err) => status(err.message, true))}></td>
-        <td class="pw-from"><span class="pw-tag">${PW_TAG[o.from] ?? o.from}</span>${
-          o.from === 'your file'
+        <td class="pw-from"><span class="pw-tag">${o.tag ?? o.from}</span>${
+          o.mark === 'own'
             ? html` <button type="button" class="pin" title="Take it out of playwright.config.ts: the default again" @click=${() => reset([o.path]).catch((e) => status(e.message, true))}>Reset to default</button>`
             : ''
         }</td></tr>`;
@@ -4669,9 +4662,9 @@
       const [all] = await call('pwconfig.options');
       $('#pw-all-count').textContent = `${all.count}, Playwright ${all.version ?? '?'}`;
       const of = (t) => all.options.filter((o) => (t === 'General' ? o.general : o.group === t));
-      const own = of(pwTab).filter((o) => o.from === 'your file');
+      const own = of(pwTab).filter((o) => o.mark === 'own');
       draw(
-        html`<div class="pw-tabs" role="tablist" aria-label="Playwright's options">${PW_TABS.map(
+        html`<div class="pw-tabs" role="tablist" aria-label="Playwright's options">${(all.groups ?? []).map(
           (t) =>
             html`<button type="button" role="tab" data-pwtab=${t} aria-selected=${t === pwTab ? 'true' : 'false'} @click=${() => {
               pwTab = t;

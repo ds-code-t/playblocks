@@ -198,6 +198,9 @@ export function removePwConfig(cwd: string, path: string): string {
   return file;
 }
 
+/** The groups Playwright's options are shown in: General (the ones most projects set) first. */
+export const PW_GROUPS = ['General', 'Run', 'Browser and page', 'Recording'] as const;
+
 export interface PwOption {
   /** workers, use.video ... */
   path: string;
@@ -205,7 +208,7 @@ export interface PwOption {
   label: string;
   /** One of the options most projects set: shown first, on General as well as in its group. */
   general?: true;
-  group: 'Run' | 'Browser and page' | 'Recording';
+  group: Exclude<(typeof PW_GROUPS)[number], 'General'>;
   /** The type as Playwright declares it, shortened. */
   type: string;
   /** Playwright's own description, first sentences. */

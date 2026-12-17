@@ -747,7 +747,6 @@
    * playwright.config.ts, the project's, so they show at the project only. A click opens the
    * option in its tab.
    */
-  const PW_GROUPS = ['General', 'Run', 'Browser and page', 'Recording'];
   function playwrightBranch() {
     if (!S.pw) {
       S.pw = [];
@@ -755,6 +754,7 @@
         .call('pwconfig.options', {})
         .then(([r]) => {
           S.pw = r?.options ?? [];
+          S.pwGroups = r?.groups ?? [];
           draw();
         })
         .catch(() => {});
@@ -767,30 +767,26 @@
       "Playwright's options",
       S.pw.length || '',
       () =>
-        PW_GROUPS.filter((g) => inGroup(g).length).map((g) =>
-          branch(
-            `pw:${g}`,
-            g,
-            inGroup(g).length,
-            () => inGroup(g).map((o) => pwLeaf(o, g)),
-            nothing,
-            undefined,
-            () => openPlaywright({ group: g }),
+        (S.pwGroups ?? [])
+          .filter((g) => inGroup(g).length)
+          .map((g) =>
+            branch(
+              `pw:${g}`,
+              g,
+              inGroup(g).length,
+              () => inGroup(g).map((o) => pwLeaf(o, g)),
+              nothing,
+              undefined,
+              () => openPlaywright({ group: g }),
+            ),
           ),
-        ),
       nothing,
       undefined,
       () => openPlaywright({ group: 'General' }),
     );
   }
-  const PW_FROM = {
-    'your file': ['m-own', 'set here'],
-    default: ['m-inherited', 'default'],
-    'needed to run': ['m-locked', 'needed to run'],
-    "Playwright's default": ['m-inherited', "Playwright's default"],
-  };
   function pwLeaf(o, g) {
-    const [cls, tag] = PW_FROM[o.from] ?? ['m-inherited', o.from];
+    const [cls, tag] = [`m-${o.mark ?? 'inherited'}`, o.tag ?? o.from];
     const value = o.code ? '(code)' : o.unset ? '' : String(o.value ?? '');
     return html`<li role="treeitem" class=${`pf-entry pf-pw ${cls}`} data-pw=${o.path} title=${`${o.help}${value ? `\nValue: ${value}` : ''}`}
       @click=${(e) => {

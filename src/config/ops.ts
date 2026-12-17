@@ -2,7 +2,14 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
 import { defineOp, type OpDef, PbError, raceSignal } from '../registry/index.ts';
-import { PW_OVERLAPS, pwOptionsCatalog, readPwConfig, removePwConfig, writePwConfig } from './pwconfig.ts';
+import {
+  PW_GROUPS,
+  PW_OVERLAPS,
+  pwOptionsCatalog,
+  readPwConfig,
+  removePwConfig,
+  writePwConfig,
+} from './pwconfig.ts';
 import { defaultConfig } from './defaults.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
 import { workbenchLaunch } from './launch.ts';
@@ -289,6 +296,17 @@ export const pwconfigSet = defineOp({
   },
 });
 
+/**
+ * Where an option's value comes from, with the short tag shown beside it and how it is marked: its
+ * own (set here), inherited (a default), or locked (PlayBlocks needs it to run).
+ */
+const PW_FROM: Record<string, { tag: string; mark: 'own' | 'inherited' | 'locked' }> = {
+  'your file': { tag: 'set here', mark: 'own' },
+  default: { tag: 'default', mark: 'inherited' },
+  'needed to run': { tag: 'needed to run', mark: 'locked' },
+  "Playwright's default": { tag: "Playwright's default", mark: 'inherited' },
+};
+
 /** What PlayBlocks needs to run at all (its reporter, its run start and end, what it never reads as tests). */
 const PW_NEEDED = new Set(['reporter', 'globalSetup', 'globalTeardown', 'testIgnore']);
 
@@ -326,7 +344,13 @@ export const pwconfigOptions = defineOp({
           ...(PW_OVERLAPS[o.path] && m && m.value !== 'off' ? { note: PW_OVERLAPS[o.path] } : {}),
         };
       });
-    return { file: file.file, version: cat.version, count: rows.length, options: rows };
+    return {
+      file: file.file,
+      version: cat.version,
+      count: rows.length,
+      groups: PW_GROUPS,
+      options: rows.map((r) => ({ ...r, ...PW_FROM[r.from] })),
+    };
   },
 });
 
