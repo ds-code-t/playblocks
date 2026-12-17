@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (387)
+## Operation (389)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -209,8 +209,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `phrases` | Every sentence form the step grammar reads, with an example of each (plus project sentences) | `npx playblocks phrases` |
 | `phrases.schema` | The step grammar as data (verbs, slots, states, comparisons, save targets, actors, categories), for building blocks | `npx playblocks phrases.schema` |
 | `point` | Ask the person to click an element; returns its ref, role, name, and identity | `npx playblocks point [prompt]` |
-| `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective Pega --section types --inherited` |
+| `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective Pega --section types --inherited` |
 | `profile.entry` | Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry). To switch one off: defs.change <entry> --action off | `npx playblocks profile.entry <name> --section <section> --key <key> --action <action>` |
+| `profile.export` | A profile's resolved view as a standalone profile (profiles/<to>/), each entry's origin noted | `npx playblocks profile.export Pega/Claims --to Claims-standalone` |
 | `profile.grammar` | A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written | `npx playblocks profile.grammar Pega --action remove --key Button` |
 | `profile.include` | Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from) | `npx playblocks profile.include Claims Pega` |
 | `profile.learn` | Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before | `npx playblocks profile.learn <files> --app <app> --env <env>` |
@@ -232,6 +233,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pwconfig.reset` | Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again | `npx playblocks pwconfig.reset <path>` |
 | `pwconfig.set` | Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments | `npx playblocks pwconfig.set <path> <value>` |
 | `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out; and the plain values PlayBlocks sets by default (its defaults block shows them, view only) | `npx playblocks pwconfig.show` |
+| `query.view` | Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported | `npx playblocks query.view 'the "Save" Button in the "Main" Section' --claim "is enabled"` |
 | `record.list` | Steps recorded so far | `npx playblocks record.list` |
 | `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
 | `record.stop` | Stop recording and return the recorded steps, including what the page sends late (it is flushed first) | `npx playblocks record.stop` |

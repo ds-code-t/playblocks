@@ -26,7 +26,7 @@ test('a query drawn on the page: its places, the element it picks, the claim las
   assert.ok(started.ok, JSON.stringify(started.err));
   const r = await agent('query.view', 'the "Save" Button in the "Main" Section', '--claim', 'is enabled');
   assert.ok(r.ok, JSON.stringify(r.err));
-  const placed = (r.items?.[0] as { placed: { kind: string; text: string }[] }).placed;
+  const placed = (r.items![0] as { placed: { kind: string; text: string }[] }).placed;
   assert.deepEqual(
     placed.map((p) => [p.kind, p.text]),
     [

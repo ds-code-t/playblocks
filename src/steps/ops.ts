@@ -415,7 +415,7 @@ export const profileIncludeOp = defineOp({
 export const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   summary:
-    "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional)",
+    "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional)",
   example: 'npx playblocks profile.effective Pega --section types --inherited',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
@@ -444,8 +444,7 @@ export const profileEffectiveOp = defineOp({
  */
 export const profileExportOp = defineOp({
   name: 'profile.export',
-  summary:
-    "Write a profile's resolved view as a standalone profile: every entry in force that is not PlayBlocks' own (element types, verbs, shortcuts, programs, icons, services, possible causes, secret fields, and the words of its grammar) copied into profiles/<to>/, each with where it came from as a note; the new profile reads alone, without the profiles it was resolved from",
+  summary: "A profile's resolved view as a standalone profile (profiles/<to>/), each entry's origin noted",
   example: 'npx playblocks profile.export Pega/Claims --to Claims-standalone',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -453,9 +452,9 @@ export const profileExportOp = defineOp({
       type: 'string',
       required: true,
       pos: 0,
-      desc: 'the profile to resolve (nested: Pega/Claims; default for the project)',
+      desc: 'the profile (default: the project)',
     },
-    to: { type: 'string', required: true, desc: 'the new profile folder, at the top of profiles/' },
+    to: { type: 'string', required: true, desc: 'the new profile' },
   },
   async run(i: { name: string; to: string }, ctx) {
     const { effectiveProfile } = await import('./profiles.ts');

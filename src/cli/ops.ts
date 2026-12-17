@@ -73,7 +73,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
     group: 'collab',
     summary:
       'With the person: chat, questions, guides, tutorials, the examples gallery, scratch area, pause and the run trail',
-    ops: ['chat', 'ask', 'guide', 'tutorial', 'gallery', 'scratch', 'pause', 'trail'],
+    ops: ['chat', 'ask', 'guide', 'query', 'tutorial', 'gallery', 'scratch', 'pause', 'trail'],
   },
   {
     group: 'sentences',

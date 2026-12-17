@@ -142,6 +142,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   chat: 'workbench',
   ask: 'workbench',
   guide: 'workbench',
+  query: 'workbench',
   palette: 'workbench',
   wb: 'workbench',
   tutorial: 'workbench',

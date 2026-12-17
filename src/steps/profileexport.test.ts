@@ -42,7 +42,7 @@ test('a profile exported as a standalone profile keeps every entry, each with wh
   // It reads alone: its own entries are its own.
   const e = await run('profile.effective', 'Flat');
   assert.ok(e.ok, JSON.stringify(e));
-  const entries = (e.items?.[0] as { entries: { section: string; key: string; from: string }[] }).entries;
+  const entries = (e.items![0] as { entries: { section: string; key: string; from: string }[] }).entries;
   assert.equal(entries.find((x) => x.section === 'verbs' && x.key === 'select')?.from, 'Flat');
   assert.equal(entries.find((x) => x.section === 'types' && x.key.toLowerCase() === 'field')?.from, 'Flat');
   // A second export to the same name is refused.
