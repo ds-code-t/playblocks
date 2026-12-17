@@ -6086,6 +6086,42 @@
   }
   window.pbReportGui = reportGui;
 
+  /**
+   * The lock-out: while the agent drives, the person's clicks and keys in the window are held (the
+   * agent's own actions go on), so the two never fight over the canvas; the top bar's Take control
+   * and the Chat stay reachable.
+   */
+  function lockOut(on) {
+    let shield = $('#agent-shield');
+    if (!on) {
+      shield?.remove();
+      return;
+    }
+    if (shield) return;
+    shield = document.createElement('div');
+    shield.id = 'agent-shield';
+    shield.setAttribute('role', 'status');
+    shield.innerHTML =
+      '<div><b>The agent is driving.</b> Your clicks and keys here wait until you take control. <button type="button">Take control</button></div>';
+    shield.querySelector('button').addEventListener('click', () => $('#take').click());
+    for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick', 'wheel', 'contextmenu'])
+      shield.addEventListener(type, (ev) => {
+        if (ev.target.closest('button')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
+    document.body.append(shield);
+  }
+  // Keys are held too, except in the Chat (the person can still talk to the agent).
+  document.addEventListener(
+    'keydown',
+    (ev) => {
+      if (!$('#agent-shield') || ev.target.closest?.('#chat-panel, #chat-text, .chat')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    },
+    true,
+  );
   // ---- chat and live events ----
   const chat = window.pbApi.chat(document);
   events((e) => {
@@ -6098,6 +6134,7 @@
       $('#control-chip').dataset.driver = e.control || 'nobody';
       $('#take').hidden = e.control === 'person';
       $('#release').hidden = e.control !== 'person';
+      lockOut(e.control === 'agent');
       recording = !!e.recording;
       $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
       if (e.palette) {

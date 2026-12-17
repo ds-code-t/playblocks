@@ -2410,3 +2410,31 @@ g.sb-s.sb-held > .blocklyPath {
 g.sb-s.blocklyCollapsed:not(.sb-query) > .blocklyPath {
   stroke-width: 2px;
 }
+
+/* The lock-out while the agent drives: the work area is held; the top bar and the Chat are not. */
+#agent-shield {
+  position: fixed;
+  inset: 48px 0 0 0;
+  z-index: 40;
+  background: color-mix(in srgb, #64748b 12%, transparent);
+  cursor: not-allowed;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+#agent-shield > div {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 13px;
+  cursor: default;
+}
+#agent-shield button {
+  margin-left: 8px;
+}
+body:has(#agent-shield) #chat-panel {
+  position: relative;
+  z-index: 41;
+}

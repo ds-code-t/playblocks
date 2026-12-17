@@ -52,7 +52,6 @@ Agents and the Workbench window:
 
 - A size and time budget for `wb.snap`, set from a measured Windows run.
 - Marks on the dashboard and ledger pages (`wb.mark` reaches only the Workbench window).
-- The agent's lock-out of the Workbench window (it covers the page only).
 
 Capture, records and runs:
 
