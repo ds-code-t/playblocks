@@ -1317,11 +1317,14 @@
   }
   /** The word list in force for typed steps: the grammar's words, the types, verbs, actors and keys. */
   let vocab;
+  let vocabOf;
   function wordCheck(text) {
     const L = window.pbLex;
     const W = window.pbWordCheck;
     if (!L || !W) return { completions: [], unknown: [] };
-    if (!vocab) {
+    // Made again when the grammar is read again (a word defined, a tag switched).
+    if (!vocab || vocabOf !== window.pbSchema) {
+      vocabOf = window.pbSchema;
       const sc = window.pbSchema || {};
       const cap = (n) => String(n).replace(/\b\w/g, (x) => x.toUpperCase());
       const types = [];
@@ -1412,7 +1415,20 @@
     };
     // Autocomplete and spell check from the word list in force: Tab takes the first
     // completion; a misspelt word offers the closest known one. Quoted values and slots are never checked.
+    // A word another profile defines is a greyed hint saying where it lives.
     let words = { completions: [], unknown: [] };
+    const elsewhere = new Map();
+    call('grammar.words', {})
+      .then(([all]) => {
+        for (const e of all.entries ?? [])
+          if (e.where?.length)
+            elsewhere.set(
+              e.key.toLowerCase(),
+              e.where.map((w) => (w.from === 'project' ? 'the project' : w.from)).join(', '),
+            );
+        drawWords();
+      })
+      .catch(() => {});
     const drawWords = () => {
       words = wordCheck(q.value);
       draw(
@@ -1426,10 +1442,25 @@
         }${words.unknown.map(
           (u) =>
             html` <span class="spell" title="Not in the word list in force">“${u.word}”${
+              elsewhere.has(u.word.toLowerCase())
+                ? html` <span class="muted elsewhere">defined in ${elsewhere.get(u.word.toLowerCase())}, not here</span>`
+                : ''
+            }${
               u.suggestion
                 ? html`: did you mean <button type="button" class="word" @click=${() => takeWord(u, u.suggestion)}>${u.suggestion}</button>?`
                 : ': not a word PlayBlocks knows'
-            }</span>`,
+            } <button type="button" class="word define" title="Make it a word of the grammar, in the profile this step is under" @click=${async () => {
+              // The picker steps aside while the word is defined, then comes back with the same text.
+              const target = pickerTarget;
+              const typed = q.value;
+              dlg.close();
+              const at = target?.after ?? target?.phrase ?? null;
+              const done = await window.pbProfiles?.defineWord?.(u.word, at);
+              await openPicker(target);
+              q.value = typed;
+              q.oninput();
+              if (done) status(`"${u.word}" is a word of the grammar now`);
+            }}>define “${u.word}” in …</button></span>`,
         )}`,
         $('#picker-words'),
       );

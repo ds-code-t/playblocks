@@ -66,9 +66,11 @@
       for (const x of fields) {
         const l = document.createElement('label');
         l.textContent = `${x.label} `;
-        const i = document.createElement('input');
+        // A field with options is a choice: [value, label] pairs.
+        const i = document.createElement(x.options ? 'select' : 'input');
         i.name = x.name;
-        i.value = x.value ?? '';
+        for (const [v, t] of x.options ?? []) i.append(new Option(t, v));
+        i.value = x.value ?? (x.options ? x.options[0]?.[0] : '') ?? '';
         if (x.placeholder) i.placeholder = x.placeholder;
         l.append(i);
         f.append(l);
@@ -86,7 +88,7 @@
         done(Object.fromEntries(fields.map((x) => [x.name, f.elements[x.name].value])));
       });
       el.append(f);
-      f.querySelector('input')?.focus();
+      f.querySelector('input, select')?.focus();
     });
   }
   /**

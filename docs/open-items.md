@@ -42,7 +42,6 @@ The editor:
 
 - The look of nesting and folding: thin walls at rest, a click thickens a piece and its containers, a double-click folds a piece into a pill, a line's nested steps fold behind an arrow ("2 steps").
 - Per-term allow-lists: defining a term shows the editor's menus with a check box on each entry; both sides must allow a pairing; a refused one is greyed with its reason ("the Textbox does not accept checked").
-- A typed word that matches nothing offers "define 'Promo banner' in …", starting at the current flow and warning for a wider scope; until defined, the step is marked and does not run. Words defined outside the current scope show as greyed suggestions with where they live.
 - With a block selected, blocks of the profile's tree that cannot attach are greyed with the reason; while dragging, the slots that would take the block light up.
 - The query view: clicking a query draws what it means on the page (nested boxes for `in` and `with`, the picked item lit, the claim last). The query object itself (one outlined block, folded with its parts, opened in place) is built.
 - Dead-code shading: a step that can never run (under `for no`, an else after `if true`) is shaded, with the reason on hover.

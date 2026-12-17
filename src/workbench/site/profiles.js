@@ -1182,6 +1182,54 @@
     }
   }
 
+  /**
+   * "Define … in …": a typed word the grammar does not know becomes a definition of the profile the
+   * step is under (or one around it, which reaches further: the choice says so). Its kind, what it
+   * means and an example are asked in place; it goes through defs.add, with that operation's checks.
+   */
+  const DEFINE_KINDS = [
+    ['state', 'a state (the Case is archived)'],
+    ['verb', 'an action (archive the Case)'],
+    ['element type', 'an element type (the Order Card)'],
+    ['value type', 'a value type (a Ticket ID)'],
+    ['adverb', 'an adverb (archive it quietly)'],
+    ['relation', 'a relation (the Row under the Header)'],
+  ];
+  async function defineWord(word, block) {
+    const here = block ? profileAt(block) : 'default';
+    const chain = here === 'default' ? [] : here.split('/').map((_, k, a) => a.slice(0, k + 1).join('/'));
+    const places = [...chain.reverse(), 'default'].map((name, k) => [
+      ptrOf(name),
+      `${name === 'default' ? 'the project' : `the ${name} profile`}${k ? ' (wider: every test under it)' : ''}`,
+    ]);
+    openDetails(undefined);
+    detailsHandler.label = `Define ${word}`;
+    const v = await window.pbInline.form(
+      box(),
+      `Define "${word}"`,
+      [
+        { name: 'kind', label: 'It is', options: DEFINE_KINDS },
+        { name: 'key', label: 'Written', value: word },
+        { name: 'at', label: 'In', options: places },
+        { name: 'about', label: 'What it means' },
+        { name: 'example', label: 'An example line' },
+      ],
+      'Define',
+    );
+    if (!v?.key) return false;
+    try {
+      const value = { ...(v.about ? { about: v.about } : {}), ...(v.example ? { example: v.example } : {}) };
+      await call('defs.add', { at: v.at, kind: v.kind, key: v.key, value });
+      status(`Defined ${v.key} in ${labelOf(v.at)}`);
+      await window.pbReloadSchema?.();
+      await refresh();
+      return true;
+    } catch (err) {
+      status(err.message, true);
+      return false;
+    }
+  }
+
   // ---- the right-click menu ----
   let menuEl;
   function closeMenu() {
@@ -1730,5 +1778,6 @@
     openMap,
     current,
     dropLine,
+    defineWord,
   };
 })();
