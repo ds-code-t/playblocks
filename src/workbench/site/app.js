@@ -804,17 +804,96 @@
           <p><code id="pill-text">${P.write(st)}</code></p>
           ${
             ref() || st.kind === 'key'
-              ? html`<button type="button" id="pill-data" @click=${() =>
-                  openData((st.base || '').split(/[.[]/)[0], (copy) => {
-                    for (const x of Object.keys(st)) delete st[x];
-                    Object.assign(st, { kind: 'value', type: 'object', value: JSON.stringify(copy) });
-                    sync();
-                  })}>Open the data</button>`
+              ? html`<div id="pill-data-choices">Its data:
+                  <button type="button" id="pill-delta" ?disabled=${!wholeItem()}
+                    title=${wholeItem() ? 'A change for this step only, kept as changes on the reference: the original stays as it is, and later changes to it still come through' : 'For a whole data item ({{users}}): this reference reaches into one'} @click=${() =>
+                      openData(String(st.base).trim(), (copy) =>
+                        changeJustHere(copy),
+                      )}>Change just here</button>
+                  <button type="button" id="pill-copy" title="A copy of the data in this step, cut off from the original" @click=${() =>
+                    openData((st.base || '').split(/[.[]/)[0], (copy) => {
+                      for (const x of Object.keys(st)) delete st[x];
+                      Object.assign(st, { kind: 'value', type: 'object', value: JSON.stringify(copy) });
+                      sync();
+                    })}>Make my own copy</button>
+                  <button type="button" id="pill-data" title="Edit the data file itself: every step that uses it sees the change" @click=${() =>
+                    openData((st.base || '').split(/[.[]/)[0])}>Edit the original</button></div>`
               : ''
-          }`,
+          }
+          ${deltaTree()}`,
         $('#pill-body'),
       );
     };
+    /** A reference to a whole data item (a plain key, no path into it): what a delta is made on. */
+    const wholeItem = () => st.kind === 'ref' && /^[\w$-]+$/.test(String(st.base ?? '').trim());
+    /** The delta a pill holds ({{({"$delta": …})}}), or undefined. */
+    function deltaOf() {
+      if (st.kind !== 'expr') return undefined;
+      try {
+        const d = JSON.parse(String(st.base ?? '').replace(/^\(|\)$/g, ''));
+        return d && typeof d === 'object' && typeof d.$delta === 'string' ? d : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    /** A delta's changes as a tree: each path's parts nested, the change at its leaf. */
+    function deltaTree() {
+      const d = deltaOf();
+      if (!d) return '';
+      const root = {};
+      for (const c of d.changes ?? []) {
+        let at = root;
+        const parts = String(c.path ?? '').split('.');
+        for (const [k, p] of parts.entries()) {
+          at[p] ??= {};
+          if (k === parts.length - 1) at[p].$change = c;
+          at = at[p];
+        }
+      }
+      const said = (c) =>
+        c.op === 'set' ? `set to ${JSON.stringify(c.value)}` : c.op === 'delete' ? 'taken out' : c.op;
+      const tree = (o) =>
+        html`<ul>${Object.entries(o)
+          .filter(([k]) => k !== '$change')
+          .map(
+            ([k, v]) =>
+              html`<li><code>${k}</code>${v.$change ? html` <span class="muted">${said(v.$change)}</span>` : ''}${tree(v)}</li>`,
+          )}</ul>`;
+      return html`<fieldset id="pill-delta-tree"><legend>Changed just here, on <code>${d.$delta}</code></legend>${tree(root)}</fieldset>`;
+    }
+    /** The copy's differences from the original, as changes on the reference: a delta. */
+    async function changeJustHere(copy) {
+      const ref = String(st.base ?? st.path ?? '').trim();
+      try {
+        const [o] = await call('delta.make', { ref, changes: [] });
+        const changes = [];
+        const walk = (a, b, at) => {
+          if (
+            a &&
+            b &&
+            typeof a === 'object' &&
+            typeof b === 'object' &&
+            !Array.isArray(a) &&
+            !Array.isArray(b)
+          ) {
+            for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+              const p = at ? `${at}.${k}` : k;
+              if (!(k in b)) changes.push({ op: 'delete', path: p });
+              else walk(a[k], b[k], p);
+            }
+            return;
+          }
+          if (JSON.stringify(a) !== JSON.stringify(b)) changes.push({ op: 'set', path: at, value: b });
+        };
+        walk(o.value, copy, '');
+        const [r] = await call('delta.make', { ref, changes });
+        for (const x of Object.keys(st)) delete st[x];
+        Object.assign(st, { kind: 'expr', base: `(${P.spacedJson(r.delta)})` });
+        sync();
+      } catch (e) {
+        status(e.message, true);
+      }
+    }
     // Each change goes straight into the block, as one undoable event group for the whole visit.
     const group = Blockly.utils.idGenerator.genUid();
     let applied = io.get();
@@ -876,7 +955,8 @@
       }
     };
     const outside = (e) => {
-      if (mag.contains(e.target)) return;
+      // The data dialog the picker opened is part of the visit.
+      if (mag.contains(e.target) || e.target.closest?.('#data-dialog')) return;
       close();
     };
     const esc = (e) => {

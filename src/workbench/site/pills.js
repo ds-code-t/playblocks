@@ -510,6 +510,20 @@
     }
   }
 
+  /**
+   * A value as JSON with a space inside every brace and bracket (`{ "a": { "b": 1 } }`), so a value
+   * written inside a template never holds the `}}` that would end it.
+   */
+  function spacedJson(v) {
+    if (Array.isArray(v)) return v.length ? `[ ${v.map(spacedJson).join(', ')} ]` : '[]';
+    if (v && typeof v === 'object') {
+      const e = Object.entries(v).filter(([, x]) => x !== undefined);
+      return e.length
+        ? `{ ${e.map(([k, x]) => `${JSON.stringify(k)}: ${spacedJson(x)}`).join(', ')} }`
+        : '{}';
+    }
+    return JSON.stringify(v);
+  }
   /** Names the user can't write bare in JSONata are backticked (the tree picker writes them). */
   function pathName(name) {
     return /^[A-Za-z_$][\w$]*$/.test(name) &&
@@ -580,6 +594,9 @@
       return k === 'live' ? 'live' : k === 'constant' ? 'run-constant' : 'normal';
     }
     if (p.kind === 'file' || p.kind === 'key') return 'external';
+    // A change just here on a reference keeps the reference's own style.
+    const delta = p.kind === 'expr' && /"\$delta"\s*:\s*"([^"]+)"/.exec(String(p.base ?? ''));
+    if (delta) return styleOf(`{{${delta[1]}}}`);
     if (p.kind === 'ref') {
       const head = /^`?([^`.[\s]+)/.exec(String(p.base ?? '').trim())?.[1];
       if (head && known.secrets.has(head)) return 'secret';
@@ -607,6 +624,7 @@
     listItems,
     splitArgs,
     taggedSpans,
+    spacedJson,
   };
   globalThis.pbPills = api;
 })();

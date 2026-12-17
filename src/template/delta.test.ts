@@ -13,7 +13,7 @@ import {
   payloadPatch,
   payloadTree,
 } from './deltaops.ts';
-import { resolveDeep } from './index.ts';
+import { resolve, resolveDeep } from './index.ts';
 
 const run = <T>(op: { run: (i: never, c: never) => unknown }, i: unknown, cwd: string) =>
   op.run(i as never, { cwd } as never) as T;
@@ -69,6 +69,17 @@ test('a delta stays a reference: worked out when used, pinned to the commit and 
   assert.match(made.delta.base.commit, /^[0-9a-f]{40}$/);
   assert.deepEqual(made.value, { name: 'Ada', role: 'guest' });
   assert.deepEqual(resolveDeep({ body: made.delta }, { cwd: dir }), { body: { name: 'Ada', role: 'guest' } });
+  // Written as a value in a step ({{( … )}}, a space inside each brace so no }} ends it early), it is
+  // worked out the same way.
+  const spaced = (v: unknown): string =>
+    Array.isArray(v)
+      ? `[ ${v.map(spaced).join(', ')} ]`
+      : v && typeof v === 'object'
+        ? `{ ${Object.entries(v)
+            .map(([k, x]) => `${JSON.stringify(k)}: ${spaced(x)}`)
+            .join(', ')} }`
+        : JSON.stringify(v);
+  assert.deepEqual(resolve(`{{(${spaced(made.delta)})}}`, { cwd: dir }), { name: 'Ada', role: 'guest' });
   // The original changes: the change shows through; the stale delete is reported, then dropped.
   writeFileSync(file, 'name: Ada Lovelace\nrole: admin\n');
   resetTree();

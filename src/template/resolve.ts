@@ -1260,7 +1260,10 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
   holeDepth++;
   try {
     // A masked span ([~mask: secret~]) keeps only its key from here on.
-    const v = sealMasks(resolveTemplate(template, opts));
+    let v = sealMasks(resolveTemplate(template, opts));
+    // A delta written as the value ({{({"$delta": "users.ada", "changes": [...]})}}): the original
+    // as it is now, with the changes laid on top.
+    if (isDelta(v)) v = resolveDeep(v, opts);
     if (top && order.length && fillListeners.length) {
       const e: FillEvent = {
         before: maskText(template),
