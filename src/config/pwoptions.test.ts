@@ -17,6 +17,14 @@ test('the catalog comes from the installed Playwright, with its descriptions', (
   assert.equal(video.group, 'Recording');
   assert.match(video.help, /video/i);
   assert.ok(c.options.some((o) => o.path === 'workers' && o.group === 'Run'));
+  // Plain names: General's own, else the key spelt out; `use` is the block, not an option.
+  assert.equal(c.options.find((o) => o.path === 'use.headless')!.label, 'Headless (no browser window)');
+  assert.equal(c.options.find((o) => o.path === 'use.acceptDownloads')!.label, 'Accept downloads');
+  assert.equal(c.options.find((o) => o.path === 'use.baseURL')!.general, true);
+  assert.equal(
+    c.options.some((o) => o.path === 'use'),
+    false,
+  );
 });
 
 test("PlayBlocks sets none of Playwright's features by default", () => {
@@ -41,6 +49,12 @@ test('setting writes one line, reset takes it out; sources and overlap notes', a
   assert.equal(video.from, 'your file');
   assert.match(video.note ?? '', /not masked/);
   assert.equal(rows.find((r) => r.path === 'use.trace')!.unset, true);
+  // PlayBlocks' own values are its defaults (changeable); its plumbing is needed to run.
+  const run = (await cli('pwconfig', 'options', '--group', 'Run')).items![0] as {
+    options: { path: string; from: string }[];
+  };
+  assert.equal(run.options.find((r) => r.path === 'retries')!.from, 'default');
+  assert.equal(run.options.find((r) => r.path === 'reporter')!.from, 'needed to run');
   assert.ok((await cli('pwconfig', 'reset', 'use.video')).ok);
   assert.equal(readFileSync(file, 'utf8'), before);
 });

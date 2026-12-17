@@ -12,7 +12,6 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 Built in this order; each step deleted from here when it is built.
 
-4. **Playwright's options are rows of Definitions**, each with a plain name and its real key small under it, all searchable. Its tab opens on General, the options people touch (browser, show the browser window, screenshots, video, trace, viewport, base URL, timeout, retries, workers), then tabs in Playwright's own structure; they are the same settings, so a change in one place is the change everywhere.
 5. **Inherited values read clearly.** A value still coming from PlayBlocks, however many profiles down, says "default"; one from a profile above says which. The value is real text in its box (select, copy, edit one character); an edit makes it this profile's own. Reset here (the parent's value), reset to any profile above (from the breadcrumb), and reset to default (PlayBlocks' own), on one setting, a group or the whole profile; clearing the box is a value, never a reset. After a PlayBlocks upgrade, a short "defaults changed" list: keep the new value or pin the old one.
 6. **New is the same everywhere**: File ▸ New (test, flow, data), a + in each Explorer tab's header, and right-click a folder ▸ New….
 7. **The Data tree starts at the data folder.** Add a container by name: under a folder it is a new YAML file, under a file a key. A file is split into a folder by hand.

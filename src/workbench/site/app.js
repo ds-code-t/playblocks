@@ -4252,55 +4252,105 @@
     await window.pbDocs.overview();
     window.pbProfiles?.show('project', 'playwright');
   }
-  async function showMasterPanel() {
+  /**
+   * Playwright's options in their tab: General first (the ones most projects set), then a tab per
+   * part of Playwright's own structure. Each row: its plain name, its key small under it, its value
+   * as real text (select, copy, edit one character), and where the value comes from. An edit
+   * writes it into playwright.config.ts; Reset takes it out again. `at` opens a tab, or one option.
+   */
+  const PW_TABS = ['General', 'Run', 'Browser and page', 'Recording'];
+  const PW_TAG = {
+    'your file': 'set here',
+    default: 'default',
+    'needed to run': 'needed to run',
+    "Playwright's default": "Playwright's default",
+  };
+  let pwTab = 'General';
+  async function showMasterPanel(at = {}) {
     const { pw, st } = state.master ?? (await masterData()) ?? {};
     $('#master-panel').hidden = false;
     $('#master-note').textContent = pw?.file
       ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st?.file}.`
       : 'No playwright.config.ts in this project.';
-    const drawAll = async () => {
+    if (at.group) pwTab = at.group;
+    const write = async (o, raw) => {
+      // Clearing the box is a value (empty text), never a reset: Reset is its own button.
+      let value;
+      if (raw === '') {
+        if (!/string/.test(o.type)) {
+          status(`${o.label}: type a value; Reset gives the default back`, true);
+          return drawAll();
+        }
+        value = '';
+      } else
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          value = raw;
+        }
+      await call('pwconfig.set', { path: o.path, value: JSON.stringify(value) });
+      status(`playwright.config.ts: ${o.path} = ${JSON.stringify(value)}`);
+      await drawAll();
+    };
+    const reset = async (paths) => {
+      for (const p of paths) await call('pwconfig.reset', { path: p });
+      status(
+        paths.length === 1
+          ? `playwright.config.ts: ${paths[0]} back to its default`
+          : `${paths.length} options back to their defaults`,
+      );
+      await drawAll();
+    };
+    const row = (o) => {
+      const fixed = !!o.code || o.from === 'needed to run';
+      const text = o.code
+        ? ''
+        : o.unset
+          ? ''
+          : typeof o.value === 'string'
+            ? o.value
+            : JSON.stringify(o.value);
+      return html`<tr class=${`pw-row from-${o.from === 'your file' ? 'own' : 'inherited'}`} data-pw=${o.path}>
+        <th><b>${o.label}</b><code class="pw-key">${o.path}</code><div class="setting-help muted">${o.help}</div>${
+          o.note ? html`<div class="setting-help">⚠ ${o.note}</div>` : ''
+        }</th>
+        <td><input type="text" .value=${live(text)} placeholder=${o.unset ? 'not set' : ''} ?readonly=${fixed}
+          title=${o.code ? 'worked out in code: edit it in the file' : fixed ? 'PlayBlocks needs this to run' : 'Edit it to set it here'}
+          @change=${(e) => write(o, e.target.value.trim()).catch((err) => status(err.message, true))}></td>
+        <td class="pw-from"><span class="pw-tag">${PW_TAG[o.from] ?? o.from}</span>${
+          o.from === 'your file'
+            ? html` <button type="button" class="pin" title="Take it out of playwright.config.ts: the default again" @click=${() => reset([o.path]).catch((e) => status(e.message, true))}>Reset to default</button>`
+            : ''
+        }</td></tr>`;
+    };
+    async function drawAll() {
       const [all] = await call('pwconfig.options');
       $('#pw-all-count').textContent = `${all.count}, Playwright ${all.version ?? '?'}`;
-      const groups = [...new Set(all.options.map((o) => o.group))];
+      const of = (t) => all.options.filter((o) => (t === 'General' ? o.general : o.group === t));
+      const own = of(pwTab).filter((o) => o.from === 'your file');
       draw(
-        html`${groups.map(
-          (g) =>
-            html`<h4>${g}</h4><table class="settings pw-all"><tbody>${all.options
-              .filter((o) => o.group === g)
-              .map(
-                (o) =>
-                  html`<tr class=${o.unset ? 'unset' : ''} data-pw=${o.path}><th><code>${o.path}</code><div class="setting-help muted">${o.help}</div>${
-                    o.note ? html`<div class="setting-help">⚠ ${o.note}</div>` : ''
-                  }</th><td><input type="text" placeholder=${o.unset ? `${o.type} (Playwright's default)` : ''} .value=${
-                    o.unset ? '' : o.code ? '' : String(o.value ?? '')
-                  } ?disabled=${!!o.code || (o.from !== 'your file' && !o.unset)} title=${o.code ? 'worked out in code: edit it in the file' : o.from} @change=${async (
-                    e,
-                  ) => {
-                    const raw = e.target.value.trim();
-                    if (!raw) return;
-                    let value;
-                    try {
-                      value = JSON.parse(raw);
-                    } catch {
-                      value = raw;
-                    }
-                    await call('pwconfig.set', { path: o.path, value: JSON.stringify(value) });
-                    status(`playwright.config.ts: ${o.path} = ${JSON.stringify(value)}`);
-                    await drawAll();
-                  }}></td><td class="muted">${o.from}${
-                    o.from === 'your file'
-                      ? html` <button type="button" class="pin" @click=${async () => {
-                          await call('pwconfig.reset', { path: o.path });
-                          status(`playwright.config.ts: ${o.path} reset to Playwright's default`);
-                          await drawAll();
-                        }}>Reset</button>`
-                      : ''
-                  }</td></tr>`,
-              )}</tbody></table>`,
-        )}`,
+        html`<div class="pw-tabs" role="tablist" aria-label="Playwright's options">${PW_TABS.map(
+          (t) =>
+            html`<button type="button" role="tab" data-pwtab=${t} aria-selected=${t === pwTab ? 'true' : 'false'} @click=${() => {
+              pwTab = t;
+              drawAll().catch((e) => status(e.message, true));
+            }}>${t} <span class="muted">${of(t).length}</span></button>`,
+        )}</div>
+        ${
+          own.length
+            ? html`<p><button type="button" class="pw-reset-tab" @click=${() => reset(own.map((o) => o.path)).catch((e) => status(e.message, true))}>Reset ${pwTab} to default (${own.length} set here)</button></p>`
+            : ''
+        }
+        <table class="settings pw-all"><tbody>${of(pwTab).map(row)}</tbody></table>`,
         $('#pw-all-list'),
       );
-    };
+      if (at.path) {
+        const tr = $(`#pw-all-list [data-pw="${CSS.escape(at.path)}"]`);
+        tr?.scrollIntoView({ block: 'center' });
+        tr?.classList.add('pw-focus');
+        at = {};
+      }
+    }
     if (pw?.file) await drawAll().catch((e) => status(e.message, true));
   }
   $('#master').addEventListener('click', () => openMaster().catch((e) => status(e.message, true)));

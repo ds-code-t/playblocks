@@ -226,6 +226,7 @@
     S.at = at;
     S.kind = kind;
     S.pick = undefined;
+    S.pw = undefined;
     S.loading = true;
     draw();
     try {
@@ -589,14 +590,52 @@
       ),
     );
   }
+  /**
+   * Playwright's options, each a row with its plain name and its key small under it: General (the
+   * ones most projects set) first, then Playwright's own structure. They live in
+   * playwright.config.ts, the project's, so they show at the project only. A click opens the
+   * option in its tab.
+   */
+  const PW_GROUPS = ['General', 'Run', 'Browser and page', 'Recording'];
+  function playwrightBranch() {
+    if (!S.pw) {
+      S.pw = [];
+      window.pbApi
+        .call('pwconfig.options', {})
+        .then(([r]) => {
+          S.pw = r?.options ?? [];
+          draw();
+        })
+        .catch(() => {});
+    }
+    const all = S.pw.filter((o) => hit(`${o.label} ${o.path} ${o.help} playwright`));
+    if (!all.length && !hit("playwright's options config")) return nothing;
+    const inGroup = (g) => all.filter((o) => (g === 'General' ? o.general : o.group === g));
+    return branch('kind:playwright', "Playwright's options", S.pw.length || '', () =>
+      PW_GROUPS.filter((g) => inGroup(g).length).map((g) =>
+        branch(`pw:${g}`, g, inGroup(g).length, () => inGroup(g).map((o) => pwLeaf(o, g))),
+      ),
+    );
+  }
+  const PW_FROM = {
+    'your file': ['m-own', 'set here'],
+    default: ['m-inherited', 'default'],
+    'needed to run': ['m-locked', 'needed to run'],
+    "Playwright's default": ['m-inherited', "Playwright's default"],
+  };
+  function pwLeaf(o, g) {
+    const [cls, tag] = PW_FROM[o.from] ?? ['m-inherited', o.from];
+    const value = o.code ? '(code)' : o.unset ? '' : String(o.value ?? '');
+    return html`<li role="treeitem" class=${`pf-entry pf-pw ${cls}`} data-pw=${o.path} title=${`${o.help}${value ? `\nValue: ${value}` : ''}`}
+      @click=${(e) => {
+        e.stopPropagation();
+        openPlaywright({ group: g, path: o.path });
+      }}><span class="pf-row"><span class="name">${o.label}</span><code class="pf-key">${o.path}</code><span class="pf-tag muted">${tag}</span></span></li>`;
+  }
   function definitionsTab() {
     const present = new Set(S.groups.map((g) => g.defKind));
     const out = [];
-    if (S.at === ROOT && hit("playwright's options config"))
-      out.push(
-        html`<li role="treeitem" class="pf-entry pf-leaf m-own" data-pseudo="playwright" title=${PSEUDO.playwright.detail}
-          @click=${() => openPlaywright()}><span class="pf-row"><span class="name">Playwright's options</span></span></li>`,
-      );
+    if (S.at === ROOT) out.push(playwrightBranch());
     for (const [k] of DEF_GROUPS) {
       if (!present.has(k)) continue;
       out.push(k === 'setting' ? settingsBranch() : kindBranch(k, false));
@@ -711,10 +750,11 @@
     openDetails(n);
   }
   /** Playwright's options (the root profile): their form in the definitions tab. */
-  async function openPlaywright() {
+  /** Playwright's options in their tab of the middle: on General, or on one option's own tab. */
+  async function openPlaywright(at = {}) {
     S.kind = 'playwright';
     openDetails({ pseudo: 'playwright', name: "Playwright's options" });
-    await window.pbApp?.showMasterPanel?.();
+    await window.pbApp?.showMasterPanel?.(at);
   }
   /** About a block of the canvas (its right-click menu): what it is, each word, its styles. */
   function aboutBlock(block) {

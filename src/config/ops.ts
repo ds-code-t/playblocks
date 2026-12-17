@@ -289,10 +289,13 @@ export const pwconfigSet = defineOp({
   },
 });
 
+/** What PlayBlocks needs to run at all (its reporter, its run start and end, what it never reads as tests). */
+const PW_NEEDED = new Set(['reporter', 'globalSetup', 'globalTeardown', 'testIgnore']);
+
 export const pwconfigOptions = defineOp({
   name: 'pwconfig.options',
   summary:
-    "Every option the installed Playwright supports, from its own type definitions, with its value and where it comes from (your file, PlayBlocks' plumbing, or Playwright's default when unset), Playwright's description, and a note where PlayBlocks has its own version",
+    "Every option the installed Playwright supports, from its own type definitions, with its plain name, its value and where it comes from (your file; default, PlayBlocks' own value; needed to run, PlayBlocks' plumbing; or Playwright's default when unset), Playwright's description, whether it is one of the General ones most projects set, and a note where PlayBlocks has its own version",
   tags: { ...PW_TAGS, effect: 'read' },
   params: { group: { type: 'string', desc: 'Run, Browser and page, or Recording' } },
   run(i: { group?: string }, ctx) {
@@ -314,7 +317,11 @@ export const pwconfigOptions = defineOp({
           ...(m
             ? { from: 'your file', ...(m.simple ? { value: m.value } : { code: m.code }) }
             : d !== undefined
-              ? { from: 'PlayBlocks (needed to run)', value: typeof d === 'object' ? JSON.stringify(d) : d }
+              ? {
+                  // PlayBlocks' own plumbing cannot be changed; its other values are its defaults.
+                  from: PW_NEEDED.has(o.path) ? 'needed to run' : 'default',
+                  value: typeof d === 'object' ? JSON.stringify(d) : d,
+                }
               : { from: "Playwright's default", unset: true }),
           ...(PW_OVERLAPS[o.path] && m && m.value !== 'off' ? { note: PW_OVERLAPS[o.path] } : {}),
         };

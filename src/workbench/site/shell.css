@@ -1508,10 +1508,6 @@ main[data-doc] {
 .pf-entry .name {
   flex: none;
 }
-.pf-entry.m-inherited .name,
-.pf-entry.m-locked .name {
-  opacity: 0.6;
-}
 .pf-entry.own .name {
   font-weight: 600;
 }
@@ -1728,10 +1724,7 @@ main[data-doc] {
 .pf-leaf.m-overrides .name {
   font-weight: 700;
 }
-.pf-leaf.m-inherited:not(.block),
-.pf-leaf.m-locked:not(.block) {
-  opacity: 0.72;
-}
+
 .pf-leaf.block .name {
   opacity: 1;
 }
@@ -1967,4 +1960,73 @@ main > dialog.dialog-tab.on {
   flex: 1;
   border: 0;
   width: 100%;
+}
+
+/* Playwright's options: tabs (General first), each row its plain name with its key small under it. */
+.pw-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.4rem 0;
+  flex-wrap: wrap;
+}
+.pw-tabs button {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  padding: 0.25rem 0.7rem;
+  border-radius: 4px 4px 0 0;
+}
+.pw-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.pw-all .pw-key,
+.pf-pw .pf-key {
+  display: block;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.pf-pw .pf-key {
+  display: inline;
+  margin-left: 0.4rem;
+}
+.pf-pw {
+  list-style: none;
+  padding: 0.15rem 0.3rem;
+  cursor: pointer;
+}
+.pf-pw .pf-tag {
+  margin-left: auto;
+}
+.pf-pw:hover {
+  background: var(--raised);
+}
+.pw-all input[type="text"] {
+  width: 100%;
+}
+.pw-all input[readonly] {
+  color: var(--muted);
+}
+.pw-tag,
+.pf-tag {
+  font-size: 0.8em;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+  white-space: nowrap;
+}
+.pw-row.from-own .pw-tag {
+  border-color: var(--accent);
+}
+.pf-val {
+  margin-left: auto;
+  font-family: var(--mono, monospace);
+  font-size: 0.85em;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pw-focus {
+  outline: 2px solid var(--accent);
 }

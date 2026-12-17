@@ -201,11 +201,44 @@ export function removePwConfig(cwd: string, path: string): string {
 export interface PwOption {
   /** workers, use.video ... */
   path: string;
+  /** Its plain name: "Headless (no browser window)", "Accept downloads". */
+  label: string;
+  /** One of the options most projects set: shown first, on General as well as in its group. */
+  general?: true;
   group: 'Run' | 'Browser and page' | 'Recording';
   /** The type as Playwright declares it, shortened. */
   type: string;
   /** Playwright's own description, first sentences. */
   help: string;
+}
+
+/**
+ * The options most projects set, in this order, with their plain names: General, shown first.
+ * Every other option's plain name is its key's last word, spelt out (acceptDownloads: "Accept
+ * downloads").
+ */
+export const PW_GENERAL: Record<string, string> = {
+  'use.browserName': 'Browser',
+  'use.channel': 'Browser channel',
+  'use.headless': 'Headless (no browser window)',
+  'use.screenshot': 'Screenshots',
+  'use.video': 'Video',
+  'use.trace': 'Trace',
+  'use.viewport': 'Viewport size',
+  'use.baseURL': 'Base URL',
+  timeout: 'Test timeout',
+  retries: 'Retries',
+  workers: 'Workers',
+};
+/** An option's plain name: General's own, else its key's last word spelt out. */
+export function pwLabel(path: string): string {
+  if (PW_GENERAL[path]) return PW_GENERAL[path];
+  const w = (path.split('.').at(-1) ?? path)
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/\b(url|csp|http|https|css|id|ui|git)\b/g, (m) => m.toUpperCase());
+  return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
 /** Recording options PlayBlocks has its own version of (both may run; noted). */
@@ -259,7 +292,9 @@ export function pwOptionsCatalog(cwd: string): { version?: string; options: PwOp
         .join(' ')
         .replace(/\*\*Usage\*\*[\s\S]*/, '')
         .replace(/```[\s\S]*?```/g, '')
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        // Links read as their text: [page.goto(url[, options])](https://…) is page.goto(url[, options]).
+        .replace(/\]\((?:https?:\/\/|\.\/|#)[^)\s]*\)/g, ']')
+        .replace(/\[((?:[^[\]]|\[[^\]]*\])*)\]/g, '$1')
         .replace(/\s+/g, ' ')
         .trim();
       const help = (doc.match(/^(.*?[.!?])(\s|$)/)?.[1] ?? doc).slice(0, 300);
@@ -274,9 +309,15 @@ export function pwOptionsCatalog(cwd: string): { version?: string; options: PwOp
     group: (p: string) => PwOption['group'],
   ) => {
     for (const r of rows) {
-      if (seen.has(r.path)) continue;
+      // `use` is the block that holds the options for every test, not an option of its own.
+      if (seen.has(r.path) || r.path === 'use') continue;
       seen.add(r.path);
-      options.push({ ...r, group: group(r.path) });
+      options.push({
+        ...r,
+        label: pwLabel(r.path),
+        ...(PW_GENERAL[r.path] ? { general: true as const } : {}),
+        group: group(r.path),
+      });
     }
   };
   add(members(body('TestConfig'), ''), () => 'Run');

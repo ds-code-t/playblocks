@@ -136,3 +136,45 @@ test("PlayBlocks' defaults sit above the master block, locked and view only; cop
   assert.match(readFileSync(join(dir, 'profiles', 'default', 'profile.ts'), 'utf8'), /phrasePause: 50/);
   assert.equal(readFileSync(join(dir, 'tests', 'm.spec.ts'), 'utf8'), SPEC);
 });
+
+test("Playwright's options are rows of Definitions, found by search; their tab opens on General, a change writes one line", async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'tests/m.spec.ts': SPEC,
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({\n  workers: 2,\n});\n",
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  // Definitions ▸ search "headless": its row, by its plain name with its key, says where its value
+  // comes from (PlayBlocks' default), under General and under its own part of Playwright's config.
+  await page.click('[data-pftab=definitions]');
+  await page.fill('#pf-find', 'headless');
+  await page.waitForSelector('.pf-pw[data-pw="use.headless"]');
+  assert.equal(await page.locator('.pf-pw[data-pw="use.headless"]').count(), 2);
+  assert.match(
+    (await page.textContent('.pf-pw[data-pw="use.headless"]')) ?? '',
+    /Headless \(no browser window\)\s*use\.headless\s*default/,
+  );
+  // A click opens the options' tab on General, at that option.
+  await page.locator('.pf-pw[data-pw="use.headless"]').first().click();
+  await page.waitForSelector('#pf-details.on .pw-tabs [data-pwtab="General"][aria-selected="true"]');
+  await page.waitForSelector('#pw-all-list tr.pw-focus[data-pw="use.headless"]');
+  // The inherited value is real text; editing it sets it in playwright.config.ts.
+  const input = page.locator('#pw-all-list tr[data-pw="use.headless"] input');
+  assert.equal(await input.inputValue(), 'true');
+  await input.fill('false');
+  await input.press('Enter');
+  await page.waitForSelector('#pw-all-list tr[data-pw="use.headless"] .pw-tag:text("set here")');
+  assert.match(readFileSync(join(dir, 'playwright.config.ts'), 'utf8'), /headless: false/);
+  // The same setting on its own tab, and Reset to default takes the line out again.
+  await page.click('[data-pwtab="Browser and page"]');
+  assert.equal(await page.locator('#pw-all-list tr[data-pw="use.headless"] input').inputValue(), 'false');
+  await page.click('#pw-all-list tr[data-pw="use.headless"] button:has-text("Reset to default")');
+  await page.waitForSelector('#pw-all-list tr[data-pw="use.headless"] .pw-tag:text("default")');
+  assert.doesNotMatch(readFileSync(join(dir, 'playwright.config.ts'), 'utf8'), /headless/);
+});
