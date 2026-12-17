@@ -864,6 +864,16 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           }
         }
       }
+      if (has('first cell')) {
+        const row = h.closest(ROWSEL);
+        if (row && isType(row)) {
+          const first = cellsOf(row)[0];
+          if (first && (first === h || first.contains(h)) && same(first.textContent)) {
+            push(row, 'first cell');
+            continue;
+          }
+        }
+      }
       if (has('column band') && (q.columnOnly || !!q.row || isHeaderish(h))) {
         const cells = underHeader(
           h.closest('th, [role=columnheader], td, [role=cell], [role=gridcell]') ?? h,

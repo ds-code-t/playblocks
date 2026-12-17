@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { parseDescription } from '../describe/index.ts';
+import { parseDescription, registerCategory, unregisterCategory } from '../describe/index.ts';
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';
 import { locate, runSentence } from './run.ts';
@@ -183,6 +183,24 @@ for (const which of ['chromium', 'firefox'] as const) {
     assert.ok(e instanceof Error);
   });
 }
+
+test('first cell: a type whose rows are named by their first cell, with no clue needed', async (t) => {
+  await registerEngine();
+  registerCategory('Named Row', { roles: ['row'], routes: ['first cell'] });
+  const browser = await launch('chromium');
+  t.after(async () => {
+    unregisterCategory('Named Row');
+    await browser.close();
+  });
+  const page = await browser.newPage();
+  await page.setContent(CATALOG);
+  assert.equal(await idOf(page, 'the "Bo" Named Row'), 'r-bo');
+  // Only the first cell names the row: its other cells do not.
+  assert.equal(await idOf(page, 'the "5" Named Row'), '(none)');
+  // The Row keeps its own route: no clue in this table, so its first cell does not name it.
+  await assert.rejects(runSentence(page, 'click the "Qty" Cell in the "Bo" Row', { timeout: 800 }));
+  await runSentence(page, 'ensure the "Qty" Cell in the "Bo" Named Row is "5"', { timeout: 3000 });
+});
 
 test('in every Row, the rest of the sentence runs once in each', async (t) => {
   await registerEngine();
