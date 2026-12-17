@@ -28,6 +28,7 @@ import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
 import { wordsOffMenus } from '../backbone/index.ts';
+import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
@@ -203,6 +204,12 @@ export const schemaOp = defineOp({
       forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
       // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
       compare: compareWords(),
+      // The kinds of query operand (src/select/operands.ts): the query blocks' kinds.
+      queryOperands: OPERANDS.map(({ pattern, ...k }) => ({
+        ...k,
+        pattern: pattern.source,
+        flags: pattern.flags,
+      })),
       paths: pathWords(),
     };
   },

@@ -1,7 +1,7 @@
 // The snapshot backend for the select module: runs query operands on a captured tree.
 import { getCategory, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { Backend, Cost } from '../select/index.ts';
+import { type Backend, type Cost, operandKind } from '../select/index.ts';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve as resolvePath } from 'node:path';
@@ -208,29 +208,31 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
     order: (n) => n.order,
     label: (n) => `${n.ref} ${n.role}${n.name ? ` "${n.name}"` : ''}`,
     cost(src): Cost {
-      if (/^(css[=:]|xpath[13]?=|\/)/.test(src)) return 'dom';
-      if (COLOR_RE.test(src)) return 'style';
-      if (/^(image|paint)[=~]/.test(src)) return 'pixels';
-      if (/\b(near|above|below|left of|right of)\b/i.test(src)) return 'box';
-      return 'index';
+      const k = operandKind(src);
+      // A description placed by a box relation reads boxes.
+      if (k.kind === 'desc' && /\b(near|above|below|left of|right of)\b/i.test(src)) return 'box';
+      return k.cost;
     },
     operand(src, scope, hints) {
       const s = src.trim();
       if (snap.byRef.has(s)) return { nodes: inScope(scope, [snap.node(s)]), engine: 'ref' };
-      if (s.startsWith('ref=')) return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
-      if (s.startsWith('css=') || s.startsWith('css:')) {
+      const kind = operandKind(s).kind;
+      if (kind === 'ref') return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
+      if (kind === 'css') {
         try {
           return { nodes: inScope(scope, els([...snap.doc.querySelectorAll(s.slice(4))])), engine: 'css' };
         } catch (e) {
           throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
         }
       }
-      const xp = xpathEngine(s);
+      const xp = kind === 'xpath' ? xpathEngine(s) : undefined;
       if (xp) {
         const found = xp.engine === 'xpath3' ? xpath3(snap.doc, xp.expr) : xpath(snap.doc, xp.expr);
         return { nodes: inScope(scope, els(found)), engine: xp.engine };
       }
-      const rm = ROLE_RE.exec(s);
+      const rm = kind === 'role' ? ROLE_RE.exec(s) : null;
+      if (kind === 'role' && !rm)
+        throw new PbError('E_INPUT', `not a role operand: ${s} (role=button[name="Save"])`);
       if (rm) {
         const [, role, star, name] = rm;
         const want = name === undefined ? undefined : normText(name);
@@ -243,7 +245,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
           engine: 'role',
         };
       }
-      if (s.startsWith('text=')) {
+      if (kind === 'text') {
         const raw = s.slice(5);
         const exact = /^["'].*["']$/.test(raw);
         const text = normText(exact ? raw.slice(1, -1) : raw);
@@ -256,7 +258,9 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
           engine: 'text',
         };
       }
-      const cm = COLOR_RE.exec(s);
+      const cm = kind === 'fg' || kind === 'bg' ? COLOR_RE.exec(s) : null;
+      if ((kind === 'fg' || kind === 'bg') && !cm)
+        throw new PbError('E_INPUT', `not a colour operand: ${s} (fg~#d32f2f<12)`);
       if (cm) {
         const want = parseColor(cm[2]);
         const tol = cm[3] ? Number(cm[3]) : 10;
@@ -273,8 +277,13 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         });
         return { nodes, reasons, engine: 'color' };
       }
-      const im = IMAGE_RE.exec(s);
-      const pm = PAINT_RE.exec(s);
+      const im = kind === 'image' ? IMAGE_RE.exec(s) : null;
+      const pm = kind === 'paint' ? PAINT_RE.exec(s) : null;
+      if ((kind === 'image' && !im) || (kind === 'paint' && !pm))
+        throw new PbError(
+          'E_INPUT',
+          `not a picture operand: ${s} (image=icons/save.png@0.8, paint~#d32f2f<10>40%)`,
+        );
       if (im || pm) {
         const shot = opts.screenshot;
         if (!shot)
@@ -329,11 +338,15 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         for (const h of hits) if (!kept.some((k) => iou(k.n.box!, h.n.box!) > 0.6)) kept.push(h);
         return { nodes: kept.map((k) => k.n), reasons, scores, engine: `image ssim>=${threshold}` };
       }
-      const sv = /^severity=(error|warning|info|success)$/i.exec(s);
+      const sv = kind === 'severity' ? /^severity=(error|warning|info|success)$/i.exec(s) : null;
+      if (kind === 'severity' && !sv)
+        throw new PbError('E_INPUT', `not a severity: ${s} (error, warning, info or success)`);
       if (sv)
         return { nodes: scope.filter((n) => severityOf(n.el) === sv[1].toLowerCase()), engine: 'severity' };
       // words=Textbox:"Email": the words-first route, written in a query.
-      const wm = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/.exec(s);
+      const wm = kind === 'words' ? /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/.exec(s) : null;
+      if (kind === 'words' && !wm)
+        throw new PbError('E_INPUT', `not a words operand: ${s} (words=Textbox:"Email")`);
       if (wm) {
         const type = (wm[1] ?? 'element').trim();
         const cat = getCategory(type);
@@ -349,6 +362,8 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         const found = wq ? wordsFirst(wq, snapshotWordsEnv(snap)).found : [];
         return { nodes: els(found).filter((n) => set.has(n)), engine: 'words' };
       }
+      if (kind !== 'desc')
+        throw new PbError('E_INPUT', `a ${operandKind(s).label} operand does not run on a snapshot: ${s}`);
       return {
         nodes: matchDescription(snap, parseDescription(s), scope, all, mode === 'human'),
         engine: 'description',

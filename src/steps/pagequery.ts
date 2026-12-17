@@ -6,7 +6,7 @@ import { SEVERITY_SHAPES } from '../describe/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
 import { type Description, getCategory, NEW_STATES, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Node, namedSelectors, parseQuery } from '../select/index.ts';
+import { type Node, namedSelectors, operandKind, parseQuery } from '../select/index.ts';
 import {
   COLOR_RE,
   deltaE,
@@ -67,9 +67,11 @@ const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 const WORDS_RE = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/;
 const SEVERITY_RE = /^severity=(error|warning|info|success)$/i;
 
+/** The kinds of operand Playwright's own selectors cannot run: PlayBlocks' engine in the page does. */
+const ENGINE_KINDS = new Set(['fg', 'bg', 'words', 'severity']);
+
 function needsEngine(n: Node): boolean {
-  if (n.op === 'operand')
-    return COLOR_RE.test(n.src) || WORDS_RE.test(n.src.trim()) || SEVERITY_RE.test(n.src.trim());
+  if (n.op === 'operand') return ENGINE_KINDS.has(operandKind(n.src).kind);
   if (n.op === 'not') return true;
   if (n.op === 'within') return needsEngine(n.scope) || needsEngine(n.inner);
   return n.args.some(needsEngine);
@@ -94,10 +96,21 @@ function expand(n: Node, seen: string[] = []): Node {
 /** Turn one operand into its in-page form; descriptions must be simple (category, text, states). */
 export function pageOperand(src: string, human = true): PageOperand {
   const s = src.trim();
-  const sv = SEVERITY_RE.exec(s);
-  if (sv) return { k: 'severity', v: sv[1].toLowerCase() };
-  const wm = WORDS_RE.exec(s);
-  if (wm) {
+  const kind = operandKind(s);
+  const shape = (example: string): never => {
+    throw new PbError('E_INPUT', `not a ${kind.label} operand: ${s} (${example})`);
+  };
+  if (kind.snapshot)
+    throw new PbError(
+      'E_UNSUPPORTED',
+      `${kind.label} operands run through the select op or a snapshot for now: ${s}`,
+    );
+  if (kind.kind === 'severity') {
+    const sv = SEVERITY_RE.exec(s) ?? shape(kind.example);
+    return { k: 'severity', v: sv[1].toLowerCase() };
+  }
+  if (kind.kind === 'words') {
+    const wm = WORDS_RE.exec(s) ?? shape(kind.example);
     // words=Textbox:"Email" (or words="Save" for any element): the words-first route, written in a query.
     const type = (wm[1] ?? 'element').trim();
     const cat = getCategory(type);
@@ -112,30 +125,33 @@ export function pageOperand(src: string, human = true): PageOperand {
     if (!q) throw new PbError('E_INPUT', `the type "${type}" has no route for words: ${s}`);
     return { k: 'words', q };
   }
-  if (s.startsWith('css=') || s.startsWith('css:')) return { k: 'css', v: s.slice(4) };
-  if (s.startsWith('xpath1=')) return { k: 'xpath', v: s.slice(7) };
-  if (s.startsWith('xpath=')) return { k: 'xpath', v: s.slice(6) };
-  if (s.startsWith('/')) return { k: 'xpath', v: s };
-  if (s.startsWith('text=')) {
+  if (kind.kind === 'css') return { k: 'css', v: s.slice(4) };
+  if (kind.kind === 'xpath') {
+    if (s.startsWith('xpath3='))
+      throw new PbError('E_UNSUPPORTED', `XPath 3 runs on a snapshot (the select op) for now: ${s}`);
+    return { k: 'xpath', v: s.startsWith('xpath1=') ? s.slice(7) : s.startsWith('xpath=') ? s.slice(6) : s };
+  }
+  if (kind.kind === 'text') {
     const raw = s.slice(5);
     const exact = /^["'].*["']$/.test(raw);
     return { k: 'text', v: exact ? raw.slice(1, -1) : raw, exact };
   }
-  const rm = ROLE_RE.exec(s);
-  if (rm) return { k: 'role', roles: [rm[1]], name: rm[3], exact: !rm[2], states: [] };
-  const cm = COLOR_RE.exec(s);
-  if (cm)
+  if (kind.kind === 'role') {
+    const rm = ROLE_RE.exec(s) ?? shape(kind.example);
+    return { k: 'role', roles: [rm[1]], name: rm[3], exact: !rm[2], states: [] };
+  }
+  if (kind.kind === 'fg' || kind.kind === 'bg') {
+    const cm = COLOR_RE.exec(s) ?? shape(kind.example);
     return {
       k: 'color',
       which: cm[1].toLowerCase() as 'fg',
       rgb: parseColor(cm[2]),
       tol: cm[3] ? Number(cm[3]) : 10,
     };
-  if (/^(image|paint)[=~]/.test(s))
-    throw new PbError(
-      'E_UNSUPPORTED',
-      `picture operands run through the select op or a snapshot for now: ${s}`,
-    );
+  }
+  if (kind.kind === 'builtin') return { k: 'state', s: s.slice(kind.prefix.length) };
+  if (kind.kind === 'named')
+    throw new PbError('E_INPUT', `the named selector ${s} is expanded before it runs: write it in a query`);
   const d = parseDescription(s);
   if (d.ordinal !== undefined || d.context.length)
     throw new PbError(
@@ -710,8 +726,6 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
 
 // ---------- picture operands on a live page ----------
 
-const PICTURE = /(^|[\s(])(image=|paint~)/;
-
 /** True when a query (or a named selector it uses) has a picture operand. */
 export function hasPicture(q: string): boolean {
   const walk = (n: Node, seen: string[] = []): boolean => {
@@ -721,8 +735,8 @@ export function hasPicture(q: string): boolean {
         const body = namedSelectors()[m[1]];
         return !!body && walk(parseQuery(body), [...seen, m[1]]);
       }
-      // Picture operands and XPath 3 run on a snapshot, not in the page.
-      return PICTURE.test(` ${n.src}`) || xpathEngine(n.src.trim())?.engine === 'xpath3';
+      // Picture operands and XPath 3 run on a snapshot taken of the page, not in the page.
+      return operandKind(n.src).cost === 'pixels' || xpathEngine(n.src.trim())?.engine === 'xpath3';
     }
     if (n.op === 'not') return walk(n.arg, seen);
     if (n.op === 'within') return walk(n.scope, seen) || walk(n.inner, seen);

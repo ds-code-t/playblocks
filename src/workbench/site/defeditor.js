@@ -66,11 +66,9 @@
   // blocks are not changed, so an untouched part is saved byte for byte.
   const trees = new Map();
   /** As the runner reads a state's part: a built-in meaning, a query, or else a CSS selector. */
-  const QUERY_LIKE =
-    /^(css|xpath[13]?|text|role|words|severity|color|colour|bg|fg|image|paint|ref)[=:~]|^\(|^\/|^@|\s(AND|OR|NOT)\s|>>/;
   function treeOf(text, isState) {
-    if (/^builtin:/.test(text)) return { op: 'operand', src: text };
-    if (isState && !QUERY_LIKE.test(text)) return { op: 'operand', src: `css=${text}` };
+    if (window.pbBlocks.operandKind(text)?.kind === 'builtin') return { op: 'operand', src: text };
+    if (isState && !window.pbBlocks.looksLikeQuery(text)) return { op: 'operand', src: `css=${text}` };
     return trees.get(text) ?? { op: 'operand', src: text };
   }
   function queriesIn(def, out = new Set()) {

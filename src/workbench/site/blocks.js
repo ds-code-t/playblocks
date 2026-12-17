@@ -2729,27 +2729,24 @@ window.pbBlocks = (() => {
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
   // parentheses are typed), NOT, and "inside" stages. The blocks write the same text query.
   const Q_COLOR = 200;
-  const KINDS = [
-    ['element', 'desc', ''],
-    ['role', 'role', 'role='],
-    ['text', 'text', 'text='],
-    ['css', 'css', 'css='],
-    ['xpath', 'xpath', 'xpath='],
-    ['text colour', 'fg', 'fg~'],
-    ['background', 'bg', 'bg~'],
-    ['image', 'image', 'image='],
-    ['painted', 'paint', 'paint~'],
-    ['severity', 'severity', 'severity='],
-    ["a type's words", 'words', 'words='],
-    ['a snapshot ref', 'ref', 'ref='],
-    ['a built-in meaning', 'builtin', 'builtin:'],
-    ['named', 'named', '@'],
-  ];
+  /** The kinds of query operand, from the library's one table (phrases.schema). */
+  const KINDS = () =>
+    (schema().queryOperands ?? []).map((k) => ({ ...k, re: new RegExp(k.pattern, k.flags) }));
+  /** An operand's kind, as the engines read it: the first whose pattern matches, else an element. */
+  const operandKind = (src) => {
+    const all = KINDS();
+    return all.find((k) => k.re.test(String(src).trim())) ?? all.find((k) => k.kind === 'desc');
+  };
+  /** As the runner reads a slot's text: written as a query (an operand of a kind, or operators), else CSS. */
+  const looksLikeQuery = (text) => {
+    const s = String(text).trim();
+    return operandKind(s)?.kind !== 'desc' || /^\(|\s(AND|OR|NOT)\s|>>/.test(s);
+  };
   const opOfSrc = (src) => {
-    for (const [, k, p] of KINDS.slice(1)) if (p && src.startsWith(p)) return [k, src.slice(p.length)];
-    if (src.startsWith('/')) return ['xpath', src];
-    if (/^xpath[13]=/.test(src)) return ['xpath', src];
-    return ['desc', src];
+    const k = operandKind(src);
+    if (!k || k.kind === 'desc') return ['desc', src];
+    // An XPath written bare, or with its engine named, keeps all of it.
+    return [k.kind, k.prefix && src.startsWith(k.prefix) ? src.slice(k.prefix.length) : src];
   };
   // A part inside a query is selectable but not dragged out of it (queryparts.js).
   const keepInQuery = window.pbQueryParts.keepInQuery;
@@ -2813,7 +2810,7 @@ window.pbBlocks = (() => {
     },
     init() {
       this.appendDummyInput()
-        .appendField(new B.FieldDropdown(KINDS.map(([l, k]) => [l, k])), 'KIND')
+        .appendField(new B.FieldDropdown(() => KINDS().map((k) => [k.label, k.kind])), 'KIND')
         .appendField(new B.FieldTextInput('the "Save" Button'), 'TEXT')
         .appendField(new B.FieldLabelSerializable(''), 'COUNT');
       this.setOutput(true, 'Q');
@@ -2920,7 +2917,7 @@ window.pbBlocks = (() => {
       case 'q_op': {
         const k = b.getFieldValue('KIND');
         const t = b.getFieldValue('TEXT');
-        const p = KINDS.find((x) => x[1] === k)[2];
+        const p = KINDS().find((x) => x.kind === k)?.prefix ?? '';
         return {
           op: 'operand',
           src: k === 'xpath' && (/^xpath[13]=/.test(t) || t.startsWith('/')) ? t : p + t,
@@ -3036,5 +3033,7 @@ window.pbBlocks = (() => {
     enableNesting,
     refKey,
     decodeRows,
+    operandKind,
+    looksLikeQuery,
   };
 })();

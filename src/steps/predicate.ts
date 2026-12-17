@@ -15,6 +15,7 @@ import {
   variantsOf,
 } from '../describe/index.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
+import { looksLikeQuery } from '../select/index.ts';
 
 /** The type a description names, narrowed to its variant when one is joined to it. */
 export function categoryOf(d: Description, holds?: Holds): Category | undefined {
@@ -27,9 +28,6 @@ export function categoryOf(d: Description, holds?: Holds): Category | undefined 
 /** States whose built-in meaning is visibility: they keep their own code unless a type's slot says. */
 export const SHOWN_STATES = new Set(['visible', 'displayed', 'invisible', 'hidden', 'present']);
 
-const QUERY_LIKE =
-  /^(css|xpath1?|text|role|words|severity|color|colour|bg)[=:]|^\(|^\/|^@|\s(AND|OR|NOT)\s|>>/;
-
 /**
  * A slot's value as a page tree: `builtin:<state>` names a built-in meaning (Option's displayed is
  * `builtin:pickable`), a query is a query, anything else a CSS selector (as type states were).
@@ -38,7 +36,7 @@ export function slotTree(value: string): PageTree | undefined {
   const v = value.trim();
   const b = /^builtin:(\S+)$/.exec(v);
   if (b) return { op: 'operand', o: { k: 'state', s: b[1] } };
-  if (QUERY_LIKE.test(v)) return pageTreeOf(v);
+  if (looksLikeQuery(v)) return pageTreeOf(v);
   return { op: 'operand', o: { k: 'css', v } };
 }
 
