@@ -2505,6 +2505,58 @@
   );
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+  /** The block's own resolved view as a standalone profile: the profile in force at the block, and
+   *  every setting it holds or inherits from its parents (not PlayBlocks' defaults), each with where it came from. */
+  async function exportBlockView(block) {
+    const name = window.pbProfiles?.profileAt?.(block) ?? 'default';
+    let host = $('#profile-ask');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'profile-ask';
+      $('#canvas-bar').after(host);
+    }
+    const v = await window.pbInline.form(
+      host,
+      `${blockTitle(block)} as a standalone profile: profile ${name} and the settings in force here, each with where it came from`,
+      [
+        {
+          name: 'to',
+          label: 'New profile',
+          value: `${blockTitle(block)} standalone`.replace(/[^\w .-]/g, ' ').trim(),
+        },
+      ],
+      'Export',
+    );
+    if (!v?.to) return;
+    const { values, from } = await inherited(block);
+    const own = window.pbBlocks.getData(block).settings ?? {};
+    const settings = {};
+    const origin = {};
+    for (const [k, val] of Object.entries(values)) {
+      if (from[k] === 'default' || k === 'whenever') continue;
+      setPath(settings, k, val);
+      origin[k.split('.')[0]] ??= from[k];
+    }
+    for (const [k, val] of Object.entries(own)) {
+      settings[k] = val;
+      origin[k] = blockTitle(block);
+    }
+    try {
+      const [r] = await call('profile.export', { name, to: v.to.trim(), settings, origin });
+      status(`Exported ${r.entries} entries and ${r.settings ?? 0} settings to ${r.profile}`);
+      await window.pbProfiles?.openProfile?.(r.profile);
+    } catch (err) {
+      status(err.message, true);
+    }
+  }
+  window.pbExportBlockView = exportBlockView;
+  menu(
+    'pb_export_view',
+    'Export as a standalone profile…',
+    [...SETTINGS_BLOCKS, 'pb_test', 'pb_group', 'pb_describe', 'pb_using'],
+    exportBlockView,
+    1.1,
+  );
   // The audit toggle (Phase 58): one click on any block; its submenu is in Settings….
   menu(
     'pb_audit',

@@ -1908,5 +1908,11 @@
     current,
     dropLine,
     defineWord,
+    /** Show a profile by name (after it was made elsewhere, e.g. an export from a block's menu). */
+    openProfile: async (name) => {
+      await loadProfiles().catch(() => {});
+      window.pbShell?.showProfile();
+      return show(ptrOf(name));
+    },
   };
 })();

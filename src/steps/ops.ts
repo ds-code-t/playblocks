@@ -455,8 +455,13 @@ export const profileExportOp = defineOp({
       desc: 'the profile (default: the project)',
     },
     to: { type: 'string', required: true, desc: 'the new profile' },
+    settings: { type: 'json', desc: "a block's resolved settings, kept in the new profile" },
+    origin: { type: 'json', desc: 'where each setting came from (key: block or layer)' },
   },
-  async run(i: { name: string; to: string }, ctx) {
+  async run(
+    i: { name: string; to: string; settings?: Record<string, unknown>; origin?: Record<string, string> },
+    ctx,
+  ) {
     const { effectiveProfile } = await import('./profiles.ts');
     const { GRAMMAR_FILE, profileGrammarFile, stepEngine: engineOf } = await import('./core.ts');
     if (!/^[A-Za-z0-9][\w .-]*$/.test(i.to) || i.to.endsWith('.'))
@@ -508,6 +513,15 @@ export const profileExportOp = defineOp({
           })
           .join('\n')}\n  ],`,
       );
+    // A block's resolved settings (its own and what it inherits), each with where it came from.
+    if (i.settings && Object.keys(i.settings).length) {
+      const { checkSettings } = await import('./settings.ts');
+      checkSettings(i.settings, `the settings exported to ${i.to}`);
+      for (const [k, val] of Object.entries(i.settings))
+        parts.push(
+          `  // from ${i.origin?.[k] ?? 'the block'}\n  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`}: ${sourceOf(val, '  ')},`,
+        );
+    }
     const fields = mine.filter((x) => x.section === 'secretFields');
     if (fields.length)
       parts.push(
@@ -572,7 +586,13 @@ export const profileExportOp = defineOp({
       rmSync(dir, { recursive: true, force: true });
       throw new PbError('E_INPUT', `not exported: ${(e as Error).message}`);
     }
-    return { profile: i.to, from: i.name, entries: mine.length, files: written };
+    return {
+      profile: i.to,
+      from: i.name,
+      entries: mine.length,
+      ...(i.settings ? { settings: Object.keys(i.settings).length } : {}),
+      files: written,
+    };
   },
 });
 

@@ -40,7 +40,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
 
 The editor:
 
-- Exporting a block's own resolved view (the settings and profile on one block) as a standalone profile: a profile's is built (`profile.export`, the profile menu's "Export as a standalone profile…").
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
 
 Agents and the Workbench window:
