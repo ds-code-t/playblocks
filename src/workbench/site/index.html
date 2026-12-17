@@ -160,6 +160,8 @@
       <div id="page-empty" class="start-hint"><p>No page open.</p><p class="muted">Open a page above to see it here with its outline, and record what you do on it into steps.</p></div>
       <div id="page-body">
         <ul id="sessions"></ul>
+        <div class="row" id="mirror-bar"><label title="The page's picture here, live; what you do on it happens on the page"><input type="checkbox" id="mirror-on" checked> Show the page here</label><button type="button" id="mirror-pick" aria-pressed="false" title="Click an element on the page below to put it on Picked on the page">Pick</button><button type="button" id="mirror-front" title="Bring the page's own browser window to the front">Show its window</button></div>
+        <div id="mirror" role="application" aria-label="The page, mirrored from its browser: click, scroll and type here"><img id="mirror-img" alt="" draggable="false"></div>
         <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
         <pre id="outline"></pre>
       <p class="muted">Who drives is shown in the top bar, with Take control and Release. While the agent drives, the page under test holds your input.</p>

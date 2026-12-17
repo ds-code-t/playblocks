@@ -2094,3 +2094,28 @@ main > dialog.dialog-tab.on {
   cursor: pointer;
   font-weight: 600;
 }
+/* The page in the Workbench: its live picture, as wide as the tab, its proportions kept. */
+#mirror {
+  margin: 0.4rem 0;
+  border: 1px solid var(--line);
+  outline: none;
+  max-width: 100%;
+}
+#mirror:focus-visible,
+#mirror:focus {
+  border-color: var(--accent);
+}
+#mirror img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: default;
+  user-select: none;
+}
+#mirror-pick[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+#mirror-pick[aria-pressed="true"] ~ * {
+  cursor: crosshair;
+}

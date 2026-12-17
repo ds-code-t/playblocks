@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (385)
+## Operation (387)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -64,9 +64,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `dashboard.query` | Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch; or one line: --q 'status:failed tag:@smoke entity:account=ACC-1 since:2d -error:timeout checkout') | `npx playblocks dashboard.query [q]` |
 | `dashboard.serve` | Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records; with --live, an always-on server that takes live events from tests | `npx playblocks dashboard.serve` |
 | `dashboard.steps` | Steps by kind, tag or name (the declaring steps themselves; --inside lists the steps nested in them) | `npx playblocks dashboard.steps` |
-| `data.edit` | The data editor's change to a YAML, JSON or XML file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept (XML: @name is an attribute, #text an element's text, tag[2] the second of a tag that repeats) | `npx playblocks data.edit data/users.yaml --text "$(cat data/users.yaml)" --edits '[{"at":["ada","name"],"set":"Ada"}]'` |
+| `data.edit` | The data editor's change to a YAML, JSON or XML file's text, not written until saved: set, remove, rename, or restore a branch; comments and layout kept (XML: @name an attribute, #text the text, tag[2] the second tag) | `npx playblocks data.edit data/users.yaml --text "$(cat data/users.yaml)" --edits '[{"at":["ada","name"],"set":"Ada"}]'` |
 | `data.files` | Files under the data root (searchable), for the file selector; files are only read, never run | `npx playblocks data.files [query]` |
-| `data.names` | Check the global map (the data tree) for names that clash in one folder once the extension is dropped and letter case, spaces and punctuation are ignored (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook | `npx playblocks data.names` |
+| `data.names` | Check the data tree for names that clash in one folder ignoring extension, case, spaces and punctuation (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook | `npx playblocks data.names` |
 | `data.tree` | One level of the data tree (or of a file) for the click-in reference picker: the parts under a path, each with its kind and a preview | `npx playblocks data.tree [path]` |
 | `defs.add` | Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings and signals to the settings block (settings.set), services and secret fields to the profile's own services and secretFields, triggers as whenever lines in the profile's body. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused) | `npx playblocks defs.add project/Pega --kind state --key archived --value '{"about":"Moved to the archive.","example":"ensure the \"Case\" Row is archived"}'` |
 | `defs.change` | Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Words, types, templates and word kinds go through the profile's grammar (with what rests on them); map kinds (signals, whenever rows, verb ways, shortcuts, programs, icons, services) are written "off"; list kinds (causes, secret fields) get an entry replacing them; a setting gets PlayBlocks' own value. Operations are never switched off | `npx playblocks defs.change project/Pega/verb/click --action off` |
@@ -223,6 +223,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `profile.tree` | The built-in profile tree: global, then browser (a profile per browser, the platform profiles under it) and desktop (Windows, Mac, Linux), each with its name prefixes, the consonant-pair pattern, name attributes and the unknown-type fallback; the branch in force is marked | `npx playblocks profile.tree [at]` |
 | `project.file` | One project file: its text, and for YAML, JSON and XML what it holds as data | `npx playblocks project.file <path>` |
 | `project.files` | The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile) | `npx playblocks project.files` |
+| `project.new` | A new file (--text, or empty) or --folder in the project | `npx playblocks project.new data/users/carol.yaml --text "{}"` |
 | `project.ready` | Whether the project can run its tests: PlayBlocks installed where its package.json names it (node_modules/playblocks), and what to do when it is not | `npx playblocks project.ready` |
 | `project.save` | Write one project file that is not code (data, text, .cmd); YAML, JSON and XML must still read | `npx playblocks project.save <path> <text>` |
 | `project.search` | Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is | `npx playblocks project.search <query>` |
@@ -322,7 +323,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `snapshot.viewer` | Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page) | `npx playblocks snapshot.viewer <file>` |
 | `spec.emit` | Turn blocks into spec text without saving | `npx playblocks spec.emit --model <model>` |
 | `spec.list` | List spec files in the project | `npx playblocks spec.list` |
-| `spec.new` | Make a new test file with one test in it (tests/<name>.spec.ts); refuses a file that exists | `npx playblocks spec.new "Checkout with a coupon"` |
+| `spec.new` | A new test file with one test (tests/<name>.spec.ts), or --flow a flow file (flows/<name>.ts) | `npx playblocks spec.new "Checkout with a coupon"` |
 | `spec.open` | Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks) | `npx playblocks spec.open tests/checkout.spec.ts --outline` |
 | `spec.parse` | Turn spec text into blocks | `npx playblocks spec.parse --text <text>` |
 | `spec.save` | Save blocks back to the spec file (unchanged blocks keep their exact text) | `npx playblocks spec.save <file> --model <model>` |
@@ -380,6 +381,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `wb.layout` | Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector: the Profile panel on the right, chat), the Explorer mode, theme, density, and the Workbench preferences (most tabs open, the view a test opens in); --reset first restores the panels | `npx playblocks wb.layout --mode flows --maxTabs 8` |
 | `wb.mark` | Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test | `npx playblocks wb.mark <target>` |
 | `wb.menu` | Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu | `npx playblocks wb.menu [open]` |
+| `wb.mirror` | The session page mirrored in the Workbench: frame (a picture now), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette) | `npx playblocks wb.mirror <action>` |
 | `wb.open` | Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:project/Pega/type/Dropdown opens it in Blockly, as a click on its row does) | `npx playblocks wb.open defs:project/type/Picker` |
 | `wb.query` | Open the query builder in the Workbench with a query, its counts checked on the session | `npx playblocks wb.query <q>` |
 | `wb.report` | The Workbench window reports what it shows (used by the window itself) | `npx playblocks wb.report --state <state>` |

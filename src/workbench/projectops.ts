@@ -9,7 +9,7 @@ import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { fileDefines } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
-import { relativePosix } from '../paths/index.ts';
+import { relativePosix, toPosix } from '../paths/index.ts';
 
 const READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const WRITE: OpTags = { ...READ, effect: 'write' };
@@ -382,7 +382,7 @@ function editJson(text: string, edits: DataEdit[]): string {
 export const dataEdit = defineOp({
   name: 'data.edit',
   summary:
-    "The data editor's change to a YAML, JSON or XML file, made on its text and not written (saving writes it): set a value, remove, rename, or put a branch back as last saved; comments and layout are kept (XML: @name is an attribute, #text an element's text, tag[2] the second of a tag that repeats)",
+    "The data editor's change to a YAML, JSON or XML file's text, not written until saved: set, remove, rename, or restore a branch; comments and layout kept (XML: @name an attribute, #text the text, tag[2] the second tag)",
   example:
     'npx playblocks data.edit data/users.yaml --text "$(cat data/users.yaml)" --edits \'[{"at":["ada","name"],"set":"Ada"}]\'',
   tags: READ,
@@ -765,8 +765,7 @@ export const projectReady = defineOp({
 /** A new file or folder of the project (New file…, New folder…, a new data file). */
 export const projectNew = defineOp({
   name: 'project.new',
-  summary:
-    'Make a new file (empty, or with --text) or with --folder a folder in the project; refuses one that exists',
+  summary: 'A new file (--text, or empty) or --folder in the project',
   example: 'npx playblocks project.new data/users/carol.yaml --text "{}"',
   tags: { ...READ, effect: 'write' },
   params: {
@@ -775,7 +774,7 @@ export const projectNew = defineOp({
     text: { type: 'string', desc: 'what a new file holds' },
   },
   run(i: { path: string; folder?: boolean; text?: string }, ctx) {
-    const rel = i.path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const rel = toPosix(i.path).replace(/^\/+|\/+$/g, '');
     const full = join(ctx.cwd, rel);
     if (!rel || !full.startsWith(ctx.cwd + sep) || rel.split('/').includes('..'))
       throw new PbError('E_INPUT', `${i.path} is not a path inside the project`);

@@ -5190,13 +5190,109 @@
     dirty: () => false,
     show() {
       $('#page-tool').classList.add('on');
-      sessions().catch(() => {});
+      sessions()
+        .then(() => mirror.start())
+        .catch(() => {});
     },
     hide() {
       $('#page-tool').classList.remove('on');
+      mirror.stop();
     },
     async save() {},
   };
+  /**
+   * The page in the Workbench: a live picture of the session's page (wb.mirror frame, a few a
+   * second while the tab shows), and what the person does on it passed to the page itself: a click,
+   * a double-click, the wheel, keys and typing. Pick puts the element under the pointer on Picked on
+   * the page. The page's own browser window stays; Show its window brings it to the front.
+   */
+  const mirror = {
+    on: false,
+    size: { width: 1, height: 1 },
+    async loop() {
+      while (this.on) {
+        const t = Date.now();
+        try {
+          if ($('#mirror-on').checked && !$('#page-tool').hasAttribute('data-empty')) {
+            const [f] = await call('wb.mirror', { action: 'frame' });
+            this.size = { width: f.width, height: f.height };
+            $('#mirror-img').src = `data:image/jpeg;base64,${f.data}`;
+            $('#mirror').hidden = false;
+          } else $('#mirror').hidden = true;
+        } catch {
+          $('#mirror').hidden = true;
+        }
+        await new Promise((r) => setTimeout(r, Math.max(120, 300 - (Date.now() - t))));
+      }
+    },
+    start() {
+      if (this.on) return;
+      this.on = true;
+      this.loop();
+    },
+    stop() {
+      this.on = false;
+    },
+    /** A point on the picture as a point on the page. */
+    at(e) {
+      const r = $('#mirror-img').getBoundingClientRect();
+      return {
+        x: Math.round(((e.clientX - r.left) / r.width) * this.size.width),
+        y: Math.round(((e.clientY - r.top) / r.height) * this.size.height),
+      };
+    },
+    send(input) {
+      return call('wb.mirror', input).catch((err) => status(err.message, true));
+    },
+  };
+  // It takes the keyboard like a page does.
+  $('#mirror').tabIndex = 0;
+  $('#mirror-img').addEventListener('click', (e) => {
+    $('#mirror').focus();
+    const p = mirror.at(e);
+    if ($('#mirror-pick').getAttribute('aria-pressed') === 'true') {
+      $('#mirror-pick').setAttribute('aria-pressed', 'false');
+      call('wb.mirror', { action: 'pick', ...p })
+        .then(() => drawPalette())
+        .then(() => status('Picked: it is on Picked on the page'))
+        .catch((err) => status(err.message, true));
+      return;
+    }
+    if (e.detail === 1) mirror.send({ action: 'click', ...p });
+  });
+  $('#mirror-img').addEventListener('dblclick', (e) => mirror.send({ action: 'dblclick', ...mirror.at(e) }));
+  $('#mirror-img').addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    mirror.send({ action: 'click', button: 'right', ...mirror.at(e) });
+  });
+  $('#mirror').addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      mirror
+        .send({ action: 'move', ...mirror.at(e) })
+        .then(() => mirror.send({ action: 'wheel', dx: Math.round(e.deltaX), dy: Math.round(e.deltaY) }));
+    },
+    { passive: false },
+  );
+  // Keys: a printable character is typed; any other key (or one with Ctrl, Alt or Meta) is pressed.
+  $('#mirror').addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && e.shiftKey === false && e.target !== $('#mirror')) return;
+    e.preventDefault();
+    const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.metaKey && 'Meta'].filter(Boolean);
+    if (e.key.length === 1 && !mods.length) return mirror.send({ action: 'type', text: e.key });
+    if (['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) return;
+    const key = e.key === ' ' ? 'Space' : e.key;
+    mirror.send({
+      action: 'key',
+      key: [...mods, ...(e.shiftKey && key.length > 1 ? ['Shift'] : []), key].join('+'),
+    });
+  });
+  $('#mirror-pick').addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  });
+  $('#mirror-front').addEventListener('click', () => mirror.send({ action: 'front' }));
   /** Open Page and Record in its tab. */
   function openPageTool() {
     window.pbTabs.openDoc('page', pageTool);

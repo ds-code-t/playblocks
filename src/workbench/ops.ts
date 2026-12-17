@@ -13,6 +13,7 @@ import {
   viewSentence,
 } from '../agent/index.ts';
 import { resetCatalog, yaml } from '../data/index.ts';
+import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
@@ -422,8 +423,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
 /** A new test file with one test in it, or a flow file with one flow, ready to open as blocks (New test, New flow). */
 export const specNew = defineOp({
   name: 'spec.new',
-  summary:
-    'Make a new test file with one test in it (tests/<name>.spec.ts), or with --flow a flow file with one flow (flows/<name>.ts); refuses a file that exists',
+  summary: 'A new test file with one test (tests/<name>.spec.ts), or --flow a flow file (flows/<name>.ts)',
   example: 'npx playblocks spec.new "Checkout with a coupon"',
   tags: SPEC_WRITE,
   params: {
@@ -1644,6 +1644,134 @@ export const paletteList = defineOp({
   },
 });
 
+/** An element found in a snapshot, put on the palette (palette.add, and a pick on the page's mirror). */
+async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
+  const sentence = describeAction(snap, node, 'click').sentence;
+  const attrs = (await s
+    .page!.evaluate(
+      ([ref, key]) => {
+        const el = (window as any)[Symbol.for(key)]?.byRef.get(ref) as Element | undefined;
+        if (!el) return {};
+        const out: Record<string, string> = {};
+        for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
+        const v = (el as HTMLInputElement).value;
+        if (typeof v === 'string') out.value = v.slice(0, 200);
+        out.text = (el.textContent ?? '').trim().slice(0, 200);
+        return out;
+      },
+      [node.ref, 'playblocks.refs'] as const,
+    )
+    .catch(() => ({}))) as Record<string, string>;
+  return c.addToPalette({
+    ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
+    role: node.role,
+    name: node.name ?? '',
+    attrs,
+    url: s.page?.url(),
+  });
+}
+
+/**
+ * The page in the Workbench (Page and Record): a picture of the session's page now, for its mirror,
+ * and what the person does on the mirror passed to the page itself (the real page, in its own
+ * browser, headless or not). A pick puts the element at that point on the palette.
+ */
+export const wbMirror = defineOp({
+  name: 'wb.mirror',
+  summary:
+    "The session page mirrored in the Workbench: frame (a picture now), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette)",
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    action: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      enum: ['frame', 'click', 'dblclick', 'move', 'wheel', 'key', 'type', 'pick', 'front'],
+    },
+    x: { type: 'number' },
+    y: { type: 'number' },
+    button: { type: 'string', enum: ['left', 'right', 'middle'] },
+    dx: { type: 'number' },
+    dy: { type: 'number' },
+    key: { type: 'string', desc: 'a key as Playwright names it: Enter, Backspace, Control+a' },
+    text: { type: 'string' },
+    ...sessionParam,
+  },
+  async run(
+    i: {
+      action: string;
+      x?: number;
+      y?: number;
+      button?: 'left' | 'right' | 'middle';
+      dx?: number;
+      dy?: number;
+      key?: string;
+      text?: string;
+      session?: string;
+    },
+    ctx,
+  ) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const p = s.page;
+    if (!p)
+      throw new PbError('E_UNSUPPORTED', 'the mirror shows a web page: this session has none', {
+        possibleCause: 'this may be because the session drives a desktop app',
+      });
+    const at = () => {
+      if (typeof i.x !== 'number' || typeof i.y !== 'number')
+        throw new PbError('E_INPUT', `${i.action} needs x and y (the point on the page)`);
+      return { x: i.x, y: i.y };
+    };
+    switch (i.action) {
+      case 'frame': {
+        const size =
+          p.viewportSize() ??
+          (await p.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
+        const data = (await p.screenshot({ type: 'jpeg', quality: 60, caret: 'initial' })).toString('base64');
+        return { data, width: size.width, height: size.height, url: p.url() };
+      }
+      case 'click':
+      case 'dblclick': {
+        const { x, y } = at();
+        await p.mouse[i.action](x, y, { button: i.button ?? 'left' });
+        return { done: i.action, x, y };
+      }
+      case 'move': {
+        const { x, y } = at();
+        await p.mouse.move(x, y);
+        return { done: 'move' };
+      }
+      case 'wheel':
+        await p.mouse.wheel(i.dx ?? 0, i.dy ?? 0);
+        return { done: 'wheel' };
+      case 'key':
+        if (!i.key) throw new PbError('E_INPUT', 'key needs --key');
+        await p.keyboard.press(i.key);
+        return { done: 'key', key: i.key };
+      case 'type':
+        await p.keyboard.type(i.text ?? '');
+        return { done: 'type' };
+      case 'front':
+        await p.bringToFront();
+        return { done: 'front' };
+      default: {
+        // pick: the smallest element at the point that has a role or a name.
+        const { x, y } = at();
+        const snap = await m.snap(s);
+        const inside = (n: SNode) =>
+          !!n.box && x >= n.box.x && y >= n.box.y && x <= n.box.x + n.box.w && y <= n.box.y + n.box.h;
+        const hits = snap.nodes
+          .filter((n) => inside(n) && (n.role || n.name))
+          .sort((a, b) => a.box!.w * a.box!.h - b.box!.w * b.box!.h);
+        if (!hits.length) throw new PbError('E_NOT_FOUND', `nothing to pick at ${x}, ${y}`);
+        return paletteOf(s, collabOf(ctx), snap, hits[0]!);
+      }
+    }
+  },
+});
+
 export const paletteAdd = defineOp({
   name: 'palette.add',
   summary: 'Add an element to the palette (the person sees it in the chat panel)',
@@ -1653,29 +1781,7 @@ export const paletteAdd = defineOp({
   async run(i: { target: string; session?: string }, ctx) {
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
     const { snap, node } = await locate(m, s, i.target, ctx.mode);
-    const sentence = describeAction(snap, node, 'click').sentence;
-    const attrs = (await s
-      .page!.evaluate(
-        ([ref, key]) => {
-          const el = (window as any)[Symbol.for(key)]?.byRef.get(ref) as Element | undefined;
-          if (!el) return {};
-          const out: Record<string, string> = {};
-          for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
-          const v = (el as HTMLInputElement).value;
-          if (typeof v === 'string') out.value = v.slice(0, 200);
-          out.text = (el.textContent ?? '').trim().slice(0, 200);
-          return out;
-        },
-        [node.ref, 'playblocks.refs'] as const,
-      )
-      .catch(() => ({}))) as Record<string, string>;
-    return c.addToPalette({
-      ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
-      role: node.role,
-      name: node.name ?? '',
-      attrs,
-      url: s.page?.url(),
-    });
+    return paletteOf(s, c, snap, node);
   },
 });
 
@@ -2992,6 +3098,7 @@ export const ops: OpDef[] = [
   chatDock,
   paletteList,
   paletteAdd,
+  wbMirror,
   paletteClear,
   wbOpen,
   wbView,

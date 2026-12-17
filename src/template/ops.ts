@@ -532,7 +532,7 @@ npx --no-install playblocks data.names || {
 export const dataNames = defineOp({
   name: 'data.names',
   summary:
-    'Check the global map (the data tree) for names that clash in one folder once the extension is dropped and letter case, spaces and punctuation are ignored (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook',
+    'Check the data tree for names that clash in one folder ignoring extension, case, spaces and punctuation (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook',
   tags: { ...READ, effect: 'write' },
   params: { install: { type: 'boolean', desc: 'write .git/hooks/pre-push that runs this check' } },
   run(i: { install?: boolean }, ctx) {
