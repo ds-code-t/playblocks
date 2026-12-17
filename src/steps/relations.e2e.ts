@@ -1,0 +1,54 @@
+// Definitions as blocks (plan, 2026-12-16 23:52): the whole owns the word. A type says how `in`
+// reads when it is the whole (what it opens is in it too) and how close `near` is when it is the
+// thing placed; a verb done a type's way may be several lines, run in order as one step.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { runSentence } from './run.ts';
+
+const PAGE = `
+<div class="cb" role="combobox" aria-label="Colour" aria-controls="list" aria-expanded="true">Colour</div>
+<p>between</p>
+<ul id="list" role="listbox"><li role="option">Blue</li></ul>
+<button style="position:absolute; left:20px; top:300px">B</button>
+<button class="sp" style="position:absolute; left:420px; top:300px">Far</button>
+<button class="tw" style="position:absolute; left:20px; top:400px"
+  onmouseover="this.dataset.hovered = 'yes'" onclick="this.dataset.clicks = String(Number(this.dataset.clicks || 0) + 1)">Twice</button>`;
+
+let browser: Browser;
+let page: Page;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  page = await browser.newPage();
+  await page.setContent(PAGE);
+});
+after(async () => {
+  for (const n of ['Colour Box', 'Spaced Button', 'Twice Button']) unregisterCategory(n);
+  await browser?.close();
+});
+const run = (s: string) => runSentence(page, s, { timeout: 1200 });
+
+test('in: what the whole opens is in it when its type says so', async () => {
+  registerCategory('Colour Box', { css: '.cb' });
+  await assert.rejects(run('ensure the "Blue" Option in the Colour Box exists'));
+  registerCategory('Colour Box', { css: '.cb', relations: { in: 'opens' } });
+  await run('ensure the "Blue" Option in the Colour Box exists');
+});
+
+test('near: how close counts is the placed thing’s own', async () => {
+  registerCategory('Spaced Button', { css: '.sp' });
+  await assert.rejects(run('ensure the Spaced Button near the "B" Button exists'));
+  registerCategory('Spaced Button', { css: '.sp', relations: { near: '450' } });
+  await run('ensure the Spaced Button near the "B" Button exists');
+});
+
+test('a verb done the type’s way runs each of its lines, it being the element on every line', async () => {
+  registerCategory('Twice Button', { css: '.tw', verbs: { click: 'hover over it\nclick it' } });
+  await run('click the Twice Button');
+  const b = page.locator('.tw');
+  assert.equal(await b.getAttribute('data-hovered'), 'yes');
+  assert.equal(await b.getAttribute('data-clicks'), '1');
+});

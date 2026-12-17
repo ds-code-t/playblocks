@@ -34,7 +34,15 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.equal(hintsFor(['click any Button', 'click every Button', 'click the Button']).length, 0);
   assert.deepEqual(
     hintKinds().map((k) => k.id),
-    ['does-not-read', 'repeat-without-count', 'plural-means-two', 'unknown-key', 'spelling', 'it-reach'],
+    [
+      'does-not-read',
+      'repeat-without-count',
+      'type-does-not-take',
+      'plural-means-two',
+      'unknown-key',
+      'spelling',
+      'it-reach',
+    ],
   );
   // A step that does not read says why.
   const bad = hintsFor(['click the Button..']);

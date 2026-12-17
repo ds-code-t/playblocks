@@ -65,6 +65,8 @@ import {
   type Description,
   formatDescription,
   getCategory,
+  nearPixels,
+  slotOf,
   namedApart,
   type Variant,
   variantFind,
@@ -814,7 +816,7 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
       const sameCol = Math.abs(cx - tx) < Math.max(b.width, tBox.width);
       const ok =
         c.rel === 'near'
-          ? dist <= 300 &&
+          ? dist <= nearPixels(d.category, d.variant) &&
             (await el.evaluate((e, t) => !e.contains(t as Node) && !(t as Node).contains(e), tEl))
           : c.rel === 'left of'
             ? cx < tBox.x && sameRow
@@ -982,7 +984,21 @@ async function locateIn(
       continue;
     }
     const inner = (await locate(page, c.target, mode, root)).first();
-    root = isFrame(c.target) ? inner.contentFrame() : inner;
+    if (isFrame(c.target)) {
+      root = inner.contentFrame();
+      continue;
+    }
+    root = inner;
+    // The whole owns `in`: a type whose relations part says `in: opens` also holds what it opens
+    // (aria-controls, aria-owns), a list drawn elsewhere on the page.
+    if (c.target.category && slotOf(c.target.category, 'relations', 'in', c.target.variant)?.value === 'opens') {
+      const ids = await inner
+        .evaluate((e) =>
+          `${e.getAttribute('aria-controls') ?? ''} ${e.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean),
+        )
+        .catch(() => [] as string[]);
+      for (const id of ids) root = (root as Locator).or(page.locator(`[id="${id.replace(/"/g, '\\"')}"]`));
+    }
   }
   // "... in the 2nd group": the matches that share their closest
   // container, numbered in page order; a parent or grandparent group is the same step repeated.
@@ -5715,13 +5731,33 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   ownWay.add(a);
   verbDepth++;
   try {
-    const run = /^run\s+(\S+)$/i.exec(way);
-    if (run) return { done: true, value: await runKeyed(run[1], ctx) };
-    // The value the step typed or chose is {{value}} in the sentence.
+    // A way is one line or several, run in order as one step; each line a sentence, or `run <key>`.
+    const lines = way
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const only = lines.length === 1 ? /^run\s+(\S+)$/i.exec(lines[0]) : null;
+    if (only) return { done: true, value: await runKeyed(only[1], ctx) };
+    // The value the step typed or chose is {{value}} in each sentence.
     const v = a.value !== undefined ? String(resolve(a.value)) : '';
-    const sentence = way.replace(/\{\{\s*value\s*\}\}/g, v);
-    const plan = parseSentence(sentence);
-    return { done: true, value: await step(sentence, () => runActions(plan.actions, ctx), { box: true }) };
+    const sentences = lines.map((l) => l.replace(/\{\{\s*value\s*\}\}/g, v));
+    const title =
+      sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
+    const value = await step(
+      title,
+      async () => {
+        let last: unknown;
+        for (const sentence of sentences) {
+          // `it` is the element on every line of the way.
+          ctx.prev = loc.first();
+          const run = /^run\s+(\S+)$/i.exec(sentence);
+          last = run ? await runKeyed(run[1], ctx) : await runActions(parseSentence(sentence).actions, ctx);
+        }
+        return last;
+      },
+      { box: true },
+    );
+    return { done: true, value };
   } finally {
     verbDepth--;
   }

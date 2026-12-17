@@ -45,6 +45,9 @@ export {
   variantList,
   variantsOf,
   unregisterCategory,
+  nearPixels,
+  NEAR_PIXELS,
+  RELATION_SLOTS,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
 export {

@@ -43,6 +43,10 @@ export const ROUTES = [
 ] as const;
 export type Route = (typeof ROUTES)[number];
 
+/** The relations a type can read its own way, and the values each takes. */
+export const RELATION_SLOTS = ['in', 'near'] as const;
+export type RelationSlot = (typeof RELATION_SLOTS)[number];
+
 /** The comparison words a type can route itself (item 18's first form). */
 export const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
 export type WordSlot = (typeof WORD_SLOTS)[number];
@@ -87,6 +91,8 @@ export interface Variant {
   words?: Partial<Record<WordSlot, string>>;
   /** What `of` means with this variant as the whole, as on a type. */
   of?: Record<string, string>;
+  /** How a relation reads with this variant, as on a type. */
+  relations?: Partial<Record<RelationSlot, string>>;
   routes?: Route[];
   hiddenNames?: boolean;
   mousePath?: 'straight' | 'horizontal' | 'vertical';
@@ -208,6 +214,19 @@ export interface Category {
    * name falls back to `in`.
    */
   of?: Record<string, string>;
+  /**
+   * How a relation reads with this type (one rule: the whole owns the word). `in`, owned by the whole
+   * on its right: `opens` takes what it opens too (`aria-controls`, `aria-owns`: a menu drawn
+   * elsewhere on the page is in its Combobox). `near`, owned by the thing on its left: how close
+   * counts, in pixels between centres (`300`; unset 200).
+   */
+  relations?: Partial<Record<RelationSlot, string>>;
+  /**
+   * The states and verbs this type takes (the per-term allow-lists, the type's side): a step that
+   * pairs the type with one it does not take gets a hint in the Workbench, and its menus grey it.
+   * Unset: every one.
+   */
+  accepts?: { states?: string[]; verbs?: string[] };
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
   look?: string;
   /**
@@ -427,8 +446,33 @@ function checkVariants(name: string, vs: Variant[]): void {
 /** A definition's slots are the known ones: a state or word slot by another name is a typo. */
 function checkSlots(
   name: string,
-  d: { states?: Record<string, string>; words?: Record<string, unknown> },
+  d: {
+    states?: Record<string, string>;
+    words?: Record<string, unknown>;
+    relations?: Record<string, string>;
+    accepts?: { states?: unknown; verbs?: unknown };
+  },
 ): void {
+  for (const [r, v] of Object.entries(d.relations ?? {})) {
+    if (!(RELATION_SLOTS as readonly string[]).includes(r))
+      throw new PbError('E_INPUT', `category "${name}": "${r}" is not a relation a type reads its own way`, {
+        candidates: [...RELATION_SLOTS],
+      });
+    if (r === 'in' && v !== 'opens')
+      throw new PbError('E_INPUT', `category "${name}": in is "opens" (what it opens is in it too)`);
+    if (r === 'near' && !/^\d+(?:\.\d+)?$/.test(String(v).trim()))
+      throw new PbError('E_INPUT', `category "${name}": near is a distance in pixels (300)`);
+  }
+  for (const [k, v] of Object.entries(d.accepts ?? {})) {
+    if (k !== 'states' && k !== 'verbs')
+      throw new PbError('E_INPUT', `category "${name}": accepts lists states and verbs, not "${k}"`);
+    if (!Array.isArray(v) || v.some((x) => typeof x !== 'string'))
+      throw new PbError('E_INPUT', `category "${name}": accepts.${k} is a list of words`);
+    if (k === 'states')
+      for (const st of v as string[])
+        if (!STATE_SLOTS.includes(st))
+          throw new PbError('E_INPUT', `category "${name}": "${st}" is not a state`, { candidates: STATE_SLOTS });
+  }
   for (const st of Object.keys(d.states ?? {}))
     if (!STATE_SLOTS.includes(st))
       throw new PbError('E_INPUT', `category "${name}": unknown state slot "${st}"`, {
@@ -658,7 +702,7 @@ export function narrowCategory(name: string, variant: string, holds?: Holds): Ca
 }
 
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
-export type SlotKind = 'states' | 'words' | 'of';
+export type SlotKind = 'states' | 'words' | 'of' | 'relations';
 
 /**
  * One layered slot lookup: the matched variant, then the type, then the default
@@ -695,6 +739,15 @@ export function slotOf(
         return { value: val, from: `${lv.own === 'element' ? 'the default element' : lv.own} (${from})` };
     }
   return undefined;
+}
+
+/** How close `near` counts when nothing says otherwise: pixels between the centres. */
+export const NEAR_PIXELS = 300;
+
+/** How close `near` counts for the thing placed (the word's owner): its type's relations part, else 300. */
+export function nearPixels(type?: string, variant?: string): number {
+  const v = type ? slotOf(type, 'relations', 'near', variant)?.value : undefined;
+  return v ? Number(v) : NEAR_PIXELS;
 }
 
 /** The variants of a type in force (narrowing ones), each with its find rule: for telling which matched. */

@@ -645,10 +645,15 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         where?: string;
         variants?: unknown[];
       };
-      if (typeof def?.query !== 'string' && !Array.isArray(def?.variants) && typeof def?.css !== 'string')
+      if (
+        typeof def?.query !== 'string' &&
+        !Array.isArray(def?.variants) &&
+        typeof def?.css !== 'string' &&
+        !(Array.isArray(def?.roles) && def.roles.length)
+      )
         throw new PbError(
           'E_INPUT',
-          `${e.file}: category "${name}" needs a query, a css selector or variants`,
+          `${e.file}: category "${name}" needs a query, roles, a css selector or variants`,
           {
             possibleCause: `the type may be missing its find rule (${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] })`,
           },
@@ -684,6 +689,15 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'content',
         // Variant blocks left loose in the definition editor: kept in the file, never read as variants.
         'parked',
+        // Definitions as blocks (2026-12-16): every part a type has may be written in a file, the
+        // type's own verbs, how a relation reads for it, and the states and verbs it takes included.
+        'roles',
+        'verbs',
+        'relations',
+        'accepts',
+        'about',
+        'example',
+        'textOnly',
       ];
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),

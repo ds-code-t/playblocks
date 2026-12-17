@@ -3,7 +3,14 @@
 // Hints live in one registry, like block info, so later ones are added the same way. The
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
-import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../describe/index.ts';
+import {
+  categoryNames,
+  categoryWord,
+  customTagOf,
+  getCategory,
+  STATE_SLOTS,
+  suggestPlural,
+} from '../describe/index.ts';
 import { closest } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
@@ -104,6 +111,48 @@ defineHint({
         sentence: `ensure ${counted} is at least 1`,
       },
     };
+  },
+});
+
+/**
+ * The pairings a type refuses (the per-term allow-lists, the type's side): a type that lists the
+ * states or verbs it takes refuses any other, named in the hint and greyed in the Workbench's menus.
+ * Runs are not changed.
+ */
+export function refusedPairings(actions: StepAction[]): string[] {
+  const out: string[] = [];
+  const see = (category: string | undefined, kind: 'states' | 'verbs', word: string | undefined) => {
+    if (!category || !word) return;
+    const takes = getCategory(category)?.accepts?.[kind];
+    const w = word
+      .replace(/^not\s+/i, '')
+      .trim()
+      .toLowerCase();
+    // A check's claim is a state only when it is one (`contains "x"` is not).
+    if (kind === 'states' && !STATE_SLOTS.includes(w)) return;
+    if (takes && !takes.map((x) => x.toLowerCase()).includes(w))
+      out.push(`the ${category} does not take ${kind === 'states' ? '' : 'the verb '}${w}`);
+  };
+  for (const a of allActions(actions)) {
+    const t = a.target as { category?: string; states?: string[] } | undefined;
+    for (const st of t?.states ?? []) see(t?.category, 'states', st);
+    if (a.verb === 'assert' && typeof (a as { expect?: unknown }).expect === 'string')
+      see(t?.category, 'states', (a as { expect: string }).expect);
+    else if (a.verb !== 'assert') see(t?.category, 'verbs', a.verb);
+  }
+  return [...new Set(out)];
+}
+
+defineHint({
+  id: 'type-does-not-take',
+  about: 'a state or a verb its type does not take',
+  check(steps, i) {
+    const refused = refusedPairings(steps[i]!.actions);
+    return refused.length
+      ? {
+          message: `${refused.join('; ')}: its type lists what it takes (its accepts part), so this pairing is not one it offers`,
+        }
+      : undefined;
   },
 });
 

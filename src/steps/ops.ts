@@ -16,6 +16,7 @@ import {
   categoryNames,
   categoryQuery,
   categoryWord,
+  getCategory,
   catalogVersion,
   hasProjectCategory,
   suggestPlural,
@@ -978,10 +979,15 @@ export const categoriesSetOp = defineOp({
       type: 'json',
       desc: 'variants kept with the type but never used (blocks left loose in the definition editor): a list like variants',
     },
+    definition: {
+      type: 'json',
+      desc: "the type's whole definition, written as given in place of the other inputs (the definition editor saves this way, so no part it does not show is lost): query or roles/css, variants, states, words, of, relations, accepts, verbs, routes …",
+    },
   },
   async run(
     i: {
       name: string;
+      definition?: Record<string, unknown>;
       query?: string;
       where?: string;
       aliases?: string[];
@@ -996,6 +1002,7 @@ export const categoriesSetOp = defineOp({
     },
     ctx,
   ) {
+    if (i.definition !== undefined) return writeWholeType(i.name, i.definition, i.profile, ctx.cwd);
     if (i.parked !== undefined && !Array.isArray(i.parked))
       throw new PbError('E_INPUT', 'parked is a list of variants');
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
@@ -1090,18 +1097,150 @@ export const categoriesSetOp = defineOp({
   },
 });
 
+/** The file a type of the project or of a profile is written to. */
+function typesFile(cwd: string, profile?: string): string {
+  if (!profile || profile === 'default') return join(cwd, CATEGORIES_FILE);
+  const dir = join(cwd, 'profiles', ...profile.split('/'));
+  if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${profile} (profile.new makes one)`);
+  return join(dir, 'types.selectors.yaml');
+}
+
+/** A type's definition as its file holds it (a bare query is `{ query }`), or undefined. */
+function storedType(file: string, name: string): Record<string, unknown> | undefined {
+  if (!existsSync(file)) return undefined;
+  const cats = ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as { categories?: Record<string, unknown> })
+    .categories;
+  for (const [k, v] of Object.entries(cats ?? {}))
+    if (k.trim().toLowerCase() === name.trim().toLowerCase())
+      return typeof v === 'string' ? { query: v } : structuredClone(v as Record<string, unknown>);
+  return undefined;
+}
+
+/**
+ * Every line of every verb done a type's own way (the type's and each variant's, nested ones too)
+ * must be read by the grammar, or the type is not written: a line is a sentence with `it` for the
+ * element and `{{value}}` for what the step typed or chose, `run <key>`, or `usual`.
+ */
+function checkVerbLines(name: string, d: Record<string, unknown>): void {
+  const walk = (x: Record<string, unknown>, where: string) => {
+    for (const [verb, way] of Object.entries((x.verbs ?? {}) as Record<string, unknown>)) {
+      if (typeof way !== 'string')
+        throw new PbError('E_INPUT', `${where}: the way to ${verb} is text (one line or several)`);
+      for (const line of way.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+        if (/^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line)) continue;
+        try {
+          parseSentence(line);
+        } catch (e) {
+          throw new PbError(
+            'E_INPUT',
+            `${where}: the way to ${verb} has a line the grammar does not read: "${line}" (${(e as Error).message})`,
+          );
+        }
+      }
+    }
+    const vs = x.variants;
+    const list = Array.isArray(vs) ? vs : vs && typeof vs === 'object' ? Object.values(vs) : [];
+    for (const v of list as Record<string, unknown>[])
+      walk(v, `${name}, variant ${String(v.name ?? v.usual ?? v.ref ?? '?')}`);
+  };
+  walk(d, name);
+}
+
+/** categories.set with a whole definition: written as given, checked, taken back when it does not load. */
+async function writeWholeType(
+  name: string,
+  given: Record<string, unknown>,
+  profile: string | undefined,
+  cwd: string,
+): Promise<unknown> {
+  if (!given || typeof given !== 'object' || Array.isArray(given))
+    throw new PbError('E_INPUT', "definition is the type's definition as a map ({ query, variants, states … })");
+  const { checkTypeName, checkCategories } = await import('../describe/index.ts');
+  if (!builtinCategory(name)) checkTypeName(name);
+  const def: Record<string, unknown> = structuredClone(given);
+  delete def.name;
+  const roles = def.roles as unknown[] | undefined;
+  if (!def.query && !roles?.length && !def.css && !def.variants && !def.textOnly)
+    throw new PbError('E_INPUT', 'a type needs a find rule: a query, roles or CSS, or variants');
+  await loadSelectorFiles(cwd);
+  checkVerbLines(name, def);
+  const v = catalogVersion();
+  const stamp = (vs: unknown) => {
+    const list = Array.isArray(vs) ? vs : vs && typeof vs === 'object' ? Object.values(vs) : [];
+    for (const x of list as Record<string, unknown>[]) {
+      if (x.usual && !x.version) x.version = v;
+      stamp(x.variants);
+    }
+  };
+  stamp(def.variants);
+  // Editing a built-in makes the project's own copy, with a short history (principle 20).
+  if (builtinCategory(name) && !hasProjectCategory(name) && !def.copied)
+    def.copied = { from: name.toLowerCase(), version: v, at: new Date().toISOString() };
+  const file = typesFile(cwd, profile);
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  const takeBack = async () => {
+    if (before === undefined) rmSync(file, { force: true });
+    else writeFileSync(file, before);
+    resetCatalog();
+    await loadSelectorFiles(cwd).catch(() => {});
+  };
+  editCategoriesFile(
+    cwd,
+    (cats) => {
+      // The entry keeps the key it is written under in the file.
+      const at = cats.items.find(
+        (it) =>
+          String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === name.trim().toLowerCase(),
+      );
+      cats.set(at ? at.key : name, def);
+    },
+    file,
+  );
+  try {
+    await loadSelectorFiles(cwd);
+  } catch (e) {
+    await takeBack();
+    throw new PbError('E_INPUT', `not changed: ${(e as Error).message}`);
+  }
+  const problems = checkCategories();
+  if (problems.length) {
+    await takeBack();
+    throw new PbError('E_INPUT', `not changed: ${problems[0]}`, {
+      possibleCause:
+        'this may be because a reference names a type or variant that is not there, or leads back to itself',
+      candidates: problems.slice(1, 6),
+    });
+  }
+  return categoryList().find((c) => c.name === name.trim().toLowerCase().replace(/\s+/g, ' '));
+}
+
 export const categoriesShowOp = defineOp({
   name: 'categories.show',
   summary:
     "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's",
   example: 'npx playblocks categories.show Picker',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  params: { name: { type: 'string', required: true, pos: 0 } },
-  async run(i: { name: string }, ctx) {
+  params: {
+    name: { type: 'string', required: true, pos: 0 },
+    profile: {
+      type: 'string',
+      desc: "where it would be edited: the profile's own types file (its stored definition is read from there)",
+    },
+  },
+  async run(i: { name: string; profile?: string }, ctx) {
     await loadSelectorFiles(ctx.cwd);
     const d = typeDefinition(i.name);
     if (!d) throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
-    return d;
+    // Its whole definition as stored where it is edited (the project's or the profile's file), else
+    // the definition in force (a built-in's): the definition editor draws every part and writes it back whole.
+    let stored: Record<string, unknown> | undefined;
+    try {
+      stored = storedType(typesFile(ctx.cwd, i.profile), String(d.name));
+    } catch {}
+    const inForce =
+      stored ??
+      ((builtinCategory(String(d.name)) ?? getCategory(String(d.name))) as Record<string, unknown> | undefined);
+    return { ...d, definition: inForce ? structuredClone(inForce) : {} };
   },
 });
 

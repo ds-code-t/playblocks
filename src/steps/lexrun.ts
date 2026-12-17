@@ -4,7 +4,7 @@
 // own locate (words-first, profiles, packs); states go through the runner's own checks, so a state
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { customCategory, type Description, getCategory, slotOf } from '../describe/index.ts';
+import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../describe/index.ts';
 import type { Adapter, Value } from '../lexicon/index.ts';
 import { storedMode } from '../lexicon/index.ts';
 import { lazyValue, resolve } from '../template/index.ts';
@@ -176,8 +176,28 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           if (how === 'builtin:header') return n.h.evaluate(headerAbove, o.h);
           return n.h.evaluate((x, y) => !!y && y !== x && (y as Node).contains(x as Node), o.h);
         }
-        case 'in':
-          return n.h.evaluate((x, y) => !!y && y !== x && (y as Node).contains(x as Node), o.h);
+        case 'in': {
+          // Inside it; the whole (the thing on the right) may also hold what it opens (its type's
+          // relations part: `in: opens`), a list drawn elsewhere on the page by aria-controls or aria-owns.
+          const opens = types?.other ? slotOf(types.other, 'relations', 'in')?.value === 'opens' : false;
+          return n.h.evaluate(
+            (x, [y, opens]) => {
+              const a = x as Element;
+              const b = y as Element;
+              if (!b || a === b) return false;
+              if (b.contains(a)) return true;
+              if (!opens) return false;
+              const ids = `${b.getAttribute('aria-controls') ?? ''} ${b.getAttribute('aria-owns') ?? ''}`
+                .split(/\s+/)
+                .filter(Boolean);
+              return ids.some((id) => {
+                const t = a.ownerDocument.getElementById(id);
+                return !!t && (t === a || t.contains(a));
+              });
+            },
+            [o.h, opens] as const,
+          );
+        }
         case 'before':
         case 'after': {
           const pos = await n.h.evaluate((x, y) => (x as Node).compareDocumentPosition(y as Node), o.h);
@@ -205,7 +225,8 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
               );
             case 'near':
               return (
-                Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= 200 &&
+                // How close counts is the placed thing's own (its type's relations part), 200 pixels unset.
+                Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= nearPixels(types?.self) &&
                 !(await n.h.evaluate((x, y) => x === y, o.h))
               );
             default:

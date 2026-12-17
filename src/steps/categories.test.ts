@@ -52,5 +52,5 @@ test('categories.set, categories.show and categories.reset', async (t) => {
     YAML.stringify({ categories: { Toggle2: { plural: 'Toggles' } } }),
   );
   resetCatalog();
-  await assert.rejects(loadSelectorFiles(cwd), /needs a query, a css selector or variants/);
+  await assert.rejects(loadSelectorFiles(cwd), /needs a query, roles, a css selector or variants/);
 });
