@@ -2607,19 +2607,13 @@ window.pbBlocks = (() => {
     }
   }
 
-  /**
-   * Load a spec model into a workspace. With { append, file, dx } the blocks join what is there
-   * (split view): each top block remembers its file, so Save writes each file its own blocks.
-   */
-  async function load(ws, model, opts = {}) {
-    if (!opts.append) {
-      ws.clear();
-      ws.pbHeaders = new Map();
-      ws.pbRoots = new Set();
-    }
+  /** Load a spec model into a workspace. */
+  async function load(ws, model) {
+    ws.clear();
+    ws.pbRoots = new Set();
     // The file header (imports, comments) is not a block: kept aside, put back on save.
     const { header, body } = window.pbHeader.split(model.blocks);
-    (ws.pbHeaders ??= new Map()).set(opts.file ?? null, header);
+    ws.pbHeader = header;
     const tops = [];
     for (const m of window.pbFused ? window.pbFused.fold(body) : body) {
       if (m.kind !== 'parked') {
@@ -2640,11 +2634,10 @@ window.pbBlocks = (() => {
       setData(first, { ...getData(first), parked: { raw, sig, head, tail, close } });
       tops.push(first);
     }
-    if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();
     let y = 20;
-    const x0 = 20 + (opts.dx ?? 0);
+    const x0 = 20;
     for (const b of tops) {
       const xy = b.getRelativeToSurfaceXY();
       b.moveBy(x0 - xy.x, y - xy.y);
@@ -2653,14 +2646,11 @@ window.pbBlocks = (() => {
   }
 
   /** The model of one file: `file` picks a split file's blocks, null the main file's (untagged). */
-  function save(ws, trailer, file) {
+  function save(ws, trailer) {
     // Top-level blocks keep file order (creation order); new ones go to the end.
     // A loose pill (dragged out of its slot) is not a statement of the spec.
-    const tops = ws
-      .getTopBlocks(false)
-      .filter((t) => !t.outputConnection)
-      .filter((t) => file === undefined || (getData(t).file ?? null) === file);
-    const header = ws.pbHeaders?.get(file ?? null) ?? [];
+    const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection);
+    const header = ws.pbHeader ?? [];
     return {
       blocks: [...header, ...tops.flatMap((t) => (isLoose(ws, t) ? [parkedModel(t)] : listFrom(t)))],
       trailer,

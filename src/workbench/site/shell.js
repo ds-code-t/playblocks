@@ -81,7 +81,7 @@
     root.dataset.explorer = layout.explorer.collapsed ? 'collapsed' : 'open';
     root.dataset.inspector = layout.inspector.collapsed ? 'collapsed' : 'open';
     root.dataset.chat = layout.chat.collapsed ? 'collapsed' : 'open';
-    for (const sp of $$('.splitter')) {
+    for (const sp of $$('.splitter:not([data-panel="split"])')) {
       const p = sp.dataset.panel === 'right' ? 'inspector' : sp.dataset.panel;
       if (layout[p]) sp.setAttribute('aria-valuenow', String(layout[p].size));
     }
@@ -362,7 +362,7 @@
 
   // ---- splitters ----
   function wireSplitters() {
-    for (const sp of $$('.splitter')) {
+    for (const sp of $$('.splitter:not([data-panel="split"])')) {
       const p = sp.dataset.panel === 'right' ? 'inspector' : sp.dataset.panel;
       const horizontal = sp.classList.contains('h');
       const sign = p === 'explorer' ? 1 : -1;

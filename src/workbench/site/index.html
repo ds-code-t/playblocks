@@ -183,6 +183,8 @@
       <div class="row"><button id="code-apply" type="button">Apply to blocks</button><span class="muted">The .spec.ts file is the source of truth.</span></div>
     </div>
   </main>
+  <hr class="splitter" data-panel="split" aria-orientation="vertical" aria-label="Resize the two halves" tabindex="0" hidden>
+  <section id="split-half" aria-label="Right half" hidden><iframe id="split-frame" title="Right half"></iframe></section>
   <hr class="splitter" data-panel="right" aria-orientation="vertical" aria-label="Resize the Profile panel and Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
   <div id="rightcol">
     <aside id="side" class="panel" aria-label="Profile">
@@ -278,6 +280,7 @@
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>
+<script src="split.js"></script>
 <script src="commands.js"></script>
 <script src="shell.js"></script>
 <script src="inline.js"></script>

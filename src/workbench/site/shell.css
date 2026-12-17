@@ -217,9 +217,48 @@ kbd {
   --lsplit: 6px;
   --rpanel: var(--right-w);
   --rsplit: 6px;
+  --ssplit: 0px;
+  --shalf: 0px;
   grid-template-columns:
-    var(--lrail) var(--lpanel) var(--lsplit) minmax(0, 1fr) var(--rsplit) var(--rpanel)
-    var(--rrail);
+    var(--lrail) var(--lpanel) var(--lsplit) minmax(0, 1fr) var(--ssplit) var(--shalf) var(--rsplit)
+    var(--rpanel) var(--rrail);
+}
+/* Split: the right half, the same editor in a frame of its own (split.js). */
+#layout[data-split="on"] {
+  --ssplit: 6px;
+}
+#layout[data-split="on"]:not([style*="--shalf"]) {
+  --shalf: minmax(0, 1fr);
+}
+#layout > .splitter[data-panel="split"] {
+  grid-column: 5;
+}
+#layout > #split-half {
+  grid-column: 6;
+  min-width: 0;
+  display: flex;
+}
+#split-half > iframe {
+  flex: 1;
+  border: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Inside the right half: the middle only. */
+body.pb-pane > header,
+body.pb-pane #rail,
+body.pb-pane #explorer,
+body.pb-pane .splitter,
+body.pb-pane #split-half,
+body.pb-pane #rightcol,
+body.pb-pane #rail-right {
+  display: none !important;
+}
+body.pb-pane #layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+body.pb-pane #layout > main {
+  grid-column: 1;
 }
 /* Each part keeps its own column, so a hidden one never shifts the others. */
 #layout > #rail {
@@ -235,13 +274,13 @@ kbd {
   grid-column: 4;
 }
 #layout > .splitter[data-panel="right"] {
-  grid-column: 5;
+  grid-column: 7;
 }
 #layout > #rightcol {
-  grid-column: 6;
+  grid-column: 8;
 }
 #layout > #rail-right {
-  grid-column: 7;
+  grid-column: 9;
 }
 #layout[data-explorer="collapsed"] {
   --lrail: 30px;

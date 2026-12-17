@@ -1,7 +1,7 @@
 // Phase 29: the log view's run selector, compare, resolution trace and replay; the run step's
-// panel; split view (two files side by side, Save writes both).
+// panel.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -37,20 +37,12 @@ test('order', async ({ page }) => {
 });
 `;
 
-const OTHER = `import { test, pb } from 'playblocks';
-
-test('other', async ({ page }) => {
-  await pb('click the "Other" Button');
-});
-`;
-
-test('run selector, compare, trace, replay, the run panel and split view', async (t) => {
+test('run selector, compare, trace, replay and the run panel', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
     'order.spec.ts': SPEC,
     'data/person.yaml': 'name: ada\n',
-    'other.spec.ts': OTHER,
     'flows.ts': FLOWS,
   });
   assert.equal((await runTests(dir, { files: ['order.spec.ts'] })).failed, 0);
@@ -146,35 +138,4 @@ test('run selector, compare, trace, replay, the run panel and split view', async
   assert.match((await page.textContent('#run-panel-title')) ?? '', /flows\.ts, read-only/);
   await page.waitForFunction(() => (window as any).pbRunWorkspace?.getAllBlocks(false).length > 0);
   await page.click('#run-panel-close');
-
-  // Split view: the other spec beside this one; drag its step across, Save writes both files.
-  await page.selectOption('#last-run', 'off'); // Last run: off
-  await page.evaluate(() => (window as any).pbOpenSplit('other.spec.ts'));
-  await page.waitForFunction(() =>
-    /beside order\.spec\.ts/.test(document.querySelector('#status')!.textContent!),
-  );
-  await page.evaluate(() => {
-    const w = window as any;
-    const ws = w.pbWorkspace;
-    const moved = ws
-      .getAllBlocks(false)
-      .find((b: any) => b.type === 'pb_line' && /Other/.test(b.sentence_()));
-    const target = ws
-      .getAllBlocks(false)
-      .find(
-        (b: any) =>
-          b.type === 'pb_line' && /save/.test(b.sentence_()) && !w.pbBlocks.getData(b.getRootBlock()).file,
-      );
-    moved.unplug(true);
-    target.nextConnection.connect(moved.previousConnection);
-  });
-  await page.click('#save');
-  await page.waitForFunction(() =>
-    /Saved order\.spec\.ts and other\.spec\.ts/.test(document.querySelector('#status')!.textContent!),
-  );
-  assert.match(
-    readFileSync(join(dir, 'order.spec.ts'), 'utf8'),
-    /save "\{\{person\.name\}\}" as "who"'\);\n {2}await pb\('click the "Other" Button'\);/,
-  );
-  assert.doesNotMatch(readFileSync(join(dir, 'other.spec.ts'), 'utf8'), /Other/);
 });

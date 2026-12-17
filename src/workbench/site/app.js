@@ -3565,7 +3565,7 @@
   }
   /** The whole file as it stands now, with the canvas's edits put in at the test's place. */
   function fullModel() {
-    const saved = window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
+    const saved = window.pbBlocks.save(ws, state.trailer);
     if (!state.full || !state.test) return saved;
     // Parked blocks that came from the file go back where they stood; new ones at the end.
     if (state.test === TV.SETUP) return { ...saved, blocks: TV.placeParked(state.full.blocks, saved.blocks) };
@@ -3599,6 +3599,11 @@
    * save, or a change written to it on disk).
    */
   async function open(file, quiet = false, testName = undefined, fresh = false) {
+    // A file is open in one half at a time: open in the right half, it is shown there.
+    if (!window.pbPane && window.pbSplit?.rightHas(file)) {
+      await window.pbSplit.pane().pbTabs.select(file);
+      return { file, half: 'right' };
+    }
     if (!fresh && state.file === file && state.full) {
       if (testName !== undefined && testName !== viewName()) return switchTest(testName);
       await window.pbTabs?.opened(file, true);
@@ -3618,7 +3623,6 @@
     $('#file-name').textContent = file;
     $('#start-hint')?.setAttribute('hidden', '');
     for (const id of ['#save', '#code', '#run', '#last-run']) $(id).disabled = false;
-    state.split = undefined;
     logView.data = undefined;
     if (logView.mode !== 'off') logView.refresh().catch(() => {});
     $('#code-view').hidden = true;
@@ -3649,19 +3653,9 @@
   }
   const currentModel = () => fullModel();
   async function save() {
-    const split = state.split;
     const [r] = await call('spec.save', { file: state.file, model: currentModel() });
-    let r2;
-    if (split)
-      [r2] = await call('spec.save', {
-        file: split.file,
-        model: window.pbBlocks.save(ws, split.trailer, split.file),
-      });
     await open(state.file, true, viewName(), true);
-    if (split) await openSplit(split.file);
-    status(
-      r.changed || r2?.changed ? `Saved ${state.file}${split ? ` and ${split.file}` : ''}` : 'No changes',
-    );
+    status(r.changed ? `Saved ${state.file}` : 'No changes');
     return r;
   }
   $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));
@@ -5320,43 +5314,6 @@
     };
   };
 
-  // ---- split view: a second spec or flow beside this one; Save writes both ----
-  async function openSplit(file) {
-    const [model] = await call('spec.open', { file });
-    state.split = { file, trailer: model.trailer };
-    // Beside the open spec: to the right of its widest block.
-    const right = Math.max(
-      0,
-      ...ws.getTopBlocks(false).map((t) => t.getRelativeToSurfaceXY().x + t.getHeightWidth().width),
-    );
-    await window.pbBlocks.load(ws, model, { append: true, file, dx: right + 120 });
-    // The second file has a root of its own, holding the whole file.
-    const B = window.pbBlocks;
-    Blockly.Events.disable();
-    try {
-      const tops = ws
-        .getTopBlocks(true)
-        .filter((t) => B.getData(t).file === file && !B.getData(t).parked && t.previousConnection);
-      const root = ws.newBlock('pb_file');
-      root.initSvg();
-      root.render();
-      B.setData(root, { file });
-      let last = null;
-      for (const t of tops) {
-        (last ? last.nextConnection : root.getInput('BODY').connection).connect(t.previousConnection);
-        last = t;
-        while (last.getNextBlock()) last = last.getNextBlock();
-      }
-      root.moveBy(right + 120, 20);
-      B.setRoot(ws, root, `File ${file}`);
-      B.placeLoose(ws);
-    } finally {
-      Blockly.Events.enable();
-    }
-    status(`Opened ${file} beside ${state.file}; Save writes both`);
-  }
-  window.pbOpenSplit = openSplit;
-
   // ---- the run step's panel: the flow's own blocks beside it, read-only ----
   let rws;
   async function openRunPanel(name) {
@@ -5796,7 +5753,9 @@
     return { kind: 'test', title: r.getFieldValue('TITLE'), label: viewName() ?? null };
   }
   // A change the person made (selection) is also an event the agent can wait for (events.wait).
+  // The right half (split.js) is the window's second editor: the agent's view of the window is the left's.
   const reportGui = (event) =>
+    !window.pbPane &&
     call('wb.report', {
       ...(event ? { event } : {}),
       state: {
@@ -6194,7 +6153,7 @@
         drawPalette();
       }
     }
-    if (e.type === 'wb' && e.id) onGui(e);
+    if (e.type === 'wb' && e.id && !window.pbPane) onGui(e);
     // W12: a question card in this window goes when its question is answered (here or in Chat).
     if (e.type === 'answered' && e.qid) window.pbGuide?.answered(e.qid);
     if (e.type === 'palette') {
@@ -6382,7 +6341,6 @@
     editCategory,
     setSubTab,
     pictureShown,
-    openSplit,
     addLine,
     addCodeAtTop,
     mainWs: () => ws,

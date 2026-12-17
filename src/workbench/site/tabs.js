@@ -63,7 +63,7 @@
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(t.key === active));
       b.dataset.tab = t.key;
-      // A test's tab dragged to the canvas's right half opens beside the open test (Split right).
+      // A test's tab dragged to the canvas's right half opens in the right half (Split right).
       if (!t.doc) b.draggable = true;
       const dirty = dirtyOf(t);
       b.title =
@@ -361,10 +361,8 @@
       if (!key) return;
       e.preventDefault();
       const t = find(key);
-      if (t && !t.doc && activeFile() && t.file !== activeFile())
-        app()
-          .openSplit(t.file)
-          .catch((err) => app().status(err.message, true));
+      if (t && !t.doc && !window.pbPane)
+        window.pbSplit.open(t.file).catch((err) => app().status(err.message, true));
     });
     // Right-click a tab: Split right (its file beside the open test), Close, Close the others.
     $('#tabs')?.addEventListener('contextmenu', (e) => {
@@ -372,10 +370,16 @@
       if (!b) return;
       const t = find(b.dataset.tab);
       if (!t) return;
-      const other = activeFile() && !t.doc && t.key !== active && t.file !== activeFile();
+      const half = (fn) => () => fn().catch((err) => app().status(err.message, true));
       window.pbInline.menu(e, [
         ...(t.doc?.menu?.() ?? []),
-        other && ['Split right (beside the open test)', () => app().openSplit(t.file)],
+        !t.doc &&
+          !window.pbPane && [
+            'Split right (open it in the right half)',
+            half(() => window.pbSplit.open(t.file)),
+          ],
+        !t.doc &&
+          window.pbPane && ['Move to the left half', half(() => window.parent.pbSplit.moveLeft(t.file))],
         ['Close', () => close(t.key)],
         tabs.length > 1 && [
           'Close the others',
