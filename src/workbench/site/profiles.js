@@ -362,21 +362,33 @@
     condition: 'sb_if',
   };
   const colours = new Map();
-  /** A block type's colour, read once from a block made off screen. */
+  const shapes = new Map();
+  /** A block type's colour and shape, read once from a block made off screen. */
+  function readBlock(type) {
+    let c = '';
+    let shape = 'stmt';
+    try {
+      const B = window.Blockly;
+      if (!colourOf.ws) colourOf.ws = new B.Workspace();
+      const b = colourOf.ws.newBlock(type);
+      c = b.getColour();
+      // A step joins above and below; a phrase part plugs in from its left.
+      if (b.outputConnection) shape = 'part';
+      b.dispose(false);
+    } catch {}
+    colours.set(type, c);
+    shapes.set(type, shape);
+  }
   function colourOf(type) {
     if (!type) return '';
-    if (!colours.has(type)) {
-      let c = '';
-      try {
-        const B = window.Blockly;
-        if (!colourOf.ws) colourOf.ws = new B.Workspace();
-        const b = colourOf.ws.newBlock(type);
-        c = b.getColour();
-        b.dispose(false);
-      } catch {}
-      colours.set(type, c);
-    }
+    if (!colours.has(type)) readBlock(type);
     return colours.get(type);
+  }
+  /** stmt (joins above and below, a notch on top) or part (plugs in from its left, a tab there). */
+  function shapeOf(type) {
+    if (!type) return 'stmt';
+    if (!shapes.has(type)) readBlock(type);
+    return shapes.get(type);
   }
   const blockHasExamples = (b) => !!window.pbGallery?.of(b.type)?.length;
   const q = () => S.find[S.tab].trim().toLowerCase();
@@ -448,6 +460,8 @@
     const greyed = n.runWide && S.at !== ROOT;
     const on = S.sel.has(n.pointer);
     const c = S.tab === 'blocks' ? colourOf(BLOCK_OF[n.defKind]) : '';
+    // A word is a part of a step: drawn as the part it makes, plugging in from its left.
+    const shape = c ? shapeOf(BLOCK_OF[n.defKind]) : '';
     const vid = `v:${n.pointer}`;
     const openV = !!q() || S.open.has(vid);
     const forms = [
@@ -459,7 +473,7 @@
       .filter(Boolean)
       .join('\n');
     return html`<li role="treeitem" tabindex="-1"
-      class=${`pf-entry pf-leaf m-${n.mark}${greyed ? ' greyed' : ''}${on ? ' on' : ''}${c ? ' block' : ''}`}
+      class=${`pf-entry pf-leaf m-${n.mark}${greyed ? ' greyed' : ''}${on ? ' on' : ''}${c ? ` block ${shape === 'part' ? 'part' : 'stmt'}` : ''}`}
       style=${c ? `--leaf:${c}` : ''}
       aria-selected=${on ? 'true' : 'false'}
       aria-expanded=${kids.length ? (openV ? 'true' : 'false') : nothing}
@@ -502,7 +516,7 @@
   /** A block of the catalog as a leaf: drawn in its colour, dragged or double-clicked into the test. */
   function blockLeaf(b) {
     const c = colourOf(b.type);
-    return html`<li role="treeitem" tabindex="-1" class="pf-entry pf-leaf block" style=${c ? `--leaf:${c}` : ''}
+    return html`<li role="treeitem" tabindex="-1" class=${`pf-entry pf-leaf block ${shapeOf(b.type)}`} style=${c ? `--leaf:${c}` : ''}
       data-block=${b.type} draggable="true" title=${`${b.help}\nDrag it in, or double-click to add it after the selected step.`}
       @dblclick=${() => window.pbBlockMenu.add(b.type)}
       @contextmenu=${(e) =>

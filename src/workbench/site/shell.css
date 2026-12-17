@@ -1690,15 +1690,30 @@ main[data-doc] {
   border-radius: 4px;
   background: var(--raised);
 }
-/* A leaf that is a block is drawn as one: its colour, light text, the notch it joins by on top. */
+/*
+ * A leaf of the Blocks tab is drawn as the small block it puts on the canvas: its colour, light
+ * text, as wide as its words, and its shape. A step (stmt) has the notch it joins by on top; a part
+ * of a step (a word, a thing, a value) has the tab it plugs in by on its left.
+ */
 .pf-leaf.block {
+  width: fit-content;
+  min-width: 5rem;
+  max-width: calc(100% - 0.6rem);
   background: var(--leaf);
-  border-color: color-mix(in srgb, var(--leaf) 70%, #000);
+  border: 1px solid color-mix(in srgb, var(--leaf) 70%, #000);
   color: #fff;
-  margin-top: 0.3rem;
-  padding: 0.18rem 0.45rem;
+  margin: 0.3rem 0 0.15rem;
+  padding: 0.12rem 0.5rem;
+  font-size: 0.92em;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--leaf) 60%, #000);
 }
-.pf-leaf.block::before {
+.pf-leaf.block .pf-row {
+  width: auto;
+}
+.pf-leaf.block.stmt {
+  border-radius: 3px;
+}
+.pf-leaf.block.stmt::before {
   content: "";
   position: absolute;
   top: -4px;
@@ -1707,6 +1722,20 @@ main[data-doc] {
   height: 4px;
   background: inherit;
   border-radius: 2px 2px 0 0;
+}
+.pf-leaf.block.part {
+  margin-left: 0.45rem;
+  border-radius: 9px;
+}
+.pf-leaf.block.part::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: calc(50% - 5px);
+  width: 6px;
+  height: 10px;
+  background: inherit;
+  border-radius: 3px 0 0 3px;
 }
 .pf-leaf.block .pf-from,
 .pf-leaf.block .mark,
