@@ -37,7 +37,7 @@ Everything still open, easiest first within each section. Strike an item in the 
 
 Value types and the grammar's definitions, on the one registry of definitions:
 
-- The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
+- The describe module still reads a description itself (`parseDescription`, for agents' `find`, the selection queries, the live page's queries and the dashboard's): fold it into the backbone's reading (`readQuery`, then `describeThing`). Measured on the describe and selection tests' 27 descriptions: 17 read the same, 10 do not yet. Waiting on Dan: the quote kinds (`` `Save` `` and `~Save~` are read by the describe reader only). Then, in the grammar or in `describeThing`: a state as a filter (`the Links that are not displayed`), a quoted text after a place word (`after "Billing"`), `right of` chained with `near`, two-word type names (`Menu item`, `Text boxes`), and a thing with no article (`first Link`).
 
 Agents and the Workbench window:
 
