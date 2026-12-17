@@ -2360,6 +2360,9 @@
       },
     });
   }
+  $('#certs').addEventListener('click', () =>
+    openPageTab('certs', 'Certificates', `certs.html?t=${encodeURIComponent(window.PB?.token ?? '')}`),
+  );
   $('#machines').addEventListener('click', () =>
     openPageTab('machines', 'Machines', `machines.html?t=${encodeURIComponent(window.PB?.token ?? '')}`),
   );

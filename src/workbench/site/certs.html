@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Certificates</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1.5rem; color: #1d2330; }
+  h1 { font-size: 1.3rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.05rem; margin: 1.4rem 0 .4rem; }
+  p.muted { color: #5b6476; margin: 0 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #dde2ea; padding: .4rem .5rem; text-align: left; vertical-align: top; }
+  th { font-weight: 600; background: #f4f6fa; }
+  code { font-size: 12px; word-break: break-all; }
+  button { font: inherit; }
+  form { display: flex; gap: .4rem; align-items: end; }
+  input { font: inherit; padding: .2rem .3rem; min-width: 22rem; }
+  #err { color: #cf222e; margin: .5rem 0; }
+  .ok { color: #1a7f37; font-weight: 600; } .bad { color: #cf222e; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Certificates</h1>
+<p class="muted">Check the certificate a site serves, and trust it for this project when this machine does not. Trusting is your decision: an agent cannot do it. Each trust is recorded (who, when, which) in <code>.playblocks/certs</code>, and the trusted ones go into a bundle for Node's <code>NODE_EXTRA_CA_CERTS</code>.</p>
+<div id="err" role="alert"></div>
+<form id="check" aria-label="Check a site">
+  <label>Site <input name="address" required placeholder="intranet.example.com:8443"></label>
+  <button type="submit" id="check-btn">Check</button>
+</form>
+<section id="chain" hidden>
+  <h2>What <span id="chain-site"></span> serves: <span id="chain-verdict"></span></h2>
+  <table>
+    <thead><tr><th>Certificate</th><th>Issued by</th><th>Valid</th><th>Fingerprint</th><th></th></tr></thead>
+    <tbody id="chain-rows"></tbody>
+  </table>
+</section>
+<h2>Trusted for this project</h2>
+<table>
+  <thead><tr><th>Certificate</th><th>Site</th><th>Trusted</th><th>Fingerprint</th></tr></thead>
+  <tbody id="trusted"><tr><td colspan="4">Reading…</td></tr></tbody>
+</table>
+<p class="muted" id="use"></p>
+<script src="certs.js"></script>
+</body>
+</html>
