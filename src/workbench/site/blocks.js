@@ -944,158 +944,14 @@ window.pbBlocks = (() => {
   const VARIANT_COLOUR = '#9a7a44';
   const PART_COLOUR = '#8c6d3f';
   /**
-   * The parts of a type or a variant: what each says, how it is drawn, and where it is stored.
-   * kind: text (one value), list (each value its own block), csv (a list in one field), query (query
-   * blocks), map-query (a key and a query per block), map-choice, choice, number, fixed (present or
-   * not), flag (true when present), verb (a verb and its lines). on: type, variant or both.
+   * The parts of a type or a variant, and of a value type: the program's own tables (TYPE_PARTS in
+   * src/describe/typeparts.ts, VALUE_PARTS in src/lexicon/valueparts.ts), read from the schema. Each
+   * part's block is made when the schema arrives (registerParts).
    */
-  const TYPE_PARTS = [
-    { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'type' },
-    { id: 'example', label: 'an example step', kind: 'text', key: 'example', on: 'type' },
-    { id: 'alias', label: 'also called', kind: 'list', key: 'aliases', on: 'type' },
-    { id: 'plural', label: 'more than one is called', kind: 'text', key: 'plural', on: 'type' },
-    { id: 'find', label: 'found on the page by', kind: 'query', key: 'query', on: 'both' },
-    { id: 'roles', label: 'found by the roles', kind: 'csv', key: 'roles', on: 'both' },
-    { id: 'css', label: 'found by the CSS selector', kind: 'text', key: 'css', on: 'both' },
-    {
-      id: 'unrestricted',
-      label: 'outside human mode, also found by',
-      kind: 'query',
-      key: 'unrestricted',
-      on: 'type',
-    },
-    { id: 'usual', label: 'is found as PlayBlocks finds the', kind: 'text', key: 'usual', on: 'variant' },
-    { id: 'ref', label: 'uses the find rule of', kind: 'text', key: 'ref', on: 'variant' },
-    { id: 'when', label: 'only where this is on the page', kind: 'query', key: 'when', on: 'variant' },
-    {
-      id: 'unless',
-      label: 'only where this is not on the page',
-      kind: 'query',
-      key: 'unless',
-      on: 'variant',
-    },
-    { id: 'keep', label: 'keeping only what also matches', kind: 'query', key: 'keep', on: 'both' },
-    { id: 'where', label: 'looks', kind: 'choice', key: 'where', values: ['here', 'anywhere'], on: 'type' },
-    { id: 'state', label: 'it is', kind: 'map-query', key: 'states', after: 'when it matches', on: 'both' },
-    {
-      id: 'word',
-      label: 'quoted words it',
-      kind: 'map-query',
-      key: 'words',
-      keys: ['is', 'contains', 'starts', 'ends', 'matches'],
-      after: 'are found by',
-      on: 'both',
-    },
-    {
-      id: 'of',
-      label: 'a',
-      kind: 'map-choice',
-      key: 'of',
-      after: 'is one of it by',
-      values: [
-        ['its label', 'builtin:label'],
-        ['the column header above it', 'builtin:header'],
-        ['being inside it', 'in'],
-      ],
-      on: 'both',
-    },
-    {
-      id: 'in',
-      label: 'what it opens is in it too',
-      kind: 'fixed',
-      key: 'relations.in',
-      value: 'opens',
-      on: 'both',
-    },
-    {
-      id: 'near',
-      label: 'near it means within',
-      kind: 'number',
-      key: 'relations.near',
-      after: 'pixels',
-      on: 'both',
-    },
-    { id: 'verb', label: 'to', kind: 'verb', key: 'verbs', on: 'both' },
-    { id: 'content', label: 'its content is its', kind: 'text', key: 'content', on: 'type' },
-    { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
-    { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
-    {
-      id: 'acceptsStates',
-      label: 'takes only the states',
-      kind: 'csv',
-      pick: 'states',
-      key: 'accepts.states',
-      on: 'type',
-    },
-    {
-      id: 'acceptsVerbs',
-      label: 'takes only the verbs',
-      kind: 'csv',
-      pick: 'verbs',
-      key: 'accepts.verbs',
-      on: 'type',
-    },
-    {
-      id: 'mouse',
-      label: 'the mouse goes to it',
-      kind: 'choice',
-      key: 'mousePath',
-      values: ['straight', 'horizontal', 'vertical'],
-      on: 'both',
-    },
-    {
-      id: 'waitFor',
-      label: 'waiting for it waits until it',
-      kind: 'choice',
-      key: 'waitFor',
-      values: ['appears', 'gone'],
-      on: 'type',
-    },
-    { id: 'hidden', label: 'names a person cannot see count', kind: 'flag', key: 'hiddenNames', on: 'both' },
-    { id: 'movable', label: 'it can move to another container', kind: 'flag', key: 'movable', on: 'both' },
-    { id: 'wordless', label: 'it has no words of its own', kind: 'flag', key: 'wordless', on: 'type' },
-    { id: 'look', label: 'named by its look:', kind: 'text', key: 'look', on: 'type' },
-    {
-      id: 'severity',
-      label: 'it stands for',
-      kind: 'choice',
-      key: 'severity',
-      values: ['error', 'warning', 'info', 'success'],
-      on: 'type',
-    },
-    {
-      id: 'textOnly',
-      label: 'found by its text alone, whatever element holds it',
-      kind: 'flag',
-      key: 'textOnly',
-      on: 'type',
-    },
-    {
-      id: 'columnOnly',
-      label: 'named only through a column header',
-      kind: 'flag',
-      key: 'columnOnly',
-      on: 'type',
-    },
-    { id: 'data', label: 'found inside a value, never on the page', kind: 'flag', key: 'data', on: 'type' },
-    {
-      id: 'formsConfirmed',
-      label: 'its word forms are confirmed by a person',
-      kind: 'flag',
-      key: 'formsConfirmed',
-      on: 'type',
-    },
-    { id: 'lookToken', label: 'its look shows by the class', kind: 'list', key: 'lookTokens', on: 'type' },
-    {
-      id: 'fingerprint',
-      label: 'it is drawn with the path fingerprint',
-      kind: 'list',
-      key: 'fingerprints',
-      on: 'type',
-    },
-  ];
-  /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header. */
-  const DEF_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'narrowedTo'];
+  let TYPE_PARTS = [];
+  let VALUE_PARTS = [];
+  /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (TYPE_META). */
+  let DEF_META = [];
   /**
    * A list of words picked from the menus' own (a type's accepts): a click opens a check box per
    * word the menus offer; the value stays the words, comma-separated.
@@ -1234,73 +1090,18 @@ window.pbBlocks = (() => {
         }
       : {}),
   });
-  /** How a part is offered in Add a part…, where its own words alone would not say what it is. */
-  const PART_MENU = {
-    where: 'where it looks: here, or anywhere on the page',
-    state: 'a state: how it shows it is checked, selected …',
-    word: 'a comparison word: how quoted words find it',
-    of: 'a part of it (of): how a Label or a Header belongs to it',
-    verb: 'a verb done its own way: the steps it runs',
-    in: 'in: what it opens is in it too',
-    near: 'near: how close counts, in pixels',
-  };
-  for (const p of TYPE_PARTS) {
-    if (PART_MENU[p.id]) p.menu = PART_MENU[p.id];
-    p.block = `pd_${p.id}`;
-    B.Blocks[p.block] = partBlock(p);
-  }
-  /**
-   * A value type's parts a file can hold (its pattern, check, what it is a variant of, examples); what
-   * only code can say (how it reads, writes and compares values, its tolerance and units) is listed
-   * read only on the block, with where it is written.
-   */
-  const VALUE_PARTS = [
-    { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'value' },
-    { id: 'of', label: 'a variant of the value type', kind: 'text', key: 'of', on: 'value' },
-    { id: 'pattern', label: 'found in text by the pattern', kind: 'text', key: 'pattern', on: 'value' },
-    { id: 'flags', label: 'the pattern’s flags', kind: 'text', key: 'flags', on: 'value' },
-    { id: 'mustMatch', label: 'and the whole value must match', kind: 'text', key: 'mustMatch', on: 'value' },
-    { id: 'example', label: 'an example', kind: 'list', key: 'examples', on: 'value' },
-    {
-      id: 'readsAs',
-      label: 'its match reads as its parent’s writing',
-      kind: 'text',
-      key: 'readsAs',
-      on: 'value',
-      menu: 'how it reads as the type it is a variant of ("$2 $1")',
-    },
-    {
-      id: 'tolerance',
-      label: 'two values within',
-      kind: 'number',
-      key: 'tolerance',
-      after: 'of each other are equal',
-      on: 'value',
-    },
-    { id: 'step', label: 'it compares at a precision of', kind: 'number', key: 'step', on: 'value' },
-    {
-      id: 'nearFraction',
-      label: '"about" allows a share of',
-      kind: 'number',
-      key: 'near.fraction',
-      after: 'of the value',
-      on: 'value',
-    },
-    { id: 'nearBy', label: '"about" allows at least', kind: 'number', key: 'near.by', on: 'value' },
-    { id: 'unit', label: 'a bare number of it is in', kind: 'text', key: 'unit', on: 'value' },
-    {
-      id: 'units',
-      label: 'one',
-      kind: 'map-number',
-      key: 'units',
-      after: 'is',
-      on: 'value',
-      menu: 'a unit: its word and its size on the plain scale',
-    },
-  ];
-  for (const p of VALUE_PARTS) {
-    p.block = `pv_${p.id}`;
-    B.Blocks[p.block] = partBlock(p);
+  /** The part blocks, made from the program's tables when the schema arrives (or again when it changes). */
+  function registerParts(sc) {
+    TYPE_PARTS = (sc.typeParts ?? []).map((p) => ({ ...p, block: `pd_${p.id}` }));
+    VALUE_PARTS = (sc.valueParts ?? []).map((p) => ({ ...p, block: `pv_${p.id}` }));
+    DEF_META = sc.typeMeta ?? [];
+    for (const p of [...TYPE_PARTS, ...VALUE_PARTS]) B.Blocks[p.block] = partBlock(p);
+    Object.assign(window.pbBlocks, {
+      TYPE_PARTS,
+      VALUE_PARTS,
+      DEF_META,
+      VALUE_CODE_PARTS: sc.valueCodeParts ?? {},
+    });
   }
   B.Blocks.pb_valuetypedef = {
     init() {
@@ -3142,6 +2943,7 @@ window.pbBlocks = (() => {
     TYPE_PARTS,
     VALUE_PARTS,
     DEF_META,
+    registerParts,
     queryToBlocks,
     blocksToQuery,
     formatQuery,

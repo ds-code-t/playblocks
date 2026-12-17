@@ -14,6 +14,7 @@
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
+import type { MOUSE_PATHS, SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
 import { pluralOf } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
@@ -97,7 +98,7 @@ export interface Variant {
   relations?: Partial<Record<RelationSlot, string>>;
   routes?: Route[];
   hiddenNames?: boolean;
-  mousePath?: 'straight' | 'horizontal' | 'vertical';
+  mousePath?: (typeof MOUSE_PATHS)[number];
   /**
    * Its elements can move to another container (sortable items, board cards): a
    * remembered one found under a container with another key is still the same element.
@@ -132,7 +133,7 @@ export interface Category {
    * What "wait for" means for this type (the whole defines it): until it appears
    * (the default) or until it is gone (Loading's built-in definition).
    */
-  waitFor?: 'appears' | 'gone';
+  waitFor?: (typeof WAIT_FOR)[number];
   /** Optional CSS selector alternative (for projects with custom widgets). */
   css?: string;
   /** Match only by text (any element). */
@@ -161,7 +162,7 @@ export interface Category {
    * on the page (start here, work outwards to the top document, then every other frame and shadow
    * root; the step returns to where it was afterwards).
    */
-  where?: 'here' | 'anywhere';
+  where?: (typeof WHERE)[number];
   /** Other names for the same type (Text box for Textbox). */
   aliases?: string[];
   /** Its declared plural (Checkboxes; nothing is guessed from a typed word). */
@@ -186,7 +187,7 @@ export interface Category {
    * The path the mouse takes to this type of element when a step does not say (Dan, 2026-12-05,
    * locked): a menu item goes horizontally first, so a submenu stays open on the way.
    */
-  mousePath?: 'straight' | 'horizontal' | 'vertical';
+  mousePath?: (typeof MOUSE_PATHS)[number];
   /**
    * Its elements can move to another container (sortable items, board cards): a
    * remembered one found under a container with another key is still the same element.
@@ -240,7 +241,7 @@ export interface Category {
   /** Path fingerprints (svgFingerprint) that mean this type in an app (a profile sets them). */
   fingerprints?: string[];
   /** The severity it stands for (Error, Warning, Info, Success; banners and icons). */
-  severity?: 'error' | 'warning' | 'info' | 'success';
+  severity?: (typeof SEVERITIES)[number];
   /** Elements with no words of their own (an icon button). */
   wordless?: boolean;
   /**

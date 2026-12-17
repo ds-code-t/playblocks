@@ -631,7 +631,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  const { registerCategory, unregisterCategory, TYPE_KEYS, TYPE_PARTS } = await import(
+    '../describe/index.ts'
+  );
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
@@ -703,49 +705,18 @@ export async function loadSelectorFiles(root: string): Promise<void> {
             possibleCause: `the type may be missing its find rule (${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] })`,
           },
         );
-      if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')
-        throw new PbError('E_INPUT', `${e.file}: category "${name}": where is "here" or "anywhere"`);
-      const keep = [
-        'query',
-        'unrestricted',
-        'css',
-        'where',
-        'aliases',
-        'plural',
-        'variants',
-        'routes',
-        'words',
-        'states',
-        'hiddenNames',
-        'mousePath',
-        'movable',
-        'look',
-        'fingerprints',
-        'copied',
-        'severity',
-        'wordless',
-        // Round 2 of 2026-12-09: confirmed word forms, belonging, the look tokens (row 11),
-        // what wait for means and the default value are slots a file may set.
-        'formsConfirmed',
-        'of',
-        'lookTokens',
-        'waitFor',
-        'defaultValue',
-        'content',
-        // Variant blocks left loose in the definition editor: kept in the file, never read as variants.
-        'parked',
-        // Definitions as blocks (2026-12-16): every part a type has may be written in a file, the
-        // type's own verbs, how a relation reads for it, and the states and verbs it takes included.
-        'roles',
-        'verbs',
-        'relations',
-        'accepts',
-        'about',
-        'example',
-        'textOnly',
-      ];
+      // Every part with choices takes one of them (the type parts table: where, mousePath, waitFor …).
+      for (const p of TYPE_PARTS)
+        if (p.kind === 'choice' && p.on !== 'variant' && p.values) {
+          const v = (def as Record<string, unknown>)[p.key];
+          if (v !== undefined && !p.values.includes(v as string))
+            throw new PbError(
+              'E_INPUT',
+              `${e.file}: category "${name}": ${p.key} is ${(p.values as string[]).map((x) => `"${x}"`).join(' or ')}`,
+            );
+        }
       const known = Object.fromEntries(
-        Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),
+        Object.entries(def).filter(([k, x]) => TYPE_KEYS.has(k) && x !== undefined),
       );
       registerCategory(name, { ...(known as object), pack: def.pack as string | undefined } as Parameters<
         typeof registerCategory

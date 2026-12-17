@@ -6190,6 +6190,8 @@
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
+      // What a definition is made of comes from the program: the part blocks are made from it.
+      window.pbBlocks.registerParts?.(sc);
       return sc;
     });
   window.pbReloadSchema = loadSchema;

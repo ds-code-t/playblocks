@@ -127,3 +127,14 @@ export {
   treeList,
   treeValue,
 } from './tree.ts';
+export {
+  MOUSE_PATHS,
+  SEVERITIES,
+  TYPE_KEYS,
+  TYPE_META,
+  TYPE_PARTS,
+  type TypePart,
+  WAIT_FOR,
+  WHERE,
+  WORD_MATCHES,
+} from './typeparts.ts';

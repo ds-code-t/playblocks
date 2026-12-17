@@ -672,21 +672,8 @@
   }
 
   // ---- a value type in its tab ----
-  /** A value type's parts written only in code, by name: listed read only on its block. */
-  const CODE_PARTS = {
-    check: 'its check',
-    read: 'reading',
-    write: 'writing',
-    diff: 'comparing',
-    distance: 'distance',
-    tolerance: 'tolerance',
-    near: '"about"',
-    step: 'precision',
-    unit: 'bare-number unit',
-    units: 'units',
-    generate: 'making one up',
-    parts: 'its parts',
-  };
+  /** A value type's parts written only in code, by name: listed read only on its block (VALUE_CODE_PARTS). */
+  const CODE_PARTS_ = () => window.pbBlocks.VALUE_CODE_PARTS ?? {};
   /** A value type (or a new one, `newOf` its parent) in its tab. */
   function openValueType(name, opts = {}) {
     const key = `def:valuetype:${name ?? `new ${Date.now()}`}${opts.profile ? `@${opts.profile}` : ''}`;
@@ -716,7 +703,7 @@
     const root = ws.newBlock('pb_valuetypedef');
     root.setFieldValue(d.name, 'NAME');
     root.setFieldValue(found ? `  ${builtIn ? 'built in' : `in ${d.from}`}` : '  new', 'META');
-    const code = (d.code ?? []).map((k) => CODE_PARTS[k] ?? k);
+    const code = (d.code ?? []).map((k) => CODE_PARTS_()[k] ?? k);
     root.setFieldValue(code.length ? `in code (${d.from}): ${code.join(', ')}` : '', 'CODE');
     root.initSvg();
     root.render();

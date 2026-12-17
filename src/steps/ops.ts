@@ -20,9 +20,12 @@ import {
   catalogVersion,
   hasProjectCategory,
   suggestPlural,
+  TYPE_META,
+  TYPE_PARTS,
   typeDefinition,
   type Variant,
 } from '../describe/index.ts';
+import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
@@ -213,6 +216,12 @@ export const schemaOp = defineOp({
       paths: pathWords(),
       // The sections a profile's entries name, each with its kind of definition (the registry's).
       sections: ENTRY_SECTIONS,
+      // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
+      // (those a file holds, and those only code says). The editor draws exactly these.
+      typeParts: TYPE_PARTS,
+      typeMeta: TYPE_META,
+      valueParts: VALUE_PARTS,
+      valueCodeParts: VALUE_CODE_PARTS,
     };
   },
 });

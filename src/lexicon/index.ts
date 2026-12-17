@@ -110,3 +110,4 @@ export {
   zipExists,
   zipState,
 } from './valuetypes.ts';
+export { VALUE_CODE_PARTS, VALUE_PARTS, type ValuePart } from './valueparts.ts';
