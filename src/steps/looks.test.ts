@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
-import { stepEngine } from '../steps/core.ts';
-import { readPieces } from './pieces.ts';
+import { stepEngine } from './core.ts';
+import { readPieces } from '../backbone/index.ts';
 
 const looks = (dir: string, line: string) => {
   const r = readPieces(stepEngine(dir), line);
