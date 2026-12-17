@@ -439,7 +439,15 @@ window.pbSentence = (() => {
       super.onFinishEditing_?.(v);
       this.done_?.(v);
     }
+    /** A reference chip shows the mark of where its value comes from (the value-style dictionary). */
+    getDisplayText_() {
+      const t = super.getDisplayText_();
+      return this.glyph_ ? `${this.glyph_} ${t}` : t;
+    }
   }
+  /** The style of a reference by its name (external, constant, live …), from the value-style dictionary. */
+  const refStyle = (name) => window.pbPills?.styleOf?.(`{{${name}}}`) ?? 'normal';
+  const styleDef = (id) => window.pbPills?.STYLES?.[id] ?? { label: '', glyph: '', dash: '', width: 1 };
   const VALUE_TIP =
     'A value: text, a number, or a reference (the teal chip). Right-click to insert a reference.';
   B.Blocks.sb_value = {
@@ -568,6 +576,9 @@ window.pbSentence = (() => {
         this.appendDummyInput('RES').appendField(new B.FieldLabel(res), 'LABEL');
       }
       decorate(this);
+      setTimeout(() => {
+        if (!this.isDeadOrDying?.()) this.restyle_();
+      });
     },
     /** The swatch's picker: the colour chosen is written back in the form the value had. */
     pickColour_() {
@@ -586,6 +597,63 @@ window.pbSentence = (() => {
       });
       input.addEventListener('blur', () => setTimeout(() => input.remove(), 0));
       input.click();
+    },
+    /**
+     * Where its value comes from, drawn on it: each reference chip by its own style (dashed for an
+     * external reference, a mark before its name), and the whole value when it is fixed when a browser
+     * opens (a property given on the opening step).
+     */
+    restyle_() {
+      if (!this.cut_) return;
+      this.cut_.segs.forEach((x, i) => {
+        if (x.t !== 'ref') return;
+        const f = this.getField(`R${i}`);
+        if (!f) return;
+        const id = refStyle(f.getValue());
+        const st = styleDef(id);
+        const glyph = id === 'normal' ? '' : st.glyph;
+        if (f.style_ !== id) {
+          f.style_ = id;
+          f.glyph_ = glyph;
+          f.forceRerender?.();
+        }
+        f.setTooltip?.(id === 'normal' ? VALUE_TIP : `${st.label}: ${st.help}`);
+        const g = f.getSvgRoot?.();
+        if (g) g.dataset.pbStyle = id;
+      });
+      // The style its outline shows: fixed, or its lone reference's, else normal.
+      this.style_ = this.fixed_
+        ? 'fixed'
+        : this.kind_ === 'ref'
+          ? (this.getField('R0')?.style_ ?? 'normal')
+          : 'normal';
+      const g = this.getSvgRoot?.();
+      if (g) g.dataset.pbStyle = this.style_;
+    },
+    /** Fixed when a browser opens: a property's name or value on the step that opens it. */
+    setFixed_(on) {
+      if (!!this.fixed_ === !!on) return;
+      this.fixed_ = !!on;
+      const st = styleDef('fixed');
+      this.setTooltip(on ? `${st.label}: ${st.help}` : VALUE_TIP);
+      this.restyle_();
+    },
+    /** Open the value picker (the data tree, layers, defaults, kinds) on the reference chip at `i`. */
+    pickRef_(i) {
+      const seg = () => this.cut_?.segs[i];
+      if (seg()?.t !== 'ref' || !window.pbEditReference) return;
+      window.pbEditReference(this, {
+        get: () => `{{${this.getField(`R${i}`)?.getValue() ?? seg().v}}}`,
+        set: (text) => {
+          const cut = this.cut_;
+          const segs = this.liveSegs_();
+          const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim());
+          if (inner) segs[i] = { t: 'ref', v: inner[1].trim() };
+          else segs[i] = { t: 'text', v: text };
+          this.setValue_(rawOf({ ...cut, segs }));
+        },
+        ownEvents: true,
+      });
     },
     /** Put a reference at the end (a number or a lone reference becomes a text holding it). */
     addRef_(name = 'name') {
@@ -1375,6 +1443,20 @@ window.pbSentence = (() => {
     },
     -3,
   );
+  // The value picker on each reference chip (up to four): the data tree, layers, defaults, kinds.
+  const refAt = (b, n) =>
+    b?.type === 'sb_value' && !b.isInFlyout
+      ? b.cut_?.segs.map((x, i) => [x, i]).filter(([x]) => x.t === 'ref')[n]
+      : undefined;
+  for (let n = 0; n < 4; n++)
+    add(
+      `sb_v_pick${n}`,
+      (b) =>
+        `Pick {{${b.getField(`R${refAt(b, n)[1]}`)?.getValue() ?? refAt(b, n)[0].v}}}: data, layers, defaults…`,
+      (b) => !!refAt(b, n),
+      (b) => b.pickRef_(refAt(b, n)[1]),
+      -3,
+    );
   add(
     'sb_v_words',
     'Add words after it',

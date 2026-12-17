@@ -394,8 +394,13 @@
       }, 250),
     );
   };
-  function editPill(block) {
-    const st = P.parse(block.text_);
+  /**
+   * The value picker, grown from a value on the canvas. `io`: where the value is read and written
+   * (a pill's whole text by default; one reference chip of a value block), and whether that write
+   * makes its own undo event.
+   */
+  function editPill(block, io = { get: () => block.text_, set: (t) => block.setPill_(t) }) {
+    const st = P.parse(io.get());
     if (st.kind === 'ref' && !st.wraps) st.wraps = [];
     // The pill editor is a magnifier, not a dialog (Dan, voice, about 3:40 PM: "a dialog demands a
     // commit action; a magnifier just shows more"): the pill grows in place on the canvas to show its
@@ -812,15 +817,25 @@
     };
     // Each change goes straight into the block, as one undoable event group for the whole visit.
     const group = Blockly.utils.idGenerator.genUid();
-    let applied = block.text_;
+    let applied = io.get();
     const apply = () => {
       const text = P.write(st);
       if (text === applied || block.isDisposed?.()) return;
+      if (io.ownEvents) {
+        Blockly.Events.setGroup(group);
+        try {
+          io.set(text);
+          applied = text;
+        } finally {
+          Blockly.Events.setGroup(false);
+        }
+        return;
+      }
       const before = Blockly.Events.BlockChange.getExtraBlockState_(block);
       // Every event of the change (the label field too) joins the visit's group.
       Blockly.Events.setGroup(group);
       try {
-        block.setPill_(text);
+        io.set(text);
         applied = text;
         Blockly.Events.fire(
           new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
@@ -3852,8 +3867,43 @@
           if (a.saveHow?.secret) known.secrets.add(a.saveAs);
         }
     for (const b of ws.getAllBlocks(false)) if (b.type === 'pb_pill' && !b.hint_) b.setPill_(b.text_);
+    // Browser properties fixed when a browser opens: their names and values on the opening step are
+    // drawn fixed, and a step that sets one later is flagged.
+    const props = window.pbSchema?.browserProps ?? [];
+    const fixedProp = (name) =>
+      props.find((p) => p.openOnly && p.names.some((n) => n.toLowerCase() === String(name).toLowerCase()));
+    const lines = ws.getAllBlocks(false).filter((b) => b.type === 'pb_line');
+    const acts = await Promise.all(
+      lines.map((b) =>
+        /\bBrowser\b/.test(b.sentence_())
+          ? call('parse', { sentence: b.sentence_() }).then(
+              ([p]) => p.actions,
+              () => [],
+            )
+          : [],
+      ),
+    );
+    lines.forEach((line, k) => {
+      const fixed = new Set();
+      let later = '';
+      for (const a of acts[k]) {
+        if (a.verb === 'open' && a.kind === 'browser') {
+          for (const [n, v] of a.props ?? []) if (fixedProp(n)) fixed.add(n).add(v);
+        } else if (a.verb === 'browser' && a.browserOp === 'set' && fixedProp(a.prop))
+          later = fixedProp(a.prop).name;
+      }
+      for (const v of line.getDescendants(false).filter((x) => x.type === 'sb_value'))
+        v.setFixed_?.(fixed.has(v.text_));
+      line.setWarningText(
+        later
+          ? `"${later}" is fixed when a browser opens: give it on the step that opens the browser (open a new Browser having "${later}" set to …).`
+          : null,
+      );
+    });
+    for (const v of ws.getAllBlocks(false)) if (v.type === 'sb_value') v.restyle_?.();
   }
   window.pbRefreshValueStyles = refreshValueStyles;
+  window.pbEditReference = editPill;
   // Help ▸ Value styles: the key to what the colours and marks mean, a tab of its own.
   $('#help-styles')?.addEventListener('click', () => $('#styles-dialog').showModal());
   draw(

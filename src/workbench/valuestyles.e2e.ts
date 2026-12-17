@@ -1,6 +1,7 @@
-// The value-style dictionary: a pill shows where its value comes from and
-// whether it can change. External references (into another file) are dashed with ↗; properties
-// fixed when a browser opens are dotted with a lock, and setting one later is flagged on the block.
+// The value-style dictionary on value blocks (the open gaps, 2026-12-17): a reference chip shows
+// where its value comes from and whether it can change. External references (into another file)
+// are dashed with ↗; properties fixed when a browser opens are dotted, and setting one later is
+// flagged on its step. The value picker opens on a chip.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -45,22 +46,31 @@ test('pills are styled by where their value comes from', async (t) => {
   await page.waitForSelector('body[data-ready]');
   await page.click('[data-file="p.spec.ts"]');
   await page.waitForSelector('body[data-opened="p.spec.ts"]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-pb-style="external"]').length > 0);
-  const styles = (await page.evaluate(() => {
-    const ws = (window as any).pbWorkspace;
-    return ws
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('g.sb-chip[data-pb-style="external"]')].some((g) =>
+      /↗/.test(g.textContent ?? ''),
+    ),
+  );
+  const styles = (await page.evaluate(() =>
+    (window as any).pbWorkspace
       .getAllBlocks(false)
-      .filter((b: any) => b.type === 'pb_pill' && b.style_ !== 'normal')
-      .map((b: any) => `${b.style_}: ${b.getFieldValue('LABEL')}`);
-  })) as string[];
+      .filter((b: any) => b.type === 'sb_value')
+      .flatMap((b: any) => {
+        const chips = b.inputList
+          .flatMap((i: any) => i.fieldRow)
+          .filter((f: any) => /^R\d+$/.test(f.name ?? '') && f.style_ && f.style_ !== 'normal')
+          .map((f: any) => `${f.style_}: ${f.getSvgRoot()?.textContent?.replace(/\u00a0/g, ' ')}`);
+        return b.fixed_ ? [`fixed: ${b.text_}`, ...chips] : chips;
+      }),
+  )) as string[];
   for (const want of [
-    /^fixed: 🔒 "Device"$/,
-    /^fixed: 🔒 "iPhone 13"$/,
-    /^fixed: 🔒 "Time zone"$/,
+    /^fixed: Device$/,
+    /^fixed: iPhone 13$/,
+    /^fixed: Time zone$/,
     /^constant: ◇ env$/,
     /^external: ↗ users\.ada\.email$/,
-    /^run-constant: ◆ INITIATOR › user$/,
-    /^live: ∿ BROWSER › tab\.title$/,
+    /^run-constant: ◆ \$INITIATOR\.user$/,
+    /^live: ∿ \$BROWSER\.tab\.title$/,
   ])
     assert.ok(
       styles.some((s) => want.test(s)),
@@ -68,18 +78,33 @@ test('pills are styled by where their value comes from', async (t) => {
     );
   // Screen size can change on an open browser: not fixed.
   assert.ok(!styles.some((s) => /Screen size/.test(s)));
-  // Setting a fixed property later is flagged on its block.
+  // Setting a fixed property later is flagged on its step.
   const warned = await page.evaluate(() =>
     (window as any).pbWorkspace
       .getAllBlocks(false)
+      .filter((b: any) => b.type === 'pb_line')
       .map((b: any) => {
         const B = (window as any).Blockly;
-        const icon = b.getIcon?.(B.icons?.IconType?.WARNING) ?? b.warning;
-        return String(icon?.getText?.() ?? b.fixedWarning_ ?? '');
+        return String(b.getIcon?.(B.icons?.IconType?.WARNING)?.getText?.() ?? '');
       })
-      .some((x: string) => /fixed when a browser opens/.test(x)),
+      .filter((x: string) => /fixed when a browser opens/.test(x)),
   );
-  assert.ok(warned);
+  assert.deepEqual(warned.length, 1);
+  assert.match(warned[0], /"Time zone"/);
   assert.equal(await page.locator('#value-styles-list li').count(), 7);
+  // The value picker opens on a chip, and what it writes goes into the value.
+  await page.evaluate(() => {
+    const v = (window as any).pbWorkspace
+      .getAllBlocks(false)
+      .find((b: any) => b.type === 'sb_value' && /users\.ada\.email/.test(b.value_()));
+    v.pickRef_(v.cut_.segs.findIndex((x: any) => x.t === 'ref'));
+  });
+  await page.waitForSelector('#pill-magnifier:not([hidden]) #pill-def');
+  await page.fill('#pill-def', 'nobody@example.com');
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace
+      .getAllBlocks(false)
+      .some((b: any) => b.type === 'sb_value' && /\$default\(users\.ada\.email/.test(b.value_())),
+  );
   await page.screenshot({ path: process.env.PB_SHOT ?? '/tmp/valuestyles.png' });
 });

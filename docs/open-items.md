@@ -51,7 +51,6 @@ The editor:
 - A lock block that wraps steps, with its key, slots, gap and weight (the runtime exists).
 - Snapshot provenance shown as colours in the overlay (a node from pixels or a suspect node tinted).
 - Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
-- A value in a step is a text block: the reference picker of the pills (the data tree, layers, defaults, kinds) is not on it yet, nor the coloured outline of an external reference.
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
 - The live sweep moves with the phrases a run reports; a phrase that reports nothing of its own (an if's condition) is passed over without its light.
 - An adverb or option on a phrase (`loosely`, `within 0.01`, `to the test`) offered from the phrase's own menu, each read by the grammar first; today it is typed into the line or comes from the gallery.
@@ -88,7 +87,6 @@ Platforms:
 ## Bugs (found by Dan in the Workbench, 2026-12-16 evening)
 
 - Saving after an edit in a test gave a grammar error ("a colon mid-sentence") that the edit did not cause. Not reproduced: saving a moved step, a test, a `.cmd` file and a data file all write cleanly; it needs the steps that led to it.
-- Two Workbench end-to-end tests fail: `data48.e2e.ts` opens a Data list in the left panel (`#data-list`) that the Workbench does not have, and `valuestyles.e2e.ts` waits for pills styled by where their value comes from, which the Text view does not draw. Each needs the feature it tests found again, or the test deleted with it.
 
 ## To run by hand (Windows, attended)
 
