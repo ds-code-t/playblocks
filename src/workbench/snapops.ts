@@ -33,17 +33,22 @@ export const wbSnap = defineOp({
       type: 'number',
       desc: 'at most this many parts (default 150; deep 2000). A deep reply without --max is cut to about 50 KB and says how to read the rest',
     },
+    within: {
+      type: 'number',
+      desc: 'at most this many milliseconds reading the window (default 1000; deep 5000); past it the reply says what it left out',
+    },
     save: {
       type: 'string',
       desc: 'also write the tagged parts as markup to this file, to read with snapshot.query, select or snapshot.outline',
     },
   },
-  async run(i: { since?: number; deep?: boolean; max?: number; save?: string }, ctx) {
+  async run(i: { since?: number; deep?: boolean; max?: number; within?: number; save?: string }, ctx) {
     const r = (await collabOf(ctx).gui({
       action: 'snap',
       ...(i.since !== undefined ? { since: i.since } : {}),
       ...(i.deep ? { deep: true } : {}),
       ...(i.max ? { max: i.max } : {}),
+      ...(i.within ? { within: i.within } : {}),
       ...(i.save ? { html: true } : {}),
     })) as Record<string, unknown>;
     if (i.save && typeof r.html === 'string') {

@@ -1055,11 +1055,19 @@ window.pbSentence = (() => {
       if (e.type === B.Events.BLOCK_MOVE || e.type === B.Events.BLOCK_CHANGE) {
         const touches = e.blockId && this.workspace.getBlockById(e.blockId);
         const mine = e.newParentId === this.id || e.oldParentId === this.id;
+        // The blocks the touched one sits inside (not the steps before it), worked out once per event:
+        // every line hears every event, and each asking for its descendants, the steps after it
+        // included, made opening a long test grow with the cube of its length.
+        if (touches && !e.pbAbove) {
+          e.pbAbove = new Set();
+          for (let p = touches, up = p.getParent(); up; p = up, up = up.getParent())
+            if (up.getNextBlock() !== p) e.pbAbove.add(up.id);
+        }
         if (
           !touches ||
           mine ||
           touches === this ||
-          this.getDescendants(false).includes(touches) ||
+          e.pbAbove.has(this.id) ||
           touches === this.getNextBlock()
         ) {
           this.tidying_ = true;

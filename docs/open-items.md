@@ -42,8 +42,6 @@ Agents and the Workbench window:
 
 - Split with each half its own tabs (locked 2026-12-16): Split right puts a file beside the open test on the one canvas. Two halves, each with its own tabs, need a second canvas, and the Workbench reaches its canvas as one workspace everywhere (`pbWorkspace`, in about thirty modules): give the canvas an owner per half first.
 
-- A size and time budget for `wb.snap`, set from a measured Windows run.
-
 Capture, records and runs:
 
 - Tier on every step: each step records the tier it ran at, steps are tagged with the tier they need, and a step needing more than its effective tier fails clearly. Waits on the page-access levels.
@@ -71,6 +69,7 @@ Platforms:
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).
 - Attended Windows checks W02, W06, W13 (display scaling at 125% and 150%: needs Dan's permission to sign out), W14 (elevated window), W15 (hard-killed host); `paint~` on a scaled screen.
 - Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop.
+- `wb.snap`'s time budget (1 s lean, 5 s deep, `--within`) against a Windows run: here a 200-step test reads in about 30 ms lean and 70 ms deep (282 KB).
 - Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, `machine.install` as a standard user (the login task without administrator rights), and a whole run (`machines.run`) cloning a private repository with a real token.
 - The Windows helper (`playblocks-win.exe`) in place of the PowerShell script: the desktop reruns above, OCR, the overlay, paste, an elevated window, and Norton's reaction to the new program on Casita; built there by `npm run build` with Windows' own compiler.
 - On a real Mac: an app opened with its own arguments and environment (the Mac helper's `open -a … --args`, `--env`), and pictures through `screencapture` started from an argument list.

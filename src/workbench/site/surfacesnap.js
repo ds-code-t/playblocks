@@ -286,30 +286,52 @@
     if (typeof a.selectionStart === 'number') f.caret = [a.selectionStart, a.selectionEnd];
     return f;
   }
+  /** The time a snapshot may take, in milliseconds, lean and deep. Measured on Linux Chromium: a
+   *  200-step file takes about 30 ms either way (282 KB deep); the budget leaves room for a slower
+   *  machine and a larger file. Past it, the parts not read yet are left out and the reply says so. */
+  const TIME_BUDGET = { lean: 1000, deep: 5000 };
   function snap(e = {}) {
     if (e.since !== undefined && Number(e.since) === counter) return { counter, same: true };
+    const t0 = performance.now();
+    const deep = !!e.deep;
+    const budget = Number(e.within ?? (deep ? TIME_BUDGET.deep : TIME_BUDGET.lean));
+    const late = () => performance.now() - t0 > budget;
     watchWorkspaces();
     stampBlocks();
     stampRegions();
-    const deep = !!e.deep;
+    const stamped = performance.now() - t0;
     // What shows, plus every marked part even when it does not show (a palette block whose toolbox
     // category has closed, a row scrolled away): the agent always sees its own marks (HCR 68).
     const parts = [...document.querySelectorAll('[data-pb]')].filter(
       (el) => deep || visible(el) || el.hasAttribute('data-pb-mark'),
     );
     const lean = (p) => p.kind !== 'field' || deep;
+    const read = [];
+    let unread = 0;
+    for (const el of parts) {
+      if (late() && !el.hasAttribute('data-pb-mark')) {
+        unread++;
+        continue;
+      }
+      read.push(partOf(el, deep));
+    }
     const out = {
       counter,
       size: [innerWidth, innerHeight],
       focus: focus(),
       file: document.body.dataset.opened ?? null,
-      parts: parts.map((el) => partOf(el, deep)).filter(lean),
+      parts: read.filter(lean),
     };
     // The canvas's blocks nest: deep lists every block with its fields.
+    let untold = 0;
     if (deep)
       out.blocks = workspaces().map(({ name, ws }) => ({
         ws: name,
         top: ws.getTopBlocks(true).map(function tree(b) {
+          if (late()) {
+            untold++;
+            return { id: b.id, type: b.type };
+          }
           const kids = b.getChildren(true);
           return {
             id: b.id,
@@ -320,6 +342,13 @@
           };
         }),
       }));
+    out.ms = { stamp: Math.round(stamped), total: Math.round(performance.now() - t0), budget };
+    if (unread || untold)
+      out.late = {
+        parts: unread,
+        blocks: untold,
+        how: 'the snapshot ran out of time: ask with --within <ms> for more, or narrow it (without --deep)',
+      };
     const max = Number(e.max ?? (deep ? 2000 : 150));
     if (out.parts.length > max) {
       // The cut never drops a marked part.

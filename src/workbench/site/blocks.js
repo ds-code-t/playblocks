@@ -2344,12 +2344,11 @@ window.pbBlocks = (() => {
   }
 
   function connectList(ws, conn, list) {
-    let c = conn;
-    for (const m of window.pbFused ? window.pbFused.fold(list) : list) {
-      const child = toBlockly(ws, m);
-      c.connect(child.previousConnection);
-      c = child.nextConnection;
-    }
+    // Built, then joined from the last up: each join is at the top of a short stack, since joining at
+    // the foot of a long one walks the whole stack (opening a long test grew with its square).
+    const kids = (window.pbFused ? window.pbFused.fold(list) : list).map((m) => toBlockly(ws, m));
+    for (let k = kids.length - 1; k > 0; k--) kids[k - 1].nextConnection.connect(kids[k].previousConnection);
+    if (kids.length) conn.connect(kids[0].previousConnection);
   }
 
   function listFrom(first) {
