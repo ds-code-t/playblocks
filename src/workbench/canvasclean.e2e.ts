@@ -93,7 +93,7 @@ test('closing a tab with unsaved edits asks in place under the tabs, never in a 
     const test = ws.getAllBlocks(true).find((b: any) => b.type === 'pb_test');
     test.setFieldValue('clean canvas, edited', 'TITLE');
   });
-  await page.waitForSelector('#tabs .dirty');
+  await page.waitForSelector('#tabs .dot:not(:empty)');
   // The tab is the test (clean.spec.ts#its title); it is the file's only one, so closing it asks.
   await page.click('#tabs [data-close^="clean.spec.ts#"]');
   const bar = page.locator('#tab-guard .inline-bar');

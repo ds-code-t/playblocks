@@ -1126,11 +1126,12 @@ text.pb-mark-word.pb-mark-done {
 }
 /* The Explorer's six tabs wrap onto a second row rather than hide behind a scroll. */
 #explorer-modes {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   overflow-x: visible;
+  min-width: 0;
 }
 #explorer-modes [role="tab"] {
-  padding: 0.15rem 0.45rem;
+  padding: 0.15rem 0.35rem;
 }
 
 /* ---- tree lines (treelines.js): a classic file tree. Each level is indented; a dotted line runs
@@ -2043,4 +2044,16 @@ main > dialog.dialog-tab.on {
   display: block;
   overflow: auto;
   padding: 0.6rem 1rem;
+}
+#explorer-new {
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  background: none;
+  font-size: 1.1em;
+  padding: 0 0.4rem;
+  cursor: pointer;
+}
+#explorer-new:hover {
+  color: var(--accent);
 }

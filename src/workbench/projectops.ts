@@ -2,8 +2,8 @@
 // the project's files and folders as one nested tree, and the value types (their regexes, checks,
 // generators and parts), read, tried and written. The Workbench's Project view draws them; the CLI
 // and the MCP server get them too, as every operation.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
@@ -762,7 +762,35 @@ export const projectReady = defineOp({
   },
 });
 
+/** A new file or folder of the project (New file…, New folder…, a new data file). */
+export const projectNew = defineOp({
+  name: 'project.new',
+  summary:
+    'Make a new file (empty, or with --text) or with --folder a folder in the project; refuses one that exists',
+  example: 'npx playblocks project.new data/users/carol.yaml --text "{}"',
+  tags: { ...READ, effect: 'write' },
+  params: {
+    path: { type: 'string', required: true, pos: 0 },
+    folder: { type: 'boolean' },
+    text: { type: 'string', desc: 'what a new file holds' },
+  },
+  run(i: { path: string; folder?: boolean; text?: string }, ctx) {
+    const rel = i.path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const full = join(ctx.cwd, rel);
+    if (!rel || !full.startsWith(ctx.cwd + sep) || rel.split('/').includes('..'))
+      throw new PbError('E_INPUT', `${i.path} is not a path inside the project`);
+    if (existsSync(full)) throw new PbError('E_INPUT', `${rel} exists already`);
+    if (i.folder) mkdirSync(full, { recursive: true });
+    else {
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, i.text ?? '');
+    }
+    return { path: rel, ...(i.folder ? { folder: true } : {}) };
+  },
+});
+
 export const projectOps: OpDef[] = [
+  projectNew,
   projectReady,
   projectFiles,
   projectFile,

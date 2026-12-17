@@ -419,29 +419,40 @@ function annotateCalls(model: SpecModel, cwd: string): void {
   walk(model.blocks);
 }
 
-/** A new test file with one test in it, ready to open as blocks (the Tests tab's "New test"). */
+/** A new test file with one test in it, or a flow file with one flow, ready to open as blocks (New test, New flow). */
 export const specNew = defineOp({
   name: 'spec.new',
-  summary: 'Make a new test file with one test in it (tests/<name>.spec.ts); refuses a file that exists',
+  summary:
+    'Make a new test file with one test in it (tests/<name>.spec.ts), or with --flow a flow file with one flow (flows/<name>.ts); refuses a file that exists',
   example: 'npx playblocks spec.new "Checkout with a coupon"',
   tags: SPEC_WRITE,
   params: {
-    name: { type: 'string', required: true, pos: 0, desc: "the test's title; the file is named after it" },
-    dir: { type: 'string', default: 'tests', desc: 'the folder for the file' },
+    name: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: "the test's or flow's title; the file is named after it",
+    },
+    dir: { type: 'string', desc: 'the folder for the file (tests, or flows with --flow)' },
+    flow: { type: 'boolean', desc: 'a flow file in place of a test file' },
   },
-  run(i: { name: string; dir?: string }, ctx) {
+  run(i: { name: string; dir?: string; flow?: boolean }, ctx) {
     const title = i.name.trim();
-    if (!title) throw new PbError('E_INPUT', 'a new test needs a name');
+    if (!title) throw new PbError('E_INPUT', `a new ${i.flow ? 'flow' : 'test'} needs a name`);
     const slug = title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     if (!slug) throw new PbError('E_INPUT', `"${title}" has no letters or digits to name its file`);
-    const file = `${(i.dir ?? 'tests').replace(/\/+$/, '')}/${slug}.spec.ts`;
+    const file = `${(i.dir ?? (i.flow ? 'flows' : 'tests')).replace(/\/+$/, '')}/${slug}${i.flow ? '.ts' : '.spec.ts'}`;
     const p = safePath(ctx.cwd, file);
     if (existsSync(p)) throw new PbError('E_INPUT', `${file} exists already`);
     mkdirSync(dirname(p), { recursive: true });
-    const text = `import { pb, test } from 'playblocks';\n\ntest(${quote(title)}, async () => {\n  await pb('navigate to "https://example.com"');\n});\n`;
+    // A flow is named in code after its title: Fill the contact is fillTheContact.
+    const name = slug.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^(\d)/, '_$1');
+    const text = i.flow
+      ? `import { flow, pb } from 'playblocks';\n\nexport const ${name} = flow(${quote(title)}, async () => {\n  await pb('navigate to "https://example.com"');\n});\n`
+      : `import { pb, test } from 'playblocks';\n\ntest(${quote(title)}, async () => {\n  await pb('navigate to "https://example.com"');\n});\n`;
     writeFileSync(p, text);
     return { file };
   },

@@ -325,14 +325,38 @@
       }
       return at;
     };
-    add('', 1, null);
-    if (!list.length) ul.innerHTML = '<li class="muted">No data files yet</li>';
+    // The data folder itself is the root of the tree: right-click it for a new data file.
+    const root = window.pbDocs.dataState().root;
+    const top = row({
+      label: root === '.' ? 'the project' : `${root}/`,
+      level: 1,
+      expandable: true,
+      path: [],
+      kind: 'folder',
+      title: `${root === '.' ? 'The project' : `${root}/`}: the data folder (right-click it for a new data file)`,
+    });
+    top.dataset.dir = '';
+    top.dataset.root = '1';
+    top.setAttribute('aria-expanded', 'true');
+    ul.append(top);
+    add('', 2, top);
+    if (!list.length) {
+      const none = document.createElement('li');
+      none.className = 'muted';
+      none.textContent = 'No data files yet: right-click the data folder, or ＋ above';
+      ul.append(none);
+    }
     const first = ul.querySelector('[role=treeitem]');
     if (first) first.tabIndex = 0;
     window.pbTreeLines?.watch(ul);
   }
   /** A file opens its branch's tab; a folder opens its branch's tab too and unfolds here. */
   function openData(li, viaKey) {
+    // The data folder: the whole data in its tab; it stays unfolded.
+    if (li.dataset.root) {
+      if (!viaKey) window.pbDocs.data().catch((err) => status(err.message, true));
+      return;
+    }
     // A data file opens its branch; any other file there (code, XML) opens as itself.
     if (li.dataset.datafile) {
       const f = li.dataset.datafile;

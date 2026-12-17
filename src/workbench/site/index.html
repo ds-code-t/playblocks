@@ -21,6 +21,10 @@
   <div id="menubar" role="menubar" aria-label="Main menu">
     <div class="menu" data-menu="file"><button type="button" class="menu-btn" id="menu-file" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-file" hidden>
+        <button type="button" role="menuitem" data-new="test">New test</button>
+        <button type="button" role="menuitem" data-new="flow">New flow</button>
+        <button type="button" role="menuitem" data-new="data">New data file</button>
+        <hr>
         <button type="button" role="menuitem" data-command="file.save">Save <kbd>Ctrl+S</kbd></button>
         <button id="build" type="button" role="menuitem" title="Make a new step or function, saved into blocks/">New step or function</button>
       </div></div>
@@ -91,9 +95,10 @@
   <section id="explorer" class="panel" aria-label="Explorer">
     <div class="panel-head"><div id="explorer-modes" role="tablist" aria-label="Explorer mode">
       <button type="button" role="tab" data-mode="tests" aria-selected="true" title="Tests: the test files, each with the tests in it, and the suites that group them">Tests</button><button type="button" role="tab" data-mode="flows" aria-selected="false" title="Flows: the flow files, each with the flows in it (reusable sets of steps that tests run)">Flows</button><button type="button" role="tab" data-mode="data" aria-selected="false" title="Data: every data folder and file of the project as one tree; open one to edit it">Data</button><button type="button" role="tab" data-mode="files" aria-selected="false" title="Files: every file of the project, as on disk">Files</button></div>
-      <button type="button" class="collapse" data-command="view.explorer" aria-label="Collapse the Explorer">«</button></div>
+      <button type="button" id="explorer-new" title="New: a test, a flow, a data file or a file, for the tab shown" aria-label="New">＋</button><button type="button" class="collapse" data-command="view.explorer" aria-label="Collapse the Explorer">«</button></div>
     <input id="explorer-filter" type="search" placeholder="Filter…" aria-label="Filter the Explorer">
-    <nav id="files" aria-label="Tests" data-mode="tests"><div class="explorer-actions"><button id="new-test" type="button" title="Make a new test file with one test in it">＋ New test</button></div><ul id="file-list"></ul>
+    <div id="explorer-ask"></div>
+    <nav id="files" aria-label="Tests" data-mode="tests"><ul id="file-list"></ul>
       <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul></nav>
     <nav id="explorer-flows" class="explorer-mode" aria-label="Flows" data-mode="flows" hidden><ul id="flow-list"></ul></nav>
     <div id="explorer-data" class="explorer-mode" data-mode="data" role="tree" aria-label="Data" hidden></div>
@@ -127,7 +132,7 @@
     <aside id="run-panel" hidden><h3><span id="run-panel-title"></span> <button type="button" id="run-panel-edit">Edit in its own tab</button> <button type="button" id="run-panel-close" title="Close">×</button></h3><div id="run-panel-ws"></div></aside>
     <aside id="dash-panel" hidden><h3>Dashboard <button type="button" id="dash-open" title="Open in its own tab">↗</button> <button type="button" id="dash-close" title="Close">×</button></h3><iframe id="dash-frame" title="Dashboard"></iframe></aside>
     <div id="blockly"></div>
-    <div id="start-hint" class="start-hint"><p>Open a test on the left, or</p><button type="button" id="start-new-test">＋ New test</button><p class="muted">Then drag a <b>step</b> from <b>Blocks › Build a step</b> in the profile on the right into it, or press <kbd>/</kbd> and type a sentence.</p></div>
+    <div id="start-hint" class="start-hint"><p>Open a test on the left, or</p><button type="button" id="start-new-test">＋ New test</button><p class="muted">Then drag a <b>step</b> from <b>Blocks › Structure</b> in the profile on the right into it, or press <kbd>/</kbd> and type a sentence.</p></div>
     <section id="picture" hidden aria-label="Picture mode">
       <div id="pic-side"><h3>Steps on this page</h3><ol id="pic-steps"></ol>
         <p class="muted">Click a field or a button on the page to add a step for it, after the step shown. Right-click anything: Mark as required adds an ensure step.</p></div>

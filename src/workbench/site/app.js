@@ -5826,30 +5826,94 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
-  // A new test: its name in place at the top of the Tests tab; the file opens at once.
-  async function newTest() {
-    window.pbShell?.setExplorerMode?.('tests');
+  /**
+   * New is the same everywhere (File ▸ New, the ＋ in the Explorer's header, a folder's right-click
+   * New…): its name asked in place at the top of its Explorer tab, then it opens. A test or a flow
+   * is a file with one in it; a data file is a YAML file of its own (a container: name it, and the
+   * keys go in it); a file or a folder in Files is made empty.
+   */
+  const NEW = {
+    test: { mode: 'tests', title: 'New test', label: 'Name', placeholder: 'checkout with a coupon' },
+    flow: { mode: 'flows', title: 'New flow', label: 'Name', placeholder: 'log in' },
+    data: { mode: 'data', title: 'New data file', label: 'Name', placeholder: 'carol' },
+    file: { mode: 'files', title: 'New file', label: 'Name, with its ending', placeholder: 'notes.md' },
+    folder: { mode: 'files', title: 'New folder', label: 'Name', placeholder: 'fixtures' },
+  };
+  async function makeNew(kind, dir = '') {
+    const k = NEW[kind];
+    window.pbShell?.setExplorerMode?.(k.mode);
+    // Asked above the Explorer's trees, which are drawn again as files come and go.
     const v = await window.pbInline.form(
-      $('#files'),
-      'New test',
-      [{ name: 'name', label: 'Name', placeholder: 'checkout with a coupon' }],
+      $('#explorer-ask'),
+      dir ? `${k.title} in ${dir}/` : k.title,
+      [{ name: 'name', label: k.label, placeholder: k.placeholder }],
       'Make it',
     );
-    if (!v?.name?.trim()) return;
+    const name = v?.name?.trim();
+    if (!name) return;
     try {
-      const [r] = await call('spec.new', { name: v.name });
-      await listFiles();
-      await open(r.file);
-      status(
-        `Made ${r.file}: drag a step from Blocks › Build a step (the profile, on the right) into the test.`,
-      );
+      if (kind === 'test' || kind === 'flow') {
+        const [r] = await call('spec.new', {
+          name,
+          ...(dir ? { dir } : {}),
+          ...(kind === 'flow' ? { flow: true } : {}),
+        });
+        await listFiles();
+        await open(r.file);
+        status(`Made ${r.file}: drag a step from Blocks › Structure (the profile, on the right) into it.`);
+      } else if (kind === 'data') {
+        const root = window.pbDocs.dataState().root;
+        const rel = `${dir ? `${dir}/` : ''}${name.replace(/\.(ya?ml)$/i, '')}.yaml`;
+        await call('project.new', { path: root === '.' ? rel : `${root}/${rel}`, text: '{}\n' });
+        await window.pbExplorer.show('data', true);
+        await window.pbDocs.branch(`f:${rel}`);
+        status(`Made ${rel}: right-click it to add its keys`);
+      } else {
+        const [r] = await call('project.new', {
+          path: `${dir ? `${dir}/` : ''}${name}`,
+          ...(kind === 'folder' ? { folder: true } : {}),
+        });
+        await window.pbExplorer.show('files', true);
+        if (kind === 'file') await window.pbDocs.code(r.path);
+        status(`Made ${r.path}${kind === 'folder' ? '/' : ''}`);
+      }
     } catch (e) {
       status(e.message, true);
     }
   }
-  $('#new-test')?.addEventListener('click', newTest);
+  const newTest = () => makeNew('test');
   $('#start-new-test')?.addEventListener('click', newTest);
+  $('#explorer-new')?.addEventListener('click', () => {
+    const mode = window.pbExplorer?.state?.().mode ?? 'tests';
+    makeNew({ tests: 'test', flows: 'flow', data: 'data', files: 'file' }[mode] ?? 'test');
+  });
+  for (const b of document.querySelectorAll('[data-new]'))
+    b.addEventListener('click', () => makeNew(b.dataset.new));
+  // A folder's right-click: New… for whatever fits there.
+  $('#explorer')?.addEventListener('contextmenu', (e) => {
+    const li = e.target.closest?.('[role=treeitem]');
+    if (!li) return;
+    const mode = window.pbExplorer?.state?.().mode ?? 'tests';
+    const items = [];
+    if (mode === 'tests' && li.dataset.folder)
+      items.push(['New test here…', () => makeNew('test', li.dataset.folder)]);
+    if (mode === 'flows' && li.dataset.folder)
+      items.push(['New flow here…', () => makeNew('flow', li.dataset.folder)]);
+    if (mode === 'data' && li.dataset.dir !== undefined)
+      items.push(['New data file here…', () => makeNew('data', li.dataset.dir)]);
+    if (mode === 'files' && li.dataset.kind === 'folder') {
+      const dir = JSON.parse(li.dataset.path).join('/');
+      items.push(
+        ['New file here…', () => makeNew('file', dir)],
+        ['New folder here…', () => makeNew('folder', dir)],
+      );
+    }
+    if (!items.length) return;
+    e.preventDefault();
+    window.pbInline.menu(e, items);
+  });
   window.pbApp = {
+    makeNew,
     wrapInProfile,
     editInline,
     foldInline,

@@ -154,7 +154,7 @@ test('a code block edits in place: double-click, type, click away; Open in file 
         .code,
   );
   assert.match(text, /toBe\('Ada'\); \/\/ checked$/);
-  await page.waitForSelector('#tabs .dirty');
+  await page.waitForSelector('#tabs .dot:not(:empty)');
   // Open in file: the Code view, at that line.
   const again = await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_code');
@@ -186,4 +186,39 @@ test('a data folder renamed on disk: its references listed first and changed wit
   await page.waitForSelector('#tabs [data-tab="data:d:people"]');
   assert.ok(existsSync(join(dir, 'data/people/ada.yaml')));
   assert.match(readFileSync(join(dir, 'tests/m.spec.ts'), 'utf8'), /\{\{people\.ada\.name\}\}/);
+});
+
+test("New is the same everywhere: the ＋ for the tab shown, File ▸ New, and a folder's right-click", async (t) => {
+  const { dir, page } = await open(t);
+  const answer = async (name: string) => {
+    await page.fill('#explorer .inline-bar input', name);
+    await page.press('#explorer .inline-bar input', 'Enter');
+  };
+  // Flows ▸ ＋: a flow file with one flow, opened.
+  await page.click('#explorer-modes [data-mode="flows"]');
+  await page.click('#explorer-new');
+  await answer('Log in');
+  await page.waitForSelector('body[data-opened="flows/log-in.ts"]');
+  assert.match(readFileSync(join(dir, 'flows/log-in.ts'), 'utf8'), /export const logIn = flow\('Log in'/);
+  // File ▸ New data file: a YAML file of its own in the data folder, opened.
+  await clickMoved(page, '#menu-file + .menu-list [data-new="data"]');
+  await answer('carol');
+  await page.waitForSelector('#tabs [data-tab="data:f:carol.yaml"]');
+  assert.equal(readFileSync(join(dir, 'data/carol.yaml'), 'utf8'), '{}\n');
+  // The data folder is the tree's root; its right-click makes a data file inside a folder too.
+  await page.click('#explorer-data [data-dir="users"]', { button: 'right' });
+  await page.click('.dv-menu button:has-text("New data file here")');
+  await answer('bob');
+  await page.waitForSelector('#tabs [data-tab="data:f:users/bob.yaml"]');
+  assert.ok(existsSync(join(dir, 'data/users/bob.yaml')));
+  assert.ok(await page.isVisible('#explorer-data [data-root]'));
+  // Files: a folder's right-click makes a folder or a file in it.
+  await page.click('#explorer-modes [data-mode="files"]');
+  await page.click('#explorer-files [data-kind="folder"][title="data"]', { button: 'right' });
+  await page.click('.dv-menu button:has-text("New folder here")');
+  await answer('more');
+  await page.waitForFunction(() =>
+    document.querySelector('#status')?.textContent?.includes('Made data/more/'),
+  );
+  assert.ok(existsSync(join(dir, 'data/more')));
 });

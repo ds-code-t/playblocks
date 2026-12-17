@@ -262,6 +262,7 @@
         <span class="bar-gap"></span>
         <button type="button" data-act="undo" title="Undo the last change in this file (Ctrl+Z)">↶ Undo</button>
         <button type="button" data-act="redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷ Redo</button>
+        <button type="button" data-act="new" title="A new data file in the data folder: name it, then add its keys">＋ Data file</button>
         <button type="button" data-act="fold" title="Fold every branch">Fold all</button>
         <button type="button" data-act="save" class="primary" title="Write the edited files of this branch (Ctrl+S)">Save</button>
       </div>
@@ -508,6 +509,7 @@
     if (act === 'undo') undo().catch((e) => status(e.message, true));
     if (act === 'redo') undo(true).catch((e) => status(e.message, true));
     if (act === 'save') save(filesIn(D.scope)).catch(() => {});
+    if (act === 'new') window.pbApp.makeNew('data', D.scope.startsWith('d:') ? D.scope.slice(2) : '');
     if (act === 'fold') {
       D.open.clear();
       draw();
@@ -701,6 +703,9 @@
       if (nests)
         items.push(['Add a map item', () => addKey(id, {})], ['Add a list item', () => addKey(id, [])]);
     }
+    // A folder holds data files: a new one is a container, named, its keys added in it.
+    if (p.kind === 'folder' && p.dir !== '@other')
+      items.push(['Add a data file…', () => window.pbApp.makeNew('data', p.dir)]);
     if (p.kind === 'key' && typeof p.at.at(-1) === 'string')
       items.push(['Rename', () => rename($(`#data-tree [data-id="${CSS.escape(id)}"]`))]);
     if (
