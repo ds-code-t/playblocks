@@ -51,7 +51,6 @@ Agents and the Workbench window:
 - Human mode cannot drive the block canvas: the blocks on it are not on the outline's list of targets and there is no click at a point on the screen, so a human-mode session on the Workbench can add blocks from the profile's tree but stops at the canvas itself (found walking through the Workbench in human mode, 2026-12-15).
 
 - A size and time budget for `wb.snap`, set from a measured Windows run.
-- Marks on the dashboard and ledger pages (`wb.mark` reaches only the Workbench window).
 
 Capture, records and runs:
 

@@ -18,7 +18,7 @@ export interface WbPlaceInput {
   items?: string[];
 }
 
-const WB = /^wb:(block:.+|selection|defs:.+|data:.+|file:.+|control:.+)$/;
+const WB = /^wb:(block:.+|selection|defs:.+|data:.+|file:.+|control:.+|dashboard:.+)$/;
 
 /** Whether a target names something in the Workbench window. */
 export const isWbTarget = (t: unknown): t is string => typeof t === 'string' && t.startsWith('wb:');
@@ -34,6 +34,7 @@ export function checkWbTarget(t: string): void {
         'wb:data:…',
         'wb:file:…',
         'wb:control:<command id>',
+        'wb:dashboard:<words on the dashboard or ledger page>',
       ],
     });
 }

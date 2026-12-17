@@ -86,6 +86,28 @@
       if (!el) throw new Error(`no ${kind} row ${arg}`);
       return { el };
     }
+    if (kind === 'dashboard') {
+      // The dashboard and ledger pages (the Dashboard panel's frame): an element by its words, a
+      // link, button, heading, cell or row whose text is the target's (else holds it).
+      const frame = document.querySelector('#dash-frame');
+      const doc = frame?.contentDocument;
+      if (!doc || frame.closest('[hidden]'))
+        throw new Error('the Dashboard is not open (wb.dashboard opens it)');
+      markStyles(doc);
+      const norm = (s) =>
+        String(s ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+      const want = norm(arg);
+      const all = [
+        ...doc.querySelectorAll('a, button, h1, h2, h3, h4, th, td, li, [role=row], label, summary'),
+      ];
+      const el =
+        all.find((x) => norm(x.textContent) === want) ?? all.find((x) => norm(x.textContent).includes(want));
+      if (!el) throw new Error(`nothing on the dashboard reads "${arg}"`);
+      return { el };
+    }
     if (kind === 'control') {
       const c = window.pbCommands?.find((x) => x.id === arg);
       const el = c?.click
@@ -95,7 +117,7 @@
       return { el };
     }
     throw new Error(
-      `a Workbench target is wb:block:…, wb:selection, wb:defs:…, wb:data:…, wb:file:… or wb:control:…, not ${target}`,
+      `a Workbench target is wb:block:…, wb:selection, wb:defs:…, wb:data:…, wb:file:…, wb:control:… or wb:dashboard:…, not ${target}`,
     );
   }
 
@@ -216,6 +238,24 @@
     return { visible: true };
   }
 
+  /** The marks' look, copied once into a page inside a frame (the dashboard), where it is drawn. */
+  function markStyles(doc) {
+    if (doc.getElementById('pb-mark-styles')) return;
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let list;
+      try {
+        list = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const r of list) if (/pb-mark|wbg-/.test(r.cssText)) rules.push(r.cssText);
+    }
+    const st = doc.createElement('style');
+    st.id = 'pb-mark-styles';
+    st.textContent = rules.join('\n');
+    doc.head.append(st);
+  }
   // ---- marks on the real element ----
   function markElement(p) {
     const el = p.el;
@@ -230,10 +270,13 @@
     }
     // The word (and a comment's text) shows inside the element: SVG text on a block, a span elsewhere.
     const words = (p.kind === 'comment' || p.style) && p.text ? `${p.word}: ${p.text}` : p.word;
+    const own = el.ownerDocument;
     const w =
-      el instanceof SVGElement ? document.createElementNS(SVGNS, 'text') : document.createElement('span');
+      el instanceof own.defaultView.SVGElement
+        ? own.createElementNS(SVGNS, 'text')
+        : own.createElement('span');
     w.setAttribute('class', `pb-mark-word ${p.cls}`);
-    if (el instanceof SVGElement) {
+    if (el instanceof own.defaultView.SVGElement) {
       w.setAttribute('x', '4');
       w.setAttribute('y', '-6');
     }
