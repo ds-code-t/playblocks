@@ -58,6 +58,8 @@ Platforms:
 
 - Saving after an edit in a test gave a grammar error ("a colon mid-sentence") that the edit did not cause. Not reproduced: saving a moved step, a test, a `.cmd` file and a data file all write cleanly; it needs the steps that led to it.
 
+- `src/workbench/switchpill.e2e.ts` fails: the true-or-false switch pill (`.pb-switch`) never shows (failing before the 2026-12-17 one-master work too).
+
 ## To run by hand (Windows, attended)
 
 - The next direct-control round on the Windows laptop: the Phase 69 runs (the two-run stale-baseline test; the consumer test twice, once changed) and `watch` leaving out the agent's own input. Kept apart from the GUI run so a failure is easy to trace.

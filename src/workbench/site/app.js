@@ -6021,13 +6021,17 @@
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
+      // A source the project registered reads as one in its references (the pills' reader).
+      for (const x of sc.sources ?? []) window.pbRef?.addSource(x);
       // What a definition is made of comes from the program: the part blocks are made from it.
       window.pbBlocks.registerParts?.(sc);
       modeMenus(sc);
       return sc;
     });
   window.pbReloadSchema = loadSchema;
-  loadFamily()
+  // The reference reader (the template module's) is in before anything draws a pill.
+  Promise.resolve(window.pbRefReady)
+    .then(loadFamily)
     .then(loadSchema)
     .then(() => {
       // A phrase block dragged in starts from a line the grammar reads.

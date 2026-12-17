@@ -11,7 +11,8 @@
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
 <!-- The step grammar's core, the lexicon module itself, served as ES modules (libserve.ts). -->
-<script>window.pbLexReady = import('/lib/lexicon/index.js').then((m) => (window.pbLex = m), (e) => console.warn('the grammar core did not load:', e));</script>
+<script>window.pbLexReady = import('/lib/lexicon/index.js').then((m) => (window.pbLex = m), (e) => console.warn('the grammar core did not load:', e));
+window.pbRefReady = import('/lib/template/reference.js').then((m) => (window.pbRef = m), (e) => console.warn('the reference reader did not load:', e));</script>
 </head>
 <body>
 <header id="topbar">

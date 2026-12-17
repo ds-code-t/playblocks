@@ -11,6 +11,14 @@ import { dirname, join } from 'node:path';
 
 /** The lexicon module's folder beside this one (src/lexicon or dist/lexicon). */
 export const LEXICON_DIR = join(dirname(import.meta.filename), '..', 'lexicon');
+/**
+ * The modules the page uses as they are, each by its folder: the lexicon (the step grammar's
+ * core) and the template module (the reading of a reference, src/template/reference.ts).
+ */
+export const PAGE_MODULES: Record<string, string> = {
+  lexicon: LEXICON_DIR,
+  template: join(dirname(import.meta.filename), '..', 'template'),
+};
 
 /** The stand-in for `../registry/index.ts`: the lexicon only needs PbError from it. */
 export const REGISTRY_SHIM = `export class PbError extends Error {

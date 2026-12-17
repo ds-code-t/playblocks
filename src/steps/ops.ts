@@ -271,6 +271,8 @@ export const schemaOp = defineOp({
           ' ',
         ]),
       ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
+      // The prefixes a reference may name its source by (every source registered with the resolver).
+      sources: [...(await import('../template/index.ts')).SOURCES],
       // The types a project step's slot may have.
       slotTypes: SLOT_TYPES,
       // What a failure does, and when a code condition is true (the library's modes), in words.

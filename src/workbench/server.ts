@@ -12,7 +12,7 @@ import { parseSentence, runSentence } from '../steps/index.ts';
 import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
-import { lexiconModule } from './libserve.ts';
+import { lexiconModule, PAGE_MODULES } from './libserve.ts';
 
 export const SITE = join(dirname(import.meta.filename), 'site');
 
@@ -127,9 +127,9 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
       return true;
     }
     // The step grammar's core as browser modules: the blocks use the lexicon itself (libserve.ts).
-    const lib = /^\/lib\/lexicon\/([\w-]+)\.js$/.exec(url.pathname);
+    const lib = /^\/lib\/(lexicon|template)\/([\w-]+)\.js$/.exec(url.pathname);
     if (lib) {
-      void lexiconModule(lib[1]).then(
+      void lexiconModule(lib[2], PAGE_MODULES[lib[1]]).then(
         (code) => {
           if (code === undefined) res.writeHead(404).end();
           else res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(code);

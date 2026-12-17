@@ -60,6 +60,7 @@ import {
   runQuery,
 } from './query.ts';
 import { hasValue, isExpression, toQuery, truthy } from './reading.ts';
+import { addSource, HISTORY_PICKS } from './reference.ts';
 
 export const MASK = '******';
 
@@ -91,6 +92,8 @@ export function registerName(name: string, fn: () => unknown): void {
 export function registerSource(prefix: string, fn: Source): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
   sources.set(prefix, fn);
+  // The reference reader (and through it the pills) knows it as a source.
+  addSource(prefix);
 }
 
 export function registerSecretProvider(fn: (name: string) => string | undefined): void {
@@ -636,19 +639,6 @@ export const FUNCTION_HELP: Record<string, string> = {
     '$__pbref("x"): what a sealed \'{{x}}\' operand in an expression becomes; written by PlayBlocks, not by hand.',
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
-
-/** The history picks: a name given to them alone stands for its saved history (see evaluateQuery). */
-const HISTORY_PICKS = [
-  'all',
-  'first',
-  'last',
-  'at',
-  'lastNonEmpty',
-  'firstNonEmpty',
-  'firstNumber',
-  'count',
-  'linked',
-];
 
 const blank = (v: unknown) =>
   v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);

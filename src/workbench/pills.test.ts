@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import './site/styles.js';
 import './site/pills.js';
-import { resolve } from '../template/index.ts';
+
+// The page loads the template module's reader as window.pbRef; here it is imported.
+(globalThis as unknown as { pbRef: unknown }).pbRef = reference;
+import { reference, resolve } from '../template/index.ts';
 
 type Parts = Record<string, unknown>;
 const P = (

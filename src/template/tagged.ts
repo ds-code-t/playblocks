@@ -14,68 +14,9 @@
 import { randomBytes } from 'node:crypto';
 import { PbError } from '../registry/index.ts';
 
-/** One tagged span inside a string. */
-export interface TaggedSpan {
-  /** The tag (raw, mask, or a project's own). */
-  tag: string;
-  /** The text inside, exactly as written (for mask: the key once sealed). */
-  text: string;
-  /** Index of the opening `[`. */
-  start: number;
-  /** Index just after the closing `]`. */
-  end: number;
-  /** How many tildes the fence uses. */
-  tildes: number;
-}
+import { type TaggedSpan, taggedSpans } from './reference.ts';
 
-const OPEN = /\[(~+)([A-Za-z][\w-]*):/y;
-
-/**
- * Find the tagged spans in a string. The text starts right after `tag:`, one space after the colon
- * is part of the wrapper (`[~raw: x~]` holds `x`), and the span closes at the first run of exactly as
- * many tildes followed by `]`. An opening with no closing is plain text.
- */
-export function taggedSpans(src: string): TaggedSpan[] {
-  const out: TaggedSpan[] = [];
-  let i = 0;
-  while (i < src.length) {
-    const at = src.indexOf('[~', i);
-    if (at < 0) break;
-    OPEN.lastIndex = at;
-    const m = OPEN.exec(src);
-    if (!m) {
-      i = at + 2;
-      continue;
-    }
-    const tildes = m[1].length;
-    let from = at + m[0].length;
-    if (src[from] === ' ') from++;
-    const close = closeOf(src, from, tildes);
-    if (close < 0) {
-      i = at + 2;
-      continue;
-    }
-    out.push({ tag: m[2], text: src.slice(from, close), start: at, end: close + tildes + 1, tildes });
-    i = close + tildes + 1;
-  }
-  return out;
-}
-
-/** Where a fence of `tildes` tildes closes (`~]` with exactly that many tildes), or -1. */
-function closeOf(src: string, from: number, tildes: number): number {
-  const fence = `${'~'.repeat(tildes)}]`;
-  let j = from;
-  for (;;) {
-    const k = src.indexOf(fence, j);
-    if (k < 0) return -1;
-    // Exactly as many tildes: a longer run belongs to a longer fence.
-    if (k > from && src[k - 1] === '~') {
-      j = k + 1;
-      continue;
-    }
-    return k;
-  }
-}
+export { type TaggedSpan, taggedSpans };
 
 /** True when the string holds at least one tagged span. */
 export function hasTagged(v: unknown): boolean {
