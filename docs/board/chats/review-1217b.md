@@ -1,0 +1,10 @@
+# Chat "review-1217b"
+
+status: active
+purpose: Lock Dan's late-afternoon review answers into the plan and open items
+started: 2026-12-17T22:58:31Z
+last seen: 2026-12-17T22:58:31Z
+inbox mark: 2026-12-17T22:58:31Z
+
+## Log
+- 2026-12-17T22:58:31Z started: Lock Dan's late-afternoon review answers into the plan and open items
