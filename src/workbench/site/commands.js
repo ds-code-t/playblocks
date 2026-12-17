@@ -16,6 +16,9 @@
   });
   window.pbCommands = [
     // File
+    C('file.new-test', 'New test', 'File', 'spec.new', { click: '[data-new="test"]' }),
+    C('file.new-flow', 'New flow', 'File', 'spec.new', { click: '[data-new="flow"]' }),
+    C('file.new-data', 'New data file', 'File', 'project.new', { click: '[data-new="data"]' }),
     C('file.save', 'Save', 'File', 'spec.save', { click: '#save' }, 'Ctrl+S'),
     C('file.new-step', 'New step or function', 'File', 'blocks.write', { click: '#build' }),
     // View
@@ -69,6 +72,7 @@
       click: '#help-tutorial',
     }),
     C('help.tutorials', 'All tutorials', 'Help', 'tutorial.list', { click: '#help-tutorials' }),
+    C('help.styles', 'Value styles', 'Help', 'wb.command', { click: '#help-styles' }),
     C('help.scratch', 'Scratch area (not saved)', 'Help', 'scratch.open', { click: '#help-scratch' }),
     // Explorer modes and focus
     C('explorer.tests', 'Explorer: tests', 'Explorer', 'wb.explorer', { do: 'explorer:tests' }),

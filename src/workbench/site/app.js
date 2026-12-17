@@ -3389,6 +3389,7 @@
     refreshValueStyles();
     const firstOpen = !document.body.dataset.opened;
     document.body.dataset.opened = file;
+    $('#test-uses').hidden = false;
     // The toolbox shows from the first file opened on: Blockly measures it again, so its blocks
     // open beside it and not under it.
     if (firstOpen) Blockly.svgResize(ws);
@@ -3772,6 +3773,8 @@
     for (const b of ws.getAllBlocks(false)) if (b.type === 'pb_pill' && !b.hint_) b.setPill_(b.text_);
   }
   window.pbRefreshValueStyles = refreshValueStyles;
+  // Help ▸ Value styles: the key to what the colours and marks mean, a tab of its own.
+  $('#help-styles')?.addEventListener('click', () => $('#styles-dialog').showModal());
   draw(
     html`${Object.entries(window.pbPills.STYLES).map(
       ([id, s]) =>

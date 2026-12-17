@@ -2057,3 +2057,11 @@ main > dialog.dialog-tab.on {
 #explorer-new:hover {
   color: var(--accent);
 }
+#test-uses {
+  padding: 0 0.6rem;
+  font-size: 0.85em;
+}
+#test-uses > summary {
+  cursor: pointer;
+  font-weight: 600;
+}

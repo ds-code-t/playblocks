@@ -12,6 +12,5 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 Built in this order; each step deleted from here when it is built.
 
-8. **The profile panel holds only the profile** (breadcrumb, Blocks, Definitions): Picked on the page goes to Page and Record, the value styles key to Help, what the open test uses to the open test.
 9. **The page in the Workbench**: Page and Record shows the page as a live mirror of its browser (its screen streamed), and clicks, typing, scrolling and picking on the mirror go back to the page; the browser's own window can still be shown.
 10. **The Blocks tab draws its blocks as small blocks** (Dan, 2026-12-16 evening): each the block it puts on the canvas, in its colour and shape, small, one per row, so it reads as a menu and plainly drags.

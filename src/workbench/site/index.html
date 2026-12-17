@@ -68,6 +68,7 @@
         <button id="help-tutorial" type="button" role="menuitem" title="A short walk through the Workbench that builds one click step, one step at a time">Tutorial: build your first test</button>
         <button id="help-tutorials" type="button" role="menuitem" title="Every tutorial, including one for each kind of block">All tutorials</button>
         <button id="help-gallery" type="button" role="menuitem" title="Every example, each opening in the scratch area (never in your project); a block's own examples are on its right-click menu">Examples gallery</button>
+        <button id="help-styles" type="button" role="menuitem" title="What the colours and marks on values and blocks mean">Value styles</button>
         <button id="help-scratch" type="button" role="menuitem" title="A canvas to try blocks on; never saved into the project, kept in this browser until you clear it">Scratch area (not saved)</button>
       </div></div>
   </div>
@@ -108,6 +109,7 @@
   <main aria-label="Canvas">
     <div id="tabs" role="tablist" aria-label="Open items" title="Tabs: each test, flow, data branch, file or tool you have open; a dot means unsaved edits"></div>
     <nav id="frame" aria-label="Settings frame" hidden></nav>
+    <details id="test-uses" hidden><summary title="The values and data the open test uses: click one to see where it comes from">What this test uses</summary><div id="pills"></div></details>
     <div id="canvas-bar" role="toolbar" aria-label="Canvas">
       <span id="file-name" class="muted">no file open</span>
       <div id="views" class="subtabs" role="tablist" aria-label="View of the open test"><button id="look-text" type="button" role="tab" aria-selected="true" title="Text: the steps read like text; a step shows its blocks while you edit it">Text</button><button id="look-blocks" type="button" role="tab" aria-selected="false" title="Blocks: every step as its blocks">Blocks</button><button id="mode-picture" type="button" role="tab" aria-selected="false" title="Picture: the page each step acted on, saved by the last run">Picture</button><button id="code" type="button" role="tab" aria-selected="false" disabled title="Code: the file as it is written">Code</button></div>
@@ -161,6 +163,8 @@
         <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
         <pre id="outline"></pre>
       <p class="muted">Who drives is shown in the top bar, with Take control and Release. While the agent drives, the page under test holds your input.</p>
+      <h2 id="picked" title="Elements picked on the page (Pick elements in the page's chat panel, or palette.add). Click one to use it in the selected step's first row; it is also copied.">Picked on the page</h2>
+        <ul id="palette"></ul>
       <h2>Record</h2>
         <div class="row"><button id="rec" type="button">Start recording</button><button id="insert" type="button">Insert steps</button></div>
         <ol id="recorded"></ol>
@@ -182,9 +186,6 @@
       <div class="panel-head"><h2>Profile</h2><button type="button" class="collapse" data-command="view.inspector" aria-label="Collapse the Profile panel">»</button></div>
       <div id="side-body">
         <div id="profile-editor"></div>
-        <details id="picked" class="pf-branch"><summary title="Elements picked on the page (Pick elements in the page's chat panel, or palette.add). Click one to use it in the selected step's first row; it is also copied.">Picked on the page</summary><ul id="palette"></ul></details>
-        <details id="test-uses"><summary title="The values and data the open test uses, and the styles values are drawn in">What the open test uses</summary><div id="pills"></div>
-<details id="value-styles"><summary>Value styles</summary><ul id="value-styles-list"></ul></details></details>
       </div>
     </aside>
     <hr class="splitter h" data-panel="chat" aria-orientation="horizontal" aria-label="Resize the Chat" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1000" tabindex="0">
@@ -261,6 +262,7 @@
   <div id="picker-words" class="picker-words" aria-live="polite"></div>
   <ul id="picker-list"></ul>
   <menu><button type="submit" value="cancel">Cancel</button></menu></form></dialog>
+<dialog id="styles-dialog" data-tab-label="Value styles"><h3>Value styles</h3><p class="muted">What the colours and marks on a value or a block mean.</p><ul id="value-styles-list"></ul><form method="dialog"><button type="submit">Close</button></form></dialog>
 <dialog id="data-dialog"><form method="dialog"><h3 id="data-title">Data</h3>
   <p id="data-note" class="muted"></p><p id="data-warn" class="bad" hidden></p>
   <p><button type="button" id="data-view">Show as text</button></p>

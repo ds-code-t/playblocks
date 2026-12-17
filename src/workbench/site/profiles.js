@@ -727,8 +727,6 @@
       }</div>`,
       h,
     );
-    const picked = $('#picked');
-    if (picked) picked.hidden = S.tab !== 'blocks';
   }
 
   // ---- one definition in a tab of the middle: what it is, where it is set, its forms and actions ----
