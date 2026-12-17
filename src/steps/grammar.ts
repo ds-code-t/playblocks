@@ -10,7 +10,6 @@ import {
   type Description,
   formatDescription,
   NEW_STATE_NAMES,
-  parseDescription,
   quote,
   customTagOf,
 } from '../describe/index.ts';
@@ -1118,204 +1117,17 @@ export interface ListTarget {
   paren?: boolean;
 }
 
-/**
- * A list in parentheses: every item followed by a comma, the
- * last introduced by "and" or "or": (6, 5, or 4), (the "Save" Button, or the "OK" Button). Two
- * items may skip the comma: (A or B). Gives undefined when the text is not such a list.
- */
-function parenList(src: string): { by: 'and' | 'or'; items: string[] } | undefined {
-  const t = src.trim();
-  if (!/^\(([\s\S]*)\)$/.test(t) || matchingParen(t) !== t.length - 1) return undefined;
-  const inner = t.slice(1, -1);
-  const parts = splitTopCommasRaw(inner);
-  if (parts.length < 2) {
-    const two = /^([\s\S]+?)\s+(and|or)\s+([\s\S]+)$/i.exec(inner);
-    if (!two || splitJoinedSafe(inner)) return undefined;
-    return { by: two[2].toLowerCase() as 'and' | 'or', items: [two[1].trim(), two[3].trim()] };
-  }
-  const last = /^(and|or)\s+([\s\S]+)$/i.exec(parts.at(-1)!);
-  if (!last)
-    throw new PbError('E_INPUT', `the list "${t}" needs "and" or "or" before its last item`, {
-      possibleCause: `the last item has no "and" or "or" before it, so the list could mean either (${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)})`,
-    });
-  return { by: last[1].toLowerCase() as 'and' | 'or', items: [...parts.slice(0, -1), last[2].trim()] };
-}
 
-/** Where the bracket opened at 0 closes (quotes skipped). */
-function matchingParen(s: string): number {
-  let depth = 0;
-  let q = '';
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '\\') i++;
-      else if (c === q) q = '';
-      continue;
-    }
-    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(s[i - 1] ?? ''))) q = c;
-    else if (c === '(') depth++;
-    else if (c === ')' && !--depth) return i;
-  }
-  return -1;
-}
 
-function splitJoinedSafe(t: string): boolean {
-  try {
-    return !!splitJoined(t);
-  } catch {
-    return false;
-  }
-}
 
-function target(src: string): Target {
-  const t = src.trim();
-  const list = /^(all|any|none)\s+of\s+\(([\s\S]*)\)$/i.exec(t);
-  if (list) {
-    const items = splitTopCommas(list[2]).map((x) => target(x));
-    if (!items.length) throw new PbError('E_INPUT', `"${t}" lists nothing`);
-    return {
-      ...(items[0] as Description),
-      list: { quantifier: list[1].toLowerCase() as 'all', items },
-    } as Target;
-  }
-  // A combined pill: "the "A" Button or the "B" Link", "the "A" Box and the "B" Box".
-  const joined = splitJoined(t);
-  if (joined) {
-    const items = joined.parts.map((x) => target(x));
-    return {
-      ...(items[0] as Description),
-      list: { quantifier: joined.by === 'or' ? 'any' : 'all', items, joined: joined.by },
-    } as Target;
-  }
-  // A list in parentheses: (the "Save" Button, or the "OK" Button).
-  const pl = !/^\(\/\//.test(t) ? parenList(t) : undefined;
-  if (pl) {
-    const items = pl.items.map((x) => target(x));
-    return {
-      ...(items[0] as Description),
-      list: { quantifier: pl.by === 'or' ? 'any' : 'all', items, joined: pl.by, paren: true },
-    } as Target;
-  }
-  // Optional parentheses around one element, for clarity: (the "Save" Button).
-  if (/^\(([\s\S]*)\)$/.test(t) && !/^\(\/\//.test(t)) return target(t.slice(1, -1));
-  return /^it$/i.test(t) ? { it: true } : parseDescription(t);
-}
 
-/**
- * " or " / " and " between elements, outside quotes and brackets, where the next part starts an
- * element (the, a, an, @name, it). Mixing or and and in one pill is an error (use all of / any of).
- */
-function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefined {
-  const parts: string[] = [];
-  const bys = new Set<string>();
-  let depth = 0;
-  let q = '';
-  let start = 0;
-  let between = false;
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (q) {
-      if (c === '\\') i++;
-      else if (c === q || (q === '“' && c === '”')) q = '';
-      continue;
-    }
-    if (
-      c === '"' ||
-      c === '“' ||
-      c === '`' ||
-      ((c === "'" || c === '~') && /^$|[\s=(,]$/.test(t[i - 1] ?? ''))
-    ) {
-      q = c;
-      continue;
-    }
-    if ('([{'.includes(c)) depth++;
-    else if (')]}'.includes(c)) depth--;
-    else if (!depth && /\s/.test(c)) {
-      // "between A and B": that "and" belongs to the relation, not a combined pill.
-      if (/^\s+between\s/i.test(t.slice(i))) between = true;
-      const m = /^\s+(or|and)\s+(?=(?:the|an?)\s|@|it\b)/i.exec(t.slice(i));
-      if (m && between && m[1].toLowerCase() === 'and') {
-        between = false;
-        i += m[0].length - 1;
-        continue;
-      }
-      if (m) {
-        parts.push(t.slice(start, i).trim());
-        bys.add(m[1].toLowerCase());
-        i += m[0].length - 1;
-        start = i + 1;
-      }
-    }
-  }
-  if (!bys.size) return undefined;
-  parts.push(t.slice(start).trim());
-  if (bys.size > 1)
-    throw new PbError('E_INPUT', `"${t}" mixes "or" and "and"`, {
-      possibleCause:
-        'this may be because one list cannot mean both "or" and "and" without parentheses (all of (...) / any of (...))',
-    });
-  return { by: [...bys][0] as 'or' | 'and', parts };
-}
 
 /** The list of a target written as "all of (...)" / "any of (...)", if it is one. */
 export function listOf(t?: Target): ListTarget | undefined {
   return t && !('it' in t) ? (t as { list?: ListTarget }).list : undefined;
 }
 
-/** Top-level comma parts, as written. */
-function splitTopCommasRaw(src: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let quote = '';
-  let cur = '';
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (quote) {
-      cur += c;
-      if (c === '\\') cur += src[++i] ?? '';
-      else if (c === quote) quote = '';
-      continue;
-    }
-    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(src[i - 1] ?? ''))) quote = c;
-    if (c === '(' || c === '{') depth++;
-    if (c === ')' || c === '}') depth--;
-    if (c === ',' && depth === 0) {
-      out.push(cur.trim());
-      cur = '';
-      continue;
-    }
-    cur += c;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
 
-function splitTopCommas(src: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let quote = '';
-  let cur = '';
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (quote) {
-      cur += c;
-      if (c === '\\') cur += src[++i] ?? '';
-      else if (c === quote) quote = '';
-      continue;
-    }
-    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(src[i - 1] ?? ''))) quote = c;
-    if (c === '(') depth++;
-    if (c === ')') depth--;
-    if (c === ',' && depth === 0) {
-      if (cur.trim()) out.push(cur.trim().replace(/^and\s+/i, ''));
-      cur = '';
-      continue;
-    }
-    cur += c;
-  }
-  if (cur.trim()) out.push(cur.trim().replace(/^and\s+/i, ''));
-  return out;
-}
 
 /** A check written back in its tense, with its window. */
 function tensed(text: string, a: StepAction): string {

@@ -5,6 +5,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 ## The program is the design
 
 - Everything that is part of the program is documented by the program, from one source, with its explanation written once where it is defined. There is never a second copy to drift.
+- The logic is the master and every representation reads it (AGENTS.md principle 25). A second copy of a rule, a word list, a set of choices or a definition's parts drifts from the first the day one of them changes, and a project's own definitions would then look and check differently from the shipped ones. So the editor, the menus, the checks and the docs ask the program, and a fact a representation needs is added to the program first.
 - Only the current design exists. A replaced form, word, option or file is deleted outright, never kept as an alias, a migration or a hint. Git history is the only record of the past.
 - Special cases are ready-made combinations of general blocks, never new kinds of block.
 - A rule that only one or two words use carries a written reason or folds into a general rule. No rule hangs on how a name is spelled.
