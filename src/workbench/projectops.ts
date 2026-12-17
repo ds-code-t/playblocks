@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
-import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { defineOp, type OpDef, type OpTags, type ParamSpec, PbError } from '../registry/index.ts';
+import { VALUE_PARTS } from '../lexicon/index.ts';
 import { fileDefines } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
@@ -552,6 +553,30 @@ export const valueTypesGenerate = defineOp({
   },
 });
 
+/** The value type parts as parameters, by each part's kind. */
+const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
+  VALUE_PARTS.filter((p) => p.key !== 'pattern').reduce<[string, ParamSpec][]>((out, p) => {
+    const [top, sub] = p.key.split('.');
+    if (sub !== undefined) {
+      const subs = VALUE_PARTS.filter((x) => x.key.startsWith(`${top}.`));
+      if (!out.some(([k]) => k === top))
+        out.push([
+          top,
+          {
+            type: 'json',
+            desc: `${subs.map((x) => `${x.key.slice(top.length + 1)}: ${x.about}`).join('; ')}`,
+          },
+        ]);
+      return out;
+    }
+    const type = ({ text: 'string', number: 'number', list: 'strings', 'map-number': 'json' } as const)[
+      p.kind
+    ];
+    out.push([top, { type, desc: p.about }]);
+    return out;
+  }, []),
+);
+
 export const valueTypesSave = defineOp({
   name: 'valuetypes.save',
   summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples`,
@@ -560,26 +585,9 @@ export const valueTypesSave = defineOp({
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },
     pattern: { type: 'string', required: true, pos: 1, desc: 'the regex a value is found by' },
-    flags: { type: 'string', desc: 'regex flags (i: any case)' },
-    mustMatch: { type: 'string', desc: 'a check: a regex the whole value must also match' },
-    of: { type: 'string', desc: 'the value type it is a variant of' },
-    about: { type: 'string', desc: 'one line on what it is' },
-    examples: {
-      type: 'strings',
-      desc: 'values it must recognise (with no generator, it makes one up from these)',
-    },
-    readsAs: {
-      type: 'string',
-      desc: 'how its match reads as the writing of the type it is a variant of: a replacement of the pattern\'s groups ("$2 $1")',
-    },
-    tolerance: {
-      type: 'number',
-      desc: 'how far apart two values may be and still be equal, on the plain scale',
-    },
-    step: { type: 'number', desc: 'the precision it compares at, on the plain scale' },
-    near: { type: 'json', desc: 'what "about" allows: { fraction, by } (a share of the value, at least by)' },
-    unit: { type: 'string', desc: 'the unit a bare number of it is in (one of its units)' },
-    units: { type: 'json', desc: 'its units: { word: size on the plain scale }' },
+    // Every other part of a value type, from the value type parts table (src/lexicon/valueparts.ts):
+    // a nested part (near.fraction, near.by) is one json parameter of its own.
+    ...VALUE_PART_PARAMS,
     profile: {
       type: 'string',
       desc: "the profile's own (profiles/<name>/valuetypes.selectors.yaml), in force where the profile is; may give a shipped type again",
@@ -611,20 +619,17 @@ export const valueTypesSave = defineOp({
         possibleCause:
           'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
       });
+    // Every part given, as the parts table names it (an empty text or list is no part).
+    const given = i as unknown as Record<string, unknown>;
     const def = {
       pattern: i.pattern,
-      ...(i.flags ? { flags: i.flags } : {}),
-      ...(i.mustMatch ? { mustMatch: i.mustMatch } : {}),
-      ...(i.of ? { of: i.of } : {}),
-      ...(i.about ? { about: i.about } : {}),
-      ...(i.examples?.length ? { examples: i.examples } : {}),
-      ...(i.readsAs ? { readsAs: i.readsAs } : {}),
-      ...(i.tolerance !== undefined ? { tolerance: i.tolerance } : {}),
-      ...(i.step !== undefined ? { step: i.step } : {}),
-      ...(i.near ? { near: i.near } : {}),
-      ...(i.unit ? { unit: i.unit } : {}),
-      ...(i.units ? { units: i.units } : {}),
-    };
+      ...Object.fromEntries(
+        Object.keys(VALUE_PART_PARAMS).flatMap((k) => {
+          const v = given[k];
+          return v === undefined || v === '' || (Array.isArray(v) && !v.length) ? [] : [[k, v]];
+        }),
+      ),
+    } as { pattern: string; flags?: string; mustMatch?: string } & Record<string, unknown>;
     const file = valueTypesFile(ctx.cwd, i.profile);
     const scope = i.profile && i.profile !== 'default' ? { profile: i.profile } : {};
     // Read as a file reads it, so what is saved is what loads (and a bad part is refused here).

@@ -10,6 +10,7 @@
 // adds more (each a separate Playwright browser context with its own cookies and tabs). Steps act
 // in the browser in focus. A browser remembers which user and step opened it, so it can be found
 // by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
+import { VALUE_PARTS } from '../lexicon/index.ts';
 import { playwrightProxy } from '../config/index.ts';
 import { currentSettings } from './settings.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -559,50 +560,53 @@ export function valueTypeFromFile(
   const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
   const bad = (what: string) => new PbError('E_INPUT', `${file}: value type "${name}": ${what}`);
   if (typeof def?.pattern !== 'string') throw bad('needs a pattern (a regex)');
-  const num = (k: string) => {
-    const v = def[k];
-    if (v === undefined) return {};
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw bad(`${k} is a number, 0 or more`);
-    return { [k]: v };
-  };
-  let near: { fraction?: number; by?: number } | undefined;
+  // Every part is read by its kind, as the value type parts table says (src/lexicon/valueparts.ts).
+  const out: Record<string, unknown> = {};
+  for (const p of VALUE_PARTS) {
+    const [top, sub] = p.key.split('.');
+    const holder = sub === undefined ? def : (def[top] as Record<string, unknown> | undefined);
+    const v = holder && typeof holder === 'object' ? holder[sub ?? top] : undefined;
+    if (v === undefined) continue;
+    let ok: unknown;
+    if (p.kind === 'text') ok = typeof v === 'string' ? v : undefined;
+    else if (p.kind === 'number') ok = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+    else if (p.kind === 'list') ok = Array.isArray(v) ? v.map(String) : undefined;
+    else if (p.kind === 'map-number')
+      ok =
+        v && typeof v === 'object' && Object.values(v).every((x) => typeof x === 'number' && x > 0)
+          ? v
+          : undefined;
+    if (ok === undefined)
+      throw bad(
+        `${p.key} (${p.label}) is ${
+          {
+            text: 'a text',
+            number: 'a number, 0 or more',
+            list: 'a list',
+            'map-number': '{ word: size }, each size above 0',
+          }[p.kind]
+        }`,
+      );
+    if (sub === undefined) out[top] = ok;
+    else out[top] = { ...((out[top] as object) ?? {}), [sub]: ok };
+  }
   if (def.near !== undefined) {
+    const subs = VALUE_PARTS.filter((p) => p.key.startsWith('near.')).map((p) => p.key.slice(5));
     const n = def.near as Record<string, unknown>;
-    if (!n || typeof n !== 'object' || Object.keys(n).some((k) => k !== 'fraction' && k !== 'by'))
-      throw bad('near is { fraction, by } (what "about" allows: a fraction of the value, and at least by)');
-    for (const k of ['fraction', 'by'])
-      if (n[k] !== undefined && (typeof n[k] !== 'number' || (n[k] as number) < 0))
-        throw bad(`near.${k} is a number`);
-    near = n as { fraction?: number; by?: number };
+    if (!n || typeof n !== 'object' || Object.keys(n).some((x) => !subs.includes(x)))
+      throw bad(
+        `near is { ${subs.join(', ')} } (what "about" allows: a fraction of the value, and at least by)`,
+      );
   }
-  let units: Record<string, number> | undefined;
-  if (def.units !== undefined) {
-    const u = def.units as Record<string, unknown>;
-    if (!u || typeof u !== 'object' || Object.values(u).some((x) => typeof x !== 'number' || !(x > 0)))
-      throw bad('units are { word: size }, each size a number above 0 on the plain scale');
-    units = u as Record<string, number>;
-  }
-  if (def.unit !== undefined && typeof def.unit !== 'string') throw bad('unit is a word (one of its units)');
-  if (def.readsAs !== undefined && (typeof def.readsAs !== 'string' || typeof def.of !== 'string'))
+  if (out.readsAs !== undefined && typeof out.of !== 'string')
     throw bad(
       'readsAs is a replacement ("$2 $1") that turns its match into the writing of the type it is a variant of (of)',
     );
-  const flags = typeof def.flags === 'string' ? def.flags : undefined;
-  const examples = Array.isArray(def.examples) ? def.examples.map(String) : undefined;
+  const examples = out.examples as string[] | undefined;
   return {
     name,
+    ...(out as Omit<import('../lexicon/index.ts').ValueTypeDef, 'name' | 'from'>),
     pattern: def.pattern,
-    ...(flags ? { flags } : {}),
-    ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
-    ...(typeof def.of === 'string' ? { of: def.of } : {}),
-    ...(typeof def.about === 'string' ? { about: def.about } : {}),
-    ...(examples ? { examples } : {}),
-    ...num('tolerance'),
-    ...num('step'),
-    ...(near ? { near } : {}),
-    ...(typeof def.unit === 'string' ? { unit: def.unit } : {}),
-    ...(units ? { units } : {}),
-    ...(typeof def.readsAs === 'string' ? { readsAs: def.readsAs } : {}),
     // Made up from its examples, when it has some.
     ...(examples?.length ? { generate: () => examples[Math.floor(Math.random() * examples.length)]! } : {}),
     from: file,

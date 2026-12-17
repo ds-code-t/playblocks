@@ -51,9 +51,9 @@ test('a variant written differently reads as its parent through readsAs, compare
 
 test('a bad data part is refused with what it is', async () => {
   for (const [args, why] of [
-    [['--tolerance', '-1'], /tolerance is a number, 0 or more/],
+    [['--tolerance', '-1'], /tolerance \(two values within\) is a number, 0 or more/],
     [['--near', '{"share":0.1}'], /near is \{ fraction, by \}/],
-    [['--units', '{"kg":0}'], /units are \{ word: size \}/],
+    [['--units', '{"kg":0}'], /units \(.*\) is \{ word: size \}/],
     [['--readsAs', '$1'], /readsAs is a replacement/],
   ] as const) {
     const r = await run('valuetypes.save', 'weight-x', '\\d+ kg', ...args);
