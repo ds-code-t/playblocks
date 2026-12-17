@@ -4965,6 +4965,12 @@
             'pb-hint',
           );
           b.getSvgRoot()?.classList.toggle('pb-hinted', mine.length > 0);
+          // Steps that can never run are shaded: this step, or the steps nested under it.
+          const dead = mine.find((h) => h.shade);
+          const under = b.getDescendants(false).slice(1);
+          b.getSvgRoot()?.classList.toggle('pb-dead', dead?.shade === 'this');
+          for (const d of under)
+            d.getSvgRoot()?.classList.toggle('pb-dead', dead?.shade === 'nested' || dead?.shade === 'this');
         });
       }
     },

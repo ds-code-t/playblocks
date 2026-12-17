@@ -25,6 +25,8 @@ export interface Hint {
   message: string;
   /** A fix: a sentence to insert before or after the step, or to put in its place. */
   fix?: { label: string; insert?: 'before' | 'after'; replace?: boolean; sentence: string };
+  /** Code that can never run: the step itself (part of it), or the steps nested under it, shaded. */
+  shade?: 'this' | 'nested';
 }
 
 export interface HintRule {
@@ -153,6 +155,72 @@ defineHint({
           message: `${refused.join('; ')}: its type lists what it takes (its accepts part), so this pairing is not one it offers`,
         }
       : undefined;
+  },
+});
+
+// Unused names: a name given with `as` (save … as "total", for every Row as "row") that no step
+// after it reads (`{{total}}`, `{{row.name}}`) in this test, flow or block body.
+defineHint({
+  id: 'unused-name',
+  about: 'a name given with "as" that nothing uses',
+  check(steps, i) {
+    const names = new Set<string>();
+    for (const a of allActions(steps[i]!.actions)) {
+      if (a.saveAs) names.add(a.saveAs);
+      const each = (a as { each?: { as?: string } }).each;
+      if (each?.as) names.add(each.as);
+    }
+    const later = steps
+      .slice(i)
+      .map((x) => x.sentence)
+      .join('\n');
+    const unused = [...names].filter((n) => {
+      const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return !new RegExp(`\\{\\{[^}]*\\b${esc}\\b`).test(later);
+    });
+    return unused.length
+      ? {
+          message: `${unused.map((n) => `"${n}"`).join(' and ')} ${unused.length > 1 ? 'are' : 'is'} saved here, but nothing after it in this test uses ${unused.length > 1 ? 'them' : 'it'} ({{${unused[0]}}})`,
+        }
+      : undefined;
+  },
+});
+
+// Dead code: steps that can never run. "for no Row" runs its steps for each of none (zero
+// times); an if comparing two plain values always holds or never does.
+defineHint({
+  id: 'dead-code',
+  about: 'steps that can never run',
+  check(steps, i) {
+    const flat = (xs: StepAction[]): StepAction[] =>
+      xs.flatMap((a) => (a.verb === 'group' ? flat((a as { group?: StepAction[] }).group ?? []) : [a]));
+    const acts = flat(steps[i]!.actions);
+    for (const [k, a] of acts.entries()) {
+      const each = (a as { each?: { need?: string; what?: string; colon?: boolean } }).each;
+      if (a.verb === 'repeat' && each?.need === 'no') {
+        const rest = acts.slice(k + 1).length > 0;
+        if (rest || each.colon)
+          return {
+            message: `"for no ${each.what}" runs its steps once for each of none, so ${rest ? 'the rest of this line' : 'the steps nested under it'} never run${rest ? 's' : ''}; to check there are none, write "ensure no ${each.what} exists"`,
+            shade: rest ? 'this' : 'nested',
+          };
+      }
+      const cond = (a as { cond?: { expect?: string; subject?: unknown; value?: unknown; op?: string } })
+        .cond;
+      if (a.verb === 'if' && cond?.expect === 'compare' && (cond.op === 'is' || cond.op === 'equals')) {
+        const plain = (x: unknown) => typeof x === 'string' && !x.includes('{{');
+        if (plain(cond.subject) && plain(cond.value)) {
+          const holds = String(cond.subject).trim() === String(cond.value).trim();
+          return {
+            message: holds
+              ? 'this if compares two fixed values that are equal: it always holds, so its else never runs'
+              : 'this if compares two fixed values that differ: it never holds, so its steps never run',
+            shade: 'this',
+          };
+        }
+      }
+    }
+    return undefined;
   },
 });
 

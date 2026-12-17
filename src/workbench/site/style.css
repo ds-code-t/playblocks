@@ -2324,3 +2324,10 @@ g.sb-ghost-else {
 g.sb-ghost-else:hover image {
   filter: drop-shadow(0 0 3px #d4b106);
 }
+
+/* Steps that can never run (the dead-code hint): shaded, the reason on the hint. */
+.pb-dead > .blocklyPath,
+.pb-dead > .blocklyText,
+.pb-dead > g > .blocklyText {
+  opacity: 0.45;
+}

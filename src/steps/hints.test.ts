@@ -38,6 +38,8 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'does-not-read',
       'repeat-without-count',
       'type-does-not-take',
+      'unused-name',
+      'dead-code',
       'plural-means-two',
       'unknown-key',
       'spelling',
@@ -76,4 +78,22 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
   );
   // A list that saves nothing may read what its caller saved: no hint.
   assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
+});
+
+test('hints: a name saved with "as" that nothing after it uses', () => {
+  const ids = (s: string[]) => hintsFor(s).filter((h) => h.id === 'unused-name');
+  assert.match(ids(['save "12" as "total"', 'log "done"'])[0]?.message ?? '', /"total" is saved here, but nothing/);
+  assert.equal(ids(['save "12" as "total"', 'log "{{total}}"']).length, 0);
+  assert.equal(ids(['save "12" as "total", then log "{{ total }}"']).length, 0);
+});
+
+test('hints: steps that can never run are shaded', () => {
+  const dead = (s: string[]) => hintsFor(s).filter((h) => h.id === 'dead-code');
+  const one = dead(['for no Row, log "x"'])[0];
+  assert.equal(one?.shade, 'this');
+  assert.match(one?.message ?? '', /never runs; to check there are none, write "ensure no Row exists"/);
+  assert.equal(dead(['for no Rows:'])[0]?.shade, 'nested');
+  assert.match(dead(['if "1" is "1" then log "a", else log "b"'])[0]?.message ?? '', /its else never runs/);
+  assert.match(dead(['if "1" is "2" then log "a"'])[0]?.message ?? '', /never holds/);
+  assert.equal(dead(['if "{{x}}" is "1" then log "a"']).length, 0);
 });
