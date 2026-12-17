@@ -481,7 +481,9 @@ window.pbBlocks = (() => {
     for (const h of window.pbSchema?.trueWhen ?? []) {
       const m =
         h.form === 'await'
-          ? new RegExp(`^await\\s+${h.helper}\\(\\s*(?:async\\s*)?\\(\\s*\\)\\s*=>\\s*([\\s\\S]*)\\)$`).exec(c)
+          ? new RegExp(`^await\\s+${h.helper}\\(\\s*(?:async\\s*)?\\(\\s*\\)\\s*=>\\s*([\\s\\S]*)\\)$`).exec(
+              c,
+            )
           : new RegExp(`^${h.helper}\\(([\\s\\S]*)\\)$`).exec(c);
       if (m && balanced(m[1])) return [h.helper, m[1].trim()];
     }
