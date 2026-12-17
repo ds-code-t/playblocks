@@ -25,7 +25,8 @@ test('a missing or blocked helper says which and what to do', () => {
   assert.match(missingHelper('x.exe').message, /missing \(x\.exe\)/);
   const blocked = startFailure('EACCES', 'spawn EACCES', 'x.exe');
   assert.equal(blocked.code, 'E_UNSUPPORTED');
-  assert.match(blocked.possibleCause ?? '', /AppLocker.*publisher or hash/);
+  assert.match(blocked.possibleCause ?? '', /not signed.*AppLocker.*hash or path/);
+  assert.match(blocked.message, /browser tests do not/);
   assert.equal(startFailure('ENOENT', '', 'x.exe').message, missingHelper('x.exe').message);
   assert.equal(startFailure('EPIPE', 'broken', 'x.exe').code, 'E_IO');
 });

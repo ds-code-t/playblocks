@@ -1,0 +1,42 @@
+name: Release
+
+# A release is built on Windows, so the Windows helper (dist/win-helper/playblocks-win.exe) is
+# compiled with Windows' own C# compiler, and published to npm when a version tag is pushed:
+#   git tag v0.1.0 && git push origin v0.1.0
+# The tag gives the version. Publishing needs the repository secret NPM_TOKEN (an npm automation
+# token). `npm publish` runs scripts/check-publish.ts first, which refuses a package without a
+# current helper.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Version from the tag
+        shell: bash
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          npm version "$v" --no-git-tag-version
+      - run: npm run build
+      - name: The helper is a Windows program
+        run: node scripts/check-publish.ts
+      - name: Smoke test of the built package
+        run: node dist/cli/bin.js doctor
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

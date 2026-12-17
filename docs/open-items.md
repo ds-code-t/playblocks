@@ -43,8 +43,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
   - **One adverb list.** Each adverb says what it applies to (a comparison, a check, an action, a value type, an element type), as a state says which types take it, and is offered only there; the same word may mean different things by what it attaches to (`exactly` on a comparison: no tolerance; on a click: the precise spot). Letters and digits only, any case, is the comparison adverb `alphanumerically`.
   - **The dashboard's index keeps one light row per run**: the scenario's name, its launch and run, start, stop, result, tags, entities, the PlayBlocks, Playwright, Node and app versions, the machine, and the error's first lines when it failed (under a kilobyte). Each run's steps and log lines go in a file of the run's own, fetched when the run is opened, so the hosted dashboard loads only the light index and every filter keeps working from it. Agents on the machine keep the full index (`dashboard query`, `xref`, `overlap`).
   - **The dashboard's timeline marks where a version changes**: PlayBlocks' own or an app's (both recorded and filterable today: `version:playblocks=0.9`, `version:shop=2.4`).
-  - **The Windows helper ships unsigned for now**; signing (SignPath Foundation's free open-source signing) waits until something refuses it. A machine that blocks it stops only the Windows desktop parts, with a clear message naming the helper and why.
-  - **Release builds run in a GitHub Actions job on a Windows runner**, building the helper with Windows' own compiler and publishing when a release is tagged (`npm publish` refuses a package without a current helper, `scripts/check-publish.ts`).
 - The examples gallery is filled for every block kind only after Dan has judged its look and template.
 - The describe module still reads a description itself (`parseDescription`, for agents' `find`, the selection queries, the live page's queries and the dashboard's): fold it into the backbone's reading (`readQuery`, then `describeThing`). Measured on the describe and selection tests' 27 descriptions: 17 read the same, 10 do not yet. The quote kinds go first (below). Then, in the grammar or in `describeThing`: a state as a filter (`the Links that are not displayed`), a quoted text after a place word (`after "Billing"`), `right of` chained with `near`, two-word type names (`Menu item`, `Text boxes`), and a thing with no article (`first Link`).
 
@@ -67,6 +65,7 @@ Platforms:
 
 ## To run by hand (Windows, attended)
 
+- The first release through `.github/workflows/release.yml` (a `v*` tag; the repository needs the secret `NPM_TOKEN`), and whether a strict Windows machine refuses the unsigned helper (signing through SignPath Foundation only if one does).
 - The next direct-control round on the Windows laptop: the Phase 69 runs (the two-run stale-baseline test; the consumer test twice, once changed) and `watch` leaving out the agent's own input. Kept apart from the GUI run so a failure is easy to trace.
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).
 - Attended Windows checks W02, W06, W13 (display scaling at 125% and 150%: needs Dan's permission to sign out), W14 (elevated window), W15 (hard-killed host); `paint~` on a scaled screen.

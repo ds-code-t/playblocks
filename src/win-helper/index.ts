@@ -34,9 +34,13 @@ export function missingHelper(file = helperExe()): PbError {
 export function startFailure(code: string | undefined, message: string, file = helperExe()): PbError {
   if (code === 'ENOENT') return missingHelper(file);
   if (code === 'EACCES' || code === 'EPERM' || code === 'UNKNOWN')
-    return new PbError('E_UNSUPPORTED', `Windows did not let the PlayBlocks helper start (${code})`, {
-      possibleCause: `a security policy (AppLocker, App Control, Smart App Control or antivirus) may block ${file}; an administrator can allow it by its publisher or hash`,
-    });
+    return new PbError(
+      'E_UNSUPPORTED',
+      `Windows did not let the PlayBlocks helper start (${code}): desktop apps, desktop pictures and OCR on this machine need it; browser tests do not`,
+      {
+        possibleCause: `the helper is not signed, and a security policy (AppLocker, App Control, Smart App Control or antivirus) may block ${file}; an administrator can allow it by its hash or path`,
+      },
+    );
   return new PbError('E_IO', `the Windows helper: ${message}`);
 }
 
