@@ -26,6 +26,7 @@ import {
   type Variant,
 } from '../describe/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { AUDIT_CATEGORIES } from './audit.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
@@ -222,6 +223,8 @@ export const schemaOp = defineOp({
       typeParts: TYPE_PARTS,
       // The settings panel's rows: each setting's label, kind or choices, and group.
       settingRows: SETTING_ROWS,
+      // What an audit covers (the audit module's categories).
+      auditCategories: AUDIT_CATEGORIES,
       typeMeta: TYPE_META,
       valueParts: VALUE_PARTS,
       valueCodeParts: VALUE_CODE_PARTS,

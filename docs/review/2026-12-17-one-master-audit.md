@@ -6,7 +6,7 @@ How it was searched: every table, word list and regular expression in the Workbe
 
 ## Done
 
-The definition kinds' sections (the registry), an element type's and a value type's parts (one table each, the loader and the editor reading them), the settings panel's rows and their choice check, Playwright's option groups and value origins, the editor's quiet and loop looks and the type an action acts on (the grammar's tags and reading), and the unused second sentence reader in `src/steps/grammar.ts`. On the way the duplicates showed what they cost: the editor's copy of the switch-off kinds had the verb way's kind misspelt, the type loader dropped two parts the editor offered (`columnOnly`, `data`), and seven settings had no row in the panel.
+The definition kinds' sections (the registry), an element type's and a value type's parts (one table each, the loader and the editor reading them), the settings panel's rows and their choice check, Playwright's option groups and value origins, the audit's categories, the editor's quiet and loop looks and the type an action acts on (the grammar's tags and reading), and the unused second sentence reader in `src/steps/grammar.ts`. On the way the duplicates showed what they cost: the editor's copy of the switch-off kinds had the verb way's kind misspelt, the type loader dropped two parts the editor offered (`columnOnly`, `data`), and seven settings had no row in the panel.
 
 ## Left, each with its master (largest first)
 
@@ -19,7 +19,6 @@ The definition kinds' sections (the registry), an element type's and a value typ
 7. **Joiners**: `JOINS` (`sentence.js`). Master: the grammar's joiners and marks.
 8. **If it fails, and true when**: `FAILS` and `TRUE_WHEN` (`blocks.js`). Master: the library's failure modes and condition helpers.
 9. **Parameter types of a new step or function**: `TYPES` (`app.js`). Master: the value type registry.
-10. **The audit's categories**: `AUDIT_CATS` (`app.js`). Master: `AUDIT_CATEGORIES` in the settings check.
 11. **Position words without a number**: a word filter in `sentence.js`. Master: the grammar's position words, by their templates.
 12. **Small words skipped when a run's phrase is matched to its block**: `SMALL` (`look.js`). Master: the grammar's articles, joiners and fixed words.
 13. **The block groups of the Blocks tab**: `BLOCK_GROUPS` (`profiles.js`). Master: the block catalog (`blockcatalog.js`) and the grammar's kinds.

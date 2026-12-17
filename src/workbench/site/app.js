@@ -1988,7 +1988,8 @@
   });
   // Which setting groups are open, kept while the panel is redrawn.
   const openGroups = new Set();
-  const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
+  // What an audit covers: the audit module's categories, from the schema.
+  const AUDIT_CATS_ = () => window.pbSchema?.auditCategories ?? [];
   // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
   const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
@@ -2174,22 +2175,22 @@
     function auditSection() {
       const a = own.audit;
       if (a === undefined || a === 'off') return '';
-      const cats = a && typeof a === 'object' && a.categories?.length ? a.categories : AUDIT_CATS;
+      const cats = a && typeof a === 'object' && a.categories?.length ? a.categories : AUDIT_CATS_();
       const snap = !(a && typeof a === 'object' && a.snapshot === false);
       const write = (nextCats, nextSnap) => {
-        const all = nextCats.length === AUDIT_CATS.length;
+        const all = nextCats.length === AUDIT_CATS_().length;
         own.audit =
           all && nextSnap
             ? 'on'
             : { ...(all ? {} : { categories: nextCats }), ...(nextSnap ? {} : { snapshot: false }) };
         redraw();
       };
-      return html`<div class="audit-menu" data-audit-menu><b>Audit covers</b> ${AUDIT_CATS.map(
+      return html`<div class="audit-menu" data-audit-menu><b>Audit covers</b> ${AUDIT_CATS_().map(
         (c) =>
           html`<label><input type="checkbox" data-audit-cat=${c} .checked=${cats.includes(c)} @change=${(e) =>
             write(
               e.target.checked
-                ? AUDIT_CATS.filter((x) => x === c || cats.includes(x))
+                ? AUDIT_CATS_().filter((x) => x === c || cats.includes(x))
                 : cats.filter((x) => x !== c),
               snap,
             )}> ${c.replace('-', ' ')}</label> `,
