@@ -28,6 +28,7 @@
     pb_describe: 'Put two tests inside it: a group of tests shares a name and its settings.',
     pb_group: 'Put two steps inside it and give it a title: the log shows them as one named step.',
     pb_screen: 'Name the screen and put steps inside: they act only on that screen.',
+    pb_lock: 'Give the key (a host, a login, the machine) and put steps inside: everyone with the same key takes turns.',
     pb_log: 'Write a message: the run log shows it, with what the steps inside it did.',
     pb_flow: 'Give it a name and steps: a flow is a reusable part that tests run by name.',
     pb_call: 'Pick a service from your calls folder: the step calls it and can save what came back.',

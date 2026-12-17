@@ -614,3 +614,28 @@ test('t', async () => {
   delete (lg.failedSteps![0] as { raw?: string }).raw;
   assert.match(emitSpec(m), /failed: async \(\) => \{\n {4}await pb\('log "kept"'\);\n {2}\}/);
 });
+
+test('the lock block round-trips: its key, slots, gap and weight, and the steps it holds', () => {
+  const src = `import { test, pb, lock } from 'playblocks';
+
+test('t', async () => {
+  await lock({ key: '{{$PAGE.host}}', slots: 2, gap: 500 }, async () => {
+    await pb('click the "Save" Button');
+  });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const lk = t.body.find((b) => b.kind === 'lock') as Extract<Block, { kind: 'lock' }>;
+  assert.deepEqual(
+    [lk.key, lk.slots, lk.gap, lk.weight, lk.body.length],
+    ['{{$PAGE.host}}', 2, 500, undefined, 1],
+  );
+  lk.weight = 2;
+  delete lk.slots;
+  assert.match(
+    emitSpec(m),
+    /await lock\(\{ key: '\{\{\$PAGE\.host\}\}', gap: 500, weight: 2 \}, async \(\) => \{/,
+  );
+});

@@ -48,7 +48,6 @@ The editor:
 - Dead-code shading: a step that can never run (under `for no`, an else after `if true`) is shaded, with the reason on hover.
 - Unused names: a name given with `as` that nothing uses is flagged.
 - Deltas on references: the pill keeps its own colour; editing asks "change just here / make my own copy / edit the original"; the changes show as a tree (the library side exists).
-- A lock block that wraps steps, with its key, slots, gap and weight (the runtime exists).
 - Snapshot provenance shown as colours in the overlay (a node from pixels or a suspect node tinted).
 - Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).

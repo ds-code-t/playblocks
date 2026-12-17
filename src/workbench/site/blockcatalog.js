@@ -79,6 +79,12 @@
         'A profile around steps: its words, types and settings hold for the steps inside only.',
       ),
       B('pb_screen', 'on the screen', 'tests', 'Steps that run against one screen or app.'),
+      B(
+        'pb_lock',
+        'lock',
+        'more',
+        'Steps that hold a lock on a key (a host, a login, the machine): how many at once, the gap between them, their weight.',
+      ),
       B('pb_flow', 'flow', 'flows', 'A named, reusable set of steps with parameters.'),
       B('pb_run', 'run a flow or test', 'flows', 'Run a flow or a test by name.'),
       B('pb_call', 'call a service', 'flows', 'A service call from calls/ (REST, SOAP, SQL).'),

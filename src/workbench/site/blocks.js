@@ -18,6 +18,7 @@ window.pbBlocks = (() => {
     log: 190,
     using: 25,
     table: 330,
+    lock: 0,
   };
   /**
    * A block's title is never blank (new call 2): the comment above the code, else the function's
@@ -570,6 +571,34 @@ window.pbBlocks = (() => {
   // ---- the screen block (Phase 53): steps written against a picture of the page ----
   // Its face is the page's picture (screens/<name>/screen.png); the steps inside are ordinary
   // steps. "look" picks what the picture checks: the elements, also their places, or also the looks.
+  /**
+   * The lock block: the steps inside hold a lock on a key (a host, a login, the machine: any value,
+   * a template worked out). Everyone with the same key shares one pool of slots.
+   */
+  B.Blocks.pb_lock = {
+    init() {
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour('#8d6e63');
+      this.setTooltip(
+        'A lock around steps: everyone who works out the same key shares one pool. Slots: how many at once (1: one at a time); gap: at least this many ms between two entries; weight: how many slots these steps take.',
+      );
+      const num = (v) => {
+        const n = Number(v);
+        return v === '' ? '' : Number.isFinite(n) && n >= 0 ? String(n) : null;
+      };
+      this.appendDummyInput('HEAD')
+        .appendField('lock on')
+        .appendField(new B.FieldTextInput('{{$PAGE.host}}'), 'KEY')
+        .appendField('slots')
+        .appendField(new B.FieldTextInput('1', num), 'SLOTS')
+        .appendField('gap ms')
+        .appendField(new B.FieldTextInput('', num), 'GAP')
+        .appendField('weight')
+        .appendField(new B.FieldTextInput('', num), 'WEIGHT');
+      this.appendStatementInput('BODY');
+    },
+  };
   B.Blocks.pb_screen = {
     init() {
       this.setPreviousStatement(true);
@@ -2002,6 +2031,13 @@ window.pbBlocks = (() => {
         extra.trueWhen = how || undefined;
         break;
       }
+      case 'lock':
+        b.setFieldValue(m.key, 'KEY');
+        b.setFieldValue(m.slots === undefined ? '' : String(m.slots), 'SLOTS');
+        b.setFieldValue(m.gap === undefined ? '' : String(m.gap), 'GAP');
+        b.setFieldValue(m.weight === undefined ? '' : String(m.weight), 'WEIGHT');
+        if (m.saveAs) extra.saveAs = m.saveAs;
+        break;
       case 'screen':
         b.setFieldValue(m.name, 'NAME');
         b.setFieldValue(m.look ?? 'elements', 'LOOK');
@@ -2342,6 +2378,18 @@ window.pbBlocks = (() => {
         });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });
+      case 'pb_lock': {
+        const n = (name) => (f(name) === '' ? undefined : Number(f(name)));
+        return keep({
+          kind: 'lock',
+          key: f('KEY'),
+          ...(n('SLOTS') !== undefined ? { slots: n('SLOTS') } : {}),
+          ...(n('GAP') !== undefined ? { gap: n('GAP') } : {}),
+          ...(n('WEIGHT') !== undefined ? { weight: n('WEIGHT') } : {}),
+          ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          body: body(),
+        });
+      }
       case 'pb_screen':
         return keep({
           kind: 'screen',

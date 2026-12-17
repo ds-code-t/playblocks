@@ -69,6 +69,8 @@ export function labelOf(b: Block): string {
       return `${b.name}(${b.args})`;
     case 'screen':
       return b.name;
+    case 'lock':
+      return b.key;
     case 'data':
       return `${b.name} (${b.format})`;
     case 'table':

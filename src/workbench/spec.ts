@@ -115,6 +115,16 @@ export type Block =
     })
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
   | (Container & {
+      /** The lock block: the steps inside hold a lock on a key (lock(), src/steps/lock.ts). */
+      kind: 'lock';
+      /** What it locks on: everyone with the same key shares one pool; a template is worked out. */
+      key: string;
+      slots?: number;
+      gap?: number;
+      weight?: number;
+      saveAs?: string;
+    })
+  | (Container & {
       /** A screen block (Phase 53): steps written against a picture of the page (screens/<name>/). */
       kind: 'screen';
       name: string;
@@ -826,6 +836,28 @@ const SCREEN_HEAD = new RegExp(
 );
 
 const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
+const LOCK_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+lock\(/;
+
+/** The lock block's options: key (text), slots, gap and weight (numbers). Anything else stays code. */
+function lockOptions(
+  text: string,
+): Pick<Extract<Block, { kind: 'lock' }>, 'key' | 'slots' | 'gap' | 'weight'> | undefined {
+  const props = objectProps(text.trim());
+  if (!props) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, p] of props) {
+    let v: unknown;
+    try {
+      v = fromLiteral(p.value);
+    } catch {
+      return undefined;
+    }
+    if (k === 'key' && typeof v === 'string') out.key = v;
+    else if (['slots', 'gap', 'weight'].includes(k) && typeof v === 'number') out[k] = v;
+    else return undefined;
+  }
+  return typeof out.key === 'string' ? (out as { key: string }) : undefined;
+}
 
 /** await repeat(SLOT, async (params) => { ... }) -> the slot's parts, or undefined. */
 function repeatSlot(
@@ -967,6 +999,33 @@ export function parseStatement(stmt: string): Block {
           },
           stmt,
         );
+    }
+    if ((m = LOCK_HEAD.exec(code))) {
+      // await lock({ key, slots, gap, weight }, async () => { ... });
+      const open = m[0].length - 1;
+      const close = matchBracket(code, open);
+      const args = splitTopLevel(code.slice(open + 1, close));
+      const fn = args.length === 2 ? /^\s*async\s*\(\s*\)\s*=>\s*\{/.exec(args[1]) : null;
+      const o = fn ? lockOptions(args[0]) : undefined;
+      if (fn && o && /^\)\s*;?\s*$/.test(code.slice(close))) {
+        const braceAt = open + 1 + args[0].length + 1 + fn[0].length - 1;
+        const { head: h, inner, afterBrace } = bodyParts(code, braceAt);
+        if (/^\}\s*\)\s*;?\s*$/.test(afterBrace)) {
+          const { body, tail } = parseBody(inner);
+          return container(
+            {
+              kind: 'lock',
+              ...o,
+              ...(m[1] ? { saveAs: m[1] } : {}),
+              body,
+              head: stmt.slice(0, stmt.length - code.length) + h,
+              tail,
+              close: afterBrace,
+            },
+            stmt,
+          );
+        }
+      }
     }
     if ((m = REPEAT_HEAD.exec(code))) {
       // await repeat(SLOT, async (...) => { ... });
@@ -1484,6 +1543,19 @@ export function emitBlock(b: Block, depth: number): string {
       const close = keepFrame && !held ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${keepFrame && !held ? tail : `\n${ind}`}${close}`;
     }
+    case 'lock': {
+      const o = [
+        `key: ${quote(b.key)}`,
+        b.slots !== undefined ? `slots: ${b.slots}` : '',
+        b.gap !== undefined ? `gap: ${b.gap}` : '',
+        b.weight !== undefined ? `weight: ${b.weight}` : '',
+      ].filter(Boolean);
+      const head = keepFrame
+        ? c.head
+        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await lock({ ${o.join(', ')} }, async () => {`;
+      const close = keepFrame ? c.close : '});';
+      return `${head}${inner}${tail}${close}`;
+    }
     case 'screen': {
       const head = keepFrame
         ? c.head
@@ -1594,6 +1666,7 @@ const PACKAGE_NAMES = [
   'table',
   'repeat',
   'screen',
+  'lock',
   'inBackground',
   'waitFor',
   'parked',
@@ -1640,6 +1713,8 @@ export function blockLabel(b: Block): string {
       return `log: ${b.message}`;
     case 'screen':
       return `screen: ${b.name}`;
+    case 'lock':
+      return `lock on ${b.key}`;
     case 'repeat':
       return `repeat ${b.slot === 'times' ? `${b.value} times` : b.slot === 'rows' ? 'for every row' : `${b.slot} ${b.value}`}`;
     case 'table':

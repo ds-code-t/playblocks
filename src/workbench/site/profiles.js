@@ -36,7 +36,7 @@
     { name: 'Checks', blocks: ['sb_check'], kinds: ['claimverb', 'state'] },
     {
       name: 'Conditions, groups and flows',
-      blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever', 'pb_group', 'pb_run'],
+      blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever', 'pb_group', 'pb_run', 'pb_lock'],
       kinds: ['condition'],
     },
     { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'], kinds: ['relation', 'position'] },

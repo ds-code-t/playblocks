@@ -99,3 +99,19 @@ test('R12: the gap between entries, told to the block; an unreadable last entry 
   await lock({ key: 'tidy' }, () => {});
   assert.equal(existsSync(poolDir('tidy')), false);
 });
+
+test('a key written as a template is worked out first: the same value, the same pool', async (t) => {
+  process.env.PLAYBLOCKS_LOCK_DIR = tempDir(t, 'pb-locks-');
+  t.after(() => delete process.env.PLAYBLOCKS_LOCK_DIR);
+  const order: string[] = [];
+  const hold = (name: string, key: string, ms: number) =>
+    lock({ key }, async () => {
+      order.push(`${name}+`);
+      // Inside, the pool of the worked-out key is there.
+      assert.ok(existsSync(poolDir('qa-host')));
+      await sleep(ms);
+      order.push(`${name}-`);
+    });
+  await Promise.all([hold('a', '{{"qa-" & "host"}}', 80), sleep(10).then(() => hold('b', 'qa-host', 5))]);
+  assert.deepEqual(order, ['a+', 'a-', 'b+', 'b-']);
+});
