@@ -45,7 +45,6 @@ Agents and the Workbench window:
 
 Capture, records and runs:
 
-- Composite C7: facts cached per node with a dirty bit and a generation; evaluation stops early when nothing changed.
 - Dashboard, later: lazy loading of a large hosted `index.db` over HTTP range requests; a Perfetto trace export.
   The Perfetto trace export is built (`export.perfetto`). Lazy loading is left: sql.js reads a whole database into memory, so reading pages over HTTP range requests needs a SQLite build with a virtual file system (sql.js-httpvfs or our own), a dependency for Dan to choose.
 
@@ -66,7 +65,7 @@ Platforms:
 - The next direct-control round on the Windows laptop: the Phase 69 runs (the two-run stale-baseline test; the consumer test twice, once changed) and `watch` leaving out the agent's own input. Kept apart from the GUI run so a failure is easy to trace.
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).
 - Attended Windows checks W02, W06, W13 (display scaling at 125% and 150%: needs Dan's permission to sign out), W14 (elevated window), W15 (hard-killed host); `paint~` on a scaled screen.
-- Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop.
+- Composite C6 per-node pixel check and C7 desktop events, tuned on a real desktop. C7 (facts cached per node with a dirty bit and a generation, the desktop's change events marking what moved, evaluation stopping early when nothing did) is built only after a Windows run measures a desktop composite as slow: heavy work is not optimized until it is measured.
 - `wb.snap`'s time budget (1 s lean, 5 s deep, `--within`) against a Windows run: here a 200-step test reads in about 30 ms lean and 70 ms deep (282 KB).
 - Remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, `machine.install` as a standard user (the login task without administrator rights), and a whole run (`machines.run`) cloning a private repository with a real token.
 - The Windows helper (`playblocks-win.exe`) in place of the PowerShell script: the desktop reruns above, OCR, the overlay, paste, an elevated window, and Norton's reaction to the new program on Casita; built there by `npm run build` with Windows' own compiler.
