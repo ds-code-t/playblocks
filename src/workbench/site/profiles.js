@@ -24,32 +24,22 @@
    * internal kind name). A kind not named here is the grammar's own and shows nowhere: new kinds
    * need no new rule, only a place here when they are words a step writes.
    */
+  /** The block every step starts from: first in the tab, above the groups. */
+  const FIRST_BLOCK = 'pb_line';
+  /**
+   * The groups, each block where it is used in a step. A test, a group of tests and a flow are not
+   * here: a file holds them, and New (or the canvas's right-click) makes them.
+   */
   const BLOCK_GROUPS = [
-    {
-      name: 'Structure',
-      blocks: [
-        'pb_line',
-        'pb_test',
-        'pb_describe',
-        'pb_group',
-        'pb_using',
-        'pb_log',
-        'pb_flow',
-        'pb_run',
-        'pb_call',
-        'pb_screen',
-      ],
-      kinds: [],
-    },
     { name: 'Things', blocks: ['sb_query', 'sb_value'], kinds: ['type', 'valuetype', 'icon'] },
-    { name: 'Actions', blocks: ['sb_do'], kinds: ['verb'] },
+    { name: 'Actions', blocks: ['sb_do', 'pb_call', 'pb_log'], kinds: ['verb'] },
     { name: 'Checks', blocks: ['sb_check'], kinds: ['claimverb', 'state'] },
     {
-      name: 'Conditions and flow',
-      blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever'],
+      name: 'Conditions, groups and flows',
+      blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever', 'pb_group', 'pb_run'],
       kinds: ['condition'],
     },
-    { name: 'Context', blocks: ['sb_within'], kinds: ['relation', 'position'] },
+    { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'], kinds: ['relation', 'position'] },
     {
       name: 'More',
       blocks: ['pb_table', 'pb_data', 'pb_step', 'pb_if', 'pb_loop', 'pb_code'],
@@ -168,7 +158,7 @@
     pick: undefined, // the entry the details tab in the middle shows
     sel: new Set(), // pointers shift-clicked together, for one right-click
     loading: false,
-    open: new Set(['g:Structure']), // branches open in the tree
+    open: new Set(), // branches open in the tree
   };
   const host = () => $('#profile-editor');
   /** The entries of the kind last opened (the agent's rows, ＋ New, reveal). */
@@ -406,10 +396,15 @@
     draw();
   }
   /** A heading that unfolds: ▸ folded, ▾ open; a click on it, or its sign, folds and unfolds. */
-  function branch(id, label, count, body, extra = nothing, items = undefined) {
+  /** A heading that unfolds; one with `opens` also opens what it heads in the middle as it unfolds. */
+  function branch(id, label, count, body, extra = nothing, items = undefined, opens = undefined) {
     const open = !!q() || S.open.has(id);
     return html`<li role="treeitem" aria-expanded=${open ? 'true' : 'false'} class="pf-branch" data-branch=${id}>
-      <button type="button" class="pf-twisty" @click=${() => toggle(id)}
+      <button type="button" class="pf-twisty" @click=${() => {
+        const unfolding = !S.open.has(id);
+        toggle(id);
+        if (opens && unfolding) Promise.resolve(opens()).catch((err) => status(err.message, true));
+      }}
         @contextmenu=${(e) => {
           if (!items) return;
           e.stopPropagation();
@@ -565,12 +560,22 @@
           : nothing
       }`;
     if (flat) return body();
+    // In Definitions a kind's heading also opens its collection in the middle, one line per entry.
+    const group = S.tab === 'definitions' ? S.groups.find((g) => g.defKind === k) : null;
     return branch(
       `kind:${k}`,
       KIND_LABEL[k] ?? k,
       words.length,
       body,
       mine ? html`<span class="pf-own" title=${`${mine} of its own here`}>●${mine}</span>` : nothing,
+      undefined,
+      group?.pointer
+        ? () =>
+            window.pbDefEditor.openCollection(
+              { ...group, name: KIND_LABEL[k] ?? k },
+              { profile: labelOf(S.at), inherited: true },
+            )
+        : undefined,
     );
   }
   function blocksTab() {
@@ -578,6 +583,8 @@
     const fitsBlock = (b) => hit(`${b.name} ${b.type} ${b.help}`) && (!S.withExamples || blockHasExamples(b));
     const present = new Set(S.groups.map((g) => g.defKind));
     const out = [];
+    const first = cat.blocks.find((b) => b.type === FIRST_BLOCK);
+    if (first && fitsBlock(first)) out.push(blockLeaf(first));
     for (const g of BLOCK_GROUPS) {
       const blocks = g.blocks
         .map((t) => cat.blocks.find((b) => b.type === t))
@@ -649,10 +656,25 @@
     const all = S.pw.filter((o) => hit(`${o.label} ${o.path} ${o.help} playwright`));
     if (!all.length && !hit("playwright's options config")) return nothing;
     const inGroup = (g) => all.filter((o) => (g === 'General' ? o.general : o.group === g));
-    return branch('kind:playwright', "Playwright's options", S.pw.length || '', () =>
-      PW_GROUPS.filter((g) => inGroup(g).length).map((g) =>
-        branch(`pw:${g}`, g, inGroup(g).length, () => inGroup(g).map((o) => pwLeaf(o, g))),
-      ),
+    return branch(
+      'kind:playwright',
+      "Playwright's options",
+      S.pw.length || '',
+      () =>
+        PW_GROUPS.filter((g) => inGroup(g).length).map((g) =>
+          branch(
+            `pw:${g}`,
+            g,
+            inGroup(g).length,
+            () => inGroup(g).map((o) => pwLeaf(o, g)),
+            nothing,
+            undefined,
+            () => openPlaywright({ group: g }),
+          ),
+        ),
+      nothing,
+      undefined,
+      () => openPlaywright({ group: 'General' }),
     );
   }
   const PW_FROM = {
@@ -973,11 +995,28 @@
   function openEntry(n) {
     // Switched off, or a setting: its details (Bring back; the setting's value form).
     if (n.mark === 'removed' || n.defKind === 'setting') return openDetails(n);
-    if (n.defKind === 'type')
+    if (n.defKind === 'type') {
+      const here = S.at === SHIPPED ? ROOT : S.at;
+      const profile = here === ROOT ? undefined : nameOf(here);
+      const readOnly = !(n.mark === 'own' || n.mark === 'overrides');
       return window.pbDefEditor.open(n.name, {
-        profile: S.at === ROOT || S.at === SHIPPED ? undefined : nameOf(S.at),
-        readOnly: !(n.mark === 'own' || n.mark === 'overrides'),
+        profile,
+        readOnly,
+        // One that is not this profile's own is edited as a copy made here (Override here).
+        ...(readOnly && n.mark !== 'removed'
+          ? {
+              own: {
+                label: `Edit: make it ${labelOf(here)}'s own`,
+                go: async () => {
+                  await copyInto(n, here);
+                  await show(here, S.kind);
+                  return window.pbDefEditor.open(n.name, { profile, readOnly: false });
+                },
+              },
+            }
+          : {}),
       });
+    }
     return window.pbDefEditor.openEntry({
       key: n.name,
       kind: n.defKind,

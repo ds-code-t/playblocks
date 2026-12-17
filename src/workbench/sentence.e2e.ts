@@ -155,8 +155,9 @@ test("a phrase dropped from the profile's tree becomes a step; the gallery plays
   await page.goto(`${wb.url}&file=tests/a.spec.ts`);
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await page.waitForTimeout(400);
-  // The blocks are the profile's tree: "Build a step" holds the main pieces, each drawn as its
-  // block; dragged in, a phrase starts from a line the grammar reads.
+  // The blocks are the profile's tree, each drawn as its block in the group where a step uses it;
+  // dragged in, a phrase starts from a line the grammar reads.
+  await page.click('#profile-editor [data-branch="g:Conditions, groups and flows"] > .pf-twisty');
   const leaf = '#profile-editor [data-block="sb_if"]';
   await page.waitForSelector(leaf);
   // Dropped on the empty canvas, it becomes a step line of its own (parked until moved into a test).

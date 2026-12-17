@@ -65,7 +65,8 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   const tabs = (sel: string) => page.locator(`${sel} [role=tab]`).allTextContents();
   assert.deepEqual(await tabs('#explorer-modes'), ['Tests', 'Flows', 'Data', 'Files']);
   assert.equal((await page.textContent('#side .panel-head h2'))?.trim(), 'Profile');
-  assert.equal(await page.locator('#side [role=tablist]').count(), 0);
+  // Its only tabs are the profile's own two, Blocks and Definitions.
+  assert.deepEqual(await tabs('#side'), ['Blocks', 'Definitions']);
   // The canvas has no toolbox: the blocks to drag in are the profile's tree.
   assert.equal(await page.locator('#blockly .blocklyToolbox').count(), 0);
 

@@ -41,7 +41,6 @@
     },
     fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
   });
-  window.pbTheme = THEME;
   // The light theme pair: the same roles on a light board; the shell's theme switch picks one.
   const LIGHT = Blockly.Theme.defineTheme('pb-paper', {
     base: Blockly.Themes.Classic,
@@ -63,6 +62,8 @@
   });
   window.pbThemes = { dark: THEME, light: LIGHT };
   const themeNow = () => (document.documentElement.dataset.theme === 'light' ? LIGHT : THEME);
+  // Every work area (the canvas, the definition editor, the scratch area …) takes the theme in force.
+  Object.defineProperty(window, 'pbTheme', { get: themeNow, configurable: true });
   // No toolbox: the blocks to drag in are in the profile's tree, the right panel.
   const ws = Blockly.inject('blockly', {
     theme: themeNow(),
@@ -150,9 +151,10 @@
   $('#redo')?.addEventListener('click', () => ws.undo(true));
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
   window.addEventListener('pb-theme', () => {
-    try {
-      ws.setTheme(themeNow());
-    } catch {}
+    for (const w of Blockly.Workspace.getAll())
+      try {
+        if (w.rendered && !w.isFlyout) w.setTheme(themeNow());
+      } catch {}
   });
   // Blockly sizes itself to its box: a splitter or a collapsed panel changes the box.
   window.addEventListener('resize', () => Blockly.svgResize?.(ws));
@@ -268,6 +270,52 @@
     callback: (s) => window.pbPlayFrom?.(s.block),
     weight: 1,
   });
+  // A file's own blocks (a test, a group of tests, a flow) are not dragged from Blocks: a right-click
+  // on the canvas adds one at the end of the open file, through its setup (where each test is one
+  // line), then opens a new test to fill in.
+  const FILE_BLOCKS = [
+    ['pb_test', 'Add a test', 'TITLE', 'new test', (f) => !/(^|\/)flows\//.test(f)],
+    ['pb_describe', 'Add a group of tests', 'TITLE', 'group', (f) => !/(^|\/)flows\//.test(f)],
+    ['pb_flow', 'Add a flow', 'TITLE', 'New flow', (f) => /(^|\/)flows\//.test(f)],
+  ];
+  async function addToFile(type) {
+    const [, , field, base] = FILE_BLOCKS.find(([t]) => t === type);
+    if (!state.file) throw new Error('Open a file first: File ▸ New makes one');
+    if (state.test !== window.pbTestView.SETUP) await switchTest(window.pbTestView.SETUP);
+    const root = window.pbBlocks.rootOf(ws);
+    const body = root?.getInput('BODY')?.connection;
+    if (!body)
+      throw new Error(`${state.file} has no place for a new ${type === 'pb_flow' ? 'flow' : 'test'}`);
+    // A title no other block of the file has, so the new one opens by its name.
+    const taken = new Set(ws.getAllBlocks(false).map((x) => x.getField(field) && x.getFieldValue(field)));
+    let title = base;
+    for (let n = 2; taken.has(title); n++) title = `${base} ${n}`;
+    const b = ws.newBlock(type);
+    b.setFieldValue(title, field);
+    // A flow's name in code follows its title (New flow 2 → newFlow2).
+    if (type === 'pb_flow')
+      b.setFieldValue(
+        title.replace(/\s+(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, (c) => c.toLowerCase()),
+        'NAME',
+      );
+    b.initSvg();
+    b.render();
+    let last = body.targetBlock();
+    while (last?.getNextBlock()) last = last.getNextBlock();
+    (last ? last.nextConnection : body).connect(b.previousConnection);
+    if (type === 'pb_test') await switchTest(title);
+    else b.select?.();
+    status(`Added ${title} to ${state.file}: save to keep it`);
+  }
+  for (const [i, [type, label, , , fits]] of FILE_BLOCKS.entries())
+    Blockly.ContextMenuRegistry.registry.register({
+      id: `pb_file_${type}`,
+      scopeType: Blockly.ContextMenuRegistry.ScopeType.WORKSPACE,
+      displayText: label,
+      preconditionFn: (s) => (s.workspace === ws && state.file && fits(state.file) ? 'enabled' : 'hidden'),
+      callback: () => addToFile(type).catch((e) => status(e.message, true)),
+      weight: 20 + i,
+    });
   // About a block: what it is, each word of its sentence, its styles, in a tab of the middle.
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_about_block',
@@ -4403,6 +4451,8 @@
         <table class="settings pw-all"><tbody>${of(pwTab).map(row)}</tbody></table>`,
         $('#pw-all-list'),
       );
+      // Only the option picked last is marked.
+      for (const x of document.querySelectorAll('#pw-all-list .pw-focus')) x.classList.remove('pw-focus');
       if (at.path) {
         const tr = $(`#pw-all-list [data-pw="${CSS.escape(at.path)}"]`);
         tr?.scrollIntoView({ block: 'center' });
@@ -5959,7 +6009,9 @@
         });
         await listFiles();
         await open(r.file);
-        status(`Made ${r.file}: drag a step from Blocks › Structure (the profile, on the right) into it.`);
+        status(
+          `Made ${r.file}: drag the step block from the top of Blocks (the profile, on the right) into it.`,
+        );
       } else if (kind === 'data') {
         const root = window.pbDocs.dataState().root;
         const rel = `${dir ? `${dir}/` : ''}${name.replace(/\.(ya?ml)$/i, '')}.yaml`;
@@ -6012,6 +6064,7 @@
     window.pbInline.menu(e, items);
   });
   window.pbApp = {
+    addToFile,
     makeNew,
     wrapInProfile,
     editInline,

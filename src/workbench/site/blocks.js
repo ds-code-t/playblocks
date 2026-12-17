@@ -889,12 +889,29 @@ window.pbBlocks = (() => {
           ]),
           'WHERE',
         );
-      this.appendDummyInput('FIND').appendField('found by').appendField(new B.FieldTextInput(''), 'QUERY');
-      this.appendStatementInput('VARIANTS').setCheck('pb_variant').appendField('variants');
+      this.appendDummyInput('FIND')
+        .appendField('found on the page by the query')
+        .appendField(new B.FieldTextInput(''), 'QUERY');
+      this.appendStatementInput('VARIANTS')
+        .setCheck('pb_variant')
+        .appendField('variants')
+        .appendField(new B.FieldLabel(''), 'NOVAR');
       this.setDeletable(false);
       this.setMovable(false);
     },
+    customContextMenu(options) {
+      addVariantItem(this, options);
+    },
   };
+  /** Right-click on a type or a variant: a new variant at the end of its variants. */
+  function addVariantItem(block, options) {
+    if (block.workspace.options.readOnly || !window.pbDefEditor?.addVariant) return;
+    options.push({
+      text: 'Add a variant',
+      enabled: true,
+      callback: () => window.pbDefEditor.addVariant(block),
+    });
+  }
   // One entry of the registry of definitions, as the profile editor opens it: read only, its
   // file is where it changes.
   B.Blocks.pb_defentry = {
@@ -930,11 +947,15 @@ window.pbBlocks = (() => {
         )
         .appendField(new B.FieldTextInput(''), 'VALUE');
       this.appendDummyInput('KEEP').appendField('keeping only').appendField(new B.FieldTextInput(''), 'KEEP');
-      this.appendStatementInput('VARIANTS').setCheck('pb_variant').appendField('its variants');
+      this.appendStatementInput('VARIANTS')
+        .setCheck('pb_variant')
+        .appendField('its variants')
+        .appendField(new B.FieldLabel(''), 'NOVAR');
       this.setPreviousStatement(true, 'pb_variant');
       this.setNextStatement(true, 'pb_variant');
     },
     customContextMenu(options) {
+      addVariantItem(this, options);
       if (this.getFieldValue('KIND') !== 'ref' || !this.getFieldValue('VALUE')) return;
       const ref = this.getFieldValue('VALUE');
       options.push({ text: `Open ${ref}`, enabled: true, callback: () => window.pbDefEditor?.openRef(ref) });

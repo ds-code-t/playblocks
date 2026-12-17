@@ -33,7 +33,8 @@
   --warn: #8a5a00;
   --shadow: 0 6px 24px rgb(0 0 0 / 12%);
 }
-:root[data-theme="light"] header#topbar {
+:root[data-theme="light"] header#topbar,
+:root[data-theme="light"] header.def-head {
   background: linear-gradient(180deg, #ffffff, #f1f3f6);
 }
 :root[data-theme="light"] #run {
@@ -1711,31 +1712,48 @@ main[data-doc] {
   width: auto;
 }
 .pf-leaf.block.stmt {
-  border-radius: 3px;
+  /* As on the canvas: a notch cut into the top, a tab hanging below, square corners. */
+  border-radius: 2px;
+  padding-top: 0.25rem;
+  margin-bottom: 0.4rem;
+  clip-path: polygon(
+    0 0,
+    10px 0,
+    13px 4px,
+    22px 4px,
+    25px 0,
+    100% 0,
+    100% 100%,
+    25px 100%,
+    22px calc(100% + 5px),
+    13px calc(100% + 5px),
+    10px 100%,
+    0 100%
+  );
 }
-.pf-leaf.block.stmt::before {
+.pf-leaf.block.stmt::after {
   content: "";
   position: absolute;
-  top: -4px;
-  left: 0.7rem;
-  width: 0.9rem;
-  height: 4px;
+  bottom: -5px;
+  left: 10px;
+  width: 15px;
+  height: 5px;
   background: inherit;
-  border-radius: 2px 2px 0 0;
 }
 .pf-leaf.block.part {
+  /* As on the canvas: a box with a tab on its left, near the top, where it plugs in. */
   margin-left: 0.45rem;
-  border-radius: 9px;
+  border-radius: 2px;
 }
 .pf-leaf.block.part::before {
   content: "";
   position: absolute;
   left: -6px;
-  top: calc(50% - 5px);
+  top: 4px;
   width: 6px;
-  height: 10px;
+  height: 12px;
   background: inherit;
-  border-radius: 3px 0 0 3px;
+  border-radius: 6px 0 0 6px;
 }
 .pf-leaf.block .pf-from,
 .pf-leaf.block .mark,

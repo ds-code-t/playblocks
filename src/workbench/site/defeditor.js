@@ -16,6 +16,7 @@
   panel.setAttribute('aria-label', 'Definition editor');
   panel.innerHTML = `<header class="def-head"><strong id="def-title"></strong> <span id="def-where" class="muted"></span>
     <button type="button" id="def-parent" hidden></button>
+    <button type="button" id="def-own" hidden></button>
     <span class="spacer"></span><span id="def-note" class="muted" role="status"></span>
     <button type="button" id="def-save">Save</button></header>
     <div id="def-ws"></div>`;
@@ -89,12 +90,15 @@
         theme: window.pbTheme,
         readOnly: false,
         zoom: { controls: true, startScale: 0.9 },
+        // As the canvas: scrollbars, so what it holds starts at the top left and a long list scrolls.
+        move: { scrollbars: true, drag: true, wheel: false },
         trashcan: false,
       });
       window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
       // A click on an entry of a collection opens it.
       // An edit marks the tab unsaved (its dot).
       ws.addChangeListener((e) => {
+        if (e.type === window.Blockly.Events.BLOCK_MOVE) markEmpty();
         if (e.isUiEvent || drawing || !current || ws.options.readOnly || current.changed) return;
         current.changed = true;
         window.pbTabs.docChanged(current.key);
@@ -236,8 +240,37 @@
     parent.textContent = at.path.length ? `▸ part of ${[d.name, ...at.path.slice(0, -1)].join(' / ')}` : '';
     $('#def-save').disabled = at.readOnly;
     $('#def-note').textContent = '';
+    ownButton(at.readOnly ? opts.own : null);
+    markEmpty();
     window.pbReportGui?.();
     return state();
+  }
+  /** Read only and not this profile's own: one button makes it its own and opens it to edit. */
+  function ownButton(own) {
+    const b = $('#def-own');
+    b.hidden = !own;
+    b.textContent = own?.label ?? '';
+    b.onclick = own ? () => own.go().catch((err) => status(err.message, true)) : null;
+  }
+  /** A slot of variants with none in it says so, and how to add one. */
+  function markEmpty() {
+    for (const b of ws.getAllBlocks(false)) {
+      const f = b.getField('NOVAR');
+      if (!f) continue;
+      const none = !b.getInputTargetBlock('VARIANTS');
+      f.setValue(none ? (ws.options.readOnly ? 'none' : 'none yet (right-click: Add a variant)') : '');
+    }
+  }
+  /** A new variant at the end of a block's variants, found by a query of its own. */
+  function addVariant(parent) {
+    const b = variantBlock({ name: 'new variant', find: '' }, 0);
+    b.setCollapsed(false);
+    const slot = parent.getInput('VARIANTS').connection;
+    let last = slot.targetBlock();
+    while (last?.getNextBlock()) last = last.getNextBlock();
+    (last ? last.nextConnection : slot).connect(b.previousConnection);
+    markEmpty();
+    b.select?.();
   }
 
   /** Any other entry of the registry as its definition block: what it is, its example and its file, read only. */
@@ -262,6 +295,7 @@
     ws.options.readOnly = true;
     $('#def-title').textContent = `${e.kind} ${e.key}`;
     $('#def-where').textContent = `read only here: change it in ${e.file || e.from}`;
+    ownButton(null);
     $('#def-parent').hidden = true;
     $('#def-save').disabled = true;
     $('#def-note').textContent = '';
@@ -314,6 +348,7 @@
     ws.options.readOnly = true;
     $('#def-title').textContent = label;
     $('#def-where').textContent = 'read only: click a line to open it';
+    ownButton(null);
     $('#def-parent').hidden = true;
     $('#def-save').disabled = true;
     $('#def-note').textContent = '';
@@ -415,5 +450,5 @@
       parked: window.pbBlocks.looseOf(ws).length,
     };
   }
-  window.pbDefEditor = { open, openEntry, openCollection, openRef, save, close, state };
+  window.pbDefEditor = { open, openEntry, openCollection, openRef, save, close, state, addVariant };
 })();
