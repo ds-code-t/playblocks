@@ -1506,21 +1506,8 @@ window.pbBlocks = (() => {
   // A whenever block: one row per trigger (whenever lines fuse into it), each its condition from a
   // drop-down with only the fields that condition needs, the one step it runs, and its options; the
   // steps nested beneath are where its triggers are watched. Collapsed it is one line: "3 triggers".
-  const WHEN_CONDS = [
-    ['a step starts', 'step starts'],
-    ['a step ends', 'step ends'],
-    ['a phrase starts', 'phrase starts'],
-    ['a phrase ends', 'phrase ends'],
-    ['the page loads', 'page load'],
-    ['the page changes', 'page change'],
-    ['the address changes', 'url change'],
-    ['the page is blocked', 'page blocked'],
-    ['every …', 'every'],
-    ['a signal shows', 'signal'],
-    ['a step takes over …', 'step time'],
-    ['the test takes over …', 'test time'],
-    ['a loop runs over … passes', 'loop'],
-  ];
+  /** What a whenever row watches for, in words: the library's table (WHENEVER_ON), from the schema. */
+  const WHEN_CONDS = () => (window.pbSchema?.wheneverOn ?? []).map((x) => [x.words, x.on]);
   const WHEN_UNITS = [
     ['seconds', '1000'],
     ['milliseconds', '1'],

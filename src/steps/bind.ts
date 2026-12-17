@@ -25,6 +25,7 @@ import {
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Phrase, Plan, StepAction, WheneverRow } from './grammar.ts';
+import { WHENEVER_ON } from './whenon.ts';
 
 // ---------- the reading tree ----------
 
@@ -2040,18 +2041,9 @@ const spanMs = (r: unknown): number | undefined =>
   isNode(r as Reading) ? Number((r as N).count) * (UNIT_MS[str((r as N).unit) ?? ''] ?? 1) : undefined;
 
 /** What each when template (and its tag) watches for. */
-const WHEN_ON: Record<string, WheneverRow['on']> = {
-  stepstarts: 'step starts',
-  stepends: 'step ends',
-  phrasestarts: 'phrase starts',
-  phraseends: 'phrase ends',
-  pageloads: 'page load',
-  pagechanges: 'page change',
-  addresschanges: 'url change',
-  pageblocked: 'page blocked',
-  steptime: 'step time',
-  testtime: 'test time',
-};
+const WHEN_ON: Record<string, WheneverRow['on']> = Object.fromEntries(
+  WHENEVER_ON.flatMap((x) => ('when' in x ? [[x.when, x.on]] : [])),
+);
 
 /** A whenever line as its row: the condition from the grammar's own template and tag, the step as written. */
 function wheneverRow(n: N, c: BindCtx): WheneverRow {

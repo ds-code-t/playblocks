@@ -244,6 +244,7 @@ import {
   ONLY_IF_RULES,
   type WheneverRow,
 } from './grammar.ts';
+import { WHENEVER_ON } from './whenon.ts';
 import { allActions, readQuery, readsDataValues } from './bind.ts';
 import {
   convert,
@@ -4534,12 +4535,9 @@ const pendingWhenever = new WeakMap<Scope, { name: string; rows: ReturnType<type
 
 /** The hooks or trigger a whenever row puts in force. */
 function rowsOf(row: WheneverRow): { hooks?: HooksPatch; triggers?: Triggers } {
-  const moment = {
-    'step starts': 'beforeStep',
-    'step ends': 'afterStep',
-    'phrase starts': 'beforePhrase',
-    'phrase ends': 'afterPhrase',
-  }[row.on as string] as keyof HooksPatch | undefined;
+  const moment = (WHENEVER_ON.find((x) => x.on === row.on) as { hook?: string } | undefined)?.hook as
+    | keyof HooksPatch
+    | undefined;
   if (moment) return { hooks: { [moment]: { [row.name]: { step: row.step } } } as HooksPatch };
   const opts = {
     ...(row.once ? { once: true } : {}),

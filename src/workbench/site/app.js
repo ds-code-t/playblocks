@@ -4227,7 +4227,8 @@
    * trigger. They are changed in the profile's file, where they are written.
    */
   function rowBlocks(ws, rows) {
-    const moments = ['step starts', 'step ends', 'phrase starts', 'phrase ends'];
+    // A moment of a step or a phrase runs as a hook (the library's whenever table says which).
+    const moments = (window.pbSchema?.wheneverOn ?? []).filter((x) => x.hook).map((x) => x.on);
     return rows.map((r) => {
       const b = ws.newBlock(moments.includes(r.on) ? 'pb_hook' : 'pb_trigger');
       b.initSvg();

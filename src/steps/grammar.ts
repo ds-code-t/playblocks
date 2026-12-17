@@ -116,21 +116,9 @@ export type CheckOp =
   | 'lt'
   | 'lte';
 
-/** What a whenever line watches for. */
-export type WheneverOn =
-  | 'step starts'
-  | 'step ends'
-  | 'phrase starts'
-  | 'phrase ends'
-  | 'page load'
-  | 'page change'
-  | 'url change'
-  | 'page blocked'
-  | 'every'
-  | 'signal'
-  | 'step time'
-  | 'test time'
-  | 'loop';
+import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
+
+export { WHENEVER_ON, type WheneverOn };
 
 /** A span of time in a whenever line: the largest whole unit (2 seconds, 1 minute, 250 milliseconds). */
 function writeSpan(ms: number): string {
@@ -150,14 +138,7 @@ function writeSpan(ms: number): string {
 export function writeWhenever(r: Omit<WheneverRow, 'name'>): string {
   const ms = r.ms ?? 0;
   const cond: Record<WheneverRow['on'], string> = {
-    'step starts': 'a step starts',
-    'step ends': 'a step ends',
-    'phrase starts': 'a phrase starts',
-    'phrase ends': 'a phrase ends',
-    'page load': 'the page loads',
-    'page change': 'the page changes',
-    'url change': 'the address changes',
-    'page blocked': 'the page is blocked',
+    ...(Object.fromEntries(WHENEVER_ON.map((x) => [x.on, x.words])) as Record<WheneverRow['on'], string>),
     every: `every ${writeSpan(ms)}`,
     signal: `the "${r.signal ?? ''}" signal shows`,
     'step time': `a step takes over ${writeSpan(ms)}`,
