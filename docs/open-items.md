@@ -94,6 +94,7 @@ Platforms:
 
 ## Bugs (found by Dan in the Workbench, 2026-12-16 evening)
 
+- Saving an element type in the definition editor keeps only its names, plural, where, query and variants: `categories.set` replaces the whole entry, so the type's states, verbs, `of`, routes, comparison routing, content and other parts are dropped from the file (found in the definitions research, `docs/review/2026-12-16-definitions-research.md` G1). Held for Dan's answer there (question 6).
 - Saving after an edit in a test gave a grammar error ("a colon mid-sentence") that the edit did not cause. Not reproduced: saving a moved step, a test, a `.cmd` file and a data file all write cleanly; it needs the steps that led to it.
 - Nothing on screen says a run's browser is hidden (headless): the only signs of a run are the moving step border, the play bar and the status line. Headless is now a row of Playwright's options (Definitions); the run itself could still say "running headless".
 - Two Workbench end-to-end tests fail: `data48.e2e.ts` opens a Data list in the left panel (`#data-list`) that the Workbench does not have, and `valuestyles.e2e.ts` waits for pills styled by where their value comes from, which the Text view does not draw. Each needs the feature it tests found again, or the test deleted with it.
