@@ -358,6 +358,80 @@ window.pbSentence = (() => {
       cut.close
     );
   }
+  /**
+   * A colour written as a colour (`#d32f2f`, `rgb(…)`, `rgba(…)`, `hsl(…)`, `hsla(…)`): its form and
+   * its red, green, blue and alpha. A bare colour name gets no swatch: a quoted word is usually a
+   * name on the page (`the "Orange" Button`).
+   */
+  function colourOf(text) {
+    const t = String(text ?? '').trim();
+    let form;
+    if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(t)) form = 'hex';
+    else if (/^rgba?\(/i.test(t)) form = 'rgb';
+    else if (/^hsla?\(/i.test(t)) form = 'hsl';
+    else return null;
+    const c = colourOf.ctx ?? (colourOf.ctx = document.createElement('canvas').getContext('2d'));
+    if (!c) return null;
+    // The browser reads every CSS colour: two different starting colours both replaced means it read it.
+    c.fillStyle = '#000001';
+    c.fillStyle = t;
+    const a = c.fillStyle;
+    c.fillStyle = '#000002';
+    c.fillStyle = t;
+    if (a !== c.fillStyle) return null;
+    let r,
+      g,
+      bl,
+      al = 1;
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(a);
+    if (m) [r, g, bl] = m.slice(1).map((x) => parseInt(x, 16));
+    else {
+      const n = /rgba?\(([^)]+)\)/.exec(a)?.[1].split(',').map(Number);
+      if (!n) return null;
+      [r, g, bl] = n;
+      al = n[3] ?? 1;
+    }
+    const alphaText = form !== 'hex' ? /[,/]\s*([\d.]+%?)\s*\)$/.exec(t)?.[1] : undefined;
+    return { form, r, g, b: bl, a: al, alphaText, upper: form === 'hex' && t !== t.toLowerCase() };
+  }
+  /** A picked colour (`#rrggbb`) written back in the form the value had, keeping its transparency. */
+  function inForm(was, hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const a = was.a;
+    const alpha =
+      a < 1
+        ? Math.round(a * 255)
+            .toString(16)
+            .padStart(2, '0')
+        : '';
+    if (was.form === 'hex') {
+      const out = `#${hex.slice(1)}${alpha}`;
+      return was.upper ? out.toUpperCase() : out.toLowerCase();
+    }
+    if (was.form === 'rgb')
+      return a < 1 ? `rgba(${r}, ${g}, ${b}, ${was.alphaText ?? a})` : `rgb(${r}, ${g}, ${b})`;
+    const [R, G, Bl] = [r, g, b].map((x) => x / 255);
+    const max = Math.max(R, G, Bl);
+    const min = Math.min(R, G, Bl);
+    const l = (max + min) / 2;
+    const d = max - min;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    let h = 0;
+    if (d) h = max === R ? ((G - Bl) / d) % 6 : max === G ? (Bl - R) / d + 2 : (R - G) / d + 4;
+    h = Math.round((h * 60 + 360) % 360);
+    const S = Math.round(s * 100);
+    const L = Math.round(l * 100);
+    return a < 1 ? `hsla(${h}, ${S}%, ${L}%, ${was.alphaText ?? a})` : `hsl(${h}, ${S}%, ${L}%)`;
+  }
+  const hexOf = (c) => `#${[c.r, c.g, c.b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+  const swatchSrc = (c) =>
+    `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="3" fill="rgba(${c.r},${c.g},${c.b},${c.a})" stroke="#0006"/></svg>`,
+    )}`;
+  /** The colour of a value that is one colour written as a colour, else null. */
+  const valueColour = (cut) =>
+    cut && cut.open && cut.segs.length === 1 && cut.segs[0].t === 'text' ? colourOf(cut.segs[0].v) : null;
+
   /** A text field that says when its editor closes (the value is laid out again only then). */
   class PieceField extends B.FieldTextInput {
     onFinishEditing_(v) {
@@ -419,7 +493,10 @@ window.pbSentence = (() => {
             ),
           );
       }
-      const shape = (c) => JSON.stringify(c ? [c.open, c.segs.map((x) => x.t)] : null);
+      const shape = (c) =>
+        JSON.stringify(
+          c ? [c.open, c.segs.map((x) => x.t), valueColour(c) ? swatchSrc(valueColour(c)) : 0] : null,
+        );
       const now = segmentsOf(raw);
       const fieldsDiffer = now?.segs.some(
         (x, i) => this.getField(`${x.t === 'ref' ? 'R' : 'T'}${i}`)?.getValue() !== x.v,
@@ -461,6 +538,12 @@ window.pbSentence = (() => {
         this.kind_ = 'raw';
         row.appendField(field(this.raw_), 'V');
       } else {
+        const colour = valueColour(cut);
+        if (colour) {
+          const sw = new B.FieldImage(swatchSrc(colour), 14, 14, 'colour', () => this.pickColour_());
+          sw.SERIALIZABLE = false;
+          row.appendField(sw, 'SWATCH');
+        }
         this.kind_ =
           cut.segs.length === 1 && cut.segs[0].t === 'ref'
             ? 'ref'
@@ -484,6 +567,24 @@ window.pbSentence = (() => {
         this.appendDummyInput('RES').appendField(new B.FieldLabel(res), 'LABEL');
       }
       decorate(this);
+    },
+    /** The swatch's picker: the colour chosen is written back in the form the value had. */
+    pickColour_() {
+      const cut = this.cut_;
+      const was = valueColour(cut);
+      if (!was || this.isInFlyout) return;
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = hexOf(was);
+      input.style.cssText = 'position:fixed;left:-100px;top:-100px;opacity:0';
+      document.body.append(input);
+      const put = () => this.setValue_(rawOf({ ...cut, segs: [{ t: 'text', v: inForm(was, input.value) }] }));
+      input.addEventListener('change', () => {
+        put();
+        input.remove();
+      });
+      input.addEventListener('blur', () => setTimeout(() => input.remove(), 0));
+      input.click();
     },
     /** Put a reference at the end (a number or a lone reference becomes a text holding it). */
     addRef_(name = 'name') {
