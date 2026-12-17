@@ -85,6 +85,9 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
 
   // One project picked: the test runs once (both would run it twice).
   await page.click('#run');
+  // Its browser has no window: the play bar says so while it runs, and not after.
+  await page.waitForSelector('#run-headless:not([hidden])');
+  assert.equal(await page.textContent('#run-headless'), 'headless');
   await page.waitForFunction(
     () => /1 passed, 0 failed/.test(document.querySelector('#status')!.textContent ?? ''),
     null,
@@ -92,6 +95,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
       timeout: 90_000,
     },
   );
+  assert.equal(await page.isHidden('#run-headless'), true);
 });
 
 test('a clash between two parents is flagged in the profile editor, and settled there (G116)', async (t) => {

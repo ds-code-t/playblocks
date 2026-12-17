@@ -2331,3 +2331,13 @@ g.sb-ghost-else:hover image {
 .pb-dead > g > .blocklyText {
   opacity: 0.45;
 }
+
+/* The headless mark in the play bar: a run whose browser has no window. */
+.run-mark {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #5b6476;
+  color: #fff;
+  vertical-align: middle;
+}

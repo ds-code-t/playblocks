@@ -3736,6 +3736,22 @@
   };
 
   $('#run').addEventListener('click', () => runWith({}, ''));
+  /**
+   * The headless mark in the play bar: on while a run's browser has no window. A run is headed when
+   * you chose to show the browser, or when every project it runs is headed in the config.
+   */
+  async function headlessMark() {
+    const [[list], [launch]] = await Promise.all([call('projects.list'), call('launch.show')]);
+    const own = launch.own ?? {};
+    const picked = own.projects?.length ? own.projects : null;
+    const runs = list.projects.length
+      ? list.projects.filter((p) => !picked || picked.includes(p.name))
+      : [list.defaults ?? {}];
+    const hidden = own.headed ? 0 : runs.filter((p) => !p.headed).length;
+    const mark = $('#run-headless');
+    mark.textContent = hidden && hidden < runs.length ? `headless (${hidden} of ${runs.length})` : 'headless';
+    mark.hidden = !hidden || !state.running;
+  }
   async function runWith(scope, what) {
     if (state.running) return;
     state.running = true;
@@ -3754,6 +3770,8 @@
       // A project that names PlayBlocks but has not installed it cannot run: say so plainly.
       const [ready] = await call('project.ready');
       if (!ready.ready) throw new Error(`${ready.why}: ${ready.fix}`);
+      // Whether this run's browser has a window: your own choice, else the config's projects.
+      headlessMark().catch(() => {});
       // Your own choices (the launch block's Workbench layer) are added by the run itself.
       const [r] = await call('test', {
         files: [state.file],
@@ -3772,6 +3790,7 @@
       status(e.message, true);
     } finally {
       state.running = false;
+      $('#run-headless').hidden = true;
       clearInterval(timer);
       clearInterval(pauses);
       window.pbLook.clear(ws, 'live');
