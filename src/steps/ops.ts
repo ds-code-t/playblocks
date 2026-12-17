@@ -43,6 +43,7 @@ import {
   SETTINGS_DEFAULTS,
   RUN_WIDE,
   SETTINGS_DEFS,
+  SETTING_ROWS,
   type SettingsPatch,
   checkSettings,
   PROFILE_PARTS,
@@ -219,6 +220,8 @@ export const schemaOp = defineOp({
       // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
       // (those a file holds, and those only code says). The editor draws exactly these.
       typeParts: TYPE_PARTS,
+      // The settings panel's rows: each setting's label, kind or choices, and group.
+      settingRows: SETTING_ROWS,
       typeMeta: TYPE_META,
       valueParts: VALUE_PARTS,
       valueCodeParts: VALUE_CODE_PARTS,

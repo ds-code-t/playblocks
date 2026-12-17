@@ -7,7 +7,7 @@ How it was searched: every table, word list and regular expression in the Workbe
 ## Copies, each with its master
 
 2. **The parts of a value type, in the loader and the save op**: the editor and the code-only list read `VALUE_PARTS` and `VALUE_CODE_PARTS` (`src/lexicon/valueparts.ts`); the file loader (`valueTypeFromFile`, `src/steps/session.ts`) and the `valuetypes.set` operation's parameters still name each part by hand. Read them from the table by each part's kind.
-4. **Settings: labels, choices and groups**: the editor's `SETTING_ROWS` (`app.js`) and the hand-written choice checks in the settings check (`src/steps/settings.ts`). Master: the settings registry entry (about, example, label, group, choices); the check and the panel read it.
+4. **Settings: the rest of the check**: the panel's rows and the choice check are one list (`SETTING_ROWS`, `src/steps/settings.ts`); the check still states the shape of map settings (machines, health, desktop lease, bench …) by hand, and the settings' TypeScript types repeat the choices. Read both from the rows.
 5. **The reference language's words**: layers, picks, prefixes and truth modes in `pills.js`. Master: the template module's own tables.
 6. **Trigger moments of the `whenever` block**: `WHEN_CONDS` (`blocks.js`) and the moments in `app.js`. Master: the library's trigger table.
 7. **Word kind names in the menus**: `KIND_LABEL` (`profiles.js`) and `OPTION_KINDS` (`sentence.js`). Master: a label beside each kind in the grammar's definitions.

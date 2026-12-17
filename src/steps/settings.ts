@@ -1192,10 +1192,15 @@ function check(p: unknown, where: string): SettingsPatch {
         'E_INPUT',
         `setting "comparison" in ${where} is a comparing adverb (loosely, precisely …)`,
       );
+    // A setting whose row has choices takes one of them (SETTING_ROWS: the panel's list is the check's).
+    const choices = settingChoices(k);
+    if (choices && typeof v !== 'object' && !choices.includes(v as string))
+      throw new PbError(
+        'E_INPUT',
+        `setting "${k}" in ${where} is ${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}`,
+      );
     if (k === 'autoScroll' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "autoScroll" in ${where} is true or false`);
-    if (k === 'emptyEvery' && !['fail', 'warn', 'silent'].includes(String(v)))
-      throw new PbError('E_INPUT', `setting "emptyEvery" in ${where} is fail, warn or silent`);
     if (k === 'publish' && v !== 'off') {
       const to = typeof v === 'string' ? v : (v as { to?: unknown })?.to;
       const tok = typeof v === 'object' && v ? (v as { token?: unknown }).token : undefined;
@@ -1223,10 +1228,6 @@ function check(p: unknown, where: string): SettingsPatch {
       )
         throw new PbError('E_INPUT', `setting "whenever" in ${where} is { <row name>: 'on' | 'off' }`);
     }
-    if (k === 'desktopGuide' && v !== 'chat window' && v !== 'overlay')
-      throw new PbError('E_INPUT', `setting "desktopGuide" in ${where} is chat window or overlay`);
-    if (k === 'humanMode' && !['strict', 'fallback', 'full'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "humanMode" in ${where} is strict, fallback or full`);
     if (k === 'audit' && v !== 'on' && v !== 'off') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "audit" in ${where} is on, off or { categories, snapshot }`);
@@ -1373,14 +1374,6 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError('E_INPUT', `setting "cleanUp" in ${where} is { days, size, on }`);
     if (k === 'profile' && typeof v !== 'string')
       throw new PbError('E_INPUT', `setting "profile" in ${where} is the name of a folder under profiles/`);
-    if (k === 'pictureReach' && !['page', 'window', 'screen'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "pictureReach" in ${where} is page, window or screen`);
-    if (k === 'completeCopy' && !['failure', 'steps', 'never'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "completeCopy" in ${where} is failure, steps or never`);
-    if (k === 'logDepth' && !['normal', 'deep', 'trace'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "logDepth" in ${where} is normal, deep or trace`);
-    if (k === 'keepDeep' && !['onFailure', 'always'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "keepDeep" in ${where} is onFailure or always`);
     if (k === 'signals') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "signals" in ${where} is a map of named signals`);
@@ -1407,8 +1400,6 @@ function check(p: unknown, where: string): SettingsPatch {
     if (k === 'visual' && (v === null || typeof v !== 'object' || Array.isArray(v)))
       throw new PbError('E_INPUT', `setting "visual" in ${where} is a map`);
     if (k === 'reportPortal') checkReportPortal(v, where);
-    if (k === 'viewer' && !['failures', 'steps', 'off'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "viewer" in ${where} is failures, steps or off`);
     if (k === 'intrusiveness') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "intrusiveness" in ${where} is a map`);
@@ -2096,3 +2087,191 @@ useLiveTarget(() => {
   liveSeen.set(scope, { at: Date.now(), to });
   return to;
 });
+
+/**
+ * The settings panel's rows (principle 25: the one list): each setting as [key, its label, its kind
+ * (text, number, decimal, boolean, secret) or its choices, its group (none: a headline setting)].
+ * The panel draws them, and the settings check refuses a value outside a row's choices. Settings
+ * are grouped: a few headline settings, then named groups that open in their own panel, on every
+ * block; every setting is a row, with no exceptions, advanced ones last.
+ */
+export const SETTING_ROWS: [string, string, string | string[], string?][] = [
+  ['launchName', "The run's name (on every record, the ledger and the dashboard)", 'text'],
+  ['phrasePause', 'Pause between phrases (normal joiner), ms', 'number'],
+  ['waitTime', 'Wait time for elements and checks, ms', 'number'],
+  ['humanMode', 'Human mode (when a person could not see the element)', ['strict', 'fallback', 'full']],
+  ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
+  ['chainedPause', 'Pause with the chained joiner ";", ms', 'number', 'Joiners and pauses'],
+  ['stepPause', 'Pause between steps, ms', 'number', 'Joiners and pauses'],
+  ['conditionLook', 'How long a condition looks, ms', 'number', 'Joiners and pauses'],
+  ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any'], 'Joiners and pauses'],
+  ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any'], 'Joiners and pauses'],
+  [
+    'dialogWait',
+    'How long "accept the Dialog" waits for a desktop dialog, ms',
+    'number',
+    'Joiners and pauses',
+  ],
+  [
+    'intrusiveness.never',
+    'Never intrusive (real automation on live sites)',
+    'boolean',
+    'Intrusiveness and diagnosis',
+  ],
+  [
+    'intrusiveness.hardFailure',
+    'After a hard failure, diagnosis may go',
+    ['live', 'copy', 'quiet'],
+    'Intrusiveness and diagnosis',
+  ],
+  [
+    'intrusiveness.softFailure',
+    'After a soft failure, diagnosis uses',
+    ['copy', 'quiet'],
+    'Intrusiveness and diagnosis',
+  ],
+  ['intrusiveness.agents', 'The Workbench and agents may', ['any', 'quiet'], 'Intrusiveness and diagnosis'],
+  [
+    'hideSecrets',
+    'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
+    'boolean',
+    'Intrusiveness and diagnosis',
+  ],
+  [
+    'failureDiagnosis',
+    'Failure diagnosis: explain a failure from the complete copy of the page',
+    ['on', 'off'],
+    'Intrusiveness and diagnosis',
+  ],
+  [
+    'completeCopy',
+    'Keep the complete copy of the page (the heavy capture) on',
+    ['failure', 'steps', 'never'],
+    'Intrusiveness and diagnosis',
+  ],
+  ['audit', 'Audit this block (Workbench runs only)', ['on', 'off'], 'Intrusiveness and diagnosis'],
+  ['reveal.scroll', 'Steps may scroll to their element', 'boolean', 'Reveal'],
+  ['reveal.expand', 'Steps may expand a closed section', 'boolean', 'Reveal'],
+  ['reveal.open', 'Steps may open a menu or dropdown', 'boolean', 'Reveal'],
+  ['reveal.select', 'Steps may select a tab', 'boolean', 'Reveal'],
+  ['reveal.hover', 'Steps may hover to show a menu', 'boolean', 'Reveal'],
+  ['reveal.dismiss', 'Steps may dismiss a cover', 'boolean', 'Reveal'],
+  ['reveal.resize', 'Steps may resize the window', 'boolean', 'Reveal'],
+  ['visibility.opacity', 'Below this opacity, an element is hidden', 'decimal', 'Visibility cut-offs'],
+  ['visibility.size', 'Below this size (px), an element is hidden', 'decimal', 'Visibility cut-offs'],
+  ['visibility.sliver', 'A sliver this thin (px) does not count as shown', 'decimal', 'Visibility cut-offs'],
+  ['visibility.ink', 'Contrast below this, text is not seen', 'decimal', 'Visibility cut-offs'],
+  ['visibility.text', 'Text drawn smaller than this (px) cannot be read', 'decimal', 'Visibility cut-offs'],
+  ['network.proxy', 'Proxy entry used when nothing names one', 'text', 'Network and certificates'],
+  [
+    'network.certificate',
+    'Certificate entry used when nothing names one',
+    'text',
+    'Network and certificates',
+  ],
+  [
+    'network.strict',
+    'Only named entries (never "system" or "environment")',
+    'boolean',
+    'Network and certificates',
+  ],
+  ['network.downloadHost', 'Browser download host', 'text', 'Network and certificates'],
+  ['health.network.onFail', 'Network health check: on failure', ['warn', 'stop'], 'Health checks'],
+  ['health.browsers.onFail', 'Browsers installed check: on failure', ['warn', 'stop'], 'Health checks'],
+  ['health.versions.onFail', 'Versions check: on failure', ['warn', 'stop'], 'Health checks'],
+  ['health.machines.onFail', 'Remote machines check: on failure', ['warn', 'stop'], 'Health checks'],
+  // Remote machines (design part 7, 2026-12-06); the machines list itself is the Machines page.
+  ['runOn', 'Run browsers and apps on (a machine, or "Windows 11 with Edge")', 'text', 'Remote machines'],
+  ['desktop', "This block controls a machine's desktop (reserve it)", 'boolean', 'Remote machines'],
+  ['priority', 'Priority among tests waiting for a machine (higher first)', 'decimal', 'Remote machines'],
+  ['exclusive', 'Take every slot of the machine', 'boolean', 'Remote machines'],
+  ['desktopLease.mode', 'Desktop lease', ['auto', 'force', 'ignore'], 'Remote machines'],
+  [
+    'desktopLease.expires',
+    'Desktop lease lapses without a desktop step after, ms',
+    'number',
+    'Remote machines',
+  ],
+  ['desktopLease.maxWait', 'Wait for a desktop another run holds, ms', 'number', 'Remote machines'],
+  ['bench.after', 'Bench a machine after this many problems in a row', 'number', 'Remote machines'],
+  [
+    'bench.timeoutsAcross',
+    'Plain timeouts count when this many tests time out there',
+    'number',
+    'Remote machines',
+  ],
+  // Every setting is a row here, with no exceptions; advanced ones last.
+  ['logDepth', 'How much the log keeps', ['normal', 'deep', 'trace'], 'Logs and pictures'],
+  [
+    'viewer',
+    'The viewer in reports (the picture with the tree over it)',
+    ['failures', 'steps', 'off'],
+    'Logs and pictures',
+  ],
+  ['liveReport', 'Live reporting to a dashboard server (its address, or off)', 'text', 'Results'],
+  ['emptyEvery', 'What "every" does on an empty set', ['fail', 'warn', 'silent'], 'Advanced'],
+  ['checkGap', 'Gap between the checks of an until loop or a wait, ms', 'number', 'Advanced'],
+  ['namedFallback', 'A named element found again by its looks only', ['warn', 'error', 'silent'], 'Advanced'],
+  ['desktopGuide', 'How a person is guided on a desktop app', ['chat window', 'overlay'], 'Advanced'],
+  ['keepDeep', 'Keep the deep log entries', ['onFailure', 'always'], 'Logs and pictures'],
+  ['signalScan.passed', 'Scan passed tests for signals', ['later', 'end'], 'Logs and pictures'],
+  ['signalScan.budgetMs', 'Time for the signal scan of a failed test, ms', 'number', 'Logs and pictures'],
+  ['pictureReach', 'How much a step picture covers', ['page', 'window', 'screen'], 'Logs and pictures'],
+  ['profile', 'The profile in force (a folder under profiles/)', 'text', 'Element types'],
+  [
+    'profileEvaluation',
+    'Vetting a profile: every identity fallback is a warning for review',
+    'boolean',
+    'Element types',
+  ],
+  [
+    'visual.keepPictures',
+    'Keep the step pictures (off with scoring on: score only)',
+    'boolean',
+    'Logs and pictures',
+  ],
+  [
+    'visual.score',
+    'Score each step picture (how much changed, where, its hash)',
+    'boolean',
+    'Logs and pictures',
+  ],
+  ['visual.noiseCells', 'Ignore changes of at most this many cells (0: none)', 'number', 'Logs and pictures'],
+  [
+    'visual.bigChange',
+    'Also label a change this big (share, 0 to 1; unset: no label)',
+    'decimal',
+    'Logs and pictures',
+  ],
+  [
+    'visual.cellBrightness',
+    'A cell changes at this brightness difference (of 255)',
+    'number',
+    'Logs and pictures',
+  ],
+  ['visual.cellColour', 'A cell changes at this colour difference (of 255)', 'number', 'Logs and pictures'],
+  ['maskScreenshots', 'Blank masked values in screenshots', 'boolean', 'Masking and values'],
+  ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
+  [
+    'unresolved',
+    'Templates still unfilled where a value is used (warn flags the step)',
+    ['warn', 'error', 'off'],
+    'Masking and values',
+  ],
+  // Run-wide: the run's results are added to the target when it ends; never a default target.
+  ['publish', 'When the run ends, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
+  ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean', 'Results'],
+  [
+    'composite',
+    'The composite recipe for each step (light, step, big-page, agent, failure)',
+    'text',
+    'Advanced',
+  ],
+  ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number', 'Advanced'],
+];
+
+/** The choices a setting takes, from its row (undefined: not a choice). */
+export function settingChoices(key: string): string[] | undefined {
+  const k = SETTING_ROWS.find((r) => r[0] === key)?.[2];
+  return Array.isArray(k) ? k : undefined;
+}
