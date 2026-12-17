@@ -2356,23 +2356,23 @@ g.sb-ghost-else:hover image {
 
 /* Where a reference's value comes from (the value-style dictionary, pills in styles.js): its chip's
    outline, and the whole value's when it is fixed when a browser opens. */
-g.sb-chip[data-pb-style='external'] > rect {
+g.sb-chip[data-pb-style="external"] > rect {
   stroke: #f5e9c8 !important;
   stroke-width: 2px;
   stroke-dasharray: 6 3;
 }
-g.sb-chip[data-pb-style='live'] > rect {
+g.sb-chip[data-pb-style="live"] > rect {
   stroke: #f5e9c8 !important;
   stroke-width: 2px;
   stroke-dasharray: 10 3;
 }
-g.sb-chip[data-pb-style='constant'] > rect,
-g.sb-chip[data-pb-style='run-constant'] > rect,
-g.sb-chip[data-pb-style='secret'] > rect {
+g.sb-chip[data-pb-style="constant"] > rect,
+g.sb-chip[data-pb-style="run-constant"] > rect,
+g.sb-chip[data-pb-style="secret"] > rect {
   stroke: #f5e9c8 !important;
   stroke-width: 3px;
 }
-g.sb-value[data-pb-style='fixed'] > path {
+g.sb-value[data-pb-style="fixed"] > path {
   stroke-dasharray: 1 3;
   stroke-width: 2px;
 }
