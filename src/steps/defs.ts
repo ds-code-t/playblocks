@@ -5,7 +5,7 @@
 // definitions; settings, signals, triggers, services and secret fields from their tables and the
 // project's settings; operations from the operation registry. Nothing is copied: each call reads the
 // sources again.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
 import { catalog } from '../data/index.ts';
@@ -148,6 +148,22 @@ function grammarEntries(d: Definitions): {
     })),
     kinds: d.kinds.map((k) => ({ key: k.id, kind: 'word kind', about: k.about, example: k.example ?? '' })),
   };
+}
+
+/**
+ * The tag library as entries: each tag people see (not the hidden ones), grouped by whether the step
+ * menus offer its words.
+ */
+function tagEntries(d: Definitions): Omit<DefEntry, 'where'>[] {
+  return Object.entries(d.tags ?? {})
+    .filter(([, t]) => !t.hidden)
+    .map(([key, t]) => ({
+      key,
+      kind: 'tag',
+      about: t.about,
+      example: `npx playblocks grammar.tags`,
+      group: t.menus === false ? 'not in menus' : 'in menus',
+    }));
 }
 
 /** The file of the project that gives a word, template or kind the grammar has from the project. */
@@ -406,6 +422,7 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
   }
   for (const e of [...shipped.templates, ...shipped.kinds])
     book.add(e, { from: SHIPPED, file: FILES.grammar });
+  for (const e of tagEntries(DEFINITIONS)) book.add(e, { from: SHIPPED, file: FILES.grammar });
   // The element types the built-in profiles redefine: the same type, the platform's way.
   for (const [pack, p] of Object.entries(PACKS))
     for (const t of Object.keys(p.types ?? {})) {
@@ -446,6 +463,28 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
         });
     const after = ids(now);
     for (const e of before) if (!after.has(`${e.kind}\u0000${e.key}`)) book.removed(e.kind, e.key, l.label);
+    // Its tags: a tag it adds, or one it changes (switched out of the menus, say).
+    try {
+      const was = new Map(
+        tagEntries(l.parent ? stepDefinitions(cwd, l.parent) : DEFINITIONS).map((e) => [e.key, e]),
+      );
+      for (const e of tagEntries(stepDefinitions(cwd, l.chain))) {
+        const old = was.get(e.key);
+        if (!old || old.about !== e.about || old.group !== e.group)
+          book.add(e, {
+            from: l.label,
+            file: toPosix(
+              relative(
+                cwd,
+                l.parent ||
+                  (!existsSync(join(cwd, GRAMMAR_FILE)) && existsSync(profileGrammarFile(cwd, 'default')))
+                  ? profileGrammarFile(cwd, l.parent ? name : 'default')
+                  : join(cwd, GRAMMAR_FILE),
+              ),
+            ),
+          });
+      }
+    } catch {}
     // The project's own element types (its *.selectors files outside the profile folders): a type it
     // defines, or a built-in one it gives again; one it marks removed is taken out.
     if (!l.parent)
@@ -530,6 +569,13 @@ export function inForceOf(cwd: string, profile: string | undefined, anywhere: De
     // Innermost first: the first is the definition in force.
     const layers = [...where].sort((a, b) => order.indexOf(b.from) - order.indexOf(a.from));
     const { removedIn: _gone, ...rest } = e;
+    // A tag as this profile has it: whether the menus offer its words is the chain's to say.
+    if (e.kind === 'tag') {
+      const t = d.tags?.[e.key];
+      if (!t || t.hidden) continue;
+      rest.about = t.about;
+      rest.group = t.menus === false ? 'not in menus' : 'in menus';
+    }
     out.push({ entry: rest as DefEntry, inner: layers[0], layers });
   }
   return out;

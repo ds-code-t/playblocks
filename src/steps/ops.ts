@@ -25,8 +25,9 @@ import {
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
-import { profileChain, stepEngine, wordFormsOf } from './core.ts';
+import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
+import { wordsOffMenus } from '../backbone/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
@@ -212,10 +213,12 @@ function grammarSpellings(cwd: string): string[] {
   return [...stepEngine(cwd).compiled.lexicon.keys()].sort();
 }
 
-/** The words of the project's grammar by kind. */
+/** The words of the project's grammar by kind, without those a tag keeps out of the menus. */
 function grammarWords(cwd: string): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const w of stepEngine(cwd).defs.words) (out[w.kind] ??= []).push(w.key);
+  const defs = stepEngine(cwd).defs;
+  const off = wordsOffMenus(stepDefinitions(cwd));
+  for (const w of defs.words) if (!off.has(w.key)) (out[w.kind] ??= []).push(w.key);
   for (const k of Object.keys(out)) out[k].sort();
   return out;
 }
@@ -473,8 +476,8 @@ export const profileGrammarOp = defineOp({
     action: {
       type: 'string',
       default: 'show',
-      enum: ['show', 'word', 'template', 'kind', 'remove', 'restore', 'meaning', 'drop'],
-      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning)',
+      enum: ['show', 'word', 'template', 'kind', 'remove', 'restore', 'meaning', 'drop', 'tag', 'untag'],
+      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning); tag (add or change a tag of the tag library: --value { about, menus }); untag (drop the change)',
     },
     key: {
       type: 'string',
@@ -483,7 +486,7 @@ export const profileGrammarOp = defineOp({
     kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
     value: {
       type: 'json',
-      desc: 'word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }',
+      desc: 'word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }; tag: { about, menus } (menus false: its words are not offered in the step menus)',
     },
   },
   async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {
@@ -506,6 +509,7 @@ export const profileGrammarOp = defineOp({
       kinds?: { id: string }[];
       remove?: string[];
       meanings?: Record<string, unknown>;
+      tags?: Record<string, Record<string, unknown>>;
     };
     const show = () => ({
       profile: i.name,
@@ -516,6 +520,7 @@ export const profileGrammarOp = defineOp({
       kinds: g.kinds ?? [],
       remove: g.remove ?? [],
       meanings: g.meanings ?? {},
+      tags: g.tags ?? {},
     });
     if (i.action === 'show') return show();
     if (!i.key) throw new PbError('E_INPUT', `profile.grammar --action ${i.action} needs --key`);
@@ -550,10 +555,17 @@ export const profileGrammarOp = defineOp({
     } else if (i.action === 'drop') {
       const { [key]: _, ...rest } = g.meanings ?? {};
       g.meanings = rest;
+    } else if (i.action === 'tag') {
+      const v = map('tag');
+      g.tags = { ...(g.tags ?? {}), [key]: { ...(g.tags?.[key] ?? {}), ...v } };
+    } else if (i.action === 'untag') {
+      const { [key]: _, ...rest } = g.tags ?? {};
+      g.tags = rest;
     }
     for (const k of ['words', 'templates', 'kinds', 'remove'] as const)
       if (!(g[k] as unknown[] | undefined)?.length) delete g[k];
     if (g.meanings && !Object.keys(g.meanings).length) delete g.meanings;
+    if (g.tags && !Object.keys(g.tags).length) delete g.tags;
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(
       file,

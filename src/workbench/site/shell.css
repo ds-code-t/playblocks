@@ -1535,6 +1535,13 @@ main[data-doc] {
 .pf-entry .mark {
   color: var(--accent);
 }
+.pf-menus {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted, #888);
+  white-space: nowrap;
+  cursor: pointer;
+}
 .pf-value {
   overflow: hidden;
   text-overflow: ellipsis;

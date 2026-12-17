@@ -54,6 +54,10 @@ export const DEF_KINDS: DefKind[] = [
   { id: 'shortcut', about: 'A keyboard shortcut by name, with its keys on each system.' },
   { id: 'program', about: 'A desktop program by name, with where it is on each system.' },
   { id: 'icon', about: 'An icon meaning (close, menu …) and the icon names that stand for it.' },
+  {
+    id: 'tag',
+    about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
+  },
   { id: 'cause', about: 'A possible cause shown under a failure: when it applies, and what to say.' },
   { id: 'operation', about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.' },
 ];

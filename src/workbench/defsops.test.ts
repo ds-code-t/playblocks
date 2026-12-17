@@ -134,3 +134,40 @@ test("settings carry their value and the layer that gives it; run-wide ones say 
   assert.equal((await at('project/Pega'))?.value, 4000);
   assert.equal((await at('project/Pega'))?.from, 'project');
 });
+
+test('a word tag switched out of the menus: its words are not offered, the profile tree shows the switch', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'grammar.json': `${JSON.stringify({ tags: { mouse: { about: 'Done with the mouse.' } }, tagged: { 'hover over': ['mouse'] } })}\n`,
+  });
+  const agent = await agentIn(dir);
+  await agent('profile.new', 'Pega');
+  const menuVerbs = async () => ((await agent('phrases.schema')).grammar as Record<string, string[]>).verb;
+  assert.ok((await menuVerbs()).includes('hover over'));
+  type Tag = Node & { menus?: boolean };
+  const tag = async (at: string) =>
+    ((await agent('defs.tree', at, '--inherited')).nodes as Tag[]).find((n) => n.name === 'mouse');
+  assert.equal((await tag('project/tag'))?.menus, true);
+  // Off in the project: the menus leave hover out; the line still reads.
+  await agent(
+    'profile.grammar',
+    'default',
+    '--action',
+    'tag',
+    '--key',
+    'mouse',
+    '--value',
+    '{"menus":false}',
+  );
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'grammar.json'), 'utf8')).tags, {
+    mouse: { about: 'Done with the mouse.', menus: false },
+  });
+  assert.ok(!(await menuVerbs()).includes('hover over'));
+  assert.ok((await menuVerbs()).includes('click'));
+  await agent('grammar.read', 'hover over the "Save" Button');
+  assert.equal((await tag('project/tag'))?.menus, false);
+  // Back on in Pega only: the profile's own change, the project's stays.
+  await agent('profile.grammar', 'Pega', '--action', 'tag', '--key', 'mouse', '--value', '{"menus":true}');
+  assert.equal((await tag('project/Pega/tag'))?.menus, true);
+  assert.equal((await tag('project/tag'))?.menus, false);
+});

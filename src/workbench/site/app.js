@@ -5954,12 +5954,18 @@
         window.pbTypeFamily = Object.fromEntries(list.map((t) => [t.name, t]));
       })
       .catch(() => {});
-  call('phrases.schema')
-    .then(async ([sc]) => {
-      await loadFamily();
+  /** The grammar as data for the blocks and their menus (read again when what the menus offer changes). */
+  const loadSchema = () =>
+    call('phrases.schema').then(([sc]) => {
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
+      return sc;
+    });
+  window.pbReloadSchema = loadSchema;
+  loadFamily()
+    .then(loadSchema)
+    .then(() => {
       // A phrase block dragged in starts from a line the grammar reads.
       window.pbSentence
         .starterPieces()

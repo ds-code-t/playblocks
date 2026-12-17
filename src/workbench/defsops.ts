@@ -63,6 +63,8 @@ export interface DefNode {
   chain?: { at: string; value: unknown }[];
   /** A run-wide setting: set at the root profile only. */
   runWide?: boolean;
+  /** A word tag: whether the step menus offer the words carrying it. */
+  menus?: boolean;
 }
 export type Mark = 'locked' | 'inherited' | 'own' | 'overrides' | 'removed';
 
@@ -200,6 +202,7 @@ function entryNode(e: DefEntry, profile: string, base: string): DefNode {
       ? { example: (e as { example: string }).example }
       : {}),
     ...(of ? { of } : {}),
+    ...(e.kind === 'tag' ? { menus: e.group !== 'not in menus' } : {}),
     expandable: false,
     ...(mark === 'locked' ? { readOnly: LOCKED } : {}),
   };

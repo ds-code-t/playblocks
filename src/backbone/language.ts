@@ -141,14 +141,16 @@ export interface WordDef {
 }
 
 /**
- * A tag of the tag library: what words carrying it have in common. `hidden`: not offered to people
- * (the runner and the editor still read it). `locked`: PlayBlocks' own, which a project or profile
- * may neither change nor give to a word.
+ * A tag of the tag library: what words carrying it have in common. `hidden`: the tag itself is not
+ * listed for people (the runner and the editor still read it). `locked`: PlayBlocks' own, which a
+ * project or profile may neither change nor give to a word. `menus: false`: the words carrying it are
+ * not offered in the step menus (a line that writes one still reads).
  */
 export interface TagDef {
   about: string;
   hidden?: boolean;
   locked?: boolean;
+  menus?: boolean;
 }
 
 export interface Definitions {

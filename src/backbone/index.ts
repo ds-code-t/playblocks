@@ -26,7 +26,7 @@ export {
 } from './engine.ts';
 export { EXAMPLES, type Example, REFUSED } from './examples.ts';
 export type { Definitions, KindDef, RoleDef, TagDef, TemplateDef, Use, WordDef } from './language.ts';
-export { tagLibrary, wordsTagged } from './tags.ts';
+export { tagLibrary, wordsOffMenus, wordsTagged } from './tags.ts';
 export {
   type Loaded,
   loadProject,

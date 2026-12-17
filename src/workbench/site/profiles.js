@@ -64,6 +64,7 @@
     ['trigger', 'Whenever rows'],
     ['signal', 'Signals'],
     ['cause', 'Possible causes'],
+    ['tag', 'Word tags'],
     ['service', 'Services'],
     ['secret field', 'Secret fields'],
     ['shortcut', 'Shortcuts'],
@@ -501,12 +502,37 @@
         <span class="pf-dot" aria-hidden="true">${n.mark === 'own' || n.mark === 'overrides' ? '●' : ''}</span>
         <span class="name">${n.name}</span>
         ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>${sourceTag(n)}` : nothing}
+        ${n.defKind === 'tag' ? menusSwitch(n) : nothing}
         ${n.mark === 'overrides' ? html`<span class="mark">overrides</span>` : nothing}
         ${greyed ? html`<span class="pf-from">root only</span>` : nothing}
         <button type="button" class="pf-edit" title="Open its definition in the middle" aria-label=${`Open ${n.name}`} @click=${() => openEntry(n)}>✎</button>
       </span>
       ${kids.length && openV ? html`<ul role="group">${kids.map((k) => leaf(k))}</ul>` : nothing}
     </li>`;
+  }
+  /**
+   * A word tag's "shown in menus" switch: off, the step menus leave out the words carrying it (a line
+   * that writes one still reads). It writes the tag in this profile's grammar.
+   */
+  function menusSwitch(n) {
+    const locked = readOnlyHere();
+    return html`<label class="pf-menus" title=${locked ? 'PlayBlocks: built in, read only. Change it in a profile.' : 'Offer the words with this tag in the step menus'}
+      @click=${(e) => e.stopPropagation()}><input type="checkbox" .checked=${n.menus !== false} ?disabled=${locked}
+      @change=${async (e) => {
+        try {
+          await call('profile.grammar', {
+            name: nameOf(S.at),
+            action: 'tag',
+            key: n.name,
+            value: { menus: e.target.checked },
+          });
+          await window.pbReloadSchema?.();
+          await refresh();
+        } catch (err) {
+          status(err.message, true);
+          e.target.checked = !e.target.checked;
+        }
+      }}> shown in menus</label>`;
   }
   /** A block of the catalog as a leaf: drawn in its colour, dragged or double-clicked into the test. */
   function blockLeaf(b) {

@@ -37,8 +37,6 @@ Everything still open, easiest first within each section. Strike an item in the 
 
 Value types and the grammar's definitions, on the one registry of definitions:
 
-- Word tags: many per word, a tag library per profile, a "shown in menus" switch, hidden locked tags such as `metadata` that `it` and `them` skip.
-  Workbench side still needed: the "shown in menus" switch (the library's tags, the tag library per profile, `grammar.tags` and the locked hidden `metadata` tag that `it` and `them` pass over are built).
 - The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
 
 The editor:

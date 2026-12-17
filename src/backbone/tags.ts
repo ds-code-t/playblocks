@@ -11,7 +11,7 @@ export function wordsTagged(defs: Definitions, tag: string): string[] {
 export function tagLibrary(
   defs: Definitions,
   opts: { hidden?: boolean } = {},
-): { name: string; about: string; hidden?: true; locked?: true; words: string[] }[] {
+): { name: string; about: string; hidden?: true; locked?: true; menus?: false; words: string[] }[] {
   return Object.entries(defs.tags ?? {})
     .filter(([, t]) => opts.hidden || !t.hidden)
     .map(([name, t]) => ({
@@ -19,7 +19,16 @@ export function tagLibrary(
       about: t.about,
       ...(t.hidden ? { hidden: true as const } : {}),
       ...(t.locked ? { locked: true as const } : {}),
+      ...(t.menus === false ? { menus: false as const } : {}),
       words: wordsTagged(defs, name),
     }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+/** The keys of the words the step menus leave out: those carrying a tag whose `menus` is false. */
+export function wordsOffMenus(defs: Definitions): Set<string> {
+  const off = Object.entries(defs.tags ?? {})
+    .filter(([, t]) => t.menus === false)
+    .map(([name]) => name);
+  return new Set(defs.words.filter((w) => w.tags?.some((t) => off.includes(t))).map((w) => w.key));
 }

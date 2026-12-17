@@ -44,8 +44,11 @@ export interface ProjectDefinitions {
    * how a line reads): "<kind>:<word>" to its definition as data, e.g. "acting:verify": { soft: false }.
    */
   meanings?: Record<string, Record<string, unknown>>;
-  /** Tags the project adds to the tag library (or changes, unless PlayBlocks locks them). */
-  tags?: Record<string, TagDef>;
+  /**
+   * Tags the project adds to the tag library (or changes, unless PlayBlocks locks them). Changing a
+   * tag already in the library may leave out its `about`, which it keeps.
+   */
+  tags?: Record<string, Partial<TagDef>>;
   /** Tags given to words by key, shipped words included, on top of their own: "Price": ["money"]. */
   tagged?: Record<string, string[]>;
 }
@@ -193,7 +196,16 @@ function withTags(
         message: `the tag "${name}" cannot be locked: only PlayBlocks' own tags are`,
         subjects: [name],
       });
-    library[name] = { about: def.about, ...(def.hidden ? { hidden: true } : {}) };
+    const about = def.about ?? library[name]?.about;
+    if (about === undefined) {
+      problems.push({ kind: 'definition', message: `the tag "${name}" needs an about`, subjects: [name] });
+      continue;
+    }
+    library[name] = {
+      about,
+      ...(def.hidden ? { hidden: true } : {}),
+      ...(def.menus === false ? { menus: false } : {}),
+    };
   }
   const projectWords = new Set((project.words ?? []).map((w) => w.key));
   const extra = project.tagged ?? {};
