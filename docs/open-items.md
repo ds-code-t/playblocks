@@ -33,7 +33,6 @@ Everything still open, easiest first within each section. Strike an item in the 
 
 ## Locked, not built
 
-- A log block's "when done:" and "when it fails:" with a colon hold steps to run then (locked 2026-12-16, plan item 8). The library's `log()` takes them as messages only (`done`, `failed` in `LogOptions`); steps to run on done and on failure come first (asked of lib-1216 on the board), then the Workbench's log block takes the colon form.
 
 Value types and the grammar's definitions, on the one registry of definitions:
 

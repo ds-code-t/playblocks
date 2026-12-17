@@ -211,10 +211,17 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
 }
 
 export interface LogOptions {
-  /** Logged when the steps inside finish without failing. */
-  done?: string;
-  /** Logged when something inside fails (the error's message follows it). */
-  failed?: string;
+  /**
+   * When the steps inside finish without failing: a message to log, or steps to run then (a failure
+   * there follows the block's ifItFails).
+   */
+  done?: string | (() => Promise<unknown>);
+  /**
+   * When something inside fails: a message to log (the error's message follows it), or steps to run
+   * then, with the error readable as {{$error}} ({{$error.message}}); a failure there follows the
+   * block's ifItFails.
+   */
+  failed?: string | (() => Promise<unknown>);
   /** Hard by default; soft, or ignore (a try). */
   ifItFails?: IfItFails;
   /** Keep its record under this name ({{name}} is true or false, {{name.$error.message}}). */
@@ -284,19 +291,36 @@ export async function log(
         if (opts.table) useTable(opts.table, currentScope());
         if (!container) recordEvent({ type: 'log', msg: message, level });
         if (opts.screenshot) await captioned(message, opts.screenshot);
+        const how = opts.ifItFails ?? 'stop';
         try {
-          r = await guarded(opts.ifItFails ?? 'stop', fn);
+          r = await guarded(how, fn);
         } catch (e) {
           r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
           throw e;
         } finally {
-          if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level });
-          if (!r.ok && (!container || opts.failed))
+          const { done, failed } = opts;
+          if (r.ok && typeof done === 'string') recordEvent({ type: 'log', msg: done, level });
+          else if (r.ok && typeof done === 'function') {
+            // Steps to run when it is done: their failure is the block's.
+            try {
+              const d = await guarded(how, done);
+              if (!d.ok) r = d;
+            } catch (e) {
+              r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
+              throw e;
+            }
+          }
+          if (!r.ok && (!container || typeof failed === 'string'))
             recordEvent({
               type: 'log',
-              msg: `${opts.failed ?? `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
+              msg: `${typeof failed === 'string' ? failed : `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
               level: 'error',
             });
+          if (!r.ok && typeof failed === 'function') {
+            // Steps to run when it fails, the error readable as {{$error}}.
+            currentScope().set('$error', r.error ?? { message: `${message}: failed` });
+            await guarded(how, failed);
+          }
         }
       },
       { endName: opts.name ?? message },

@@ -588,3 +588,29 @@ test('t', async () => {
     /\n {4}await pb\('click the "A" Button'\);\n {4}await pb\('click the "B" Button'\);/,
   );
 });
+
+test("a log block's steps for when it is done and when it fails round-trip, as nested steps", () => {
+  const src = `import { test, pb, log } from 'playblocks';
+
+test('t', async () => {
+  await log('Delete', async () => {
+    await pb('click the "Delete" Button');
+  }, { done: async () => {
+    await pb('log "deleted"');
+  }, failed: async () => {
+    await pb('log "not deleted: {{$error.message}}"');
+  }, ifItFails: 'ignore' });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const lg = t.body.find((b) => b.kind === 'log') as Extract<Block, { kind: 'log' }>;
+  const said = (l?: Block[]) => (l ?? []).map((b) => (b as { sentence?: string }).sentence);
+  assert.deepEqual(said(lg.doneSteps), ['log "deleted"']);
+  assert.deepEqual(said(lg.failedSteps), ['log "not deleted: {{$error.message}}"']);
+  // A step changed inside: written again in place.
+  (lg.failedSteps![0] as Extract<Block, { kind: 'step' }>).sentence = 'log "kept"';
+  delete (lg.failedSteps![0] as { raw?: string }).raw;
+  assert.match(emitSpec(m), /failed: async \(\) => \{\n {4}await pb\('log "kept"'\);\n {2}\}/);
+});

@@ -85,6 +85,11 @@ const kidsOf = (b: Block): { at: string; b: Block }[] => {
   const body = (b as { body?: Block[] }).body ?? [];
   for (const [k, c] of body.entries()) out.push({ at: String(k), b: c });
   if (b.kind === 'if') for (const [k, c] of (b.else ?? []).entries()) out.push({ at: `e${k}`, b: c });
+  // A log block's steps for when it is done (d) and when it fails (f).
+  if (b.kind === 'log') {
+    for (const [k, c] of (b.doneSteps ?? []).entries()) out.push({ at: `d${k}`, b: c });
+    for (const [k, c] of (b.failedSteps ?? []).entries()) out.push({ at: `f${k}`, b: c });
+  }
   return out;
 };
 
@@ -130,6 +135,10 @@ function placeLines(src: string, blocks: Block[]): Map<Block, number> {
       if (c.body) {
         walk(c.body);
         if (b.kind === 'if') walk(b.else ?? []);
+        if (b.kind === 'log') {
+          walk(b.doneSteps ?? []);
+          walk(b.failedSteps ?? []);
+        }
         for (const t of [c.tail, c.close]) {
           if (!t) continue;
           const pos = src.indexOf(t, cursor);

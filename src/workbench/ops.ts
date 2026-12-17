@@ -25,6 +25,7 @@ import {
   parseSpec,
   quote,
   type SpecModel,
+  stepLists,
   stepsInScope,
 } from './spec.ts';
 import {
@@ -69,9 +70,7 @@ type Blocks = SpecModel['blocks'];
 const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
   for (const b of bs) {
     if (b.kind === 'step') fn(b);
-    if ('body' in b) eachStep(b.body ?? [], fn);
-    if (b.kind === 'if' && b.else) eachStep(b.else, fn);
-    if (b.kind === 'if' && b.question) eachStep(b.question, fn);
+    for (const list of stepLists(b)) eachStep(list, fn);
   }
 };
 
@@ -87,9 +86,8 @@ const eachStepReach = (
   for (const b of bs) {
     if (b.kind === 'step') fn(b, reach);
     const header = b.kind === 'step' && /:\s*$/.test(b.sentence) && handsDownSubject(b.sentence);
-    if ('body' in b) eachStepReach(b.body ?? [], fn, !!header);
-    if (b.kind === 'if' && b.else) eachStepReach(b.else, fn);
-    if (b.kind === 'if' && b.question) eachStepReach(b.question, fn);
+    for (const list of stepLists(b))
+      eachStepReach(list, fn, list === (b as { body?: Blocks }).body && !!header);
   }
 };
 /** Read a step's sentence. */
@@ -397,6 +395,14 @@ export const specOpen = defineOp({
           lines.push(`${'  '.repeat(d)}else`);
           walk(b.else, d + 1);
         }
+        for (const [list, said] of [
+          [b.kind === 'log' ? b.doneSteps : undefined, 'when done'],
+          [b.kind === 'log' ? b.failedSteps : undefined, 'when it fails'],
+        ] as const)
+          if (list) {
+            lines.push(`${'  '.repeat(d)}${said}`);
+            walk(list, d + 1);
+          }
       }
     };
     walk(model.blocks, 0);
@@ -416,9 +422,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
         const d = defs.get(b.name);
         if (d) Object.assign(b, { params: d.params, ...(d.map ? { map: true } : {}) });
       }
-      if ('body' in b) walk(b.body ?? []);
-      if (b.kind === 'if' && b.else) walk(b.else);
-      if (b.kind === 'if' && b.question) walk(b.question);
+      for (const list of stepLists(b)) walk(list);
     }
   };
   walk(model.blocks);
@@ -478,9 +482,7 @@ export const specSave = defineOp({
             throw new PbError('E_INPUT', `YAML data "${b.name}": ${(e as Error).message}`);
           }
         }
-        if ('body' in b) check(b.body ?? []);
-        if (b.kind === 'if' && b.else) check(b.else);
-        if (b.kind === 'if' && b.question) check(b.question);
+        for (const list of stepLists(b)) check(list);
       }
     };
     check(i.model.blocks);
@@ -1239,9 +1241,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
       // Parked blocks never run: they are not part of the map.
       if (b.kind === 'parked') continue;
       fn(b);
-      if ('body' in b) eachBlock(b.body ?? [], fn);
-      if (b.kind === 'if' && b.else) eachBlock(b.else, fn);
-      if (b.kind === 'if' && b.question) eachBlock(b.question, fn);
+      for (const list of stepLists(b)) eachBlock(list, fn);
     }
   };
   for (const { f, model } of models)

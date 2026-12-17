@@ -325,6 +325,46 @@ window.pbBlocks = (() => {
     };
   }
 
+  // The log block's "when done:" and "when it fails:" with a colon hold steps to run then (a C under
+  // the block); without, they are messages. One or the other for each moment, saved with the block.
+  {
+    const base = B.Blocks.pb_log;
+    const HELD = { DONE: 'when done:', FAILED: 'when it fails:' };
+    B.Blocks.pb_log = {
+      ...base,
+      /** Add the C for steps; `asked`: a person's edit, one undoable change. */
+      addHeld_(name, asked = false) {
+        if (this.getInput(`${name}_STEPS`)) return;
+        const was = asked ? JSON.stringify(this.saveExtraState()) : '';
+        this.setFieldValue('', name);
+        this.showEnd_?.(name, false);
+        this.appendStatementInput(`${name}_STEPS`).appendField(HELD[name]);
+        // When done comes before when it fails.
+        if (name === 'DONE' && this.getInput('FAILED_STEPS'))
+          this.moveInputBefore('DONE_STEPS', 'FAILED_STEPS');
+        if (asked) {
+          B.Events.fire(
+            new B.Events.BlockChange(this, 'mutation', null, was, JSON.stringify(this.saveExtraState())),
+          );
+          if (this.rendered) this.render();
+        }
+      },
+      removeHeld_(name) {
+        if (this.getInput(`${name}_STEPS`) && !this.getInputTargetBlock(`${name}_STEPS`))
+          this.removeInput(`${name}_STEPS`);
+      },
+      saveExtraState() {
+        const done = !!this.getInput('DONE_STEPS');
+        const failed = !!this.getInput('FAILED_STEPS');
+        return done || failed ? { ...(done ? { done } : {}), ...(failed ? { failed } : {}) } : null;
+      },
+      loadExtraState(st) {
+        if (st?.done) this.addHeld_('DONE');
+        if (st?.failed) this.addHeld_('FAILED');
+      },
+    };
+  }
+
   // ---- what the grammar's words mean (phrases.schema), for block info and the add-step picker ----
   // A step is a line of phrase blocks (sentence.js); its words come from the grammar's own schema.
   const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
@@ -1858,6 +1898,8 @@ window.pbBlocks = (() => {
     m.message === usingHead(m.profileName) &&
     !m.done &&
     !m.failed &&
+    !m.doneSteps &&
+    !m.failedSteps &&
     !m.settings &&
     !m.table &&
     !m.screenshot &&
@@ -2032,6 +2074,14 @@ window.pbBlocks = (() => {
       b.addElse_();
       connectList(ws, b.getInput('ELSE').connection, m.else);
     }
+    for (const [name, list] of [
+      ['DONE', m.doneSteps],
+      ['FAILED', m.failedSteps],
+    ])
+      if (m.kind === 'log' && list && b.addHeld_) {
+        b.addHeld_(name);
+        connectList(ws, b.getInput(`${name}_STEPS`).connection, list);
+      }
     if (m.kind === 'if' && m.form) {
       b.appendStatementInput('QUESTION').appendField('when these work');
       b.moveInputBefore('QUESTION', 'BODY');
@@ -2368,8 +2418,16 @@ window.pbBlocks = (() => {
           ...(d.screenshot ? { screenshot: true } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
           ...blockTable(d),
-          ...(f('DONE') ? { done: f('DONE') } : {}),
-          ...(f('FAILED') ? { failed: f('FAILED') } : {}),
+          ...(b.getInput('DONE_STEPS')
+            ? { doneSteps: listFrom(b.getInputTargetBlock('DONE_STEPS')) }
+            : f('DONE')
+              ? { done: f('DONE') }
+              : {}),
+          ...(b.getInput('FAILED_STEPS')
+            ? { failedSteps: listFrom(b.getInputTargetBlock('FAILED_STEPS')) }
+            : f('FAILED')
+              ? { failed: f('FAILED') }
+              : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.name ? { name: d.name } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),

@@ -42,6 +42,25 @@ test('every step keeps a record: status, error, return value', async () => {
   ).toBe(false);
   expect(resolve('{{lookForDelete.$error.message}}')).toMatch(/Delete/);
   expect(await log('Save is there', () => pb('ensure the "Save" Button is visible'), { done: 'found it' })).toBe(true);
+  // Steps to run when it is done, and when it fails (the error readable as {{$error}}).
+  const then: string[] = [];
+  expect(
+    await log('Save, then note it', () => pb('ensure the "Save" Button is visible'), {
+      done: async () => {
+        then.push('done');
+      },
+    }),
+  ).toBe(true);
+  expect(
+    await log('Delete, or say why', () => pb('ensure the "Delete" Button is visible', { timeout: 300 }), {
+      failed: async () => {
+        then.push(String(resolve('{{$error.message}}')));
+      },
+      ifItFails: 'ignore',
+    }),
+  ).toBe(false);
+  expect(then[0]).toBe('done');
+  expect(then[1]).toMatch(/Delete/);
   // "True when it works": no error means true.
   expect(await works(() => pb('ensure the "Delete" Button is visible', { timeout: 300 }))).toBe(false);
 });

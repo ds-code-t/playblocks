@@ -1550,19 +1550,30 @@
       });
     if (b?.type === 'pb_log')
       for (const [name, label] of [
-        ['DONE', 'when done …'],
-        ['FAILED', 'when it fails …'],
+        ['DONE', 'when done'],
+        ['FAILED', 'when it fails'],
       ])
-        if (!b.getFieldValue(name))
-          out.push({
-            group: 'This step',
-            label,
-            help: 'A message logged when the steps inside finish (or when one of them fails).',
-            run: () => {
-              b.showEnd_?.(name, true);
-              b.getField(name)?.showEditor?.();
+        if (!b.getFieldValue(name) && !b.getInput(`${name}_STEPS`))
+          out.push(
+            {
+              group: 'This step',
+              label: `${label} …`,
+              help: 'A message logged when the steps inside finish (or when one of them fails).',
+              run: () => {
+                b.showEnd_?.(name, true);
+                b.getField(name)?.showEditor?.();
+              },
             },
-          });
+            {
+              group: 'This step',
+              label: `${label}: steps …`,
+              help:
+                name === 'DONE'
+                  ? 'Steps to run when the steps inside finish without failing.'
+                  : 'Steps to run when one of the steps inside fails; {{$error.message}} says why.',
+              run: () => b.addHeld_?.(name, true),
+            },
+          );
     if ((b?.previousConnection && b.getSurroundParent?.()) || b?.type === 'pb_test')
       out.push({
         group: 'This step',

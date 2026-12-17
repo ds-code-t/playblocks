@@ -74,8 +74,12 @@ export type Block =
       /** A named profile for every step inside (`profile: 'admin'`): the profile wrapper. */
       profileName?: string;
       table?: BlockTable;
+      /** A message logged when the steps inside finish, or (doneSteps) steps run then. */
       done?: string;
+      doneSteps?: Block[];
+      /** A message logged when one of them fails, or (failedSteps) steps run then, {{$error}} readable. */
       failed?: string;
+      failedSteps?: Block[];
       ifItFails?: 'soft' | 'ignore';
       name?: string;
       saveAs?: string;
@@ -763,10 +767,21 @@ function withSettings(
  */
 function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'log' }>> | undefined {
   if (!text) return {};
-  const props = objectProps(text.trim());
+  const t = text.trim();
+  const props = objectProps(t);
   if (!props) return undefined;
   const out: Record<string, unknown> = {};
   for (const [k, p] of props) {
+    // Steps to run when it is done or when it fails: `done: async () => { ... }`.
+    if (k === 'done' || k === 'failed') {
+      const fn = p.value as unknown as { type: string; async?: boolean; params?: unknown[]; body?: Lit };
+      if (fn.type === 'ArrowFunctionExpression' || fn.type === 'FunctionExpression') {
+        if (!fn.async || fn.params?.length || fn.body?.type !== 'BlockStatement') return undefined;
+        const inner = t.slice(fn.body.start! + 1, fn.body.end! - 1);
+        out[`${k}Steps`] = parseBody(inner).body;
+        continue;
+      }
+    }
     if (k === 'table') {
       try {
         out.table = tableOf(p.value);
@@ -1193,11 +1208,24 @@ export function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
+/**
+ * Every list of steps a block holds, in the order they are written: an if's question, the body, the
+ * else, and a log block's steps for when it is done and when it fails.
+ */
+export function stepLists(b: Block): Block[][] {
+  const c = b as {
+    body?: Block[];
+    else?: Block[];
+    question?: Block[];
+    doneSteps?: Block[];
+    failedSteps?: Block[];
+  };
+  return [c.question, c.body, c.else, c.doneSteps, c.failedSteps].filter((l): l is Block[] => !!l);
+}
+
 /** A parked(...) below the file's top level stays the code it is. */
 function unparkInside(b: Block): void {
-  const c = b as { body?: Block[]; else?: Block[]; question?: Block[] };
-  for (const list of [c.body, c.else, c.question]) {
-    if (!list) continue;
+  for (const list of stepLists(b)) {
     list.forEach((x, k) => {
       if (x.kind === 'parked')
         list[k] = container({ kind: 'code', code: lead(x.raw!).code.replace(/\s+$/, '') }, x.raw!);
@@ -1210,9 +1238,7 @@ function unparkInside(b: Block): void {
 function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
   for (const b of blocks) {
     if (b.kind === 'flow') out.add(b.name);
-    if ('body' in b) flowNames(b.body ?? [], out);
-    if (b.kind === 'if' && b.else) flowNames(b.else, out);
-    if (b.kind === 'if' && b.question) flowNames(b.question, out);
+    for (const list of stepLists(b)) flowNames(list, out);
   }
   return out;
 }
@@ -1261,6 +1287,8 @@ function linkCalls(blocks: Block[], names: Set<string>): Block[] {
       c.body = linkCalls(c.body ?? [], names);
       if (c.kind === 'if' && c.else) c.else = linkCalls(c.else, names);
       if (c.kind === 'if' && c.question) c.question = linkCalls(c.question, names);
+      if (c.kind === 'log' && c.doneSteps) c.doneSteps = linkCalls(c.doneSteps, names);
+      if (c.kind === 'log' && c.failedSteps) c.failedSteps = linkCalls(c.failedSteps, names);
       // Signatures cover own fields only; keep the parse-time one.
       (c as Base).sig = before;
     }
@@ -1434,13 +1462,17 @@ export function emitBlock(b: Block, depth: number): string {
   const tail = keepFrame && c.tail !== undefined ? c.tail : `\n${ind}`;
   switch (b.kind) {
     case 'log': {
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.type === 'ensure' || b.type === 'verify' ? b.type : 'log'}(${quote(b.message)}, async () => {`;
+      // Steps held for when it is done or fails live in the options: written afresh.
+      const held = !!(b.doneSteps || b.failedSteps);
+      const fnOf = (list: Block[]) => `async () => {${emitBody(list, depth + 1)}\n${ind}}`;
+      const head =
+        keepFrame && !held
+          ? c.head
+          : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.type === 'ensure' || b.type === 'verify' ? b.type : 'log'}(${quote(b.message)}, async () => {`;
       const o = [
         b.type && b.type !== 'ensure' && b.type !== 'verify' ? `type: ${quote(b.type)}` : '',
-        b.done ? `done: ${quote(b.done)}` : '',
-        b.failed ? `failed: ${quote(b.failed)}` : '',
+        b.doneSteps ? `done: ${fnOf(b.doneSteps)}` : b.done ? `done: ${quote(b.done)}` : '',
+        b.failedSteps ? `failed: ${fnOf(b.failedSteps)}` : b.failed ? `failed: ${quote(b.failed)}` : '',
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
         b.name ? `name: ${quote(b.name)}` : '',
         b.screenshot ? `screenshot: ${b.screenshot === true ? 'true' : toLiteral(b.screenshot)}` : '',
@@ -1449,8 +1481,8 @@ export function emitBlock(b: Block, depth: number): string {
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
-      const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
-      return `${head}${inner}${tail}${close}`;
+      const close = keepFrame && !held ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
+      return `${head}${inner}${keepFrame && !held ? tail : `\n${ind}`}${close}`;
     }
     case 'screen': {
       const head = keepFrame
@@ -1673,8 +1705,7 @@ export function stepsInScope(model: SpecModel): StepInScope[] {
       const own = (b as { settings?: { grammar?: Record<string, unknown> } }).settings?.grammar;
       const inner = own ? [...here, own] : here;
       if (b.kind === 'step') out.push({ sentence: b.sentence, grammar: inner });
-      const c = b as { body?: Block[]; else?: Block[]; question?: Block[] };
-      for (const list of [c.question, c.body, c.else]) if (list) walk(list, inner);
+      for (const list of stepLists(b)) walk(list, inner);
     }
   };
   walk(model.blocks, []);
