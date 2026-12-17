@@ -52,7 +52,6 @@ The editor:
 - A lock block that wraps steps, with its key, slots, gap and weight (the runtime exists).
 - Snapshot provenance shown as colours in the overlay (a node from pixels or a suspect node tinted).
 - Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
-- Removing any part of a query in place with × on hover (today its menu takes off the last part).
 - A value in a step is a text block: the reference picker of the pills (the data tree, layers, defaults, kinds) is not on it yet, nor the coloured outline of an external reference.
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
 - The live sweep moves with the phrases a run reports; a phrase that reports nothing of its own (an if's condition) is passed over without its light.

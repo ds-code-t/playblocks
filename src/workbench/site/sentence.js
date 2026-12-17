@@ -185,6 +185,7 @@ window.pbSentence = (() => {
           if (b.type === 'sb_value' && /^(T\d+|V)$/.test(f.name ?? '')) g.classList.add('sb-words');
           if (b.type === 'sb_query' && f.name === 'NAME') g.classList.add('sb-words');
           if (f.name === 'LABEL') g.classList.add('sb-resolved');
+          if (/^FX\d+$/.test(f.name ?? '')) g.classList.add('sb-x');
         }
       window.pbLook?.paintSoon(b.workspace);
     });
@@ -702,6 +703,13 @@ window.pbSentence = (() => {
         if (kept[k]) inp.connection.connect(kept[k].outputConnection);
         if (x.rest)
           this.appendDummyInput(`FR${k}`).appendField(new B.FieldLabelSerializable(x.rest), `FRT${k}`);
+        // An × on hover takes this part off, wherever it stands (the line is read again without it).
+        const x_ = new B.FieldImage(CROSS, 10, 10, 'take off', () => {
+          if (!this.isInFlyout) takeOff(this, k);
+        });
+        x_.SERIALIZABLE = false;
+        x_.setTooltip?.(`Take off "${x.word.trim()} …"`);
+        this.appendDummyInput(`FX${k}`).appendField(x_, `FX${k}`);
       });
       for (let k = this.filters_.length; k < kept.length; k++) kept[k]?.dispose(false);
       decorate(this);
@@ -716,6 +724,11 @@ window.pbSentence = (() => {
       return n ? `${head}  +${n} ${n === 1 ? 'part' : 'parts'}` : head;
     },
   };
+
+  /** The × that takes a part off a query. */
+  const CROSS = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M2 2l6 6M8 2l-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  )}`;
 
   /** One step: its phrases in a row, a colon and the steps nested under it. */
   B.Blocks.pb_line = {
@@ -1230,13 +1243,19 @@ window.pbSentence = (() => {
     const i = text.indexOf(now);
     if (i < 0) return;
     const f = (n) => q.getField(n)?.getValue() ?? '';
-    const after =
+    const piece = (x, j) => f(`FW${j}`) + operandText(q.getInputTargetBlock(`F${j}`)) + (x.rest ?? '');
+    const before =
       now.slice(0, headLen(q)) +
       q.filters_
-        .map((x, j) =>
-          j === k ? '' : f(`FW${j}`) + operandText(q.getInputTargetBlock(`F${j}`)) + (x.rest ?? ''),
-        )
+        .slice(0, k)
+        .map((x, j) => piece(x, j))
         .join('');
+    const rest = q.filters_
+      .slice(k + 1)
+      .map((x, j) => piece(x, j + k + 1))
+      .join('');
+    // A part's word carries the space in front of the next one: taken out, the two sides keep one.
+    const after = before + (rest && !/\s$/.test(before) && !/^\s/.test(rest) ? ' ' : '') + rest;
     if (await relayLine(line, text.slice(0, i) + after + text.slice(i + now.length))) reopen(line, at);
   }
   function addElse(line) {

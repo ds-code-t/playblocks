@@ -2341,3 +2341,15 @@ g.sb-ghost-else:hover image {
   color: #fff;
   vertical-align: middle;
 }
+
+/* The × on a query part shows while the pointer is over the query. */
+.sb-x {
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+.sb-query:hover > .sb-x,
+.sb-query:hover > g > .sb-x,
+.sb-x:hover {
+  opacity: 0.9;
+}
