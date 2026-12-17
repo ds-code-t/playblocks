@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawMarks } from './marks.ts';
+import { drawMarks, MARK_TINTS } from './marks.ts';
 import { decodePng, encodePng, type Image } from './pixels.ts';
 
 test('marks number the boxes and the count matches', () => {
@@ -17,4 +17,11 @@ test('marks number the boxes and the count matches', () => {
   assert.equal(red(4, 4), true);
   assert.equal(red(40, 4), true);
   assert.equal(red(0, 0), false);
+});
+
+test('a mark takes the colour of where its node came from', () => {
+  const img: Image = { width: 20, height: 20, data: new Uint8Array(20 * 20 * 4) };
+  drawMarks(img, [{ x: 2, y: 2, w: 10, h: 10, tint: MARK_TINTS.suspect }]);
+  const o = (2 * 20 + 6) * 4;
+  assert.deepEqual([...img.data.slice(o, o + 3)], MARK_TINTS.suspect);
 });

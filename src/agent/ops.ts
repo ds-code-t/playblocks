@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
-import { crop, decodePng, drawMarks, encodePng } from '../select/index.ts';
+import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
 import { regionDiff } from '../records/index.ts';
 import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
@@ -755,7 +755,7 @@ export const screenshot = defineOp({
     let buf = await s.driver.screenshot({ fullPage: i.full && !i.of });
     // The screen as it was, before any marks or cut: what screenshot.diff compares with by default.
     const plain = !i.full && !i.of ? buf : undefined;
-    let marks: { n: number; ref: string; box: number[] }[] | undefined;
+    let marks: { n: number; ref: string; from?: string; suspect?: string[]; box: number[] }[] | undefined;
     if (i.marks) {
       const sn = await m.snap(s);
       const origin = s.driver.kind === 'desktop' ? (sn.nodes[0]?.box ?? { x: 0, y: 0 }) : { x: 0, y: 0 };
@@ -768,6 +768,10 @@ export const screenshot = defineOp({
         if (x >= img.width || y >= img.height || x + n.box.w <= 0 || y + n.box.h <= 0) return false;
         return true;
       });
+      // Each box in the colour of where its node came from: the tree's own, another source (OCR,
+      // pixels, an override), or suspect (the sources disagree).
+      const tintOf = (n: (typeof chosen)[number]) =>
+        n.suspect?.length ? MARK_TINTS.suspect : n.src ? MARK_TINTS.source : MARK_TINTS.tree;
       drawMarks(
         img,
         chosen.map((n) => ({
@@ -775,12 +779,15 @@ export const screenshot = defineOp({
           y: n.box!.y - origin.y,
           w: n.box!.w,
           h: n.box!.h,
+          tint: tintOf(n),
         })),
       );
       buf = encodePng(img);
       marks = chosen.map((n, idx) => ({
         n: idx + 1,
         ref: n.ref,
+        ...(n.src ? { from: n.src } : {}),
+        ...(n.suspect?.length ? { suspect: n.suspect } : {}),
         box: [
           Math.round(n.box!.x - origin.x),
           Math.round(n.box!.y - origin.y),

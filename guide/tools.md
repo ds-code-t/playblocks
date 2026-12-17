@@ -25,7 +25,7 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 
 - `screenshot_diff` reports the percent changed, a shift or a new region, and the boxes. It does not return the picture. With no picture named it compares the screen now with the session's last `screenshot` (the unmarked one, when `--marks` drew on it). Next: `shots_text` when the question is the words.
 - `shots_text` reads words and boxes (Windows OCR; another platform says it cannot). Next: `find` the control those words name.
-- `screenshot --marks` returns the picture pointer and a numbered list of the controls. Next: `find` or `act` on that control's name.
+- `screenshot --marks` returns the picture pointer and a numbered list of the controls; each box is coloured by where its node came from (red the tree's own, blue another source such as OCR, amber suspect: the sources disagree), and the list says `from` and `suspect` too. Next: `find` or `act` on that control's name.
 - `shots_diff --box x,y,w,h` limits a comparison to one region. Next: `screenshot_diff` on the live page when the session is still open.
 
 ## Compare

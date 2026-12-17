@@ -20,7 +20,16 @@ export interface MarkBox {
   y: number;
   w: number;
   h: number;
+  /** The box's colour (red unless given): where the node came from, in the snapshot's marks. */
+  tint?: [number, number, number];
 }
+
+/** The marks' colours by where a node came from: the tree's own red, another source blue, a suspect amber. */
+export const MARK_TINTS = {
+  tree: [220, 32, 32] as [number, number, number],
+  source: [40, 110, 230] as [number, number, number],
+  suspect: [230, 140, 0] as [number, number, number],
+};
 
 function put(img: Image, x: number, y: number, rgba: [number, number, number, number]): void {
   const ix = Math.round(x);
@@ -34,7 +43,7 @@ function put(img: Image, x: number, y: number, rgba: [number, number, number, nu
 }
 
 function stroke(img: Image, b: MarkBox): void {
-  const red: [number, number, number, number] = [220, 32, 32, 255];
+  const red: [number, number, number, number] = [...(b.tint ?? MARK_TINTS.tree), 255];
   const x0 = Math.round(b.x);
   const y0 = Math.round(b.y);
   const x1 = Math.round(b.x + b.w) - 1;

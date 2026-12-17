@@ -17,7 +17,7 @@ export {
   selectOne,
   setImageThreshold,
 } from './eval.ts';
-export { drawMarks, type MarkBox } from './marks.ts';
+export { drawMarks, MARK_TINTS, type MarkBox } from './marks.ts';
 export { looksLikeQuery, OPERANDS, type OperandKind, operandKind } from './operands.ts';
 export {
   crop,
