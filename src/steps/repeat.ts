@@ -4,7 +4,6 @@
 // or the bottom (checked after each pass, so the steps run once before the first check). Every
 // pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
 // a condition that never comes true an error instead of an endless loop: running out always throws.
-import { markLoop } from './remember.ts';
 import { stopIfTold, type TriggerItem } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { data, step } from '../data/index.ts';
@@ -13,7 +12,7 @@ import { resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from './settings.ts';
-import { currentScope, setLoopPass, useRow } from '../data/index.ts';
+import { currentScope, markLoop, setLoopPass, useRow } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 export type RepeatCondition = string | (() => unknown | Promise<unknown>);

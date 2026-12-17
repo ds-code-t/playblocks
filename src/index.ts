@@ -26,6 +26,12 @@ export {
   type StepOptions,
   step,
   yaml,
+  // Named values worked out by a definition, cached as each one says (once per pass of a loop, per
+  // step, per test, for a time), and the ready-made makers (a GUID, a number, a date …).
+  cache,
+  type DefinitionFn,
+  defineValue,
+  generate,
 } from './data/index.ts';
 export { type Category, registerCategory } from './describe/index.ts';
 // What the grammar's words mean: comparison modifiers, comparison words, quantifiers and acting

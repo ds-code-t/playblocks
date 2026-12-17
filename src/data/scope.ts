@@ -16,7 +16,7 @@ export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
  * A value map entry: beside each saved value, its
  * fixed id, when it was saved, where it was saved from (the step or flow), for the run map the test
  * that saved it last, and its attributes (masked in logs, masked in screenshots, masked in any case,
- * remembered; more as they come).
+ * and more as they come).
  */
 export interface ValueMeta {
   id: string;
@@ -231,7 +231,7 @@ export class Scope {
     return this.meta.get(key)?.holes;
   }
 
-  /** Add an attribute to a name's value map entry here (masked, remembered …). */
+  /** Add an attribute to a name's value map entry here (masked …). */
   mark(key: string, ...attrs: string[]): void {
     const m = this.meta.get(key);
     if (m) for (const a of attrs) if (!m.attrs.includes(a)) m.attrs.push(a);

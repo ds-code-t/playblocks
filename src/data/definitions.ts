@@ -1,5 +1,5 @@
 // Caching lives in the definition (batch 17, G166; lexicon "Resolution and caching", clash 3, Dan,
-// 2026-12-08 15:05 to 15:20, locked 15:30; replaces the Remember toggle of 2026-12-04).
+// 2026-12-08 15:05 to 15:20, locked 15:30).
 //
 // A value that is worked out (a timestamp, a GUID, a call) is a definition: a function whose own
 // logic decides, each time its name is used, whether to hand back its last value or make a new one.
@@ -364,7 +364,7 @@ const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
   (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > span(o.maxAge));
 
 /**
- * Ready-made caching definitions (the same cases Remember had, now definitions). Each wraps a maker:
+ * Ready-made caching definitions. Each wraps a maker:
  * `cache.oncePerPass(generate.guid())`.
  */
 export const cache = {

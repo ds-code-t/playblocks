@@ -41,8 +41,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
   Workbench side still needed: the swatch block with a picker (the library's `color` type, its `hex`, `rgb`, `hsl` and `color-name` forms and its perceptual comparison are built).
 - Word tags: many per word, a tag library per profile, a "shown in menus" switch, hidden locked tags such as `metadata` that `it` and `them` skip.
   Workbench side still needed: the "shown in menus" switch (the library's tags, the tag library per profile, `grammar.tags` and the locked hidden `metadata` tag that `it` and `them` pass over are built).
-- Caching chosen in each definition: once per loop pass, per parent step, per test, or for a time.
-  The ready-made caching is built (`cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime`, `once` with `defineValue`); what is left is deleting the step option `remember` (`src/steps/remember.ts`), which needs `examples/consumer/tests/playblocks-self-tests/S48-remember.spec.ts` moved to `defineValue` first (the GUI chat's folder) and Dan's yes to delete an exported option.
 - The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
 
 The editor:

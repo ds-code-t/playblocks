@@ -82,7 +82,10 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
 
 test('hints: a name saved with "as" that nothing after it uses', () => {
   const ids = (s: string[]) => hintsFor(s).filter((h) => h.id === 'unused-name');
-  assert.match(ids(['save "12" as "total"', 'log "done"'])[0]?.message ?? '', /"total" is saved here, but nothing/);
+  assert.match(
+    ids(['save "12" as "total"', 'log "done"'])[0]?.message ?? '',
+    /"total" is saved here, but nothing/,
+  );
   assert.equal(ids(['save "12" as "total"', 'log "{{total}}"']).length, 0);
   assert.equal(ids(['save "12" as "total", then log "{{ total }}"']).length, 0);
 });
