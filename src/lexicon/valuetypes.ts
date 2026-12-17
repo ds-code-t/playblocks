@@ -67,6 +67,11 @@ export interface ValueTypeDef {
   unit?: string;
   /** Its units, by their singular word, in plain-form units each: each unit is a variant of the type. */
   units?: Record<string, number>;
+  /**
+   * How a variant's own writing reads as its parent's (`$2 $1`: the pattern's groups, as a
+   * replacement): the parent reads the result, so the variant needs no reading of its own.
+   */
+  readsAs?: string;
 }
 
 /**
@@ -211,7 +216,7 @@ function inherited<K extends keyof ValueTypeDef>(name: string, key: K): ValueTyp
 
 /** Does the type have a plain form (its own reading or a parent's), so definitions compare and convert it? */
 export function hasReading(name: string): boolean {
-  return inherited(name, 'read') !== undefined;
+  return inherited(name, 'read') !== undefined || inherited(name, 'readsAs') !== undefined;
 }
 
 const unread = (p: unknown) => p === undefined || (typeof p === 'number' && Number.isNaN(p));
@@ -224,6 +229,14 @@ export function readAs(v: unknown, name: string): unknown {
   const seen = new Set<string>();
   for (let d = valueTypeDef(name); d && !seen.has(d.name); d = d.of ? valueTypeDef(d.of) : undefined) {
     seen.add(d.name);
+    // A variant that says how its writing reads as its parent's: rewritten, then read by the parent.
+    if (d.readsAs !== undefined && d.of && typeof v === 'string') {
+      const whole = new RegExp(`^(?:${d.pattern})$`, (d.flags ?? '').replace('g', ''));
+      if (whole.test(v.trim())) {
+        const p = readAs(v.trim().replace(whole, d.readsAs), d.of);
+        if (!unread(p)) return p;
+      }
+    }
     if (!d.read) continue;
     const p = d.read(v);
     if (!unread(p)) return p;

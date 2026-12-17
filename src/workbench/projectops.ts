@@ -424,20 +424,7 @@ export const dataEdit = defineOp({
 });
 
 /** A value type's parts only code can give, as `valuetypes.list` names them. */
-const VALUE_CODE_PARTS = [
-  'check',
-  'read',
-  'write',
-  'diff',
-  'distance',
-  'tolerance',
-  'near',
-  'step',
-  'unit',
-  'units',
-  'generate',
-  'parts',
-];
+const VALUE_CODE_PARTS = ['check', 'read', 'write', 'diff', 'distance', 'generate', 'parts'];
 
 /** The file a project's own value types are written to (a selectors file, read with the types). */
 export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
@@ -471,12 +458,21 @@ export const valueTypesList = defineOp({
           examples: d.examples ?? [],
           check: !!d.check,
           ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
+          ...(d.readsAs ? { readsAs: d.readsAs } : {}),
+          ...(d.tolerance !== undefined ? { tolerance: d.tolerance } : {}),
+          ...(d.step !== undefined ? { step: d.step } : {}),
+          ...(d.near ? { near: d.near } : {}),
+          ...(d.unit ? { unit: d.unit } : {}),
+          ...(d.units ? { units: d.units } : {}),
           generates: !!d.generate,
           parts: !!d.parts,
           // What only code says about it (how it reads, writes and compares values …): its names.
           code: VALUE_CODE_PARTS.filter(
             (k) =>
-              (d as unknown as Record<string, unknown>)[k] !== undefined && !(k === 'check' && d.mustMatch),
+              (d as unknown as Record<string, unknown>)[k] !== undefined &&
+              !(k === 'check' && d.mustMatch) &&
+              // Made up from its examples (a file's own way) is not code.
+              !(k === 'generate' && d.from && d.examples?.length),
           ),
           from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
         },
@@ -568,7 +564,22 @@ export const valueTypesSave = defineOp({
     mustMatch: { type: 'string', desc: 'a check: a regex the whole value must also match' },
     of: { type: 'string', desc: 'the value type it is a variant of' },
     about: { type: 'string', desc: 'one line on what it is' },
-    examples: { type: 'strings', desc: 'values it must recognise' },
+    examples: {
+      type: 'strings',
+      desc: 'values it must recognise (with no generator, it makes one up from these)',
+    },
+    readsAs: {
+      type: 'string',
+      desc: 'how its match reads as the writing of the type it is a variant of: a replacement of the pattern\'s groups ("$2 $1")',
+    },
+    tolerance: {
+      type: 'number',
+      desc: 'how far apart two values may be and still be equal, on the plain scale',
+    },
+    step: { type: 'number', desc: 'the precision it compares at, on the plain scale' },
+    near: { type: 'json', desc: 'what "about" allows: { fraction, by } (a share of the value, at least by)' },
+    unit: { type: 'string', desc: 'the unit a bare number of it is in (one of its units)' },
+    units: { type: 'json', desc: 'its units: { word: size on the plain scale }' },
     profile: {
       type: 'string',
       desc: "the profile's own (profiles/<name>/valuetypes.selectors.yaml), in force where the profile is; may give a shipped type again",
@@ -584,6 +595,12 @@ export const valueTypesSave = defineOp({
       of?: string;
       about?: string;
       examples?: string[];
+      readsAs?: string;
+      tolerance?: number;
+      step?: number;
+      near?: { fraction?: number; by?: number };
+      unit?: string;
+      units?: Record<string, number>;
     },
     ctx,
   ) {
@@ -601,10 +618,18 @@ export const valueTypesSave = defineOp({
       ...(i.of ? { of: i.of } : {}),
       ...(i.about ? { about: i.about } : {}),
       ...(i.examples?.length ? { examples: i.examples } : {}),
+      ...(i.readsAs ? { readsAs: i.readsAs } : {}),
+      ...(i.tolerance !== undefined ? { tolerance: i.tolerance } : {}),
+      ...(i.step !== undefined ? { step: i.step } : {}),
+      ...(i.near ? { near: i.near } : {}),
+      ...(i.unit ? { unit: i.unit } : {}),
+      ...(i.units ? { units: i.units } : {}),
     };
     const file = valueTypesFile(ctx.cwd, i.profile);
     const scope = i.profile && i.profile !== 'default' ? { profile: i.profile } : {};
-    defineValueType({ name: i.name, ...def, from: file }, scope);
+    // Read as a file reads it, so what is saved is what loads (and a bad part is refused here).
+    const { valueTypeFromFile } = await import('../steps/index.ts');
+    defineValueType(valueTypeFromFile(file, i.name, def), scope);
     const re = new RegExp(`^(?:${def.pattern})$`, def.flags);
     const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
     const bad = (i.examples ?? []).filter((x) =>

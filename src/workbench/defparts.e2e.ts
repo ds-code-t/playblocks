@@ -44,6 +44,7 @@ const TYPES = [
   '        click it',
   '    lookTokens:',
   '      - deal',
+  '    note: made by hand',
   '    variants:',
   '      - name: wide',
   '        find: css=.promo.wide',
@@ -89,6 +90,7 @@ test('an element type opens with a block per part; saved untouched, its file is 
     'in',
     'near',
     'verb',
+    'lookToken',
     'kept',
   ]);
   // A query part is query blocks: all of css .promo and NOT css .hidden.

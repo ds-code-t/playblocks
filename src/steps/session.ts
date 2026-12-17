@@ -545,32 +545,77 @@ function profileValueTypeFiles(root: string): string[] {
 
 /**
  * A file's value types: valueTypes: { order-id: { pattern, flags,
- * mustMatch, of, about, examples } }, or a name and its pattern alone. A file in a profile
- * folder gives that profile's own (profiles/default: the project's).
+ * mustMatch, of, about, examples, readsAs, tolerance, near, step, unit, units } }, or a name and
+ * its pattern alone. A file in a profile folder gives that profile's own (profiles/default: the
+ * project's). What a file can say is data: a variant written differently from its parent says how
+ * its match reads as the parent's writing (`readsAs: "$2 $1"`, the pattern's groups as a
+ * replacement); with no generator of its own, a type makes one up from its examples.
  */
+export function valueTypeFromFile(
+  file: string,
+  name: string,
+  d: unknown,
+): import('../lexicon/index.ts').ValueTypeDef {
+  const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
+  const bad = (what: string) => new PbError('E_INPUT', `${file}: value type "${name}": ${what}`);
+  if (typeof def?.pattern !== 'string') throw bad('needs a pattern (a regex)');
+  const num = (k: string) => {
+    const v = def[k];
+    if (v === undefined) return {};
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw bad(`${k} is a number, 0 or more`);
+    return { [k]: v };
+  };
+  let near: { fraction?: number; by?: number } | undefined;
+  if (def.near !== undefined) {
+    const n = def.near as Record<string, unknown>;
+    if (!n || typeof n !== 'object' || Object.keys(n).some((k) => k !== 'fraction' && k !== 'by'))
+      throw bad('near is { fraction, by } (what "about" allows: a fraction of the value, and at least by)');
+    for (const k of ['fraction', 'by'])
+      if (n[k] !== undefined && (typeof n[k] !== 'number' || (n[k] as number) < 0))
+        throw bad(`near.${k} is a number`);
+    near = n as { fraction?: number; by?: number };
+  }
+  let units: Record<string, number> | undefined;
+  if (def.units !== undefined) {
+    const u = def.units as Record<string, unknown>;
+    if (!u || typeof u !== 'object' || Object.values(u).some((x) => typeof x !== 'number' || !(x > 0)))
+      throw bad('units are { word: size }, each size a number above 0 on the plain scale');
+    units = u as Record<string, number>;
+  }
+  if (def.unit !== undefined && typeof def.unit !== 'string') throw bad('unit is a word (one of its units)');
+  if (def.readsAs !== undefined && (typeof def.readsAs !== 'string' || typeof def.of !== 'string'))
+    throw bad(
+      'readsAs is a replacement ("$2 $1") that turns its match into the writing of the type it is a variant of (of)',
+    );
+  const flags = typeof def.flags === 'string' ? def.flags : undefined;
+  const examples = Array.isArray(def.examples) ? def.examples.map(String) : undefined;
+  return {
+    name,
+    pattern: def.pattern,
+    ...(flags ? { flags } : {}),
+    ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
+    ...(typeof def.of === 'string' ? { of: def.of } : {}),
+    ...(typeof def.about === 'string' ? { about: def.about } : {}),
+    ...(examples ? { examples } : {}),
+    ...num('tolerance'),
+    ...num('step'),
+    ...(near ? { near } : {}),
+    ...(typeof def.unit === 'string' ? { unit: def.unit } : {}),
+    ...(units ? { units } : {}),
+    ...(typeof def.readsAs === 'string' ? { readsAs: def.readsAs } : {}),
+    // Made up from its examples, when it has some.
+    ...(examples?.length ? { generate: () => examples[Math.floor(Math.random() * examples.length)]! } : {}),
+    from: file,
+  };
+}
+
 async function defineValueTypesFrom(root: string, file: string, valueTypes: unknown): Promise<void> {
   if (valueTypes === undefined) return;
   const { defineValueType } = await import('../lexicon/index.ts');
   const rel = relative(root, file).split(sep);
   const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
-  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>)) {
-    const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
-    if (typeof def?.pattern !== 'string')
-      throw new PbError('E_INPUT', `${file}: value type "${name}" needs a pattern (a regex)`);
-    defineValueType(
-      {
-        name,
-        pattern: def.pattern,
-        ...(typeof def.flags === 'string' ? { flags: def.flags } : {}),
-        ...(typeof def.mustMatch === 'string' ? { mustMatch: def.mustMatch } : {}),
-        ...(typeof def.of === 'string' ? { of: def.of } : {}),
-        ...(typeof def.about === 'string' ? { about: def.about } : {}),
-        ...(Array.isArray(def.examples) ? { examples: def.examples.map(String) } : {}),
-        from: file,
-      },
-      profile && profile !== 'default' ? { profile } : {},
-    );
-  }
+  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>))
+    defineValueType(valueTypeFromFile(file, name, d), profile && profile !== 'default' ? { profile } : {});
 }
 
 export async function loadSelectorFiles(root: string): Promise<void> {

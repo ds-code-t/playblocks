@@ -980,6 +980,36 @@ window.pbBlocks = (() => {
       values: ['error', 'warning', 'info', 'success'],
       on: 'type',
     },
+    {
+      id: 'textOnly',
+      label: 'found by its text alone, whatever element holds it',
+      kind: 'flag',
+      key: 'textOnly',
+      on: 'type',
+    },
+    {
+      id: 'columnOnly',
+      label: 'named only through a column header',
+      kind: 'flag',
+      key: 'columnOnly',
+      on: 'type',
+    },
+    { id: 'data', label: 'found inside a value, never on the page', kind: 'flag', key: 'data', on: 'type' },
+    {
+      id: 'formsConfirmed',
+      label: 'its word forms are confirmed by a person',
+      kind: 'flag',
+      key: 'formsConfirmed',
+      on: 'type',
+    },
+    { id: 'lookToken', label: 'its look shows by the class', kind: 'list', key: 'lookTokens', on: 'type' },
+    {
+      id: 'fingerprint',
+      label: 'it is drawn with the path fingerprint',
+      kind: 'list',
+      key: 'fingerprints',
+      on: 'type',
+    },
   ];
   /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header. */
   const DEF_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'narrowedTo'];
@@ -998,7 +1028,12 @@ window.pbBlocks = (() => {
           row.appendField(new B.FieldTextInput(''), 'V');
           break;
         case 'number':
-          row.appendField(new B.FieldNumber(300, 0), 'V');
+          row.appendField(new B.FieldNumber(0, 0), 'V');
+          break;
+        case 'map-number':
+          row.appendField(new B.FieldTextInput('hour'), 'K');
+          row.appendField(p.after);
+          row.appendField(new B.FieldNumber(1, 0), 'V');
           break;
         case 'choice':
           row.appendField(new B.FieldDropdown(p.values.map((v) => [v, v])), 'V');
@@ -1069,6 +1104,42 @@ window.pbBlocks = (() => {
     { id: 'flags', label: 'the pattern’s flags', kind: 'text', key: 'flags', on: 'value' },
     { id: 'mustMatch', label: 'and the whole value must match', kind: 'text', key: 'mustMatch', on: 'value' },
     { id: 'example', label: 'an example', kind: 'list', key: 'examples', on: 'value' },
+    {
+      id: 'readsAs',
+      label: 'its match reads as its parent’s writing',
+      kind: 'text',
+      key: 'readsAs',
+      on: 'value',
+      menu: 'how it reads as the type it is a variant of ("$2 $1")',
+    },
+    {
+      id: 'tolerance',
+      label: 'two values within',
+      kind: 'number',
+      key: 'tolerance',
+      after: 'of each other are equal',
+      on: 'value',
+    },
+    { id: 'step', label: 'it compares at a precision of', kind: 'number', key: 'step', on: 'value' },
+    {
+      id: 'nearFraction',
+      label: '"about" allows a share of',
+      kind: 'number',
+      key: 'near.fraction',
+      after: 'of the value',
+      on: 'value',
+    },
+    { id: 'nearBy', label: '"about" allows at least', kind: 'number', key: 'near.by', on: 'value' },
+    { id: 'unit', label: 'a bare number of it is in', kind: 'text', key: 'unit', on: 'value' },
+    {
+      id: 'units',
+      label: 'one',
+      kind: 'map-number',
+      key: 'units',
+      after: 'is',
+      on: 'value',
+      menu: 'a unit: its word and its size on the plain scale',
+    },
   ];
   for (const p of VALUE_PARTS) {
     p.block = `pv_${p.id}`;

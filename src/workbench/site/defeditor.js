@@ -142,10 +142,14 @@
     try {
       if (p.kind === 'text' || p.kind === 'list') b.setFieldValue(String(value ?? ''), 'V');
       if (p.kind === 'csv') b.setFieldValue([].concat(value ?? []).join(', '), 'V');
-      if (p.kind === 'number') b.setFieldValue(Number(value ?? 300), 'V');
+      if (p.kind === 'number' || p.kind === 'map-number')
+        b.setFieldValue(Number(value ?? (p.key === 'relations.near' ? 300 : 0)), 'V');
       if ((p.kind === 'choice' || p.kind === 'map-choice') && value !== undefined)
         b.setFieldValue(String(value), 'V');
-      if ((p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'verb') && k !== undefined)
+      if (
+        (p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'map-number' || p.kind === 'verb') &&
+        k !== undefined
+      )
         b.setFieldValue(String(k), 'K');
     } catch {}
     b.initSvg();
@@ -179,7 +183,12 @@
       const v = getPath(def, key);
       if (v === undefined || v === null || v === false || v === '') continue;
       if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
-      else if (p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'verb')
+      else if (
+        p.kind === 'map-query' ||
+        p.kind === 'map-choice' ||
+        p.kind === 'map-number' ||
+        p.kind === 'verb'
+      )
         for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
       else if (p.kind === 'fixed') {
         if (v === p.value) put(newPart(p));
@@ -235,7 +244,12 @@
         case 'number': {
           const was = getPath(base ?? {}, key);
           const n = Number(b.getFieldValue('V'));
-          setPath(out, key, was !== undefined && Number(was) === n ? was : String(n));
+          // A relation's distance is written as text (`near: "300"`), a value type's numbers as numbers.
+          setPath(
+            out,
+            key,
+            was !== undefined && Number(was) === n ? was : key.startsWith('relations.') ? String(n) : n,
+          );
           break;
         }
         case 'choice':
@@ -250,6 +264,11 @@
           const k = String(b.getFieldValue('K') ?? '').trim();
           const q = readQuery(b);
           if (k && q) setIn(out, key, k, q);
+          break;
+        }
+        case 'map-number': {
+          const k = String(b.getFieldValue('K') ?? '').trim();
+          if (k) setIn(out, key, k, Number(b.getFieldValue('V')));
           break;
         }
         case 'map-choice': {
@@ -566,7 +585,7 @@
       holder.type === 'pb_typedef' ? 'type' : holder.type === 'pb_valuetypedef' ? 'value' : 'variant';
     const have = new Set();
     for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) have.add(b.type);
-    const many = new Set(['list', 'map-query', 'map-choice', 'verb']);
+    const many = new Set(['list', 'map-query', 'map-choice', 'map-number', 'verb']);
     return tableOf(holder).filter(
       (p) => (p.on === 'both' || p.on === on) && (many.has(p.kind) || !have.has(p.block)),
     );
@@ -706,14 +725,15 @@
     if (found) root.getField('NAME').setEnabled?.(false);
     const conn = root.getInput('PARTS').connection;
     let prev = null;
+    const put = (b) => {
+      (prev ? prev.nextConnection : conn).connect(b.previousConnection);
+      prev = b;
+    };
     for (const p of window.pbBlocks.VALUE_PARTS) {
-      const v = d[p.key];
+      const v = getPath(d, p.key);
       if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
-      for (const x of p.kind === 'list' ? [].concat(v) : [v]) {
-        const b = newPart(p, { value: x });
-        (prev ? prev.nextConnection : conn).connect(b.previousConnection);
-        prev = b;
-      }
+      if (p.kind === 'map-number') for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
+      else for (const x of p.kind === 'list' ? [].concat(v) : [v]) put(newPart(p, { value: x }));
     }
     if (!found && !d.pattern) {
       const b = newPart(
@@ -761,6 +781,12 @@
         ...(v.of ? { of: v.of } : {}),
         ...(v.about ? { about: v.about } : {}),
         ...(v.examples?.length ? { examples: v.examples } : {}),
+        ...(v.readsAs ? { readsAs: v.readsAs } : {}),
+        ...(v.tolerance !== undefined ? { tolerance: v.tolerance } : {}),
+        ...(v.step !== undefined ? { step: v.step } : {}),
+        ...(v.near ? { near: v.near } : {}),
+        ...(v.unit ? { unit: v.unit } : {}),
+        ...(v.units ? { units: v.units } : {}),
         ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
       });
       $('#def-note').textContent = 'Saved: every example is recognised.';

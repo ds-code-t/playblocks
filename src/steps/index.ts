@@ -143,7 +143,7 @@ export {
   type StepMode,
   usePage,
 } from './run.ts';
-export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles } from './session.ts';
+export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles, valueTypeFromFile } from './session.ts';
 export {
   AUDIT_CATEGORIES,
   AUDIT_MODES,
