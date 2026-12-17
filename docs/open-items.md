@@ -44,7 +44,7 @@ The editor:
 - The menus' grammar check (`sentence.read`, which greys refused offers and the tree's leaves) knows the project's own element types (its root `*.selectors.yaml` files) but not those of a profile folder (`profiles/<name>/types.selectors.yaml`), which the profile loader reads only at run time: a type defined there, and its `accepts`, are unknown to the editor's checks.
 - The query view: clicking a query draws what it means on the page (nested boxes for `in` and `with`, the picked item lit, the claim last). The query object itself (one outlined block, folded with its parts, opened in place) is built.
 - Deltas on references: the pill keeps its own colour; editing asks "change just here / make my own copy / edit the original"; the changes show as a tree (the library side exists).
-- Exporting any profile or block's resolved view as a standalone root profile, each item's origin kept as a note.
+- Exporting a block's own resolved view (the settings and profile on one block) as a standalone profile: a profile's is built (`profile.export`, the profile menu's "Export as a standalone profile…").
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
 
 Agents and the Workbench window:

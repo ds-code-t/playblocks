@@ -328,7 +328,25 @@
       isTest && ['Profile for this test', profileForTest],
       p !== SHIPPED && ['Copy from another profile…', copyFrom],
       p !== SHIPPED && p !== ROOT && ['Effective view', () => window.pbOpenProfileView?.(nameOf(p))],
+      p !== SHIPPED && ['Export as a standalone profile…', () => exportProfile(p)],
     ]);
+  }
+  /** The resolved view of a profile written as a profile of its own, each entry's origin noted. */
+  async function exportProfile(p) {
+    const v = await window.pbInline.form(
+      box(),
+      `${labelOf(p)} as a standalone profile: everything in force here that is not PlayBlocks' own, each with where it came from`,
+      [{ name: 'to', label: 'New profile', value: `${labelOf(p)} standalone`.replace(/\//g, ' ') }],
+      'Export',
+    );
+    if (!v?.to) return;
+    try {
+      const [r] = await call('profile.export', { name: nameOf(p), to: v.to.trim() });
+      status(`Exported ${r.entries} entries to ${r.profile} (${r.files.join(', ')})`);
+      await show(ptrOf(r.profile));
+    } catch (err) {
+      status(err.message, true);
+    }
   }
 
   // ---- the two tabs: Blocks (what lands on the canvas) and Definitions (what shapes a run) ----
