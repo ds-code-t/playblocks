@@ -5,7 +5,7 @@ import { definitionOf, modifierNames, storedMode } from '../lexicon/index.ts';
 
 /**
  * The comparison modifier an adverb names: the adverb itself, when a modifier of that name is
- * defined (shipped: loosely, precisely, literally, numerically; a project's own with
+ * defined (shipped: loosely, precisely, literally, numerically, alphanumerically; a project's own with
  * `defineDefinition('modifier', 'accent-blindly', …)` in its blocks).
  */
 export function modifierOf(adverb: string | undefined): string | undefined {
@@ -14,8 +14,8 @@ export function modifierOf(adverb: string | undefined): string | undefined {
 }
 
 /** What each comparing adverb binds to: the value the runner stores (the Workbench menus). */
-export function comparingAdverbs(): [string, 'normal' | 'ignore-case' | 'exact'][] {
-  return modifierNames().flatMap((w): [string, 'normal' | 'ignore-case' | 'exact'][] => {
+export function comparingAdverbs(): [string, 'normal' | 'ignore-case' | 'exact' | 'letters'][] {
+  return modifierNames().flatMap((w): [string, 'normal' | 'ignore-case' | 'exact' | 'letters'][] => {
     const m = storedMode(w);
     return m ? [[w, m]] : [];
   });

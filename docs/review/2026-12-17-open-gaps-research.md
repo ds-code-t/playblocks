@@ -190,12 +190,6 @@ The judgment-call lists in open items wait for Dan's review; research cannot set
 - How it fits: the switch is a part of a tag's definition. In the Workbench it belongs in the profile's tree, on the tag's entry, as a check box that writes the tag's definition through `grammar.tags`. The step menus then leave out words whose tags are off.
 - What is left: (Small to medium) the switch and the menus reading it.
 
-**Caching chosen in each definition: deleting the `remember` option.**
-
-- Decided: the ready-made caching is built. `remember` goes once `S48-remember.spec.ts` uses `defineValue`.
-- What is left: (Small) move S48, then delete `src/steps/remember.ts`.
-- **Needs Dan:** his yes to delete an exported option, as the item says.
-
 **The describe module's own reader (`parseDescription`).**
 
 - Decided: one reader by construction, and principle 24.

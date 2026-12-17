@@ -887,7 +887,10 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
  * `loosely` is ignore-case, `literally` is exact, `numerically` is the ordinary comparison.
  * Anything else stays with the lexicon.
  */
-function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exact' | 'plain' | undefined {
+function heldValueCompare(
+  subject: Operand,
+  claim: Claim,
+): 'ignore-case' | 'exact' | 'letters' | 'plain' | undefined {
   if (subject.kind !== 'value' || claim.kind !== 'couple' || claim.object.kind !== 'value') return undefined;
   if (subject.quote === 'kind' || claim.object.quote === 'kind') return undefined;
   const mods = [subject.modifier, claim.object.modifier].filter((m): m is string => !!m);
@@ -895,9 +898,12 @@ function heldValueCompare(subject: Operand, claim: Claim): 'ignore-case' | 'exac
   if (!mods.length) return 'plain';
   const modes = mods.map((m) => {
     const stored = storedMode(m);
+    // A project's own modifier is compared by the modifier itself, not a held mode.
     return stored === 'normal' ? 'plain' : (stored ?? 'other');
   });
-  if (modes.includes('other') || (modes.includes('ignore-case') && modes.includes('exact'))) return undefined;
+  const kinds = new Set(modes.filter((m) => m !== 'plain'));
+  if (modes.includes('other') || kinds.size > 1) return undefined;
+  if (modes.includes('letters')) return 'letters';
   if (modes.includes('ignore-case')) return 'ignore-case';
   if (modes.includes('exact')) return 'exact';
   return 'plain';
@@ -1015,7 +1021,9 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
             ? { compare: 'ignore-case' as const }
             : items.some((x) => x.kind === 'value' && x.modifier && storedMode(x.modifier) === 'exact')
               ? { compare: 'exact' as const }
-              : {}),
+              : items.some((x) => x.kind === 'value' && storedMode(x.modifier) === 'letters')
+                ? { compare: 'letters' as const }
+                : {}),
         };
     }
   }
@@ -1078,7 +1086,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
         op: opOf(b.claim),
         value: valueText(b.claim.object),
         margin: b.margin,
-        ...(mode === 'ignore-case' || mode === 'exact' ? { compare: mode } : {}),
+        ...(mode !== 'plain' ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
       };
   }
@@ -1139,7 +1147,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
         subject: valueText(subject),
         op: opOf(b.claim),
         value: valueText(b.claim.object),
-        ...(mode === 'ignore-case' || mode === 'exact' ? { compare: mode } : {}),
+        ...(mode !== 'plain' ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
       };
   }

@@ -65,6 +65,7 @@ test('the compare and path menus are the adverbs the binder reads, one row per s
     ['(no adverb) / numerically', 'normal'],
     ['loosely', 'ignore-case'],
     ['literally / precisely', 'exact'],
+    ['alphanumerically', 'letters'],
   ]);
   assert.deepEqual(pathWords(), [
     ['(default path)', 'default'],

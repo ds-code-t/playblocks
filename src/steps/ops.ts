@@ -82,7 +82,10 @@ const QUOTES: Record<string, { quotes: string; rule: string }> = {
   normal: { quotes: 'double', rule: 'case kept; extra spaces and line breaks ignored' },
   'ignore-case': { quotes: 'single', rule: 'any case; extra spaces and line breaks ignored' },
   exact: { quotes: 'backtick', rule: 'exactly as written' },
-  letters: { quotes: 'tilde', rule: 'letters only; everything else ignored' },
+  letters: {
+    quotes: 'tilde',
+    rule: 'letters and digits only, any case; everything else ignored (the adverb alphanumerically)',
+  },
 };
 
 /**

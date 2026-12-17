@@ -42,7 +42,7 @@ export interface Description {
   byName?: boolean;
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
-  /** How the text matches, from its quotes: 'x' any case, `x` exact, ~x~ letters only; "x" normal. */
+  /** How the text matches, from its quotes: 'x' any case, `x` exact, ~x~ letters and digits only, any case; "x" normal. */
   mode?: MatchMode;
   /** A query that narrows the matches ("where" followed by a quoted query). */
   where?: string;

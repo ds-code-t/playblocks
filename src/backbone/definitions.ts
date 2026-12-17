@@ -1767,6 +1767,10 @@ export const WORDS: WordDef[] = [
         'The plain comparison, and the one used when none is written: spacing tidied, case counted, numbers compared as numbers.',
         'ensure the "Total" Text numerically equals "40.00"',
       ],
+      alphanumerically: [
+        'Compares only the letters and digits: spaces, punctuation and case are not counted.',
+        'ensure the "Code" Text alphanumerically equals "AB-12 c"',
+      ],
     },
     (k) => word('adverb', k, { group: 'comparing' }),
   ),

@@ -238,14 +238,18 @@ const counted = (line: string): string =>
       )
       .replace(
         // A number compared as a value (`ensure 5 is greater than 4`) is not a count.
-        /^((?:ensure|verify)(?: not)? |(?:if|else if|until) (?:verified |able to )?)(\d+) (?!(?:is|are|equals|does|contains|starts|ends|matches|loosely|literally|precisely|numerically)\b)(?=\S)/,
+        /^((?:ensure|verify)(?: not)? |(?:if|else if|until) (?:verified |able to )?)(\d+) (?!(?:is|are|equals|does|contains|starts|ends|matches|loosely|literally|precisely|numerically|alphanumerically)\b)(?=\S)/,
         '$1exactly $2 ',
       )
       .replace(/\b(has|have|with|without) (\d+) (?=\S|$)/g, '$1 exactly $2 '),
   );
 
 /** The held adverbs for the older quote styles: `'x'` is loosely, `` `x` `` literally. */
-const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', exact: 'literally' };
+const ADVERB: Record<string, string | undefined> = {
+  'ignore-case': 'loosely',
+  exact: 'literally',
+  letters: 'alphanumerically',
+};
 
 /**
  * The compare menu, built from what the binder reads: one row per value the runner stores,
@@ -255,7 +259,7 @@ const ADVERB: Record<string, string | undefined> = { 'ignore-case': 'loosely', e
  */
 export function compareWords(): [string, string][] {
   const rows: [string, string][] = [];
-  for (const value of ['normal', 'ignore-case', 'exact'] as const) {
+  for (const value of ['normal', 'ignore-case', 'exact', 'letters'] as const) {
     const first = value === 'normal' ? '(no adverb)' : ADVERB[value];
     if (!first) continue;
     const others = comparingAdverbs()
@@ -283,13 +287,7 @@ function writeStep0(given: StepAction): string {
   if (given.verb === 'assert' && given.expect === 'compare' && given.compare && given.subject !== undefined) {
     const adv = ADVERB[given.compare];
     const w = given.op ? OP_WORD[given.op] : undefined;
-    if (!adv || !w)
-      throw new NoWording(
-        writeAction(given),
-        given.compare === 'letters'
-          ? 'comparing letters only (`~x~`) has no wording in the grammar'
-          : 'this comparison has no adverb form',
-      );
+    if (!adv || !w) throw new NoWording(writeAction(given), 'this comparison has no adverb form');
     const v = (x: unknown) => `"${String(x).replace(/"/g, '\\"')}"`;
     const head = given.check === 'verify' ? 'verify' : 'ensure';
     const within = given.margin !== undefined ? ` within ${given.margin}` : '';
@@ -301,8 +299,7 @@ function writeStep0(given: StepAction): string {
   const tm = given.target && !('it' in given.target) ? (given.target as Description) : undefined;
   if (tm?.mode && tm.mode !== 'normal' && tm.text !== undefined && !/^\{\{/.test(tm.text)) {
     const adv = ADVERB[tm.mode];
-    if (!adv)
-      throw new NoWording(writeAction(given), 'matching letters only (`~x~`) has no wording in the grammar');
+    if (!adv) throw new NoWording(writeAction(given), 'this way of matching has no adverb form');
     const { mode: _m, text, exact: _e, ...rest } = tm;
     const marker = '\u0000LABEL\u0000';
     const out = writeStep0({ ...given, target: { ...rest, exact: true, text: marker } as Description });

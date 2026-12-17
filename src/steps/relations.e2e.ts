@@ -65,3 +65,9 @@ test('a way gives back what its verb promises: after a click done its way, it is
   assert.equal(await page.locator('.lg').getAttribute('data-clicked'), 'yes');
   assert.equal(own.element, 'the Logged Button');
 });
+
+test('alphanumerically: only the letters and digits count', async () => {
+  await run('ensure "ab 12-C" alphanumerically equals "AB-12 c"');
+  await assert.rejects(run('ensure "ab 12-C" equals "AB-12 c"'));
+  await assert.rejects(run('ensure "ab 13-C" alphanumerically equals "AB-12 c"'));
+});

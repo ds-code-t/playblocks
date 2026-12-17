@@ -37,7 +37,7 @@ export type Modifier = ((
   want: string,
   word: string,
   base: (have: string, want: string) => boolean,
-) => boolean) & { raw?: boolean; stored?: 'normal' | 'ignore-case' | 'exact' };
+) => boolean) & { raw?: boolean; stored?: 'normal' | 'ignore-case' | 'exact' | 'letters' };
 
 /** The comparison where a comparison names none and no setting chooses another. */
 export const DEFAULT_MODIFIER = 'numerically';
@@ -253,6 +253,20 @@ ship(
   'modifier',
   'numerically',
   modifier((h, w, _word, base) => base(h, w), { stored: 'normal' }),
+);
+/**
+ * Alphanumerically: only the letters and digits count, in any case. The runner compares it as the
+ * `letters` mode (describe's match modes); this is the lexicon's own reading of the same rule.
+ */
+const lettersOnly = (t: string) =>
+  t
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .toLowerCase();
+ship(
+  'modifier',
+  'alphanumerically',
+  modifier((h, w, _word, base) => base(lettersOnly(h), lettersOnly(w)), { stored: 'letters' }),
 );
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });

@@ -3,7 +3,7 @@
 //   "x"  normal: whitespace normalized, case kept
 //   'x'  ignore case: whitespace normalized, any case
 //   `x`  exact: the text exactly as written
-//   ~x~  letters only: everything but letters is ignored
+//   ~x~  letters and digits only (alphanumerically): everything else ignored, any case
 // Whitespace normalized: every run of spaces, tabs, line breaks and unusual spaces becomes one plain
 // space, and the ends are trimmed. The line-break rule: when the expected text has a line break,
 // line breaks are real and must line up (the spaces around them are still tidied); when it has
@@ -40,7 +40,7 @@ export function normalizeText(v: unknown, mode: MatchMode = 'normal', lines = fa
   const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
   if (mode === 'exact') return t;
   const u = t.normalize('NFC');
-  if (mode === 'letters') return u.replace(/[^\p{L}]+/gu, '');
+  if (mode === 'letters') return u.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
   const n = lines
     ? u
         .replace(/\r\n?/g, '\n')
@@ -81,9 +81,9 @@ export function namePattern(expected: string, mode: MatchMode = 'normal', how: M
   let flags = mode === 'ignore-case' ? 'iu' : 'u';
   if (mode === 'letters') {
     const letters = [...normalizeText(expected, 'letters')].map(escRe);
-    body = letters.join('[^\\p{L}]*');
-    flags = 'u';
-    const edge = '[^\\p{L}]*';
+    body = letters.join('[^\\p{L}\\p{N}]*');
+    flags = 'iu';
+    const edge = '[^\\p{L}\\p{N}]*';
     if (how === 'is') return new RegExp(`^${edge}${body}${edge}$`, flags);
     if (how === 'starts') return new RegExp(`^${edge}${body}`, flags);
     if (how === 'ends') return new RegExp(`${body}${edge}$`, flags);
