@@ -493,7 +493,10 @@
       }
       if (tries.length) {
         try {
-          const rs = await call('sentence.read', { lines: tries.map(([, l]) => l) });
+          const rs = await call('sentence.read', {
+            lines: tries.map(([, l]) => l),
+            profile: profileAt(block),
+          });
           tries.forEach(([n, line], k) => {
             const r = rs[k];
             if (!r.ok || r.refused)

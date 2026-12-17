@@ -214,7 +214,7 @@ export {
   signalCounts,
 } from './health.ts';
 export { type HealthItem, launchNameOf, runSettings } from './settings.ts';
-export { profileSettings } from './profiles.ts';
+export { ensureProfile, profileSettings } from './profiles.ts';
 export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 // Named elements on a page: naming a loop's member or a saved element, and finding
 // it again by `.live` (identity) or `.query` (its description).

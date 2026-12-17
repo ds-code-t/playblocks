@@ -40,7 +40,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
 
 The editor:
 
-- The menus' grammar check (`sentence.read`, which greys refused offers and the tree's leaves) knows the project's own element types (its root `*.selectors.yaml` files) but not those of a profile folder (`profiles/<name>/types.selectors.yaml`), which the profile loader reads only at run time: a type defined there, and its `accepts`, are unknown to the editor's checks.
 - Exporting a block's own resolved view (the settings and profile on one block) as a standalone profile: a profile's is built (`profile.export`, the profile menu's "Export as a standalone profile…").
 - Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
 

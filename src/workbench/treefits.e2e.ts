@@ -30,7 +30,8 @@ test('the tree greys what the selected thing does not take; a dragged leaf light
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'f.spec.ts': SPEC,
-    'categories.selectors.yaml':
+    // A type of the project's default profile folder: the editor's checks see it as the run does.
+    'profiles/default/types.selectors.yaml':
       'categories:\n  Badge:\n    css: .badge\n    accepts:\n      states: [visible, invisible]\n',
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });

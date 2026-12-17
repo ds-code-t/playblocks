@@ -433,6 +433,14 @@ window.pbSentence = (() => {
   const valueColour = (cut) =>
     cut && cut.open && cut.segs.length === 1 && cut.segs[0].t === 'text' ? colourOf(cut.segs[0].v) : null;
 
+  /**
+   * Lines read by the grammar under the profile of the block they belong to, so the types of that
+   * profile's folder (and their accepts) count, as they do when the lines run.
+   */
+  const readLines = (lines, block) => {
+    const profile = block && window.pbProfiles?.profileAt?.(block);
+    return call('sentence.read', { lines, ...(profile ? { profile } : {}) });
+  };
   /** A text field that says when its editor closes (the value is laid out again only then). */
   class PieceField extends B.FieldTextInput {
     onFinishEditing_(v) {
@@ -1215,7 +1223,7 @@ window.pbSentence = (() => {
           return;
         }
         try {
-          const [r] = await call('sentence.read', { lines: [text] });
+          const [r] = await readLines([text], line);
           line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
           line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
         } catch {}
@@ -1268,7 +1276,10 @@ window.pbSentence = (() => {
     }
     if (!offers.length) return;
     try {
-      const rs = await call('sentence.read', { lines: offers.map((o) => o.line) });
+      const rs = await readLines(
+        offers.map((o) => o.line),
+        block,
+      );
       const out = {};
       offers.forEach((o, k) => {
         // A line that reads may still pair a type with a state or a verb it does not take.
@@ -1307,7 +1318,7 @@ window.pbSentence = (() => {
   // ---- changing the structure ----
   /** Read a new line text and lay the line out again from it (a part clipped on or taken off). */
   async function relayLine(line, text) {
-    const [r] = await call('sentence.read', { lines: [text] });
+    const [r] = await readLines([text], line);
     if (!r.ok) {
       window.pbStatus?.(`The grammar does not read that: ${r.message}`, true);
       return false;
@@ -1538,7 +1549,7 @@ window.pbSentence = (() => {
         // A colon where the grammar takes one (after a phrase that finds something, or one an
         // inline if guards): the nested steps act inside it. Otherwise they run after it, in its step.
         const text = b.sentence_().replace(/\s*$/, '');
-        const [r] = await call('sentence.read', { lines: [`${text}:`] }).catch(() => [{ ok: false }]);
+        const [r] = await readLines([`${text}:`], b).catch(() => [{ ok: false }]);
         if (r.ok) b.colon_ = true;
         else b.nest_ = true;
       }
@@ -1655,7 +1666,7 @@ window.pbSentence = (() => {
     if (!all.length) return [];
     let rs = [];
     try {
-      rs = await call('sentence.read', { lines: all });
+      rs = await readLines(all, block);
     } catch {
       return [];
     }

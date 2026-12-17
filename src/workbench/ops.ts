@@ -59,6 +59,8 @@ import {
   readPieces,
   stepEngine,
   underTheHood,
+  currentSettings,
+  ensureProfile,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
@@ -347,10 +349,22 @@ export const sentenceRead = defineOp({
   tags: SPEC_READ,
   params: {
     lines: { type: 'strings', required: true, pos: 0, desc: 'the lines to read' },
+    profile: { type: 'string', desc: 'the profile the lines are under (default: the one in force)' },
   },
-  async run(i: { lines: string[] }, ctx) {
+  async run(i: { lines: string[]; profile?: string }, ctx) {
     await loadSelectorFiles(ctx.cwd);
-    const engine = stepEngine(ctx.cwd);
+    // The profile's own element types (its folder's *.selectors.yaml, their accepts) are in force,
+    // as they are when the lines run.
+    const name = i.profile ?? (currentSettings().profile as string | undefined);
+    try {
+      ensureProfile(name, ctx.cwd);
+    } catch {}
+    const parts = String(name ?? '')
+      .split(/[\\/]/)
+      .filter(Boolean);
+    const engine = stepEngine(ctx.cwd, [
+      ...new Set(['default', ...parts.map((_, k) => parts.slice(0, k + 1).join('/'))]),
+    ]);
     return i.lines.map((line) => {
       const r = readPieces(engine, line);
       if (!r.ok) return { ok: false, at: r.at, message: r.message };
