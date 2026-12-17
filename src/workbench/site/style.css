@@ -2396,3 +2396,17 @@ g.sb-value[data-pb-style="fixed"] > path {
 .pb-checklist label.other {
   font-style: italic;
 }
+
+/* Thin walls at rest; a click thickens the piece and the pieces holding it. */
+g.sb-line > .blocklyPath,
+g.sb-phrase > .blocklyPath,
+g.sb-value > .blocklyPath {
+  stroke-width: 1px;
+}
+g.sb-s.sb-held > .blocklyPath {
+  stroke-width: 3px;
+}
+/* A piece folded into a pill. */
+g.sb-s.blocklyCollapsed:not(.sb-query) > .blocklyPath {
+  stroke-width: 2px;
+}

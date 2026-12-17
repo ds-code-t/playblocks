@@ -793,6 +793,11 @@ window.pbSentence = (() => {
     },
   };
 
+  /** The fold arrows of a line's nested steps: open (▾) and folded (▸). */
+  const arrow = (d) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${d}" fill="#475569"/></svg>`)}`;
+  const ARROW_OPEN = arrow('M2 4h8l-4 5z');
+  const ARROW_SHUT = arrow('M4 2v8l5-4z');
   /** The × that takes a part off a query. */
   const CROSS = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M2 2l6 6M8 2l-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -909,6 +914,42 @@ window.pbSentence = (() => {
      * after it always ends in a colon (the steps under it are what it guards); any other line has
      * one only when it holds nested steps or was written with one.
      */
+    /** How many steps are nested under the line (the whole run under its C). */
+    nestedCount_() {
+      let n = 0;
+      for (let b = this.getInputTargetBlock('THEN'); b; b = b.getNextBlock()) n++;
+      return n;
+    },
+    /**
+     * A line's nested steps fold behind an arrow: ▾ open, ▸ folded with how many ("2 steps"). Folding
+     * is a view only: the file is the same either way.
+     */
+    foldMark_() {
+      const n = this.getInputTargetBlock('THEN') ? this.nestedCount_() : 0;
+      if (!n) {
+        if (this.getInput('FOLD')) this.removeInput('FOLD');
+        this.folded_ = false;
+        return;
+      }
+      if (!this.getInput('FOLD')) {
+        const arrow = new B.FieldImage(ARROW_OPEN, 12, 12, 'fold', () => this.foldNested_(!this.folded_));
+        arrow.SERIALIZABLE = false;
+        const count = new B.FieldLabel('');
+        this.appendDummyInput('FOLD').appendField(arrow, 'FOLD_ARROW').appendField(count, 'FOLD_COUNT');
+        this.moveInputBefore('FOLD', 'THEN');
+      }
+      this.getField('FOLD_ARROW').setValue(this.folded_ ? ARROW_SHUT : ARROW_OPEN);
+      this.getField('FOLD_COUNT').setValue(this.folded_ ? `${n} step${n === 1 ? '' : 's'}` : '');
+    },
+    /** Fold the nested steps behind the arrow, or open them again. */
+    foldNested_(on) {
+      const input = this.getInput('THEN');
+      if (!input) return;
+      this.folded_ = !!on;
+      input.setVisible(!on);
+      this.foldMark_();
+      if (this.rendered) this.render();
+    },
     refresh_() {
       const last = lastPhrase(this);
       const opener = last && ['sb_if', 'sb_else', 'sb_within'].includes(last.type);
@@ -931,6 +972,7 @@ window.pbSentence = (() => {
       if (!showThen && this.getInput('THEN') && !nested && !this.workspace.isDragging?.())
         this.removeInput('THEN');
       this.ghostElse_(last?.type === 'sb_if' && colon);
+      this.foldMark_();
       decorate(this);
       // Under the hood (human mode reaches past what a person sees): a light bluish outline and why.
       const hood = data(this).hood;
@@ -1793,6 +1835,31 @@ window.pbSentence = (() => {
   function watch(ws) {
     if (ws.pbSentenceWatched) return;
     ws.pbSentenceWatched = true;
+    // Thin walls at rest; a click thickens the piece and the pieces holding it.
+    let held = [];
+    ws.addChangeListener((e) => {
+      if (e.type !== B.Events.SELECTED) return;
+      for (const g of held) g.classList.remove('sb-held');
+      held = [];
+      for (let b = e.newElementId ? ws.getBlockById(e.newElementId) : null; b; b = b.getParent()) {
+        const g = b.getSvgRoot?.();
+        if (g?.classList.contains('sb-s')) {
+          g.classList.add('sb-held');
+          held.push(g);
+        }
+      }
+    });
+    // A double-click folds a piece into a pill, and opens a folded one (a code block edits instead).
+    ws.getParentSvg().addEventListener('dblclick', (e) => {
+      const g = e.target.closest?.('g.blocklyDraggable[data-id]');
+      const b = g && ws.getBlockById(g.getAttribute('data-id'));
+      if (!b || b.isInFlyout || !(isPhrase(b) || isLine(b) || b.type === 'sb_query')) return;
+      e.stopPropagation();
+      if (b.isCollapsed()) {
+        if (b.type === 'sb_query') zoom(b);
+        else b.setCollapsed(false);
+      } else b.setCollapsed(true);
+    });
     // A press on an if's "+ else" adds the else line; it never starts a drag of the line.
     ws.getParentSvg().addEventListener(
       'pointerdown',
