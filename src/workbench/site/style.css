@@ -1828,12 +1828,14 @@ g.sb-s {
 g.sb-line {
   --c: #475569;
 }
+/* An action's colour, shaded by the type it acts on (--shade and --tone, set by look.js). */
 g.sb-do {
-  --c: #16a34a;
+  --c0: #16a34a;
+  --c: color-mix(in srgb, var(--c0) calc(100% - var(--shade, 0%)), var(--tone, #000));
 }
 /* Save, wait, log …: an action that does not work the page is muted. */
 g.sb-do.sb-r-rest {
-  --c: #5f8a74;
+  --c0: #5f8a74;
 }
 g.sb-check {
   --c: #ea580c;

@@ -38,10 +38,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
 
 - The describe module still reads a description itself (`parseDescription`, for agents' `find` and the selection queries): fold it into the backbone's reading.
 
-The editor:
-
-- Colour by what an action acts on (Dan: an action's colour shaded by the type of its subject and object): not built; an action's colour is its verb's (working the page or quiet).
-
 Agents and the Workbench window:
 
 - Split with each half its own tabs (locked 2026-12-16): Split right puts a file beside the open test on the one canvas. Two halves, each with its own tabs, need a second canvas, and the Workbench reaches its canvas as one workspace everywhere (`pbWorkspace`, in about thirty modules): give the canvas an owner per half first.
