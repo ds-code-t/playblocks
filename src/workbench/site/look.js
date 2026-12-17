@@ -429,7 +429,9 @@ window.pbLook = (() => {
   // ---- run marks: set by the log view and the live run, drawn by paint ----
   // The run writes each phrase in its own words ("wait 1 second" for "wait for 1 second", "log … as
   // warn" for "warn …"), so a phrase event is matched to a phrase by the words they share, in order.
-  const SMALL = new Set(['the', 'a', 'an', 'then', 'for', 'as', 'is', 'to', 'into', 'of', 'in', 'and', 'on']);
+  // The small words skipped: the grammar's own (its articles, joiners, context words and the fixed
+  // words of its templates: the schema's smallWords), so the match follows the grammar in force.
+  const SMALL = { has: (w) => (window.pbSchema?.smallWords ?? []).includes(w) };
   const words = (s) =>
     new Set(
       String(s ?? '')

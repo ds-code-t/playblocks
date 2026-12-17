@@ -33,11 +33,11 @@ import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
-import { KIND_LABELS, wordsOffMenus } from '../backbone/index.ts';
+import { DEFINITIONS, KIND_LABELS, TEMPLATES, WORDS, wordsOffMenus } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
-import { STEP_DEFS } from './run.ts';
+import { SLOT_TYPES, STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
   launchRows,
@@ -240,6 +240,21 @@ export const schemaOp = defineOp({
         ),
         ...Object.fromEntries(DEF_KINDS.flatMap((k) => (k.group ? [[k.id, k.group]] : []))),
       },
+      // The grammar's small words: its articles, context words, `is` and `does`, its joiners and the
+      // words between steps (the run's phrase is matched to its block by the other words).
+      smallWords: [
+        ...new Set(
+          [
+            ...WORDS.filter((w) => ['article', 'relation', 'be', 'do'].includes(w.kind)).map((w) => w.key),
+            ...DEFINITIONS.joiners,
+            ...[...(TEMPLATES.find((t) => t.id === 'mark.step')?.pattern.matchAll(/'([a-z]+)'/g) ?? [])].map(
+              (m) => m[1],
+            ),
+          ].flatMap((x) => x.toLowerCase().split(/\s+/)),
+        ),
+      ],
+      // The types a project step's slot may have.
+      slotTypes: SLOT_TYPES,
       // What a failure does, and when a code condition is true (the library's modes), in words.
       ifItFails: IF_IT_FAILS,
       trueWhen: TRUE_WHEN,

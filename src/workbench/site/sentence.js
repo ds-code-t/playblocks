@@ -101,11 +101,10 @@ window.pbSentence = (() => {
     for (const w of relationWords()) out.add(w);
     return [...out].map((w) => ` ${w} `);
   };
-  const DETS = () => [...new Set(['the', 'a', ...words('quantifier'), 'all'])];
-  const POSITIONS = () => [
-    ...['1st', '2nd', '3rd', '4th', '5th'],
-    ...words('position').filter((w) => ['first', 'last', 'next', 'previous'].includes(w)),
-  ];
+  // The grammar's own words: its articles and quantifiers, and its position words after the first
+  // few counted ones (an ordinal is any number written as one).
+  const DETS = () => [...new Set([...words('article'), ...words('quantifier')])];
+  const POSITIONS = () => [...['1st', '2nd', '3rd', '4th', '5th'], ...words('position')];
   const TYPES = () => words('type');
   const VERBS = () => words('verb');
 

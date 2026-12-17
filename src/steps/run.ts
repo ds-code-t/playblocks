@@ -2130,9 +2130,21 @@ export interface StepContext {
  * { override: true } is given. Example:
  *   defineStep(/log in as "(.+)"/, async ({ page }, user) => { ... });
  */
+/** The types a project step's slot may have: the Workbench builds each slot's field from its type. */
+export const SLOT_TYPES = [
+  'text',
+  'number',
+  'boolean',
+  'choice',
+  'colour',
+  'element',
+  'key',
+  'date',
+] as const;
+
 /** A typed slot of a project step: the Workbench builds its field from this. */
 export interface SlotDef {
-  type: 'text' | 'number' | 'boolean' | 'choice' | 'colour' | 'element' | 'key' | 'date';
+  type: (typeof SLOT_TYPES)[number];
   help?: string;
   /** choice: the values the dropdown offers. */
   values?: string[];

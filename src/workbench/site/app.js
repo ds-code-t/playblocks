@@ -2968,7 +2968,8 @@
         (n) => st.params.find((p) => p.name === n) ?? { name: n, type: 'text', help: '', values: '' },
       );
     };
-    const TYPES = ['text', 'number', 'boolean', 'choice', 'colour', 'element', 'key', 'date'];
+    // A slot's types: the library's (SLOT_TYPES, src/steps/run.ts), from the schema.
+    const TYPES = window.pbSchema?.slotTypes ?? [];
     const drawB = () =>
       draw(
         html`<label>Make a <select id="builder-kind" @change=${(e) => {
