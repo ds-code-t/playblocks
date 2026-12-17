@@ -2634,8 +2634,8 @@ interface WalkStep {
 /** Run a guided walkthrough; each step ends when the person does its action on its target. */
 async function runWalk(
   ctx: OpContext,
-  s: Session,
-  m: SessionManager,
+  s: Session | undefined,
+  m: SessionManager | undefined,
   c: Collab,
   id: string,
   steps: WalkStep[],
@@ -2644,6 +2644,24 @@ async function runWalk(
   const done: { n: number; target: string }[] = [];
   try {
     for (const [k, st] of steps.entries()) {
+      // A step in the Workbench window: drawn there, and done when the person clicks the target.
+      if (st.target.startsWith('wb:')) {
+        await placeInWindow(
+          c,
+          [
+            { kind: 'spotlight', target: st.target },
+            { kind: 'badge', target: st.target, n: k + 1 },
+            { kind: 'comment', target: st.target, text: st.text },
+          ],
+          true,
+        );
+        await c.gui({ action: 'guide', waitClick: st.target }, timeout);
+        done.push({ n: k + 1, target: st.target });
+        c.log('guide.step', { id, n: k + 1 });
+        continue;
+      }
+      if (!s || !m)
+        throw new PbError('E_STATE', `step ${k + 1} is on a page, and no browser session is open`);
       const { placed } = await resolvePlacements(
         ctx,
         s,
@@ -2688,8 +2706,11 @@ async function runWalk(
     throw e;
   } finally {
     c.doers.clear();
-    await c.toPage(s, { type: 'walk', ref: '' });
-    await c.place(s, [], true);
+    if (s) {
+      await c.toPage(s, { type: 'walk', ref: '' });
+      await c.place(s, [], true);
+    }
+    await clearWindow(c);
   }
   return done;
 }
@@ -2711,9 +2732,12 @@ export const walkthrough = defineOp({
     ...sessionParam,
   },
   async run(i: { steps: WalkStep[]; timeout: number; wait?: boolean; session?: string }, ctx) {
-    const { s, c, m } = await sessionWithOverlay(ctx, i.session);
+    // A walkthrough wholly in the Workbench window (wb: targets) needs no browser session.
+    const inWindow = i.steps.every((st) => st.target.startsWith('wb:'));
+    const page = inWindow ? undefined : await sessionWithOverlay(ctx, i.session);
+    const c = page?.c ?? collabOf(ctx);
     const id = c.id('g');
-    const run = runWalk(ctx, s, m, c, id, i.steps, i.timeout);
+    const run = runWalk(ctx, page?.s, page?.m, c, id, i.steps, i.timeout);
     if (i.wait) return run;
     run.catch(() => {});
     return { id };
@@ -2767,6 +2791,32 @@ export const demo = defineOp({
     },
     ctx,
   ) {
+    // A demonstration wholly in the Workbench window (wb: targets) needs no browser session.
+    const inWindow = i.steps.every((st) => st.target.startsWith('wb:'));
+    if (inWindow) {
+      const c = collabOf(ctx);
+      const done: string[] = [];
+      try {
+        for (const st of i.steps) {
+          const label = st.label ?? `${st.action} ${st.target}`;
+          await placeInWindow(
+            c,
+            [
+              { kind: 'highlight', target: st.target },
+              { kind: 'label', target: st.target, text: label },
+            ],
+            true,
+          );
+          await new Promise((r) => setTimeout(r, i.pause));
+          // The window's only action is a click, as the person would make it.
+          await c.gui({ action: 'guide', click: st.target });
+          done.push(label);
+        }
+      } finally {
+        await clearWindow(c);
+      }
+      return done;
+    }
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
     const before = c.control;
     c.control = 'agent';
@@ -2774,6 +2824,11 @@ export const demo = defineOp({
     const done: string[] = [];
     try {
       for (const st of i.steps) {
+        if (st.target.startsWith('wb:'))
+          throw new PbError(
+            'E_INPUT',
+            `a demonstration is on the page or in the Workbench, not both: ${st.target}`,
+          );
         const label = st.label ?? `${st.action} ${st.target}${st.text ? ` "${st.text}"` : ''}`;
         const {
           placed: [hl],

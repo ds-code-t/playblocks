@@ -531,7 +531,29 @@
     return null;
   }
 
+  /**
+   * A walkthrough step in the window: resolved when the person clicks the target themselves (the
+   * click goes through; it is theirs).
+   */
+  async function waitClick(target) {
+    const { el } = await elementOf(target, true);
+    return new Promise((resolve) =>
+      el.addEventListener('click', () => resolve({ clicked: target }), { once: true, capture: true }),
+    );
+  }
+  /** A demonstration step in the window: the target is clicked, as the person would. */
+  async function clickTarget(target) {
+    const { el } = await elementOf(target, true);
+    const r = el.getBoundingClientRect();
+    const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true };
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup'])
+      el.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, at));
+    el.click?.();
+    return { clicked: target };
+  }
   async function drive(e) {
+    if (e.waitClick) return waitClick(e.waitClick);
+    if (e.click) return clickTarget(e.click);
     if (e.clear) return clear();
     if (e.list) return list();
     if (e.card) return card(e.card);
