@@ -10,7 +10,7 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 ## Next: build what Dan locked on 2026-12-17 afternoon
 
-In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": the quote kinds go (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`); other spellings of a value are variants and `readsAs` goes; `defineStep` goes; `where` is a reserved word; the in-page fallback is refused when a run is locked to the most passive level.
+In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": the quote kinds go (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`); other spellings of a value are variants and `readsAs` goes; `defineStep` goes; `where` is a reserved word; the in-page fallback is refused when a run is locked to the most passive level. Then what Dan locked later that afternoon, under "Locked by Dan, 2026-12-17 late afternoon review": identity as one check (the same live element, then its id, then the query as written, the similarity guess left only in failure messages); one adverb list; no shading of actions by type; CC BY 4.0 allowed (GeoNames for the address city check); the dashboard's light index with a file per run; the timeline's version marks; the unsigned Windows helper's clear refusal message; release builds in a Windows GitHub Actions job.
 
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 
@@ -32,4 +32,4 @@ The core logic and the grammar are the master of every representation, the meta 
 
 Everything in `docs/review/2026-12-17-open-gaps-research.md` with a clear answer is built; the judgment calls made on the way are in `docs/open-items.md`, for review. What is left waits on Dan's answers (under "To decide with Dan" in `docs/open-items.md`) or on a Windows or Mac run (under "To run by hand").
 
-Left for Dan, no clear answer: the gallery's look; a lookalike in a renamed row; the action colour palette; CC BY 4.0; the dashboard's database dependency; SignPath and release builds; real cases for data expressions and new call adapters; overlays on desktop apps; dashboard versions and links.
+Left for Dan: the gallery's look; placeholders beyond values (a longer talk); business entities in the Workbench; get-and-save chaining.
