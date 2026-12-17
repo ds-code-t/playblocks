@@ -8,6 +8,10 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
+## Next: the one-master pass (Dan, 2026-12-17 11:27, principle 25)
+
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master, largest first: build them in that order, deleting each line when it is done.
+
 ## Next: what waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 
 Everything in `docs/review/2026-12-17-open-gaps-research.md` with a clear answer is built; the judgment calls made on the way are in `docs/open-items.md`, for review. What is left waits on Dan's answers (under "To decide with Dan" in `docs/open-items.md`) or on a Windows or Mac run (under "To run by hand").
