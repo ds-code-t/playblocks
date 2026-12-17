@@ -1192,13 +1192,6 @@ function check(p: unknown, where: string): SettingsPatch {
         'E_INPUT',
         `setting "comparison" in ${where} is a comparing adverb (loosely, precisely …)`,
       );
-    // A setting whose row has choices takes one of them (SETTING_ROWS: the panel's list is the check's).
-    const choices = settingChoices(k);
-    if (choices && typeof v !== 'object' && !choices.includes(v as string))
-      throw new PbError(
-        'E_INPUT',
-        `setting "${k}" in ${where} is ${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}`,
-      );
     if (k === 'autoScroll' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "autoScroll" in ${where} is true or false`);
     if (k === 'publish' && v !== 'off') {
@@ -1445,6 +1438,14 @@ function check(p: unknown, where: string): SettingsPatch {
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))
           throw new PbError('E_INPUT', `setting "focus.${j}" in ${where} is never, text or any`);
+    // A setting whose row has choices takes one of them (SETTING_ROWS: the panel's list is the
+    // check's). Last, so a setting that also takes a map has said so above.
+    const choices = settingChoices(k);
+    if (choices && typeof v !== 'object' && !choices.includes(v as string))
+      throw new PbError(
+        'E_INPUT',
+        `setting "${k}" in ${where} is ${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}`,
+      );
   }
   return p as SettingsPatch;
 }

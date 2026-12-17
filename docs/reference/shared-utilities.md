@@ -14,7 +14,7 @@ Never by hand: `replaceAll('\\', '/')`, `replace(/\\/g, '/')`, `split(sep).join(
 
 Every operation (`defineOp`: its parameters, tags and reply envelope) and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause).
 
-Public names: `activeTrial`, `allows`, `applyWhere`, `asLines`, `Availability`, `DEF_KINDS`, `DefEntry`, `DefinedAt`, `defineOp`, `DefKind`, `Effect`, `Envelope`, `ERROR_CODES`, `ErrorCode`, `ErrorInfo`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KIND_NAMES`, `kindId`, `lazyModule`, `missingPlaywright`, `Mode`, `noteTrialCall`, `OpContext`, `OpDef`, `opEntry`, `opExample`, `OpTags`, `Params`, `ParamSpec`, `ParamType`, `PbError`, `pickFields`, `ProgressNote`, `raceSignal`, `ReadOptions`, `Registry`, `surface`, `Surface`, `SURFACES`, `tagString`, `Tier`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `View`.
+Public names: `activeTrial`, `allows`, `applyWhere`, `asLines`, `Availability`, `DEF_KINDS`, `DefEntry`, `DefinedAt`, `defineOp`, `DefKind`, `Effect`, `ENTRY_SECTIONS`, `Envelope`, `ERROR_CODES`, `ErrorCode`, `ErrorInfo`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KIND_NAMES`, `kindId`, `lazyModule`, `LIST_SECTIONS`, `MAP_SECTIONS`, `missingPlaywright`, `Mode`, `noteTrialCall`, `OpContext`, `OpDef`, `opEntry`, `opExample`, `OpTags`, `Params`, `ParamSpec`, `ParamType`, `PbError`, `pickFields`, `ProgressNote`, `raceSignal`, `ReadOptions`, `Registry`, `surface`, `Surface`, `SURFACES`, `tagString`, `Tier`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `View`.
 
 ## `win-helper` (`src/win-helper/index.ts`)
 
