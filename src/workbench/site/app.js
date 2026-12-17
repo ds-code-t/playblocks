@@ -1918,39 +1918,39 @@
   // "If it fails" on every step, hidden while it is "stop the test" (a label shows otherwise).
   // The block's data changed: Save sees it (its signature differs), so nothing else is needed.
   const changed = (b) => b.render?.();
-  for (const [v, label] of [
-    ['stop', 'If it fails: stop the test'],
-    ['soft', 'If it fails: keep going but mark it failed'],
-    ['ignore', 'If it fails: keep going and ignore it'],
-  ])
-    menu(
-      `pb_fails_${v}`,
-      label,
-      ['pb_step', 'pb_line', 'pb_log', 'pb_run'],
-      (b) => {
-        window.pbBlocks.setFails(b, v);
-        changed(b);
-      },
-      3,
-    );
-  // "True when" on the if block: shown only when changed.
-  for (const [v, label] of [
-    ['', 'True when: as written'],
-    ['isTrue', 'True when: is true'],
-    ['hasValue', 'True when: has a value'],
-    ['hasNoValue', 'True when: has no value'],
-    ['works', 'True when: it works'],
-  ])
-    menu(
-      `pb_when_${v || 'written'}`,
-      label,
-      ['pb_if'],
-      (b) => {
-        window.pbBlocks.setTrueWhen(b, v);
-        changed(b);
-      },
-      3,
-    );
+  // The modes and their words are the library's (src/steps/modes.ts): the menus are made once the
+  // schema has them.
+  let modeMenusMade = false;
+  function modeMenus(sc) {
+    if (modeMenusMade || !sc?.ifItFails) return;
+    modeMenusMade = true;
+    for (const { mode: v, words } of sc.ifItFails)
+      menu(
+        `pb_fails_${v}`,
+        `If it fails: ${words}`,
+        ['pb_step', 'pb_line', 'pb_log', 'pb_run'],
+        (b) => {
+          window.pbBlocks.setFails(b, v);
+          changed(b);
+        },
+        3,
+      );
+    // "True when" on the if block: shown only when changed.
+    for (const [v, label] of [
+      ['', 'True when: as written'],
+      ...sc.trueWhen.map((h) => [h.helper, `True when: ${h.words}`]),
+    ])
+      menu(
+        `pb_when_${v || 'written'}`,
+        label,
+        ['pb_if'],
+        (b) => {
+          window.pbBlocks.setTrueWhen(b, v);
+          changed(b);
+        },
+        3,
+      );
+  }
   menu('pb_table_edit', 'Edit table…', ['pb_table'], (b) => editTable(b), 0);
   menu(
     'pb_pattern_add',
@@ -6022,6 +6022,7 @@
       window.pbSchema = sc;
       // What a definition is made of comes from the program: the part blocks are made from it.
       window.pbBlocks.registerParts?.(sc);
+      modeMenus(sc);
       return sc;
     });
   window.pbReloadSchema = loadSchema;

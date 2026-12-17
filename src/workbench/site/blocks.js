@@ -432,10 +432,17 @@ window.pbBlocks = (() => {
   }
 
   // ---- "if it fails" (hidden while it is "stop the test") and "true when" on the if block ----
-  const FAILS = {
-    soft: '⚠ if it fails: keep going, marked failed',
-    ignore: '↷ if it fails: ignore it (true or false)',
-  };
+  /** What a failure does, in words: the library's IF_IT_FAILS (src/steps/modes.ts), from the schema. */
+  const FAILS_MARK = { soft: '⚠', ignore: '↷' };
+  const FAILS = new Proxy(
+    {},
+    {
+      get: (_, v) => {
+        const m = (window.pbSchema?.ifItFails ?? []).find((x) => x.mode === v && x.mode !== 'stop');
+        return m ? `${FAILS_MARK[v] ?? ''} if it fails: ${m.words}`.trim() : undefined;
+      },
+    },
+  );
   /** Show or hide the small label that says a block does not stop the test when it fails. */
   function showFails(b) {
     const v = getData(b).ifItFails;
@@ -456,24 +463,34 @@ window.pbBlocks = (() => {
     showFails(b);
     b.render?.();
   }
-  const TRUE_WHEN = {
-    isTrue: 'true when: is true',
-    hasValue: 'true when: has a value',
-    hasNoValue: 'true when: has no value',
-    works: 'true when: it works',
-  };
+  /** When a code condition is true, in words: the library's TRUE_WHEN (src/steps/modes.ts). */
+  const TRUE_WHEN = new Proxy(
+    {},
+    {
+      get: (_, v) => {
+        const h = (window.pbSchema?.trueWhen ?? []).find((x) => x.helper === v);
+        return h ? `true when: ${h.words}` : undefined;
+      },
+      ownKeys: () => (window.pbSchema?.trueWhen ?? []).map((x) => x.helper),
+      getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+    },
+  );
   /** isTrue(x) / hasValue(x) / hasNoValue(x) / await works(() => x) -> [setting, x]. */
   function readCond(cond) {
     const c = cond.trim();
-    let m = /^(isTrue|hasValue|hasNoValue)\(([\s\S]*)\)$/.exec(c);
-    if (m && balanced(m[2])) return [m[1], m[2].trim()];
-    m = /^await\s+works\(\s*(?:async\s*)?\(\s*\)\s*=>\s*([\s\S]*)\)$/.exec(c);
-    if (m && balanced(m[1])) return ['works', m[1].trim()];
+    for (const h of window.pbSchema?.trueWhen ?? []) {
+      const m =
+        h.form === 'await'
+          ? new RegExp(`^await\\s+${h.helper}\\(\\s*(?:async\\s*)?\\(\\s*\\)\\s*=>\\s*([\\s\\S]*)\\)$`).exec(c)
+          : new RegExp(`^${h.helper}\\(([\\s\\S]*)\\)$`).exec(c);
+      if (m && balanced(m[1])) return [h.helper, m[1].trim()];
+    }
     return ['', cond];
   }
   function writeCond(how, inner) {
-    if (how === 'works') return `await works(() => ${inner})`;
-    return how ? `${how}(${inner})` : inner;
+    const h = (window.pbSchema?.trueWhen ?? []).find((x) => x.helper === how);
+    if (!h) return inner;
+    return h.form === 'await' ? `await ${how}(() => ${inner})` : `${how}(${inner})`;
   }
   function balanced(t) {
     let depth = 0;

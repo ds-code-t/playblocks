@@ -168,7 +168,9 @@ export const onPass = <T>(fn: () => Promise<T>) =>
  * the test ends failed, soft), or ignore (a try: the step gives back true or false and its error
  * stays on its record).
  */
-export type IfItFails = 'stop' | 'soft' | 'ignore';
+import type { IfItFails } from './modes.ts';
+
+export type { IfItFails };
 
 export interface Guarded<T> {
   ok: boolean;

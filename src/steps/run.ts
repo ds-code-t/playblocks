@@ -5234,7 +5234,7 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
 /** A hook's sentence: an ordinary step of its own, shown as "<moment>: <name>" in the report. */
 async function hookSentence(
   t: string,
-  ifItFails: 'stop' | 'soft' | 'ignore',
+  ifItFails: IfItFails,
   title: string,
   page: Page | undefined,
 ): Promise<unknown> {

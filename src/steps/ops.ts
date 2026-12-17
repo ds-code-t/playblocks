@@ -27,6 +27,7 @@ import {
 } from '../describe/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { AUDIT_CATEGORIES } from './audit.ts';
+import { IF_IT_FAILS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
@@ -239,6 +240,9 @@ export const schemaOp = defineOp({
         ),
         ...Object.fromEntries(DEF_KINDS.flatMap((k) => (k.group ? [[k.id, k.group]] : []))),
       },
+      // What a failure does, and when a code condition is true (the library's modes), in words.
+      ifItFails: IF_IT_FAILS,
+      trueWhen: TRUE_WHEN,
       // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
       wheneverOn: WHENEVER_ON,
       // What an audit covers (the audit module's categories).
