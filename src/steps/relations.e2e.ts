@@ -15,7 +15,9 @@ const PAGE = `
 <button style="position:absolute; left:20px; top:300px">B</button>
 <button class="sp" style="position:absolute; left:420px; top:300px">Far</button>
 <button class="tw" style="position:absolute; left:20px; top:400px"
-  onmouseover="this.dataset.hovered = 'yes'" onclick="this.dataset.clicks = String(Number(this.dataset.clicks || 0) + 1)">Twice</button>`;
+  onmouseover="this.dataset.hovered = 'yes'" onclick="this.dataset.clicks = String(Number(this.dataset.clicks || 0) + 1)">Twice</button>
+<button class="lg" style="position:absolute; left:20px; top:500px" onclick="this.dataset.clicked = 'yes'"
+  onmouseover="this.dataset.hov = 'yes'">Logged</button>`;
 
 let browser: Browser;
 let page: Page;
@@ -26,7 +28,7 @@ before(async () => {
   await page.setContent(PAGE);
 });
 after(async () => {
-  for (const n of ['Colour Box', 'Spaced Button', 'Twice Button']) unregisterCategory(n);
+  for (const n of ['Colour Box', 'Spaced Button', 'Twice Button', 'Logged Button']) unregisterCategory(n);
   await browser?.close();
 });
 const run = (s: string) => runSentence(page, s, { timeout: 1200 });
@@ -51,4 +53,15 @@ test('a verb done the type’s way runs each of its lines, it being the element 
   const b = page.locator('.tw');
   assert.equal(await b.getAttribute('data-hovered'), 'yes');
   assert.equal(await b.getAttribute('data-clicks'), '1');
+});
+
+test('a way gives back what its verb promises: after a click done its way, it is the element', async () => {
+  // Its last line acts on another element: the click still gives back the element it clicked.
+  registerCategory('Logged Button', {
+    css: '.lg',
+    verbs: { click: 'click it\nhover over the "Twice" Button' },
+  });
+  const own = (await run('click the Logged Button')) as { element?: string };
+  assert.equal(await page.locator('.lg').getAttribute('data-clicked'), 'yes');
+  assert.equal(own.element, 'the Logged Button');
 });

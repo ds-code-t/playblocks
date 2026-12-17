@@ -235,6 +235,7 @@ import {
   failureSlot,
   listOf,
   parseSentence,
+  VERB_RESULT,
   registerSentence,
   type StepAction,
   type Target,
@@ -5762,6 +5763,12 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
       },
       { box: true },
     );
+    // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
+    // element gives the element (`it` after it is the element), as the built-in one does.
+    if (VERB_RESULT[a.verb]?.shape === 'the element') {
+      ctx.prev = loc.first();
+      return { done: true, value: undefined };
+    }
     return { done: true, value };
   } finally {
     verbDepth--;
