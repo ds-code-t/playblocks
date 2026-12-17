@@ -31,9 +31,9 @@ export type PhraseKind = 'do' | 'check' | 'if' | 'else' | 'within' | 'other';
 /**
  * How a phrase is drawn, from the grammar alone: `quiet` when its verb carries the `quiet` tag (it
  * does not work the page), `loop` when a word in it carries the `repeats` tag (or it is a `whenever`
- * line, whose fixed word carries no tags), `actsOn` the type of the thing its action acts on.
+ * line, whose fixed word carries no tags).
  */
-export type PhraseLook = { quiet?: true; loop?: true; actsOn?: string };
+export type PhraseLook = { quiet?: true; loop?: true };
 
 export type PhrasePiece = { kind: PhraseKind; pieces: Piece[]; look?: PhraseLook };
 
@@ -277,13 +277,6 @@ function ownWords(n: N, out: string[] = []): string[] {
   return out;
 }
 const PHRASE_BASES = new Set(['step.act', 'step.check', 'cond.branch', 'cond.loop', 'else', 'opener']);
-/** The type an action acts on: its object's type (the first item's, in a list). */
-function actsOn(n: N): string | undefined {
-  const act = isNode(n.action) ? n.action : undefined;
-  let obj = act && isNode(act.obj) ? act.obj : undefined;
-  if (obj && Array.isArray(obj.items)) obj = (obj.items as unknown[]).find(isNode);
-  return obj && typeof obj.type === 'string' ? obj.type : undefined;
-}
 const tagSets = new WeakMap<Definitions, { quiet: Set<string>; repeats: Set<string> }>();
 function lookOf(n: N, defs: Definitions | undefined): PhraseLook | undefined {
   if (!defs) return undefined;
@@ -297,8 +290,6 @@ function lookOf(n: N, defs: Definitions | undefined): PhraseLook | undefined {
   const look: PhraseLook = {};
   if (base(n) === 'step.act' && act && t.quiet.has(act)) look.quiet = true;
   if (base(n) === 'step.whenever' || words.some((w) => t.repeats.has(w))) look.loop = true;
-  const on = base(n) === 'step.act' ? actsOn(n) : undefined;
-  if (on) look.actsOn = on;
   return Object.keys(look).length ? look : undefined;
 }
 

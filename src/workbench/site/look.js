@@ -375,41 +375,9 @@ window.pbLook = (() => {
       paintAll(ws);
     }, 30);
   }
-  // ---- an action's colour shaded by the type it acts on ----
-  // One rule for every type: the type's name picks one of five shades of the action's colour, so the
-  // same type always gives the same shade and a new type needs nothing. Which type it acts on is the
-  // grammar's reading (the phrase's look), never read again here. An action on no thing keeps
-  // its colour as it is.
-  const SHADES = [
-    [0, '#000'],
-    [18, '#000'],
-    [34, '#000'],
-    [18, '#fff'],
-    [34, '#fff'],
-  ];
-  /** The type an action acts on, as the grammar read it (the phrase's look). */
-  const typeActedOn = (b) => b.look_?.actsOn ?? '';
-  function shadeOf(type) {
-    if (!type) return SHADES[0];
-    let h = 2166136261;
-    for (const ch of type) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    return SHADES[h % SHADES.length];
-  }
-  function shadeAction(b) {
-    const root = b.getSvgRoot?.();
-    if (!root) return;
-    const type = typeActedOn(b);
-    const [amt, tone] = shadeOf(type);
-    root.style.setProperty('--shade', `${amt}%`);
-    root.style.setProperty('--tone', tone);
-    if (type) root.dataset.actsOn = type;
-    else delete root.dataset.actsOn;
-  }
-  window.pbShade = { typeOf: typeActedOn, shadeOf };
   function paintAll(ws) {
     if (!ws.rendered) return;
     const memo = new Map();
-    for (const b of ws.getAllBlocks(false)) if (b.type === 'sb_do' && !b.isDeadOrDying?.()) shadeAction(b);
     for (const b of ws.getAllBlocks(false)) if (isLine(b) && !b.isDeadOrDying?.()) paintLine(b, memo);
     ws.pbRelight?.();
   }
