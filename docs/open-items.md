@@ -90,6 +90,19 @@ Platforms:
   Tried on Playwright's Firefox 159 launched with `--remote-debugging-port=0` (the port is in the profile's `WebDriverBiDiServer.json`): `locateNodes` with `includeShadowTree: "all"` does give every closed root, and a sandbox can hand them to the capture; but once BiDi touches a page's DOM or scripts, Playwright's own `page.evaluate` in that page gives `undefined` for any result holding an array, so the capture breaks. It needs Playwright on stock Firefox over BiDi (not in its public API in 1.65) or a fix on Playwright's side.
 - Small experiments: Wayland on Linux, Firefox's WebDriver BiDi, Mac CI permissions.
 
+## Bugs (found by Dan in the Workbench, 2026-12-16 evening)
+
+Saving, closing and the unsaved dot need one look as a whole, not a fix each: one rule for when a tab is unsaved (its text differs from the file, whatever the file type), and one close path that asks Save, Discard or Cancel for the tab that is being closed.
+
+- The unsaved dot is wrong both ways: a `.cmd` file opened from Files shows the dot without any edit (likely any file type the code editor does not know, or its line endings), and a test edited on the canvas (a step moved or changed) shows no dot.
+- A tab with the dot cannot be closed from its ✕; only the Explorer closes it, and no Save, Discard or Cancel is asked.
+- The "unsaved edits" bar names the wrong file: closing a test tab, it named `workbench.cmd`, the last `.cmd` file opened.
+- Saving after an edit in a test gave a grammar error ("a colon mid-sentence") that the edit did not cause.
+- The block selection is lost whenever the canvas loses focus: a click anywhere outside it (a panel, a menu, Run, Play) clears it. It should stay until something else is selected.
+- Play from here does nothing when the selection was lost on the way to the button (see above).
+- Play from here skips every step before the playhead in a fresh browser, so a playhead after the "navigate to" step starts on an empty page and the first step fails.
+- Nothing shows that a run uses a browser nobody sees (headless): the only signs of a run are the moving step border, the play bar and the status line.
+
 ## To run by hand (Windows, attended)
 
 - The next direct-control round on the Windows laptop: the Phase 69 runs (the two-run stale-baseline test; the consumer test twice, once changed) and `watch` leaving out the agent's own input. Kept apart from the GUI run so a failure is easy to trace.
