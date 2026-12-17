@@ -40,9 +40,7 @@ test('a query part is taken off with its ×, the first of two', async (t: TestCo
   t.after(() => page.close());
   await page.goto(`${wb.url}&file=q.spec.ts`);
   await page.waitForSelector('body[data-opened="q.spec.ts"]');
-  assert.deepEqual(await lines(page), [
-    'click the "Save" Button that is enabled in the "Main" Section',
-  ]);
+  assert.deepEqual(await lines(page), ['click the "Save" Button that is enabled in the "Main" Section']);
   // Open the query (it is folded to one pill), then point at it.
   const at = await page.evaluate(() => {
     const q = (window as any).pbWorkspace
