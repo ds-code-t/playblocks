@@ -1416,6 +1416,13 @@ window.pbSentence = (() => {
     -2,
   );
   add(
+    'sb_ph_options',
+    'Adverbs and options ▸',
+    (b) => isPhrase(b) && !b.isInFlyout && !!lineOf(b),
+    (b) => openOptionsMenu(b),
+    -2,
+  );
+  add(
     'sb_q_take',
     (b) => `Take off "${b.getFieldValue?.(`FW${b.filters_.length - 1}`)?.trim() ?? ''} …"`,
     (b) => b?.type === 'sb_query' && b.filters_?.length > 0 && !b.isCollapsed(),
@@ -1539,6 +1546,131 @@ window.pbSentence = (() => {
   );
 
   /** The relation words as a small menu at the pointer, each greyed when the grammar refuses it. */
+  /** The kinds of word that say how a phrase is done: comparison adverbs and the options. */
+  const OPTION_KINDS = [
+    ['adverb', 'how'],
+    ['saveoption', 'saving'],
+    ['runoption', 'running'],
+    ['trackoption', 'tracking'],
+    ['endoption', 'ending'],
+  ];
+  /**
+   * Every way a phrase could take one of these words, each a line the grammar is asked about: the
+   * word in place of one of its kind already there, or put in at each gap between the phrase's
+   * pieces; and, for a word already there, the line without it. Only what the grammar reads is offered.
+   */
+  async function optionOffers(block) {
+    const line = lineOf(block);
+    if (!line) return [];
+    const text = line.sentence_();
+    const parts = block.tpl_.map((y, k) =>
+      y.slot !== undefined
+        ? operandText(block.getInputTargetBlock(`X${y.slot}`))
+        : block.getFieldValue(`W${k}`),
+    );
+    const isWord = block.tpl_.map((y) => y.slot === undefined);
+    const now = parts.join('');
+    const at = text.indexOf(now);
+    if (at < 0) return [];
+    const inLine = (phrase) => text.slice(0, at) + phrase + text.slice(at + now.length);
+    const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const has = (piece, w) => new RegExp(`(^|\\s)${esc(w)}(?=\\s|$)`).test(piece);
+    const cands = [];
+    for (const [kind, group] of OPTION_KINDS) {
+      const list = words(kind);
+      const here = list.filter((w) => parts.some((p, k) => isWord[k] && has(p, w)));
+      for (const w of list) {
+        const tries = [];
+        if (here.includes(w)) {
+          // Already there: offered as the way to take it off.
+          parts.forEach((p, k) => {
+            if (!isWord[k] || !has(p, w)) return;
+            const next = [...parts];
+            next[k] = p.replace(new RegExp(`(^|\\s)${esc(w)}(?=\\s|$)`), '').replace(/\s{2,}/g, ' ');
+            tries.push(next.join(''));
+          });
+          cands.push({ group, word: w, on: true, lines: tries.map(inLine) });
+          continue;
+        }
+        // In place of a word of its kind already there.
+        for (const o of here)
+          parts.forEach((p, k) => {
+            if (!isWord[k] || !has(p, o)) return;
+            const next = [...parts];
+            next[k] = p.replace(new RegExp(`(^|\\s)${esc(o)}(?=\\s|$)`), `$1${w}`);
+            tries.push(next.join(''));
+          });
+        // Put in at each gap after the phrase's first word.
+        for (let k = 1; k <= parts.length; k++) {
+          const left = parts.slice(0, k).join('');
+          const right = parts.slice(k).join('');
+          tries.push(`${left.replace(/\s*$/, '')} ${w}${right ? ` ${right.replace(/^\s*/, '')}` : ''}`);
+        }
+        cands.push({ group, word: w, on: false, lines: [...new Set(tries)].map(inLine) });
+      }
+    }
+    const all = cands.flatMap((c) => c.lines);
+    if (!all.length) return [];
+    let rs = [];
+    try {
+      rs = await call('sentence.read', { lines: all });
+    } catch {
+      return [];
+    }
+    let n = 0;
+    const out = [];
+    for (const c of cands) {
+      const got = c.lines.map(() => rs[n++]);
+      const k = got.findIndex((r) => r?.ok && !r.refused);
+      if (k >= 0) out.push({ group: c.group, word: c.word, on: c.on, line: c.lines[k] });
+    }
+    return out;
+  }
+  /** The phrase's adverbs and options as a menu: what fits here, the ones it has ticked to take off. */
+  async function openOptionsMenu(block) {
+    const offers = await optionOffers(block);
+    const menu = document.createElement('div');
+    menu.className = 'sb-menu sb-options';
+    if (!offers.length) {
+      const none = document.createElement('div');
+      none.className = 'sb-not-here';
+      none.textContent = 'the grammar takes no adverb or option here';
+      menu.append(none);
+    }
+    let group = '';
+    for (const o of offers) {
+      if (o.group !== group) {
+        group = o.group;
+        const head = document.createElement('div');
+        head.className = 'sb-not-here';
+        head.textContent = group;
+        menu.append(head);
+      }
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = `${o.on ? '✓ ' : ''}${o.word}`;
+      item.title = o.on ? `Take "${o.word}" off: ${o.line}` : o.line;
+      item.dataset.word = o.word;
+      item.onclick = async () => {
+        menu.remove();
+        const line = lineOf(block);
+        if (line) await relayLine(line, o.line);
+      };
+      menu.append(item);
+    }
+    const close = (e) => {
+      if (!menu.contains(e.target)) {
+        menu.remove();
+        document.removeEventListener('pointerdown', close, true);
+      }
+    };
+    const box = block.getSvgRoot().getBoundingClientRect();
+    menu.style.left = `${Math.round(box.left)}px`;
+    menu.style.top = `${Math.round(box.bottom + 4)}px`;
+    document.body.append(menu);
+    setTimeout(() => document.addEventListener('pointerdown', close, true));
+    return offers;
+  }
   function openFilterMenu(q) {
     const all = queryOffers(q).filter(([l]) => !QUERY_PARTS.includes(l));
     // What fits here first; what the grammar refuses here under a "not here" line.
@@ -1794,5 +1926,6 @@ window.pbSentence = (() => {
     lineChanged,
     starterPieces,
     appendPhrase,
+    optionsMenu: openOptionsMenu,
   };
 })();
