@@ -282,7 +282,7 @@ test('the pill editor is a magnifier: no dialog, no OK or Cancel, no Kind or Val
   assert.doesNotMatch(html, /id="pill-dialog"/);
   assert.match(html, /id="pill-magnifier"[^>]*hidden/);
   const js = readFileSync(join(import.meta.dirname, 'site', 'app.js'), 'utf8');
-  const body = js.slice(js.indexOf('function editPill(block)'), js.indexOf("$('#pill-kind')?.focus();"));
+  const body = js.slice(js.indexOf('function editPill(block'), js.indexOf("$('#pill-kind')?.focus();"));
   assert.doesNotMatch(body, /showModal|pill-ok|<label>Kind|<label>Value|<h3>Value/);
   assert.match(body, /aria-label="Kind"/);
   assert.match(body, /Blockly\.Events\.setGroup\(group\)/, 'one undo step for the whole visit');
