@@ -63,7 +63,13 @@ import {
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
 import { pluralOf } from '../lexicon/index.ts';
-import { categoryNames, typeDefinition } from '../describe/index.ts';
+import {
+  categoryNames,
+  type Description,
+  formatDescription,
+  parseDescription,
+  typeDefinition,
+} from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
@@ -2506,6 +2512,49 @@ export const guidePlace = defineOp({
   },
 });
 
+/**
+ * The query view: what a query means, drawn on the page. Each place it looks in or by (`in`, `with`,
+ * `near` …) is a labelled border, outermost first; the element it picks is lit; the claim, when the
+ * query is checked, is a label on it, last.
+ */
+export const queryView = defineOp({
+  name: 'query.view',
+  summary:
+    'Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported',
+  example: 'npx playblocks query.view \'the "Save" Button in the "Main" Section\' --claim "is enabled"',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    query: { type: 'string', required: true, pos: 0, desc: 'the query, as a step writes it' },
+    claim: { type: 'string', desc: 'what a check claims of it (is enabled), shown on it last' },
+    ...sessionParam,
+  },
+  async run(i: { query: string; claim?: string; session?: string }, ctx) {
+    const { s, c, m } = await sessionWithOverlay(ctx, i.session);
+    const d = parseDescription(i.query);
+    const items: PlaceInput[] = [];
+    const scopes = (x: Description) => {
+      for (const k of x.context) {
+        scopes(k.target);
+        items.push({
+          kind: 'border',
+          target: formatDescription(k.target),
+          text: `${k.rel} ${formatDescription(k.target)}`,
+        });
+      }
+    };
+    scopes(d);
+    items.push({ kind: 'highlight', target: i.query, text: 'this one' });
+    if (i.claim) items.push({ kind: 'label', target: i.query, text: i.claim });
+    const { placed, miss } = await resolvePlacements(ctx, s, m, c, items);
+    await c.place(s, placed, true);
+    return {
+      placed: placed.map((p) => ({ kind: p.kind, ref: p.ref, text: p.text })),
+      ...(miss.length ? { miss } : {}),
+    };
+  },
+});
+
 export const guideClear = defineOp({
   name: 'guide.clear',
   summary: 'Remove every placement',
@@ -3138,6 +3187,7 @@ export const ops: OpDef[] = [
   ask,
   guideCatalog,
   guidePlace,
+  queryView,
   guideClear,
   guideMode,
   guideList,

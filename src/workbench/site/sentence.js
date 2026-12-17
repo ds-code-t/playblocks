@@ -1832,6 +1832,21 @@ window.pbSentence = (() => {
   }
 
   /** The canvas's own wiring: a click opens a folded query, a selected block asks the grammar about its menus. */
+  /**
+   * The query view: a click on a query draws what it means on the page of the live browser (the
+   * places it looks in or by, the element it picks, the claim last). Without a browser, nothing.
+   */
+  function queryView(q) {
+    const query = queryText(q);
+    const ph = q.getParent();
+    let claim;
+    if (ph?.type === 'sb_check') {
+      const t = phraseText(ph);
+      const at = t.indexOf(query);
+      if (at >= 0) claim = t.slice(at + query.length).trim() || undefined;
+    }
+    call('query.view', { query, ...(claim ? { claim } : {}) }).catch(() => {});
+  }
   function watch(ws) {
     if (ws.pbSentenceWatched) return;
     ws.pbSentenceWatched = true;
@@ -1882,6 +1897,7 @@ window.pbSentence = (() => {
       }
       if (e.type === B.Events.CLICK && e.blockId) {
         const b = ws.getBlockById(e.blockId);
+        if (b?.type === 'sb_query' && !b.isInFlyout) queryView(b);
         if (b?.type === 'sb_query' && b.isCollapsed()) zoom(b);
       }
       if (e.type === B.Events.SELECTED && e.newElementId) {
@@ -1994,6 +2010,7 @@ window.pbSentence = (() => {
     starterPieces,
     appendPhrase,
     optionsMenu: openOptionsMenu,
+    queryView,
     optionOffers,
     lineOf,
   };
