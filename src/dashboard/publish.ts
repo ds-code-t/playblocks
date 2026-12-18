@@ -150,7 +150,7 @@ async function addAndBuild(
     age: 'started',
   });
   const deleted = applyToData(root, readRequests(project), retention);
-  await buildSite(records, root, { ...site, ledgerDirs: [ledger] });
+  await buildSite(records, root, { ...site, ledgerDirs: [ledger], light: true });
   // GitHub Pages runs Jekyll unless told not to; the dashboard has no Jekyll in it.
   writeFileSync(join(root, '.nojekyll'), '');
   // Every machine reads every machine's ledger entries: bring the shared files back.
@@ -281,6 +281,7 @@ export async function applyPublished(
       mode: 'published',
       ...(t.kind === 'pages' ? { repo: t.where } : {}),
       ledgerDirs: [join(data, 'ledger')],
+      light: true,
     });
     return r;
   };

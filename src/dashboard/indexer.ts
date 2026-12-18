@@ -464,3 +464,61 @@ export async function updateIndex(resultsDir: string, file: string, source = 'lo
   else rmSync(tmp, { force: true });
   return { ...t, file, changed };
 }
+
+/**
+ * The tables kept per run in a light index (`lightenIndex`): one row per step, log line, target,
+ * picture, style, counter or attachment. The rest stays in the index, so every filter but log text
+ * works from it alone.
+ */
+export const RUN_TABLES = ['steps', 'logs', 'targets', 'pictures', 'styles', 'counters', 'attachments'];
+/** How many lines of an error the light index keeps; the whole error is in the run's own file. */
+export const LIGHT_ERROR_LINES = 3;
+
+/** The folder of the runs' own files beside a light index. */
+export const RUN_FILES_DIR = 'details';
+/** Where a run's own file sits beside a light index: `details/<run id>.db`. */
+export function runFile(indexFile: string, run: string): string {
+  const parts = run.split('/');
+  return join(dirname(indexFile), RUN_FILES_DIR, ...parts.slice(0, -1), `${parts.at(-1)}.db`);
+}
+
+/**
+ * Make an index light (Dan, 2026-12-17): each run's steps, log lines and the like move to a file
+ * of the run's own (`runFile`, in `details/`), with its whole errors, fetched when the run is opened; the index
+ * keeps one light row per run (launch, test, times, result, tags, entities, versions, machine, the
+ * first lines of its errors), so a hosted dashboard loads little. Agents on the machine keep the
+ * full index (`.playblocks/dashboard/index.db`); the published site is light.
+ */
+export async function lightenIndex(file: string): Promise<{ runs: number }> {
+  const db = await open(file);
+  const runs = (db.prepare('SELECT id FROM runs').all() as { id: string }[]).map((r) => r.id);
+  rmSync(join(dirname(file), RUN_FILES_DIR), { recursive: true, force: true });
+  for (const id of runs) {
+    const to = runFile(file, id);
+    mkdirSync(dirname(to), { recursive: true });
+    rmSync(to, { force: true });
+    const one = await open(to);
+    one.exec(SCHEMA);
+    one.close();
+    db.prepare('ATTACH DATABASE ? AS one').run(to);
+    db.exec('BEGIN');
+    for (const t of [...RUN_TABLES, 'errors'])
+      db.prepare(`INSERT INTO one.${t} SELECT * FROM main.${t} WHERE run = ?`).run(id);
+    db.prepare("INSERT INTO one.meta (k, v) VALUES ('run', ?)").run(id);
+    db.exec('COMMIT');
+    db.exec('DETACH DATABASE one');
+  }
+  db.exec('BEGIN');
+  for (const t of RUN_TABLES) db.exec(`DELETE FROM ${t}`);
+  const errs = db.prepare('SELECT rowid, msg FROM errors').all() as { rowid: number; msg: string | null }[];
+  const cut = db.prepare('UPDATE errors SET msg = ? WHERE rowid = ?');
+  for (const e of errs) {
+    const lines = String(e.msg ?? '').split('\n');
+    if (lines.length > LIGHT_ERROR_LINES) cut.run(lines.slice(0, LIGHT_ERROR_LINES).join('\n'), e.rowid);
+  }
+  db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('light', '1')").run();
+  db.exec('COMMIT');
+  db.exec('VACUUM');
+  db.close();
+  return { runs: runs.length };
+}

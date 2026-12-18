@@ -14,7 +14,7 @@ import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep }
 import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { LEDGER_LOCAL, writeLedgerJson } from './admin.ts';
-import { buildIndex, type IndexStats } from './indexer.ts';
+import { buildIndex, type IndexStats, lightenIndex } from './indexer.ts';
 import { handleLive } from './live.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
@@ -55,6 +55,11 @@ export interface SiteOptions {
   repo?: string;
   /** Folders of ledger run files the admin page shows (default: the project's local ledger). */
   ledgerDirs?: string[];
+  /**
+   * A light index, for a site hosted elsewhere: each run's steps and log lines in a file of its own
+   * (`details/<run>.db`), fetched when the run is opened. The local hub's index stays whole.
+   */
+  light?: boolean;
 }
 
 /** Write the static site (app, sql.js, index.db) into outDir. */
@@ -71,6 +76,7 @@ export async function buildSite(
   const sq = sqljsDir();
   for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
+  if (opts.light) await lightenIndex(join(outDir, 'index.db'));
   // The Services page's data: the services list with its health history.
   writeServicesJson(resultsDir, outDir);
   writeTrialsJson(resultsDir, outDir);

@@ -356,6 +356,13 @@ li.bad {
   background: var(--bad);
   width: 3px;
 }
+/* Where PlayBlocks' version or an app's changes. */
+.mark.version {
+  background: #8a5cf6;
+  width: 3px;
+  top: -0.15rem;
+  height: 1.4rem;
+}
 .now {
   position: absolute;
   top: 0;

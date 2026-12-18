@@ -62,7 +62,7 @@
   /** Rows from every loaded source, each tagged with its source. */
   function q(sql, args = []) {
     const out = [];
-    for (const { name, db } of dbs) {
+    for (const { name, db, run } of dbs) {
       let st;
       try {
         st = db.prepare(sql);
@@ -70,7 +70,7 @@
         continue; // an older index (another source) without this table or column
       }
       st.bind(args);
-      while (st.step()) out.push({ ...st.getAsObject(), _src: name });
+      while (st.step()) out.push({ ...st.getAsObject(), _src: name, ...(run ? { _own: true } : {}) });
       st.free();
     }
     return out;
@@ -78,6 +78,37 @@
 
   // The Entities page (entities.js) asks the same index.
   window.pbQ = q;
+
+  // ---------- a light index: each run's own file, fetched when it is shown ----------
+  // A published index keeps one light row per run; a run's steps, log lines and whole errors are
+  // in `details/<run>.db` beside it, fetched when the run is opened or comes on screen.
+  const light = new Set();
+  const details = new Map();
+  const runUrl = (src, id) =>
+    new URL(`details/${id.split('/').map(encodeURIComponent).join('/')}.db`, new URL(src, location.href))
+      .href;
+  /** Fetch the own files of the shown runs that a light index left out; render again when they come. */
+  function needRuns(rows) {
+    const want = rows.filter((r) => r && light.has(r._src) && !details.has(r.id)).slice(0, 40);
+    if (!want.length) return;
+    for (const r of want) details.set(r.id, 'loading');
+    Promise.all(
+      want.map(async (r) => {
+        try {
+          const res = await fetch(runUrl(r._src, r.id));
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          dbs.push({
+            name: r._src,
+            db: new SQL.Database(new Uint8Array(await res.arrayBuffer())),
+            run: r.id,
+          });
+          details.set(r.id, 'done');
+        } catch {
+          details.set(r.id, 'failed');
+        }
+      }),
+    ).then(() => render());
+  }
 
   async function load() {
     SQL = SQL || (await initSqlJs({ locateFile: (f) => f }));
@@ -95,6 +126,15 @@
     }
     for (const d of dbs) d.db.close();
     dbs = loaded;
+    details.clear();
+    light.clear();
+    for (const d of loaded) {
+      try {
+        const st = d.db.prepare("SELECT v FROM meta WHERE k = 'light'");
+        if (st.step() && st.get()[0] === '1') light.add(d.name);
+        st.free();
+      } catch {}
+    }
     message(failed.length ? `Could not load: ${failed.join(', ')}` : '');
     $('#sources').textContent =
       `${dbs.length} source${dbs.length === 1 ? '' : 's'}: ${dbs.map((d) => d.name).join(', ')}`;
@@ -146,6 +186,10 @@
   function select() {
     const f = filters();
     const { sql, args } = where(f);
+    if ((f.set.log || f.not?.log) && light.size)
+      message(
+        'Log text is searched only in the runs opened so far: this published index keeps each run\'s log lines in the run\'s own file (on the machine, npx playblocks dashboard query "log:…" searches them all).',
+      );
     state.runs = q(
       `SELECT r.*, (SELECT count(*) FROM entities e WHERE e.run = r.id) AS n_entities,
               (SELECT count(*) FROM errors x WHERE x.run = r.id) AS n_errors
@@ -264,8 +308,11 @@
       return;
     }
     box.hidden = false;
+    needRuns([r]);
     const steps = q('SELECT * FROM steps WHERE run = ? ORDER BY idx', [r.id]);
-    const errors = q('SELECT * FROM errors WHERE run = ?', [r.id]);
+    // A light index and the run's own file both hold its errors: the whole ones, once loaded.
+    const allErrors = q('SELECT * FROM errors WHERE run = ?', [r.id]);
+    const errors = allErrors.some((e) => e._own) ? allErrors.filter((e) => e._own) : allErrors;
     const ents = q('SELECT * FROM entities WHERE run = ? ORDER BY at', [r.id]);
     const logs = q('SELECT * FROM logs WHERE run = ? ORDER BY at', [r.id]);
     const calls = q('SELECT * FROM calls WHERE run = ? ORDER BY at', [r.id]);
@@ -428,6 +475,39 @@ ${String(e.msg)
     return out;
   }
 
+  /**
+   * Where a version changes, by run (oldest first): PlayBlocks' own (the launch's) or an app's (read
+   * where the app's definition says). A run whose version differs from the run before it is marked.
+   */
+  function versionMarks(runs) {
+    const pb = new Map(q('SELECT id, playblocks_v FROM launches').map((l) => [l.id, l.playblocks_v]));
+    const apps = new Map();
+    for (const a of q('SELECT run, app, version FROM appversions ORDER BY at')) {
+      const list = apps.get(a.run) ?? [];
+      list.push(a);
+      apps.set(a.run, list);
+    }
+    const out = new Map();
+    let lastPb;
+    const lastApp = new Map();
+    for (const r of [...runs].sort((a, b) => a.start_ms - b.start_ms)) {
+      const said = [];
+      const v = pb.get(r.launch);
+      if (v) {
+        if (lastPb && v !== lastPb) said.push(`PlayBlocks ${lastPb} → ${v}`);
+        lastPb = v;
+      }
+      for (const a of apps.get(r.id) ?? []) {
+        const before = lastApp.get(a.app);
+        if (before && before !== a.version) said.push(`${a.app} ${before} → ${a.version}`);
+        lastApp.set(a.app, a.version);
+      }
+      if (said.length) out.set(r.id, said.join('; '));
+    }
+    return out;
+  }
+  window.pbVersionMarks = versionMarks;
+
   function renderTimeline() {
     const sc = scaleNow();
     const pct = (t) => `${(Math.min(1.02, Math.max(-0.02, sc.x(t))) * 100).toFixed(3)}%`;
@@ -445,6 +525,8 @@ ${String(e.msg)
     // launch, test, steps), each bar as wide as the time it took.
     const linked = linksOf(state.pick);
     const open = state.pick?.run;
+    needRuns(runs.filter((r) => r.id === open));
+    const versions = versionMarks(runs);
     const rows = [];
     for (const g of pbTimeline.launchGroups(runs)) {
       rows.push({ g });
@@ -459,10 +541,9 @@ ${String(e.msg)
     }
     const box = $('#timeline');
     const { from, to } = pbTimeline.visibleRows(box.scrollTop, box.clientHeight || 400, LANE, rows.length);
-    const ids = rows
-      .slice(from, to)
-      .filter((x) => x.r && !x.step)
-      .map((x) => x.r.id);
+    const shown = rows.slice(from, to).filter((x) => x.r && !x.step);
+    needRuns(shown.map((x) => x.r));
+    const ids = shown.map((x) => x.r.id);
     const marks = [];
     const add = (on, sql) => {
       if (on && ids.length) marks.push(...q(sql, [...ids, now]));
@@ -500,7 +581,11 @@ ${String(e.msg)
       const st = finished ? r.status : 'running';
       const end = Math.min(r.start_ms + r.ms, now);
       return html`<div class="lane ${cls}" style=${styleMap({ top })} data-run=${r.id}><span class="name">${r.title}${why ? html`<span class="why">${why}</span>` : nothing}</span>
-        <span class="track"><span class="bar ${st}" style=${styleMap({ left: pct(r.start_ms), width: `calc(${pct(end)} - ${pct(r.start_ms)})` })}></span>${marks
+        <span class="track"><span class="bar ${st}" style=${styleMap({ left: pct(r.start_ms), width: `calc(${pct(end)} - ${pct(r.start_ms)})` })}></span>${
+          versions.has(r.id)
+            ? html`<span class="mark version" style=${styleMap({ left: pct(r.start_ms) })} title=${versions.get(r.id)}></span>`
+            : nothing
+        }${marks
           .filter((x) => x.run === r.id)
           .map(
             (x) =>

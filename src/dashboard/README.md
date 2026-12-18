@@ -3,6 +3,7 @@
 One static web app over an index built from run records.
 
 - `buildIndex(resultsDir, file)` writes `index.db` (SQLite via `node:sqlite`): launches, runs, steps, entities, errors, logs, calls, tags. Always rebuildable.
+- A published dashboard's index is light (`lightenIndex`): one row per run (launch, test, times, result, tags, entities, versions, machine, the first lines of its errors), each run's steps, log lines and whole errors in `details/<run>.db` beside it, fetched when the run is opened or comes on screen in the timeline. The local hub's index (`.playblocks/dashboard/index.db`, which agents ask) stays whole. The timeline marks a run where PlayBlocks' version or an app's changed from the run before.
 - The app (`site/`: plain HTML/JS/CSS) loads `index.db` in the browser with sql.js. Filters: text, status, tag, entity (`kind=id`), error scope and text, launch, commit, run, time range. Views: list with detail, and a rewindable timeline. `?src=<url>` adds more sources (for example a shared, published index); rows are merged.
 - Agents ask the index directly: `dashboard query` (runs newest first with the total, filtered by status, title, entity, tag, error, or launch), `xref <element>` (every run, step, log line, error, and screenshot that touched an element), and `overlap` (runs that ran at the same time and share failure text). Each brings the index at `.playblocks/dashboard/index.db` up to date first.
 - The index is updated incrementally (`updateIndex`): only launches whose files changed are re-indexed. `buildIndex` rebuilds it from scratch.
