@@ -3,7 +3,7 @@
 status: ended
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T09:27:44Z
+last seen: 2026-12-18T09:27:50Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -71,3 +71,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T09:27:41Z released src-workbench-site-profiles-js
 - 2026-12-18T09:27:43Z released src-workbench-treefits-e2e-ts
 - 2026-12-18T09:27:44Z ended: Built the 2026-12-18 locks: tags, order and length words, identity by one trusted list, locale profiles, unreadable values; open-items sorted by what each waits on
+- 2026-12-18T09:27:50Z ended: Built the 2026-12-18 locks: tags, order and length words, identity by one trusted list, locale profiles, unreadable values; open-items sorted by what each waits on
