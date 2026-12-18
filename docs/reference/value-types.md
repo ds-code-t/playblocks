@@ -96,7 +96,7 @@ A state: something that is or is not true of a thing or a value now.
 | `focused` | Has the keyboard focus. | `ensure the "Email" Textbox is focused` |
 | `hidden` | It is not drawn on the page. | `ensure the "Details" Section is hidden` |
 | `inert` | Shown but out of reach, as behind an open dialog. | `ensure the "Main" Region is inert` |
-| `interactive` | Within reach: nothing covers it or holds it inert. | `ensure the "Pay" Button is interactive` |
+| `interactive` | Something a person acts on (a control, a link, or what sits inside one) that can be acted on now: not inert, not disabled. A plain label or text is not interactive. | `ensure the "Pay" Button is interactive` |
 | `invalid` | Marked wrong, as a field with an error is. | `ensure the "Email" Textbox is invalid` |
 | `invisible` | A person could not see it now. | `ensure the Loading is invisible` |
 | `maximized` | A window as big as the screen. | `ensure the "Notepad" Window is maximized` |

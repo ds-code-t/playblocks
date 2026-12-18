@@ -555,7 +555,7 @@ says what a thing is like now
 | `invalid` | word: `invalid` |  |  | field | Marked wrong, as a field with an error is. |
 | `valid` | word: `valid` |  |  | field | Not marked wrong. |
 | `inert` | word: `inert` |  |  | field | Shown but out of reach, as behind an open dialog. |
-| `interactive` | word: `interactive` |  |  | field | Within reach: nothing covers it or holds it inert. |
+| `interactive` | word: `interactive` |  |  | field | Something a person acts on (a control, a link, or what sits inside one) that can be acted on now: not inert, not disabled. A plain label or text is not interactive. |
 | `busy` | word: `busy` |  |  | field | Marked as loading. |
 | `current` | word: `current` |  |  | field | The current one of its set: the page, the step, the tab. |
 | `true` | word: `true` |  |  | value | A value that is true. |

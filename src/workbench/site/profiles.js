@@ -436,9 +436,10 @@
   let refused = new Map();
   let fitsGen = 0;
   /**
-   * The words that would make a line the grammar refuses with the selected block: a state or an
-   * action on a selected thing (`ensure <it> is <state>`, `<verb> <it>`), an adverb or option on a
-   * selected phrase. Each line is read by the grammar; the refused ones grey their leaf.
+   * The words that do not fit the selected block: a state the grammar refuses with a selected thing
+   * (`ensure <it> is <state>`, each line read by the grammar), a verb whose tag the thing's type does
+   * not carry, an element type that does not carry the selected action's tag, an adverb or option
+   * on a selected phrase. Their leaves grey, with the reason.
    */
   async function fitsSelected(block) {
     const gen = ++fitsGen;
@@ -448,11 +449,13 @@
     if (block?.type === 'sb_query' && Sn) {
       const thing = Sn.queryText(block);
       const tries = [];
-      for (const n of entries) {
-        if (n.defKind === 'state') tries.push([n, `ensure ${thing} is ${n.name}`]);
-        else if (n.defKind === 'verb' && n.example?.startsWith(`${n.name} the `))
-          tries.push([n, `${n.name} ${thing}`]);
-      }
+      for (const n of entries) if (n.defKind === 'state') tries.push([n, `ensure ${thing} is ${n.name}`]);
+      // Which verbs fit a thing comes from its type's tags.
+      try {
+        const fit = [].concat(await call('sentence.fits', { thing, profile: profileAt(block) }))[0] ?? {};
+        for (const n of entries)
+          if (n.defKind === 'verb' && fit.verbs?.[n.name]) next.set(`verb:${n.name}`, fit.verbs[n.name]);
+      } catch {}
       if (tries.length) {
         try {
           const rs = await call('sentence.read', {
@@ -467,6 +470,16 @@
         } catch {}
       }
     } else if (block && Sn?.isPhrase(block)) {
+      // The element types its verb fits come from their tags.
+      try {
+        const fit =
+          [].concat(
+            await call('sentence.fits', { phrase: Sn.phraseText(block), profile: profileAt(block) }),
+          )[0] ?? {};
+        for (const n of entries)
+          if (n.defKind === 'type' && fit.types?.[String(n.name).toLowerCase()])
+            next.set(`type:${n.name}`, fit.types[String(n.name).toLowerCase()]);
+      } catch {}
       const offers = await Sn.optionOffers(block);
       const fits = new Set(offers.map((o) => o.word));
       for (const n of entries)

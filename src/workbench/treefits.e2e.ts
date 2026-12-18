@@ -82,3 +82,44 @@ test('the tree greys what the selected thing does not take; a dragged leaf light
   });
   assert.equal(lit, '1');
 });
+
+test('tags filter both ways: a thing greys the verbs it does not take, an action the types', async (t: TestContext) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'f.spec.ts': `import { pb, test } from 'playblocks';
+
+test('f', async () => {
+  await pb('enter "Ada" into the "Name" Textbox');
+});
+`,
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(`${wb.url}&file=f.spec.ts`);
+  await page.waitForSelector('body[data-opened="f.spec.ts"]');
+  const leaf = (name: string) => page.locator(`.pf-entry:has(> .pf-row .name:text-is("${name}"))`).first();
+  // The Textbox selected: drag needs draggable, which a Textbox does not carry; enter fits.
+  await openKind(page, 'verb');
+  await page.evaluate(() => {
+    const q = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'sb_query');
+    q.select();
+  });
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.pf-entry.greyed')].some((e) => /\bdrag\b/.test(e.textContent ?? '')),
+  );
+  assert.match((await leaf('drag').getAttribute('title')) ?? '', /does not carry the tag draggable/);
+  assert.equal(await leaf('enter').evaluate((e) => e.classList.contains('greyed')), false);
+  // The enter phrase selected: a Checkbox does not carry typeable; the Textbox does.
+  await openKind(page, 'type');
+  await page.evaluate(() => {
+    const p = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'sb_do');
+    p.select();
+  });
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.pf-entry.greyed')].some((e) => /Checkbox/.test(e.textContent ?? '')),
+  );
+  assert.match((await leaf('Checkbox').getAttribute('title')) ?? '', /enter needs the tag typeable/);
+  assert.equal(await leaf('Textbox').evaluate((e) => e.classList.contains('greyed')), false);
+});

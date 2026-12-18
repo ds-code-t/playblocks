@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (389)
+## Operation (390)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -289,6 +289,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `select` | Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation | `npx playblocks select <file> <q>` |
 | `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
 | `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
+| `sentence.fits` | For a thing, the verbs it does not take (a verb needs a tag its type does not carry); for an action phrase, the element types that do not carry its verb's tag | `npx playblocks sentence.fits --thing 'the "Name" Textbox'` |
 | `sentence.read` | Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops | `npx playblocks sentence.read <lines>` |
 | `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
 | `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |

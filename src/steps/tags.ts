@@ -4,10 +4,10 @@
 // tags, for a project's own types too; a verb needing no tag fits every type. A tag may do a verb
 // its own way, after the type's own way.
 import type { TagDef } from '../backbone/index.ts';
-import { typeTags, type Variants, variantList } from '../describe/index.ts';
+import { categoryNames, typeTags, type Variants, variantList } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { stepDefinitions } from './core.ts';
-import { VERBS } from './grammar.ts';
+import { parseSentence, VERBS } from './grammar.ts';
 
 /** The tag library in force: every tag by name. */
 export function tagLibrary(cwd?: string): Record<string, TagDef> {
@@ -88,4 +88,38 @@ export function checkTypeTags(
       visit(v, `${path}, variant ${v.name ?? v.usual ?? '?'}`);
   };
   visit(def, '');
+}
+
+/**
+ * What fits, by tags, both ways (Dan, 2026-12-18): for a thing, the verbs whose tag its type does
+ * not carry; for an action phrase, the element types that do not carry its verb's tag. Each with
+ * the reason; the Workbench greys them.
+ */
+export function tagFits(i: { thing?: string; phrase?: string }): {
+  verbs: Record<string, string>;
+  types: Record<string, string>;
+} {
+  const verbs: Record<string, string> = {};
+  const types: Record<string, string> = {};
+  if (i.thing) {
+    const t = parseSentence(`hover over ${i.thing}`).actions[0]?.target as
+      | { category?: string; variant?: string }
+      | undefined;
+    if (t?.category) {
+      const has = typeTags(t.category, t.variant);
+      for (const w of stepDefinitions().words)
+        if (w.kind === 'verb' && w.needs && !has.includes(w.needs))
+          verbs[w.key] = `the ${t.category} does not carry the tag ${w.needs}, which ${w.key} needs`;
+    }
+  }
+  if (i.phrase) {
+    const a = parseSentence(i.phrase).actions[0];
+    const need = a ? verbNeeds(a.verb) : undefined;
+    if (need)
+      for (const name of categoryNames())
+        if (!name.includes('*') && !typeTags(name).includes(need))
+          types[name.toLowerCase()] =
+            `${verbWord(a!.verb)} needs the tag ${need}, which the ${name} type does not carry`;
+  }
+  return { verbs, types };
 }

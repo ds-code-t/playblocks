@@ -2442,7 +2442,7 @@ export const WORDS: WordDef[] = [
       valid: ['Not marked wrong.', 'ensure the "Email" Textbox is valid'],
       inert: ['Shown but out of reach, as behind an open dialog.', 'ensure the "Main" Region is inert'],
       interactive: [
-        'Within reach: nothing covers it or holds it inert.',
+        'Something a person acts on (a control, a link, or what sits inside one) that can be acted on now: not inert, not disabled. A plain label or text is not interactive.',
         'ensure the "Pay" Button is interactive',
       ],
       busy: ['Marked as loading.', 'ensure the "Orders" Table is busy'],

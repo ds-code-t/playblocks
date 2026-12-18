@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import { main } from '../cli/index.ts';
 import { registerCategory, typeTags, unregisterCategory } from '../describe/index.ts';
 import { defineValueType, valueTypeTags } from '../lexicon/index.ts';
-import { missingTag, tagLibrary, verbNeeds } from './tags.ts';
+import { missingTag, tagFits, tagLibrary, verbNeeds } from './tags.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -40,9 +40,10 @@ test('which verbs fit a type comes from its tags; a variant keeps its parent tag
   assert.equal(missingTag('enter', 'Textbox'), undefined);
   assert.equal(missingTag('drag', 'Textbox'), 'draggable');
   assert.equal(missingTag('click', 'Textbox'), undefined);
-  // The generic Element stands for anything: every verb fits it.
-  for (const v of ['enter', 'drag', 'select', 'expand', 'attach'])
-    assert.equal(missingTag(v, 'Element'), undefined);
+  // Element, the root every type sits under, promises least: it carries no tag, so a verb needing
+  // none fits it and one needing a tag does not.
+  assert.equal(missingTag('click', 'Element'), undefined);
+  for (const v of ['enter', 'drag', 'select', 'expand', 'attach']) assert.ok(missingTag(v, 'Element'), v);
   registerCategory('Kanban Card', {
     query: 'css=.kcard',
     tags: ['draggable'],
@@ -79,4 +80,13 @@ test('a type carrying a tag the library does not have is refused as it loads; a 
   );
   const ok = await run('parse', 'click the Promo Card');
   assert.ok(ok.ok, JSON.stringify(ok.err));
+});
+
+test('what fits, both ways: the verbs a thing takes by its tags, the types a verb takes by theirs', () => {
+  const { verbs } = tagFits({ thing: 'the "Name" Textbox' });
+  assert.ok(verbs.drag, 'a Textbox carries no draggable');
+  assert.equal(verbs.enter, undefined);
+  const { types } = tagFits({ phrase: 'enter "Ada" into the "Name" Textbox' });
+  assert.equal(types.textbox, undefined);
+  assert.match(types.checkbox ?? '', /enter needs the tag typeable/);
 });

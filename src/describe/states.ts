@@ -16,19 +16,38 @@ export interface StateDef {
   dom?: (el: Element) => boolean;
 }
 
+/**
+ * What a person acts on, as a selector: a control, a link, anything Tab reaches or with a click
+ * handler, and the widget roles. (The in-page check of `interactive` spells it out, since it is sent
+ * to the page as text.)
+ */
+export const ACTIONABLE =
+  'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [onclick], [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="slider"], [role="spinbutton"], [role="textbox"], [role="combobox"], [role="searchbox"], [role="treeitem"]';
+
+/** The roles a person acts on (a desktop control has its role, not a tag). */
+export const ACTION_ROLES =
+  /^(button|link|checkbox|radio|switch|tab|menuitem|menuitemcheckbox|menuitemradio|option|slider|spinbutton|textbox|combobox|searchbox|treeitem)$/;
+
 /** States added on 2026-12-05 beyond the ones descriptions and checks already had. */
 export const NEW_STATES: StateDef[] = [
   {
     name: 'inert',
-    opposite: 'interactive',
     css: '[inert], [inert] *',
     dom: (el) => !!el.closest('[inert]'),
   },
+  // Something a person acts on (a control, a link, anything Tab reaches or with a click handler, or
+  // what sits inside one: an image in a link), and can act on now: not inert, not disabled (Dan,
+  // 2026-12-18). Per element, not per type: a plain label or text is not interactive.
   {
     name: 'interactive',
-    opposite: 'inert',
-    css: ':not([inert]):not([inert] *)',
-    dom: (el) => !el.closest('[inert]'),
+    css: `:is(${ACTIONABLE}, :is(${ACTIONABLE}) *):not([inert], [inert] *):not(:disabled, [aria-disabled="true"])`,
+    dom: (el) =>
+      !!el.closest(
+        'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [onclick], [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="slider"], [role="spinbutton"], [role="textbox"], [role="combobox"], [role="searchbox"], [role="treeitem"]',
+      ) &&
+      !el.closest('[inert]') &&
+      !el.matches(':disabled') &&
+      el.getAttribute('aria-disabled') !== 'true',
   },
   {
     name: 'invalid',

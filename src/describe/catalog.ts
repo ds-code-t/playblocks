@@ -791,7 +791,6 @@ export const CATALOG: Record<string, Category> = {
   },
   // `of` for belonging: a Label of any element is the label tied to it.
   element: {
-    tags: ['typeable', 'choosable', 'settable', 'expandable', 'draggable', 'attachable', 'dismissible'],
     about: 'Anything at all: the type every thing has.',
     example: 'ensure the Element containing "Total" is displayed',
     roles: [],
@@ -839,7 +838,6 @@ export const CATALOG: Record<string, Category> = {
   // The fallback for unknown type names: a type like any other,
   // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
   'custom *': {
-    tags: ['typeable', 'choosable', 'settable', 'expandable', 'draggable', 'attachable', 'dismissible'],
     about: 'An element with a tag name of its own (a web component), named by that tag.',
     example: 'click the Custom Date-Picker',
     roles: [],

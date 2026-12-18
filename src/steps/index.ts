@@ -33,6 +33,7 @@ export {
   type Verb,
 } from './grammar.ts';
 export { refusedPairings } from './hints.ts';
+export { tagFits } from './tags.ts';
 export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks } from './blocks.ts';
 export { ops } from './ops.ts';
 export { afterTest, throttle } from './pacing.ts';

@@ -43,6 +43,7 @@ import {
   ERROR_KINDS,
   parseSentence,
   refusedPairings,
+  tagFits,
   withBlockGrammar,
   RECORD_BASE,
   type StepAction,
@@ -379,6 +380,31 @@ export const sentenceRead = defineOp({
       const refused = refusedPairings(actions);
       return { ok: true, pieces: r.pieces, ...(refused.length ? { refused: refused.join('; ') } : {}) };
     });
+  },
+});
+
+/**
+ * What fits a selected block by tags, both ways (Dan, 2026-12-18): for a thing, the verbs whose
+ * tag its type does not carry; for an action phrase, the element types that do not carry its verb's
+ * tag. The tree greys them with the reason.
+ */
+export const sentenceFits = defineOp({
+  name: 'sentence.fits',
+  summary:
+    "For a thing, the verbs it does not take (a verb needs a tag its type does not carry); for an action phrase, the element types that do not carry its verb's tag",
+  example: 'npx playblocks sentence.fits --thing \'the "Name" Textbox\'',
+  tags: SPEC_READ,
+  params: {
+    thing: { type: 'string', desc: 'a thing as a step writes it (the "Name" Textbox)' },
+    phrase: { type: 'string', desc: 'an action phrase (drag the "Card" Card to the "Done" List)' },
+    profile: { type: 'string', desc: 'the profile the block is under (default: the one in force)' },
+  },
+  async run(i: { thing?: string; phrase?: string; profile?: string }, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    try {
+      ensureProfile(i.profile ?? (currentSettings().profile as string | undefined), ctx.cwd);
+    } catch {}
+    return tagFits(i);
   },
 });
 
@@ -3188,6 +3214,7 @@ export const typesConfirm = defineOp({
 
 export const ops: OpDef[] = [
   sentenceRead,
+  sentenceFits,
   specNew,
   typesFamily,
   typesConfirm,

@@ -1,5 +1,7 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
 import {
+  ACTION_ROLES,
+  ACTIONABLE,
   categoryWord,
   type Description,
   getCategory,
@@ -74,8 +76,14 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
     }
   }
   switch (s) {
-    case 'interactive':
-      return !n.states.includes('inert');
+    case 'interactive': {
+      // Something a person acts on (or inside one), and can act on now.
+      let actionable = ACTION_ROLES.test(n.role);
+      try {
+        actionable ||= !!n.el.closest(ACTIONABLE);
+      } catch {}
+      return actionable && !n.states.includes('inert') && !n.states.includes('disabled');
+    }
     case 'valid':
       return !n.states.includes('invalid');
     case 'unselected':

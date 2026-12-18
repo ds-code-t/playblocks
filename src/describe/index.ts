@@ -98,7 +98,15 @@ export {
   normalizeText,
   textMatches,
 } from './match.ts';
-export { NEW_STATE_NAMES, NEW_STATES, STATE_SLOTS, type StateDef, stateDef } from './states.ts';
+export {
+  ACTION_ROLES,
+  ACTIONABLE,
+  NEW_STATE_NAMES,
+  NEW_STATES,
+  STATE_SLOTS,
+  type StateDef,
+  stateDef,
+} from './states.ts';
 export {
   type Choice,
   chooseAgain,
