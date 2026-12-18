@@ -16,6 +16,7 @@ import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
   checkQuantifiedSlots,
+  definitionOf,
   DURATION_UNITS,
   hasReading,
   storedMode,
@@ -2532,6 +2533,26 @@ export function bindLine(line: string, engine: Engine): Plan {
               : undefined,
       ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
     });
+  }
+  // A reserved word (`where`) holds its place in the grammar but means nothing until a profile gives
+  // it a meaning: written with none in force, the line is refused.
+  const reserved = new Set(engine.defs.words.filter((w) => w.tags?.includes('reserved')).map((w) => w.key));
+  if (reserved.size) {
+    const seen: string[] = [];
+    const walk = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (isNode(x))
+        for (const [k, v] of Object.entries(x)) {
+          if (k === 'word' && typeof v === 'string' && reserved.has(v)) seen.push(v);
+          else walk(v);
+        }
+    };
+    walk(r.reading);
+    const loose = seen.find((w) => !definitionOf('coupling', w));
+    if (loose)
+      throw new PbError('E_INPUT', `cannot read "${line}": \`${loose}\` has no meaning in this profile`, {
+        possibleCause: `this may be because \`${loose}\` is reserved: a profile gives it a meaning (defineDefinition('coupling', '${loose}', …)); \`with\` or \`containing\` may say what is meant`,
+      });
   }
   const c: BindCtx = { line, engine };
   const sentences =

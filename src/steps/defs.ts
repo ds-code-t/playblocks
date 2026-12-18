@@ -11,7 +11,7 @@ import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.t
 import { catalog } from '../data/index.ts';
 import { CATALOG, ICON_MEANINGS, PACKS } from '../describe/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
-import { valueTypeDef } from '../lexicon/index.ts';
+import { definitionOf, valueTypeDef } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import {
   type DefEntry,
@@ -140,13 +140,19 @@ const wordEntry = (w: WordDef): Omit<DefEntry, 'where'> => ({
   ...(w.group ? { group: w.group } : {}),
 });
 
+/** A reserved word with no meaning in force: the grammar keeps its place, and nothing offers it. */
+export function unmeant(w: WordDef): boolean {
+  return !!w.tags?.includes('reserved') && !definitionOf('coupling', w.key);
+}
+
 function grammarEntries(d: Definitions): {
   words: Omit<DefEntry, 'where'>[];
   templates: Omit<DefEntry, 'where'>[];
   kinds: Omit<DefEntry, 'where'>[];
 } {
   return {
-    words: d.words.map(wordEntry),
+    // A reserved word (`where`) is listed only once something gives it a meaning.
+    words: d.words.filter((w) => !unmeant(w)).map(wordEntry),
     templates: d.templates.map((t) => ({
       key: t.id,
       kind: 'template',

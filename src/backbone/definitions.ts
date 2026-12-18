@@ -1753,6 +1753,16 @@ export const WORDS: WordDef[] = [
     example: 'click the Row with a checked Checkbox',
     forms: { one: 'has', many: 'have', ing: 'with', past: 'had' },
   }),
+  word('claimverb', 'where', {
+    // Only the filter: `where` claims nothing on its own (`the Row where …`).
+    uses: [{ template: 'claimverb.filter', accepts: { Obj: 'Any' } }],
+    group: 'inclusion',
+    about:
+      'Reserved: it stands where `with` and `containing` stand, and means nothing until a profile gives it a meaning (a coupling definition of its own); it is offered nowhere until then.',
+    example: 'click the Row where "Open"',
+    forms: { ing: 'where' },
+    tags: ['reserved'],
+  }),
   word('claimverb', 'exists', {
     about: 'Is there at all, shown or not.',
     example: 'ensure the "Order" Heading exists',
@@ -2770,6 +2780,13 @@ const TAGS: Definitions['tags'] = {
   repeats: {
     about:
       'Runs what follows again and again (`until`, `for every`): the editor draws its phrase in the loop colour.',
+  },
+  reserved: {
+    about:
+      'A word the grammar keeps a place for but PlayBlocks gives no meaning (`where`): offered in no menu, block or word list, and refused when written, until a profile gives it a meaning.',
+    hidden: true,
+    locked: true,
+    menus: false,
   },
   metadata: {
     about:

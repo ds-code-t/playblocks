@@ -337,9 +337,14 @@ export function compile(defs: Definitions): Compiled {
       bad('definition', `"${w.key}" has the kind "${w.kind}", which is not defined`, [w.key]);
       continue;
     }
-    const rows = formsOf(w, kind).map((f) => ({ ...f, key: w.key, kind: w.kind }));
+    // A reserved word (tag `reserved`) holds one place only: it has the forms it is given, and
+    // needs none of the rest of its kind's (`where`, in the filter's place).
+    const reserved = !!w.tags?.includes('reserved');
+    const rows = formsOf(w, kind)
+      .filter((f) => !reserved || w.forms?.[f.role] !== undefined)
+      .map((f) => ({ ...f, key: w.key, kind: w.kind }));
     // A kind that makes its forms from the key without its `s`: the key is the form that has it.
-    if (kind.stem === 'unS' && stemOf(w.key, 'unS') === w.key) {
+    if (!reserved && kind.stem === 'unS' && stemOf(w.key, 'unS') === w.key) {
       const made = kind.roles.filter((r) => r.make && r.make !== 'key' && !w.forms?.[r.id]);
       if (made.length)
         bad(
@@ -348,7 +353,7 @@ export function compile(defs: Definitions): Compiled {
           [w.key],
         );
     }
-    for (const role of kind.roles)
+    for (const role of reserved ? [] : kind.roles)
       if (!role.optional && !rows.some((r) => r.role === role.id))
         bad(
           'definition',
@@ -382,7 +387,7 @@ export function compile(defs: Definitions): Compiled {
     const makes = new Set(
       (fills.get(w.key) ?? []).map((f) => templates.get(f.template)?.makes.replace('@', '')),
     );
-    for (const need of kind.complete ?? [])
+    for (const need of reserved ? [] : (kind.complete ?? []))
       if (!makes.has(need))
         bad(
           'definition',
