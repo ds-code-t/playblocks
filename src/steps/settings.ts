@@ -17,6 +17,7 @@ import {
 } from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PROJECT_PARTS } from '../backbone/index.ts';
+import { PACKS, readInclude } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   type LiveTarget,
@@ -94,6 +95,12 @@ export interface Settings {
    * texts are compared (rows), and the most spots read inside one member (spots).
    */
   identity: { rows: number; spots: number };
+  /** How a date written 03/04/2026 reads: month first or day first; unset, such a date is not read. */
+  dateOrder?: 'month-first' | 'day-first';
+  /** The decimal mark numbers are written with: a point (1,234.50) or a comma (1.234,50). */
+  decimalMark: '.' | ',';
+  /** Which currency a sign stands for (`$`: USD, CAD, AUD …); a sign no setting names is only itself. */
+  currencySigns: Record<string, string>;
   /** Live reporting: off, or the dashboard server the block's events go to as they happen. */
   liveReport: 'off' | string | { url: string; tokenEnv?: string };
   /**
@@ -520,6 +527,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   liveCache: 250,
   heapValve: HEAP_VALVE_DEFAULT,
   identity: { rows: 3000, spots: 60 },
+  decimalMark: '.',
+  currencySigns: {},
   liveReport: 'off',
   dialogWait: 3000,
   maskScreenshots: true,
@@ -786,6 +795,21 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
       'The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory.',
     example: 'heapValve: 0.75',
   },
+  dateOrder: {
+    about:
+      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and 2026-03-04 always read). A locale profile sets it.',
+    example: "dateOrder: 'day-first'",
+  },
+  decimalMark: {
+    about:
+      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). A locale profile sets it.",
+    example: "decimalMark: ','",
+  },
+  currencySigns: {
+    about:
+      'Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. A locale profile sets it.',
+    example: "currencySigns: { $: 'AUD' }",
+  },
   identity: {
     about:
       'How far finding an element again reads (the same element after a redraw, `it`, a loop over rows): { rows: the most members of a group (rows of a table, items of a list) whose texts are compared, 3000; spots: the most places read inside one member, 60 }. A bigger group is found again by its attributes only.',
@@ -938,7 +962,13 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   const patch: Record<string, unknown> = {};
   const from: Record<string, string> = {};
   if (env === process.env) warnUnknownEnv(env);
-  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName', 'autoScroll']) {
+  for (const key of [
+    ...Object.keys(SETTINGS_DEFAULTS),
+    'waitTime',
+    'launchName',
+    'autoScroll',
+    'dateOrder',
+  ]) {
     const name = settingEnvName(key);
     if (env[name] !== undefined && env[name] !== '') {
       patch[key] = envValue(env[name]!);
@@ -1115,6 +1145,22 @@ function refuseGrammar(p: Record<string, unknown>, where: string, file: string):
     throw new PbError('E_INPUT', `${where}: a profile file's words live in ${file}, not in grammar:`);
 }
 
+/**
+ * The settings of the locale profiles a profile includes (`includes: ['builtin:au']`; Dan,
+ * 2026-12-18): what differs in a country or a region, under the profile's own settings.
+ */
+export function localeOf(header: Record<string, unknown>): SettingsPatch | undefined {
+  const { parts } = splitProfile(header);
+  const inc = Array.isArray(parts.includes) ? parts.includes : [];
+  let out: Record<string, unknown> | undefined;
+  for (const x of inc) {
+    const name = readInclude(x)?.pack;
+    const loc = name ? PACKS[name.toLowerCase()]?.locale : undefined;
+    if (loc) out = { ...(out ?? {}), ...loc };
+  }
+  return out as SettingsPatch | undefined;
+}
+
 /** The root profile's settings, checked (the master block's header without how the profile is made). */
 export function masterSettings(root = process.cwd()): SettingsPatch {
   const { settings } = splitProfile(readMaster(root).header);
@@ -1140,6 +1186,7 @@ const KEYS = new Set([
   'runOn',
   'autoScroll',
   'cleanUp',
+  'dateOrder',
 ]);
 const RULES = ['never', 'text', 'any'];
 
@@ -1192,6 +1239,22 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError(
         'E_INPUT',
         `setting "liveReport" in ${where} is off, an http(s) address, or { url, tokenEnv }`,
+      );
+    if (k === 'dateOrder' && v !== 'month-first' && v !== 'day-first')
+      throw new PbError('E_INPUT', `setting "dateOrder" in ${where} is month-first or day-first`);
+    if (k === 'decimalMark' && v !== '.' && v !== ',')
+      throw new PbError('E_INPUT', `setting "decimalMark" in ${where} is '.' or ','`);
+    if (
+      k === 'currencySigns' &&
+      (!v ||
+        typeof v !== 'object' ||
+        Object.values(v as Record<string, unknown>).some(
+          (c) => typeof c !== 'string' || !/^[A-Z]{3}$/.test(c),
+        ))
+    )
+      throw new PbError(
+        'E_INPUT',
+        `setting "currencySigns" in ${where} is { <sign>: <currency code> } ({ $: 'AUD' })`,
       );
     if (
       k === 'identity' &&
@@ -1798,6 +1861,16 @@ const namedLevels = (name: string): string[] => {
  * A named profile's own settings (its settings block, profiles/<name>/profile.ts, without how it
  * is made), checked: a named profile holds no run-wide setting and switches no other profile on.
  */
+/** The locale a named profile includes, as settings. */
+function namedProfileLocale(root: string, name: string): SettingsPatch | undefined {
+  const b = readBlockFile(
+    join(root, 'profiles', ...name.split('/'), 'profile.ts'),
+    'profile',
+    `profiles/${name}/profile.ts`,
+  );
+  return b ? localeOf(b.header) : undefined;
+}
+
 export function namedProfileSettings(root: string, name: string): SettingsPatch {
   const rel = `profiles/${name}/profile.ts`;
   const b = readBlockFile(join(root, 'profiles', ...name.split('/'), 'profile.ts'), 'profile', rel);
@@ -1857,6 +1930,9 @@ export function settingsWithSources(
     for (const n of namedLevels(p.profile)) {
       if (applied.has(n)) continue;
       applied.add(n);
+      const loc = namedProfileLocale(root, n);
+      s = merge(s, loc);
+      note(loc, `the locale of profile ${n}`);
       const own = namedProfileSettings(root, n);
       s = merge(s, own);
       note(own, `profile ${n}`);
@@ -1864,6 +1940,10 @@ export function settingsWithSources(
   };
   const header = masterSettings();
   withNamed(header);
+  // The locale profile the master block includes comes in under its own settings.
+  const masterLocale = localeOf(readMaster(root).header);
+  s = merge(s, masterLocale);
+  note(masterLocale, "the master block's locale");
   s = merge(s, header);
   note(header, 'master');
   // The run, the worker and the master block's body come before the launch block; the test and

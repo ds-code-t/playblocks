@@ -125,7 +125,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `host.serve` | Run the local session host in this terminal (the CLI starts one on demand) | `npx playblocks host.serve` |
 | `host.stop` | Stop the local session host and its sessions | `npx playblocks host.stop` |
 | `index.rebuild` | Rebuild the history (baselines across launches) from the run records; the files themselves are the source | `npx playblocks index.rebuild` |
-| `init` | Set up a project for PlayBlocks' agents in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, and the PlayBlocks MCP server in .mcp.json (both kept up to date when run again) | `npx playblocks init` |
+| `init` | Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, a default profile that includes the machine's locale profile (builtin:us, uk, au, ca or eu) | `npx playblocks init` |
 | `keys.explain` | Resolve a {{...}} template and name the layer that answered each reference | `npx playblocks keys.explain <template>` |
 | `keys.list` | Every key in the project: data files, calls, flows, and selectors, with their files (clashes shown) | `npx playblocks keys.list` |
 | `keys.rename` | Rename a key or a data path everywhere: lists every place first (dry run by default); with --apply changes each reference and the data entry | `npx playblocks keys.rename <from> <to>` |

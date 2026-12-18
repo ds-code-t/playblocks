@@ -16,10 +16,6 @@ Removing `defineStep` (Dan, 2026-12-17 18:48 and 18:51): delete `defineStep` and
 
 A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). The joined form (`the "Country" searchable_Dropdown`) is deleted from the describe reader and everywhere else it is read or written. It cannot come back once the grammar is the only reader: the describe reader is folded into it, so the joined form is simply not something PlayBlocks reads (written, it fails as an unknown type name, as any typo does), with no separate pattern check. A variant's name is a type name like any other, its parent named only in its definition, so the hard error for one name with two meanings covers it.
 
-## Next: build what Dan locked on 2026-12-18
-
-In `docs/open-items.md` under "Locked by Dan, 2026-12-18 review of the night build's calls": unreadable values and ambiguous dates, locale profiles.
-
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 
 Research only: no building. Each writes its findings to `docs/review/` and lists the questions for Dan, one at a time in plain words. Dan may run them on a larger model. The prompts, to paste as they are:

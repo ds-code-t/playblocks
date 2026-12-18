@@ -96,10 +96,12 @@ export {
 export {
   addWheneverLine,
   MASTER_FILE,
+  masterPath,
   type ProfileBlock,
   type ProfileBodyInput,
   readMaster,
   runMasterBody,
+  writeMasterHeader,
 } from './master.ts';
 export {
   REPORTPORTAL_BLOCK,

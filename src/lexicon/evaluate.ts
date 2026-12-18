@@ -17,6 +17,8 @@ import {
   hasReading,
   isWholeValue,
   readAs,
+  isNotComparable,
+  notComparable,
   valueTypeDef,
   valueTypeNames,
   valueTypeTags,
@@ -350,15 +352,11 @@ export function orderHolds(word: string, have: unknown, want: unknown, alphabeti
       Array.isArray(x) ? x.length : typeof x === 'string' ? [...x].length : undefined;
     const h = len(have);
     if (h === undefined)
-      throw new PbError(
-        'E_INPUT',
-        `"${word}" compares values with a length (text, a list): ${shown(have)} has none`,
-      );
+      throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);
     const w =
       typeof want === 'number' ? want : /^\s*\d+\s*$/.test(String(want ?? '')) ? Number(want) : len(want);
     if (w === undefined)
-      throw new PbError(
-        'E_INPUT',
+      throw notComparable(
         `"${word}" compares with a number or a value with a length: ${shown(want)} is neither`,
       );
     return word === 'longer than' ? h > w : h < w;
@@ -383,12 +381,9 @@ export function orderHolds(word: string, have: unknown, want: unknown, alphabeti
           readAs(want, name) !== undefined
         )
           return compareTyped(word, have, want, name) === true;
-      throw new PbError(
-        'E_INPUT',
+      throw notComparable(
         `"${word}" compares values that come in an order (numbers, money, dates, times, amounts in units): ${shown(off)} has none`,
-        {
-          possibleCause: `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
-        },
+        `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
       );
     }
     d = h - w;
@@ -673,9 +668,22 @@ export class Evaluator<N> {
     return set;
   }
 
+  /**
+   * The members a test keeps. A member whose comparison cannot be made (a value with no order,
+   * "N/A" as a number) is left out: a filter never fails on one item, a check does.
+   */
   async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
     const out: N[] = [];
-    for (const n of set) if (await test(n)) out.push(n);
+    for (const n of set) {
+      let ok: boolean;
+      try {
+        ok = await test(n);
+      } catch (e) {
+        if (!isNotComparable(e)) throw e;
+        ok = false;
+      }
+      if (ok) out.push(n);
+    }
     return out;
   }
 
@@ -778,7 +786,9 @@ export class Evaluator<N> {
   async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
     if (f.kind === 'any') {
       let hit = false;
-      for (const x of f.items) if (await this.filter(n, x, scope, type)) hit = true;
+      // One way that cannot be compared does not hold; another may.
+      for (const x of f.items)
+        if ((await this.keep([n], (m) => this.filter(m, x, scope, type))).length) hit = true;
       return hit !== !!f.not;
     }
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;

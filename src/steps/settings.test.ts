@@ -387,3 +387,28 @@ test('liveReport: a block names the server its events go to; off sends nothing',
     assert.throws(() => profile({ liveReport: 'dashboard' as never }), /off, an http\(s\) address/);
   });
 });
+
+test("a locale profile's settings come in under the profile that includes it: the master's under the master, a named profile's under its own", (t) => {
+  inProject(t, (dir) => {
+    mkdirSync(join(dir, 'profiles', 'default'), { recursive: true });
+    writeFileSync(masterPath(dir), "export default profile({ includes: ['builtin:uk'] });\n");
+    mkdirSync(join(dir, 'profiles', 'Sydney'), { recursive: true });
+    writeFileSync(
+      join(dir, 'profiles', 'Sydney', 'profile.ts'),
+      "export default profile({ includes: ['builtin:au'], decimalMark: ',' });\n",
+    );
+    withScope('test', 'locale', () => {
+      const a = settingsWithSources().settings;
+      assert.deepEqual([a.dateOrder, a.decimalMark, a.currencySigns], ['day-first', '.', {}]);
+      profile('Sydney');
+      const b = settingsWithSources().settings;
+      // au's $ is AUD; the profile's own decimal mark beats its locale's.
+      assert.deepEqual([b.dateOrder, b.decimalMark, b.currencySigns], ['day-first', ',', { $: 'AUD' }]);
+      // A block's own says what a sign stands for over the locale's.
+      withScope('step', 'nz', () => {
+        profile({ currencySigns: { $: 'NZD' } });
+        assert.deepEqual(settingsWithSources().settings.currencySigns, { $: 'NZD' });
+      });
+    });
+  });
+});

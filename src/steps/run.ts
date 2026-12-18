@@ -262,6 +262,7 @@ import {
   Evaluator,
   ORDER_OPS,
   orderHolds,
+  useLocale,
   useProfilesInForce,
   withData,
 } from '../lexicon/index.ts';
@@ -4837,6 +4838,15 @@ useProfilesInForce(() => {
     return profilesNow();
   } catch {
     return [];
+  }
+});
+// The locale in force (a locale profile's settings, or the project's own) reads dates, numbers and money.
+useLocale(() => {
+  try {
+    const s = currentSettings();
+    return { dateOrder: s.dateOrder, decimalMark: s.decimalMark, currencySigns: s.currencySigns };
+  } catch {
+    return {};
   }
 });
 function profilesNow(): string[] {

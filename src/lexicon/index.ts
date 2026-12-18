@@ -109,6 +109,8 @@ export {
   valueTypeTags,
   valueTypeNames,
   valueTypeProfiles,
+  type Locale,
+  useLocale,
   useProfilesInForce,
   zipExists,
   zipState,

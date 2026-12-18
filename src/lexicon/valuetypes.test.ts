@@ -14,6 +14,7 @@ import {
   valueTypeDef,
   valueTypeNames,
   type Operand,
+  useLocale,
   zipExists,
   zipState,
 } from './index.ts';
@@ -219,4 +220,38 @@ test('a value read as several types in turn: each converts what the last one gav
   assert.deepEqual(got, [{ value: '12/31/2026' }], 'already a date: kept as written, then its text');
   const rgb: Adapter<{ t: string }> = { ...adapter, value: () => 'rgb(255, 0, 0)' };
   assert.deepEqual(await new Evaluator(rgb).set(parseQuery('"{{c}}" hex', P).query), [{ value: '#ff0000' }]);
+});
+
+test('the locale reads what is written its way: the date order, the decimal mark, what $ stands for', () => {
+  try {
+    // No locale: 03/04/2026 could be either, so it is not read; $ stands for itself.
+    useLocale(() => ({}));
+    assert.throws(() => compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), /cannot be read as date/);
+    assert.equal(compareTyped('equals', '$10', '$10.00', 'money'), true);
+    assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), false);
+    // us: month first, $ is USD.
+    useLocale(() => ({ dateOrder: 'month-first', decimalMark: '.', currencySigns: { $: 'USD' } }));
+    assert.equal(compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), true);
+    assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), true);
+    assert.equal(compareTyped('equals', '1,234.5', '1234.5', 'number'), true);
+    // eu: day first, a decimal comma.
+    useLocale(() => ({ dateOrder: 'day-first', decimalMark: ',' }));
+    assert.equal(compareTyped('equals', '03/04/2026', '2026-04-03', 'date'), true);
+    assert.equal(compareTyped('equals', '1.234,5', '1234,5', 'number'), true);
+    assert.equal(compareTyped('greater than', '2,5', '2,25', 'number'), true);
+    assert.equal(compareTyped('equals', '€1.234,50', '1234,50 EUR', 'money'), true);
+    // A date that reads only one way needs no locale.
+    useLocale(() => ({}));
+    assert.equal(compareTyped('equals', '25/12/2026', '2026-12-25', 'date'), true);
+  } finally {
+    useLocale(() => ({}));
+  }
+});
+
+test('a value that cannot be read as its type fails the comparison saying so, never read as 0', () => {
+  assert.throws(() => compareTyped('equals', 'N/A', '0', 'number'), /"N\/A" cannot be read as number/);
+  assert.throws(
+    () => compareTyped('less than', 'N/A', '5', 'number'),
+    (e: { possibleCause?: string }) => /never read as 0/.test(e.possibleCause ?? ''),
+  );
 });

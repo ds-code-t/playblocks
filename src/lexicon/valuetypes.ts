@@ -114,6 +114,34 @@ const SCOPED = new Map<string, Map<string, ValueTypeDef>>();
 /** The profiles in force, outermost first: the runner tells the lexicon (it knows the settings). */
 let inForce: () => string[] = () => [];
 
+/**
+ * A comparison that cannot be made: a value with no order, no length, or not readable as its type
+ * ("N/A" as a number). A check fails saying so; a filter leaves that item out.
+ */
+export function notComparable(msg: string, possibleCause?: string): PbError {
+  const e = new PbError('E_INPUT', msg, possibleCause ? { possibleCause } : {});
+  (e as PbError & { notComparable?: boolean }).notComparable = true;
+  return e;
+}
+
+/** Whether an error is a comparison that cannot be made (a filter leaves the item out). */
+export function isNotComparable(e: unknown): boolean {
+  return !!(e as { notComparable?: boolean } | null)?.notComparable;
+}
+
+/** What the locale in force says (the settings a locale profile sets; Dan, 2026-12-18). */
+export interface Locale {
+  dateOrder?: 'month-first' | 'day-first';
+  decimalMark?: '.' | ',';
+  currencySigns?: Record<string, string>;
+}
+let localeNow: () => Locale = () => ({});
+
+/** Who says what the locale in force is (the step runner, from its settings). */
+export function useLocale(f: () => Locale): void {
+  localeNow = f;
+}
+
 /** Who says which profiles are in force (the step runner, at start). */
 export function useProfilesInForce(f: () => string[]): void {
   inForce = f;
@@ -276,7 +304,13 @@ export function compareTyped(
   if (!order && word !== 'equals' && word !== 'is') return undefined;
   const a = readAs(have, name);
   const b = readAs(want, name);
-  if (a === undefined || b === undefined) return false;
+  // A value that cannot be read stays as written: "N/A" is no number, never 0, and the comparison
+  // fails saying so (Dan, 2026-12-18).
+  if (a === undefined || b === undefined)
+    throw notComparable(
+      `${JSON.stringify(a === undefined ? have : want)} cannot be read as ${name}`,
+      `this may be because the value is not written as ${name}; it is kept as written, never read as 0`,
+    );
   const step = inherited(name, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);
   const x = cut(a);
@@ -378,7 +412,17 @@ function zipIn(state: string): string {
 
 // ---------- the shipped types ----------
 
-const plainNumber = (s: string) => s.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '');
+/**
+ * A number as written, in plain form: its thousands separators gone and its decimal mark a point,
+ * by the locale's decimal mark (1,234.50, or 1.234,50 where the mark is a comma).
+ */
+const plainNumber = (s: string) =>
+  localeNow().decimalMark === ','
+    ? s
+        .trim()
+        .replace(/(?<=\d)\.(?=\d{3}\b)/g, '')
+        .replace(/,(?=\d+$)/, '.')
+    : s.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '');
 const isNumberText = (s: string) => {
   const t = plainNumber(s);
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t) && Number.isFinite(Number(t));
@@ -421,7 +465,12 @@ function dayOf(x: unknown): number | undefined {
   const [a, b, y] = [Number(dm[1]), Number(dm[2]), Number(dm[3])];
   const mdy = realDate(y, a, b) ? Date.UTC(y, a - 1, b) : undefined;
   const dmy = realDate(y, b, a) ? Date.UTC(y, b - 1, a) : undefined;
-  if (mdy !== undefined && dmy !== undefined && mdy !== dmy) return undefined;
+  // Either way round, it is read only where the locale says the order.
+  const order = localeNow().dateOrder;
+  if (mdy !== undefined && dmy !== undefined && mdy !== dmy) {
+    const t = order === 'month-first' ? mdy : order === 'day-first' ? dmy : undefined;
+    return t === undefined ? undefined : t / 86_400_000;
+  }
   const t = mdy ?? dmy;
   return t === undefined ? undefined : t / 86_400_000;
 }
@@ -701,7 +750,9 @@ const BUILT_IN: ValueTypeDef[] = [
     generate: () => String(Math.round(Math.random() * 100000) / 100),
     // Read leniently: what is not part of a number goes ("$1,234.50" is 1234.5).
     read: (x) =>
-      typeof x === 'number' ? x : Number(String(x ?? '').replace(/[^\d.eE+-]/g, '') || Number.NaN),
+      typeof x === 'number'
+        ? x
+        : Number(plainNumber(String(x ?? '')).replace(/[^\d.eE+-]/g, '') || Number.NaN),
     tolerance: 0,
     near: { fraction: 0.05 },
   },
@@ -720,7 +771,7 @@ const BUILT_IN: ValueTypeDef[] = [
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?![.\d])`,
     check: (s) => isNumberText(s) && Number.isInteger(Number(plainNumber(s))),
     examples: ['7', '-12', '1,000'],
-    read: (x) => Math.trunc(Number(String(x ?? '').replace(/[^\d.eE+-]/g, '') || Number.NaN)),
+    read: (x) => Math.trunc(Number(plainNumber(String(x ?? '')).replace(/[^\d.eE+-]/g, '') || Number.NaN)),
     generate: () => String(Math.floor(Math.random() * 2000) - 1000),
   },
   {
@@ -1135,10 +1186,11 @@ const MEASURED: ValueTypeDef[] = [
  */
 function moneyTypes(): ValueTypeDef[] {
   const MONEY_SIGNS: [string, string, string][] = [
-    ['dollar-sign', '$', 'USD'],
+    // A sign the locale does not name ($, ¥) stands only for itself.
+    ['dollar-sign', '$', '$'],
     ['euro-sign', '€', 'EUR'],
     ['pound-sign', '£', 'GBP'],
-    ['yen-sign', '¥', 'JPY'],
+    ['yen-sign', '¥', '¥'],
   ];
   const codes = 'USD|EUR|GBP|JPY|CAD|AUD|CHF|CNY|INR|MXN';
   /**
@@ -1160,28 +1212,29 @@ function moneyTypes(): ValueTypeDef[] {
         const d = cur ? depth(t, name) : -1;
         if (cur && d >= 0 && (!best || d > best.d)) best = { d, cur };
       }
-      out[sign] = best?.cur ?? fallback;
+      out[sign] = best?.cur ?? localeNow().currencySigns?.[sign] ?? fallback;
     }
     return out;
   };
-  const num = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+  // Thousands and decimals either way round; the locale's decimal mark reads them (plainNumber).
+  const num = String.raw`(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?`;
   const readMoney = (x: unknown): { n: number; cur?: string } | undefined => {
     if (typeof x === 'number') return { n: x };
     if (x && typeof x === 'object' && 'n' in x) return x as { n: number; cur?: string };
     const t = String(x ?? '').trim();
     // In its units: `50 cents`, `10 dollars`.
     const u = new RegExp(`^([+-]?${num})\\s*(dollars?|cents?)$`, 'i').exec(t);
-    if (u) return { n: Number(u[1].replace(/,/g, '')) * (/^c/i.test(u[2]) ? 0.01 : 1), cur: signs().$ };
+    if (u) return { n: Number(plainNumber(u[1])) * (/^c/i.test(u[2]) ? 0.01 : 1), cur: signs().$ };
     const m =
       new RegExp(`^([+-]?)\\s*([$€£¥])\\s*([+-]?)(${num})$`).exec(t) ??
       new RegExp(`^([+-]?)()()(${num})\\s*(${codes})?$`, 'i').exec(t) ??
       new RegExp(`^(${codes})\\s*([+-]?)(${num})$`, 'i').exec(t);
     if (!m) return undefined;
     if (/^[A-Z]{3}$/i.test(m[1]))
-      return { n: Number(`${m[2]}${m[3].replace(/,/g, '')}`), cur: m[1].toUpperCase() };
+      return { n: Number(`${m[2]}${plainNumber(m[3])}`), cur: m[1].toUpperCase() };
     const neg = m[1] === '-' || m[3] === '-';
     const cur = m[2] ? signs()[m[2]] : m[5]?.toUpperCase();
-    return { n: (neg ? -1 : 1) * Number(m[4].replace(/,/g, '')), ...(cur ? { cur } : {}) };
+    return { n: (neg ? -1 : 1) * Number(plainNumber(m[4])), ...(cur ? { cur } : {}) };
   };
   const diff = (a: unknown, b: unknown) => {
     const x = a as { n: number; cur?: string };
@@ -1221,9 +1274,12 @@ function moneyTypes(): ValueTypeDef[] {
       ([name, sign, cur]): ValueTypeDef => ({
         name,
         of: 'money',
-        about: `Money written with ${sign}, which stands for ${cur} unless a project or profile says otherwise (its own ${name} with another currency).`,
+        about:
+          cur === sign
+            ? `Money written with ${sign}, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own ${name} with a currency).`
+            : `Money written with ${sign}, which stands for ${cur} unless a project or profile says otherwise (its own ${name} with another currency).`,
         pattern: `[+-]?\\${sign}\\s?[+-]?${num}`,
-        currency: cur,
+        ...(cur === sign ? {} : { currency: cur }),
         examples: [`${sign}12.50`],
         // Another currency keeps its own writing: no rate is guessed.
         write: (p) => {
@@ -1242,7 +1298,7 @@ function moneyTypes(): ValueTypeDef[] {
       examples: ['40 EUR'],
       write: (p) => {
         const x = p as { n: number; cur?: string };
-        return `${neg(x)}${amount(x)} ${x.cur ?? 'USD'}`;
+        return `${neg(x)}${amount(x)} ${x.cur ?? signs().$}`;
       },
     },
     {
@@ -1254,7 +1310,7 @@ function moneyTypes(): ValueTypeDef[] {
       examples: ['EUR 40'],
       write: (p) => {
         const x = p as { n: number; cur?: string };
-        return `${x.cur ?? 'USD'} ${neg(x)}${amount(x)}`;
+        return `${x.cur ?? signs().$} ${neg(x)}${amount(x)}`;
       },
     },
     ...[

@@ -491,10 +491,10 @@ describe('quantifiers: the worked table', () => {
       true,
       'the singular is read too',
     );
-    assert.equal(
-      await holds('the 3rd Cell duration is less than 2 hours'),
-      false,
-      'not a duration: no comparison holds',
+    await assert.rejects(
+      holds('the 3rd Cell duration is less than 2 hours'),
+      /"soon" cannot be read as/,
+      'not a duration: the comparison fails saying so',
     );
     assert.equal(await holds('the 1st Cell contains a duration'), true);
     assert.equal(await holds('the 3rd Cell contains a duration'), false);

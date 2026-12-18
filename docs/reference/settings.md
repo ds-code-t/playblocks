@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (68)
+## Setting (71)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -18,6 +18,9 @@ A setting on a block, inherited below it and overridden at any level.
 | `comparison` | The comparison a comparison makes when it names none, by its adverb: numerically (the default: white space tidied, case counted, numbers compared as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x". | `comparison: 'loosely'` |
 | `completeCopy` | When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite. | `completeCopy: 'steps'` |
 | `conditionLook` | How long an if, while or until condition looks before it counts as false (ms). | `conditionLook: 500` |
+| `currencySigns` | Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. A locale profile sets it. | `currencySigns: { $: 'AUD' }` |
+| `dateOrder` | How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and 2026-03-04 always read). A locale profile sets it. | `dateOrder: 'day-first'` |
+| `decimalMark` | The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). A locale profile sets it. | `decimalMark: ','` |
 | `desktop` | This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this. | `desktop: true` |
 | `desktopGuide` | How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode). | `desktopGuide: 'overlay'` |
 | `desktopLease` | The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto \| force (take it over) \| ignore (do not ask) }. | `desktopLease: { maxWait: 120000 }` |

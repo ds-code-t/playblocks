@@ -44,11 +44,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
   - **`defineStep` goes.** A project's own step is always a verb of the grammar (a verb way of steps, or a code body); the examples and self-tests that use `defineStep` are rewritten that way. ("We should incorporate literally everything into the phrase sentence grammar.")
     How: `docs/plan.md` (every sentence made with it is deleted and listed there to revisit).
 - The examples gallery is filled for every block kind only after Dan has judged its look and template (Dan, 2026-12-17).
-- Locked by Dan, 2026-12-18 review of the night build's calls (for the next build, as one):
-  - **Money** stays one value type: its variants are spellings (dollar sign, euro sign, `40 EUR`, `EUR 40`), the value an amount plus its currency; $40 and €40 are different values.
-  - **A value that cannot be read stays as written**: "N/A" read as a number is no number, never 0, and the comparison fails saying so.
-  - **A date that could be two days** (03/04) is not read unless the profile says its date order (month first or day first); 2026-03-04 and 25/12 always read.
-  - **Locale profiles**: PlayBlocks ships small built-in profiles per country or region (US, UK, Canada, Australia, the euro zone), each inheriting PlayBlocks' default and setting only what differs (date order, which currency `$` means, decimal comma or point). A project inherits through one (PlayBlocks' default, then the locale, then the project) or straight from the default; it never copies one. The project's default profile always exists, explicit even when nearly empty, naming its locale at the top. Which currency `$` means is the locale's.
 - The describe module still reads a description itself (`parseDescription`, for agents' `find`, the selection queries, the live page's queries and the dashboard's): fold it into the backbone's reading (`readQuery`, then `describeThing`). Measured on the describe and selection tests' 27 descriptions: 17 read the same, 10 do not yet. Then, in the grammar or in `describeThing`: a state as a filter (`the Links that are not displayed`), a quoted text after a place word (`after "Billing"`), `right of` chained with `near`, two-word type names (`Menu item`, `Text boxes`), and a thing with no article (`first Link`).
 
 Capture, records and runs:

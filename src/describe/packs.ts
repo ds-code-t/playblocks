@@ -45,6 +45,17 @@ export interface PlatformPack {
    * step's default context while the profile is on (a frame means its inside).
    */
   mainArea?: string;
+  /**
+   * A locale profile (Dan, 2026-12-18): what differs from PlayBlocks' default in a country or a
+   * region, as settings (date order, decimal mark, which currency a sign means). It has no markers:
+   * a profile includes it (`includes: ['builtin:au']`), and its settings come in under the
+   * profile's own.
+   */
+  locale?: {
+    dateOrder?: 'month-first' | 'day-first';
+    decimalMark?: '.' | ',';
+    currencySigns?: Record<string, string>;
+  };
 }
 
 /** A pack type: the built-in reference plus the platform's own variant. */
@@ -283,6 +294,33 @@ export const PACKS: Record<string, PlatformPack> = {
       'success banner': plus('success banner', '.alert-success'),
     },
   },
+  // ---- Locale profiles: settings only, included by a profile, never switched on by a page ----
+  us: {
+    label: 'United States',
+    markers: [],
+    locale: { dateOrder: 'month-first', decimalMark: '.', currencySigns: { $: 'USD' } },
+  },
+  ca: {
+    // Canada writes dates both ways round: an ambiguous one stays unread.
+    label: 'Canada',
+    markers: [],
+    locale: { decimalMark: '.', currencySigns: { $: 'CAD' } },
+  },
+  uk: {
+    label: 'United Kingdom',
+    markers: [],
+    locale: { dateOrder: 'day-first', decimalMark: '.' },
+  },
+  au: {
+    label: 'Australia',
+    markers: [],
+    locale: { dateOrder: 'day-first', decimalMark: '.', currencySigns: { $: 'AUD' } },
+  },
+  eu: {
+    label: 'Euro zone',
+    markers: [],
+    locale: { dateOrder: 'day-first', decimalMark: ',' },
+  },
 };
 
 /**
@@ -344,6 +382,8 @@ export function packsOn(
 ): string[] {
   return Object.keys(PACKS).filter((k) => {
     const pin = pins[k] ?? 'auto';
+    // A locale profile is included by a profile, never switched on by a page.
+    if (PACKS[k].locale) return false;
     if (pin !== 'auto') return pin === 'on';
     const seen = Object.keys(counts[k] ?? {});
     // A weak marker needs a second clue that is the platform's own.

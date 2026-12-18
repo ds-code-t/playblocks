@@ -20,7 +20,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `count` | How many there are: a whole number from 0. | `0` | src/lexicon/valuetypes.ts |
 | `data` | Stored data read by a query, as values. | `save the "users" data as "users"` | src/backbone/definitions.ts |
 | `date` | A real calendar date: ISO (2026-12-12), or day and month either way round | `2026-12-12` | src/lexicon/valuetypes.ts |
-| `dollar-sign` | Money written with $, which stands for USD unless a project or profile says otherwise (its own dollar-sign with another currency). | `$12.50` | src/lexicon/valuetypes.ts |
+| `dollar-sign` | Money written with $, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own dollar-sign with a currency). | `$12.50` | src/lexicon/valuetypes.ts |
 | `duration` | An amount of time, in any of its units. | `ensure the Step duration is less than 30 seconds` | src/backbone/definitions.ts |
 | `element` | The element itself, not its text. | `save the "Total" Cell element as "cell"` | src/backbone/definitions.ts |
 | `email` | An email address. | `ada@example.com` | src/lexicon/valuetypes.ts |
@@ -67,7 +67,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `uuid` | A UUID: 32 hex digits in five groups. | `123e4567-e89b-12d3-a456-426614174000` | src/lexicon/valuetypes.ts |
 | `value` | The value it holds now, as a person sees it. | `ensure the "Name" Textbox value is "Ada"` | src/backbone/definitions.ts |
 | `warning` | The warning it shows. | `ensure the "Password" Textbox warning contains "weak"` | src/backbone/definitions.ts |
-| `yen-sign` | Money written with ¥, which stands for JPY unless a project or profile says otherwise (its own yen-sign with another currency). | `¥12.50` | src/lexicon/valuetypes.ts |
+| `yen-sign` | Money written with ¥, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own yen-sign with a currency). | `¥12.50` | src/lexicon/valuetypes.ts |
 | `zip-code` | A US ZIP code that exists (the US Census ZIP Code Tabulation Areas) | `85004` | src/lexicon/valuetypes.ts |
 
 ## State (41)
