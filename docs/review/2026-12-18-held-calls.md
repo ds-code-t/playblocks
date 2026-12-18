@@ -122,6 +122,14 @@ Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says 
 70. **Whenever a copy or drift turns up, two questions**: delete the copy and point everything at the one source; then ask whether it can be made impossible to build that way again. Where that is cheap and limits nothing a definition can do, build it so; where it would box people in, a check that fails when a copy appears. Each comes to Dan with a recommendation, never settled quietly. A line under principle 25, and the yardstick of both research passes (59, 60).
 71. **Look back with it**: every copy already found or removed goes through the two questions. A first pass follows; the research passes finish it.
 
+### The capture, the ledger and references
+
+72. **The tree is kept for every step**, within the step's time budget and with a setting to switch it off; after the first frame only the changes are kept. A page too big for the budget keeps the picture and the changes, and its record says so (call 14 of the roadmap).
+73. **A run's pages live in its run record**, in the results folder the local dashboard reads, never in the project and never in Git; a team shares runs by publishing to a shared dashboard. What a person saves on purpose (a screen, a clip, a frozen check) is a project file in Git (call 15 of the roadmap).
+74. **PlayBlocks measures its own cost.** Each step's record holds PlayBlocks' share apart from the app's: capture time, bytes kept, memory. Always on, since it is counters. When PlayBlocks' share passes the step's budget or memory climbs, a signal fires, and a trigger can take a heap snapshot or a trace then. It only measures: it never slows or changes a test by itself. The dashboard shows the trend over runs.
+75. **The ledger is one more layer of the one kind of map**: the map that outlives the run, shared across machines, with a time on every entry. Written with an ordinary save (`save "service down" to the ledger as "account service"`), read with a reference pinned to it (`{{ledger: account service}}`); the last-hour question is a filter on entry times, wording the grammar's. A flow's option "if this flow fails, record it" stays. The ledger's own three sentences go with `defineStep`. Reading the ledger is always explicit.
+76. **One reader of references** (the template module); the 63 patterns elsewhere go. Inside the braces only an ordinary space is allowed, never a tab, a line break or a non-breaking space, and never a space just inside a brace (`Hi {{name}}` keeps its space outside). A quoted string inside an expression is data and the rule does not reach into it; a line break there is written `\n`, since a step is one line.
+
 ## Could it have been made impossible? A first pass
 
 Each line: the copy, what would have stopped it, and my recommendation. A check where structure would box people in.
