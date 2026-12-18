@@ -18,7 +18,7 @@ A variant is named in a step like any element type, by its own name (`the "Dark"
 
 ## Next: build what Dan locked on 2026-12-18
 
-In `docs/open-items.md` under "Locked by Dan, 2026-12-18 review of the night build's calls": tags, a tag in a slot, the interactive state, value type tags, identity keys, the group's keys, keys taken fresh, speed.
+In `docs/open-items.md` under "Locked by Dan, 2026-12-18 review of the night build's calls": tags (filtering both ways), a tag in a slot, the interactive state, value type tags, identity keys, the group's keys, keys taken fresh, speed, adverbs in three places, unreadable values and ambiguous dates, locale profiles.
 
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 
