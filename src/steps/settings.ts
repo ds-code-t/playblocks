@@ -805,7 +805,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   'intrusiveness.never': {
     about:
-      'Never intrusive: no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside.',
+      'Never intrusive (the most passive level): no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside. Pages are read only through DevTools: a browser without them (Firefox, WebKit) is refused before the test starts, and a page that needs the reader inside it (over 30,000 elements, print emulation) fails that step, saying so.',
     example: 'intrusiveness: { never: true }',
   },
   network: {

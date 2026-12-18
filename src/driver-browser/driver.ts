@@ -56,6 +56,13 @@ export function frameMarkup(html: string): string {
     .replace(/<\/body>(?![\s\S]*<\/body>)/, '</pb-body>');
 }
 
+/**
+ * Whether the run is locked to the most passive level: then the in-page reader is refused (a huge
+ * page, a browser without DevTools, print emulation), never used quietly. Set by the steps layer
+ * from its settings (intrusiveness.never).
+ */
+export const passiveLock = { on: (): boolean => false };
+
 export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
@@ -85,6 +92,16 @@ export class BrowserDriver implements Driver {
         };
       }
     }
+    // A run locked to the most passive level never reads the page from inside it, not quietly.
+    if (passiveLock.on())
+      throw new PbError(
+        'E_UNSUPPORTED',
+        `this page cannot be read passively: ${this.lastBase?.why ?? choice.why}`,
+        {
+          possibleCause:
+            'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it',
+        },
+      );
     return this.#fromWalker(recipe);
   }
 
