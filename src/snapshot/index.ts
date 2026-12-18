@@ -7,7 +7,6 @@ export { type GraftPlace, graftHost, graftPage } from './graft.ts';
 export {
   type Fingerprint,
   type Identity,
-  anchorOf,
   identityOf,
   reanchor,
   type ReplayResult,
@@ -16,13 +15,17 @@ export {
   type Strategy,
 } from './identity.ts';
 export {
+  type BookConfig,
+  CONTAINER_SEL,
   type GroupKey,
   ID_ATTRS,
+  IDENTITY_KEYS,
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
   type KeysTaken,
   keyBook,
+  keyEntry,
   MEMBER_SEL,
   type SameAnswer,
   type SameFacts,

@@ -267,7 +267,7 @@ test('identity replay: each strategy, and stale refs', () => {
       .replace('Remember me</label>', 'Remember me</label><span>new</span>'),
   });
   const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
-  assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).by, 'id');
+  assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).by, 'key');
   const heading = queryOne(shop, 'the "Checkout" Heading');
   // Without a unique stable id, its text keys find it: its text, which no other heading shares.
   const r = replay(moved, identityOf(shop, heading.ref));
@@ -288,7 +288,7 @@ test('identity replay: each strategy, and stale refs', () => {
   );
 });
 
-test('desktop markup: same roles, queries, levels, and native-path identity', () => {
+test('desktop markup: same roles, queries, levels, and identity by AutomationId', () => {
   assert.equal(queryOne(notepad, 'the "File" Menu item').role, 'menuitem');
   const editor = queryOne(notepad, 'the "Text Editor" Textbox');
   assert.equal(notepad.node(editor.ref).value, 'hello');
@@ -298,11 +298,23 @@ test('desktop markup: same roles, queries, levels, and native-path identity', ()
   const id = identityOf(notepad, editor.ref);
   assert.deepEqual(id.strategies[0], { kind: 'attr', css: '[automationid="15"]' });
   assert.ok(id.strategies.some((s) => s.kind === 'native'));
-  const changed = new Snapshot({
+  // Renamed, its AutomationId kept: found by it (the desktop's first trusted attribute).
+  const renamed = new Snapshot({
+    ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
+    html: notepad.file.html.replace(/aria-label="Text Editor" /, ''),
+  });
+  const r = replay(renamed, id);
+  assert.equal(r.by, 'key');
+  assert.equal(r.via, 'automationid');
+  // Its AutomationId and its name both gone, and no text of its own: nothing says it is the same.
+  const bare = new Snapshot({
     ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
     html: notepad.file.html.replace(/automationid="15" /, '').replace(/aria-label="Text Editor" /, ''),
   });
-  assert.equal(replay(changed, id).by, 'id');
+  assert.throws(
+    () => replay(bare, id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
   assert.match(outline(notepad), /menuitem "File"/);
 });
 
@@ -400,44 +412,34 @@ test('scrolling never needs a negative range: a page a scrollbar narrower than t
   );
 });
 
-test("G159: identity through the nearest meaningful ancestor's trusted key: plain wrappers skipped, another key is another element unless it can move", async () => {
-  const { anchorOf, reanchor } = await import('./index.ts');
+test('an element in no row is found again inside its group, the box around it found by its own keys', async () => {
+  const { reanchor } = await import('./index.ts');
   const card = (key: string, title: string, y: number) =>
     `<section data-key="${key}" data-pb-box="0,${y},300,60"><div><div><h3 data-pb-box="0,${y},200,20">${title}</h3><button data-pb-box="200,${y + 30},60,20">Delete</button></div></div></section>`;
   const page = (cards: string) => new Snapshot({ ...shopFile, html: `<main id="app">${cards}</main>` });
   const before = page(card('c1', 'Alpha', 0) + card('c2', 'Beta', 70));
   const del = queryOne(before, 'the 1st "Delete" Button').ref;
-  // Wrappers without a key are skipped; the walk stops at the section's data-key.
-  assert.equal(anchorOf(before, before.node(del)), 'data-key=c1');
+  // Its group is the section around it, found again by its key first, then by its heading.
   const id = identityOf(before, del);
-  assert.equal(id.fingerprint?.anchor, 'data-key=c1');
-  // The first card was replaced by another (a new key) with the same look in the same place: it is
-  // a different element, and the remembered Delete is not found in its place.
-  const replaced = page(card('c9', 'Alpha', 0) + card('c2', 'Beta', 70));
-  assert.throws(
-    () => replay(replaced, id),
-    (e: { code: string }) => e.code === 'E_STALE_REF',
-  );
-  // The same card moved down (its key kept): still the same element.
+  assert.equal(id.fingerprint.group?.tag, 'section');
+  assert.deepEqual(id.fingerprint.group?.keys[0], 'i:data-key=c1');
+  // The same card moved down (its key kept): still the same element, inside its section.
   const moved = page(card('c2', 'Beta', 0) + card('c1', 'Alpha', 70));
   const again = moved.node(replay(moved, id).ref);
-  assert.equal(
-    moved
-      .ancestors(again)
-      .find((a) => a.el.getAttribute('data-key'))
-      ?.el.getAttribute('data-key'),
-    'c1',
+  assert.equal(again.el.closest('section')?.getAttribute('data-key'), 'c1');
+  // Its key gone, the next of the section's keys decides: its heading, still "Alpha".
+  const rekeyed = page(card('c9', 'Alpha', 0) + card('c2', 'Beta', 70));
+  assert.equal(rekeyed.node(replay(rekeyed, id).ref).el.closest('section')?.getAttribute('data-key'), 'c9');
+  // Key and heading both gone: nothing says which section it was in.
+  const gone = page(card('c9', 'Gamma', 0) + card('c2', 'Beta', 70));
+  assert.throws(
+    () => replay(gone, id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
   );
-  // One a step moved (reanchor) keeps its identity under its new container's key.
-  const after = reanchor(replaced, id, queryOne(replaced, 'the 1st "Delete" Button').ref);
-  assert.equal(after.fingerprint?.anchor, 'data-key=c9');
-  assert.ok(replay(replaced, after));
-  // A group without a key stops the walk: nothing above it counts.
-  const rows = new Snapshot({
-    ...shopFile,
-    html: '<div id="outer"><ul><li data-pb-box="0,0,100,20">One <button data-pb-box="60,0,30,20">X</button></li></ul></div>',
-  });
-  assert.equal(anchorOf(rows, rows.node(queryOne(rows, 'the "X" Button').ref)), undefined);
+  // Taken again where it is now (after a step on it), it is found there.
+  const after = reanchor(gone, id, queryOne(gone, 'the 1st "Delete" Button').ref);
+  assert.equal(after.fingerprint.group?.keys[0], 'i:data-key=c9');
+  assert.ok(replay(gone, after));
 });
 
 test('G131: the focus mode: a mini composite of an element or region, linked to its parent, refs kept', async (t) => {

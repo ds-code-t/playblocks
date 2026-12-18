@@ -114,6 +114,7 @@ import {
   type WordsQuery,
   wordsFirst,
   drawnPseudo,
+  IDENTITY_KEYS,
   wordsQueryFor,
 } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -146,6 +147,7 @@ import {
   identityFallback,
   loadProfileBlocks,
   profileSections,
+  trustedKeys,
   trustInForce,
   warnIfDistrusted,
 } from './profiles.ts';
@@ -1923,6 +1925,23 @@ interface Held {
 const HELD = new WeakMap<Locator, Held>();
 
 /**
+ * After a step on a held element, its keys are taken again where it is now: found by its identity
+ * anywhere, else, after a drag, where it was dropped (Dan, 2026-12-18: a drag to another list, a
+ * reorder, an edit). Nothing found, the next step on it fails as removed.
+ */
+async function retakeHeld(loc: Locator, a: StepAction, ctx: RunCtx): Promise<void> {
+  const held = HELD.get(loc);
+  if (!held) return;
+  const to = (a as { to?: Target }).to;
+  const drop =
+    a.verb === 'drag' && to && !('it' in to) ? await find(to, ctx).catch(() => undefined) : undefined;
+  await (drop?.first() ?? held.root)
+    .locator(`pb=${JSON.stringify({ pinRetake: held.pin })}`)
+    .count()
+    .catch(() => 0);
+}
+
+/**
  * The element `it` means: the same element by the identity check (Dan, 2026-12-17 night review).
  * A pick by position (`the second Row`, the first of several) is never found by its query again: the
  * pin is waited on, and a step on it fails as removed when the pin never gives it back. A query that
@@ -2046,7 +2065,15 @@ export function deepEntry(kind: string, msg: string, d?: unknown): void {
 let pinSeq = 0;
 /** Finding an element slower than this holds it for the rest of its step. */
 const PIN_AFTER_MS = 500;
-const pinSetter = (id: string) => `pb=${JSON.stringify({ pinSet: id })}`;
+/**
+ * Hold the element a locator finds by a pin: its keys taken under the trusted list in force (the
+ * profile's order over `IDENTITY_KEYS`) and the identity setting's limits.
+ */
+const pinSetter = (id: string) => {
+  const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
+  const lim = { rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
+  return `pb=${JSON.stringify({ pinSet: id, cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots } })}`;
+};
 const isPinned = (l: Locator) => /pb=\{"pin":"p\d+"\}/.test(String(l));
 
 /** A category that looks anywhere on the page: Loading, dialogs, pop-ups. */
@@ -3948,6 +3975,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   const softBefore = outcome().soft;
   try {
     r = await run();
+    // After a step on an element, its keys are taken again where it is now (Dan, 2026-12-18).
+    if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
     // A check that failed softly: the test carries on, so the page is copied as it is now.
     if (a.verb === 'assert' && ctx.ti && outcome().soft > softBefore) {
       const kept = await keepSoftCopy(ctx.ti, ctx.page);

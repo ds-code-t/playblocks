@@ -46,7 +46,7 @@ test('attribute reliability: unique and stable keys are strong; a key seen only 
   assert.ok(!trusted.includes('data-testid'));
   const id = identityOf(dev, 's', { trusted });
   assert.equal(id.strategies[0].kind, 'role');
-  assert.match(id.fallback ?? '', /ids and text keys/);
+  assert.match(id.fallback ?? '', /attributes and text/);
   assert.equal(identityOf(dev, 's').strategies[0].kind, 'attr');
   // Seen in QA later: merged, the key is judged over both environments again.
   const later = mergeFindings(f, learnStructure([{ snap: dev, env: 'qa' }]));

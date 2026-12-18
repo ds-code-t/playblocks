@@ -89,6 +89,11 @@ export interface Settings {
   liveCache: number;
   /** How full the heap may get (a share of its limit) before the largest saved values move to disk; off. */
   heapValve: number | 'off';
+  /**
+   * How far finding an element again reads (src/snapshot/same.ts): the most members of a group whose
+   * texts are compared (rows), and the most spots read inside one member (spots).
+   */
+  identity: { rows: number; spots: number };
   /** Live reporting: off, or the dashboard server the block's events go to as they happen. */
   liveReport: 'off' | string | { url: string; tokenEnv?: string };
   /**
@@ -514,6 +519,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   audit: 'off',
   liveCache: 250,
   heapValve: HEAP_VALVE_DEFAULT,
+  identity: { rows: 3000, spots: 60 },
   liveReport: 'off',
   dialogWait: 3000,
   maskScreenshots: true,
@@ -779,6 +785,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       'The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory.',
     example: 'heapValve: 0.75',
+  },
+  identity: {
+    about:
+      'How far finding an element again reads (the same element after a redraw, `it`, a loop over rows): { rows: the most members of a group (rows of a table, items of a list) whose texts are compared, 3000; spots: the most places read inside one member, 60 }. A bigger group is found again by its attributes only.',
+    example: 'identity: { rows: 20000 }',
   },
   liveCache: {
     about:
@@ -1181,6 +1192,18 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError(
         'E_INPUT',
         `setting "liveReport" in ${where} is off, an http(s) address, or { url, tokenEnv }`,
+      );
+    if (
+      k === 'identity' &&
+      (!v ||
+        typeof v !== 'object' ||
+        Object.entries(v as Record<string, unknown>).some(
+          ([x, n]) => !['rows', 'spots'].includes(x) || !Number.isInteger(n) || (n as number) < 1,
+        ))
+    )
+      throw new PbError(
+        'E_INPUT',
+        `setting "identity" in ${where} is { rows, spots }, each a whole number above 0 (identity: { rows: 20000 })`,
       );
     if (k === 'heapValve' && v !== 'off' && !(typeof v === 'number' && v > 0 && v < 1))
       throw new PbError(

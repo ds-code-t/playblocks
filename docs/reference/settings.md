@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (67)
+## Setting (68)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -36,6 +36,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `heapValve` | The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory. | `heapValve: 0.75` |
 | `hideSecrets` | Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden. | `hideSecrets: true` |
 | `humanMode` | Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline). | `humanMode: 'fallback'` |
+| `identity` | How far finding an element again reads (the same element after a redraw, `it`, a loop over rows): { rows: the most members of a group (rows of a table, items of a list) whose texts are compared, 3000; spots: the most places read inside one member, 60 }. A bigger group is found again by its attributes only. | `identity: { rows: 20000 }` |
 | `intrusiveness` | How far diagnosis may touch the page: { hardFailure: live (default) \| copy \| quiet, softFailure: copy (default) \| quiet, agents: any (default) \| quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites. | `intrusiveness: { softFailure: 'quiet' }` |
 | `intrusiveness.agents` | The Workbench and agents: any (default, at their declared tier) or quiet. | `intrusiveness: { agents: 'quiet' }` |
 | `intrusiveness.hardFailure` | After a hard failure: live (default; anything, the test has stopped), copy, or quiet. | `intrusiveness: { hardFailure: 'copy' }` |

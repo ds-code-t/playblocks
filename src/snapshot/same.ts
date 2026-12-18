@@ -1,60 +1,75 @@
 // Identity: is this the same element as before? One check, used wherever an element must be the
 // same one over time (`it` after a step, a loop over rows that change, a retry, the flip book's
 // frames, a snapshot delta), in Node over a snapshot and in the page over live elements (its source
-// is put into the page as it is, so it imports nothing). Dan, 2026-12-17 night review:
+// is put into the page as it is, so it imports nothing). Dan, 2026-12-17 night and 2026-12-18:
 //
-//   1. the same live element, still there (DevTools' backend node id, or the element itself in the
-//      page); where its member (its row, list item or card) has a key, the key must agree, since a
-//      virtual list reuses an element for another row;
-//   2. a real id: its own, unique on the page, follows it anywhere; an id on its member or on
-//      something inside the member, unique within the group, follows it inside the group, and
-//      unique on the page, anywhere (a drag to another list);
-//   3. its text keys, taken when it was picked: every spot inside its member (the same place in its
-//      nesting, the third cell) whose text no other member shares. Keys that are gone or shared now
-//      drop out; all keys left must point to the same member, and `it` is the element at its old
-//      place in that member. Keys that disagree, or none left: the step fails.
+//   1. the same live element, still there (DevTools' backend node id, the UI Automation runtime id,
+//      or the element itself in the page); where its member (its row, list item or card) has a key,
+//      the key must agree, since a virtual list reuses an element for another row;
+//   2. the trusted list, in its order (the profile's, `IDENTITY_KEYS` by default): the first entry
+//      that still points to one member decides, an attribute on the member or inside it, unique in
+//      its group to follow it there, on the page to follow it anywhere; `text` stands for the texts at
+//      the member's spots that no other member shares (the whole member's text first), which must
+//      agree; a lower entry pointing elsewhere is a note, not a failure.
 //
-// An element in no row, list item or card is its own member, and its group is the page's elements
-// of its kind. Nothing is guessed: no similarity score finds an element (a score only names the
-// closest one in a failure message). The query as written runs again only where the step named
-// one thing and found exactly one (the caller's last link, never a pick by position).
+// An element in no row, list item or card is its own member, its group the nearest container
+// around it (a section, a form, a dialog, a list, or anything with a trusted attribute). A group is
+// found again by its own keys (a trusted attribute, its heading). Position never counts, and
+// nothing is guessed: no similarity score finds an element (a score only names the closest one in a
+// failure message). The query as written runs again only where the step named one thing and found
+// exactly one (the caller's last link, never a pick by position).
 
-/** The attributes that key a row, list item or card (its item's key). */
-export const KEY_ATTRS = [
+/** The attributes that key a row, list item or card: its member's key, which the live element must still agree with. */
+export const KEY_ATTRS = ['data-key', 'data-row-key', 'data-rowid', 'row-id', 'data-id'];
+/** The attributes that name one element by default, for a snapshot's find strategies (a name is not unique). */
+export const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
+
+/**
+ * The trusted list by default, in priority order (Dan, 2026-12-18): test ids, ids, row keys, the
+ * desktop's AutomationId, a field's name, its title, what it shows (`text`), and its aria-label last
+ * (some apps put a position in it, "Row 3 of 20"). A profile's `attributes.trust` goes first and its
+ * `attributes.distrust` is left out. A row index (aria-rowindex) is a position, never a key.
+ */
+export const IDENTITY_KEYS = [
+  'data-testid',
+  'data-test',
+  'data-qa',
+  'id',
+  'data-id',
   'data-key',
   'data-row-key',
   'data-rowid',
   'row-id',
-  'aria-rowindex',
-  'data-rowindex',
-  'data-id',
+  'automationid',
+  'name',
+  'title',
+  'text',
+  'aria-label',
 ];
-/** The attributes that name one element by default (a profile may trust others); a name is not unique. */
-export const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
 
 /** A group member: a row, list item, card, option or tree item. */
 export const MEMBER_SEL =
   'tr, li, article, [role="row"], [role="listitem"], [role="option"], [role="treeitem"], [role="article"]';
 
-/** Text keys are taken in a group of at most this many members (ids in any group). */
+/**
+ * A container: the group of an element in no member, and the box a group is found again by. The
+ * desktop's panes, windows, bars, menus, trees and tab lists are containers too.
+ */
+export const CONTAINER_SEL =
+  'section, form, dialog, fieldset, table, ul, ol, nav, aside, main, header, footer, [role="region"], [role="dialog"], [role="group"], [role="form"], [role="tabpanel"], [role="list"], [role="grid"], [role="table"], [role="navigation"], [role="menu"], [role="toolbar"], pb-window, pb-pane, pb-toolbar, pb-menubar, pb-menu, pb-tree, pb-tablist, pb-statusbar, pb-titlebar';
+
+/** Text keys are taken in a group of at most this many members (ids in any group): the setting `identity.rows`. */
 export const KEY_GROUP_MAX = 3000;
-/** How many spots of a member are read (the member, then its insides, breadth first). */
+/** How many spots of a member are read (the member, then its insides, breadth first): the setting `identity.spots`. */
 export const KEY_SPOTS_MAX = 60;
 
 /** What says which element it is, read from a snapshot node or a live element. */
 export interface SameFacts {
   /** The live element: DevTools' backend node id (a snapshot) or an index into the candidates (the page). */
   live?: string;
-  /** Its own ids, by attribute (each meant to be unique): data-testid, id, automationid, a desktop path. */
-  ids: Record<string, string>;
   /** Its member's own key (`data-id=7` on its row), which a live element must still agree with. */
   key?: string;
-  /** The key of the nearest container holding it (`data-key=c1`). */
-  anchor?: string;
   tag: string;
-  role: string;
-  name: string;
-  text: string;
   /** Not drawn: a hidden copy is never the element that was on screen. */
   hidden?: boolean;
   /** Its place inside its member: '' for the member itself, else the way down (`td:2/span:0`). */
@@ -69,11 +84,21 @@ export interface SameFacts {
 
 /** Which candidate is the element, and by which link of the chain; or several; or none. */
 export type SameAnswer =
-  | { at: number; by: 'live' | 'id' | 'key' | 'anchor' | 'text' | 'query' }
+  | { at: number; by: 'live' | 'key' | 'text' | 'query'; via?: string; note?: string }
   | { several: number[] }
   | { none: true };
 
-export function sameOf(want: SameFacts, cands: SameFacts[]): SameAnswer {
+/** The entry of the trusted list a key belongs to: an attribute's name, or `text`. */
+export function keyEntry(key: string): string {
+  const body = key.slice(2);
+  return body.startsWith('t:') ? 'text' : body.slice(2, body.indexOf('='));
+}
+
+/**
+ * Is one of the candidates the element? `order` is the trusted list in force: the first entry that
+ * still points to one member decides.
+ */
+export function sameOf(want: SameFacts, cands: SameFacts[], order: string[]): SameAnswer {
   const only = (pred: (c: SameFacts) => boolean): number[] => {
     const out: number[] = [];
     for (let i = 0; i < cands.length; i++) if (pred(cands[i])) out.push(i);
@@ -86,48 +111,53 @@ export function sameOf(want: SameFacts, cands: SameFacts[]): SameAnswer {
     if (at >= 0 && shown(cands[at]) && !(want.key && cands[at].key && cands[at].key !== want.key))
       return { at, by: 'live' };
   }
-  // 2. Its own id, unique on the page.
-  for (const [a, v] of Object.entries(want.ids)) {
-    const hits = only((c) => c.ids[a] === v && shown(c));
-    if (hits.length === 1) return { at: hits[0], by: 'id' };
-  }
-  // The member its keys of one kind point to (ids: `i:`, texts: `t:`): every key left points to one
-  // member, or they disagree, or none is left.
-  const keyed = (kind: string, by: 'key' | 'text'): SameAnswer | undefined => {
-    const keys = (want.keys ?? []).filter((k) => k.slice(2, 4) === kind);
+  // The members the wanted keys of one entry point to now (each key held by one member at most).
+  const pointed = (keys: string[]) => {
     const members = new Set<number>();
     for (const k of keys)
       for (const c of cands) if (c.member !== undefined && c.holds?.includes(k)) members.add(c.member);
-    if (!members.size) return undefined;
-    const inside = (m: number) =>
-      only((c) => c.member === m && c.at === want.at && c.tag === want.tag && shown(c));
-    if (members.size > 1) return { several: [...members].flatMap(inside) };
-    const hits = inside([...members][0]);
-    return hits.length === 1 ? { at: hits[0], by } : { none: true };
+    return members;
   };
-  // 2. An id on its member or inside it.
-  const byId = keyed('i:', 'key');
-  if (byId) return byId;
-  const same = (c: SameFacts) => c.tag === want.tag && c.role === want.role && shown(c);
-  if (want.anchor) {
-    // A container's plain id that changed only in its numbers (`sec_3` to `sec_7`, a platform's
-    // counter on each render) is the same container; explicit keys (data-key and the rest) must match.
-    const digitless = (k: string) => (k.startsWith('id=') ? k.replace(/\d+/g, '#') : k);
-    const at = digitless(want.anchor);
-    const hits = only(
-      (c) =>
-        same(c) && !!c.anchor && digitless(c.anchor) === at && c.name === want.name && c.text === want.text,
-    );
-    if (hits.length === 1) return { at: hits[0], by: 'anchor' };
+  const wanted = want.keys ?? [];
+  const ofEntry = (entry: string) => {
+    const keys = wanted.filter((k) => keyEntry(k) === entry);
+    if (entry !== 'text') return pointed(keys);
+    // The whole member's text first: still one member, it decides.
+    const whole = pointed(keys.filter((k) => k.slice(2).startsWith('t:=')));
+    return whole.size === 1 ? whole : pointed(keys);
+  };
+  const inside = (m: number) =>
+    only((c) => c.member === m && c.at === want.at && c.tag === want.tag && shown(c));
+  // 2. The trusted list, in its order.
+  for (const [k, entry] of order.entries()) {
+    const members = ofEntry(entry);
+    if (!members.size) continue;
+    if (members.size > 1) return { several: [...members].flatMap(inside) };
+    const m = [...members][0];
+    const hits = inside(m);
+    if (hits.length !== 1) return { none: true };
+    // A lower entry pointing to another member is noted.
+    const other = order.slice(k + 1).find((e) => {
+      const ms = ofEntry(e);
+      return ms.size === 1 && !ms.has(m);
+    });
+    return {
+      at: hits[0],
+      by: entry === 'text' ? 'text' : 'key',
+      via: entry,
+      ...(other ? { note: `its ${other} points to another element than its ${entry}` } : {}),
+    };
   }
-  // 3. Its text keys.
-  return keyed('t:', 'text') ?? { none: true };
+  return { none: true };
 }
 
-/** Where a found element's group is now: an id it or a container above it has, and the way down. */
+/** Where a found element's group is now: its box's keys (a trusted attribute, its heading), and the way down. */
 export interface GroupKey {
-  attr: string;
-  value: string;
+  /** The box's keys, in the trusted list's order: `i:attr=value`, then `t:<heading>`. */
+  keys: string[];
+  /** The box's tag (its heading is unique among boxes of that tag). */
+  tag: string;
+  /** The way down from the box to the group. */
   at: string;
 }
 
@@ -139,51 +169,47 @@ export interface KeysTaken {
   kind: string;
   /**
    * Its keys: `p|` (unique on the page) or `g|` (unique within its group), then `i:attr=value` (an
-   * id on the member or inside it) or `t:way=text` (the text at a spot).
+   * attribute of the trusted list, on the member or inside it) or `t:way=hash` (the text at a spot,
+   * spaces and punctuation stripped, hashed).
    */
   keys: string[];
-  /** Its group, where an id says which it is. */
+  /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
   /** Its group, live (the page keeps it for as long as it is there). */
   groupEl?: Element;
 }
 
+/** What the key book needs: the member and container selectors, the trusted list, and the limits. */
+export interface BookConfig {
+  member: string;
+  container: string;
+  order: string[];
+  groupMax: number;
+  spotMax: number;
+}
+
 /**
  * The key book: takes an element's keys when it is picked, and finds which member holds each key
  * now. Plain DOM, used over a snapshot's document and put into the page as it is (it imports
- * nothing). `attrs` are the id attributes (a name is not one).
+ * nothing).
  */
-export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number; spotMax: number }) {
-  const clip = (t: string | null) => (t || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+export function keyBook(start: BookConfig) {
+  let cfg = start;
+  let attrs = cfg.order.filter((e) => e !== 'text');
+  const clip = (t: string | null) => (t || '').replace(/\s+/g, ' ').trim();
   const up = (e: Element) => e.tagName.toUpperCase();
-  /**
-   * What a spot reads as: its text, or for an element with none (a field, an icon button) the words
-   * that name it: its aria-label, the text it is labelled by, its label, title, alt or placeholder.
-   */
-  const readsAs = (e: Element): string => {
-    const t = clip(e.textContent);
-    if (t) return t;
-    const root = rootOf(e) as Document;
-    const by = (e.getAttribute('aria-labelledby') || '')
-      .split(/\s+/)
-      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
-      .filter((x) => !!x)
-      .map((x) => clip(x!.textContent))
-      .join(' ');
-    const id = e.getAttribute('id');
-    const label =
-      (e.closest && e.closest('label')) ||
-      (id ? root.querySelector(`label[for="${id.replace(/["\\]/g, '\\$&')}"]`) : null);
-    return clip(
-      e.getAttribute('aria-label') ||
-        by ||
-        (label ? label.textContent : '') ||
-        e.getAttribute('title') ||
-        e.getAttribute('alt') ||
-        e.getAttribute('placeholder'),
-    );
-  };
   const isMember = (e: Element) => !!e.matches && e.matches(cfg.member);
+  // A spot's text, spaces and punctuation stripped, as a short hash.
+  const hash = (t: string) => {
+    const n = t.replace(/[\s\p{P}]+/gu, '');
+    if (!n) return '';
+    let h = 0x811c9dc5;
+    for (const c of n) {
+      h ^= c.codePointAt(0) as number;
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36);
+  };
   // A step down: the tag and its place among its siblings of that tag (the third cell, `td:2`).
   const alike = (p: Element, tag: string) => [...p.children].filter((c) => c.tagName.toLowerCase() === tag);
   const stepOf = (e: Element) => {
@@ -209,16 +235,32 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
   };
   const rootOf = (e: Element): Document | DocumentFragment =>
     (e.getRootNode ? e.getRootNode() : e.ownerDocument) as Document | DocumentFragment;
-  /** Its member (its row, list item or card; itself when in none) and its place inside it. */
-  const placeOf = (el: Element) => {
-    const m = el.closest ? el.closest(cfg.member) : null;
-    return m ? { member: m, at: wayDown(m, el), lone: false } : { member: el, at: '', lone: true };
-  };
-  const kindOf = (m: Element, lone: boolean) => (lone ? `${up(m)}|${m.getAttribute('role') || ''}` : up(m));
-  const fits = (e: Element, kind: string) => {
-    const bar = kind.indexOf('|');
-    if (bar < 0) return up(e) === kind && isMember(e);
-    return up(e) === kind.slice(0, bar) && (e.getAttribute('role') || '') === kind.slice(bar + 1);
+  /**
+   * What a spot reads as: what a person sees (its text, its label, the text it is labelled by, its
+   * placeholder), and only where nothing shows (an icon button) a hidden name: alt, aria-label, title.
+   */
+  const readsAs = (e: Element): string => {
+    const t = clip(e.textContent);
+    if (t) return t;
+    const root = rootOf(e) as Document;
+    const by = (e.getAttribute('aria-labelledby') || '')
+      .split(/\s+/)
+      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
+      .filter((x) => !!x)
+      .map((x) => clip(x!.textContent))
+      .join(' ');
+    const id = e.getAttribute('id');
+    const label =
+      (e.closest && e.closest('label')) ||
+      (id ? root.querySelector(`label[for="${id.replace(/["\\]/g, '\\$&')}"]`) : null);
+    return clip(
+      by ||
+        (label ? label.textContent : '') ||
+        e.getAttribute('placeholder') ||
+        e.getAttribute('alt') ||
+        e.getAttribute('aria-label') ||
+        e.getAttribute('title'),
+    );
   };
   // What was read is kept while the page stays as it is (a loop takes every row's keys in one go):
   // in the page, until anything in it changes; over a snapshot, for the one call.
@@ -244,21 +286,48 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
     if (!m.has(k)) m.set(k, make());
     return m.get(k) as T;
   };
-  const ofKind = (root: Document | DocumentFragment, kind: string): Element[] =>
-    remember(root, `kind ${kind}`, root, () => {
+  /** Its member (its row, list item or card; itself when in none) and its place inside it. */
+  const placeOf = (el: Element) => {
+    const m = el.closest ? el.closest(cfg.member) : null;
+    return m ? { member: m, at: wayDown(m, el), lone: false } : { member: el, at: '', lone: true };
+  };
+  const kindOf = (m: Element, lone: boolean) => (lone ? `${up(m)}|${m.getAttribute('role') || ''}` : up(m));
+  const fits = (e: Element, kind: string) => {
+    const bar = kind.indexOf('|');
+    if (bar < 0) return up(e) === kind && isMember(e);
+    return up(e) === kind.slice(0, bar) && (e.getAttribute('role') || '') === kind.slice(bar + 1);
+  };
+  const lone = (kind: string) => kind.includes('|');
+  const ofKind = (root: Document | DocumentFragment | Element, kind: string): Element[] =>
+    remember(root, `kind ${kind}`, root.nodeType === 1 ? rootOf(root as Element) : (root as Node), () => {
       const bar = kind.indexOf('|');
       const tag = (bar < 0 ? kind : kind.slice(0, bar)).toLowerCase();
       return [...root.querySelectorAll(tag)].filter((e) => fits(e, kind));
     });
+  /** A group's members of a kind: a row's siblings, or an element's kind inside its container. */
   const inGroup = (g: Element, kind: string) =>
-    remember(g, `kind ${kind}`, rootOf(g), () => [...g.children].filter((e) => fits(e, kind)));
+    lone(kind)
+      ? ofKind(g, kind)
+      : remember(g, `kind ${kind}`, rootOf(g), () => [...g.children].filter((e) => fits(e, kind)));
   /** The member of a kind an element is, or sits in. */
   const memberOf = (e: Element | null, kind: string): Element | null => {
     for (; e; e = e.parentElement) if (fits(e, kind)) return e;
     return null;
   };
   const sel = (a: string, v: string) => `[${a}="${v.replace(/["\\]/g, '\\$&')}"]`;
-  /** The members holding a key: for an id, the members it is on or in; for a text, the members with it at that spot. */
+  const keyed = (e: Element) =>
+    attrs.some((a) => {
+      const v = e.getAttribute(a);
+      return !!v && !v.startsWith('pb-');
+    });
+  /** The group of a member: a row's parent; for an element in no member, the nearest container around it. */
+  const groupOf = (m: Element, isLone: boolean): Element | null => {
+    if (!isLone) return m.parentElement;
+    for (let e = m.parentElement; e && !/^(BODY|HTML)$/.test(up(e)); e = e.parentElement)
+      if ((e.matches && e.matches(cfg.container)) || keyed(e)) return e;
+    return null;
+  };
+  /** The members holding a key: for an attribute, the members it is on or in; for a text, the members with it at that spot. */
   const holding = (key: string, among: Element[] | null, root: Document | DocumentFragment, kind: string) => {
     if (key.startsWith('i:')) {
       const eq = key.indexOf('=');
@@ -288,7 +357,8 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
       for (const x of among) {
         const e = walk(x, way);
         if (!e) continue;
-        const t = readsAs(e);
+        const t = hash(readsAs(e));
+        if (!t) continue;
         const at = m.get(t);
         if (at) at.push(x);
         else m.set(t, [x]);
@@ -297,24 +367,52 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
     });
     return byText.get(key.slice(eq + 1)) ?? [];
   };
-  /** The group's key: the nearest id, itself or above it, unique on the page, and the way down from it. */
+  /** A box's heading: the text it is labelled by, its first heading, legend or caption, or its aria-label. */
+  const headingOf = (box: Element) => {
+    const root = rootOf(box) as Document;
+    const by = (box.getAttribute('aria-labelledby') || '')
+      .split(/\s+/)
+      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
+      .filter((x) => !!x)
+      .map((x) => clip(x!.textContent))
+      .join(' ');
+    const h = box.querySelector('h1, h2, h3, h4, h5, h6, legend, caption, [role="heading"]');
+    return hash(by || (h ? clip(h.textContent) : '') || clip(box.getAttribute('aria-label')));
+  };
+  /** The group's keys: those of its box (itself or the nearest container or keyed element above it). */
   const groupKeyOf = (g: Element): GroupKey | undefined => {
     const root = rootOf(g);
-    for (let e: Element | null = g; e; e = e.parentElement)
-      for (const a of cfg.attrs) {
-        const v = e.getAttribute(a);
-        if (v && root.querySelectorAll(sel(a, v)).length === 1)
-          return { attr: a, value: v, at: wayDown(e, g) };
+    for (let box: Element | null = g; box && !/^(BODY|HTML)$/.test(up(box)); box = box.parentElement) {
+      if (!((box.matches && box.matches(cfg.container)) || keyed(box) || box === g)) continue;
+      const keys: string[] = [];
+      for (const a of attrs) {
+        const v = box.getAttribute(a);
+        if (v && !v.startsWith('pb-') && root.querySelectorAll(sel(a, v)).length === 1)
+          keys.push(`i:${a}=${v}`);
       }
+      const head = headingOf(box);
+      const tag = box.tagName.toLowerCase();
+      if (head && [...root.querySelectorAll(tag)].filter((b) => headingOf(b) === head).length === 1)
+        keys.push(`t:${head}`);
+      if (keys.length) return { keys, tag, at: wayDown(box, g) };
+    }
     return undefined;
   };
   return {
     placeOf,
+    hash,
+    readsAs,
+    /** Use another trusted list or limits (a profile's): what was read is read again. */
+    use(next: BookConfig) {
+      cfg = next;
+      attrs = cfg.order.filter((e) => e !== 'text');
+      memo = null;
+    },
     take(el: Element): KeysTaken {
-      const { member, at, lone } = placeOf(el);
-      const kind = kindOf(member, lone);
+      const { member, at, lone: isLone } = placeOf(el);
+      const kind = kindOf(member, isLone);
       const root = rootOf(member);
-      const group = lone ? null : member.parentElement;
+      const group = groupOf(member, isLone);
       const page = ofKind(root, kind);
       const mates = group ? inGroup(group, kind) : null;
       const spots: string[] = [];
@@ -322,18 +420,20 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
       for (let n = 0; queue.length && n < cfg.spotMax; n++) {
         const [e, way] = queue.shift()!;
         if (/^(SCRIPT|STYLE|TEMPLATE)$/.test(up(e))) continue;
-        const t = readsAs(e);
-        if (t) spots.push(`t:${way}=${t}`);
-        for (const a of cfg.attrs) {
+        if (cfg.order.includes('text')) {
+          const t = hash(readsAs(e));
+          if (t) spots.push(`t:${way}=${t}`);
+        }
+        for (const a of attrs) {
           const v = e.getAttribute(a);
-          // PlayBlocks' own marks (`pb-c-n6` on a desktop pane) are not the app's ids.
+          // PlayBlocks' own marks (`pb-c-n6` on a desktop pane) are not the app's.
           if (v && !v.startsWith('pb-')) spots.push(`i:${a}=${v}`);
         }
         for (const c of e.children) queue.push([c, `${way ? `${way}/` : ''}${stepOf(c)}`]);
       }
       const keys: string[] = [];
       for (const s of [...new Set(spots)]) {
-        // A key is held by its member alone (an id inside a member nested in it is that one's).
+        // A key is held by its member alone (an attribute inside a member nested in it is that one's).
         const onPage = holding(s, page, root, kind);
         if (onPage && onPage.length === 1 && onPage[0] === member) keys.push(`p|${s}`);
         else if (mates) {
@@ -344,24 +444,44 @@ export function keyBook(cfg: { member: string; attrs: string[]; groupMax: number
       const gk = group ? groupKeyOf(group) : undefined;
       return { at, kind, keys, ...(gk ? { group: gk } : {}), ...(group ? { groupEl: group } : {}) };
     },
-    /** Its group now: by its id and the way down from it. */
+    /** Its group now: by its box's keys, in order, and the way down. */
     groupBy(root: Document | DocumentFragment, g: GroupKey | undefined): Element | null {
       if (!g) return null;
-      const hits = root.querySelectorAll(sel(g.attr, g.value));
-      return hits.length === 1 ? walk(hits[0], g.at) : null;
+      for (const k of g.keys) {
+        let box: Element | undefined;
+        if (k.startsWith('i:')) {
+          const eq = k.indexOf('=');
+          const hits = root.querySelectorAll(sel(k.slice(2, eq), k.slice(eq + 1)));
+          if (hits.length === 1) box = hits[0];
+        } else {
+          const hits = [...root.querySelectorAll(g.tag)].filter((b) => headingOf(b) === k.slice(2));
+          if (hits.length === 1) box = hits[0];
+        }
+        if (box) return walk(box, g.at);
+      }
+      return null;
     },
-    /** For each key, the one member holding it now (keys that are gone or shared hold nothing). */
+    /**
+     * For each key, the one member holding it now (keys that are gone or shared hold nothing). With
+     * `within`, only its members count (where a dragged element was dropped).
+     */
     holders(
       root: Document | DocumentFragment,
       keys: string[],
       kind: string,
       group: Element | null,
+      within?: Element,
     ): Map<string, Element> {
       const out = new Map<string, Element>();
       let page: Element[] | undefined;
       for (const k of keys) {
-        const among =
-          k[0] === 'g' ? (group ? inGroup(group, kind) : undefined) : (page ??= ofKind(root, kind));
+        const among = within
+          ? ofKind(within, kind)
+          : k[0] === 'g'
+            ? group
+              ? inGroup(group, kind)
+              : undefined
+            : (page ??= ofKind(root, kind));
         if (!among) continue;
         const hits = holding(k.slice(2), among, root, kind);
         if (hits && hits.length === 1) out.set(k, hits[0]);

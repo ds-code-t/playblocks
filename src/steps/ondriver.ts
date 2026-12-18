@@ -30,11 +30,25 @@ import { currentSettings } from './settings.ts';
 import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
 
 /** The attributes an identity may rest on here: the usual ones, with the profile's trust. */
-const IDENTITY_KEYS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
-const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
+/** The trusted list in force (the profile's order over `IDENTITY_KEYS`) and the identity setting's limits. */
+/** The identity setting's limits. */
+const limits = () => {
+  const { rows, spots } = trusted();
+  return { rows, spots };
+};
+/** A lower entry of the trusted list pointing elsewhere is a note in the run log. */
+const noted = <T extends { note?: string }>(r: T): T => {
+  if (r.note) recordEvent({ type: 'log', level: 'info', msg: `finding it again: ${r.note}` });
+  return r;
+};
+const trusted = () => {
+  const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
+  return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
+};
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
 import { ORDER_OPS, orderHolds } from '../lexicon/index.ts';
+import { IDENTITY_KEYS } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { isMany, quantityHolds } from './tally.ts';
 import { hasPicture } from './pagequery.ts';
@@ -349,7 +363,9 @@ export async function revealOn(
     const asWritten = query ? await query(fresh) : undefined;
     cur = {
       snap: fresh,
-      node: fresh.node(replay(fresh, id, { liveOf: h.driver.liveOf?.(), query: asWritten }).ref),
+      node: fresh.node(
+        noted(replay(fresh, id, { ...limits(), liveOf: h.driver.liveOf?.(), query: asWritten })).ref,
+      ),
     };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
@@ -547,7 +563,7 @@ export async function runOnDriver(
         const now = i ? await h.snap() : first;
         let ref: string;
         try {
-          ref = replay(now, id, { liveOf: h.driver.liveOf?.() }).ref;
+          ref = noted(replay(now, id, { ...limits(), liveOf: h.driver.liveOf?.() })).ref;
           if (i && id.fallback) identityFallback(`every: element ${i + 1} of ${ids.length}`);
         } catch (e) {
           // Gone before its turn: skipped with a note. Two alike: stop rather than guess.

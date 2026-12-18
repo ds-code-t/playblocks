@@ -3,7 +3,24 @@
 // disagree fail the step, and so does an element with none left.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { identityOf, queryOne, replay, Snapshot } from './index.ts';
+import {
+  CONTAINER_SEL,
+  IDENTITY_KEYS,
+  identityOf,
+  keyBook,
+  MEMBER_SEL,
+  queryOne,
+  replay,
+  Snapshot,
+} from './index.ts';
+
+const { hash } = keyBook({
+  member: MEMBER_SEL,
+  container: CONTAINER_SEL,
+  order: IDENTITY_KEYS,
+  groupMax: 3000,
+  spotMax: 60,
+});
 
 const page = (html: string) =>
   new Snapshot({
@@ -23,9 +40,9 @@ const deleteIn = (s: Snapshot, who: string) =>
 test('a button in a redrawn row is found again by the row text no other row shares', () => {
   const before = page(table([row('Alice', 'Pending'), row('Bob', 'Pending'), row('Cara', 'Done')]));
   const id = identityOf(before, deleteIn(before, 'Bob').ref);
-  // "Pending" is shared at the pick: never a key. Bob's name is.
-  assert.ok(id.fingerprint.keys.some((k) => k.endsWith('=Bob')));
-  assert.ok(!id.fingerprint.keys.some((k) => k.endsWith('=Pending')));
+  // "Pending" is shared at the pick: never a key. Bob's name is (each text kept as a hash).
+  assert.ok(id.fingerprint.keys.some((k) => k.endsWith(`=${hash('Bob')}`)));
+  assert.ok(!id.fingerprint.keys.some((k) => k.endsWith(`=${hash('Pending')}`)));
   // The rows redrawn in another order, Bob's status changed: his name still points to his row.
   const after = page(table([row('Cara', 'Done'), row('Bob', 'Done'), row('Alice', 'Pending')]));
   const r = replay(after, id);

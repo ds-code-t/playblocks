@@ -95,3 +95,41 @@ test('a loop over rows the page redraws: each row once, found again by its text 
     await browser.close();
   }
 });
+
+const LISTS = `
+  <section><h2>To do</h2><ul id="todo"></ul></section>
+  <section><h2>Done</h2><ul id="done"></ul></section>
+  <script>
+    const lists = { todo: ['Ada', 'Bo'], done: ['Cy'] };
+    window.moves = [];
+    function draw() {
+      for (const k of ['todo', 'done'])
+        document.getElementById(k).innerHTML = lists[k]
+          .map((n) => '<li data-testid="card-' + n + '"><span>' + n + '</span><button onclick="move(\\'' + n + '\\')">Move</button></li>')
+          .join('');
+    }
+    function move(n) {
+      const from = lists.todo.includes(n) ? 'todo' : 'done';
+      const to = from === 'todo' ? 'done' : 'todo';
+      lists[from] = lists[from].filter((x) => x !== n);
+      lists[to] = [...lists[to], n];
+      moves.push(n + ':' + to);
+      draw();
+    }
+    draw();
+  </script>`;
+
+test('after a step on it, it is found where it is now: moved to another list and redrawn, by its test id', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(LISTS);
+    await runSentence(page, 'click the 1st "Move" Button, then click it', { timeout: 3000 });
+    assert.deepEqual(await page.evaluate(() => (window as any).moves), ['Ada:done', 'Ada:todo']);
+  } finally {
+    await browser.close();
+  }
+});

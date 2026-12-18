@@ -7,11 +7,13 @@ import { type FrameLocator, type Locator, type Page, selectors } from '@playwrig
 import { type Description, getCategory, NEW_STATES, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
-  ID_ATTRS,
+  CONTAINER_SEL,
+  IDENTITY_KEYS,
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
   keyBook,
+  keyEntry,
   MEMBER_SEL,
   sameOf,
 } from '../snapshot/index.ts';
@@ -564,65 +566,83 @@ export function engineSource(): string {
   // (Grok's Casita retest, 2026-12-06: on a page of 20,000 rows, each whole-document pass of the
   // shown operand cost seconds, and a step resolves its locator several times).
   // Pins: on a page where finding an element is slow, a step finds it once and holds it for the
-  // rest of the step ("pinSet" is chained on the found element; "pin" gives it back), and \`it\`
-  // asks the pin for the element the step before acted on. The held element is given back by the
-  // one identity check (src/snapshot/same.ts, put here as it is): the same element while it is in
-  // the page (its row's key agreeing), else a real id, else its row's text keys, taken when it was
-  // picked; keys that disagree or none left, nothing is returned and the step fails rather than act
-  // on the wrong element. Held in this frame's isolated world, never written into the page.
+  // rest of the step ("pinSet" is chained on the found element; "pin" gives it back), \`it\` asks the
+  // pin for the element the step before acted on, and a loop holds each item by one. The held
+  // element is given back by the one identity check (src/snapshot/same.ts, put here as it is): the
+  // same element while it is in the page (its row's key agreeing), else the trusted list in its
+  // order (attributes, then what it shows), taken when it was picked; keys that disagree or none
+  // left, nothing is returned and the step fails rather than act on the wrong element. After a step
+  // on it, "pinRetake" takes its keys again where it is now (chained on where it was dropped, it
+  // looks there too). Held in this frame's isolated world, never written into the page.
   const PINS = new Map();
   const KEY_ATTRS = ${JSON.stringify(KEY_ATTRS)};
-  const ID_ATTRS = ${JSON.stringify(ID_ATTRS.filter((a) => a !== 'name'))};
+  const MEMBER_SEL = ${JSON.stringify(MEMBER_SEL)};
   const sameOf = ${fn(sameOf)};
-  const book = (${fn(keyBook)})(${JSON.stringify({
+  const keyEntry = ${fn(keyEntry)};
+  const BOOK = ${JSON.stringify({
     member: MEMBER_SEL,
-    attrs: [...KEY_ATTRS, ...ID_ATTRS.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))],
+    container: CONTAINER_SEL,
+    order: IDENTITY_KEYS,
     groupMax: KEY_GROUP_MAX,
     spotMax: KEY_SPOTS_MAX,
-  })});
-  const MEMBER_SEL = ${JSON.stringify(MEMBER_SEL)};
+  })};
+  const book = (${fn(keyBook)})(BOOK);
+  let bookNow = JSON.stringify(BOOK);
+  // The trusted list and limits a pin was taken under (the profile's, the settings').
+  function useCfg(c) {
+    const next = { ...BOOK, ...(c || {}) };
+    const k = JSON.stringify(next);
+    if (k !== bookNow) {
+      bookNow = k;
+      book.use(next);
+    }
+    return next;
+  }
   function factsOf(el) {
-    const clip = (t, n) => (t || '').replace(/\\s+/g, ' ').trim().slice(0, n || 200);
-    const ids = {};
-    for (const a of ID_ATTRS) { const v = el.getAttribute(a); if (v) ids[a] = v; }
     const item = el.closest(MEMBER_SEL);
     let key;
     if (item) {
       for (const a of KEY_ATTRS) { const v = item.getAttribute(a); if (v) { key = a + '=' + v; break; } }
       if (!key && item !== el && item.id) key = 'id=' + item.id;
     }
-    const f = { ids, tag: el.tagName, role: el.getAttribute('role') || '', name: el.getAttribute('aria-label') || el.getAttribute('name') || '', text: clip(el.textContent, 80) };
+    const f = { tag: el.tagName };
     if (key) f.key = key;
     return f;
   }
-  function pinSet(el, id) {
-    // Chained on every match, the first in reading order is held.
-    if (PINS.has(id)) return;
+  function take(p, el) {
+    useCfg(p.cfg);
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode);
     const t = book.take(el);
-    PINS.set(id, { el, tag: el.tagName, top: e, home: el.getRootNode(), kind: t.kind, group: t.group, groupEl: t.groupEl, want: { ...factsOf(el), at: t.at, keys: t.keys } });
-    if (PINS.size > 500) PINS.delete(PINS.keys().next().value);
+    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), kind: t.kind, group: t.group, groupEl: t.groupEl, want: { ...factsOf(el), at: t.at, keys: t.keys } });
+  }
+  function pinSet(el, id, cfg) {
+    // Chained on every match, the first in reading order is held.
+    if (PINS.has(id)) return;
+    const p = { cfg, order: useCfg(cfg).order };
+    take(p, el);
+    PINS.set(id, p);
+    if (PINS.size > 5000) PINS.delete(PINS.keys().next().value);
   }
   function within(root, el) {
     for (let e = el; e; e = e.parentNode || e.host) if (e === root) return true;
     return false;
   }
-  function pinGet(root, id) {
-    const p = PINS.get(id);
-    if (!p) return [];
-    let el = p.el;
+  /** The held element now, by the one check (only the members inside \`inside\`, where it was dropped). */
+  function resolvePin(p, inside) {
+    const el = p.el;
     // Still in the page, its row's key agreeing: the same element.
-    if (el.isConnected && 'at' in sameOf({ ...p.want, live: '0' }, [{ ...factsOf(el), live: '0' }]))
-      return within(root, el) ? [el] : [];
-    const top = p.top && p.top.isConnected ? p.top : document.documentElement;
+    if (!inside && el.isConnected && 'at' in sameOf({ ...p.want, live: '0' }, [{ ...factsOf(el), live: '0' }], p.order))
+      return el;
+    useCfg(p.cfg);
+    const top = inside || (p.top && p.top.isConnected ? p.top : document.documentElement);
     const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
     const facts = cands.map(factsOf);
     if (p.want.keys.length) {
       // Which member holds each key now; each candidate says its member and its place in it.
       const home = p.home && (p.home === document || p.home.isConnected !== false) ? p.home : document;
       const group = p.groupEl && p.groupEl.isConnected ? p.groupEl : book.groupBy(home, p.group);
-      const held = book.holders(home, p.want.keys, p.kind, group);
+      const held = book.holders(home, p.want.keys, p.kind, group, inside);
       const members = new Map();
       cands.forEach((c, i) => {
         const pl = book.placeOf(c);
@@ -632,11 +652,25 @@ export function engineSource(): string {
         facts[i].holds = p.want.keys.filter((k) => held.get(k) === pl.member);
       });
     }
-    const r = sameOf(p.want, facts);
-    if (!('at' in r)) return [];
-    el = cands[r.at];
+    const r = sameOf(p.want, facts, p.order);
+    return 'at' in r ? cands[r.at] : null;
+  }
+  function pinGet(root, id) {
+    const p = PINS.get(id);
+    if (!p) return [];
+    const el = resolvePin(p);
+    if (!el) return [];
     p.el = el;
     return within(root, el) ? [el] : [];
+  }
+  function pinRetake(root, id) {
+    const p = PINS.get(id);
+    if (!p) return [];
+    // Where it is now: by its identity anywhere, else, chained on where it was dropped, there.
+    const el = resolvePin(p) || (root.nodeType === 1 && root !== document.documentElement ? resolvePin(p, root) : null);
+    if (!el) return [];
+    take(p, el);
+    return [el];
   }
   function scopeOf(root, t) {
     if (!t.self) return all(root);
@@ -648,7 +682,8 @@ export function engineSource(): string {
   function queryAll(root, body) {
     const t = JSON.parse(body);
     if (t.pin) return pinGet(root, t.pin);
-    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet); return root.nodeType === 1 ? [root] : []; }
+    if (t.pinRetake) return pinRetake(root, t.pinRetake);
+    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet, t.cfg); return root.nodeType === 1 ? [root] : []; }
     return run(t, scopeOf(root, t));
   }
   return {

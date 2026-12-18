@@ -1,12 +1,14 @@
 // Finding an element of an older snapshot in a newer one, by the one identity check (`same.ts`): the
-// same live element, then a real id (its own, its member's or one inside its member), then its text
-// keys; keys that disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
+// same live element, then the trusted list in its order (attributes, then what it shows); keys that
+// disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
 // as the Similo study does) only names the closest element in a failure message.
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
+  CONTAINER_SEL,
   type GroupKey,
   ID_ATTRS,
+  IDENTITY_KEYS,
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
@@ -48,13 +50,10 @@ export interface Fingerprint {
   kind: string;
   /** Its member's keys: ids and texts no other member shares (`same.ts`). */
   keys: string[];
-  /** Its group, where an id says which it is. */
+  /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
-  /**
-   * The trusted key of its nearest meaningful container: `attr=value` of the first
-   * ancestor with a trusted key, plain wrappers skipped; absent when a group without one comes first.
-   */
-  anchor?: string;
+  /** The trusted list it was picked under, in its order. */
+  order: string[];
   /** The live element it was: DevTools' backend node id, when the capture knows it. */
   live?: string;
 }
@@ -71,7 +70,11 @@ export interface Identity {
 /** How a replay found the element: which link of the identity chain found it. */
 export interface ReplayResult {
   ref: string;
-  by: 'live' | 'id' | 'key' | 'anchor' | 'text' | 'query';
+  by: 'live' | 'key' | 'text' | 'query';
+  /** The entry of the trusted list that decided. */
+  via?: string;
+  /** A lower entry pointing elsewhere: for the run log. */
+  note?: string;
   state: 'tracking';
 }
 
@@ -92,13 +95,14 @@ function structuralPath(n: SNode): string {
 export function identityOf(
   snap: Snapshot,
   ref: string,
-  opts: { trusted?: string[]; live?: string } = {},
+  opts: { trusted?: string[]; live?: string; rows?: number; spots?: number } = {},
 ): Identity {
   const n = snap.node(ref);
   const s: Strategy[] = [];
   const el = n.el;
-  // The attributes this app's profile trusts (attribute reliability); the default ranking otherwise.
-  const keys = opts.trusted ?? ID_ATTRS;
+  // The trusted list in force (the profile's order); its attributes rank the find strategies.
+  const order = opts.trusted ?? IDENTITY_KEYS;
+  const keys = order.filter((a) => a !== 'text' && ID_ATTRS.includes(a));
   for (const a of keys) {
     const v = el.getAttribute(a);
     if (!v) continue;
@@ -129,8 +133,10 @@ export function identityOf(
   }
   // A signature never rests on one attribute alone; when no trusted key is there, say what it rests on.
   const fallback =
-    s[0]?.kind === 'attr' ? undefined : "no trusted attribute: found again by its member's ids and text keys";
-  const { groupEl: _live, ...taken } = bookOf(keys).take(el);
+    s[0]?.kind === 'attr'
+      ? undefined
+      : "no trusted attribute: found again by its member's attributes and text";
+  const { groupEl: _live, ...taken } = bookOf(order, opts).take(el);
   return {
     ref,
     strategies: s,
@@ -149,59 +155,32 @@ export function identityOf(
       ...(hasLookalikes(snap, n) ? { context: contextOf(snap, n) } : {}),
       ...memberKey(el),
       ...taken,
-      ...anchorFact(snap, n, keys),
+      order,
       ...(opts.live !== undefined ? { live: opts.live } : {}),
     },
   };
 }
 
 /**
- * Identity through the nearest meaningful ancestor's trusted key (replaces B5-1):
- * walking up, plain wrappers with no trusted key are skipped; the walk stops at the first container
- * with a trusted key (a row key, `data-key`, or an attribute the profile trusts as unique and
- * static, `id` among them unless distrusted) or at one that forms a group (a row, list item, card,
- * tree item, group) without one. Nothing above that container changes who the element is.
+ * After a step on it, its identity is taken again where it is now (a drag to another list): its
+ * member's keys and its group there.
  */
-export function anchorOf(snap: Snapshot, n: SNode, trusted: string[] = ID_ATTRS): string | undefined {
-  // In a row, list item or card, the ids around it are its member's keys (scoped to its group).
-  if (n.el.closest(MEMBER_SEL)) return undefined;
-  const attrs = [...KEY_ATTRS, ...trusted.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))];
-  for (const a of snap.ancestors(n)) {
-    if (a.tag === 'body' || a.tag === 'html') return undefined;
-    for (const k of attrs) {
-      const v = a.el.getAttribute(k);
-      if (v) return `${k}=${v}`;
-    }
-    if (CONTEXT_ROLES.has(a.role) || a.role === 'group' || a.role === 'region') return undefined;
-  }
-  return undefined;
-}
-
-function anchorFact(snap: Snapshot, n: SNode, trusted: string[]): Pick<Fingerprint, 'anchor'> {
-  const a = anchorOf(snap, n, trusted);
-  return a ? { anchor: a } : {};
-}
-
-/**
- * After a step moved the element itself (a drag), its identity records its new place: the new
- * ancestor and its member's keys where it is now, so finding it again there is the same element.
- */
-export function reanchor(snap: Snapshot, id: Identity, ref: string, trusted?: string[]): Identity {
-  if (!id.fingerprint) return id;
+export function reanchor(snap: Snapshot, id: Identity, ref: string): Identity {
   const n = snap.node(ref);
-  const a = anchorOf(snap, n, trusted ?? ID_ATTRS);
-  const { anchor: _old, group: _group, ...rest } = id.fingerprint;
-  const { groupEl: _live, ...taken } = bookOf(trusted).take(n.el);
-  return { ...id, ref, fingerprint: { ...rest, ...taken, ...(a ? { anchor: a } : {}) } };
+  const f = id.fingerprint;
+  const { group: _group, ...rest } = f;
+  const { groupEl: _live, ...taken } = bookOf(f.order).take(n.el);
+  return { ...id, ref, fingerprint: { ...rest, ...taken } };
 }
 
-/** The key book over a snapshot's document, with the id attributes this app trusts. */
-function bookOf(trusted: string[] = ID_ATTRS) {
+/** The key book over a snapshot's document, with the trusted list in force and the limits. */
+function bookOf(order: string[] = IDENTITY_KEYS, o: { rows?: number; spots?: number } = {}) {
   return keyBook({
     member: MEMBER_SEL,
-    attrs: [...KEY_ATTRS, ...trusted.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))],
-    groupMax: KEY_GROUP_MAX,
-    spotMax: KEY_SPOTS_MAX,
+    container: CONTAINER_SEL,
+    order,
+    groupMax: o.rows ?? KEY_GROUP_MAX,
+    spotMax: o.spots ?? KEY_SPOTS_MAX,
   });
 }
 
@@ -278,25 +257,12 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 }
 
 /** A node's identity facts, as the one check (`sameOf`) reads them. */
-function factsOf(snap: Snapshot, n: SNode, liveOf?: (ref: string) => string | undefined): SameFacts {
-  const ids: Record<string, string> = {};
-  for (const a of ID_ATTRS) {
-    const v = a === 'name' ? null : n.el.getAttribute(a);
-    if (v) ids[a] = v;
-  }
-  const path = n.el.getAttribute(ATTR.path);
-  if (path) ids.native = path;
+function factsOf(n: SNode, liveOf?: (ref: string) => string | undefined): SameFacts {
   const live = liveOf?.(n.ref);
-  const anchor = anchorOf(snap, n);
   return {
     ...(live !== undefined ? { live } : {}),
-    ids,
     ...memberKey(n.el),
-    ...(anchor ? { anchor } : {}),
     tag: n.tag,
-    role: n.role,
-    name: n.name,
-    text: n.text.slice(0, 80),
     ...(n.level === 'hidden' ? { hidden: true } : {}),
   };
 }
@@ -306,13 +272,8 @@ function wantOf(id: Identity): SameFacts {
   const f = id.fingerprint;
   return {
     ...(f.live !== undefined ? { live: f.live } : {}),
-    ids: { ...f.ids, ...(f.native ? { native: f.native } : {}) },
     ...(f.key ? { key: f.key } : {}),
-    ...(f.anchor ? { anchor: f.anchor } : {}),
     tag: f.tag,
-    role: f.role,
-    name: f.name,
-    text: f.text,
     at: f.at,
     keys: f.keys,
     ...(f.visible ? {} : { hidden: true }),
@@ -334,22 +295,23 @@ function said(snap: Snapshot, n: SNode): string {
 export function replay(
   snap: Snapshot,
   id: Identity,
-  opts: { liveOf?: (ref: string) => string | undefined; query?: SNode[] } = {},
+  opts: {
+    liveOf?: (ref: string) => string | undefined;
+    query?: SNode[];
+    rows?: number;
+    spots?: number;
+  } = {},
 ): ReplayResult {
   const f = id.fingerprint;
   const want = wantOf(id);
-  const idValues = new Set(Object.values(want.ids));
-  // The candidates: the element's own kind, and any node holding one of its ids or its live element.
+  // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
-    (n) =>
-      (n.tag === f.tag && n.role === f.role) ||
-      (want.live !== undefined && opts.liveOf?.(n.ref) === want.live) ||
-      [...n.el.getAttributeNames()].some((a) => idValues.has(n.el.getAttribute(a) ?? '')),
+    (n) => n.tag === f.tag || (want.live !== undefined && opts.liveOf?.(n.ref) === want.live),
   );
-  const facts = nodes.map((n) => factsOf(snap, n, opts.liveOf));
+  const facts = nodes.map((n) => factsOf(n, opts.liveOf));
   if (f.keys.length) {
     // Which member holds each key now; each candidate says its member and its place in it.
-    const book = bookOf();
+    const book = bookOf(f.order, opts);
     const held = book.holders(snap.doc, f.keys, f.kind, book.groupBy(snap.doc, f.group));
     const members = new Map<Element, number>();
     nodes.forEach((n, i) => {
@@ -363,7 +325,7 @@ export function replay(
       };
     });
   }
-  let answer = sameOf(want, facts);
+  let answer = sameOf(want, facts, f.order);
   // The last link is the step's query as written, when the step gives it.
   if (opts.query && !('at' in answer)) {
     const q = opts.query.map((m) => {
@@ -372,7 +334,14 @@ export function replay(
     });
     answer = q.length === 1 ? { at: q[0], by: 'query' } : q.length ? { several: q } : { none: true };
   }
-  if ('at' in answer) return { ref: nodes[answer.at].ref, by: answer.by, state: 'tracking' };
+  if ('at' in answer)
+    return {
+      ref: nodes[answer.at].ref,
+      by: answer.by,
+      ...('via' in answer && answer.via ? { via: answer.via } : {}),
+      ...('note' in answer && answer.note ? { note: answer.note } : {}),
+      state: 'tracking',
+    };
   if ('several' in answer)
     throw new PbError(
       'E_STALE_REF',
