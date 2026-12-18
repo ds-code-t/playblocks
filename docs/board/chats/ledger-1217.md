@@ -1,0 +1,10 @@
+# Chat "ledger-1217"
+
+status: active
+purpose: Delete the ledger's step sentences (Dan, 18:48)
+started: 2026-12-18T01:48:57Z
+last seen: 2026-12-18T01:48:57Z
+inbox mark: 2026-12-18T01:48:57Z
+
+## Log
+- 2026-12-18T01:48:57Z started: Delete the ledger's step sentences (Dan, 18:48)
