@@ -1,9 +1,9 @@
 # Chat "collide-1217"
 
-status: active
+status: ended
 purpose: A value type named like a word of another kind is a hard error (Dan, 17:30)
 started: 2026-12-18T02:46:12Z
-last seen: 2026-12-18T02:51:27Z
+last seen: 2026-12-18T02:51:29Z
 inbox mark: 2026-12-18T02:46:12Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-18T02:46:12Z
 - 2026-12-18T02:51:24Z released src-workbench-projectops-ts
 - 2026-12-18T02:51:25Z released src-steps-valuetypefile-test-ts
 - 2026-12-18T02:51:27Z released docs-open-items-md
+- 2026-12-18T02:51:29Z ended
