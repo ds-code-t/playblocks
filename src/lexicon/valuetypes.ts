@@ -129,6 +129,47 @@ export function isNotComparable(e: unknown): boolean {
   return !!(e as { notComparable?: boolean } | null)?.notComparable;
 }
 
+/** Whether the comparison could not be made because the value is blank (a filter skips it quietly). */
+export function isBlankValue(e: unknown): boolean {
+  return !!(e as { blank?: boolean } | null)?.blank;
+}
+
+/** The writings that mean no value is there (the `blanks` setting): empty, N/A, NA, null, nil, a lone dash. */
+export const BLANKS = ['', 'N/A', 'NA', 'null', 'nil', '-', '–', '—'];
+let blanksNow: () => string[] = () => BLANKS;
+
+/** Who says which writings are blank (the step runner, from its settings). */
+export function useBlanks(f: () => string[]): void {
+  blanksNow = f;
+}
+
+/** Whether a value is blank: nothing, or one of the blank writings (case not counted, spaces trimmed). */
+export function isBlank(v: unknown): boolean {
+  if (v === undefined || v === null) return true;
+  if (typeof v !== 'string') return false;
+  const t = v.trim().toLowerCase();
+  return blanksNow().some((b) => b.trim().toLowerCase() === t);
+}
+
+/**
+ * A value that cannot be compared as `name`: blank (no value there; a filter skips it quietly), or
+ * unreadable, pointing to the locale when only a locale would read it.
+ */
+export function unreadable(v: unknown, name: string, msg?: string, cause?: string): PbError {
+  if (isBlank(v)) {
+    const e = notComparable(`${JSON.stringify(v ?? '')} is blank: there is no value to compare`);
+    (e as PbError & { blank?: boolean }).blank = true;
+    return e;
+  }
+  return notComparable(
+    msg ?? `${JSON.stringify(v)} cannot be read as ${name}`,
+    readsWithALocale(v, name)
+      ? NO_LOCALE
+      : (cause ??
+          `this may be because the value is not written as ${name}; it is kept as written, never read as 0`),
+  );
+}
+
 /** Where a failure that only a locale would settle points. */
 export const NO_LOCALE =
   "this may be because the project has no locale: choose one in the Locale list at the top of the project profile in the Workbench (or include one in profiles/default/profile.ts: includes: ['builtin:us'])";
@@ -328,15 +369,7 @@ export function compareTyped(
   const b = readAs(want, name);
   // A value that cannot be read stays as written: "N/A" is no number, never 0, and the comparison
   // fails saying so (Dan, 2026-12-18).
-  if (a === undefined || b === undefined) {
-    const v = a === undefined ? have : want;
-    throw notComparable(
-      `${JSON.stringify(v)} cannot be read as ${name}`,
-      readsWithALocale(v, name)
-        ? NO_LOCALE
-        : `this may be because the value is not written as ${name}; it is kept as written, never read as 0`,
-    );
-  }
+  if (a === undefined || b === undefined) throw unreadable(a === undefined ? have : want, name);
   const step = inherited(name, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);
   const x = cut(a);

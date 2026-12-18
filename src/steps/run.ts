@@ -262,6 +262,8 @@ import {
   Evaluator,
   ORDER_OPS,
   orderHolds,
+  BLANKS,
+  useBlanks,
   useLocale,
   useProfilesInForce,
   withData,
@@ -4824,9 +4826,18 @@ function lexEvaluator(
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
     modifier: currentSettings().comparison ?? DEFAULT_MODIFIER,
     profiles: profilesNow(),
-    warn: (msg) => recordEvent({ type: 'log', level: 'warn', msg }),
+    warn: (msg) => {
+      // A step retried while it waits asks the same again: each warning is logged once a while.
+      const now = Date.now();
+      if ((warnedAt.get(msg) ?? 0) > now - 10_000) return;
+      warnedAt.set(msg, now);
+      if (warnedAt.size > 500) warnedAt.clear();
+      recordEvent({ type: 'log', level: 'warn', msg });
+    },
   });
 }
+/** When each evaluator warning was last logged. */
+const warnedAt = new Map<string, number>();
 
 /**
  * The profiles in force for definitions: the built-in profile tree's branch, the
@@ -4847,6 +4858,14 @@ useLocale(() => {
     return { dateOrder: s.dateOrder, decimalMark: s.decimalMark, currencySigns: s.currencySigns };
   } catch {
     return {};
+  }
+});
+// The writings that mean no value is there (the blanks setting).
+useBlanks(() => {
+  try {
+    return currentSettings().blanks;
+  } catch {
+    return BLANKS;
   }
 });
 function profilesNow(): string[] {

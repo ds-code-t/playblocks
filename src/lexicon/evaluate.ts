@@ -17,8 +17,10 @@ import {
   hasReading,
   isWholeValue,
   readAs,
+  isBlankValue,
   isNotComparable,
   notComparable,
+  unreadable,
   valueTypeDef,
   valueTypeNames,
   valueTypeTags,
@@ -381,7 +383,9 @@ export function orderHolds(word: string, have: unknown, want: unknown, alphabeti
           readAs(want, name) !== undefined
         )
           return compareTyped(word, have, want, name) === true;
-      throw notComparable(
+      throw unreadable(
+        off,
+        'number',
         `"${word}" compares values that come in an order (numbers, money, dates, times, amounts in units): ${shown(off)} has none`,
         `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
       );
@@ -668,21 +672,37 @@ export class Evaluator<N> {
     return set;
   }
 
+  /** Whether a member holds: yes, no, or why it could not be compared (blank, or unreadable). */
+  async tryHolds(n: N, test: (n: N) => Promise<boolean>): Promise<boolean | PbError> {
+    try {
+      return await test(n);
+    } catch (e) {
+      if (!isNotComparable(e)) throw e;
+      return e as PbError;
+    }
+  }
+
   /**
-   * The members a test keeps. A member whose comparison cannot be made (a value with no order,
-   * "N/A" as a number) is left out: a filter never fails on one item, a check does.
+   * The members a test keeps. A member whose comparison cannot be made is left out: a blank one
+   * (N/A, null, empty) quietly, any other with a warning in the run log. When no member at all
+   * could be compared, the step fails saying so: a search never finds nothing by misreading.
    */
   async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
     const out: N[] = [];
+    const off: PbError[] = [];
     for (const n of set) {
-      let ok: boolean;
-      try {
-        ok = await test(n);
-      } catch (e) {
-        if (!isNotComparable(e)) throw e;
-        ok = false;
+      const r = await this.tryHolds(n, test);
+      if (r === true) out.push(n);
+      else if (r !== false) {
+        off.push(r);
+        if (!isBlankValue(r)) this.warn(`left out: ${r.message}`);
       }
-      if (ok) out.push(n);
+    }
+    if (set.length && off.length === set.length) {
+      const why = off.find((e) => !isBlankValue(e)) ?? off[0];
+      throw new PbError('E_INPUT', `none of the ${set.length} could be compared: ${why.message}`, {
+        ...(why.possibleCause ? { possibleCause: why.possibleCause } : {}),
+      });
     }
     return out;
   }
@@ -788,7 +808,7 @@ export class Evaluator<N> {
       let hit = false;
       // One way that cannot be compared does not hold; another may.
       for (const x of f.items)
-        if ((await this.keep([n], (m) => this.filter(m, x, scope, type))).length) hit = true;
+        if ((await this.tryHolds(n, (m) => this.filter(m, x, scope, type))) === true) hit = true;
       return hit !== !!f.not;
     }
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;

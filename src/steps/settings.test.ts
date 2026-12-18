@@ -412,3 +412,14 @@ test("a locale profile's settings come in under the profile that includes it: th
     });
   });
 });
+
+test('the blanks setting: the writings that mean no value is there, extended by a profile', (t) => {
+  inProject(t, () => {
+    withScope('test', 'blanks', () => {
+      assert.ok(settingsWithSources().settings.blanks.includes('N/A'));
+      profile({ blanks: ['', 'N/A', 'n.v.'] });
+      assert.deepEqual(settingsWithSources().settings.blanks, ['', 'N/A', 'n.v.']);
+      assert.throws(() => profile({ blanks: 'N/A' as never }), /"blanks" .* is a list of texts/);
+    });
+  });
+});

@@ -263,9 +263,12 @@ test('the locale reads what is written its way: the date order, the decimal mark
 });
 
 test('a value that cannot be read as its type fails the comparison saying so, never read as 0', () => {
-  assert.throws(() => compareTyped('equals', 'N/A', '0', 'number'), /"N\/A" cannot be read as number/);
+  assert.throws(() => compareTyped('equals', 'abc', '0', 'number'), /"abc" cannot be read as number/);
+  // A blank value (N/A, null, empty, a lone dash) is no value at all.
+  assert.throws(() => compareTyped('equals', 'N/A', '0', 'number'), /"N\/A" is blank/);
+  assert.throws(() => compareTyped('equals', ' null ', '0', 'number'), /is blank/);
   assert.throws(
-    () => compareTyped('less than', 'N/A', '5', 'number'),
+    () => compareTyped('less than', 'abc', '5', 'number'),
     (e: { possibleCause?: string }) => /never read as 0/.test(e.possibleCause ?? ''),
   );
 });

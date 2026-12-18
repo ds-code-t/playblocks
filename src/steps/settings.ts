@@ -18,6 +18,7 @@ import {
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PROJECT_PARTS } from '../backbone/index.ts';
 import { PACKS, readInclude } from '../describe/index.ts';
+import { BLANKS } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   type LiveTarget,
@@ -101,6 +102,8 @@ export interface Settings {
   decimalMark?: '.' | ',';
   /** Which currency a sign stands for (`$`: USD, CAD, AUD …); a sign no setting names is only itself. */
   currencySigns: Record<string, string>;
+  /** The writings that mean no value is there (N/A, null …): a search skips them quietly. */
+  blanks: string[];
   /** Live reporting: off, or the dashboard server the block's events go to as they happen. */
   liveReport: 'off' | string | { url: string; tokenEnv?: string };
   /**
@@ -528,6 +531,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   heapValve: HEAP_VALVE_DEFAULT,
   identity: { rows: 3000, spots: 60 },
   currencySigns: {},
+  blanks: [...BLANKS],
   liveReport: 'off',
   dialogWait: 3000,
   maskScreenshots: true,
@@ -808,6 +812,11 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
     about:
       'Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. A locale profile sets it.',
     example: "currencySigns: { $: 'AUD' }",
+  },
+  blanks: {
+    about:
+      'The writings that mean no value is there, case and spaces not counted: empty, N/A, NA, null, nil and a lone dash. A search skips a blank value quietly (another value that cannot be read is skipped with a warning), and a check on one fails saying it is blank. A profile extends the list by writing it with its own added.',
+    example: "blanks: ['', 'N/A', 'NA', 'null', 'nil', '-', '–', '—', 'n.v.']",
   },
   identity: {
     about:
@@ -1257,6 +1266,8 @@ function check(p: unknown, where: string): SettingsPatch {
         'E_INPUT',
         `setting "currencySigns" in ${where} is { <sign>: <currency code> } ({ $: 'AUD' })`,
       );
+    if (k === 'blanks' && (!Array.isArray(v) || v.some((x) => typeof x !== 'string')))
+      throw new PbError('E_INPUT', `setting "blanks" in ${where} is a list of texts (['N/A', 'null'])`);
     if (
       k === 'identity' &&
       (!v ||

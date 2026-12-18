@@ -57,7 +57,6 @@ Two research sessions, each in a chat of its own; the prompts are in `docs/plan.
 ## Locked, to build
 
 - Locked by Dan, 2026-12-18 late review of the build's calls (for the next build, as one):
-  - **Blank values and unreadable values in a search.** The known "no value" markers (empty, N/A, NA, null, nil, a lone dash; a setting a profile can extend) are skipped quietly. Any other value that cannot be read (`abc` in a number column) is skipped too, with a warning in the run log. If nothing in the whole set could be read, the step fails saying so ("none of these could be read as a number").
   - **The only control in its container is a key.** Near the bottom of the trusted list: the container is found again by its own keys and still holds exactly one control of that kind; a second one appears and the key drops out. A Save that becomes Speichern, or Play that becomes Pause, is still found. The same on the web and the desktop.
 Value types and the grammar's definitions, on the one registry of definitions:
 

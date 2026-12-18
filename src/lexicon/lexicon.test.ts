@@ -689,3 +689,30 @@ test('two filters are joined as the grammar reads them: `and that` only after a 
   assert.equal(thing([contains, row]), 'Element containing "Open" that is a Row');
   assert.equal(thing([row, { kind: 'valued' }]), 'Element that is a Row and that has a value');
 });
+
+test('a search skips a blank value quietly and an unreadable one with a warning; nothing comparable fails the step', async () => {
+  const page = (texts: string[]) =>
+    tree({ type: 'Page', kids: texts.map((text) => ({ type: 'Cell', text })) });
+  const over5 = T('Cell', {
+    plural: true,
+    vtype: 'number',
+    filters: [
+      { kind: 'couple', word: 'greater than', object: { kind: 'value', quote: 'number', text: '5' } },
+    ],
+  });
+  const warned: string[] = [];
+  const ev = (all: N[]) => new Evaluator(adapter(all), { warn: (m: string) => warned.push(m) });
+  const found = await ev(page(['12', 'N/A', '', '-', 'abc', '3', '40'])).set(over5);
+  assert.deepEqual(
+    found.map((x) => ('node' in x ? textOf(x.node) : x.value)),
+    [12, 40],
+    'read as numbers',
+  );
+  assert.equal(warned.length, 1, 'the blanks are quiet; abc is not');
+  assert.match(warned[0], /left out: .*"abc"/);
+  await assert.rejects(ev(page(['N/A', 'abc'])).set(over5), /none of the 2 could be compared: .*"abc"/);
+  await assert.rejects(
+    ev(page(['N/A', 'null'])).set(over5),
+    /none of the 2 could be compared: "N\/A" is blank/,
+  );
+});

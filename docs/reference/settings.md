@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (71)
+## Setting (72)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -11,6 +11,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `audit` | The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps. | `audit: { categories: ['accessibility'] }` |
 | `autoScroll` | Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered). | `autoScroll: false` |
 | `bench` | Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page. | `bench: { after: 5 }` |
+| `blanks` | The writings that mean no value is there, case and spaces not counted: empty, N/A, NA, null, nil and a lone dash. A search skips a blank value quietly (another value that cannot be read is skipped with a warning), and a check on one fails saying it is blank. A profile extends the list by writing it with its own added. | `blanks: ['', 'N/A', 'NA', 'null', 'nil', '-', '–', '—', 'n.v.']` |
 | `builtInProfiles` | Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame. | `builtInProfiles: { pega: 'on', bootstrap: 'off' }` |
 | `chainedPause` | The pause with the chained joiner ";" (ms); usually none. | `chainedPause: 0` |
 | `checkGap` | The gap between checks of an `until` loop or a wait (ms). | `checkGap: 500` |
