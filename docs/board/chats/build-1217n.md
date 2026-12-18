@@ -3,7 +3,7 @@
 status: active
 purpose: Lock and build Dan's 2026-12-17 night review
 started: 2026-12-18T05:24:26Z
-last seen: 2026-12-18T05:55:32Z
+last seen: 2026-12-18T05:55:34Z
 inbox mark: 2026-12-18T05:24:26Z
 
 ## Log
@@ -32,3 +32,4 @@ inbox mark: 2026-12-18T05:24:26Z
 - 2026-12-18T05:54:08Z claimed src-steps-lexrun-ts
 - 2026-12-18T05:55:30Z claimed src-steps-grammar-ts
 - 2026-12-18T05:55:32Z claimed src-snapshot-query-ts
+- 2026-12-18T05:55:34Z claimed src-snapshot-wordsfirst-ts
