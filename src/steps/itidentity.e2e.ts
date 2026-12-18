@@ -133,3 +133,39 @@ test('after a step on it, it is found where it is now: moved to another list and
     await browser.close();
   }
 });
+
+const PLAYER = (second: string) => `
+  <section aria-label="Player" id="p"></section>
+  <section aria-label="Other"><button>Play</button><button>Stop</button></section>
+  <script>
+    window.clicks = [];
+    let playing = false;
+    function draw() {
+      document.getElementById('p').innerHTML =
+        '<button onclick="clicks.push(this.textContent); playing = !playing; draw()">' + (playing ? 'Pause' : 'Play') + '</button>${second}';
+    }
+    draw();
+  </script>`;
+
+test('"it" is the only button of its section: Play redrawn as Pause is found again; with a second button it is not', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PLAYER(''));
+    await runSentence(page, 'in the "Player" Section, click the "Play" Button, then click it', {
+      timeout: 3000,
+    });
+    assert.deepEqual(await page.evaluate(() => (window as any).clicks), ['Play', 'Pause']);
+    const two = await browser.newPage();
+    await two.setContent(PLAYER('<button>Next</button>'));
+    await assert.rejects(
+      runSentence(two, 'in the "Player" Section, click the "Play" Button, then click it', { timeout: 1500 }),
+    );
+    assert.deepEqual(await two.evaluate(() => (window as any).clicks), ['Play']);
+  } finally {
+    await browser.close();
+  }
+});

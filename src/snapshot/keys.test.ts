@@ -97,3 +97,24 @@ test('an element in no row is its own member: its text, unique among its kind, i
   const after = page('<div><button>Cancel</button><button>Save</button></div>');
   assert.equal(after.node(replay(after, identityOf(before, save.ref)).ref).name, 'Save');
 });
+
+test('the only control of its kind in its container is a key: Play becomes Pause and is still found; a second one, and it is not', () => {
+  const player = (buttons: string) =>
+    page(
+      `<section data-testid="player"><h2>Player</h2>${buttons}</section><section data-testid="other"><button>Play</button><button>Stop</button></section>`,
+    );
+  const before = player('<button>Play</button>');
+  const play = before.nodes.find((n) => n.role === 'button' && n.el.closest('[data-testid="player"]'))!;
+  const id = identityOf(before, play.ref);
+  assert.ok(id.fingerprint.keys.includes('g|o:'));
+  // Clicked: its text changed, the page redrew it; the only button of the player still.
+  const after = player('<button>Pause</button>');
+  const r = replay(after, id);
+  assert.equal(r.via, 'only');
+  assert.equal(after.node(r.ref).el.textContent, 'Pause');
+  // A second button in the player: the key drops out, and nothing says which one it was.
+  assert.throws(
+    () => replay(player('<button>Pause</button><button>Next</button>'), id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+});

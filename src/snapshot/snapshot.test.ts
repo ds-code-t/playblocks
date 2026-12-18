@@ -306,13 +306,26 @@ test('desktop markup: same roles, queries, levels, and identity by AutomationId'
   const r = replay(renamed, id);
   assert.equal(r.by, 'key');
   assert.equal(r.via, 'automationid');
-  // Its AutomationId and its name both gone, and no text of its own: nothing says it is the same.
+  // Its AutomationId and its name both gone, and no text of its own: still the only text box of
+  // its window, the window found again by its own keys.
+  const bareHtml = notepad.file.html
+    .replace(/automationid="15" /, '')
+    .replace(/aria-label="Text Editor" /, '');
   const bare = new Snapshot({
     ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
-    html: notepad.file.html.replace(/automationid="15" /, '').replace(/aria-label="Text Editor" /, ''),
+    html: bareHtml,
+  });
+  assert.equal(replay(bare, id).via, 'only');
+  // A second text box in the window: nothing says which is the same one.
+  const two = new Snapshot({
+    ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
+    html: bareHtml.replace(
+      /(<textarea [^>]*><\/textarea>)/,
+      '$1<textarea data-pb-box="0,60,800,20"></textarea>',
+    ),
   });
   assert.throws(
-    () => replay(bare, id),
+    () => replay(two, id),
     (e: { code: string }) => e.code === 'E_STALE_REF',
   );
   assert.match(outline(notepad), /menuitem "File"/);

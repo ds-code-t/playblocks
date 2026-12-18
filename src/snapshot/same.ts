@@ -27,8 +27,11 @@ export const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automatio
 /**
  * The trusted list by default, in priority order (Dan, 2026-12-18): test ids, ids, row keys, the
  * desktop's AutomationId, a field's name, its title, what it shows (`text`), and its aria-label last
- * (some apps put a position in it, "Row 3 of 20"). A profile's `attributes.trust` goes first and its
- * `attributes.distrust` is left out. A row index (aria-rowindex) is a position, never a key.
+ * (some apps put a position in it, "Row 3 of 20"), then `only`: the only one of its kind in its
+ * container, the container found again by its own keys (a Save that becomes Speichern, a Play that
+ * becomes Pause; a second one appearing, the key drops out). A profile's `attributes.trust` goes
+ * first and its `attributes.distrust` is left out. A row index (aria-rowindex) is a position, never
+ * a key.
  */
 export const IDENTITY_KEYS = [
   'data-testid',
@@ -45,6 +48,7 @@ export const IDENTITY_KEYS = [
   'title',
   'text',
   'aria-label',
+  'only',
 ];
 
 /** A group member: a row, list item, card, option or tree item. */
@@ -91,7 +95,9 @@ export type SameAnswer =
 /** The entry of the trusted list a key belongs to: an attribute's name, or `text`. */
 export function keyEntry(key: string): string {
   const body = key.slice(2);
-  return body.startsWith('t:') ? 'text' : body.slice(2, body.indexOf('='));
+  if (body.startsWith('t:')) return 'text';
+  if (body.startsWith('o:')) return 'only';
+  return body.slice(2, body.indexOf('='));
 }
 
 /**
@@ -195,7 +201,9 @@ export interface BookConfig {
  */
 export function keyBook(start: BookConfig) {
   let cfg = start;
-  let attrs = cfg.order.filter((e) => e !== 'text');
+  // The entries that are attributes (`text` and `only` are not).
+  const attrsOf = (order: string[]) => order.filter((e) => e !== 'text' && e !== 'only');
+  let attrs = attrsOf(cfg.order);
   const clip = (t: string | null) => (t || '').replace(/\s+/g, ' ').trim();
   const up = (e: Element) => e.tagName.toUpperCase();
   const isMember = (e: Element) => !!e.matches && e.matches(cfg.member);
@@ -329,6 +337,8 @@ export function keyBook(start: BookConfig) {
   };
   /** The members holding a key: for an attribute, the members it is on or in; for a text, the members with it at that spot. */
   const holding = (key: string, among: Element[] | null, root: Document | DocumentFragment, kind: string) => {
+    // The only one of its kind in its group: held while the group still has exactly one.
+    if (key.startsWith('o:')) return among ? (among.length === 1 ? [among[0]] : []) : null;
     if (key.startsWith('i:')) {
       const eq = key.indexOf('=');
       const attr = key.slice(2, eq);
@@ -405,7 +415,7 @@ export function keyBook(start: BookConfig) {
     /** Use another trusted list or limits (a profile's): what was read is read again. */
     use(next: BookConfig) {
       cfg = next;
-      attrs = cfg.order.filter((e) => e !== 'text');
+      attrs = attrsOf(cfg.order);
       memo = null;
     },
     take(el: Element): KeysTaken {
@@ -431,8 +441,14 @@ export function keyBook(start: BookConfig) {
         }
         for (const c of e.children) queue.push([c, `${way ? `${way}/` : ''}${stepOf(c)}`]);
       }
+      // The only one of its kind in its group: a key of the group alone (never of the page).
+      if (cfg.order.includes('only') && mates && mates.length === 1 && mates[0] === member) spots.push('o:');
       const keys: string[] = [];
       for (const s of [...new Set(spots)]) {
+        if (s === 'o:') {
+          keys.push('g|o:');
+          continue;
+        }
         // A key is held by its member alone (an attribute inside a member nested in it is that one's).
         const onPage = holding(s, page, root, kind);
         if (onPage && onPage.length === 1 && onPage[0] === member) keys.push(`p|${s}`);
