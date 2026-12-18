@@ -1,0 +1,10 @@
+# Chat "build-1217n"
+
+status: active
+purpose: Lock and build Dan's 2026-12-17 night review
+started: 2026-12-18T05:24:26Z
+last seen: 2026-12-18T05:24:26Z
+inbox mark: 2026-12-18T05:24:26Z
+
+## Log
+- 2026-12-18T05:24:26Z started: Lock and build Dan's 2026-12-17 night review
