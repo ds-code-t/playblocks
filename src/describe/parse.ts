@@ -42,6 +42,12 @@ export interface Description {
   byName?: boolean;
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
+  /**
+   * How its name is compared, from the comparing adverb on it (`with an identifier that loosely
+   * equals "save"`): loosely any case, precisely exact, alphanumerically letters and digits only;
+   * the plain way when none is written.
+   */
+  mode?: MatchMode;
   /** A query that narrows the matches ("where" followed by a quoted query). */
   where?: string;
   /** A named selector (@key) standing for the whole element. */

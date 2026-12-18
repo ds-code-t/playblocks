@@ -15,7 +15,19 @@ export {
   scoreNode,
   type Strategy,
 } from './identity.ts';
-export { ID_ATTRS, KEY_ATTRS, type SameAnswer, type SameFacts, sameOf } from './same.ts';
+export {
+  type GroupKey,
+  ID_ATTRS,
+  KEY_ATTRS,
+  KEY_GROUP_MAX,
+  KEY_SPOTS_MAX,
+  type KeysTaken,
+  keyBook,
+  MEMBER_SEL,
+  type SameAnswer,
+  type SameFacts,
+  sameOf,
+} from './same.ts';
 export {
   applyBox,
   applyPoint,

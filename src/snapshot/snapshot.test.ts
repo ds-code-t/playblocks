@@ -269,9 +269,9 @@ test('identity replay: each strategy, and stale refs', () => {
   const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
   assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).by, 'id');
   const heading = queryOne(shop, 'the "Checkout" Heading');
-  // Without a unique stable id, its own description as it was finds it when only one matches.
+  // Without a unique stable id, its text keys find it: its text, which no other heading shares.
   const r = replay(moved, identityOf(shop, heading.ref));
-  assert.equal(r.by, 'query');
+  assert.equal(r.by, 'text');
   assert.equal(moved.node(r.ref).name, 'Checkout');
   // Two "View" links share role and name; position tells them apart.
   const view2 = query(shop, 'the "View" Link')[1];

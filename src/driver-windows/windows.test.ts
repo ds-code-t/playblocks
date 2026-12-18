@@ -149,9 +149,22 @@ test('a renamed desktop element is the same live element (its runtime id)', () =
   });
   assert.equal(s2.node(r.ref).name, 'Datei');
   assert.equal(r.by, 'live');
-  // Without the live element, nothing says it is the same one: refused, not guessed.
+  // Without the live element, its text keys still say which it is: the items inside it, which no
+  // other menu item has.
+  const k = replay(s2, identityOf(s1, file.ref));
+  assert.equal(k.by, 'text');
+  assert.equal(s2.node(k.ref).name, 'Datei');
+  // Its items renamed too: nothing says it is the same one, refused, not guessed.
+  const bare = structuredClone(changed);
+  for (const item of bare.children![1].children![0].children ?? []) item.name = `${item.name} (2)`;
+  const s3 = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 800, height: 600 },
+    html: uiaToMarkup(bare).html,
+  });
   assert.throws(
-    () => replay(s2, identityOf(s1, file.ref)),
+    () => replay(s3, identityOf(s1, file.ref)),
     (e: { code: string }) => e.code === 'E_STALE_REF',
   );
 });

@@ -5,8 +5,7 @@
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../describe/index.ts';
-import type { Adapter, Value } from '../lexicon/index.ts';
-import { storedMode } from '../lexicon/index.ts';
+import { type Adapter, storedMode, type Value } from '../lexicon/index.ts';
 import { lazyValue, resolve } from '../template/index.ts';
 
 export interface PageNode {
@@ -138,7 +137,8 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
-        ...(name?.modifier && storedMode(name.modifier) !== 'normal' && storedMode(name.modifier)
+        // Its comparing adverb (`that loosely equals "save"`) is the finder's own name match in that way.
+        ...(name?.modifier && storedMode(name.modifier) && storedMode(name.modifier) !== 'normal'
           ? { mode: storedMode(name.modifier) }
           : {}),
         exact: !loose,

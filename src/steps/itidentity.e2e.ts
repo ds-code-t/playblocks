@@ -1,5 +1,5 @@
-// `it` is the same element by the one identity check (Dan, 2026-12-17): the same live element first,
-// then its id, then the query as written, run fresh.
+// `it` is the same element by the one identity check (Dan, 2026-12-17 night review): the same live
+// element first, then a real id, then its row's text keys; a pick by position is never run again.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -31,6 +31,66 @@ test('"it" is the same element: kept while in the page, found again by its id wh
     // Typed into the redrawn element (the one in the page now), not the one it replaced.
     assert.equal(await page.locator('[data-testid=name][data-redrawn]').inputValue(), 'BobRobertAda');
     assert.equal(await page.locator('#note').inputValue(), '');
+  } finally {
+    await browser.close();
+  }
+});
+
+const ROWS = (onPick: string) => `
+  <table><tbody id="b"></tbody></table>
+  <script>
+    let rows = ['Alice', 'Bob', 'Cara'];
+    window.clicks = [];
+    function draw() {
+      document.getElementById('b').innerHTML = rows
+        .map((r) => '<tr><td>' + r + '</td><td><button onclick="pick(\\'' + r + '\\')">Select</button></td></tr>')
+        .join('');
+    }
+    function pick(r) { clicks.push(r); ${onPick}; draw(); }
+    draw();
+  </script>`;
+
+test('"it" after a pick by position: the redrawn row is found by its text keys, never by position', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    // Each pick redraws the rows, the last one first: Bob moves from second to third, and "it" is
+    // still Bob's button.
+    const moved = await browser.newPage();
+    await moved.setContent(ROWS('rows = [rows[2], rows[0], rows[1]]'));
+    await runSentence(moved, 'click the 2nd "Select" Button, then click it', { timeout: 3000 });
+    assert.deepEqual(await moved.evaluate(() => (window as any).clicks), ['Bob', 'Bob']);
+    // A pick removes its row: "it" was removed, and the row now second is not clicked instead.
+    const removed = await browser.newPage();
+    await removed.setContent(ROWS('rows = rows.filter((x) => x !== r)'));
+    await assert.rejects(
+      runSentence(removed, 'click the 2nd "Select" Button, then click it', { timeout: 1500 }),
+      /removed/,
+    );
+    assert.deepEqual(await removed.evaluate(() => (window as any).clicks), ['Bob']);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a loop over rows the page redraws: each row once, found again by its text keys', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    // Every pick redraws every row (new elements), the last one first.
+    const page = await browser.newPage();
+    await page.setContent(ROWS('rows = [rows[2], rows[0], rows[1]]'));
+    await runSentence(page, 'for every "Select" Button, click it', { timeout: 3000 });
+    assert.deepEqual(await page.evaluate(() => (window as any).clicks), ['Alice', 'Bob', 'Cara']);
+    // A row the pass before removed is skipped, not swapped for another.
+    const removed = await browser.newPage();
+    await removed.setContent(ROWS("rows = rows.filter((x) => x !== r && !(r === 'Alice' && x === 'Bob'))"));
+    await runSentence(removed, 'for every "Select" Button, click it', { timeout: 3000 });
+    assert.deepEqual(await removed.evaluate(() => (window as any).clicks), ['Alice', 'Cara']);
   } finally {
     await browser.close();
   }

@@ -2,6 +2,7 @@
 // wraps the plan in test.step, so reports show the sentence.
 import {
   expect,
+  type ElementHandle,
   type FrameLocator,
   type Locator,
   type Page,
@@ -387,11 +388,17 @@ export function currentPage(): Page | undefined {
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function nameMatcher(text: string, exact: boolean, d?: Pick<Description, 'match' | 'caseSensitive'>): RegExp {
+function nameMatcher(
+  text: string,
+  exact: boolean,
+  d?: Pick<Description, 'match' | 'caseSensitive' | 'mode'>,
+): RegExp {
   const raw = String(resolve(text));
-  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`);
+  // The comparing adverb decides the match (loosely: any case; precisely: exact; alphanumerically: letters).
+  const mode = d?.mode ?? 'normal';
+  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, mode === 'ignore-case' ? 'i' : '');
   const how = d?.match === 'starts' ? 'starts' : d?.match === 'ends' ? 'ends' : exact ? 'is' : 'contains';
-  return namePattern(raw, 'normal', how);
+  return namePattern(raw, mode, how);
 }
 
 /** Where elements are looked for: a page, an element, or the inside of a frame. */
@@ -573,7 +580,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const pattern = nameMatcher(d.text, d.exact, d);
     return candidates(
       root,
-      { ...d, text: undefined, exact: true, match: undefined, caseSensitive: undefined },
+      { ...d, text: undefined, exact: true, match: undefined, mode: undefined, caseSensitive: undefined },
       mode,
     ).locator(
       `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
@@ -648,8 +655,10 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // the rule is for the things a person acts on and reads. A control is also
   // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
   // Chained on the candidates (a "self" filter), so only they are tested.
+  const letters = d.mode === 'letters';
+  const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
   const shown = (v: string, exact: boolean) =>
-    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters: false, cs: true }, self: true })}`;
+    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs }, self: true })}`;
   if (
     mode === 'human' &&
     d.text !== undefined &&
@@ -1225,6 +1234,7 @@ export function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'huma
       text: t.text,
       exact: t.exact,
       ...(t.match ? { match: t.match } : {}),
+      ...(t.mode ? { mode: t.mode } : {}),
     };
     const how =
       t.match === 'starts'
@@ -1696,18 +1706,11 @@ export async function itemsOf(
     if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
     const loc = await find('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
     const items = await frozenCopies(loc);
-    // Each element is held by a handle (nothing is written into the page):
-    // a pass finds it where it now sits among the matches, or skips it when it is gone.
-    const handles = await loc.elementHandles();
-    const locAt = async (k: number): Promise<Locator | undefined> => {
-      const h = handles[k];
-      if (!h) return undefined;
-      const at = (await loc
-        .evaluateAll((els, t) => (els as Element[]).indexOf(t as Element), h)
-        .catch(() => -1)) as number;
-      return at >= 0 ? loc.nth(at) : undefined;
-    };
-    return { items, page: ctx.page, locs: items.map((_, n) => loc.nth(n)), locAt };
+    // Each element is held by its pin (nothing is written into the page): a pass finds it by the
+    // identity check, the same element or, redrawn, by its ids and its row's text keys; gone, it
+    // is skipped.
+    const pins = await Promise.all((await loc.elementHandles()).map(pinOf));
+    return { items, page: ctx.page, locs: items.map((_, n) => loc.nth(n)), locAt: heldAt(pins) };
   }
   return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
 }
@@ -1741,16 +1744,23 @@ async function lexItems(
   const nodes = found.flatMap((x) => ('node' in x && !(x.node instanceof DataNode) ? [x.node] : []));
   const items = await Promise.all(nodes.map(async (n) => (await frozenCopies(n.loc))[0] ?? {}));
   const locs = nodes.map((n) => n.loc);
-  return {
-    items,
-    locs,
-    page: ctx.page,
-    locAt: async (k) => {
-      const n = nodes[k];
-      if (!n) return undefined;
-      const alive = await n.h.evaluate((x) => (x as Node).isConnected).catch(() => false);
-      return alive ? n.loc : undefined;
-    },
+  const pins = await Promise.all(nodes.map((n) => pinOf(n.h)));
+  return { items, locs, page: ctx.page, locAt: heldAt(pins) };
+}
+
+/** An element held by its pin in its own frame (the identity check gives it back), or undefined where it cannot be. */
+async function pinOf(h: ElementHandle): Promise<Locator | undefined> {
+  const id = `p${++pinSeq}`;
+  const set = await h.$$(pinSetter(id)).catch(() => []);
+  const frame = await h.ownerFrame().catch(() => null);
+  return set.length && frame ? frame.locator(`pb=${JSON.stringify({ pin: id })}`) : undefined;
+}
+
+/** A loop's item k now: its pin's element, or undefined when the identity check finds none. */
+function heldAt(pins: (Locator | undefined)[]): (k: number) => Promise<Locator | undefined> {
+  return async (k) => {
+    const p = pins[k];
+    return p && (await p.count().catch(() => 0)) === 1 ? p : undefined;
   };
 }
 
@@ -1897,22 +1907,32 @@ const textOut = (v?: string, how = 'used') => {
 };
 
 /**
- * What a found element is held by in the page: its pin (the identity check gives it back, src/snapshot/same.ts)
- * and the root it was found under. `it` asks the pin first; when the pin finds nothing, the query as
- * written runs again.
+ * What a found element is held by in the page: its pin (the identity check gives it back, src/snapshot/same.ts),
+ * the root it was found under and, where the step named one thing and found exactly one, its query
+ * as written. `it` asks the pin; the query as written runs again only where it is kept.
  */
-const HELD = new WeakMap<Locator, { root: Page | Locator; pin: string }>();
+interface Held {
+  root: Page | Locator;
+  pin: string;
+  /** The query as written, kept only where it named one thing and found exactly one (no position). */
+  again?: Locator;
+}
+const HELD = new WeakMap<Locator, Held>();
 
-/** The element `it` means: the same element by the identity check, else the query as written, run fresh. */
+/**
+ * The element `it` means: the same element by the identity check (Dan, 2026-12-17 night review).
+ * A pick by position (`the second Row`, the first of several) is never found by its query again: the
+ * pin is waited on, and a step on it fails as removed when the pin never gives it back. A query that
+ * named one thing and found one runs again alongside the pin; the two finding different elements
+ * are several, and refused.
+ */
 async function itOf(prev: Locator): Promise<Locator> {
   const held = HELD.get(prev);
   if (!held) return prev;
   const pinned = held.root.locator(`pb=${JSON.stringify({ pin: held.pin })}`);
-  if ((await pinned.count().catch(() => 0)) === 1) {
-    HELD.set(pinned, held);
-    return pinned;
-  }
-  return prev;
+  const out = held.again && (await pinned.count().catch(() => 0)) !== 1 ? pinned.or(held.again) : pinned;
+  HELD.set(out, held);
+  return out;
 }
 
 async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
@@ -1959,9 +1979,10 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   const one = !isMany(t);
   const pinId = one && loc === here && typeof ctx.page?.context === 'function' ? `p${++pinSeq}` : undefined;
   const t0 = performance.now();
-  const n = await (pinId ? (t.ordinal !== undefined ? loc : loc.first()).locator(pinSetter(pinId)) : loc)
-    .count()
-    .catch(() => -1);
+  // Chained on every match, the pin holds the first in reading order; the count is all of them.
+  const n = await (pinId ? loc.locator(pinSetter(pinId)) : loc).count().catch(() => -1);
+  // Its query as written may run again for `it` only where it named one thing and found exactly one.
+  const again = t.ordinal === undefined && n === 1 ? loc : undefined;
   const findMs = Math.round(performance.now() - t0);
   // Every answer says its route: on it, linked, shared box, flat run, column band...
   const route = n > 0 && deepOn() ? await wordsRoute(loc, t, mode) : undefined;
@@ -1976,7 +1997,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
     noteFindsHeld(ctx.page, findMs);
     const pinned = (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
-    HELD.set(pinned, { root: root as Page, pin: pinId });
+    HELD.set(pinned, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
     return pinned;
   }
   // Frames: every type looks everywhere unless a Main Area is defined (batch 10, G129, replacing
@@ -1993,7 +2014,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
   // locked: as people speak; "the Last name Textbox" though another sits further down).
   const out = isMany(t) || t.ordinal !== undefined ? loc : loc.first();
-  if (pinId && n > 0) HELD.set(out, { root: root as Page, pin: pinId });
+  if (pinId && n > 0) HELD.set(out, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
   return out;
 }
 
@@ -5849,6 +5870,12 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
   const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
   while ((await loc.count().catch(() => 0)) === 0) {
     if (Date.now() >= end) {
+      // "it" is the element the step before acted on: never found again by position or likeness.
+      if (a.target && 'it' in a.target)
+        throw new PbError('E_STALE_REF', `${writeAction(a)}: it was removed`, {
+          possibleCause:
+            'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
+        });
       const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
       let hiddenName = false;
       if (t && ctx.mode === 'human') {
@@ -6773,9 +6800,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Acting on what is not there fails saying so (the aria-label Checkbox bug: never another box).
   if (
     a.target &&
-    !('it' in a.target) &&
-    !isMany(a.target as Description) &&
-    (a.target as Description).quantity === undefined &&
+    ('it' in a.target
+      ? isPinned(loc)
+      : !isMany(a.target as Description) && (a.target as Description).quantity === undefined) &&
     !isStandIn(loc) &&
     typeof loc.count === 'function'
   )

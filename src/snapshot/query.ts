@@ -58,9 +58,9 @@ function distance(a: SNode, b: SNode): number {
 }
 
 /** A node's name, label, text or value against the text, in the quotes' match mode (describe/match.ts). */
-function nodeTextMatches(n: SNode, text: string, exact: boolean): boolean {
+function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode = 'normal'): boolean {
   const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''];
-  return fields.some((f) => textMatches(f, text, 'normal', exact ? 'is' : 'contains'));
+  return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));
 }
 
 /** Whether a node shows a state (the opposites and element-type selectors included). */
@@ -161,7 +161,7 @@ function shownOk(n: SNode, d: Description, hiddenNames: boolean): boolean {
   return shown
     .split(' | ')
     .concat(shown)
-    .some((p) => textMatches(p, d.text!, 'normal', d.exact ? 'is' : 'contains'));
+    .some((p) => textMatches(p, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'));
 }
 
 export function matchDescription(
@@ -233,7 +233,7 @@ export function matchDescription(
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
     return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
@@ -281,7 +281,7 @@ export function matchDescription(
             { ...c.target, text: undefined, spelling: undefined },
             inside,
           );
-          return counted.some((o) => nodeTextMatches(o, c.target.text!, true));
+          return counted.some((o) => nodeTextMatches(o, c.target.text!, true, c.target.mode));
         }
         return matchDescription(snap, c.target, inside).length > 0;
       });
@@ -400,7 +400,9 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
   ]);
   const labels = innermost(
     snap,
-    snap.nodes.filter((n) => n.text && textMatches(n.text, d.text!, 'normal', d.exact ? 'is' : 'contains')),
+    snap.nodes.filter(
+      (n) => n.text && textMatches(n.text, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'),
+    ),
   );
   const out: SNode[] = [];
   for (const l of labels.slice(0, 20)) {

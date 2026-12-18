@@ -1,10 +1,20 @@
 // Finding an element of an older snapshot in a newer one, by the one identity check (`same.ts`): the
-// same live element, then its id or its item's or container's key, then its own description as it
-// was; several are refused, none is gone. A weighted score (role, tag, name, text, ids, place, size,
+// same live element, then a real id (its own, its member's or one inside its member), then its text
+// keys; keys that disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
 // as the Similo study does) only names the closest element in a failure message.
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
-import { ID_ATTRS, KEY_ATTRS, type SameFacts, sameOf } from './same.ts';
+import {
+  type GroupKey,
+  ID_ATTRS,
+  KEY_ATTRS,
+  KEY_GROUP_MAX,
+  KEY_SPOTS_MAX,
+  keyBook,
+  MEMBER_SEL,
+  type SameFacts,
+  sameOf,
+} from './same.ts';
 import type { Snapshot } from './snapshot.ts';
 
 export type Strategy =
@@ -27,15 +37,19 @@ export interface Fingerprint {
   visible: boolean;
   /**
    * For an element that looks like others on the page (a "Delete" button in every row): the text of
-   * the row, list item or card around it, less its own text. Says which of the lookalikes it is.
+   * the row, list item or card around it, less its own text (for failure messages).
    */
   context?: string;
-  /** Other elements on the page share its role and name: its item and section tell it apart. */
-  lookalike?: boolean;
-  /** A stable key of its row or item (row id, data-key, the grid's row index). */
+  /** A stable key of its member (row id, data-key, the grid's row index). */
   key?: string;
-  /** It is the row or item itself. */
-  item?: boolean;
+  /** Its place inside its member (its row, list item or card): '' for the member itself. */
+  at: string;
+  /** Its member's kind, as the key book says it. */
+  kind: string;
+  /** Its member's keys: ids and texts no other member shares (`same.ts`). */
+  keys: string[];
+  /** Its group, where an id says which it is. */
+  group?: GroupKey;
   /**
    * The trusted key of its nearest meaningful container: `attr=value` of the first
    * ancestor with a trusted key, plain wrappers skipped; absent when a group without one comes first.
@@ -57,7 +71,7 @@ export interface Identity {
 /** How a replay found the element: which link of the identity chain found it. */
 export interface ReplayResult {
   ref: string;
-  by: 'live' | 'id' | 'key' | 'anchor' | 'query';
+  by: 'live' | 'id' | 'key' | 'anchor' | 'text' | 'query';
   state: 'tracking';
 }
 
@@ -115,7 +129,8 @@ export function identityOf(
   }
   // A signature never rests on one attribute alone; when no trusted key is there, say what it rests on.
   const fallback =
-    s[0]?.kind === 'attr' ? undefined : 'no trusted attribute: found again by text, labels and position';
+    s[0]?.kind === 'attr' ? undefined : "no trusted attribute: found again by its member's ids and text keys";
+  const { groupEl: _live, ...taken } = bookOf(keys).take(el);
   return {
     ref,
     strategies: s,
@@ -131,8 +146,9 @@ export function identityOf(
       native: path ?? undefined,
       structure,
       visible: n.level === 'visible',
-      ...(hasLookalikes(snap, n) ? { lookalike: true, context: contextOf(snap, n) } : {}),
-      ...rowFacts(snap, n),
+      ...(hasLookalikes(snap, n) ? { context: contextOf(snap, n) } : {}),
+      ...memberKey(el),
+      ...taken,
       ...anchorFact(snap, n, keys),
       ...(opts.live !== undefined ? { live: opts.live } : {}),
     },
@@ -147,6 +163,8 @@ export function identityOf(
  * tree item, group) without one. Nothing above that container changes who the element is.
  */
 export function anchorOf(snap: Snapshot, n: SNode, trusted: string[] = ID_ATTRS): string | undefined {
+  // In a row, list item or card, the ids around it are its member's keys (scoped to its group).
+  if (n.el.closest(MEMBER_SEL)) return undefined;
   const attrs = [...KEY_ATTRS, ...trusted.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))];
   for (const a of snap.ancestors(n)) {
     if (a.tag === 'body' || a.tag === 'html') return undefined;
@@ -165,36 +183,37 @@ function anchorFact(snap: Snapshot, n: SNode, trusted: string[]): Pick<Fingerpri
 }
 
 /**
- * After a step moved the element itself (a drag), its identity records the new ancestor, so
- * finding it again under its new container is the same element.
+ * After a step moved the element itself (a drag), its identity records its new place: the new
+ * ancestor and its member's keys where it is now, so finding it again there is the same element.
  */
 export function reanchor(snap: Snapshot, id: Identity, ref: string, trusted?: string[]): Identity {
   if (!id.fingerprint) return id;
   const n = snap.node(ref);
   const a = anchorOf(snap, n, trusted ?? ID_ATTRS);
-  const { anchor: _old, ...rest } = id.fingerprint;
-  return { ...id, ref, fingerprint: { ...rest, ...(a ? { anchor: a } : {}) } };
+  const { anchor: _old, group: _group, ...rest } = id.fingerprint;
+  const { groupEl: _live, ...taken } = bookOf(trusted).take(n.el);
+  return { ...id, ref, fingerprint: { ...rest, ...taken, ...(a ? { anchor: a } : {}) } };
 }
 
-/** Its row or item: the node itself when it is one, else the nearest row, list item or card. */
-function itemOf(snap: Snapshot, n: SNode): SNode | undefined {
-  return CONTEXT_ROLES.has(n.role) ? n : snap.ancestors(n).find((a) => CONTEXT_ROLES.has(a.role));
+/** The key book over a snapshot's document, with the id attributes this app trusts. */
+function bookOf(trusted: string[] = ID_ATTRS) {
+  return keyBook({
+    member: MEMBER_SEL,
+    attrs: [...KEY_ATTRS, ...trusted.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))],
+    groupMax: KEY_GROUP_MAX,
+    spotMax: KEY_SPOTS_MAX,
+  });
 }
 
-/** Its row's or item's stable key, and whether it is the item itself. */
-function rowFacts(snap: Snapshot, n: SNode): Pick<Fingerprint, 'key' | 'item'> {
-  const item = itemOf(snap, n);
-  if (!item) return {};
-  let key: string | undefined;
+/** Its member's own key: the member's row key, or its id when the member is not the element. */
+function memberKey(el: Element): Pick<Fingerprint, 'key'> {
+  const m = el.closest(MEMBER_SEL);
+  if (!m) return {};
   for (const a of KEY_ATTRS) {
-    const v = item.el.getAttribute(a);
-    if (v) {
-      key = `${a}=${v}`;
-      break;
-    }
+    const v = m.getAttribute(a);
+    if (v) return { key: `${a}=${v}` };
   }
-  if (!key && item.el.id && item !== n) key = `id=${item.el.id}`;
-  return { ...(key ? { key } : {}), ...(item === n ? { item: true } : {}) };
+  return m !== el && m.id ? { key: `id=${m.id}` } : {};
 }
 
 /** Containers that tell repeated lookalikes apart (rows, list items, cards). */
@@ -251,7 +270,7 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (f.visible && n.level === 'hidden') s -= 2;
   if (f.context) s += 2 * similar(f.context, contextOf(snap, n) ?? '');
   if (f.key) {
-    const k = rowFacts(snap, n).key;
+    const k = memberKey(n.el).key;
     if (k === f.key) s += 4;
     else if (k) s -= 2;
   }
@@ -259,12 +278,7 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 }
 
 /** A node's identity facts, as the one check (`sameOf`) reads them. */
-function factsOf(
-  snap: Snapshot,
-  n: SNode,
-  liveOf?: (ref: string) => string | undefined,
-  lookalike = false,
-): SameFacts {
+function factsOf(snap: Snapshot, n: SNode, liveOf?: (ref: string) => string | undefined): SameFacts {
   const ids: Record<string, string> = {};
   for (const a of ID_ATTRS) {
     const v = a === 'name' ? null : n.el.getAttribute(a);
@@ -274,18 +288,15 @@ function factsOf(
   if (path) ids.native = path;
   const live = liveOf?.(n.ref);
   const anchor = anchorOf(snap, n);
-  const context = lookalike ? contextOf(snap, n) : undefined;
   return {
     ...(live !== undefined ? { live } : {}),
     ids,
-    ...rowFacts(snap, n),
+    ...memberKey(n.el),
     ...(anchor ? { anchor } : {}),
     tag: n.tag,
     role: n.role,
     name: n.name,
     text: n.text.slice(0, 80),
-    ...(context !== undefined ? { context } : {}),
-    ...(n.section !== undefined ? { section: n.section } : {}),
     ...(n.level === 'hidden' ? { hidden: true } : {}),
   };
 }
@@ -297,14 +308,13 @@ function wantOf(id: Identity): SameFacts {
     ...(f.live !== undefined ? { live: f.live } : {}),
     ids: { ...f.ids, ...(f.native ? { native: f.native } : {}) },
     ...(f.key ? { key: f.key } : {}),
-    ...(f.item ? { item: true } : {}),
     ...(f.anchor ? { anchor: f.anchor } : {}),
     tag: f.tag,
     role: f.role,
     name: f.name,
     text: f.text,
-    ...(f.context !== undefined ? { context: f.context } : {}),
-    ...(f.lookalike && f.section !== undefined ? { section: f.section } : {}),
+    at: f.at,
+    keys: f.keys,
     ...(f.visible ? {} : { hidden: true }),
   };
 }
@@ -318,8 +328,8 @@ function said(snap: Snapshot, n: SNode): string {
 /**
  * Find an element of an older snapshot in a newer one, by the one identity check. `liveOf` gives a
  * node's live element (DevTools' backend node id) where the capture knows it; `query` is what the
- * step's query as written finds in the newer snapshot, the chain's last link (without one, the
- * element's own description as it was stands for it).
+ * step's query as written finds in the newer snapshot, the chain's last link: the caller gives it
+ * only where the step named one thing and found exactly one (never a pick by position).
  */
 export function replay(
   snap: Snapshot,
@@ -329,7 +339,6 @@ export function replay(
   const f = id.fingerprint;
   const want = wantOf(id);
   const idValues = new Set(Object.values(want.ids));
-  const lookalike = !!f.lookalike;
   // The candidates: the element's own kind, and any node holding one of its ids or its live element.
   const nodes = snap.nodes.filter(
     (n) =>
@@ -337,12 +346,26 @@ export function replay(
       (want.live !== undefined && opts.liveOf?.(n.ref) === want.live) ||
       [...n.el.getAttributeNames()].some((a) => idValues.has(n.el.getAttribute(a) ?? '')),
   );
-  let answer = sameOf(
-    want,
-    nodes.map((n) => factsOf(snap, n, opts.liveOf, lookalike)),
-  );
-  // The last link is the step's query as written, when the step has one.
-  if (opts.query && (!('at' in answer) || answer.by === 'query')) {
+  const facts = nodes.map((n) => factsOf(snap, n, opts.liveOf));
+  if (f.keys.length) {
+    // Which member holds each key now; each candidate says its member and its place in it.
+    const book = bookOf();
+    const held = book.holders(snap.doc, f.keys, f.kind, book.groupBy(snap.doc, f.group));
+    const members = new Map<Element, number>();
+    nodes.forEach((n, i) => {
+      const { member, at } = book.placeOf(n.el);
+      if (!members.has(member)) members.set(member, members.size);
+      facts[i] = {
+        ...facts[i],
+        member: members.get(member),
+        at,
+        holds: f.keys.filter((k) => held.get(k) === member),
+      };
+    });
+  }
+  let answer = sameOf(want, facts);
+  // The last link is the step's query as written, when the step gives it.
+  if (opts.query && !('at' in answer)) {
     const q = opts.query.map((m) => {
       const at = nodes.indexOf(m);
       return at >= 0 ? at : nodes.push(m) - 1;

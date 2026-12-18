@@ -518,17 +518,10 @@ export async function runOnDriver(
   };
   const target = async (q: string) => {
     const loc = await findWaiting(q);
-    // The step's query as written is the identity check's last link after a reveal.
-    const asWritten = async (s: Snapshot): Promise<SNode[]> => {
-      const all = await matchAll(s, q, 'full');
-      const at = ordinals.get(q);
-      if (at === undefined) return all.slice(0, 1);
-      try {
-        return [pickOrdinal(all, at, q)];
-      } catch {
-        return [];
-      }
-    };
+    // The step's query as written is the identity check's last link after a reveal, only where it
+    // named one thing and found exactly one: a pick by position is never run again.
+    const once = ordinals.get(q) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
+    const asWritten = once ? (s: Snapshot): Promise<SNode[]> => matchAll(s, q, 'full') : undefined;
     return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal, asWritten)).node;
   };
   const act = async (a: StepAction, action: Action) => {
