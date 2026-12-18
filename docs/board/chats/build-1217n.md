@@ -3,7 +3,7 @@
 status: active
 purpose: Lock and build Dan's 2026-12-17 night review
 started: 2026-12-18T05:24:26Z
-last seen: 2026-12-18T06:28:27Z
+last seen: 2026-12-18T06:28:29Z
 inbox mark: 2026-12-18T05:24:26Z
 
 ## Log
@@ -64,3 +64,4 @@ inbox mark: 2026-12-18T05:24:26Z
 - 2026-12-18T06:28:24Z released docs-open-items-md
 - 2026-12-18T06:28:25Z released docs-plan-md
 - 2026-12-18T06:28:27Z released docs-regression-composite-baseline-json
+- 2026-12-18T06:28:29Z released guide-design-md
