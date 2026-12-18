@@ -39,6 +39,8 @@ export interface WordHit {
   group?: string;
   /** An adverb: what it applies to, each with what it means there when that differs. */
   appliesTo?: Record<string, string>;
+  /** A verb: the tag the thing it acts on must carry. */
+  needs?: string;
   variantOf?: string;
   fixed?: string;
   about?: string;
@@ -208,6 +210,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       made: row.made,
       group: w?.group,
       ...(w?.appliesTo ? { appliesTo: w.appliesTo as Record<string, string> } : {}),
+      ...(w?.needs ? { needs: w.needs } : {}),
       variantOf: w?.variantOf,
       fixed: w?.fixed,
       about: w?.about,

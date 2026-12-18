@@ -201,10 +201,12 @@ function withTags(
       problems.push({ kind: 'definition', message: `the tag "${name}" needs an about`, subjects: [name] });
       continue;
     }
+    const verbs = { ...(library[name]?.verbs ?? {}), ...(def.verbs ?? {}) };
     library[name] = {
       about,
       ...(def.hidden ? { hidden: true } : {}),
       ...(def.menus === false ? { menus: false } : {}),
+      ...(Object.keys(verbs).length ? { verbs } : {}),
     };
   }
   const projectWords = new Set((project.words ?? []).map((w) => w.key));

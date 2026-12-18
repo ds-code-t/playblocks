@@ -82,6 +82,8 @@ export interface Variant {
    * step sentence or a flow key ("run <key>"); "usual" hands back to the default.
    */
   verbs?: Record<string, string>;
+  /** Tags it adds to its parent's: a variant keeps every tag of its parent and may add, never remove. */
+  tags?: string[];
   /**
    * Batch 10: a variant is a named sub-definition, a map of the same slots as its type. Its
    * find rule (`find`, the same as `query`, or roles/css) tells its elements; every other slot it
@@ -215,11 +217,16 @@ export interface Category {
    */
   relations?: Partial<Record<RelationSlot, string>>;
   /**
-   * The states and verbs this type takes (the per-term allow-lists, the type's side): a step that
-   * pairs the type with one it does not take gets a hint in the Workbench, and its menus grey it.
-   * Unset: every one.
+   * The states this type takes (the type's side of a pairing): a step that pairs the type with one
+   * it does not take gets a hint in the Workbench, and its menus grey it. Unset: every one.
    */
-  accepts?: { states?: string[]; verbs?: string[] };
+  accepts?: { states?: string[] };
+  /**
+   * Its tags, from the tag library in force (the grammar's, a profile adding its own): what can be
+   * done to it. A verb that needs a tag fits only a type carrying it (`drag` needs `draggable`); a
+   * tag may do a verb its own way, after the type's own. A variant keeps these and may add more.
+   */
+  tags?: string[];
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
   look?: string;
   /**
@@ -443,7 +450,8 @@ function checkSlots(
     states?: Record<string, string>;
     words?: Record<string, unknown>;
     relations?: Record<string, string>;
-    accepts?: { states?: unknown; verbs?: unknown };
+    accepts?: { states?: unknown };
+    tags?: unknown;
   },
 ): void {
   for (const [r, v] of Object.entries(d.relations ?? {})) {
@@ -456,9 +464,13 @@ function checkSlots(
     if (r === 'near' && !/^\d+(?:\.\d+)?$/.test(String(v).trim()))
       throw new PbError('E_INPUT', `category "${name}": near is a distance in pixels (300)`);
   }
+  if (
+    d.tags !== undefined &&
+    (!Array.isArray(d.tags) || d.tags.some((x) => typeof x !== 'string' || !x.trim()))
+  )
+    throw new PbError('E_INPUT', `category "${name}": tags is a list of tag names`);
   for (const [k, v] of Object.entries(d.accepts ?? {})) {
-    if (k !== 'states' && k !== 'verbs')
-      throw new PbError('E_INPUT', `category "${name}": accepts lists states and verbs, not "${k}"`);
+    if (k !== 'states') throw new PbError('E_INPUT', `category "${name}": accepts lists states, not "${k}"`);
     if (!Array.isArray(v) || v.some((x) => typeof x !== 'string'))
       throw new PbError('E_INPUT', `category "${name}": accepts.${k} is a list of words`);
     if (k === 'states')
@@ -742,6 +754,26 @@ export function slotOf(
         return { value: val, from: `${lv.own === 'element' ? 'the default element' : lv.own} (${from})` };
     }
   return undefined;
+}
+
+/**
+ * A type's tags in force, and with a variant (`searchable`, nested `multiselect/tag box`) the tags
+ * each variant on the way down adds: a variant keeps its parent's tags and may add, never remove.
+ */
+export function typeTags(type: string | undefined, variant?: string): string[] {
+  const own = type ? names().get(key(type))?.own : undefined;
+  const raw = own ? rawOf(own) : undefined;
+  if (!raw) return [];
+  const out = [...(raw.tags ?? [])];
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let vs = variantList(raw.variants);
+  for (const step of variant ? variant.split('/') : []) {
+    const v = vs.find((x, i) => flat(variantName(x, i)) === flat(step));
+    if (!v) break;
+    out.push(...(v.tags ?? []));
+    vs = variantList(v.variants);
+  }
+  return [...new Set(out)];
 }
 
 /** How close `near` counts when nothing says otherwise: pixels between the centres. */

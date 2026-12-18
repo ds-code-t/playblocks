@@ -208,6 +208,11 @@ export const schemaOp = defineOp({
       // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
       // (those a file holds, and those only code says). The editor draws exactly these.
       typeParts: TYPE_PARTS,
+      // The tag library in force a type or a value type picks its tags from (a hidden or locked tag
+      // is PlayBlocks' own to give).
+      tags: Object.entries(stepDefinitions(ctx.cwd).tags ?? {})
+        .filter(([, d]) => !d.hidden && !d.locked)
+        .map(([name, d]) => ({ name, about: d.about })),
       // The settings panel's rows: each setting's label, kind or choices, and group.
       settingRows: SETTING_ROWS,
       // Each kind's name for people (the registry's definition kinds, then the grammar's word kinds),
@@ -703,7 +708,7 @@ export const profileGrammarOp = defineOp({
       type: 'string',
       default: 'show',
       enum: ['show', 'word', 'template', 'kind', 'remove', 'restore', 'meaning', 'drop', 'tag', 'untag'],
-      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning); tag (add or change a tag of the tag library: --value { about, menus }); untag (drop the change)',
+      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning); tag (add or change a tag of the tag library: --value { about, menus, verbs }); untag (drop the change)',
     },
     key: {
       type: 'string',
@@ -712,7 +717,7 @@ export const profileGrammarOp = defineOp({
     kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
     value: {
       type: 'json',
-      desc: 'word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }; tag: { about, menus } (menus false: its words are not offered in the step menus)',
+      desc: "word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }; tag: { about, menus, verbs } (menus false: its words are not offered in the step menus; verbs: a verb done the tag's way on a thing carrying it, verb to its steps)",
     },
   },
   async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {

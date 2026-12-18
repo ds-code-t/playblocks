@@ -104,6 +104,7 @@ export {
   type ValueTypeDef,
   valuesIn,
   valueTypeDef,
+  valueTypeTags,
   valueTypeNames,
   valueTypeProfiles,
   useProfilesInForce,

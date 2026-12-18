@@ -1523,6 +1523,13 @@ const FIXED_TYPES: Record<string, string> = {
   Loading: 'what the page shows while it is busy',
 };
 
+/** The tag each of these verbs needs on the thing it acts on (the tag library's own words say why). */
+const OUTCOME_NEEDS: Record<string, string> = {
+  expand: 'expandable',
+  collapse: 'expandable',
+  dismiss: 'dismissible',
+};
+
 /** A note for a word that no decision placed: it is sorted by where it fits. */
 
 export const WORDS: WordDef[] = [
@@ -2017,7 +2024,7 @@ export const WORDS: WordDef[] = [
       accept: ['Accepts a dialog, as its OK button does.', 'accept the Dialog'],
       dismiss: ['Dismisses a dialog or a message, as its cancel or close does.', 'dismiss the Dialog'],
     },
-    (k) => verb(k, [does('Thing')], 'outcome'),
+    (k) => verb(k, [does('Thing')], 'outcome', OUTCOME_NEEDS[k] ? { needs: OUTCOME_NEEDS[k] } : {}),
   ),
   verb(
     'open',
@@ -2029,14 +2036,17 @@ export const WORDS: WordDef[] = [
     },
   ),
   verb('clear', [does('Any')], 'outcome', {
+    needs: 'typeable',
     about: 'Empties it: a field, or a part of the Browser such as a cookie.',
     example: 'clear the "Search" Textbox',
   }),
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
+    needs: 'typeable',
     about: 'Types a value into it; with no target, into the Active Element.',
     example: 'enter "Ada" into the "Name" Textbox',
   }),
   verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input', {
+    needs: 'typeable',
     about: 'Pastes a value into it, as from the clipboard.',
     example: 'paste "{{address}}" into the "Address" Textarea',
   }),
@@ -2068,6 +2078,7 @@ export const WORDS: WordDef[] = [
     (k) => verb(k, [maybePuts('-', 'by', 'Value')], 'input'),
   ),
   verb('drag', [puts('Thing', 'to', 'Thing'), puts('Thing', 'by', 'Value')], 'input', {
+    needs: 'draggable',
     about: 'Drags it to another thing, or by an offset read by its shape.',
     example: 'drag the "Card" Drag Handle to the "Done" List',
   }),
@@ -2092,14 +2103,17 @@ export const WORDS: WordDef[] = [
     (k) => verb(k, [does('-')], 'input'),
   ),
   verb('set', [puts('Any', 'to', 'Value')], 'outcome', {
+    needs: 'settable',
     about: 'Brings it to a value, however its type is set.',
     example: 'set the "Volume" Slider to "80"',
   }),
   verb('select', [puts('Text', 'from', 'Thing')], 'outcome', {
+    needs: 'choosable',
     about: 'Chooses a written value from a list or a dropdown.',
     example: 'select "Blue" from the "Colour" Dropdown',
   }),
   verb('attach', [puts('Any', 'to', 'Thing')], 'outcome', {
+    needs: 'attachable',
     about: 'Gives a file to a file upload: a file by its name, or a new File made first.',
     example: 'attach "report.pdf" to the File Upload',
   }),
@@ -2793,6 +2807,32 @@ const TAGS: Definitions['tags'] = {
       'Says something about the run rather than what is on the screen (the key a value is saved under): `it` and `them` pass over it.',
     hidden: true,
     locked: true,
+  },
+  // What a thing can have done to it: an element type carries these, and a verb needs one.
+  typeable: {
+    about:
+      'Text can be typed into it, pasted into it and cleared from it (a text box): `enter`, `paste` and `clear` need it.',
+  },
+  choosable: {
+    about: 'A value is chosen from its options (a dropdown, a list box): `select` needs it.',
+  },
+  settable: {
+    about:
+      'It is brought to a value, however its type does that (a box, a check box, a slider): `set` needs it.',
+  },
+  expandable: {
+    about:
+      'It opens and closes in place to show what it holds (a section, a tree item): `expand` and `collapse` need it.',
+  },
+  draggable: {
+    about:
+      'It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row): `drag` needs it.',
+  },
+  attachable: {
+    about: 'It takes a file (a file upload): `attach` needs it.',
+  },
+  dismissible: {
+    about: 'It goes away when cancelled or closed (a dialog, a message): `dismiss` needs it.',
   },
 };
 

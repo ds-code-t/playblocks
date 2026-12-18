@@ -30,8 +30,10 @@ export interface ValueTypeDef {
   flags?: string;
   /** Its own check on a candidate the pattern found (a real date, a ZIP code that exists). */
   check?: (text: string) => boolean;
-  /** The type it is a variant of (`loose-address` of `address`): shown in the editor, nothing more. */
+  /** The type it is a variant of (`loose-address` of `address`): it keeps that type's tags. */
   of?: string;
+  /** Its tags, from the tag library in force; a variant keeps its parent's and may add, never remove. */
+  tags?: string[];
   /** One line on what it is. */
   about?: string;
   /** Example values: shown in the editor, and each must be recognised (a test of the definition). */
@@ -170,6 +172,19 @@ export function valueTypeDef(name: string, profiles: string[] = inForce()): Valu
   // A unit in its many form (`hours`, `inches`) is the unit's variant.
   const unit = unitFamily(name)?.unit;
   return unit && unit !== name ? valueTypeDef(unit, profiles) : undefined;
+}
+
+/** A value type's tags in force: its own and, up its variant line (`of`), every parent's. */
+export function valueTypeTags(name: string, profiles: string[] = inForce()): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let at: string | undefined = name; at && !seen.has(at); ) {
+    seen.add(at);
+    const d = valueTypeDef(at, profiles);
+    out.push(...(d?.tags ?? []));
+    at = d?.of;
+  }
+  return [...new Set(out)];
 }
 
 /** Every value type with a definition somewhere (the project's, the shipped ones, any profile's). */

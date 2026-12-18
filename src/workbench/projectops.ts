@@ -569,9 +569,9 @@ const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
         ]);
       return out;
     }
-    const type = ({ text: 'string', number: 'number', list: 'strings', 'map-number': 'json' } as const)[
-      p.kind
-    ];
+    const type = (
+      { text: 'string', number: 'number', list: 'strings', csv: 'strings', 'map-number': 'json' } as const
+    )[p.kind];
     out.push([top, { type, desc: p.about }]);
     return out;
   }, []),

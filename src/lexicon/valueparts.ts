@@ -5,7 +5,7 @@
 export interface ValuePart {
   id: string;
   label: string;
-  kind: 'text' | 'list' | 'number' | 'map-number';
+  kind: 'text' | 'list' | 'csv' | 'number' | 'map-number';
   key: string;
   on: 'value';
   after?: string;
@@ -13,6 +13,8 @@ export interface ValuePart {
   menu?: string;
   /** What it is, in full: the help of the operation that saves a value type, and the block's tooltip. */
   about: string;
+  /** A list the editor picks its words from (the tag library in force). */
+  pick?: 'tags';
 }
 
 export const VALUE_PARTS: ValuePart[] = [
@@ -54,6 +56,16 @@ export const VALUE_PARTS: ValuePart[] = [
     label: 'and the whole value must match',
     kind: 'text',
     key: 'mustMatch',
+    on: 'value',
+  },
+  {
+    id: 'tags',
+    about:
+      'its tags, from the tag library in force: what can be done with its values (a variant keeps the tags of the type it is a variant of and may add more)',
+    label: 'its tags are',
+    kind: 'csv',
+    pick: 'tags',
+    key: 'tags',
     on: 'value',
   },
   {

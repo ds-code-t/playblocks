@@ -81,6 +81,7 @@ function brief(h: Hit): string {
         fills ? `fills: ${fills}` : '',
         open ? `open to its kind: ${open}` : '',
         h.fixed ? `fixed: ${h.fixed}` : '',
+        h.needs ? `needs the tag "${h.needs}" on what it acts on` : '',
         h.about ?? '',
         h.example ? `e.g. ${h.example}` : '',
       ]

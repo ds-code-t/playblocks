@@ -277,13 +277,27 @@ test("a project's proof is kept beside its file, answers while nothing changed, 
   }
 });
 
+/** The shipped tags offered to people (the hidden ones left out), in order. */
+const SHOWN = [
+  'attachable',
+  'choosable',
+  'dismissible',
+  'draggable',
+  'expandable',
+  'quiet',
+  'repeats',
+  'settable',
+  'typeable',
+];
+
 test("word tags: a tag library per profile, many tags per word, locked tags are PlayBlocks' own", () => {
   // The shipped library: `metadata`, hidden and locked, on the key a value is saved under.
   assert.deepEqual(wordsTagged(DEFINITIONS, 'metadata'), ['key']);
-  // The editor's look tags are offered (a project tags its own verbs and words with them); hidden ones are not.
+  // The editor's look tags and the tags of what can be done to a thing are offered (a project tags
+  // its own words and types with them); hidden ones are not.
   assert.deepEqual(
     tagLibrary(DEFINITIONS).map((t) => t.name),
-    ['quiet', 'repeats'],
+    SHOWN,
     'hidden tags are not offered',
   );
   const merged = withProject(DEFINITIONS, {
@@ -293,7 +307,7 @@ test("word tags: a tag library per profile, many tags per word, locked tags are 
   assert.deepEqual(merged.problems, []);
   assert.deepEqual(
     tagLibrary(merged.defs)
-      .filter((t) => t.name !== 'quiet' && t.name !== 'repeats')
+      .filter((t) => !SHOWN.includes(t.name))
       .map((t) => [t.name, t.words]),
     [
       ['money', ['dollar', 'Price']],
@@ -323,7 +337,7 @@ test('grammar.tags lists the tag library in force and the tags of one word', asy
     (await invoke(reg, 'grammar.tags', input, { surface: SURFACES.agent, cwd: tmpdir() })).items?.[0];
   assert.deepEqual(
     (await run({})).tags.map((t: { name: string }) => t.name),
-    ['quiet', 'repeats'],
+    SHOWN,
   );
   assert.deepEqual(
     (await run({ hidden: true })).tags

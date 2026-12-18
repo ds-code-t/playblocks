@@ -68,6 +68,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   tab: {
+    tags: ['draggable'],
     about: 'One of a row of tabs; choosing it shows its panel.',
     example: 'click the "Billing" Tab',
     roles: ['tab'],
@@ -76,6 +77,7 @@ export const CATALOG: Record<string, Category> = {
   // A close relative: found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
+    tags: ['settable'],
     about: 'A control that is on or off: a checkbox, a switch or a pressed button.',
     example: 'ensure the "Dark mode" Toggle is checked',
     defaultValue: 'checked',
@@ -84,6 +86,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   switch: {
+    tags: ['settable'],
     about: 'An on-off switch, checked when on.',
     example: 'click the "Notifications" Switch',
     roles: ['switch'],
@@ -91,6 +94,7 @@ export const CATALOG: Record<string, Category> = {
     defaultValue: 'checked',
   },
   expander: {
+    tags: ['expandable'],
     about: 'A control that opens or closes a part of the page, often an arrow.',
     example: 'click the "Details" Expander',
     roles: [],
@@ -103,6 +107,7 @@ export const CATALOG: Record<string, Category> = {
   // ---- 2. Inputs and fields ----
   // A number field (spinbutton) is a text box to a person, too.
   textbox: {
+    tags: ['typeable', 'settable'],
     about: 'A box a person types one line of text into, named by its label.',
     example: 'enter "Ada" into the "Name" Textbox',
     defaultValue: 'value',
@@ -113,6 +118,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   textarea: {
+    tags: ['typeable', 'settable'],
     about: 'A box for several lines of text.',
     example: 'enter "Ring twice" into the "Notes" Textarea',
     roles: [],
@@ -121,6 +127,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   spinbutton: {
+    tags: ['typeable', 'settable'],
     about: 'A number box with arrows to go up and down.',
     example: 'enter "3" into the "Quantity" Spinbutton',
     roles: ['spinbutton'],
@@ -128,6 +135,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   searchbox: {
+    tags: ['typeable', 'settable'],
     about: 'A box for search words.',
     example: 'enter "shoes" into the Searchbox',
     roles: ['searchbox'],
@@ -138,6 +146,7 @@ export const CATALOG: Record<string, Category> = {
   // The Active Element: whatever has the keyboard focus now, read from the
   // browser, not by words. `enter "x"` with no target and no context enters into it.
   'active element': {
+    tags: ['typeable', 'settable'],
     about: 'The one thing that has the keyboard focus now.',
     example: 'ensure the Active Element is the "Email" Textbox',
     roles: [],
@@ -146,6 +155,7 @@ export const CATALOG: Record<string, Category> = {
     plural: 'active elements',
   },
   'password box': {
+    tags: ['typeable', 'settable'],
     about: 'A box whose typed characters are hidden.',
     example: 'enter "{{secret:password}}" into the Password Box',
     roles: [],
@@ -155,6 +165,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'date box': {
+    tags: ['typeable', 'settable'],
     about: 'A box that takes a date, usually with a calendar.',
     example: 'enter "2026-12-24" into the "Delivery" Date Box',
     roles: [],
@@ -164,6 +175,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'file upload': {
+    tags: ['attachable'],
     about: 'A place that takes a file: a file input or a drop zone.',
     example: 'attach "report.pdf" to the File Upload',
     roles: [],
@@ -172,6 +184,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   input: {
+    tags: ['typeable', 'settable'],
     about: 'Any control a person fills in or sets: a box, a checkbox, a radio, a slider, a dropdown.',
     example: 'ensure every Input in the Form is enabled',
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
@@ -182,6 +195,7 @@ export const CATALOG: Record<string, Category> = {
   // library builds the shape is a sub-definition inside the variant, matched by itself and never
   // named in steps. First match decides: multiselect, then editable, then searchable.
   dropdown: {
+    tags: ['choosable', 'settable', 'expandable'],
     about: 'A control that opens a list to choose from, a native select or one an app draws.',
     example: 'select "Blue" from the "Colour" Dropdown',
     defaultValue: 'value',
@@ -227,12 +241,14 @@ export const CATALOG: Record<string, Category> = {
     ],
   },
   combobox: {
+    tags: ['typeable', 'choosable', 'settable', 'expandable'],
     about: 'A box that is typed into and offers a list to choose from.',
     example: 'enter "Par" into the "City" Combobox',
     roles: ['combobox'],
     routes: CONTROL,
   },
   listbox: {
+    tags: ['choosable', 'settable'],
     about: 'A list of options shown open, one or several chosen.',
     example: 'select "Large" from the "Size" Listbox',
     roles: ['listbox'],
@@ -272,6 +288,7 @@ export const CATALOG: Record<string, Category> = {
     states: { displayed: 'builtin:pickable' },
   },
   checkbox: {
+    tags: ['settable'],
     about: 'A box that is ticked or not.',
     example: 'click the "I agree" Checkbox',
     roles: ['checkbox'],
@@ -279,6 +296,7 @@ export const CATALOG: Record<string, Category> = {
     defaultValue: 'checked',
   },
   radio: {
+    tags: ['settable'],
     about: 'One of a group of choices of which only one is chosen.',
     example: 'click the "Express" Radio',
     roles: ['radio'],
@@ -287,6 +305,7 @@ export const CATALOG: Record<string, Category> = {
     defaultValue: 'checked',
   },
   slider: {
+    tags: ['settable', 'draggable'],
     about: 'A handle dragged along a track to set a number.',
     example: 'set the "Volume" Slider to "80"',
     roles: ['slider'],
@@ -296,6 +315,7 @@ export const CATALOG: Record<string, Category> = {
   // value beside its label (right on its line, else just below), or a table cell under its column
   // header. Column headers are never a read-only Field's label.
   field: {
+    tags: ['typeable', 'choosable', 'settable'],
     about: 'A labelled value: a box to fill in, or a value shown read-only beside its label.',
     example: 'ensure the "Email" Field is "ada@example.com"',
     roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'],
@@ -319,6 +339,7 @@ export const CATALOG: Record<string, Category> = {
   // role, an aria-label, numbering running down it, a style kept down the column and unlike the
   // rest), otherwise by its whole text ("containing" for part). Item 13, batch 5.
   row: {
+    tags: ['draggable'],
     about: 'One row of a table, named by the text in it.',
     example: 'click the Checkbox in the Row containing "Ada"',
     roles: ['row'],
@@ -333,6 +354,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   'column header': {
+    tags: ['draggable'],
     about: 'The title of one column.',
     example: 'click the "Price" Column Header',
     roles: ['columnheader'],
@@ -398,12 +420,14 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   item: {
+    tags: ['draggable'],
     about: 'One item of a list, a menu, a tree or a listbox.',
     example: 'click the "Milk" Item',
     roles: ['listitem', 'option', 'menuitem', 'treeitem'],
     routes: OWN,
   },
   'list item': {
+    tags: ['draggable'],
     about: 'One item of a list.',
     example: 'ensure the 3rd List Item contains "Eggs"',
     roles: ['listitem'],
@@ -416,6 +440,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'tree item': {
+    tags: ['expandable', 'draggable'],
     about: 'One item of a tree.',
     example: 'expand the "Documents" Tree Item',
     roles: ['treeitem'],
@@ -445,6 +470,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'expandable section': {
+    tags: ['expandable'],
     about: 'A part of the page that opens and closes under its header, as in an accordion.',
     example: 'expand the "FAQ" Expandable Section',
     roles: [],
@@ -453,6 +479,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'expandable header': {
+    tags: ['expandable'],
     about: 'The header that opens and closes an expandable section.',
     example: 'click the "Returns" Expandable Header',
     roles: [],
@@ -461,6 +488,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   card: {
+    tags: ['draggable'],
     about: "A box that groups one item's details, as in a list of products.",
     example: 'in the Card containing "Red Shoes", click the "Add" Button',
     roles: [],
@@ -476,6 +504,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   dialog: {
+    tags: ['dismissible'],
     about: 'A window over the page that asks or tells something; found wherever it opens.',
     example: 'in the "Confirm" Dialog, click the "OK" Button',
     roles: ['dialog', 'alertdialog'],
@@ -484,6 +513,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   popup: {
+    tags: ['dismissible'],
     about: 'Anything that pops up over the page: a dialog, a menu, a list or a tooltip.',
     example: 'ensure the Popup contains "Saved"',
     roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'],
@@ -572,6 +602,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'error banner': {
+    tags: ['dismissible'],
     about: 'A message across the page that says something failed.',
     example: 'ensure the Error Banner contains "Payment declined"',
     roles: [],
@@ -581,6 +612,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'error',
   },
   'warning banner': {
+    tags: ['dismissible'],
     about: 'A message across the page that warns.',
     example: 'ensure the Warning Banner exists',
     roles: [],
@@ -590,6 +622,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'warning',
   },
   'info banner': {
+    tags: ['dismissible'],
     about: 'A message across the page that informs.',
     example: 'ensure the Info Banner contains "maintenance"',
     roles: [],
@@ -599,6 +632,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'success banner': {
+    tags: ['dismissible'],
     about: 'A message across the page that says something worked.',
     example: 'ensure the Success Banner contains "Saved"',
     roles: [],
@@ -608,6 +642,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'success',
   },
   alert: {
+    tags: ['dismissible'],
     about: 'A message the page announces at once, often urgent.',
     example: 'ensure the Alert contains "Session ends in 1 minute"',
     roles: ['alert', 'alertdialog'],
@@ -615,6 +650,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   toast: {
+    tags: ['dismissible'],
     about: 'A short message that appears for a moment, usually in a corner.',
     example: 'ensure the Toast contains "Copied"',
     roles: [],
@@ -660,6 +696,7 @@ export const CATALOG: Record<string, Category> = {
   },
   // ---- 6. Pictures and icons ----
   image: {
+    tags: ['draggable'],
     about: 'A picture, named by its alternative text.',
     example: 'ensure the "Logo" Image is displayed',
     roles: ['img'],
@@ -754,6 +791,7 @@ export const CATALOG: Record<string, Category> = {
   },
   // `of` for belonging: a Label of any element is the label tied to it.
   element: {
+    tags: ['typeable', 'choosable', 'settable', 'expandable', 'draggable', 'attachable', 'dismissible'],
     about: 'Anything at all: the type every thing has.',
     example: 'ensure the Element containing "Total" is displayed',
     roles: [],
@@ -801,6 +839,7 @@ export const CATALOG: Record<string, Category> = {
   // The fallback for unknown type names: a type like any other,
   // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
   'custom *': {
+    tags: ['typeable', 'choosable', 'settable', 'expandable', 'draggable', 'attachable', 'dismissible'],
     about: 'An element with a tag name of its own (a web component), named by that tag.',
     example: 'click the Custom Date-Picker',
     roles: [],

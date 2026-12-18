@@ -50,6 +50,7 @@ import {
 import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { setProfileServices } from '../calls/index.ts';
 import { loadBlocksIn } from './blocks.ts';
+import { checkTypeTags } from './tags.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
@@ -411,6 +412,9 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   for (const note of folded.notes) recordEvent({ type: 'log', level: 'warn', msg: note });
   versionNotes = folded.notes.filter((n) => PIN_NOTE.test(n));
   tagMismatches();
+  // A profile's types carry tags of the library in force under its chain.
+  for (const t of [...folded.defaultTypes, ...folded.types.values()])
+    checkTypeTags(t.name, t.def as { tags?: unknown; variants?: unknown }, t.from ?? 'a profile', cwd, chain);
   setProfileTypes([...folded.types.values()]);
   setProfileRemoved(folded.removed);
   sections = folded.sections;

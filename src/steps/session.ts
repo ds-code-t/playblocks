@@ -570,7 +570,7 @@ export function valueTypeFromFile(
     let ok: unknown;
     if (p.kind === 'text') ok = typeof v === 'string' ? v : undefined;
     else if (p.kind === 'number') ok = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
-    else if (p.kind === 'list') ok = Array.isArray(v) ? v.map(String) : undefined;
+    else if (p.kind === 'list' || p.kind === 'csv') ok = Array.isArray(v) ? v.map(String) : undefined;
     else if (p.kind === 'map-number')
       ok =
         v && typeof v === 'object' && Object.values(v).every((x) => typeof x === 'number' && x > 0)
@@ -583,6 +583,7 @@ export function valueTypeFromFile(
             text: 'a text',
             number: 'a number, 0 or more',
             list: 'a list',
+            csv: 'a list',
             'map-number': '{ word: size }, each size above 0',
           }[p.kind]
         }`,
@@ -618,7 +619,7 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
   const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
   // One name, one meaning (Dan, 2026-12-17): a value type spelt like a word of another kind (a verb,
   // a state …) in the grammar in force is refused, and nothing runs until it is renamed.
-  const { stepEngine } = await import('./core.ts');
+  const { stepDefinitions, stepEngine } = await import('./core.ts');
   const chain = profile && profile !== 'default' ? ['default', ...profile.split('/')] : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);
   for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>)) {
@@ -631,7 +632,24 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
           possibleCause: `this may be because the name is taken by the grammar; give the value type another name`,
         },
       );
-    defineValueType(valueTypeFromFile(file, name, d), profile && profile !== 'default' ? { profile } : {});
+    const def = valueTypeFromFile(file, name, d);
+    // Its tags are tags of the library in force.
+    // The merged definitions' library (an engine is shared by grammars that read alike, whatever their tags).
+    const library = (chain ? stepDefinitions(root, chain) : stepDefinitions(root)).tags ?? {};
+    const unknown = (def.tags ?? []).filter((t) => !library[t]);
+    if (unknown.length)
+      throw new PbError(
+        'E_CONFIG',
+        `${relative(root, file)}: the value type "${name}" carries the tag "${unknown[0]}", which is not in the tag library`,
+        {
+          candidates: Object.entries(library)
+            .filter(([, x]) => !x.hidden && !x.locked)
+            .map(([k]) => k),
+          possibleCause:
+            'this may be because the tag is spelt another way, or because no profile in force adds it (a profile adds tags in its grammar.json, under tags)',
+        },
+      );
+    defineValueType(def, profile && profile !== 'default' ? { profile } : {});
   }
 }
 
@@ -732,6 +750,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
               `${e.file}: category "${name}": ${p.key} is ${(p.values as string[]).map((x) => `"${x}"`).join(' or ')}`,
             );
         }
+      // Its tags (and its variants') are tags of the library in force.
+      const { checkTypeTags } = await import('./tags.ts');
+      checkTypeTags(name, def, e.file, root);
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => TYPE_KEYS.has(k) && x !== undefined),
       );

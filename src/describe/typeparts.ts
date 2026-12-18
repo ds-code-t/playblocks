@@ -36,8 +36,8 @@ export interface TypePart {
   value?: string;
   /** Its own words in the Add a part menu, when the label alone does not say it. */
   menu?: string;
-  /** A list the editor picks its words from (the menus' states or verbs). */
-  pick?: 'states' | 'verbs';
+  /** A list the editor picks its words from (the menus' states, or the tag library in force). */
+  pick?: 'states' | 'tags';
 }
 
 /** Where a type looks: here only, or anywhere. */
@@ -157,12 +157,13 @@ export const TYPE_PARTS: TypePart[] = [
     on: 'type',
   },
   {
-    id: 'acceptsVerbs',
-    label: 'takes only the verbs',
+    id: 'tags',
+    menu: 'tags: what can be done to it (a verb needing a tag fits only a type carrying it)',
+    label: 'its tags are',
     kind: 'csv',
-    pick: 'verbs',
-    key: 'accepts.verbs',
-    on: 'type',
+    pick: 'tags',
+    key: 'tags',
+    on: 'both',
   },
   {
     id: 'mouse',

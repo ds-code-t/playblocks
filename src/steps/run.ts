@@ -209,6 +209,7 @@ import { resolveKeys } from '../driver/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { blankedInLastShot, withMaskedPage } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
+import { tagWay } from './tags.ts';
 import { track } from './tracked.ts';
 import {
   type ChangeEntry,
@@ -5727,7 +5728,16 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   const general = profileWay === 'off' ? undefined : profileWay;
   const typeWay = cat?.verbs?.[a.verb];
   const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
-  if (!variants.some(({ v }) => v.verbs?.[a.verb]) && !typeWay && !general) return { done: false };
+  // A tag the type (or one of its variants) carries may do the verb its own way.
+  const tagged = (variant?: string) => (t.category ? tagWay(a.verb, t.category, variant) : undefined);
+  if (
+    !variants.some(({ v }) => v.verbs?.[a.verb]) &&
+    !typeWay &&
+    !general &&
+    !tagged(t.variant) &&
+    !variants.some(({ v, i }) => tagged(variantName(v, i)))
+  )
+    return { done: false };
   const loc = await find(t, ctx);
   const root = ctx.root ?? ctx.page;
   let hit: { v: Variant; i: number } | undefined;
@@ -5758,14 +5768,25 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   // A variant's "usual" hands back to the click in force: the type's, else the profile's, else the
   // built-in one.
   const own = hit?.v.verbs?.[a.verb]?.trim();
+  // The variant's way, the type's, a tag's (the type's tags in order, a variant's added ones after),
+  // then the profile's.
+  const byTag = tagged(hit ? variantName(hit.v, hit.i) : t.variant);
   const way = !usual(own)
     ? own
     : !usual(typeWay)
       ? typeWay!.trim()
-      : !usual(general)
-        ? general!.trim()
-        : undefined;
-  const from = !usual(own) ? `variant ${name}` : !usual(typeWay) ? `the ${t.category} type` : 'the profile';
+      : !usual(byTag?.way)
+        ? byTag!.way
+        : !usual(general)
+          ? general!.trim()
+          : undefined;
+  const from = !usual(own)
+    ? `variant ${name}`
+    : !usual(typeWay)
+      ? `the ${t.category} type`
+      : !usual(byTag?.way)
+        ? `the tag ${byTag!.tag}`
+        : 'the profile';
   if (!way) {
     if (hit)
       recordEvent({

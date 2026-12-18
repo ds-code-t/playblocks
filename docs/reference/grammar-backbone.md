@@ -450,17 +450,17 @@ the step does something
 | `hover over` | base: `hover over`, s: `hovers over`° |  | action.do (Obj=ActThing) | input | Moves the mouse over it and leaves it there. |
 | `press the mouse on` | base: `press the mouse on`, s: `presses the mouse on`° |  | action.do (Obj=ActThing) | input | Presses the mouse button down on it and holds it. |
 | `close` | base: `close`, s: `closes`° |  | action.do (Obj=ActThing) | outcome | Closes it, whatever closing takes for its type. |
-| `expand` | base: `expand`, s: `expands`° |  | action.do (Obj=ActThing) | outcome | Opens it so what it holds shows. |
-| `collapse` | base: `collapse`, s: `collapses`° |  | action.do (Obj=ActThing) | outcome | Closes it so what it holds is hidden. |
+| `expand` | base: `expand`, s: `expands`° |  | action.do (Obj=ActThing) | outcome | Opens it so what it holds shows. Needs the tag `expandable` on what it acts on. |
+| `collapse` | base: `collapse`, s: `collapses`° |  | action.do (Obj=ActThing) | outcome | Closes it so what it holds is hidden. Needs the tag `expandable` on what it acts on. |
 | `minimize` | base: `minimize`, s: `minimizes`° |  | action.do (Obj=ActThing) | outcome | Hides a window to the taskbar. |
 | `maximize` | base: `maximize`, s: `maximizes`° |  | action.do (Obj=ActThing) | outcome | Makes a window as big as the screen. |
 | `switch to` | base: `switch to`, s: `switches to`° |  | action.do (Obj=ActThing) | outcome | Makes it the current one: a tab, a browser, a window, a frame. |
 | `accept` | base: `accept`, s: `accepts`° |  | action.do (Obj=ActThing) | outcome | Accepts a dialog, as its OK button does. |
-| `dismiss` | base: `dismiss`, s: `dismisses`° |  | action.do (Obj=ActThing) | outcome | Dismisses a dialog or a message, as its cancel or close does. |
+| `dismiss` | base: `dismiss`, s: `dismisses`° |  | action.do (Obj=ActThing) | outcome | Dismisses a dialog or a message, as its cancel or close does. Needs the tag `dismissible` on what it acts on. |
 | `open` | base: `open`, s: `opens`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=OpenOpts) | outcome | Opens it: an app, a browser, a page, a menu. A Browser may be opened with settings. |
-| `clear` | base: `clear`, s: `clears`° |  | action.do (Obj=ActAny) | outcome | Empties it: a field, or a part of the Browser such as a cookie. |
-| `enter` | base: `enter`, s: `enters`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Types a value into it; with no target, into the Active Element. |
-| `paste` | base: `paste`, s: `pastes`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Pastes a value into it, as from the clipboard. |
+| `clear` | base: `clear`, s: `clears`° |  | action.do (Obj=ActAny) | outcome | Empties it: a field, or a part of the Browser such as a cookie. Needs the tag `typeable` on what it acts on. |
+| `enter` | base: `enter`, s: `enters`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Types a value into it; with no target, into the Active Element. Needs the tag `typeable` on what it acts on. |
+| `paste` | base: `paste`, s: `pastes`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Pastes a value into it, as from the clipboard. Needs the tag `typeable` on what it acts on. |
 | `press` | base: `press`, s: `presses`° |  | action.put.optional (A=Text, B=ActThing, link="on") | input | Presses keys by their names, optionally on something. |
 | `middle-click` | base: `middle-click`, s: `middle-clicks`° |  | action.do (Obj=ActThing) | input | variant of click Clicks it with the middle mouse button. |
 | `shift-click` | base: `shift-click`, s: `shift-clicks`° |  | action.do (Obj=ActThing) | input | variant of click Clicks it with Shift held. |
@@ -472,16 +472,16 @@ the step does something
 | `scroll down` | base: `scroll down`, s: `scrolls down`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | Scrolls down by so many pixels, or one screen. |
 | `scroll left` | base: `scroll left`, s: `scrolls left`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | Scrolls left by so many pixels, or one screen. |
 | `scroll right` | base: `scroll right`, s: `scrolls right`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | Scrolls right by so many pixels, or one screen. |
-| `drag` | base: `drag`, s: `drags`° |  | action.put (A=ActThing, B=ActThing, link="to"); action.put (A=ActThing, B=Value, link="by") | input | Drags it to another thing, or by an offset read by its shape. |
+| `drag` | base: `drag`, s: `drags`° |  | action.put (A=ActThing, B=ActThing, link="to"); action.put (A=ActThing, B=Value, link="by") | input | Drags it to another thing, or by an offset read by its shape. Needs the tag `draggable` on what it acts on. |
 | `release the mouse` | base: `release the mouse`, s: `releases the mouse`° |  | action.put.optional (A=nothing, B=ActThing, link="on") | input | Lets go of the mouse button, optionally over something. |
 | `move the mouse` | base: `move the mouse`, s: `moves the mouse`° |  | action.put (A=nothing, B=ActThing, link="to"); action.put (A=nothing, B=Value, link="by") | input | Moves the mouse to a thing or by an offset, without clicking. |
 | `navigate to` | base: `navigate to`, s: `navigates to`° |  | action.do (Obj=ActAny) | input | Goes to an address, or to a named App or Page. |
 | `go back` | base: `go back`, s: `goes back`° |  | action.do (Obj=nothing) | input | Goes back a page, as the browser's back button does. |
 | `go forward` | base: `go forward`, s: `goes forward`° |  | action.do (Obj=nothing) | input | Goes forward a page, as the browser's forward button does. |
 | `reload the page` | base: `reload the page`, s: `reloads the page`° |  | action.do (Obj=nothing) | input | Loads the page again. |
-| `set` | base: `set`, s: `sets`° |  | action.put (A=ActAny, B=Value, link="to") | outcome | Brings it to a value, however its type is set. |
-| `select` | base: `select`, s: `selects`° |  | action.put (A=Text, B=ActThing, link="from") | outcome | Chooses a written value from a list or a dropdown. |
-| `attach` | base: `attach`, s: `attaches`° |  | action.put (A=ActAny, B=ActThing, link="to") | outcome | Gives a file to a file upload: a file by its name, or a new File made first. |
+| `set` | base: `set`, s: `sets`° |  | action.put (A=ActAny, B=Value, link="to") | outcome | Brings it to a value, however its type is set. Needs the tag `settable` on what it acts on. |
+| `select` | base: `select`, s: `selects`° |  | action.put (A=Text, B=ActThing, link="from") | outcome | Chooses a written value from a list or a dropdown. Needs the tag `choosable` on what it acts on. |
+| `attach` | base: `attach`, s: `attaches`° |  | action.put (A=ActAny, B=ActThing, link="to") | outcome | Gives a file to a file upload: a file by its name, or a new File made first. Needs the tag `attachable` on what it acts on. |
 | `wait for` | base: `wait for`, s: `waits for`° |  | action.do (Obj=ActAny) | outcome | Waits until it is there, or until a time has passed. |
 | `save` | base: `save`, s: `saves`° |  | action.do (Obj=ActAny); action.options (A=ActAny, O=SaveOpts) | data | Keeps what it names under a name, for later steps. |
 | `get` | base: `get`, s: `gets`° |  | action.do (Obj=ActAny) | data | Reads what it names; the step's result is the value. |

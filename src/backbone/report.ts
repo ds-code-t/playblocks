@@ -134,6 +134,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
               .map(([site, means]) => (means ? `${site} (${means})` : site))
               .join(', ')}.`
           : '',
+        w.needs ? `Needs the tag ${code(w.needs)} on what it acts on.` : '',
       ]
         .filter(Boolean)
         .join(' ');

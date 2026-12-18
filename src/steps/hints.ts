@@ -16,6 +16,7 @@ import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
+import { missingTag, verbWord } from './tags.ts';
 
 export interface Hint {
   /** The kind, for turning a kind off. */
@@ -117,30 +118,33 @@ defineHint({
 });
 
 /**
- * The pairings a type refuses (the per-term allow-lists, the type's side): a type that lists the
- * states or verbs it takes refuses any other, named in the hint and greyed in the Workbench's menus.
- * Runs are not changed.
+ * The pairings a type refuses, named in the hint and greyed in the Workbench's menus: a state the
+ * type's accepts part does not list, and a verb needing a tag the type does not carry (`drag` needs
+ * `draggable`). Runs are not changed.
  */
 export function refusedPairings(actions: StepAction[]): string[] {
   const out: string[] = [];
-  const see = (category: string | undefined, kind: 'states' | 'verbs', word: string | undefined) => {
+  const state = (category: string | undefined, word: string | undefined) => {
     if (!category || !word) return;
-    const takes = getCategory(category)?.accepts?.[kind];
+    const takes = getCategory(category)?.accepts?.states;
     const w = word
       .replace(/^not\s+/i, '')
       .trim()
       .toLowerCase();
     // A check's claim is a state only when it is one (`contains "x"` is not).
-    if (kind === 'states' && !STATE_SLOTS.includes(w)) return;
+    if (!STATE_SLOTS.includes(w)) return;
     if (takes && !takes.map((x) => x.toLowerCase()).includes(w))
-      out.push(`the ${category} does not take ${kind === 'states' ? '' : 'the verb '}${w}`);
+      out.push(`the ${category} does not take ${w}`);
   };
   for (const a of allActions(actions)) {
-    const t = a.target as { category?: string; states?: string[] } | undefined;
-    for (const st of t?.states ?? []) see(t?.category, 'states', st);
+    const t = a.target as { category?: string; variant?: string; states?: string[] } | undefined;
+    for (const st of t?.states ?? []) state(t?.category, st);
     if (a.verb === 'assert' && typeof (a as { expect?: unknown }).expect === 'string')
-      see(t?.category, 'states', (a as { expect: string }).expect);
-    else if (a.verb !== 'assert') see(t?.category, 'verbs', a.verb);
+      state(t?.category, (a as { expect: string }).expect);
+    else if (a.verb !== 'assert' && t?.category && getCategory(t.category)) {
+      const need = missingTag(a.verb, t.category, t.variant);
+      if (need) out.push(`the ${t.category} does not take ${verbWord(a.verb)}: it needs the tag ${need}`);
+    }
   }
   return [...new Set(out)];
 }
@@ -152,7 +156,7 @@ defineHint({
     const refused = refusedPairings(steps[i]!.actions);
     return refused.length
       ? {
-          message: `${refused.join('; ')}: its type lists what it takes (its accepts part), so this pairing is not one it offers`,
+          message: `${refused.join('; ')}: its type says what it takes (the states its accepts part lists, the verbs its tags allow), so this pairing is not one it offers`,
         }
       : undefined;
   },

@@ -46,6 +46,7 @@ export {
   variantsOf,
   unregisterCategory,
   nearPixels,
+  typeTags,
   NEAR_PIXELS,
   RELATION_SLOTS,
 } from './categories.ts';

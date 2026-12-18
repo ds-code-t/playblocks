@@ -972,16 +972,12 @@ window.pbBlocks = (() => {
   /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (TYPE_META). */
   let DEF_META = [];
   /**
-   * A list of words picked from the menus' own (a type's accepts): a click opens a check box per
-   * word the menus offer; the value stays the words, comma-separated.
+   * A list of words picked from a list the program gives (a type's accepted states, the tag library
+   * in force): a click opens a check box per word; the value stays the words, comma-separated.
    */
   const PICKS = {
     states: () => [...(schema().grammar?.state ?? [])].map((w) => [w, w]),
-    verbs: () =>
-      (schema().verbs ?? []).map((v) => [
-        v.verb,
-        `${v.verb}${v.words?.[0] && v.words[0] !== v.verb ? ` (${v.words[0]})` : ''}`,
-      ]),
+    tags: () => (schema().tags ?? []).map((t) => [t.name, t.name, t.about]),
   };
   class ChecklistField extends B.FieldTextInput {
     constructor(pick) {
@@ -999,10 +995,11 @@ window.pbBlocks = (() => {
       box.className = 'pb-checklist';
       const put = () => this.setValue([...now].join(', '));
       const seen = new Set();
-      for (const [w, label] of PICKS[this.pick_]?.() ?? []) {
+      for (const [w, label, about] of PICKS[this.pick_]?.() ?? []) {
         if (seen.has(w)) continue;
         seen.add(w);
         const l = document.createElement('label');
+        if (about) l.title = about;
         const c = document.createElement('input');
         c.type = 'checkbox';
         c.value = w;

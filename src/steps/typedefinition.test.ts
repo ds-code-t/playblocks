@@ -88,7 +88,7 @@ test('relations and accepts are checked as the type loads; a bad one is refused 
     [{ relations: { near: 'close' } }, /near is a distance in pixels/],
     [{ relations: { in: 'inside' } }, /in is "opens"/],
     [{ accepts: { states: ['shiny'] } }, /"shiny" is not a state/],
-    [{ accepts: { colours: ['red'] } }, /accepts lists states and verbs/],
+    [{ accepts: { colours: ['red'] } }, /accepts lists states, not/],
   ] as const) {
     const r = await run(
       'categories.set',
@@ -106,7 +106,8 @@ test('relations and accepts are checked as the type loads; a bad one is refused 
     '--definition',
     JSON.stringify({
       query: 'css=.promo',
-      accepts: { states: ['checked'], verbs: ['click'] },
+      accepts: { states: ['checked'] },
+      tags: ['draggable'],
       relations: { in: 'opens' },
     }),
   );
@@ -134,7 +135,7 @@ test('a pairing its type does not take gets a hint; one it takes, or a type that
     'categories.set',
     'Promo Card',
     '--definition',
-    JSON.stringify({ query: 'css=.promo', accepts: { states: ['checked', 'visible'], verbs: ['click'] } }),
+    JSON.stringify({ query: 'css=.promo', accepts: { states: ['checked', 'visible'] }, tags: ['draggable'] }),
   );
   const hints = async (sentence: string) =>
     ((items(await run('parse', sentence)).hints ?? []) as { id: string; message: string }[]).filter(
@@ -144,8 +145,13 @@ test('a pairing its type does not take gets a hint; one it takes, or a type that
     (await hints('ensure the Promo Card is enabled'))[0]?.message ?? '',
     /the Promo Card does not take enabled/,
   );
-  assert.match((await hints('hover over the Promo Card'))[0]?.message ?? '', /does not take the verb hover/);
+  // A verb that needs a tag the type does not carry; one needing none, or one it carries, fits.
+  assert.match(
+    (await hints('enter "x" into the Promo Card'))[0]?.message ?? '',
+    /the Promo Card does not take enter: it needs the tag typeable/,
+  );
   assert.equal((await hints('ensure the Promo Card is checked, then click it')).length, 0);
+  assert.equal((await hints('drag the Promo Card to the "Done" List')).length, 0);
   assert.equal((await hints('ensure the Promo Card contains "Sale"')).length, 0);
   assert.equal((await hints('ensure the "Save" Button is enabled')).length, 0);
 });

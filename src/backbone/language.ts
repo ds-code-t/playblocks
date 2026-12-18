@@ -156,19 +156,28 @@ export interface WordDef {
   example?: string;
   /** Its tags, from the tag library in force: many per word (`metadata`). A tag never changes how a line reads. */
   tags?: string[];
+  /**
+   * A verb: the tag the thing it acts on must carry for the verb to fit it (`drag` needs
+   * `draggable`). Which verbs fit an element type comes from its tags, a project's types too; a
+   * verb that needs none fits every type.
+   */
+  needs?: string;
 }
 
 /**
- * A tag of the tag library: what words carrying it have in common. `hidden`: the tag itself is not
- * listed for people (the runner and the editor still read it). `locked`: PlayBlocks' own, which a
- * project or profile may neither change nor give to a word. `menus: false`: the words carrying it are
- * not offered in the step menus (a line that writes one still reads).
+ * A tag of the tag library: what the words, element types and value types carrying it have in
+ * common. `hidden`: the tag itself is not listed for people (the runner and the editor still read
+ * it). `locked`: PlayBlocks' own, which a project or profile may neither change nor give to
+ * anything. `menus: false`: the words carrying it are not offered in the step menus (a line that
+ * writes one still reads). `verbs`: verbs done this tag's way on a thing carrying it (verb to the
+ * steps it runs, `it` the element), after the type's own way and before the profile's.
  */
 export interface TagDef {
   about: string;
   hidden?: boolean;
   locked?: boolean;
   menus?: boolean;
+  verbs?: Record<string, string>;
 }
 
 export interface Definitions {
