@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T09:27:02Z
+last seen: 2026-12-18T09:27:04Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -45,3 +45,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T09:26:59Z released locale-init
 - 2026-12-18T09:27:01Z released src-backbone-compile-ts
 - 2026-12-18T09:27:02Z released src-backbone-definitions-ts
+- 2026-12-18T09:27:04Z released src-backbone-language-ts
