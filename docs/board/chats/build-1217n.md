@@ -1,9 +1,9 @@
 # Chat "build-1217n"
 
-status: active
+status: ended
 purpose: Lock and build Dan's 2026-12-17 night review
 started: 2026-12-18T05:24:26Z
-last seen: 2026-12-18T06:29:46Z
+last seen: 2026-12-18T06:29:48Z
 inbox mark: 2026-12-18T05:24:26Z
 
 ## Log
@@ -110,3 +110,4 @@ inbox mark: 2026-12-18T05:24:26Z
 - 2026-12-18T06:29:42Z released src-steps-typedefinition-test-ts
 - 2026-12-18T06:29:44Z released src-workbench-projectops-ts
 - 2026-12-18T06:29:46Z released src-workbench-site-blocks-js
+- 2026-12-18T06:29:48Z ended: Built the 2026-12-17 night lock: dashboard searches, identity in layers, loops on the same identity, tags on element and value types
