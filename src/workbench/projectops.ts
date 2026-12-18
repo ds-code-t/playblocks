@@ -619,6 +619,20 @@ export const valueTypesSave = defineOp({
         possibleCause:
           'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
       });
+    // One name, one meaning: a value type is never spelt like a word of another kind.
+    const { stepEngine } = await import('../steps/index.ts');
+    const clash = stepEngine(ctx.cwd).compiled.forms.find(
+      (f) => f.text === i.name.toLowerCase() && f.kind !== 'valuetype',
+    );
+    if (clash)
+      throw new PbError(
+        'E_INPUT',
+        `the value type "${i.name}" is spelt like the ${clash.kind} "${clash.key}": one name, one meaning`,
+        {
+          possibleCause:
+            'this may be because the name is taken by the grammar; give the value type another name',
+        },
+      );
     // Every part given, as the parts table names it (an empty text or list is no part).
     const given = i as unknown as Record<string, unknown>;
     const def = {

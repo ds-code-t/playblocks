@@ -616,8 +616,23 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
   const { defineValueType } = await import('../lexicon/index.ts');
   const rel = relative(root, file).split(sep);
   const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
-  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>))
+  // One name, one meaning (Dan, 2026-12-17): a value type spelt like a word of another kind (a verb,
+  // a state …) in the grammar in force is refused, and nothing runs until it is renamed.
+  const { stepEngine } = await import('./core.ts');
+  const chain = profile && profile !== 'default' ? ['default', ...profile.split('/')] : undefined;
+  const engine = chain ? stepEngine(root, chain) : stepEngine(root);
+  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>)) {
+    const clash = engine.compiled.forms.find((f) => f.text === name.toLowerCase() && f.kind !== 'valuetype');
+    if (clash)
+      throw new PbError(
+        'E_CONFIG',
+        `${relative(root, file)}: the value type "${name}" is spelt like the ${clash.kind} "${clash.key}": one name, one meaning`,
+        {
+          possibleCause: `this may be because the name is taken by the grammar; give the value type another name`,
+        },
+      );
     defineValueType(valueTypeFromFile(file, name, d), profile && profile !== 'default' ? { profile } : {});
+  }
 }
 
 export async function loadSelectorFiles(root: string): Promise<void> {

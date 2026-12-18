@@ -63,6 +63,12 @@ test('a project says what a money sign stands for: a variant of the sign with it
   assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), false);
 });
 
+test('a value type spelt like a word of another kind is refused: one name, one meaning', async () => {
+  const r = await run('valuetypes.save', 'click', '\\d+');
+  assert.equal(r.ok, false);
+  assert.match(String(r.err?.msg), /spelt like the verb "click"/);
+});
+
 test('a bad data part is refused with what it is', async () => {
   for (const [args, why] of [
     [['--tolerance', '-1'], /tolerance \(two values within\) is a number, 0 or more/],
