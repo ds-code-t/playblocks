@@ -287,8 +287,8 @@ export function entryMatches(e: ChangeEntry, d: Description, roles?: string[]): 
   if (roles?.length && !roles.includes(e.role) && !(roles.includes('textbox') && e.value !== undefined))
     return false;
   if (d.text === undefined) return true;
-  const want = d.mode === 'ignore-case' ? norm(d.text).toLowerCase() : norm(d.text);
-  const has = [e.name, e.text].map((x) => (d.mode === 'ignore-case' ? norm(x).toLowerCase() : norm(x)));
+  const want = norm(d.text);
+  const has = [e.name, e.text].map((x) => norm(x));
   if (d.match === 'starts') return has.some((x) => x.startsWith(want));
   if (d.match === 'ends') return has.some((x) => x.endsWith(want));
   return d.exact ? has.some((x) => x === want) : has.some((x) => x.includes(want));

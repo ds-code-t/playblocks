@@ -1467,22 +1467,21 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   const routes = cat.routes;
   if (!routes?.length) return undefined;
   if (d.text === undefined && !cat.look && !o.column) return undefined;
-  const mode = d.mode ?? 'normal';
   const how = d.match === 'starts' ? 'starts' : d.match === 'ends' ? 'ends' : d.exact ? 'is' : 'contains';
   const re =
     d.text === undefined
       ? undefined
       : d.match === 'regex'
-        ? new RegExp(`^(?:${d.text})$`, mode === 'ignore-case' ? 'i' : '')
-        : namePattern(d.text, mode, how);
+        ? new RegExp(`^(?:${d.text})$`)
+        : namePattern(d.text, 'normal', how);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
   const rowRe =
     o.row?.text !== undefined
-      ? namePattern(o.row.text, o.row.mode ?? 'normal', o.row.exact ? 'is' : 'contains')
+      ? namePattern(o.row.text, 'normal', o.row.exact ? 'is' : 'contains')
       : undefined;
   const colRe =
     o.column?.text !== undefined
-      ? namePattern(o.column.text, o.column.mode ?? 'normal', o.column.exact ? 'is' : 'contains')
+      ? namePattern(o.column.text, 'normal', o.column.exact ? 'is' : 'contains')
       : undefined;
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),

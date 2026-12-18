@@ -9,7 +9,7 @@ import { type Description, quote } from '../describe/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
-import { comparingAdverbs, PATH_ADVERBS } from './adverbs.ts';
+import { comparingAdverbs, MODE_ADVERB, PATH_ADVERBS } from './adverbs.ts';
 
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
@@ -244,12 +244,7 @@ const counted = (line: string): string =>
       .replace(/\b(has|have|with|without) (\d+) (?=\S|$)/g, '$1 exactly $2 '),
   );
 
-/** The held adverbs for the older quote styles: `'x'` is loosely, `` `x` `` literally. */
-const ADVERB: Record<string, string | undefined> = {
-  'ignore-case': 'loosely',
-  exact: 'literally',
-  letters: 'alphanumerically',
-};
+const ADVERB = MODE_ADVERB;
 
 /**
  * The compare menu, built from what the binder reads: one row per value the runner stores,
@@ -294,22 +289,6 @@ function writeStep0(given: StepAction): string {
     return given.not
       ? `${head} ${v(given.subject)} does not ${adv} ${w[1]} ${v(given.value)}${within}`
       : `${head} ${v(given.subject)} ${adv} ${w[0]} ${v(given.value)}${within}`;
-  }
-  // An element named in an older quote style: its label compared with the adverb.
-  const tm = given.target && !('it' in given.target) ? (given.target as Description) : undefined;
-  if (tm?.mode && tm.mode !== 'normal' && tm.text !== undefined && !/^\{\{/.test(tm.text)) {
-    const adv = ADVERB[tm.mode];
-    if (!adv) throw new NoWording(writeAction(given), 'this way of matching has no adverb form');
-    const { mode: _m, text, exact: _e, ...rest } = tm;
-    const marker = '\u0000LABEL\u0000';
-    const out = writeStep0({ ...given, target: { ...rest, exact: true, text: marker } as Description });
-    const re = new RegExp(`"${marker}" (\\w+)`);
-    if (!re.test(out))
-      throw new NoWording(writeAction(given), 'this name compared loosely has no place to go');
-    return out.replace(
-      re,
-      (_all, type: string) => `${type} with a label that ${adv} equals "${text.replace(/"/g, '\\"')}"`,
-    );
   }
   // An element named in an app: the app after the element, where the reader reads it back.
   if (given.inApp?.name && given.target && !('it' in given.target)) {

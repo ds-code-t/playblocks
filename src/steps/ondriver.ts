@@ -120,7 +120,7 @@ export function driverKey(k: string): string {
     .join('+');
 }
 
-/** The same match modes as the browser (describe/match.ts): "x" normal, 'x' any case, `x` exact, ~x~ letters. */
+/** The same match modes as the browser (describe/match.ts), the comparing adverb deciding which. */
 export function compareValues(
   op: StepAction['op'],
   left: string,

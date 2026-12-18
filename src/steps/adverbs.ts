@@ -21,6 +21,13 @@ export function comparingAdverbs(): [string, 'normal' | 'ignore-case' | 'exact' 
   });
 }
 
+/** The adverb the writers put for each stored way of comparing (the plain one has none). */
+export const MODE_ADVERB: Readonly<Record<string, string | undefined>> = {
+  'ignore-case': 'loosely',
+  exact: 'literally',
+  letters: 'alphanumerically',
+};
+
 /** What each path adverb binds to (the mouse path on hover and move). */
 export const PATH_ADVERBS: [string, 'straight' | 'horizontal' | 'vertical'][] = [
   ['straight', 'straight'],

@@ -93,10 +93,8 @@ export {
   hasLineBreak,
   type MatchHow,
   type MatchMode,
-  modeOfQuote,
   namePattern,
   normalizeText,
-  quotesOf,
   textMatches,
 } from './match.ts';
 export { NEW_STATE_NAMES, NEW_STATES, STATE_SLOTS, type StateDef, stateDef } from './states.ts';

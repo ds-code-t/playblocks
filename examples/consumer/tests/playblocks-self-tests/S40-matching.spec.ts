@@ -1,20 +1,20 @@
-// One set of match modes everywhere: "x" normal (whitespace tidied, case
-// kept), 'x' any case, `x` exact, ~x~ letters only; line breaks count only when the expected text
-// has one.
+// One set of match modes everywhere, said by the comparing adverb: none (whitespace tidied, case
+// kept), loosely (any case), literally (exact), alphanumerically (letters and digits only); line
+// breaks count only when the expected text has one.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 
-test('the quotes decide how text matches, for values and elements', async ({ page }) => {
+test('the comparing adverb decides how text matches, for values and elements', async ({ page }) => {
   await page.setContent(
     '<button>Save Draft</button><p id="addr" style="width:60px">12 Main Street Phoenix</p><pre id="two">Line one\nLine two</pre>',
   );
-  // Elements: double quotes keep case, single quotes any case, backticks exact, tildes letters only.
+  // Elements: a name keeps case; a label compared with an adverb matches its way.
   await pb('click the "Save Draft" Button');
   await pb('click the Button with a label that loosely equals "save draft"');
   await pb('click the Button with a label that literally equals "Save Draft"');
   await pb('click the Button with a label that loosely equals "save draft"');
   await expect(pb('click the "save draft" Button', { profile: { waitTime: 300 } })).rejects.toThrow();
-  // Values: the same quotes.
+  // Values: the same adverbs.
   await pb('ensure "Hello   World" is "Hello World"');
   await pb('ensure "HELLO world" loosely equals "hello WORLD"');
   await expect(pb('ensure "Hello  World" literally equals "Hello World"')).rejects.toThrow();

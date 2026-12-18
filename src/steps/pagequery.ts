@@ -65,7 +65,7 @@ export type PageTree =
 
 const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 
-const WORDS_RE = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/;
+const WORDS_RE = /^words=(?:([^:"]+):)?"([\s\S]*)"$/;
 const SEVERITY_RE = /^severity=(error|warning|info|success)$/i;
 
 /** The kinds of operand Playwright's own selectors cannot run: PlayBlocks' engine in the page does. */
@@ -116,10 +116,8 @@ export function pageOperand(src: string, human = true): PageOperand {
     const type = (wm[1] ?? 'element').trim();
     const cat = getCategory(type);
     if (!cat) throw new PbError('E_INPUT', `unknown element type "${type}" in ${s}`);
-    const mode =
-      wm[2] === "'" ? 'ignore-case' : wm[2] === '`' ? 'exact' : wm[2] === '~' ? 'letters' : 'normal';
     const q = wordsQueryFor(
-      { exact: true, states: [], context: [], text: wm[3], ...(mode !== 'normal' ? { mode } : {}) },
+      { exact: true, states: [], context: [], text: wm[2] },
       { ...cat, routes: cat.routes ?? ['on it'] },
       { human },
     );

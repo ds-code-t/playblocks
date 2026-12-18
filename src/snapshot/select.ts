@@ -344,17 +344,15 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (sv)
         return { nodes: scope.filter((n) => severityOf(n.el) === sv[1].toLowerCase()), engine: 'severity' };
       // words=Textbox:"Email": the words-first route, written in a query.
-      const wm = kind === 'words' ? /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/.exec(s) : null;
+      const wm = kind === 'words' ? /^words=(?:([^:"]+):)?"([\s\S]*)"$/.exec(s) : null;
       if (kind === 'words' && !wm)
         throw new PbError('E_INPUT', `not a words operand: ${s} (words=Textbox:"Email")`);
       if (wm) {
         const type = (wm[1] ?? 'element').trim();
         const cat = getCategory(type);
         if (!cat) throw new PbError('E_INPUT', `unknown element type "${type}" in ${s}`);
-        const qm =
-          wm[2] === "'" ? 'ignore-case' : wm[2] === '`' ? 'exact' : wm[2] === '~' ? 'letters' : 'normal';
         const wq = wordsQueryFor(
-          { exact: true, states: [], context: [], text: wm[3], ...(qm !== 'normal' ? { mode: qm } : {}) },
+          { exact: true, states: [], context: [], text: wm[2] },
           { ...cat, routes: cat.routes ?? ['on it'] },
           { human: mode === 'human', pictures: false },
         );

@@ -35,7 +35,6 @@ const RIGHT: [string, string, ('human' | 'full')?][] = [
   ['the "Accept terms" Checkbox', 'c-terms'],
   ['the "Share data" Checkbox', 'c-share'],
   ['the "City:" Textbox', 't-colon'],
-  ['the ~City~ Textbox', 't-colon'],
   ['the "Country" Dropdown', 's-country'],
   ['the "Yes" Radio in the "Contact by phone" Group', 'r-phone-yes'],
   ['the "Yes" Radio', 'r-email-yes'],
@@ -138,7 +137,7 @@ for (const which of ['chromium', 'firefox'] as const) {
     assert.equal(await idOf(page, 'the "Billing" Tab panel'), 'p2');
     assert.equal(await idOf(page, 'the "Billing" Frame'), 'billing-frame');
     // Names inside attributes, cleaned: pyWorkArea is "work area" (platform prefix dropped).
-    assert.equal(await idOf(page, "the 'work area' Frame"), 'pyWorkArea');
+    assert.equal(await idOf(page, 'the "work area" Frame'), 'pyWorkArea');
     // A heading just before a Section names it; contains as a relation.
     assert.equal(await idOf(page, 'the "Totals" Section containing the "42" Text'), 'totals');
     assert.equal(await idOf(page, 'the "Totals" Section containing the "43" Text'), '(none)');

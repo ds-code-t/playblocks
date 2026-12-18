@@ -387,17 +387,11 @@ export function currentPage(): Page | undefined {
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function nameMatcher(
-  text: string,
-  exact: boolean,
-  d?: Pick<Description, 'match' | 'caseSensitive' | 'mode'>,
-): RegExp {
+function nameMatcher(text: string, exact: boolean, d?: Pick<Description, 'match' | 'caseSensitive'>): RegExp {
   const raw = String(resolve(text));
-  // The quotes decide the match: "x" normal, 'x' any case, `x` exact, ~x~ letters.
-  const mode = d?.mode ?? 'normal';
-  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, mode === 'ignore-case' ? 'i' : '');
+  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`);
   const how = d?.match === 'starts' ? 'starts' : d?.match === 'ends' ? 'ends' : exact ? 'is' : 'contains';
-  return namePattern(raw, mode, how);
+  return namePattern(raw, 'normal', how);
 }
 
 /** Where elements are looked for: a page, an element, or the inside of a frame. */
@@ -579,7 +573,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const pattern = nameMatcher(d.text, d.exact, d);
     return candidates(
       root,
-      { ...d, text: undefined, exact: true, match: undefined, mode: undefined, caseSensitive: undefined },
+      { ...d, text: undefined, exact: true, match: undefined, caseSensitive: undefined },
       mode,
     ).locator(
       `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
@@ -653,11 +647,9 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // Containers (tables, lists, regions, dialogs) are named by a heading or label near them, so
   // the rule is for the things a person acts on and reads. A control is also
   // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
-  const letters = d.mode === 'letters';
-  const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
   // Chained on the candidates (a "self" filter), so only they are tested.
   const shown = (v: string, exact: boolean) =>
-    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs }, self: true })}`;
+    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters: false, cs: true }, self: true })}`;
   if (
     mode === 'human' &&
     d.text !== undefined &&
@@ -1233,7 +1225,6 @@ export function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'huma
       text: t.text,
       exact: t.exact,
       ...(t.match ? { match: t.match } : {}),
-      ...(t.mode ? { mode: t.mode } : {}),
     };
     const how =
       t.match === 'starts'

@@ -17,6 +17,7 @@ import { PbError } from '../registry/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { bindLine } from './bind.ts';
+import { MODE_ADVERB } from './adverbs.ts';
 import { stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
@@ -251,7 +252,7 @@ export interface StepAction {
   op?: CheckOp;
   /**
    * How a check compares text, from the quote style or the compare dropdown:
-   * normal ("x": spaces cleaned up, case kept), ignore-case ('x'), exact (`x`), letters (~x~).
+   * normal (spaces cleaned up, case kept), ignore-case (loosely), exact (literally, precisely), letters (alphanumerically).
    */
   compare?: 'ignore-case' | 'exact' | 'letters';
   /** ensure "{{total}}" equals "12.5" within 0.01: how far apart two numbers (or times) may be. */
@@ -1197,27 +1198,9 @@ function secs(ms: number): string {
 }
 
 function checkText(a: StepAction): string {
-  const t = checkTextPlain(a);
-  // Write the compare mode back as its quote style, and the margin.
-  // Only the compared values take the style (the value; for a value check the subject too), never
-  // an element's name.
-  let quoted = t;
-  if (a.compare) {
-    const spots = [...t.matchAll(/"((?:\\.|[^"\\])*)"/g)];
-    const pick = a.expect === 'compare' ? [spots[0], spots.at(-1)] : [spots.at(-1)];
-    for (const m of [...new Set(pick)].filter(Boolean).sort((x, y) => y!.index! - x!.index!)) {
-      const x = m![1].replace(/\\"/g, '"');
-      const w =
-        a.compare === 'exact'
-          ? `\`${x}\``
-          : a.compare === 'letters'
-            ? `~${x}~`
-            : /'/.test(x)
-              ? m![0]
-              : `'${x}'`;
-      quoted = quoted.slice(0, m!.index!) + w + quoted.slice(m!.index! + m![0].length);
-    }
-  }
+  // The way of comparing is its adverb, right before the comparing word (`loosely equals`, `is not
+  // loosely`, `does not loosely contain`).
+  const quoted = checkTextPlain(a, a.compare ? MODE_ADVERB[a.compare] : undefined);
   let plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
   // More than one element reads as a plural: Buttons are visible, all Buttons have.
   const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
@@ -1243,7 +1226,14 @@ function checkText(a: StepAction): string {
   return tensed(a.margin !== undefined ? `${plural} within ${a.margin}` : plural, a);
 }
 
-function checkTextPlain(a: StepAction): string {
+/** A comparing phrase with its adverb in place: `loosely equals`, `is not loosely`, `does not loosely contain`. */
+function adverbed(phrase: string, adv: string | undefined): string {
+  if (!adv) return phrase;
+  const m = /^(is not|is|does not)(?: |$)(.*)$/.exec(phrase);
+  return m ? `${m[1]} ${adv}${m[2] ? ` ${m[2]}` : ''}` : `${adv} ${phrase}`;
+}
+
+function checkTextPlain(a: StepAction, adv?: string): string {
   const not = a.not;
   switch (a.expect) {
     case 'title':
@@ -1254,7 +1244,7 @@ function checkTextPlain(a: StepAction): string {
           ? 'is not'
           : `does not ${w.replace(/s( |$)/, '$1').replace(/^matche$/, 'match')}`
         : w;
-      return `the ${a.expect === 'url' ? 'URL' : 'title'} ${n} ${V(a.value)}`;
+      return `the ${a.expect === 'url' ? 'URL' : 'title'} ${adverbed(n, adv)} ${V(a.value)}`;
     }
     case 'count':
       return `${countOf(a.target, T)} ${a.op && a.op !== 'is' ? OPW(a.op) : 'is'} ${a.value}`;
@@ -1282,7 +1272,7 @@ function checkTextPlain(a: StepAction): string {
             a.valueList.by,
           )
         : num('value', a.value);
-      return `${left} ${n} ${right}`;
+      return `${left} ${adverbed(n, adv)} ${right}`;
     }
     case 'options': {
       const list = (a.values ?? []).map((x) => V(x));
@@ -1292,15 +1282,15 @@ function checkTextPlain(a: StepAction): string {
     case 'exists':
       return `${T(a.target)} ${not ? 'does not exist' : 'exists'}`;
     case 'contains':
-      return `${T(a.target)} ${not ? 'does not contain' : 'contains'} ${V(a.value)}`;
+      return `${T(a.target)} ${adverbed(not ? 'does not contain' : 'contains', adv)} ${V(a.value)}`;
     case 'value':
       return `${T(a.target)} ${not ? 'does not have value' : 'has value'} ${V(a.value)}`;
     case 'shows':
-      return `${T(a.target)} ${not ? 'is not' : 'is'} ${V(a.value)}`;
+      return `${T(a.target)} ${adverbed(not ? 'is not' : 'is', adv)} ${V(a.value)}`;
     case 'text': {
       if (a.op && a.op !== 'is') {
         const w = a.op === 'starts' ? 'starts with' : a.op === 'ends' ? 'ends with' : 'matches';
-        return `${T(a.target)} ${not ? `does not ${w.replace(/^(start|end|match)(e?s)/, '$1')}` : w} ${V(a.value)}`;
+        return `${T(a.target)} ${adverbed(not ? `does not ${w.replace(/^(start|end|match)(e?s)/, '$1')}` : w, adv)} ${V(a.value)}`;
       }
       return `${T(a.target)} ${not ? 'does not have text' : 'has text'} ${V(a.value)}`;
     }

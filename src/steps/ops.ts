@@ -87,19 +87,9 @@ export const parseOp = defineOp({
   },
 });
 
-const QUOTES: Record<string, { quotes: string; rule: string }> = {
-  normal: { quotes: 'double', rule: 'case kept; extra spaces and line breaks ignored' },
-  'ignore-case': { quotes: 'single', rule: 'any case; extra spaces and line breaks ignored' },
-  exact: { quotes: 'backtick', rule: 'exactly as written' },
-  letters: {
-    quotes: 'tilde',
-    rule: 'letters and digits only, any case; everything else ignored (the adverb alphanumerically)',
-  },
-};
-
 /**
  * The parse reply an agent reads: a quoted
- * part is a `value` with its quote kind, the matching rule its quotes give and its role (an
+ * part is a `value` with its matching rule and its role (an
  * element's text, one of its attributes, or a value of its own); never the internal `exact`,
  * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
  */
@@ -111,15 +101,10 @@ export function readableActions(actions: unknown): unknown {
     const out: Record<string, unknown> = {};
     const isElement = Array.isArray(o.states) && Array.isArray(o.context) && 'exact' in o;
     for (const [k, v] of Object.entries(o)) {
-      if (
-        isElement &&
-        (k === 'exact' || k === 'mode' || k === 'text' || k === 'match' || k === 'caseSensitive')
-      )
-        continue;
+      if (isElement && (k === 'exact' || k === 'text' || k === 'match' || k === 'caseSensitive')) continue;
       out[k] = walk(v);
     }
     if (isElement && typeof o.text === 'string') {
-      const q = QUOTES[(o.mode as string) ?? 'normal'] ?? QUOTES.normal;
       const how =
         o.match === 'starts'
           ? 'starts with'
@@ -132,7 +117,7 @@ export function readableActions(actions: unknown): unknown {
                 : 'contains';
       out.value = {
         text: o.text,
-        ...q,
+        rule: 'case kept; extra spaces and line breaks ignored',
         compare: how,
         ...(o.caseSensitive ? { caseSensitive: true } : {}),
         role: 'element text',

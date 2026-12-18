@@ -1,9 +1,10 @@
 // One set of match modes for every kind of text matching:
-// checks of values, page elements, desktop labels, dropdown options. The quote decides the mode:
-//   "x"  normal: whitespace normalized, case kept
-//   'x'  ignore case: whitespace normalized, any case
-//   `x`  exact: the text exactly as written
-//   ~x~  letters and digits only (alphanumerically): everything else ignored, any case
+// checks of values, page elements, desktop labels, dropdown options. The comparing adverb in force
+// decides the mode (the plain one when none is written):
+//   normal       whitespace normalized, case kept
+//   ignore-case  whitespace normalized, any case (loosely)
+//   exact        the text exactly as written (precisely, literally)
+//   letters      letters and digits only, any case (alphanumerically)
 // Whitespace normalized: every run of spaces, tabs, line breaks and unusual spaces becomes one plain
 // space, and the ends are trimmed. The line-break rule: when the expected text has a line break,
 // line breaks are real and must line up (the spaces around them are still tidied); when it has
@@ -11,22 +12,6 @@
 // matches. The two Unicode forms of a letter (é) are one, except in exact mode.
 
 export type MatchMode = 'normal' | 'ignore-case' | 'exact' | 'letters';
-
-/** The mode a quote character stands for. */
-export function modeOfQuote(q: string): MatchMode {
-  return q === "'" ? 'ignore-case' : q === '`' ? 'exact' : q === '~' ? 'letters' : 'normal';
-}
-
-/** The quotes a mode is written with. */
-export function quotesOf(mode: MatchMode | undefined): [string, string] {
-  return mode === 'ignore-case'
-    ? ["'", "'"]
-    : mode === 'exact'
-      ? ['`', '`']
-      : mode === 'letters'
-        ? ['~', '~']
-        : ['"', '"'];
-}
 
 const ODD_SPACE = /[   -​  　﻿]/g;
 

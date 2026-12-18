@@ -4,7 +4,7 @@
 //   the checked "Remember me" Checkbox
 //   the Textbox near "Email"        the Button containing "Sav"
 import { NEW_STATE_NAMES } from './states.ts';
-import { type MatchMode, quotesOf } from './match.ts';
+import type { MatchMode } from './match.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryWord, customCategory, getCategory } from './categories.ts';
 
@@ -42,8 +42,6 @@ export interface Description {
   byName?: boolean;
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
-  /** How the text matches, from its quotes: 'x' any case, `x` exact, ~x~ letters and digits only, any case; "x" normal. */
-  mode?: MatchMode;
   /** A query that narrows the matches ("where" followed by a quoted query). */
   where?: string;
   /** A named selector (@key) standing for the whole element. */
@@ -151,27 +149,16 @@ const REL_WORDS: Record<string, Relation> = {
 export interface Token {
   text: string;
   quoted: boolean;
-  /** The match mode its quotes stand for (normal for double quotes). */
-  mode?: MatchMode;
 }
 
 export function tokenize(src: string): Token[] {
   const out: Token[] = [];
-  const re =
-    /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”|`((?:\\.|[^`\\])*)`|~((?:\\.|[^~\\])*)~(?=\s|$)|(\S+)/g;
+  // A name or a text is in double quotes (curly ones too); how it is compared is said by an adverb.
+  const re = /"((?:\\.|[^"\\])*)"|“([^”]*)”|(\S+)/g;
   for (const m of src.matchAll(re)) {
-    const q = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
-    if (q !== undefined) {
-      const mode: MatchMode =
-        m[2] !== undefined
-          ? 'ignore-case'
-          : m[4] !== undefined
-            ? 'exact'
-            : m[5] !== undefined
-              ? 'letters'
-              : 'normal';
-      out.push({ text: q.replace(/\\(.)/g, '$1'), quoted: true, ...(mode !== 'normal' ? { mode } : {}) });
-    } else out.push({ text: m[6], quoted: false });
+    const q = m[1] ?? m[2];
+    if (q !== undefined) out.push({ text: q.replace(/\\(.)/g, '$1'), quoted: true });
+    else out.push({ text: m[3], quoted: false });
   }
   return out;
 }
@@ -237,7 +224,6 @@ function parseHead(tokens: Token[], src: string): Description {
     if (t.quoted) {
       if (d.text !== undefined) throw new PbError('E_INPUT', `two texts in "${src}"`);
       d.text = t.text;
-      if (t.mode) d.mode = t.mode;
       continue;
     }
     if (t.text.startsWith('@') && t.text.length > 1) {
@@ -389,10 +375,7 @@ const ORD_TEXT = (n: number) =>
     : `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 
 /** Quote text for a sentence: double quotes, with inner quotes and backslashes escaped. */
-export const quote = (s: string, mode?: MatchMode): string => {
-  const [a, b] = quotesOf(mode);
-  return `${a}${s.replace(/\\/g, '\\\\').replace(new RegExp(a === '"' ? '"' : `\\${a}`, 'g'), `\\${a}`)}${b}`;
-};
+export const quote = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /**
  * The type's word as the quantity reads: all Buttons, no Buttons, exactly 3 Buttons;
@@ -439,12 +422,12 @@ export function formatDescription(d: Description): string {
   // A pattern goes in front of the type: `the /^Case/ Field`.
   const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
   if (pattern) parts.push(`/${d.text}/`);
-  if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
+  if (d.text !== undefined && d.exact) parts.push(quote(d.text));
   if (d.category) parts.push(d.variant ? `${d.variant}_${typeWord(d)}` : typeWord(d));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact && !pattern) {
     const word = d.match === 'starts' ? 'starting with' : d.match === 'ends' ? 'ending with' : 'containing';
-    parts.push(word, quote(d.text, d.mode));
+    parts.push(word, quote(d.text));
   }
   if (d.where !== undefined) parts.push('where the query is', quote(d.where));
   d.context.forEach((c, k) => {

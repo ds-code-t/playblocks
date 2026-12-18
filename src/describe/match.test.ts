@@ -26,13 +26,11 @@ test('the line-break rule: line breaks count only when the expected text has one
   assert.ok(!textMatches('a\nb', 'a b', 'exact'));
 });
 
-test('element names follow their quotes, and are written back with them', () => {
-  assert.equal(parseDescription(`the 'save' Button`).mode, 'ignore-case');
-  assert.equal(parseDescription('the `Save` Button').mode, 'exact');
-  assert.equal(parseDescription('the ~Save~ Button').mode, 'letters');
-  assert.equal(parseDescription('the "Save" Button').mode, undefined);
-  assert.equal(formatDescription(parseDescription(`the 'save' Button`)), `the 'save' Button`);
-  assert.equal(formatDescription(parseDescription('the `Save` Button')), 'the `Save` Button');
+test('a name is in double quotes; no other quote names a thing', () => {
+  assert.equal(parseDescription('the "Save" Button').text, 'Save');
+  assert.equal(formatDescription(parseDescription('the “Save” Button')), 'the "Save" Button');
+  for (const odd of [`the 'save' Button`, 'the `Save` Button', 'the ~Save~ Button'])
+    assert.throws(() => parseDescription(odd), odd);
   assert.ok(namePattern('Save now', 'normal').test('Save   now'));
   assert.ok(!namePattern('Save', 'normal').test('save'));
   assert.ok(namePattern('Save', 'ignore-case').test('SAVE'));
