@@ -80,7 +80,7 @@ Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says 
 43. **Extracting needs a quantifier**: `the first zip-code in "{{address}}"`, `every zip-code in …`.
 44. **A timestamp is a variant of date that names its unit** (`epoch-milliseconds`); date never reads a bare number.
 45. **Dates use `before` and `after`; amounts use `greater than` and `less than`.** Each by its own tag; `greater than` does not read on dates.
-46. **`add`** is one word with two forms: a step (`add 3 days to "{{due}}" as "deadline"`) and inside a value (`"{{due}}" date plus 3 days`). Its meaning belongs to the left side's type. Plain number arithmetic stays in expressions.
+46. **`plus` and `minus` build a value; `set` is the one verb that changes one.** `set "deadline" to '{{deadline}}' plus 3 days` changes the saved deadline in place; `ensure "{{shipped}}" date plus 3 days is after "{{deadline}}" date` changes nothing. Plain single quotes keep the saved value's type, so no type word is needed again. A conversion fits the same shape (`set "deadline" to '{{deadline}}' iso-date`), allowed though formatting where the value is used is the usual way. The meaning of `plus` belongs to the left side's type; plain number arithmetic stays in expressions. No step verb per operation (`add`, `subtract`).
 47. **Save adds, set replaces, replace swaps pieces.** `set "total" to "5"` (target first) holds only that value, as `set` does on a field. `replace every account-id in "{{note}}" with "XXXX" as "masked"`, or `with account-number` to convert each piece; the original stays.
 48. **Examples on every value type, both ways**: what should read and what it becomes, and what should be refused and at which level. Required on shipped types, optional and checked on a project's. Checked only when something they touched changes, by recording what each example touched.
 
@@ -104,6 +104,42 @@ Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says 
 
 59. **The grammar**: every place a word, a reading or a plan changes name or shape between the sentence and the run, and what each adds.
 60. **Everything else**: the blocks outside the grammar, flows, settings, records and the composite. For the composite, a view made from the one stored source when asked is the design; a stored view that can drift is the fault.
+
+### The level, settings and definitions
+
+61. **One setting for how far PlayBlocks may reach into the app**, with four values (outside, isolated, in the page, anything), inherited and pinned like any setting. Every part declares the level it needs, future features included; a step that needs more than the level in force fails and says why; each step records its level. `intrusiveness: { never: true }` becomes the lowest level, pinned.
+62. **What PlayBlocks looks at (human or full) and whether the app can notice the looking (the level) are two separate axes.** Reading everything underneath from outside is full view and fully passive. In a passive run the app notices only the input a person would give.
+63. **Any setting can be set where it is needed, down to one step**, unless a block above pinned it. Run-wide settings, and settings read only at the start (such as which browser to open), are the exception.
+64. **A setting's value may be a reference**, worked out when its block runs, with the reach of a step in that place, and checked then (a value that is no level fails and names the four). `{{settings: level}}` reads the setting in force, nearest block first, so a plain `{{level}}` is always data.
+65. **A setting can be changed by a phrase**: `set the "level" setting to "page"` (wording the grammar's), with no colon. It applies from that step to the end of the test, shown with a warning in the Workbench. A pin above still wins; a group further down that sets it still wins inside that group; run-wide and start-only settings refuse it. The settings block stays the way to set a setting for a stretch, and any value in it may be a reference.
+66. **The describe module goes as a name.** Its reader and its state lists are deleted; the element types and the description of their parts move to a module named for them. Everything in it either has a use through the grammar today or goes.
+67. **One runner.** What a word does is written once, on its definitions; two adapters under it (a browser page, a driver) do only the mechanics: find, take a last look, send input, read a value. A platform is a tag, and a tag's own way of doing a word is an ordinary override, so a desktop may behave very differently, always as a definition one can see.
+68. **Every setting is one row** holding its type, choices, default, explanation, example, label, group, whether it is run-wide and how it joins the one above. Everything else reads the row.
+69. **One way to create a kind of definition**, as `defineOp` is for operations: a kind declares its parts there, and the loader, the check, the editor and the docs read only that. One test invents a new kind and expects the editor to draw it, the check to check it and the docs to list it with nothing else added.
+
+### The drift yardstick
+
+70. **Whenever a copy or drift turns up, two questions**: delete the copy and point everything at the one source; then ask whether it can be made impossible to build that way again. Where that is cheap and limits nothing a definition can do, build it so; where it would box people in, a check that fails when a copy appears. Each comes to Dan with a recommendation, never settled quietly. A line under principle 25, and the yardstick of both research passes (59, 60).
+71. **Look back with it**: every copy already found or removed goes through the two questions. A first pass follows; the research passes finish it.
+
+## Could it have been made impossible? A first pass
+
+Each line: the copy, what would have stopped it, and my recommendation. A check where structure would box people in.
+
+| Copy | What would have stopped it | Recommendation |
+| --- | --- | --- |
+| A second reader of things (the describe reader, `defineStep`), and the old forms only it kept | The grammar module is the only one that may export a reader of a sentence or a thing; the module boundary check refuses any other | Structure: build it. Cheap, limits nothing |
+| The runner's own verb names and comparison codes | The plan's verb is typed as a key of the grammar's words, so a name the grammar lacks does not compile | Structure: build it with 6a of the roadmap |
+| Two runners | The adapters' interface has no verb in it, only mechanics, so a verb cannot be written in an adapter | Structure: build it with the one runner |
+| Settings stated 4 to 6 times | The settings type, defaults and panel are derived from the one row; there is nowhere else to write a default | Structure: build it with 2a |
+| States listed in five places, detected by four engines | A state is a definition; the loader checks a type's states against the grammar's registry, never a list | Structure: build it with phase 1 |
+| The table block's save words, the claim menu's states, the spell check's words | Blocks are drawn from definitions served by the program, so a page script has no place for a list of grammar words. Beside it, a check that fails when a page script holds a literal list of the grammar's words | Structure, with the check as a backstop: page scripts are where lists keep appearing |
+| The definition editor's own shapes of each kind | The one way to create a kind (69) and its test | Structure |
+| The frozen page, a second stored tree | The run record accepts only frames of the canonical tree; a second tree has nowhere to be stored | Structure: build it with phase 5 |
+| `intrusiveness: never` that changed nothing | A part with no declared level cannot register, so nothing can run without saying how far it reaches | Structure: build it with 61 |
+| Unused pipe code | A check that fails on an export nothing imports | Check: cheap, catches every dead export, not only this one |
+| Guide examples the grammar refuses | The grammar chapter is generated; what stays by hand has every example, fragments too, read by the grammar | Generation, with the check for the rest |
+| Five observers of one page | The change feed is a source like any other; a capture part cannot add an observer, only ask the feed | Structure: build it with 4b |
 
 ## To check on main
 
