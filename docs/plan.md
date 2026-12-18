@@ -12,7 +12,7 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": `defineStep` goes (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`).
 
-Removing `defineStep` (Dan, 2026-12-17 18:48): delete the ledger's three step sentences (`record "text" in the ledger as "key"`, `ensure the ledger has "key" in the last "1h"` and its `has no` form) and their uses in tests, keeping the ledger as a flow's option and the library's calls; then revisit why a test's steps would read the ledger at all, apart from the dashboard. What the rest of the removal waits on is in `docs/open-items.md`.
+Removing `defineStep` (Dan, 2026-12-17 18:48 and 18:51): delete `defineStep` and every sentence made with it, with their uses in tests and examples, and list each here to revisit what it was for: the ledger's three (`record "text" in the ledger as "key"`, `ensure the ledger has "key" in the last "1h"` and its `has no` form; the ledger stays as a flow's option and the library's calls: why would a test's steps read it at all, apart from the dashboard?), the remote three (`reserve the desktop`; `wait until the value "key" is set`, with and without `within "2m"`), and the examples' own (`set the "Dark" theme` in `examples/consumer/blocks/theme.ts`, `greet "Ada"` in S28, the steps in S6). A project's one-off code stays a code line in its test, shown as a code block.
 
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 
