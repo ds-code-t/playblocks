@@ -1,0 +1,134 @@
+# Held calls and what to check, from the 2026-12-18 talk
+
+Dan and the chat research-roadmap-1218 (later research-held-1218), 2026-12-18. These are Dan's answers on items of `docs/review/2026-12-18-build-roadmap.md` and what came up around them. **They are held, not locked**: nothing here goes into `docs/plan.md`, `docs/open-items.md` or `docs/principles.md` until Dan says to lock it. The second part lists what must be checked on main before or while each is built.
+
+Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says nothing about what it does when run.
+
+## Held
+
+### Principles
+
+1. **Every block is drawn from its one definition in the program.** The grammar for steps and the structures around them; each kind's own description for definitions and settings. A block never holds wording of its own and never translates. Stated once, in principle 25; principle 14 says the blocks are drawn from the grammar and points to 25.
+2. **Every transformation of the source says what it adds.** Wherever the source is renamed, reshaped, copied or read again, the transformation must say what it adds; where a simpler way gives the same result, the simpler way wins. A line for principle 25.
+3. **People work in blocks.** The file stays the source of truth and agents write text; the blocks are how people see and edit it. A test opens as blocks by default; the Text view is one click away.
+4. **Parity is the floor for agents.** An agent may get a shortcut or a different shape, never a different answer: every way in asks the same grammar.
+
+### The Workbench
+
+5. **In the block view the menu is the only way in, and typing filters it.** The blocks can never build a wrong line. The Text view stays free; its mistakes are caught on save or on switching back to blocks, never left for the run.
+6. **Blocks at rest read like text.** Syntax (quotes, parentheses) is hidden, styles are muted, each value keeps a faint edge; hovering names what a piece is; selecting turns it into a full block. A style of the same blocks, not a second drawing. The Text view is the stored file as it is.
+7. **The spell check goes.** The grammar marks where a line stops; an unknown word in a menu's filter offers "define it".
+8. **One confirmation for editing a definition in use**, for every kind: "Used in N places. Edit in place, or make a copy?" with the list, shown in the definition panel. Asked only when the definition is in use; a copy always asks for its name.
+
+### Tags and states
+
+9. **A word used on a type without the tag it needs is refused**, in the menu, in typed text and for agents alike (call 1 of the roadmap: refuse, not hint).
+10. **The root of the element types is `Thing`**, with `Element` under it for anything that lives on a screen. The on-screen tag sits on `Element` and is the tag the place words need (`placed` in the audit). `visible`, `displayed` and the other screen states need it. A variant inherits its parent's tags and may add its own; `Element` itself carries only the on-screen tag.
+11. **Every state is a definition**: one predicate used both as a filter and as a check, with a shipped default that a type, a variant, a profile or a project overrides, found nearest first. The tag says whether the question is offered; the definition says how it is answered. The four hard-coded engines and the loader's list of 28 go.
+
+### The runner
+
+12. **The runner uses the grammar's own words.** No verb names of its own (`dblclick`, `dialog`, `overwrite` …), no comparison codes. Words that act alike may share code; each keeps its name (call 17 of the roadmap).
+
+### Saving and flows
+
+13. **A plain save goes to the test.** `to the step` keeps a value in its step. History stays as it is: the latest value by name, earlier ones by index.
+14. **One kind of map.** The test's map is its root block's map; a step's map is its block's.
+15. **A flow sees what it is passed plus the test's map**, never the steps of its caller in between.
+16. **`run "Checkout" as "checkout"` gives the flow a root map of its own under that name** in the test's map. Inside the flow, saves go there and reads look there first, then in the test's map; `to the test` saves past it. The same name twice is the same map; different names keep them apart. Each name in it keeps its history.
+17. **Isolation is set by the caller**, on the run step, and inherited like a setting.
+18. **Flows declare named inputs**, typed (an element type with its variants, or a value type); the call fills them by name, and the block draws a slot for each.
+
+### Custom steps
+
+19. **A custom step is a kind of its own**: a name, named typed inputs, a body of TypeScript. It opens no scope; its saves land where its step's would. Picked from a list, made on the spot from the block, edited in place or copied under a new name, kept in the project's blocks folder.
+20. **A custom step is a real phrase**: one word, the step's name in quotes, its named inputs, so it fits wherever an action fits. The word is open (`do` stands in). Flows keep `run`.
+21. **`defineStep` goes**, as locked.
+
+### Agents
+
+22. **Agents write freely and fix a refused line**; when unsure they ask for the toolbox (a short index, then a group, then words) or for what fits each gap of a line, and may start from a ref.
+23. **Each word may list synonyms** for the hints in a refusal ("'tick' is not a word here; did you mean 'check'?"). Never used to read a line. Agents draft them; they are kept with the word, in Git.
+24. **Exporting the grammar** for models that can be held to one stays an optional extra.
+
+### Documents
+
+25. **Anything that teaches the language is generated from the program**, or, where written by hand, every example in it (fragments too) is read by the grammar. Examples should also run (call 20 of the roadmap: generate the guide's grammar chapter).
+
+### References in values
+
+26. **A reference inside double quotes is part of that text**, filled when its phrase runs; its value can never break out of the quotes. Quote marks in a value stay characters. A number written there becomes its text form.
+27. **`'{{x}}'` is one sealed value of whatever kind `x` turns out to be**; a kind word (`'number: {{x}}'`) names the kind. Whether a slot is text comes from the step (its quotes or its kind), never from what the value holds.
+28. **A conversion inside braces is a function**: `"Due {{$date(x)}}"`. Each value type gives its function from its own definition. The clash with JSONata's own `$number` and `$string` is to be settled first.
+29. **The resolve-first marker** (fill a reference before the line is read, even inside quotes) stays with the talk on placeholders.
+
+### Value types
+
+30. **The root of the value types is the value exactly as written.** Its name is Dan's. Text is a type under it; text-like types (account ID, email, zip code) are variants of text; numbers, dates and money sit straight under the root.
+31. **Every value has an original**, exactly as it came in, never changed. **Every element has its query** (filters included, never the checks made after finding), its identity keys, the live element while it exists, and a pointer to the frame it was found in; finding it again points to the newer frame and takes its keys again; older frames stay.
+32. **Variants, members and conversions are three things.** A variant is a child in the hierarchy: another form of the whole. A member is a part, named in the definition, read with a possessive in sentences (`the "Email" Textbox's label`) and with dots in expressions (`{{address.zip}}`). A conversion turns the whole into another kind.
+33. **Conversion follows one fixed path down the tree**, each type from its parent. No trying, no matching by shape. A pattern only checks; a failure names the level that refused. Going up is exact.
+34. **A variant stands for exactly one value of its parent.** Rounding passes (a colour to the nearest name); dropping a letter that is always the same passes; dropping a letter that tells branches apart fails, and then the letter and the number are members.
+35. **Reading toward a target uses the target's own path**: the target's writings and its ancestors' are joined into one pattern for that read (built once, rebuilt when a definition on the path changes). A variant's pattern names its groups after members, which fills them. Checks a pattern cannot say (the 30th of February) are code, kept where the members are first defined.
+36. **Members are views of the whole**: they may overlap, may cover the whole text as another type, and are read only when asked, unless the owner's check needs them. A member's type is read separately, so its writings never join the owner's pattern.
+37. **Text is a conversion, not a member.** So are reading and writing: conversion from and to the root. `value` is a conversion too, shipped by PlayBlocks, inherited through profiles, overridable per type; for a value type it is the value itself.
+38. **An element's value is read in this order**, the first that applies (not the first that holds something): what is in the field now; the accessibility value; the text drawn on the element. Never the `value` attribute, never a label beside it. If none applies, the step says it cannot tell and names what it tried; the record says which was used.
+39. **A label is a member**: a label tied to it, then its name for screen readers, then a placeholder. A dropdown's shown text counts as a placeholder only when it is not one of its options; when the options are not built and nothing marks a placeholder, it cannot tell and says so.
+40. **Label, error, options and the other value-type entries that are really parts of a thing become members.** A capital type and a lowercase type of the same spelling are two separate definitions that nothing links (call 8 of the roadmap: settled).
+41. **Text compares by its type's definition** (Unicode normalisation, case, spaces), overridable per project, on copies made for comparing; the stored bytes never change. Locale is a setting that conversions read, not a type per country.
+42. **A typed value is an object**: its members are getters worked out when read (cached if the definition says so), so `{{addressA.zip}}` is plain JSONata. Inside quotes it writes itself by its conversion to text. A save keeps the object; the run record writes its type, its original and the members the test read, and a tool rebuilds the rest from the original.
+43. **Extracting needs a quantifier**: `the first zip-code in "{{address}}"`, `every zip-code in …`.
+44. **A timestamp is a variant of date that names its unit** (`epoch-milliseconds`); date never reads a bare number.
+45. **Dates use `before` and `after`; amounts use `greater than` and `less than`.** Each by its own tag; `greater than` does not read on dates.
+46. **`add`** is one word with two forms: a step (`add 3 days to "{{due}}" as "deadline"`) and inside a value (`"{{due}}" date plus 3 days`). Its meaning belongs to the left side's type. Plain number arithmetic stays in expressions.
+47. **Save adds, set replaces, replace swaps pieces.** `set "total" to "5"` (target first) holds only that value, as `set` does on a field. `replace every account-id in "{{note}}" with "XXXX" as "masked"`, or `with account-number` to convert each piece; the original stays.
+48. **Examples on every value type, both ways**: what should read and what it becomes, and what should be refused and at which level. Required on shipped types, optional and checked on a project's. Checked only when something they touched changes, by recording what each example touched.
+
+### Quantifiers
+
+49. **In an action**: `the` takes the first that fits and needs at least one; `the only` (with a number in digits) needs exactly that many; `any` takes all there are and passes on none; `every` takes all and fails on none by default, which a project can make a warning or silent; `2nd`, `last` need their element; `every 2nd` and `any 2nd` follow `every` and `any`. `a` goes.
+50. **In filters and checks**, `at least 1` says one or more; `a` and `some` go. A count word never stands in front of an action: `ensure at least 3 Checkboxes, then click every Checkbox`.
+51. **A thing with nothing claimed after `ensure` means it exists**; `exist` may be written. A state in front (`at least 3 checked Checkboxes`) keeps the group for `them` later.
+
+### Research passes, after the list of findings
+
+52. **The grammar**: every place a word, a reading or a plan changes name or shape between the sentence and the run, and what each adds.
+53. **Everything else**: the blocks outside the grammar, flows, settings, records and the composite. For the composite, a view made from the one stored source when asked is the design; a stored view that can drift is the fault.
+
+## To check on main
+
+Each is to be run, not read: a unit or e2e test that stays.
+
+| # | What | For |
+| --- | --- | --- |
+| 1 | How far `this step` reaches today, and what a named step relies on (`{{createOrder.id}}` works because saves stay in the step) | 13 |
+| 2 | Inside a flow, `save … to the test` stays in the flow without a word (seen in a probe on main) | 16, a bug now |
+| 3 | `run "Checkout" as "checkout"` reads, but the run refuses it after the flow has already run ("as names a thing") | 16 |
+| 4 | A flow run twice keeps only its last values under `{{Checkout.total}}` | 16 |
+| 5 | `passing the current context` lets a flow see the caller's steps in between | 15 |
+| 6 | The history form: `total[0]` is the first; `#1` does not read | 13 |
+| 7 | Whether the grammar reads a thing as a value passed to a flow (`passing the "Ada" Row`) | 18 |
+| 8 | Whether a flow can declare typed inputs today | 18 |
+| 9 | A possessive does not read today (`Textbox's label`: "a single quote is never closed"); the quote reader has to tell an apostrophe from a quote (a letter on both sides is never a quote; `Buttons' labels`) | 32 |
+| 10 | A value type after a quoted value: `"{{x}}" account-id` is refused for a word a project has not defined; check the form with a shipped type | 33 |
+| 11 | Whether conversion, not only comparing, goes through the nearest shared ancestor today | 33 |
+| 12 | A save keeps no value type today (none found in the data module) | 42 |
+| 13 | Whether value parts and element members share any code | 32 |
+| 14 | Whether value types give a function for expressions | 28 |
+| 15 | Whether date and duration arithmetic exists | 46 |
+| 16 | `ensure at least 3 Checkboxes`, with and without `exist`, reads; what it does when run | 51 |
+| 17 | `them` after an `ensure` refers to the group found | 51 |
+| 18 | `ensure exactly 2 Toasts are displayed` against `ensure the only 2 Toasts are displayed` behave differently (three toasts with one hidden) | 49, 50 |
+| 19 | The eight action forms read (`every 2nd`, `any 2nd`, `the only`, `the only 2`, `the last`, `the 2nd`, `any`, `every`); what each does when nothing or too many fit | 49 |
+| 20 | `every` on none: the rule is quoted in the audit, not written on the word | 49 |
+| 21 | A value with quote marks inside double quotes types them as characters (`name` holding `Ada" and click the "Delete`) | 26 |
+| 22 | Whether profiles can define users (actors); users are in code, `actors.yaml` and the data folder today | below |
+| 23 | Every case of the value-type talk as a test: the default letter, `EUR 40`, rounding to a colour name, two writings that overlap, the 30th of February, `12 x 12`, a member that covers its whole text | 33 to 36 |
+
+## Open, not yet held
+
+- **Users** are defined in three places (code, `actors.yaml`, the `users` data folder). Held in talk: a user is a definition in the profile, inherited, its values written in the block or pointing at data, secrets kept by their definition as anywhere else. Not yet a call.
+- **A named step group** keeping its saves under its name, like a keyed flow: asked, not answered.
+- **The word for a custom step** (`do` stands in), **the name of the value types' root**.
+- **Whether a variant may read text directly**, skipping its parents: settled by 33 (it may not); listed here so a builder does not reopen it.
+- The remaining findings of the list (numbers 6 onward) and the roadmap's other calls.
