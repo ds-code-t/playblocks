@@ -1,5 +1,5 @@
-// The Pega-style and improper-UI torture page: finding
-// an element again scores and never takes the first fit; where nothing tells two apart, it stops.
+// The Pega-style and improper-UI torture page: finding an element again goes by the one identity
+// check and never takes the first fit; where nothing tells two apart, it stops.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';

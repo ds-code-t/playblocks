@@ -123,7 +123,7 @@ test('a message box (#32770) in the app is a dialog; the app window itself never
   );
 });
 
-test('native path identity survives renamed elements', () => {
+test('a renamed desktop element is the same live element (its runtime id)', () => {
   const [a] = states('notepad.uia.json');
   const s1 = new Snapshot({
     v: 1,
@@ -134,16 +134,26 @@ test('native path identity survives renamed elements', () => {
   const changed = structuredClone(a);
   changed.children![1].children![0].automationId = undefined;
   changed.children![1].children![0].name = 'Datei';
+  const m2 = uiaToMarkup(changed);
   const s2 = new Snapshot({
     v: 1,
     kind: 'desktop',
     viewport: { width: 800, height: 600 },
-    html: uiaToMarkup(changed).html,
+    html: m2.html,
   });
+  const m1 = uiaToMarkup(a);
   const file = queryOne(s1, 'the "File" Menu item');
-  const r = replay(s2, identityOf(s1, file.ref));
+  // Renamed, its AutomationId gone: the same live element (its runtime id) is still it.
+  const r = replay(s2, identityOf(s1, file.ref, { live: m1.refs.get(file.ref) }), {
+    liveOf: (ref) => m2.refs.get(ref),
+  });
   assert.equal(s2.node(r.ref).name, 'Datei');
-  assert.ok(['scored', 'native'].includes(r.strategy));
+  assert.equal(r.by, 'live');
+  // Without the live element, nothing says it is the same one: refused, not guessed.
+  assert.throws(
+    () => replay(s2, identityOf(s1, file.ref)),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
 });
 
 test('actions use real input at element centers; fill uses the Value pattern', async () => {

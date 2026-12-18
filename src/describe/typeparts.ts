@@ -181,7 +181,6 @@ export const TYPE_PARTS: TypePart[] = [
     on: 'type',
   },
   { id: 'hidden', label: 'names a person cannot see count', kind: 'flag', key: 'hiddenNames', on: 'both' },
-  { id: 'movable', label: 'it can move to another container', kind: 'flag', key: 'movable', on: 'both' },
   { id: 'wordless', label: 'it has no words of its own', kind: 'flag', key: 'wordless', on: 'type' },
   { id: 'look', label: 'named by its look:', kind: 'text', key: 'look', on: 'type' },
   {

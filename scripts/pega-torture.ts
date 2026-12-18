@@ -70,15 +70,17 @@ async function findAgain(page: Page, id: string, rerender: string): Promise<Case
       id,
       kind: 'find again',
       ok: means(n, id),
-      got: `${label(n)} by ${r.strategy}${r.score !== undefined ? ` (score ${r.score}, lead ${r.margin})` : ''}`,
+      got: `${label(n)} by ${r.by}`,
       firstFit: label(ff),
     };
   } catch (e) {
+    // Nothing tells it apart from a lookalike, or it is gone: stopping is right (never a guess).
+    const m = (e as Error).message;
     return {
       id,
       kind: 'find again',
-      ok: false,
-      got: `stopped: ${(e as Error).message}`,
+      ok: /could be any of|is not on the page now/.test(m),
+      got: `stopped: ${m}`,
       firstFit: label(ff),
     };
   }

@@ -314,12 +314,16 @@ export async function revealOn(
   snap: Snapshot,
   node: SNode,
   allow?: Partial<Record<RevealAction['action'], boolean>>,
+  query?: (snap: Snapshot) => Promise<SNode[]>,
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
   const did: string[] = [];
   let cur = { snap, node };
   for (let round = 0; round < 4; round++) {
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
-    const id = identityOf(cur.snap, cur.node.ref, trusted());
+    const id = identityOf(cur.snap, cur.node.ref, {
+      ...trusted(),
+      live: h.driver.liveOf?.()?.(cur.node.ref),
+    });
     const steps = cur.node.reveal;
     // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
     const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
@@ -341,7 +345,11 @@ export async function revealOn(
     await h.input(() => h.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
     const fresh = await h.snap();
-    cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
+    const asWritten = query ? await query(fresh) : undefined;
+    cur = {
+      snap: fresh,
+      node: fresh.node(replay(fresh, id, { liveOf: h.driver.liveOf?.(), query: asWritten }).ref),
+    };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
   // Never suggest what was just tried and failed (round 8, R8-19a: "try: dismiss n40" after four
@@ -510,7 +518,18 @@ export async function runOnDriver(
   };
   const target = async (q: string) => {
     const loc = await findWaiting(q);
-    return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal)).node;
+    // The step's query as written is the identity check's last link after a reveal.
+    const asWritten = async (s: Snapshot): Promise<SNode[]> => {
+      const all = await matchAll(s, q, 'full');
+      const at = ordinals.get(q);
+      if (at === undefined) return all.slice(0, 1);
+      try {
+        return [pickOrdinal(all, at, q)];
+      } catch {
+        return [];
+      }
+    };
+    return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal, asWritten)).node;
   };
   const act = async (a: StepAction, action: Action) => {
     const q = desc(a);
@@ -528,21 +547,17 @@ export async function runOnDriver(
         throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
           possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
         });
-      // A drag moves each element itself, and a movable type's elements may move: a new
-      // container key does not make them other elements.
-      const movable =
-        a.verb === 'drag' ||
-        !!(a.target.category && getCategory(a.target.category.replace(/^[a-z]\w*_/, ''))?.movable);
-      const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), movable }));
+      const live = h.driver.liveOf?.();
+      const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), live: live?.(n.ref) }));
       for (const [i, id] of ids.entries()) {
         const now = i ? await h.snap() : first;
         let ref: string;
         try {
-          ref = replay(now, id).ref;
+          ref = replay(now, id, { liveOf: h.driver.liveOf?.() }).ref;
           if (i && id.fallback) identityFallback(`every: element ${i + 1} of ${ids.length}`);
         } catch (e) {
           // Gone before its turn: skipped with a note. Two alike: stop rather than guess.
-          if (/either of two/.test((e as Error).message)) throw e;
+          if (/could be any of/.test((e as Error).message)) throw e;
           continue;
         }
         noteInput(h.kind, action);

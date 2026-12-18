@@ -10,7 +10,7 @@ Every definition is an entry of one registry, with its explanation and an exampl
 
 ## Next: build what Dan locked on 2026-12-17 afternoon
 
-In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": the quote kinds go (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`); other spellings of a value are variants and `readsAs` goes; `defineStep` goes; `where` is a reserved word; the in-page fallback is refused when a run is locked to the most passive level. Then what Dan locked later that afternoon, under "Locked by Dan, 2026-12-17 late afternoon review": identity as one check (the same live element, then its id, then the query as written, the similarity guess left only in failure messages); one adverb list.
+In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": the quote kinds go (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`); other spellings of a value are variants and `readsAs` goes; `defineStep` goes; `where` is a reserved word; the in-page fallback is refused when a run is locked to the most passive level. Then what Dan locked later that afternoon, under "Locked by Dan, 2026-12-17 late afternoon review": one adverb list.
 
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 

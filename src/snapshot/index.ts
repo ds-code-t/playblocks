@@ -7,17 +7,15 @@ export { type GraftPlace, graftHost, graftPage } from './graft.ts';
 export {
   type Fingerprint,
   type Identity,
-  identifies,
   anchorOf,
   identityOf,
   reanchor,
   type ReplayResult,
   replay,
-  SCORE_MARGIN,
-  SCORE_MIN,
   scoreNode,
   type Strategy,
 } from './identity.ts';
+export { ID_ATTRS, KEY_ATTRS, type SameAnswer, type SameFacts, sameOf } from './same.ts';
 export {
   applyBox,
   applyPoint,

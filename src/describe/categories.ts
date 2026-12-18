@@ -100,11 +100,6 @@ export interface Variant {
   hiddenNames?: boolean;
   mousePath?: (typeof MOUSE_PATHS)[number];
   /**
-   * Its elements can move to another container (sortable items, board cards): a
-   * remembered one found under a container with another key is still the same element.
-   */
-  movable?: boolean;
-  /**
    * Sub-definitions: how each library builds this shape (a native select, an ARIA
    * combobox), matched by themselves and never named in steps. Their find rules join to make the
    * variant's when it has none of its own.
@@ -188,11 +183,6 @@ export interface Category {
    * locked): a menu item goes horizontally first, so a submenu stays open on the way.
    */
   mousePath?: (typeof MOUSE_PATHS)[number];
-  /**
-   * Its elements can move to another container (sortable items, board cards): a
-   * remembered one found under a container with another key is still the same element.
-   */
-  movable?: boolean;
   /**
    * What a named element of this type gives as its value, like a toString: the
    * part of its saved snapshot `{{order}}` reads: `value` (what is typed or chosen), `checked` (on

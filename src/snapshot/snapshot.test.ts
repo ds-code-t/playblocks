@@ -196,7 +196,7 @@ test('identity replay: a lookalike in every row is found by its row, not its pla
   );
 });
 
-test('identity replay: a renamed row stays its row by key or by the neighbour line-up (item 13, batch 5)', () => {
+test('identity replay: a renamed row stays its row by its key; with no key a changed row is not it', () => {
   const rows = (names: string[], keys = false) =>
     new Snapshot({
       ...shopFile,
@@ -211,15 +211,31 @@ test('identity replay: a renamed row stays its row by key or by the neighbour li
     snap.ancestors(snap.node(ref)).find((a) => a.role === 'row')?.name;
   const before = rows(['Ann', 'Bob', 'Cy', 'Di']);
   const id = identityOf(before, queryOne(before, 'the "Delete" Button in the Row containing "Bob"').ref);
-  // Renamed completely, neighbours in place: the same row.
+  // Renamed, with no id or key anywhere: the row it was in is gone, and nothing is guessed (the
+  // closest is named in the failure).
   const renamed = rows(['Ann', 'Robert', 'Cy', 'Di']);
-  assert.equal(rowOf(renamed, replay(renamed, id).ref), 'Robert Delete');
-  // Renamed and re-sorted: the line-up is unclear, so it is not guessed.
-  const resorted = rows(['Di', 'Cy', 'Robert', 'Ann']);
   assert.throws(
-    () => replay(resorted, id),
-    (e: { code: string }) => e.code === 'E_STALE_REF',
+    () => replay(renamed, id),
+    (e: { code: string; possibleCause?: string }) =>
+      e.code === 'E_STALE_REF' && /closest now is/.test(e.possibleCause ?? ''),
   );
+  // With row keys, its Delete is found by its row's key whatever the row is called now.
+  const keyedRows = (names: string[]) =>
+    new Snapshot({
+      ...shopFile,
+      html: `<table>${names
+        .map(
+          (n, i) =>
+            `<tr data-id="${n === 'Robert' ? 'Bob' : n}" data-pb-box="0,${i * 30},300,30"><td data-pb-box="0,${i * 30},100,30">${n}</td><td><button data-pb-box="200,${i * 30 + 5},60,20">Delete</button></td></tr>`,
+        )
+        .join('')}</table>`,
+    });
+  const kb = keyedRows(['Ann', 'Bob', 'Cy']);
+  const kdel = identityOf(kb, queryOne(kb, 'the "Delete" Button in the Row containing "Bob"').ref);
+  const later = keyedRows(['Ann', 'Robert', 'Di']);
+  const found = replay(later, kdel);
+  assert.equal(found.by, 'key');
+  assert.equal(rowOf(later, found.ref), 'Robert Delete');
   // A stable key keeps the row whatever its text and place.
   const keyed = rows(['Ann', 'Bob', 'Cy'], true);
   const kid = identityOf(keyed, queryOne(keyed, 'the Row containing "Bob"').ref);
@@ -229,6 +245,14 @@ test('identity replay: a renamed row stays its row by key or by the neighbour li
     html: '<table><tr data-key="k31" data-pb-box="0,0,300,30"><td data-pb-box="0,0,100,30">Zoe</td></tr><tr data-key="k00" data-pb-box="0,30,300,30"><td data-pb-box="0,30,100,30">Ann</td></tr></table>',
   });
   assert.equal(keyedLater.node(replay(keyedLater, kid).ref).name, 'Zoe');
+  // The same live element comes first, as long as its row's key agrees (a virtual list reuses one).
+  const live = identityOf(kb, queryOne(kb, 'the "Delete" Button in the Row containing "Bob"').ref, {
+    live: '77',
+  });
+  const liveRef = queryOne(later, 'the "Delete" Button in the Row containing "Robert"').ref;
+  assert.equal(replay(later, live, { liveOf: (r) => (r === liveRef ? '77' : undefined) }).by, 'live');
+  const reused = queryOne(later, 'the "Delete" Button in the Row containing "Di"').ref;
+  assert.equal(replay(later, live, { liveOf: (r) => (r === reused ? '77' : undefined) }).ref, liveRef);
 });
 
 test('identity replay: each strategy, and stale refs', () => {
@@ -243,23 +267,16 @@ test('identity replay: each strategy, and stale refs', () => {
       .replace('Remember me</label>', 'Remember me</label><span>new</span>'),
   });
   const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
-  assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).strategy, 'attr');
+  assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).by, 'id');
   const heading = queryOne(shop, 'the "Checkout" Heading');
-  // Without a unique stable id, nodes are scored, and the best wins by a margin.
+  // Without a unique stable id, its own description as it was finds it when only one matches.
   const r = replay(moved, identityOf(shop, heading.ref));
-  assert.equal(r.strategy, 'scored');
-  assert.ok(r.margin! >= 0.75);
+  assert.equal(r.by, 'query');
   assert.equal(moved.node(r.ref).name, 'Checkout');
   // Two "View" links share role and name; position tells them apart.
   const view2 = query(shop, 'the "View" Link')[1];
   const v = replay(moved, identityOf(shop, view2.ref));
   assert.equal(moved.node(v.ref).el.getAttribute('href'), '/b2');
-  // An identity saved before scoring (no fingerprint) replays its strategies, first unique hit.
-  const anon = shop.nodes.find((n) => n.tag === 'tr' && n.text.startsWith('A1'))!;
-  const id = identityOf(shop, anon.ref);
-  id.strategies = id.strategies.filter((s) => s.kind === 'structure');
-  delete id.fingerprint;
-  assert.equal(replay(moved, id).strategy, 'structure');
   const gone = new Snapshot({ ...shopFile, html: '<p>empty</p>' });
   assert.throws(
     () => replay(gone, identityOf(shop, heading.ref)),
@@ -285,7 +302,7 @@ test('desktop markup: same roles, queries, levels, and native-path identity', ()
     ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
     html: notepad.file.html.replace(/automationid="15" /, '').replace(/aria-label="Text Editor" /, ''),
   });
-  assert.equal(replay(changed, id).strategy, 'native');
+  assert.equal(replay(changed, id).by, 'id');
   assert.match(outline(notepad), /menuitem "File"/);
 });
 
@@ -411,13 +428,11 @@ test("G159: identity through the nearest meaningful ancestor's trusted key: plai
       ?.el.getAttribute('data-key'),
     'c1',
   );
-  // A movable type's element, or one a step moved (reanchor), keeps its identity under a new key.
-  const movable = identityOf(before, del, { movable: true });
-  assert.ok(replay(replaced, movable));
+  // One a step moved (reanchor) keeps its identity under its new container's key.
   const after = reanchor(replaced, id, queryOne(replaced, 'the 1st "Delete" Button').ref);
   assert.equal(after.fingerprint?.anchor, 'data-key=c9');
   assert.ok(replay(replaced, after));
-  // A group without a key stops the walk: nothing above it counts, scoring decides as before.
+  // A group without a key stops the walk: nothing above it counts.
   const rows = new Snapshot({
     ...shopFile,
     html: '<div id="outer"><ul><li data-pb-box="0,0,100,20">One <button data-pb-box="60,0,30,20">X</button></li></ul></div>',

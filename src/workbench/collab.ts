@@ -666,11 +666,12 @@ export class Collab extends EventEmitter {
     if (!snap) return;
     for (const p of mine) {
       try {
-        const ref = replay(snap, this.#ids.get(p.id)!).ref;
+        const liveOf = s.driver.liveOf?.();
+        const ref = replay(snap, this.#ids.get(p.id)!, { liveOf }).ref;
         p.ref = ref;
         p.lost = undefined;
         p.gen = gen;
-        this.#ids.set(p.id, identityOf(snap, ref));
+        this.#ids.set(p.id, identityOf(snap, ref, { live: liveOf?.(ref) }));
       } catch {
         p.lost = true;
       }
@@ -837,7 +838,8 @@ export class Collab extends EventEmitter {
     this.placements = replace ? items : [...this.placements, ...items];
     if (replace) this.#ids.clear();
     for (const p of items) {
-      if (p.ref && s.last?.nodes.some((n) => n.ref === p.ref)) this.#ids.set(p.id, identityOf(s.last, p.ref));
+      if (p.ref && s.last?.nodes.some((n) => n.ref === p.ref))
+        this.#ids.set(p.id, identityOf(s.last, p.ref, { live: s.driver.liveOf?.()?.(p.ref) }));
     }
     await this.toPage(s, { type: 'place', placements: this.placementsFor(s) });
     return this.placements;
@@ -856,8 +858,9 @@ export class Collab extends EventEmitter {
         const snap = await this.sessions.snap(s).catch(() => undefined);
         if (!snap) break;
         try {
-          ref = replay(snap, old).ref;
-          this.#ids.set(id, identityOf(snap, ref));
+          const liveOf = s.driver.liveOf?.();
+          ref = replay(snap, old, { liveOf }).ref;
+          this.#ids.set(id, identityOf(snap, ref, { live: liveOf?.(ref) }));
         } catch {}
       }
     }

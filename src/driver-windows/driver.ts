@@ -368,6 +368,12 @@ export class WindowsDriver implements Driver {
     return [Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2)];
   }
 
+  /** The live element behind each ref of the last snapshot: its UI Automation runtime id. */
+  liveOf(): ((ref: string) => string | undefined) | undefined {
+    const refs = this.#last?.refs;
+    return refs ? (ref) => refs.get(ref) : undefined;
+  }
+
   #rid(ref: string): string {
     const id = this.#last?.refs.get(ref);
     if (!id)

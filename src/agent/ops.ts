@@ -693,8 +693,9 @@ export const act = defineOp({
     } catch (e) {
       if ((e as PbError).code !== 'E_STALE_REF') throw e;
       // The page changed since the snapshot: find the element again once.
+      const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
       const fresh = await m.snap(s);
-      const again = replay(fresh, identityOf(r.snap, r.node.ref));
+      const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
       await m.input(s, () => s.driver.act(again.ref, action), ctx.signal);
     }
     return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };

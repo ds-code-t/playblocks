@@ -9,14 +9,14 @@
    },
    "refind": {
     "renamed": {
-     "right": 6,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 5
     },
     "shifted": {
-     "right": 6,
+     "right": 5,
      "wrong": 0,
-     "missed": 0
+     "missed": 1
     },
     "ids-gone": {
      "right": 6,
@@ -24,9 +24,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 6,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 5
     },
     "removed": {
      "right": 6,
@@ -43,9 +43,9 @@
    },
    "refind": {
     "renamed": {
-     "right": 3,
+     "right": 2,
      "wrong": 0,
-     "missed": 0
+     "missed": 1
     },
     "shifted": {
      "right": 3,
@@ -58,9 +58,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 3,
+     "right": 2,
      "wrong": 0,
-     "missed": 0
+     "missed": 1
     },
     "removed": {
      "right": 3,
@@ -77,14 +77,14 @@
    },
    "refind": {
     "renamed": {
-     "right": 3,
+     "right": 0,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "shifted": {
-     "right": 3,
+     "right": 2,
      "wrong": 0,
-     "missed": 0
+     "missed": 1
     },
     "ids-gone": {
      "right": 3,
@@ -92,9 +92,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 3,
+     "right": 0,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "removed": {
      "right": 3,
@@ -111,14 +111,14 @@
    },
    "refind": {
     "renamed": {
-     "right": 8,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 7
     },
     "shifted": {
-     "right": 8,
+     "right": 4,
      "wrong": 0,
-     "missed": 0
+     "missed": 4
     },
     "ids-gone": {
      "right": 8,
@@ -126,9 +126,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 8,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 7
     },
     "removed": {
      "right": 8,
@@ -145,9 +145,9 @@
    },
    "refind": {
     "renamed": {
-     "right": 5,
+     "right": 2,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "shifted": {
      "right": 5,
@@ -160,9 +160,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 5,
+     "right": 2,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "removed": {
      "right": 5,
@@ -179,14 +179,14 @@
    },
    "refind": {
     "renamed": {
-     "right": 4,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "shifted": {
-     "right": 4,
+     "right": 3,
      "wrong": 0,
-     "missed": 0
+     "missed": 1
     },
     "ids-gone": {
      "right": 4,
@@ -194,9 +194,9 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 4,
+     "right": 1,
      "wrong": 0,
-     "missed": 0
+     "missed": 3
     },
     "removed": {
      "right": 4,

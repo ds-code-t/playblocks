@@ -156,7 +156,7 @@ export function runCase(c: Case): CaseMetrics {
         } else if (after.node(got.ref).el.hasAttribute('data-corpus-mark')) r.right++;
         else {
           r.wrong++;
-          m.failures.push(`${q.q} ${kind}: found again by ${got.strategy} as the wrong element`);
+          m.failures.push(`${q.q} ${kind}: found again by ${got.by} as the wrong element`);
         }
       } catch (e) {
         if (kind === 'removed') {

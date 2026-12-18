@@ -1905,10 +1905,29 @@ const textOut = (v?: string, how = 'used') => {
   return out;
 };
 
+/**
+ * What a found element is held by in the page: its pin (the identity check gives it back, src/snapshot/same.ts)
+ * and the root it was found under. `it` asks the pin first; when the pin finds nothing, the query as
+ * written runs again.
+ */
+const HELD = new WeakMap<Locator, { root: Page | Locator; pin: string }>();
+
+/** The element `it` means: the same element by the identity check, else the query as written, run fresh. */
+async function itOf(prev: Locator): Promise<Locator> {
+  const held = HELD.get(prev);
+  if (!held) return prev;
+  const pinned = held.root.locator(`pb=${JSON.stringify({ pin: held.pin })}`);
+  if ((await pinned.count().catch(() => 0)) === 1) {
+    HELD.set(pinned, held);
+    return pinned;
+  }
+  return prev;
+}
+
 async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if ('it' in t) {
     if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-    return ctx.prev;
+    return itOf(ctx.prev);
   }
   // A project type whose query is a picture (`paint~`, `image=`) is found on a snapshot.
   // The page query compiler reads that operand as an element type, which it is not.
@@ -1965,7 +1984,9 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
   if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
     noteFindsHeld(ctx.page, findMs);
-    return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
+    const pinned = (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
+    HELD.set(pinned, { root: root as Page, pin: pinId });
+    return pinned;
   }
   // Frames: every type looks everywhere unless a Main Area is defined (batch 10, G129, replacing
   // the 2026-12-03 rule that only Loading, dialogs, modals and pop-ups look anywhere).
@@ -1980,7 +2001,9 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   }
   // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
   // locked: as people speak; "the Last name Textbox" though another sits further down).
-  return isMany(t) || t.ordinal !== undefined ? loc : loc.first();
+  const out = isMany(t) || t.ordinal !== undefined ? loc : loc.first();
+  if (pinId && n > 0) HELD.set(out, { root: root as Page, pin: pinId });
+  return out;
 }
 
 /**

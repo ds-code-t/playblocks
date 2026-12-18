@@ -101,6 +101,11 @@ export interface Driver {
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;
+  /**
+   * The live element behind each ref of the latest snapshot (DevTools' backend node id), for the
+   * identity check's first link; absent where the capture does not know it.
+   */
+  liveOf?(): ((ref: string) => string | undefined) | undefined;
   screenshot(opts?: { fullPage?: boolean }): Promise<Buffer>;
   /**
    * Desktop only: draw these over the app in a see-through, always-on-top window that lets

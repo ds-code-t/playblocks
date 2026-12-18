@@ -573,6 +573,16 @@ export class BrowserDriver implements Driver {
       .catch(() => undefined);
   }
 
+  /** The live element behind each ref of the last DOMSnapshot capture: its backend node id. */
+  liveOf(): ((ref: string) => string | undefined) | undefined {
+    const map = this.#backend;
+    if (!map) return undefined;
+    return (ref) => {
+      const id = map.get(ref);
+      return id === undefined ? undefined : String(id);
+    };
+  }
+
   /**
    * Hand the last DOMSnapshot capture's refs to the page, for the Workbench's in-page tools (the
    * overlay, pointing, recording), as a walker capture leaves them. Workbench and agents only.
