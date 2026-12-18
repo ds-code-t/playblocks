@@ -3,7 +3,7 @@
 status: active
 purpose: Research only: the composite snapshot as the one capture and every picture as a view of it (snapshot, composite, flip book, run log, dashboard, Page tab, agents' views, live locators). Writes only docs/review/2026-12-18-composite-one-capture-research.md
 started: 2026-12-18T10:34:11Z
-last seen: 2026-12-18T10:50:13Z
+last seen: 2026-12-18T11:06:21Z
 inbox mark: 2026-12-18T10:59:54Z
 
 ## Log
