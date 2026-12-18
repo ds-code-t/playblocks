@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's late 2026-12-18 locks: no locale by default with a Workbench dropdown, blank markers and unreadable values in searches, the only control in its container as a key, Chrome and Windows only testing
 started: 2026-12-18T09:40:06Z
-last seen: 2026-12-18T09:44:50Z
+last seen: 2026-12-18T09:55:29Z
 inbox mark: 2026-12-18T09:40:06Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-18T09:40:06Z
 - 2026-12-18T09:40:20Z claimed late-locks
 - 2026-12-18T09:40:43Z claimed locale-none
 - 2026-12-18T09:44:50Z claimed locale-ui
+- 2026-12-18T09:55:29Z claimed ops-groups
