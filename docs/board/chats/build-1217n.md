@@ -3,7 +3,7 @@
 status: active
 purpose: Lock and build Dan's 2026-12-17 night review
 started: 2026-12-18T05:24:26Z
-last seen: 2026-12-18T06:29:22Z
+last seen: 2026-12-18T06:29:23Z
 inbox mark: 2026-12-18T05:24:26Z
 
 ## Log
@@ -96,3 +96,4 @@ inbox mark: 2026-12-18T05:24:26Z
 - 2026-12-18T06:29:18Z released src-snapshot-select-ts
 - 2026-12-18T06:29:20Z released src-snapshot-snapshot-test-ts
 - 2026-12-18T06:29:22Z released src-snapshot-structure-test-ts
+- 2026-12-18T06:29:23Z released src-snapshot-wordsfirst-ts
