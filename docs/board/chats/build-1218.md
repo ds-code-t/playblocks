@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T09:12:33Z
+last seen: 2026-12-18T09:26:54Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -39,3 +39,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T08:41:05Z claimed docs-regression-composite-baseline-json
 - 2026-12-18T08:50:25Z claimed src-describe-packs-ts
 - 2026-12-18T09:12:33Z claimed locale-init
+- 2026-12-18T09:26:54Z released docs-open-items
