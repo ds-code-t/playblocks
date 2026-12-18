@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T09:27:14Z
+last seen: 2026-12-18T09:27:15Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -52,3 +52,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T09:27:10Z released src-describe-packs-ts
 - 2026-12-18T09:27:12Z released src-describe-states-ts
 - 2026-12-18T09:27:14Z released src-lexicon-definitions-ts
+- 2026-12-18T09:27:15Z released src-lexicon-evaluate-ts
