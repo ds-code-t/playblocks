@@ -90,10 +90,20 @@ Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says 
 50. **In filters and checks**, `at least 1` says one or more; `a` and `some` go. A count word never stands in front of an action: `ensure at least 3 Checkboxes, then click every Checkbox`.
 51. **A thing with nothing claimed after `ensure` means it exists**; `exist` may be written. A state in front (`at least 3 checked Checkboxes`) keeps the group for `them` later.
 
+### Removing what the grammar replaced (Dan stressed this)
+
+54. **The joined variant form is deleted everywhere.** Code, tests, examples, guide, docs and comments, in one commit with nothing kept: no alias, no hint, no note. It keeps returning because six places still read or write it, the grammar's own engine among them, so it keeps working and every build that touches those files keeps it. Afterwards a joined name is an unknown type name like any typo.
+55. **The pipe code is deleted**: the unused pipe readers in the template module and the Workbench script that still reads a pipe.
+56. **The describe module's reader is deleted, not wrapped.** Find, the query language and the dashboard's search read a thing through the grammar, the one reader. Each form only the old reader takes (`near "Email"`, the ordinal words, the relation words …) becomes grammar or goes; nothing keeps a second reading. 33 files outside the module import it today, mostly for its catalog and type parts, which stay and move; only the reader goes.
+57. **Two passes for every removal.**
+    - *Pass 1, the build*: deletes the reader or form with every reader, writer, test, example, comment and doc line of it, in the same commit.
+    - *Pass 2, a separate chat that did not do pass 1*: runs the program, not only a text search. Every way in (a step, find, a query, the dashboard's search, the Workbench's menus) must give the same reading for the grammar's own examples, and a search of the whole repo, `examples` and `guide` included, finds the removed names nowhere. Pass 2 reports to Dan before the item is struck from `docs/open-items.md`.
+58. **What keeps them out afterwards is structure, not a list of banned words.** A test that names the old forms would itself be a mention. Instead, one test checks that every way in reads a thing through the same grammar function and gives the same reading; with a second reader gone, there is nothing for an old form to live in.
+
 ### Research passes, after the list of findings
 
-52. **The grammar**: every place a word, a reading or a plan changes name or shape between the sentence and the run, and what each adds.
-53. **Everything else**: the blocks outside the grammar, flows, settings, records and the composite. For the composite, a view made from the one stored source when asked is the design; a stored view that can drift is the fault.
+59. **The grammar**: every place a word, a reading or a plan changes name or shape between the sentence and the run, and what each adds.
+60. **Everything else**: the blocks outside the grammar, flows, settings, records and the composite. For the composite, a view made from the one stored source when asked is the design; a stored view that can drift is the fault.
 
 ## To check on main
 
@@ -124,6 +134,8 @@ Each is to be run, not read: a unit or e2e test that stays.
 | 21 | A value with quote marks inside double quotes types them as characters (`name` holding `Ada" and click the "Delete`) | 26 |
 | 22 | Whether profiles can define users (actors); users are in code, `actors.yaml` and the data folder today | below |
 | 23 | Every case of the value-type talk as a test: the default letter, `EUR 40`, rounding to a colour name, two writings that overlap, the 30th of February, `12 x 12`, a member that covers its whole text | 33 to 36 |
+| 24 | Which forms only the describe module's reader takes today, each run through `grammar.read`: the list for 56 | 56 |
+| 25 | Every file that reads or writes the joined form, the six places of the audit included, found by running and by search | 54 |
 
 ## Open, not yet held
 
