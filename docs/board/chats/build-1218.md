@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T09:27:40Z
+last seen: 2026-12-18T09:27:41Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -68,3 +68,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T09:27:37Z released src-steps-tags-test-ts
 - 2026-12-18T09:27:38Z released src-steps-tags-ts
 - 2026-12-18T09:27:40Z released src-workbench-ops-ts
+- 2026-12-18T09:27:41Z released src-workbench-site-profiles-js
