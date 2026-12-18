@@ -14,6 +14,8 @@ In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": `def
 
 Removing `defineStep` (Dan, 2026-12-17 18:48 and 18:51): delete `defineStep` and every sentence made with it, with their uses in tests and examples, and list each here to revisit what it was for: the ledger's three (`record "text" in the ledger as "key"`, `ensure the ledger has "key" in the last "1h"` and its `has no` form; the ledger stays as a flow's option and the library's calls: why would a test's steps read it at all, apart from the dashboard?), the remote three (`reserve the desktop`; `wait until the value "key" is set`, with and without `within "2m"`), and the examples' own (`set the "Dark" theme` in `examples/consumer/blocks/theme.ts`, `greet "Ada"` in S28, the steps in S6). A project's one-off code stays a code line in its test, shown as a code block.
 
+A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). The joined form (`the "Country" searchable_Dropdown`) is deleted from the describe reader and everywhere else it is read or written.
+
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 
 Research only: no building. Each writes its findings to `docs/review/` and lists the questions for Dan, one at a time in plain words. Dan may run them on a larger model. The prompts, to paste as they are:
