@@ -766,7 +766,7 @@
         ...(v.of ? { of: v.of } : {}),
         ...(v.about ? { about: v.about } : {}),
         ...(v.examples?.length ? { examples: v.examples } : {}),
-        ...(v.readsAs ? { readsAs: v.readsAs } : {}),
+        ...(v.currency ? { currency: v.currency } : {}),
         ...(v.tolerance !== undefined ? { tolerance: v.tolerance } : {}),
         ...(v.step !== undefined ? { step: v.step } : {}),
         ...(v.near ? { near: v.near } : {}),

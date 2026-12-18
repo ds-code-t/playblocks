@@ -69,10 +69,10 @@ export interface ValueTypeDef {
   /** Its units, by their singular word, in plain-form units each: each unit is a variant of the type. */
   units?: Record<string, number>;
   /**
-   * How a variant's own writing reads as its parent's (`$2 $1`: the pattern's groups, as a
-   * replacement): the parent reads the result, so the variant needs no reading of its own.
+   * A spelling of money with a sign: the currency the sign stands for (`$` is USD by PlayBlocks'
+   * default; a project or profile gives its own `dollar-sign` to make it CAD).
    */
-  readsAs?: string;
+  currency?: string;
 }
 
 /**
@@ -217,7 +217,7 @@ function inherited<K extends keyof ValueTypeDef>(name: string, key: K): ValueTyp
 
 /** Does the type have a plain form (its own reading or a parent's), so definitions compare and convert it? */
 export function hasReading(name: string): boolean {
-  return inherited(name, 'read') !== undefined || inherited(name, 'readsAs') !== undefined;
+  return inherited(name, 'read') !== undefined;
 }
 
 const unread = (p: unknown) => p === undefined || (typeof p === 'number' && Number.isNaN(p));
@@ -230,14 +230,6 @@ export function readAs(v: unknown, name: string): unknown {
   const seen = new Set<string>();
   for (let d = valueTypeDef(name); d && !seen.has(d.name); d = d.of ? valueTypeDef(d.of) : undefined) {
     seen.add(d.name);
-    // A variant that says how its writing reads as its parent's: rewritten, then read by the parent.
-    if (d.readsAs !== undefined && d.of && typeof v === 'string') {
-      const whole = new RegExp(`^(?:${d.pattern})$`, (d.flags ?? '').replace('g', ''));
-      if (whole.test(v.trim())) {
-        const p = readAs(v.trim().replace(whole, d.readsAs), d.of);
-        if (!unread(p)) return p;
-      }
-    }
     if (!d.read) continue;
     const p = d.read(v);
     if (!unread(p)) return p;
@@ -1108,12 +1100,43 @@ const MEASURED: ValueTypeDef[] = [
 ];
 
 /**
- * Money: an amount with its currency's sign or code ($12.50, 12.50 USD). Amounts in two different
- * currencies are never compared (no rates are guessed); dollars and cents are its units.
+ * Money: an amount with its currency's sign or code ($12.50, 12.50 USD). Each spelling is a variant
+ * of money, as colour has hex and rgb: a sign's variant says which currency its sign stands for
+ * (`$` is USD by PlayBlocks' default; a project or profile gives its own `dollar-sign` to say CAD).
+ * Amounts in two different currencies are never compared (no rates are guessed); dollars and cents
+ * are its units.
  */
 function moneyTypes(): ValueTypeDef[] {
-  const signs: Record<string, string> = { $: 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
+  const MONEY_SIGNS: [string, string, string][] = [
+    ['dollar-sign', '$', 'USD'],
+    ['euro-sign', '€', 'EUR'],
+    ['pound-sign', '£', 'GBP'],
+    ['yen-sign', '¥', 'JPY'],
+  ];
   const codes = 'USD|EUR|GBP|JPY|CAD|AUD|CHF|CNY|INR|MXN';
+  /**
+   * The currency each sign stands for now: the sign's variant, or a variant of it in force (a
+   * project's `cad-dollar`, of `dollar-sign`, with `currency: CAD`); the most specific one says.
+   */
+  const signs = (): Record<string, string> => {
+    const depth = (name: string, of: string): number => {
+      let n = 0;
+      for (let d = valueTypeDef(name); d; d = d.of ? valueTypeDef(d.of) : undefined, n++)
+        if (d.name === of) return n;
+      return -1;
+    };
+    const out: Record<string, string> = {};
+    for (const [name, sign, fallback] of MONEY_SIGNS) {
+      let best: { d: number; cur: string } | undefined;
+      for (const t of valueTypeNames()) {
+        const cur = valueTypeDef(t)?.currency;
+        const d = cur ? depth(t, name) : -1;
+        if (cur && d >= 0 && (!best || d > best.d)) best = { d, cur };
+      }
+      out[sign] = best?.cur ?? fallback;
+    }
+    return out;
+  };
   const num = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
   const readMoney = (x: unknown): { n: number; cur?: string } | undefined => {
     if (typeof x === 'number') return { n: x };
@@ -1121,7 +1144,7 @@ function moneyTypes(): ValueTypeDef[] {
     const t = String(x ?? '').trim();
     // In its units: `50 cents`, `10 dollars`.
     const u = new RegExp(`^([+-]?${num})\\s*(dollars?|cents?)$`, 'i').exec(t);
-    if (u) return { n: Number(u[1].replace(/,/g, '')) * (/^c/i.test(u[2]) ? 0.01 : 1), cur: 'USD' };
+    if (u) return { n: Number(u[1].replace(/,/g, '')) * (/^c/i.test(u[2]) ? 0.01 : 1), cur: signs().$ };
     const m =
       new RegExp(`^([+-]?)\\s*([$€£¥])\\s*([+-]?)(${num})$`).exec(t) ??
       new RegExp(`^([+-]?)()()(${num})\\s*(${codes})?$`, 'i').exec(t) ??
@@ -1130,7 +1153,7 @@ function moneyTypes(): ValueTypeDef[] {
     if (/^[A-Z]{3}$/i.test(m[1]))
       return { n: Number(`${m[2]}${m[3].replace(/,/g, '')}`), cur: m[1].toUpperCase() };
     const neg = m[1] === '-' || m[3] === '-';
-    const cur = m[2] ? signs[m[2]] : m[5]?.toUpperCase();
+    const cur = m[2] ? signs()[m[2]] : m[5]?.toUpperCase();
     return { n: (neg ? -1 : 1) * Number(m[4].replace(/,/g, '')), ...(cur ? { cur } : {}) };
   };
   const diff = (a: unknown, b: unknown) => {
@@ -1138,7 +1161,10 @@ function moneyTypes(): ValueTypeDef[] {
     const y = b as { n: number; cur?: string };
     return x.cur && y.cur && x.cur !== y.cur ? undefined : x.n - y.n;
   };
-  const sign = Object.fromEntries(Object.entries(signs).map(([k, v]) => [v, k]));
+  /** The sign a currency is written with, when a sign stands for it. */
+  const signOf = (cur: string): string | undefined => Object.entries(signs()).find(([, c]) => c === cur)?.[0];
+  const amount = (x: { n: number }) => Math.abs(x.n).toFixed(2);
+  const neg = (x: { n: number }) => (x.n < 0 ? '-' : '');
   return [
     {
       name: 'money',
@@ -1151,9 +1177,9 @@ function moneyTypes(): ValueTypeDef[] {
       read: readMoney,
       write: (p) => {
         const x = p as { n: number; cur?: string };
-        const body = Math.abs(x.n).toFixed(2);
-        const neg = x.n < 0 ? '-' : '';
-        return x.cur && !sign[x.cur] ? `${neg}${body} ${x.cur}` : `${neg}${sign[x.cur ?? 'USD']}${body}`;
+        const cur = x.cur ?? signs().$;
+        const sign = signOf(cur);
+        return sign ? `${neg(x)}${sign}${amount(x)}` : `${neg(x)}${amount(x)} ${cur}`;
       },
       diff,
       tolerance: 0,
@@ -1161,6 +1187,47 @@ function moneyTypes(): ValueTypeDef[] {
       units: { dollar: 1, cent: 0.01 },
       unit: 'dollar',
       generate: () => `$${(Math.random() * 500).toFixed(2)}`,
+    },
+    // Each spelling of money is a variant: read by money, written its own way.
+    ...MONEY_SIGNS.map(
+      ([name, sign, cur]): ValueTypeDef => ({
+        name,
+        of: 'money',
+        about: `Money written with ${sign}, which stands for ${cur} unless a project or profile says otherwise (its own ${name} with another currency).`,
+        pattern: `[+-]?\\${sign}\\s?[+-]?${num}`,
+        currency: cur,
+        examples: [`${sign}12.50`],
+        // Another currency keeps its own writing: no rate is guessed.
+        write: (p) => {
+          const x = p as { n: number; cur?: string };
+          if (x.cur && x.cur !== signs()[sign]) return `${neg(x)}${amount(x)} ${x.cur}`;
+          return `${neg(x)}${sign}${amount(x)}`;
+        },
+      }),
+    ),
+    {
+      name: 'amount-code',
+      of: 'money',
+      about: 'Money written as the amount, then its currency code (12.50 EUR).',
+      pattern: String.raw`[+-]?${num}\s?(?:${codes})\b`,
+      flags: 'i',
+      examples: ['40 EUR'],
+      write: (p) => {
+        const x = p as { n: number; cur?: string };
+        return `${neg(x)}${amount(x)} ${x.cur ?? 'USD'}`;
+      },
+    },
+    {
+      name: 'code-amount',
+      of: 'money',
+      about: 'Money written as its currency code, then the amount (EUR 12.50).',
+      pattern: String.raw`\b(?:${codes})\s?[+-]?${num}`,
+      flags: 'i',
+      examples: ['EUR 40'],
+      write: (p) => {
+        const x = p as { n: number; cur?: string };
+        return `${x.cur ?? 'USD'} ${neg(x)}${amount(x)}`;
+      },
     },
     ...[
       ['dollar', 1],

@@ -459,7 +459,7 @@ export const valueTypesList = defineOp({
           examples: d.examples ?? [],
           check: !!d.check,
           ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
-          ...(d.readsAs ? { readsAs: d.readsAs } : {}),
+          ...(d.currency ? { currency: d.currency } : {}),
           ...(d.tolerance !== undefined ? { tolerance: d.tolerance } : {}),
           ...(d.step !== undefined ? { step: d.step } : {}),
           ...(d.near ? { near: d.near } : {}),
@@ -603,7 +603,7 @@ export const valueTypesSave = defineOp({
       of?: string;
       about?: string;
       examples?: string[];
-      readsAs?: string;
+      currency?: string;
       tolerance?: number;
       step?: number;
       near?: { fraction?: number; by?: number };

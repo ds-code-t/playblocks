@@ -65,14 +65,13 @@ export const VALUE_PARTS: ValuePart[] = [
     on: 'value',
   },
   {
-    id: 'readsAs',
-    about:
-      'how its match reads as the writing of the type it is a variant of: a replacement of the pattern\'s groups ("$2 $1")',
-    label: 'its match reads as its parent’s writing',
+    id: 'currency',
+    about: 'for a spelling of money with a sign: the currency code the sign stands for (USD, CAD …)',
+    label: 'its sign stands for the currency',
     kind: 'text',
-    key: 'readsAs',
+    key: 'currency',
     on: 'value',
-    menu: 'how it reads as the type it is a variant of ("$2 $1")',
+    menu: 'the currency its sign stands for',
   },
   {
     id: 'tolerance',

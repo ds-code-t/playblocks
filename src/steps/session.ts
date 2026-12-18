@@ -546,11 +546,11 @@ function profileValueTypeFiles(root: string): string[] {
 
 /**
  * A file's value types: valueTypes: { order-id: { pattern, flags,
- * mustMatch, of, about, examples, readsAs, tolerance, near, step, unit, units } }, or a name and
+ * mustMatch, of, about, examples, currency, tolerance, near, step, unit, units } }, or a name and
  * its pattern alone. A file in a profile folder gives that profile's own (profiles/default: the
- * project's). What a file can say is data: a variant written differently from its parent says how
- * its match reads as the parent's writing (`readsAs: "$2 $1"`, the pattern's groups as a
- * replacement); with no generator of its own, a type makes one up from its examples.
+ * project's). What a file can say is data: a spelling of a type is a variant of it, read by its
+ * parent (a money sign's variant says which currency its sign stands for); with no generator of its
+ * own, a type makes one up from its examples.
  */
 export function valueTypeFromFile(
   file: string,
@@ -598,10 +598,8 @@ export function valueTypeFromFile(
         `near is { ${subs.join(', ')} } (what "about" allows: a fraction of the value, and at least by)`,
       );
   }
-  if (out.readsAs !== undefined && typeof out.of !== 'string')
-    throw bad(
-      'readsAs is a replacement ("$2 $1") that turns its match into the writing of the type it is a variant of (of)',
-    );
+  if (out.currency !== undefined && (typeof out.currency !== 'string' || !/^[A-Z]{3}$/.test(out.currency)))
+    throw bad('currency is a three-letter currency code (USD, CAD …): the currency a sign stands for');
   const examples = out.examples as string[] | undefined;
   return {
     name,

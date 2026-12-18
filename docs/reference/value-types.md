@@ -2,15 +2,17 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, its words in `grammar.json`. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Value type (55)
+## Value type (61)
 
 A value type: a kind of value, written as a literal, read and compared.
 
 | Name | What it is | Example | Defined in |
 | --- | --- | --- | --- |
 | `address` | A US street address whose ZIP code exists (the US Census list), belongs to the state it names, and fits the city it names (GeoNames: the code's place or another in its mail area) | `200 W Washington St, Phoenix, AZ 85003` | src/lexicon/valuetypes.ts |
+| `amount-code` | Money written as the amount, then its currency code (12.50 EUR). | `40 EUR` | src/lexicon/valuetypes.ts |
 | `attribute` | A value from its markup, by name; outside human mode. | `log the "Logo" Image "src" attribute` | src/backbone/definitions.ts |
 | `boolean` | A value that is true or false. | `ensure "{{done}}" boolean is true` | src/backbone/definitions.ts |
+| `code-amount` | Money written as its currency code, then the amount (EUR 12.50). | `EUR 40` | src/lexicon/valuetypes.ts |
 | `color` | A colour: red, green and blue with transparency, written as hex, rgb(), hsl() or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same). | `#d32f2f` | src/lexicon/valuetypes.ts |
 | `color-name` | A colour written as a CSS colour name; converting to it gives the name that looks closest. | `red` | src/lexicon/valuetypes.ts |
 | `content` | Everything inside it as text, hidden parts included. | `log the "Terms" Section content` | src/backbone/definitions.ts |
@@ -18,10 +20,12 @@ A value type: a kind of value, written as a literal, read and compared.
 | `count` | How many there are: a whole number from 0. | `0` | src/lexicon/valuetypes.ts |
 | `data` | Stored data read by a query, as values. | `save the "users" data as "users"` | src/backbone/definitions.ts |
 | `date` | A real calendar date: ISO (2026-12-12), or day and month either way round | `2026-12-12` | src/lexicon/valuetypes.ts |
+| `dollar-sign` | Money written with $, which stands for USD unless a project or profile says otherwise (its own dollar-sign with another currency). | `$12.50` | src/lexicon/valuetypes.ts |
 | `duration` | An amount of time, in any of its units. | `ensure the Step duration is less than 30 seconds` | src/backbone/definitions.ts |
 | `element` | The element itself, not its text. | `save the "Total" Cell element as "cell"` | src/backbone/definitions.ts |
 | `email` | An email address. | `ada@example.com` | src/lexicon/valuetypes.ts |
 | `error` | The error it shows. | `ensure the "Email" Textbox error contains "required"` | src/backbone/definitions.ts |
+| `euro-sign` | Money written with €, which stands for EUR unless a project or profile says otherwise (its own euro-sign with another currency). | `€12.50` | src/lexicon/valuetypes.ts |
 | `float` | A number with a decimal point. | `0.5` | src/lexicon/valuetypes.ts |
 | `hex` | A colour written as hex (#rrggbb, with two more digits when it is see-through). | `#ff0000` | src/lexicon/valuetypes.ts |
 | `hsl` | A colour written as hsl() (hue, saturation, lightness), or hsla() when it is see-through. | `hsl(0, 100%, 50%)` | src/lexicon/valuetypes.ts |
@@ -43,6 +47,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `path` | A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\Users\dan\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on. | `uploads/report.pdf` | src/lexicon/valuetypes.ts |
 | `percentage` | A share in percent: 50% and 50 percent are the same, and a bare number is percent. | `50%` | src/lexicon/valuetypes.ts |
 | `phone` | A US phone number (ten digits; area code and exchange do not start with 0 or 1) | `(602) 555-0143` | src/lexicon/valuetypes.ts |
+| `pound-sign` | Money written with £, which stands for GBP unless a project or profile says otherwise (its own pound-sign with another currency). | `£12.50` | src/lexicon/valuetypes.ts |
 | `query` | The description that found it, as words. | `log the "Save" Button query` | src/backbone/definitions.ts |
 | `raw` | A value exactly as it came, nothing cleaned up. | `log the "Notes" Textarea raw` | src/backbone/definitions.ts |
 | `regex` | A pattern written between slashes. | `ensure the "Order" Text equals /R-\d+/` | src/backbone/definitions.ts |
@@ -62,6 +67,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `uuid` | A UUID: 32 hex digits in five groups. | `123e4567-e89b-12d3-a456-426614174000` | src/lexicon/valuetypes.ts |
 | `value` | The value it holds now, as a person sees it. | `ensure the "Name" Textbox value is "Ada"` | src/backbone/definitions.ts |
 | `warning` | The warning it shows. | `ensure the "Password" Textbox warning contains "weak"` | src/backbone/definitions.ts |
+| `yen-sign` | Money written with ¥, which stands for JPY unless a project or profile says otherwise (its own yen-sign with another currency). | `¥12.50` | src/lexicon/valuetypes.ts |
 | `zip-code` | A US ZIP code that exists (the US Census ZIP Code Tabulation Areas) | `85004` | src/lexicon/valuetypes.ts |
 
 ## State (41)
