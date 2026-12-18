@@ -3,7 +3,7 @@
 status: active
 purpose: Build Dan's 2026-12-18 locks: tags, interactive state, value tags, identity keys, library and locale profiles
 started: 2026-12-18T07:52:05Z
-last seen: 2026-12-18T08:14:27Z
+last seen: 2026-12-18T08:14:29Z
 inbox mark: 2026-12-18T07:52:05Z
 
 ## Log
@@ -28,3 +28,4 @@ inbox mark: 2026-12-18T07:52:05Z
 - 2026-12-18T08:14:24Z claimed src-steps-adverbs-ts
 - 2026-12-18T08:14:25Z claimed src-steps-run-ts
 - 2026-12-18T08:14:27Z claimed src-steps-ondriver-ts
+- 2026-12-18T08:14:29Z claimed src-steps-hints-ts
