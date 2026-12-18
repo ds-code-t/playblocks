@@ -14,11 +14,16 @@ export function modifierOf(adverb: string | undefined): string | undefined {
 }
 
 /** What each comparing adverb binds to: the value the runner stores (the Workbench menus). */
-export function comparingAdverbs(): [string, 'normal' | 'ignore-case' | 'exact' | 'letters'][] {
-  return modifierNames().flatMap((w): [string, 'normal' | 'ignore-case' | 'exact' | 'letters'][] => {
-    const m = storedMode(w);
-    return m ? [[w, m]] : [];
-  });
+export function comparingAdverbs(): [
+  string,
+  'normal' | 'ignore-case' | 'exact' | 'letters' | 'alphabetical',
+][] {
+  return modifierNames().flatMap(
+    (w): [string, 'normal' | 'ignore-case' | 'exact' | 'letters' | 'alphabetical'][] => {
+      const m = storedMode(w);
+      return m ? [[w, m]] : [];
+    },
+  );
 }
 
 /** The adverb the writers put for each stored way of comparing (the plain one has none). */
@@ -26,6 +31,7 @@ export const MODE_ADVERB: Readonly<Record<string, string | undefined>> = {
   'ignore-case': 'loosely',
   exact: 'literally',
   letters: 'alphanumerically',
+  alphabetical: 'alphabetically',
 };
 
 /** What each path adverb binds to (the mouse path on hover and move). */

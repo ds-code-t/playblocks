@@ -121,9 +121,18 @@ export function hashDefinitions(defs: Definitions, engineVersion: string): strin
             Object.entries(v as Record<string, unknown>)
               .filter(
                 ([k, x]) =>
-                  !['what', 'about', 'example', 'group', 'fixed', 'marks', 'miss', 'tags', 'needs'].includes(
-                    k,
-                  ) && x !== undefined,
+                  ![
+                    'what',
+                    'about',
+                    'example',
+                    'group',
+                    'fixed',
+                    'marks',
+                    'miss',
+                    'tags',
+                    'needs',
+                    'supplies',
+                  ].includes(k) && x !== undefined,
               )
               .sort(([a], [b]) => (a < b ? -1 : 1))
               .map(([k, x]) => [k, stable(x)]),
@@ -186,11 +195,22 @@ export function compile(defs: Definitions): Compiled {
         `the adverb "${w.key}" says nothing of what it applies to (appliesTo: ${Object.keys(ADVERB_SITES).join(', ')})`,
         [w.key],
       );
-    // A verb's need is a tag of the library; only a verb says one.
-    if (w.needs !== undefined && w.kind !== 'verb')
-      bad('definition', `"${w.key}" says it needs the tag "${w.needs}": only a verb needs a tag`, [w.key]);
+    // A need is a tag of the library, said by a verb or a comparing word (an order); what an adverb
+    // supplies is one too.
+    if (w.needs !== undefined && w.kind !== 'verb' && w.kind !== 'order')
+      bad(
+        'definition',
+        `"${w.key}" says it needs the tag "${w.needs}": only a verb or a comparing word needs one`,
+        [w.key],
+      );
     else if (w.needs !== undefined && !defs.tags?.[w.needs])
-      bad('definition', `the verb "${w.key}" needs the tag "${w.needs}", which is not in the tag library`, [
+      bad('definition', `"${w.key}" needs the tag "${w.needs}", which is not in the tag library`, [w.key]);
+    if (w.supplies !== undefined && w.kind !== 'adverb')
+      bad('definition', `"${w.key}" says it supplies the tag "${w.supplies}": only an adverb supplies one`, [
+        w.key,
+      ]);
+    else if (w.supplies !== undefined && !defs.tags?.[w.supplies])
+      bad('definition', `"${w.key}" supplies the tag "${w.supplies}", which is not in the tag library`, [
         w.key,
       ]);
     for (const site of Object.keys(w.appliesTo ?? {}))

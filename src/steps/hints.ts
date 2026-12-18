@@ -16,7 +16,7 @@ import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
-import { missingTag, verbWord } from './tags.ts';
+import { missingTag, valueTagMissing, verbWord } from './tags.ts';
 
 export interface Hint {
   /** The kind, for turning a kind off. */
@@ -141,7 +141,11 @@ export function refusedPairings(actions: StepAction[]): string[] {
     for (const st of t?.states ?? []) state(t?.category, st);
     if (a.verb === 'assert' && typeof (a as { expect?: unknown }).expect === 'string')
       state(t?.category, (a as { expect: string }).expect);
-    else if (a.verb !== 'assert' && t?.category && getCategory(t.category)) {
+    if (a.verb === 'assert' && (a as { expect?: string }).expect === 'compare') {
+      const x = a as { op?: string; subject?: unknown; compare?: string };
+      const miss = valueTagMissing(x.op, x.subject, x.compare);
+      if (miss) out.push(miss);
+    } else if (a.verb !== 'assert' && t?.category && getCategory(t.category)) {
       const need = missingTag(a.verb, t.category, t.variant);
       if (need) out.push(`the ${t.category} does not take ${verbWord(a.verb)}: it needs the tag ${need}`);
     }

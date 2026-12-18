@@ -37,7 +37,10 @@ export type Modifier = ((
   want: string,
   word: string,
   base: (have: string, want: string) => boolean,
-) => boolean) & { raw?: boolean; stored?: 'normal' | 'ignore-case' | 'exact' | 'letters' };
+) => boolean) & {
+  raw?: boolean;
+  stored?: 'normal' | 'ignore-case' | 'exact' | 'letters' | 'alphabetical';
+};
 
 /** The comparison where a comparison names none and no setting chooses another. */
 export const DEFAULT_MODIFIER = 'numerically';
@@ -267,6 +270,15 @@ ship(
   'modifier',
   'alphanumerically',
   modifier((h, w, _word, base) => base(lettersOnly(h), lettersOnly(w)), { stored: 'letters' }),
+);
+/**
+ * Alphabetically: text compared as it is for equals and the text words, and ordered by its letters
+ * for the order words (`greater than`), as a dictionary orders it (case not counted).
+ */
+ship(
+  'modifier',
+  'alphabetically',
+  modifier((h, w, _word, base) => base(h, w), { stored: 'alphabetical' }),
 );
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });

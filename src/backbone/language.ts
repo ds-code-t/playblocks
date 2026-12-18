@@ -162,6 +162,11 @@ export interface WordDef {
    * verb that needs none fits every type.
    */
   needs?: string;
+  /**
+   * An adverb: the tag it gives what it compares (`alphabetically` gives text the order
+   * `greater than` needs). A word needing that tag fits with the adverb.
+   */
+  supplies?: string;
 }
 
 /**

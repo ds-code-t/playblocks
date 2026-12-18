@@ -5,6 +5,14 @@
 // its own way, after the type's own way.
 import type { TagDef } from '../backbone/index.ts';
 import { categoryNames, typeTags, type Variants, variantList } from '../describe/index.ts';
+import {
+  isWholeValue,
+  ORDER_OPS,
+  storedMode,
+  valueTypeDef,
+  valueTypeNames,
+  valueTypeTags,
+} from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { stepDefinitions } from './core.ts';
 import { parseSentence, VERBS } from './grammar.ts';
@@ -122,4 +130,36 @@ export function tagFits(i: { thing?: string; phrase?: string }): {
             `${verbWord(a!.verb)} needs the tag ${need}, which the ${name} type does not carry`;
   }
   return { verbs, types };
+}
+
+/**
+ * A value compared by a word needing a tag its value does not carry (Dan, 2026-12-18): plain
+ * `greater than` on text, which has no order. Known where the value is written out (a literal); a
+ * bare reference is checked when it runs. Names the adverbs that supply the tag.
+ */
+export function valueTagMissing(
+  op: string | undefined,
+  subject: unknown,
+  compare: string | undefined,
+): string | undefined {
+  const word = op ? ORDER_OPS[op] : undefined;
+  if (!word || typeof subject !== 'string' || subject.includes('{{')) return undefined;
+  const words = stepDefinitions().words;
+  const need = words.find((w) => w.kind === 'order' && w.key === word)?.needs;
+  if (!need) return undefined;
+  const suppliers = words.filter((w) => w.kind === 'adverb' && w.supplies === need).map((w) => w.key);
+  // The adverb written supplies it.
+  if (compare && suppliers.some((a) => storedMode(a) === compare)) return undefined;
+  const carries =
+    need === 'sized'
+      ? true
+      : Number.isFinite(Number(subject.trim())) && subject.trim() !== ''
+        ? true
+        : valueTypeNames().some(
+            (n) => !valueTypeDef(n)?.of && valueTypeTags(n).includes(need) && isWholeValue(subject, n),
+          );
+  if (carries) return undefined;
+  return `"${subject}" is text, which does not carry the tag ${need} that ${word} needs${
+    suppliers.length ? `; ${suppliers.join(' or ')} gives it one (is ${suppliers[0]} ${word} …)` : ''
+  }`;
 }

@@ -693,6 +693,7 @@ const STATE_WORD = `(?:[A-Z]{2}|${Object.keys(STATE_NAMES)
 const BUILT_IN: ValueTypeDef[] = [
   {
     name: 'number',
+    tags: ['orderable'],
     pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
     check: isNumberText,
     about: 'A number: digits, with a sign, a decimal point and thousands commas as written',
@@ -734,6 +735,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'date',
+    tags: ['orderable'],
     pattern: String.raw`\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}`,
     check: isDateText,
     about: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
@@ -758,6 +760,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'time',
+    tags: ['orderable'],
     about: 'A time of day: hours and minutes, with seconds and AM or PM as written.',
     pattern: String.raw`\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?`,
     check: (s) => {
@@ -854,6 +857,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'email',
+    tags: ['sized'],
     about: 'An email address.',
     pattern: String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
     examples: ['ada@example.com'],
@@ -865,6 +869,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'url',
+    tags: ['sized'],
     about: 'A web address.',
     pattern: String.raw`https?://[^\s"'<>]+[^\s"'<>.,;:!?)]`,
     examples: ['https://example.com/help'],
@@ -885,6 +890,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'path',
+    tags: ['sized'],
     about:
       'A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\\Users\\dan\\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on.',
     pattern: String.raw`(?<![\w:/\\.])(?:(?:[A-Za-z]:[\\/]|\\\\|~/|\.{1,2}/|/)(?:[\w.()&%+@-]+[\\/])*[\w.()&%+@-]*[\w%+@-][\\/]?|(?:[\w.()&%+@-]+[\\/])+[\w()&%+@-]+\.[A-Za-z][A-Za-z0-9]{0,7})(?![\w/\\])`,
@@ -914,6 +920,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'phone',
+    tags: ['sized'],
     pattern: String.raw`(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b`,
     check: (s) => {
       const d = s.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
@@ -930,6 +937,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'zip-code',
+    tags: ['sized'],
     pattern: String.raw`\b\d{5}(?:-\d{4})?\b`,
     check: zipExists,
     about: 'A US ZIP code that exists (the US Census ZIP Code Tabulation Areas)',
@@ -942,6 +950,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'address',
+    tags: ['sized'],
     pattern: String.raw`\b\d{1,6}\s+[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*(?:[A-Za-z0-9.'#-]+(?:\s+[A-Za-z0-9.'#-]+)*,\s*)?[A-Za-z][A-Za-z .'-]*,\s*${STATE_WORD}\s+\d{5}(?:-\d{4})?\b`,
     check: addressHolds,
     about:
@@ -965,6 +974,7 @@ const BUILT_IN: ValueTypeDef[] = [
   },
   {
     name: 'uuid',
+    tags: ['sized'],
     about: 'A UUID: 32 hex digits in five groups.',
     pattern: String.raw`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`,
     examples: ['123e4567-e89b-12d3-a456-426614174000'],
@@ -1019,6 +1029,8 @@ function measured(def: {
     read: (x) => read(x),
     units: def.units,
     unit: def.unit,
+    // An amount in units has an order (greater than, less than).
+    tags: ['orderable'],
     tolerance: 0,
     near: def.near ?? NEAR,
     ...(def.write ? { write: def.write } : {}),
@@ -1183,6 +1195,7 @@ function moneyTypes(): ValueTypeDef[] {
   return [
     {
       name: 'money',
+      tags: ['orderable'],
       about:
         'An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared.',
       pattern: String.raw`[+-]?[$€£¥]\s?[+-]?${num}|[+-]?${num}\s?(?:${codes})\b|\b(?:${codes})\s?[+-]?${num}`,

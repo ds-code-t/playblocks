@@ -115,7 +115,9 @@ export type CheckOp =
   | 'gt'
   | 'gte'
   | 'lt'
-  | 'lte';
+  | 'lte'
+  | 'longer'
+  | 'shorter';
 
 import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
 
@@ -254,7 +256,7 @@ export interface StepAction {
    * How a check compares text, from the quote style or the compare dropdown:
    * normal (spaces cleaned up, case kept), ignore-case (loosely), exact (literally, precisely), letters (alphanumerically).
    */
-  compare?: 'ignore-case' | 'exact' | 'letters';
+  compare?: 'ignore-case' | 'exact' | 'letters' | 'alphabetical';
   /** ensure "{{total}}" equals "12.5" within 0.01: how far apart two numbers (or times) may be. */
   margin?: number;
   /** Left side of a value check: ensure "{{total}}" equals "12.50". */
@@ -907,6 +909,8 @@ export const OPS: { op: CheckOp; words: string[] }[] = [
   { op: 'lte', words: ['is at most'] },
   { op: 'gt', words: ['is greater than'] },
   { op: 'lt', words: ['is less than'] },
+  { op: 'longer', words: ['is longer than'] },
+  { op: 'shorter', words: ['is shorter than'] },
   { op: 'contains', words: ['contains'] },
   { op: 'starts', words: ['starts with'] },
   { op: 'ends', words: ['ends with'] },

@@ -34,6 +34,7 @@ const IDENTITY_KEYS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationi
 const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
+import { ORDER_OPS, orderHolds } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { isMany, quantityHolds } from './tally.ts';
 import { hasPicture } from './pagequery.ts';
@@ -142,13 +143,13 @@ export function compareValues(
     case 'matches':
       return new RegExp(`^(?:${right})$`, mode === 'ignore-case' ? 'i' : '').test(left);
     case 'gt':
-      return ln > rn;
     case 'gte':
-      return ln >= rn;
     case 'lt':
-      return ln < rn;
     case 'lte':
-      return ln <= rn;
+    case 'longer':
+    case 'shorter':
+      // One rule for the order and length words (the lexicon's).
+      return orderHolds(ORDER_OPS[op as string], left, right, mode === 'alphabetical');
   }
 }
 
@@ -1074,7 +1075,7 @@ export async function runOnDriver(
         return;
       }
       case 'compare': {
-        const numeric = ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') || !!a.numbers?.includes('value');
+        const numeric = !!a.numbers?.includes('value');
         const subject = T(a.subject);
         if (compareValues(a.op, subject, v, numeric, a.compare) === not)
           throw new PbError('E_ASSERT', `"${subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);

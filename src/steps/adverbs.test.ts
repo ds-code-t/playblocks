@@ -13,6 +13,7 @@ test("a comparing adverb names its modifier by its own name, shipped or a projec
     ['literally', 'exact'],
     ['numerically', 'normal'],
     ['alphanumerically', 'letters'],
+    ['alphabetically', 'alphabetical'],
   ]);
   assert.equal(modifierOf('accent-blindly'), undefined);
   const strip = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '');

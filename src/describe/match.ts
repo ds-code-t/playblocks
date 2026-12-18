@@ -11,7 +11,7 @@
 // none, line breaks count as spaces, so text that wraps differently at another screen size still
 // matches. The two Unicode forms of a letter (é) are one, except in exact mode.
 
-export type MatchMode = 'normal' | 'ignore-case' | 'exact' | 'letters';
+export type MatchMode = 'normal' | 'ignore-case' | 'exact' | 'letters' | 'alphabetical';
 
 const ODD_SPACE = /[   -​  　﻿]/g;
 

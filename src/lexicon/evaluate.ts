@@ -18,12 +18,14 @@ import {
   isWholeValue,
   readAs,
   valueTypeDef,
+  valueTypeNames,
+  valueTypeTags,
   valuesIn,
 } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
-import { DEFAULT_MODIFIER, definitionOf, type Holds, type UseContext } from './definitions.ts';
+import { DEFAULT_MODIFIER, definitionOf, type Holds, storedMode, type UseContext } from './definitions.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -324,6 +326,79 @@ export const ORDER_WORDS: Readonly<Record<string, (have: number, want: number) =
   'at most': (h, w) => h <= w,
 };
 
+/** The order and length words by the runner's operator names. */
+export const ORDER_OPS: Readonly<Record<string, string>> = {
+  gt: 'greater than',
+  gte: 'at least',
+  lt: 'less than',
+  lte: 'at most',
+  longer: 'longer than',
+  shorter: 'shorter than',
+};
+
+/**
+ * Does an order or length word hold (Dan, 2026-12-18)? The order words need values that come in an
+ * order: numbers (as numbers), or text when `alphabetical` (by its letters, case not counted). The
+ * length words need values with a length: text (its characters) or a list (its items), against a
+ * number or the other value's length. A value without what the word needs fails the comparison,
+ * saying so, rather than reading as false.
+ */
+export function orderHolds(word: string, have: unknown, want: unknown, alphabetical = false): boolean {
+  const shown = (x: unknown) => JSON.stringify(x ?? '');
+  if (word === 'longer than' || word === 'shorter than') {
+    const len = (x: unknown) =>
+      Array.isArray(x) ? x.length : typeof x === 'string' ? [...x].length : undefined;
+    const h = len(have);
+    if (h === undefined)
+      throw new PbError(
+        'E_INPUT',
+        `"${word}" compares values with a length (text, a list): ${shown(have)} has none`,
+      );
+    const w =
+      typeof want === 'number' ? want : /^\s*\d+\s*$/.test(String(want ?? '')) ? Number(want) : len(want);
+    if (w === undefined)
+      throw new PbError(
+        'E_INPUT',
+        `"${word}" compares with a number or a value with a length: ${shown(want)} is neither`,
+      );
+    return word === 'longer than' ? h > w : h < w;
+  }
+  let d: number;
+  if (alphabetical)
+    d = String(have ?? '').localeCompare(String(want ?? ''), undefined, { sensitivity: 'accent' });
+  else {
+    const num = (x: unknown) =>
+      typeof x === 'number' ? x : String(x ?? '').trim() ? Number(String(x).trim()) : NaN;
+    const h = num(have);
+    const w = num(want);
+    const off = !Number.isFinite(h) ? have : !Number.isFinite(w) ? want : undefined;
+    if (!Number.isFinite(h) || !Number.isFinite(w)) {
+      // Not two numbers: two values of one ordered value type ($40 and $30, two dates), by its definition.
+      for (const name of valueTypeNames())
+        if (
+          !valueTypeDef(name)?.of &&
+          valueTypeTags(name).includes('orderable') &&
+          hasReading(name) &&
+          readAs(have, name) !== undefined &&
+          readAs(want, name) !== undefined
+        )
+          return compareTyped(word, have, want, name) === true;
+      throw new PbError(
+        'E_INPUT',
+        `"${word}" compares values that come in an order (numbers, money, dates, times, amounts in units): ${shown(off)} has none`,
+        {
+          possibleCause: `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
+        },
+      );
+    }
+    d = h - w;
+  }
+  if (word === 'greater than') return d > 0;
+  if (word === 'less than') return d < 0;
+  if (word === 'at least') return d >= 0;
+  return d <= 0;
+}
+
 /** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
 export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
   // A coupling word defined by a type, variant or profile, or for what it holds, comes first.
@@ -343,13 +418,8 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   // is with a value: a word of its own that a project can define apart from
   // equals; with no definition of its own it means what equals means.
   if (word === 'is') return compareValues('equals', have, want, o);
-  const order = ORDER_WORDS[word];
-  if (order) {
-    const h = Number(have);
-    const w = Number(want);
-    if (Number.isNaN(h) || Number.isNaN(w)) return false;
-    return order(h, w);
-  }
+  if (ORDER_WORDS[word] || word === 'longer than' || word === 'shorter than')
+    return orderHolds(word, have, want, storedMode(o.modifier) === 'alphabetical');
   // The comparison modifier: the one the comparison names, else the default (`numerically`:
   // whitespace-normalised and case-sensitive). One that compares raw text skips the clean-up of spacing.
   const name = o.modifier ?? DEFAULT_MODIFIER;

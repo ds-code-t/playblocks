@@ -1638,6 +1638,7 @@ export const WORDS: WordDef[] = [
     forms: { word: 'greater than', count: 'more than' },
     uses: [{ template: 'order' }],
     group: 'order',
+    needs: 'orderable',
   }),
   word('order', 'less than', {
     about: 'Less than a number or a value; `fewer than` in a how-many.',
@@ -1645,6 +1646,7 @@ export const WORDS: WordDef[] = [
     forms: { word: 'less than', count: 'fewer than' },
     uses: [{ template: 'order' }],
     group: 'order',
+    needs: 'orderable',
   }),
   word('order', 'at least', {
     about: 'That number or more.',
@@ -1652,6 +1654,7 @@ export const WORDS: WordDef[] = [
     forms: { word: 'at least', count: 'at least' },
     uses: [{ template: 'order' }],
     group: 'order',
+    needs: 'orderable',
   }),
   word('order', 'at most', {
     about: 'That number or fewer.',
@@ -1659,6 +1662,23 @@ export const WORDS: WordDef[] = [
     forms: { word: 'at most', count: 'at most' },
     uses: [{ template: 'order' }],
     group: 'order',
+    needs: 'orderable',
+  }),
+  word('order', 'longer than', {
+    about: 'Longer than a number of characters or items, or than another value: text and lists.',
+    example: 'ensure the "Name" Textbox is longer than 2',
+    forms: { word: 'longer than' },
+    uses: [{ template: 'order.claim' }],
+    group: 'order',
+    needs: 'sized',
+  }),
+  word('order', 'shorter than', {
+    about: 'Shorter than a number of characters or items, or than another value: text and lists.',
+    example: 'ensure "{{code}}" is shorter than 9',
+    forms: { word: 'shorter than' },
+    uses: [{ template: 'order.claim' }],
+    group: 'order',
+    needs: 'sized',
   }),
   word('order', 'exactly', {
     about:
@@ -1798,8 +1818,17 @@ export const WORDS: WordDef[] = [
         'Compares only the letters and digits: spaces, punctuation and case are not counted.',
         'ensure the "Code" Text alphanumerically equals "AB-12 c"',
       ],
+      alphabetically: [
+        'Orders text by its letters, as a dictionary does (case not counted), so text can be greater or less than other text.',
+        'ensure the "Surname" Text is alphabetically greater than "Bo"',
+      ],
     },
-    (k) => word('adverb', k, { group: 'comparing', appliesTo: { comparison: '' } }),
+    (k) =>
+      word('adverb', k, {
+        group: 'comparing',
+        appliesTo: { comparison: '' },
+        ...(k === 'alphabetically' ? { supplies: 'orderable' } : {}),
+      }),
   ),
   word('adverb', 'immediately', {
     about: 'Looks once, now, without waiting.',
@@ -2833,6 +2862,14 @@ const TAGS: Definitions['tags'] = {
   },
   dismissible: {
     about: 'It goes away when cancelled or closed (a dialog, a message): `dismiss` needs it.',
+  },
+  // What a value can have done to it: a value type carries these, and a comparing word needs one.
+  orderable: {
+    about:
+      'Its values come in an order (a number, money, a date, a time, an amount in units): `greater than`, `less than`, `at least` and `at most` need it; `alphabetically` gives text an order.',
+  },
+  sized: {
+    about: 'Its values have a length (text, a list): `longer than` and `shorter than` need it.',
   },
 };
 

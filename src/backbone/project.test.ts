@@ -284,9 +284,11 @@ const SHOWN = [
   'dismissible',
   'draggable',
   'expandable',
+  'orderable',
   'quiet',
   'repeats',
   'settable',
+  'sized',
   'typeable',
 ];
 

@@ -892,7 +892,7 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
 function heldValueCompare(
   subject: Operand,
   claim: Claim,
-): 'ignore-case' | 'exact' | 'letters' | 'plain' | undefined {
+): 'ignore-case' | 'exact' | 'letters' | 'alphabetical' | 'plain' | undefined {
   if (subject.kind !== 'value' || claim.kind !== 'couple' || claim.object.kind !== 'value') return undefined;
   if (subject.quote === 'kind' || claim.object.quote === 'kind') return undefined;
   const mods = [subject.modifier, claim.object.modifier].filter((m): m is string => !!m);
@@ -906,6 +906,7 @@ function heldValueCompare(
   const kinds = new Set(modes.filter((m) => m !== 'plain'));
   if (modes.includes('other') || kinds.size > 1) return undefined;
   if (modes.includes('letters')) return 'letters';
+  if (modes.includes('alphabetical')) return 'alphabetical';
   if (modes.includes('ignore-case')) return 'ignore-case';
   if (modes.includes('exact')) return 'exact';
   return 'plain';
@@ -1245,6 +1246,8 @@ const OPS: Record<string, StepAction['op']> = {
   'at least': 'gte',
   'less than': 'lt',
   'at most': 'lte',
+  'longer than': 'longer',
+  'shorter than': 'shorter',
 };
 function opOf(cl: Extract<Claim, { kind: 'couple' }>): StepAction['op'] {
   if (cl.is) return 'is';

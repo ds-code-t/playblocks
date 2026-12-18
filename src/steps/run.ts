@@ -258,6 +258,8 @@ import {
   writeOperand as lexWriteOperand,
   definitionOf,
   Evaluator,
+  ORDER_OPS,
+  orderHolds,
   useProfilesInForce,
   withData,
 } from '../lexicon/index.ts';
@@ -2748,13 +2750,13 @@ function compare(
     case 'matches':
       return new RegExp(`^(?:${String(right)})$`, mode === 'ignore-case' ? 'i' : '').test(L);
     case 'gt':
-      return ln > rn;
     case 'gte':
-      return ln >= rn;
     case 'lt':
-      return ln < rn;
     case 'lte':
-      return ln <= rn;
+    case 'longer':
+    case 'shorter':
+      // One rule for the order and length words (the lexicon's).
+      return orderHolds(ORDER_OPS[op as string], left, right, mode === 'alphabetical');
   }
 }
 
@@ -2969,10 +2971,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       // Compared: tagged literals come off.
       const left = forUse(resolve(a.subject ?? ''));
       const right = forUse(resolve(a.value ?? ''));
+      // The order and length words say for themselves what they compare (orderHolds).
       const numeric =
-        ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') ||
-        (a.numbers?.includes('value') ?? false) ||
-        (typeof left === 'number' && typeof right === 'number');
+        (a.numbers?.includes('value') ?? false) || (typeof left === 'number' && typeof right === 'number');
       if (numeric && (Number.isNaN(Number(left)) || Number.isNaN(Number(right))))
         throw new PbError(
           'E_INPUT',

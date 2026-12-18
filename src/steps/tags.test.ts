@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import { main } from '../cli/index.ts';
 import { registerCategory, typeTags, unregisterCategory } from '../describe/index.ts';
 import { defineValueType, valueTypeTags } from '../lexicon/index.ts';
-import { missingTag, tagFits, tagLibrary, verbNeeds } from './tags.ts';
+import { missingTag, tagFits, tagLibrary, valueTagMissing, verbNeeds } from './tags.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -89,4 +89,17 @@ test('what fits, both ways: the verbs a thing takes by its tags, the types a ver
   const { types } = tagFits({ phrase: 'enter "Ada" into the "Name" Textbox' });
   assert.equal(types.textbox, undefined);
   assert.match(types.checkbox ?? '', /enter needs the tag typeable/);
+});
+
+test('plain greater than on text is flagged, naming alphabetically; a number, money or alphabetically fits', () => {
+  assert.match(
+    valueTagMissing('gt', 'Bob', undefined) ?? '',
+    /"Bob" is text, which does not carry the tag orderable[\s\S]*alphabetically gives it one/,
+  );
+  assert.equal(valueTagMissing('gt', 'Bob', 'alphabetical'), undefined);
+  assert.equal(valueTagMissing('gt', '12', undefined), undefined);
+  assert.equal(valueTagMissing('gt', '$40', undefined), undefined);
+  // A bare reference is checked when it runs.
+  assert.equal(valueTagMissing('gt', '{{x}}', undefined), undefined);
+  assert.equal(valueTagMissing('longer', 'Bob', undefined), undefined);
 });
