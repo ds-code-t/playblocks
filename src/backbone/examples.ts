@@ -354,6 +354,14 @@ export const REFUSED: { text: string; why: string }[] = [
   { text: 'the Row is checked', why: 'A check needs its mode word in front: `ensure`, `verify` or `try`.' },
   { text: 'click the Table Row', why: 'Two type names never stand side by side.' },
   {
+    text: 'loosely click the "Save" Button',
+    why: 'An adverb stands only where it applies: `loosely` says how a value is compared, not how to click.',
+  },
+  {
+    text: 'ensure the "Name" Text straight equals "Ada"',
+    why: 'An adverb stands only where it applies: `straight` says how the mouse moves, not how to compare.',
+  },
+  {
     text: 'click at least 3 Buttons',
     why: 'Counts stay out of actions: it does not say which three (held 2026-12-12 23:36).',
   },

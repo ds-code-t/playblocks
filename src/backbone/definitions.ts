@@ -504,6 +504,7 @@ export const TEMPLATES: TemplateDef[] = [
   // ----- actions: a verb and what it acts on
   {
     id: 'action.do',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { Obj: ACT },
@@ -513,6 +514,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'action.put',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { A: ACT, B: ACT.slice(0, 4) },
@@ -522,6 +524,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'action.put.optional',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { A: ACT, B: ACT.slice(0, 4) },
@@ -532,6 +535,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'action.flag',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { A: ACT },
@@ -541,6 +545,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'action.options',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { A: ACT, O: ['SaveOpts', 'RunOpts', 'OpenOpts', 'EndOpts', 'CallOpts'] },
@@ -551,6 +556,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'action.options.after',
+    adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
     choices: { A: ACT, B: ACT, O: ['TrackOpts', 'ShotOpts', 'EndOpts'] },
@@ -800,6 +806,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'claim.is',
+    adverbOn: 'comparison',
     shapes: ['1', 's'],
     makes: 'ClaimCore@',
     pattern: 'Is:tense Not? Adverb? Same@:what',
@@ -894,6 +901,7 @@ export const TEMPLATES: TemplateDef[] = [
   // ----- the predicate families: one pairing, in every position it can stand
   {
     id: 'relation.claim',
+    adverbOn: 'relation',
     shapes: ['1', 's'],
     family: 'relation',
     makes: 'ClaimCore@',
@@ -936,6 +944,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'claimverb.claim',
+    adverbOn: 'comparison',
     shapes: ['1', 's'],
     family: 'claimverb',
     makes: 'ClaimCore@',
@@ -987,6 +996,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'order.claim',
+    adverbOn: 'comparison',
     shapes: ['1', 's'],
     family: 'order',
     makes: 'ClaimCore@',
@@ -1772,12 +1782,17 @@ export const WORDS: WordDef[] = [
         'ensure the "Code" Text alphanumerically equals "AB-12 c"',
       ],
     },
-    (k) => word('adverb', k, { group: 'comparing' }),
+    (k) => word('adverb', k, { group: 'comparing', appliesTo: { comparison: '' } }),
   ),
   word('adverb', 'immediately', {
     about: 'Looks once, now, without waiting.',
     example: 'immediately click the "Save" Button',
     group: 'timing',
+    appliesTo: {
+      action: 'acts on it now, without waiting for it to be ready',
+      comparison: 'checks once, now, without waiting for it to become true',
+      relation: 'checks once, now, without waiting for it to become true',
+    },
   }),
   ...explained(
     {
@@ -1794,7 +1809,7 @@ export const WORDS: WordDef[] = [
         'straight hover over the "Settings" Menu Item',
       ],
     },
-    (k) => word('adverb', k, { group: 'path' }),
+    (k) => word('adverb', k, { group: 'path', appliesTo: { action: '' } }),
   ),
   ...explained(
     {

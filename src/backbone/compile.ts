@@ -7,6 +7,7 @@
 // tables small without changing what is proved.
 import { createHash } from 'node:crypto';
 import {
+  ADVERB_SITES,
   type Definitions,
   type Form,
   formsOf,
@@ -177,7 +178,28 @@ export function compile(defs: Definitions): Compiled {
         [w.key],
       );
     else words.set(w.key, w);
+    // An adverb says what it applies to; a template says what its adverb applies to.
+    if (w.kind === 'adverb' && !Object.keys(w.appliesTo ?? {}).length)
+      bad(
+        'definition',
+        `the adverb "${w.key}" says nothing of what it applies to (appliesTo: ${Object.keys(ADVERB_SITES).join(', ')})`,
+        [w.key],
+      );
+    for (const site of Object.keys(w.appliesTo ?? {}))
+      if (!(site in ADVERB_SITES))
+        bad(
+          'definition',
+          `the adverb "${w.key}" applies to "${site}", which is not a place an adverb stands`,
+          [w.key],
+        );
   }
+  for (const t of defs.templates)
+    if (t.adverbOn && !(t.adverbOn in ADVERB_SITES))
+      bad(
+        'definition',
+        `the template ${t.id} puts its adverb on "${t.adverbOn}", which is not a place an adverb stands`,
+        [t.id],
+      );
   const wordList = [...words.values()];
   // A template with shapes is written once and stands once per shape: `@` is the shape.
   interface Inst {

@@ -129,6 +129,11 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
         w.variantOf ? `variant of ${w.variantOf}` : '',
         w.fixed ? `fixed: ${w.fixed}` : '',
         w.about ?? '',
+        w.appliesTo
+          ? `Applies to: ${Object.entries(w.appliesTo)
+              .map(([site, means]) => (means ? `${site} (${means})` : site))
+              .join(', ')}.`
+          : '',
       ]
         .filter(Boolean)
         .join(' ');

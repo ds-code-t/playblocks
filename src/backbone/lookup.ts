@@ -37,6 +37,8 @@ export interface WordHit {
   /** Made by rule from the key (not given by hand). */
   made: boolean;
   group?: string;
+  /** An adverb: what it applies to, each with what it means there when that differs. */
+  appliesTo?: Record<string, string>;
   variantOf?: string;
   fixed?: string;
   about?: string;
@@ -205,6 +207,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       tags: row.tags,
       made: row.made,
       group: w?.group,
+      ...(w?.appliesTo ? { appliesTo: w.appliesTo as Record<string, string> } : {}),
       variantOf: w?.variantOf,
       fixed: w?.fixed,
       about: w?.about,

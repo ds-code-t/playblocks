@@ -106,7 +106,20 @@ export interface TemplateDef {
    */
   attach?: 'nearest' | 'first' | 'like';
   like?: string[];
+  /**
+   * What an adverb in this template's `Adverb` part says how to do: an `action`, a `comparison`, a
+   * `relation`. An adverb that does not apply to it is refused there (`WordDef.appliesTo`).
+   */
+  adverbOn?: AdverbSite;
 }
+
+/** Where an adverb can stand: before a verb, a comparing word, or a relation. */
+export const ADVERB_SITES = {
+  action: 'how something is done (before a verb)',
+  comparison: 'how a value is compared (before a comparing word or `is`)',
+  relation: 'how a relation holds (before a relation word)',
+} as const;
+export type AdverbSite = keyof typeof ADVERB_SITES;
 
 export interface Use {
   /** A template, or a family of templates. */
@@ -130,6 +143,11 @@ export interface WordDef {
   variantOf?: string;
   /** A label for sorting and lookup (identity, order, inclusion, position …). */
   group?: string;
+  /**
+   * An adverb: what it applies to (`ADVERB_SITES`), each with what it means there when that
+   * differs. It is read only where a template's `adverbOn` is one of these, and offered only there.
+   */
+  appliesTo?: Partial<Record<AdverbSite, string>>;
   /** Why a project may not redefine it. */
   fixed?: string;
   /** What the word means, in a sentence or two. */

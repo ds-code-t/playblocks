@@ -54,6 +54,8 @@ test("a phrase's menu offers the adverbs and options the grammar reads there", a
   assert.ok(check.includes('how:alphanumerically'), JSON.stringify(check));
   assert.ok(check.includes('how:literally'), JSON.stringify(check));
   assert.ok(!check.some((x) => x.startsWith('saving:')), JSON.stringify(check));
+  // An adverb is offered only where it applies: the mouse path says nothing of how to compare.
+  assert.ok(!check.some((x) => /straight|horizontally|vertically/.test(x)), JSON.stringify(check));
   await page.click('.sb-options button[data-word="alphanumerically"]');
   await page.waitForFunction(() =>
     (window as any).pbWorkspace
@@ -64,6 +66,7 @@ test("a phrase's menu offers the adverbs and options the grammar reads there", a
   // The save: its options, put in before "as".
   const save = await menuOf(page, 'sb_do');
   assert.ok(save.includes('saving:kept constant'), JSON.stringify(save));
+  assert.ok(!save.some((x) => /loosely|alphanumerically/.test(x)), JSON.stringify(save));
   await page.click('.sb-options button[data-word="kept constant"]');
   await page.waitForFunction(() =>
     (window as any).pbWorkspace

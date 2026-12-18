@@ -12,11 +12,11 @@
 //   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
 //                a template that needs a partner (`else`) takes the nearest free one before it
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
-import { type Definitions, distance, type TemplateDef } from './language.ts';
+import { ADVERB_SITES, type AdverbSite, type Definitions, distance, type TemplateDef } from './language.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-3';
+export const ENGINE_VERSION = 'backbone-4';
 
 export interface Engine {
   defs: Definitions;
@@ -715,6 +715,23 @@ export function read(engine: Engine, text: string, opts: { hints?: boolean } = {
     }
     free.push(n);
   });
+  // An adverb stands only where it applies: the template says what its adverb is on, the word what
+  // it applies to (`loosely` compares; it says nothing of how to click).
+  let misplaced: { at: number; message: string } | undefined;
+  walk(reading, (n) => {
+    if (misplaced || typeof n.adverb !== 'string') return;
+    const site = engine.templates.get(baseId(n.is))?.adverbOn;
+    const w = engine.defs.words.find((x) => x.key === n.adverb && x.kind === 'adverb');
+    if (!site || !w?.appliesTo || site in w.appliesTo) return;
+    const where = Object.keys(w.appliesTo)
+      .map((k) => ADVERB_SITES[k as AdverbSite].split(' (')[0])
+      .join(' or ');
+    misplaced = {
+      at: n.at,
+      message: `"${n.adverb}" says ${where}; it does not go here, where it would say ${ADVERB_SITES[site].split(' (')[0]}`,
+    };
+  });
+  if (misplaced) return { ok: false, ...misplaced };
   if (orphan) {
     const t = engine.templates.get(baseId(orphan.is)) as TemplateDef;
     return {
