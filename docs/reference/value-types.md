@@ -42,7 +42,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `mask` | A value masked: it never shows in logs, records or pictures. | `save "{{token}}" mask as "token"` | src/backbone/definitions.ts |
 | `minute-time` | A time of day to the minute: seconds are not counted when it is compared. | `10:05` | src/lexicon/valuetypes.ts |
 | `money` | An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. | `$12.50` | src/lexicon/valuetypes.ts |
-| `number` | A number: digits, with a sign, a decimal point and thousands commas as written | `42` | src/lexicon/valuetypes.ts |
+| `number` | A number: digits, with a sign, a decimal mark and thousands groups as written (1,234.50 or 1.234,50); 1,234 alone reads only where the locale gives the decimal mark | `42` | src/lexicon/valuetypes.ts |
 | `option` | The options a Dropdown offers. | `ensure the "Colour" Dropdown options contain "Blue"` | src/backbone/definitions.ts |
 | `path` | A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\Users\dan\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on. | `uploads/report.pdf` | src/lexicon/valuetypes.ts |
 | `percentage` | A share in percent: 50% and 50 percent are the same, and a bare number is percent. | `50%` | src/lexicon/valuetypes.ts |

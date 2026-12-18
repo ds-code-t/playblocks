@@ -109,8 +109,13 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   },
   {
     group: 'profiles',
-    summary: 'Profiles: the chain, entries, grammar words, the profile editor',
-    ops: ['profile', 'defs'],
+    summary: 'Profiles: includes, locale, clashes',
+    ops: ['profile'],
+  },
+  {
+    group: 'definitions',
+    summary: "A profile's definitions, by kind",
+    ops: ['defs'],
   },
   {
     group: 'records',
@@ -166,7 +171,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'machines',
     summary:
-      'Remote machines: the list, pausing, benching, which machine a need gets, the installer, the desktop scan (each runs machine.serve)',
+      'Remote machines: the list, pausing, benching, picking one for a need, the installer, the desktop scan',
     ops: ['machines', 'machine', 'desktop'],
   },
   { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },

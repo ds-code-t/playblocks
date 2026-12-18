@@ -129,6 +129,28 @@ export function isNotComparable(e: unknown): boolean {
   return !!(e as { notComparable?: boolean } | null)?.notComparable;
 }
 
+/** Where a failure that only a locale would settle points. */
+export const NO_LOCALE =
+  "this may be because the project has no locale: choose one in the Locale list at the top of the project profile in the Workbench (or include one in profiles/default/profile.ts: includes: ['builtin:us'])";
+
+/** Whether a value that cannot be read as a type would be read under some locale. */
+export function readsWithALocale(v: unknown, name: string): boolean {
+  const now = localeNow;
+  if (now().decimalMark || now().dateOrder) return false;
+  try {
+    for (const l of [
+      { decimalMark: '.', dateOrder: 'month-first' },
+      { decimalMark: ',', dateOrder: 'day-first' },
+    ] as Locale[]) {
+      localeNow = () => ({ ...now(), ...l });
+      if (readAs(v, name) !== undefined) return true;
+    }
+    return false;
+  } finally {
+    localeNow = now;
+  }
+}
+
 /** What the locale in force says (the settings a locale profile sets; Dan, 2026-12-18). */
 export interface Locale {
   dateOrder?: 'month-first' | 'day-first';
@@ -306,11 +328,15 @@ export function compareTyped(
   const b = readAs(want, name);
   // A value that cannot be read stays as written: "N/A" is no number, never 0, and the comparison
   // fails saying so (Dan, 2026-12-18).
-  if (a === undefined || b === undefined)
+  if (a === undefined || b === undefined) {
+    const v = a === undefined ? have : want;
     throw notComparable(
-      `${JSON.stringify(a === undefined ? have : want)} cannot be read as ${name}`,
-      `this may be because the value is not written as ${name}; it is kept as written, never read as 0`,
+      `${JSON.stringify(v)} cannot be read as ${name}`,
+      readsWithALocale(v, name)
+        ? NO_LOCALE
+        : `this may be because the value is not written as ${name}; it is kept as written, never read as 0`,
     );
+  }
   const step = inherited(name, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);
   const x = cut(a);
@@ -413,20 +439,50 @@ function zipIn(state: string): string {
 // ---------- the shipped types ----------
 
 /**
- * A number as written, in plain form: its thousands separators gone and its decimal mark a point,
- * by the locale's decimal mark (1,234.50, or 1.234,50 where the mark is a comma).
+ * A number as written, by one rule: with both marks (1,234.50 or 1.234,50) the last is the decimal
+ * mark; one mark written more than once groups thousands (1,234,567); one mark once is the decimal
+ * mark (1,5 or 2.25), unless exactly three digits follow it (1,234), which reads either way and so
+ * only where the locale gives the decimal mark. A group of thousands is three digits. Undefined
+ * when the text is not a number written that way.
  */
-const plainNumber = (s: string) =>
-  localeNow().decimalMark === ','
-    ? s
-        .trim()
-        .replace(/(?<=\d)\.(?=\d{3}\b)/g, '')
-        .replace(/,(?=\d+$)/, '.')
-    : s.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '');
-const isNumberText = (s: string) => {
-  const t = plainNumber(s);
-  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t) && Number.isFinite(Number(t));
-};
+export function readNumeral(text: string, mark = localeNow().decimalMark): number | undefined {
+  const m = /^([+-]?)([\d.,]*\d[\d.,]*|[.,]\d+)([eE][+-]?\d+)?$/.exec(text.trim());
+  if (!m) return undefined;
+  const body = m[2];
+  const dots = body.split('.').length - 1;
+  const commas = body.split(',').length - 1;
+  let dec: string | undefined;
+  if (mark) dec = mark;
+  else if (dots && commas) dec = body.lastIndexOf('.') > body.lastIndexOf(',') ? '.' : ',';
+  else if (dots + commas === 1) {
+    const at = Math.max(body.indexOf('.'), body.indexOf(','));
+    // 1,234 or 1.234: a thousands group or a decimal, read only by the locale's mark.
+    if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(body) && at > 0) return undefined;
+    dec = body[at];
+  }
+  const grp = dec === '.' ? ',' : '.';
+  const parts = dec ? body.split(dec) : [body];
+  if (parts.length > 2) return undefined;
+  const [whole, frac = ''] = parts;
+  if (!/^\d*$/.test(frac)) return undefined;
+  if (whole.includes(grp) || (!dec && (dots || commas))) {
+    const g = dec ? grp : dots ? '.' : ',';
+    if (!new RegExp(`^\\d{1,3}(?:\\${g}\\d{3})+$`).test(whole)) return undefined;
+  } else if (!/^\d*$/.test(whole)) return undefined;
+  if (!whole && !frac) return undefined;
+  const n = Number(`${m[1]}${whole.replace(/[.,]/g, '') || '0'}.${frac || '0'}${m[3] ?? ''}`);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** A number inside other writing ("$1,234.50", "-5 kg"): the first numeral in it, its sign before it. */
+function numeralIn(text: string): number | undefined {
+  const t = String(text ?? '');
+  const m = /[\d.,]*\d[\d.,]*(?:[eE][+-]?\d+)?|[.,]\d+/.exec(t);
+  if (!m) return undefined;
+  const n = readNumeral(m[0].replace(/[.,]+$/, ''));
+  return n !== undefined && /-[^\d]*$/.test(t.slice(0, m.index)) ? -n : n;
+}
+const isNumberText = (s: string) => readNumeral(s) !== undefined;
 const realDate = (y: number, m: number, d: number) => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
@@ -743,16 +799,14 @@ const BUILT_IN: ValueTypeDef[] = [
   {
     name: 'number',
     tags: ['orderable'],
-    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+-]?\d+)?|[+-]?[.,]\d+`,
     check: isNumberText,
-    about: 'A number: digits, with a sign, a decimal point and thousands commas as written',
+    about:
+      'A number: digits, with a sign, a decimal mark and thousands groups as written (1,234.50 or 1.234,50); 1,234 alone reads only where the locale gives the decimal mark',
     examples: ['42', '-3.5', '1,234.50'],
     generate: () => String(Math.round(Math.random() * 100000) / 100),
     // Read leniently: what is not part of a number goes ("$1,234.50" is 1234.5).
-    read: (x) =>
-      typeof x === 'number'
-        ? x
-        : Number(plainNumber(String(x ?? '')).replace(/[^\d.eE+-]/g, '') || Number.NaN),
+    read: (x) => (typeof x === 'number' ? x : (numeralIn(String(x ?? '')) ?? Number.NaN)),
     tolerance: 0,
     near: { fraction: 0.05 },
   },
@@ -760,7 +814,7 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'float',
     about: 'A number with a decimal point.',
     of: 'number',
-    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?|[+-]?\.\d+`,
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+-]?\d+)?|[+-]?[.,]\d+`,
     check: isNumberText,
     examples: ['0.5'],
   },
@@ -768,10 +822,10 @@ const BUILT_IN: ValueTypeDef[] = [
     name: 'integer',
     about: 'A whole number.',
     of: 'number',
-    pattern: String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?![.\d])`,
-    check: (s) => isNumberText(s) && Number.isInteger(Number(plainNumber(s))),
-    examples: ['7', '-12', '1,000'],
-    read: (x) => Math.trunc(Number(plainNumber(String(x ?? '')).replace(/[^\d.eE+-]/g, '') || Number.NaN)),
+    pattern: String.raw`[+-]?(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?![.,]?\d)`,
+    check: (s) => Number.isInteger(readNumeral(s)),
+    examples: ['7', '-12', '1,000,000'],
+    read: (x) => Math.trunc(numeralIn(String(x ?? '')) ?? Number.NaN),
     generate: () => String(Math.floor(Math.random() * 2000) - 1000),
   },
   {
@@ -1216,7 +1270,7 @@ function moneyTypes(): ValueTypeDef[] {
     }
     return out;
   };
-  // Thousands and decimals either way round; the locale's decimal mark reads them (plainNumber).
+  // Thousands and decimals either way round; readNumeral reads them by the locale's decimal mark.
   const num = String.raw`(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?`;
   const readMoney = (x: unknown): { n: number; cur?: string } | undefined => {
     if (typeof x === 'number') return { n: x };
@@ -1224,22 +1278,38 @@ function moneyTypes(): ValueTypeDef[] {
     const t = String(x ?? '').trim();
     // In its units: `50 cents`, `10 dollars`.
     const u = new RegExp(`^([+-]?${num})\\s*(dollars?|cents?)$`, 'i').exec(t);
-    if (u) return { n: Number(plainNumber(u[1])) * (/^c/i.test(u[2]) ? 0.01 : 1), cur: signs().$ };
+    if (u) {
+      const n = readNumeral(u[1]);
+      return n === undefined ? undefined : { n: n * (/^c/i.test(u[2]) ? 0.01 : 1), cur: signs().$ };
+    }
     const m =
       new RegExp(`^([+-]?)\\s*([$€£¥])\\s*([+-]?)(${num})$`).exec(t) ??
       new RegExp(`^([+-]?)()()(${num})\\s*(${codes})?$`, 'i').exec(t) ??
       new RegExp(`^(${codes})\\s*([+-]?)(${num})$`, 'i').exec(t);
     if (!m) return undefined;
-    if (/^[A-Z]{3}$/i.test(m[1]))
-      return { n: Number(`${m[2]}${plainNumber(m[3])}`), cur: m[1].toUpperCase() };
+    if (/^[A-Z]{3}$/i.test(m[1])) {
+      const n = readNumeral(`${m[2]}${m[3]}`);
+      return n === undefined ? undefined : { n, cur: m[1].toUpperCase() };
+    }
     const neg = m[1] === '-' || m[3] === '-';
     const cur = m[2] ? signs()[m[2]] : m[5]?.toUpperCase();
-    return { n: (neg ? -1 : 1) * Number(plainNumber(m[4])), ...(cur ? { cur } : {}) };
+    const n = readNumeral(m[4]);
+    return n === undefined ? undefined : { n: (neg ? -1 : 1) * n, ...(cur ? { cur } : {}) };
   };
   const diff = (a: unknown, b: unknown) => {
     const x = a as { n: number; cur?: string };
     const y = b as { n: number; cur?: string };
-    return x.cur && y.cur && x.cur !== y.cur ? undefined : x.n - y.n;
+    if (x.cur && y.cur && x.cur !== y.cur) {
+      // A sign that stands only for itself ($ with no locale) is no currency to tell apart from one.
+      const bare = [x.cur, y.cur].find((c) => !/^[A-Z]{3}$/.test(c));
+      if (bare)
+        throw notComparable(
+          `${bare} and ${[x.cur, y.cur].find((c) => c !== bare)} cannot be compared: which currency ${bare} is, the locale says`,
+          NO_LOCALE,
+        );
+      return undefined;
+    }
+    return x.n - y.n;
   };
   /** The sign a currency is written with, when a sign stands for it. */
   const signOf = (cur: string): string | undefined => Object.entries(signs()).find(([, c]) => c === cur)?.[0];

@@ -32,7 +32,7 @@ test('a spelling of money is a variant read by money, compared with its own tole
   assert.ok(r.ok, JSON.stringify(r));
   const yaml = readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8');
   assert.match(yaml, /tolerance: 0\.01/);
-  assert.equal(compareTyped('equals', 'EUR 40.004', '40 EUR', 'eur-amount'), true);
+  assert.equal(compareTyped('equals', 'EUR 40.0040', '40 EUR', 'eur-amount'), true);
   assert.equal(compareTyped('equals', 'EUR 40.5', '40 EUR', 'eur-amount'), false);
   assert.equal(compareTyped('greater than', 'EUR 41', '40 EUR', 'eur-amount'), true);
   const listed = ((await run('valuetypes.list')).items as Record<string, unknown>[]).find(
@@ -48,7 +48,7 @@ test('a spelling of money is a variant read by money, compared with its own tole
 
 test('a project says what a money sign stands for: a variant of the sign with its currency', async () => {
   // $ stands for itself unless the locale says otherwise (the us locale: USD).
-  assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), false);
+  assert.throws(() => compareTyped('equals', '$10', '10 USD', 'money'), /the locale says/);
   useLocale(() => ({ currencySigns: { $: 'USD' } }));
   try {
     assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), true);

@@ -128,7 +128,8 @@ export function profileSettings(cwd: string, name: string): Record<string, unkno
     throw new PbError('E_INPUT', `${toPosix(relative(cwd, f))} is a map of settings`, {
       possibleCause: "the header may not be a map: profile({ includes: ['Pega'], ordered: true })",
     });
-  return v as Record<string, unknown>;
+  // A copy: the file's read is shared, and a caller may change what it is given before writing.
+  return { ...(v as Record<string, unknown>) };
 }
 
 /** Read one profile folder: its own types and its settings block. */
@@ -787,6 +788,41 @@ export function includeInProfile(
     );
   s.includes = list;
   return { file: writeSettings(cwd, name, s) };
+}
+
+// ---- The locale: a locale profile the profile includes, or none ----
+
+/** The locale profiles PlayBlocks ships (us, ca, uk, au, eu). */
+export const LOCALES = Object.keys(PACKS).filter((k) => PACKS[k].locale);
+
+/**
+ * A profile's locale: the locale profile it includes, or none. Given a locale, it is set: written
+ * first among the includes (none takes it out). Nothing is guessed from the machine.
+ */
+export function profileLocale(
+  cwd: string,
+  name: string,
+  locale?: string,
+): { profile: string; locale: string; choices: { name: string; label: string }[]; file?: string } {
+  const choices = [
+    { name: 'none', label: 'None' },
+    ...LOCALES.map((k) => ({ name: k, label: PACKS[k].label ?? k })),
+  ];
+  const s = profileSettings(cwd, name);
+  const list = Array.isArray(s.includes) ? [...s.includes] : [];
+  const isLocale = (x: unknown) => {
+    const p = readInclude(x)?.pack?.toLowerCase();
+    return !!p && LOCALES.includes(p);
+  };
+  const now = readInclude(list.find(isLocale))?.pack?.toLowerCase() ?? 'none';
+  if (locale === undefined) return { profile: name, locale: now, choices };
+  const want = locale.trim().toLowerCase();
+  if (want !== 'none' && !LOCALES.includes(want))
+    throw new PbError('E_INPUT', `no locale "${locale}"`, { candidates: ['none', ...LOCALES] });
+  const rest = list.filter((x) => !isLocale(x));
+  s.includes = want === 'none' ? rest : [`builtin:${want}`, ...rest];
+  if (!(s.includes as unknown[]).length) delete s.includes;
+  return { profile: name, locale: want, choices, file: writeSettings(cwd, name, s) };
 }
 
 // ---- Trust in attributes: an ordinary setting on the profile's block ----

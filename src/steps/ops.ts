@@ -475,6 +475,30 @@ export const profileIncludeOp = defineOp({
   },
 });
 
+export const profileLocaleOp = defineOp({
+  name: 'profile.locale',
+  summary:
+    "Read or set a profile's locale (us, ca, uk, au, eu or none): how dates, numbers and money are written",
+  example: 'npx playblocks profile.locale default us',
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: {
+      type: 'string',
+      pos: 0,
+      desc: "the profile folder (the project's default profile when left out)",
+    },
+    locale: {
+      type: 'string',
+      pos: 1,
+      desc: 'the locale to set: us, ca, uk, au, eu or none; left out, the locale is read',
+    },
+  },
+  async run(i: { name?: string; locale?: string }, ctx) {
+    const { profileLocale } = await import('./profiles.ts');
+    return profileLocale(ctx.cwd, i.name || 'default', i.locale);
+  },
+});
+
 // The effective view of a profile.
 export const profileEffectiveOp = defineOp({
   name: 'profile.effective',
@@ -1605,6 +1629,7 @@ export const ops: OpDef[] = [
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,
+  profileLocaleOp,
   profileEffectiveOp,
   profileExportOp,
   profileEntryOp,

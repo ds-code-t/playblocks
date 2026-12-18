@@ -1675,6 +1675,13 @@ main[data-doc] {
   background: transparent;
   color: var(--ink);
 }
+.pf-locale {
+  padding: 0.25rem 0;
+  font-size: 0.9em;
+}
+.pf-locale select {
+  margin-left: 0.35rem;
+}
 .pf-crumbs .pf-menu-btn {
   border: 1px solid var(--line);
   border-radius: 4px;

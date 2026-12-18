@@ -104,35 +104,18 @@ export const agentsGuide = defineOp({
   },
 });
 
-/** The euro countries, by their region code (the eu locale profile). */
-const EURO = new Set('AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES'.split(' '));
-
-/**
- * The locale profile for a machine's locale (`en-US` → us, `en-GB` → uk, `de-DE` → eu); undefined
- * where none fits. Init writes it into a new project's default profile (Dan, 2026-12-18).
- */
-export function localeFor(tag: string): string | undefined {
-  const region = /[-_]([A-Za-z]{2})\b/.exec(tag)?.[1]?.toUpperCase();
-  if (region === 'US') return 'us';
-  if (region === 'GB') return 'uk';
-  if (region === 'AU') return 'au';
-  if (region === 'CA') return 'ca';
-  if (region && EURO.has(region)) return 'eu';
-  return undefined;
-}
-
 export const initOp = defineOp({
   name: 'init',
   summary:
-    "Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, a default profile that includes the machine's locale profile (builtin:us, uk, au, ca or eu)",
+    'Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, its default profile, with no locale until one is chosen',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   run(_i, ctx) {
     const out: Record<string, unknown> = {};
-    // A new project reads dates, numbers and money the way this machine's locale writes them.
+    // A new project has its default profile from the start; no locale is guessed from the machine
+    // (a team abroad may test a site of another country): one is chosen when it matters.
     if (!existsSync(masterPath(ctx.cwd))) {
-      const loc = localeFor(Intl.DateTimeFormat().resolvedOptions().locale);
-      writeMasterHeader(ctx.cwd, loc ? { includes: [`builtin:${loc}`] } : {});
-      out[MASTER_FILE] = loc ? `added (includes builtin:${loc})` : 'added';
+      writeMasterHeader(ctx.cwd, {});
+      out[MASTER_FILE] = 'added';
     }
     for (const f of ['AGENTS.md', 'CLAUDE.md'])
       out[f] = writePointer(join(ctx.cwd, f)).updated ? 'updated' : 'added';

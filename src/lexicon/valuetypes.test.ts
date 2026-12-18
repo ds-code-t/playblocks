@@ -155,8 +155,12 @@ test('a value type compares by its definition: its precision, its tolerance, a m
   assert.equal(await check('"6.5" number is greater than 5 within 1'), true);
   assert.equal(await check('"5.5" number is greater than 5 within 1'), false);
   assert.equal(compareTyped('at least', '4.5', '5', 'number', { margin: 1 }), true);
-  // Money in two currencies is never compared.
-  assert.equal(compareTyped('equals', '$10', '10 EUR', 'money'), false);
+  // Money in two currencies is never equal; a sign that stands only for itself is not compared with a currency.
+  assert.equal(compareTyped('equals', '£10', '10 EUR', 'money'), false);
+  assert.throws(
+    () => compareTyped('equals', '$10', '10 EUR', 'money'),
+    /which currency \$ is, the locale says/,
+  );
   // A date that could be either of two days is not read.
   assert.equal(readAs('12/10/2026', 'date'), undefined);
   assert.equal(readAs('13/10/2026', 'date'), readAs('2026-10-13', 'date'));
@@ -228,7 +232,17 @@ test('the locale reads what is written its way: the date order, the decimal mark
     useLocale(() => ({}));
     assert.throws(() => compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), /cannot be read as date/);
     assert.equal(compareTyped('equals', '$10', '$10.00', 'money'), true);
-    assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), false);
+    assert.throws(
+      () => compareTyped('equals', '$10', '10 USD', 'money'),
+      (e: { possibleCause?: string }) => /no locale/.test(e.possibleCause ?? ''),
+    );
+    // 1,234 reads either way: only a locale reads it; 1,234.5 and 1,5 read alone.
+    assert.throws(
+      () => compareTyped('equals', '1,234', '1234', 'number'),
+      (e: { possibleCause?: string }) => /Locale list/.test(e.possibleCause ?? ''),
+    );
+    assert.equal(compareTyped('equals', '1,234.5', '1234.5', 'number'), true);
+    assert.equal(compareTyped('equals', '1,5', '1.5', 'number'), true);
     // us: month first, $ is USD.
     useLocale(() => ({ dateOrder: 'month-first', decimalMark: '.', currencySigns: { $: 'USD' } }));
     assert.equal(compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), true);

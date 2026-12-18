@@ -121,6 +121,7 @@
     pick: undefined, // the entry the details tab in the middle shows
     sel: new Set(), // pointers shift-clicked together, for one right-click
     loading: false,
+    locale: undefined, // the project profile's locale and its choices (profile.locale)
     open: new Set(), // branches open in the tree
   };
   const host = () => $('#profile-editor');
@@ -175,6 +176,30 @@
     const [r] = await call('defs.tree', { at: S.at, inherited: true, all: true });
     S.all = r.nodes.filter((n) => n.kind === 'entry');
   }
+  /** The project profile's locale (none to start: nothing is guessed from the machine). */
+  async function loadLocale() {
+    if (S.at !== ROOT) return;
+    S.locale = (await call('profile.locale', {}))[0];
+  }
+  /** The locale list at the top of the project profile: how dates, numbers and money are written. */
+  function localeBar() {
+    if (S.at !== ROOT || !S.locale) return nothing;
+    return html`<div class="pf-locale">
+      <label title="How the app writes dates, numbers and money (03/04, 1,234, $). None reads only what is clear either way; a step that needs a locale says so.">Locale
+        <select data-locale @change=${async (e) => {
+          try {
+            S.locale = (await call('profile.locale', { locale: e.target.value }))[0];
+            status(
+              `Locale: ${S.locale.choices.find((c) => c.name === S.locale.locale)?.label ?? S.locale.locale}`,
+            );
+          } catch (err) {
+            status(err.message, true);
+          }
+          draw();
+        }}>${S.locale.choices.map((c) => html`<option value=${c.name} ?selected=${c.name === S.locale.locale}>${c.label}</option>`)}</select>
+      </label>
+    </div>`;
+  }
   /** Show a profile: the breadcrumb, its menu, the search and the tree of everything it has. */
   async function show(at = S.at, kind = S.kind) {
     S.at = at;
@@ -185,7 +210,7 @@
     draw();
     try {
       await loadProfiles();
-      await Promise.all([loadGroups(), loadAll()]);
+      await Promise.all([loadGroups(), loadAll(), loadLocale()]);
     } catch (err) {
       status(err.message, true);
     }
@@ -831,7 +856,7 @@
     const h = host();
     if (!h) return;
     render(
-      html`${crumbs()}${tabsBar()}${searchBox()}<div class="pf-entries" aria-busy=${S.loading ? 'true' : 'false'}>${
+      html`${crumbs()}${localeBar()}${tabsBar()}${searchBox()}<div class="pf-entries" aria-busy=${S.loading ? 'true' : 'false'}>${
         S.loading && !S.all.length
           ? html`<p class="muted">Reading…</p>`
           : S.tab === 'blocks'

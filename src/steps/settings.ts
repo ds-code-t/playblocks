@@ -98,7 +98,7 @@ export interface Settings {
   /** How a date written 03/04/2026 reads: month first or day first; unset, such a date is not read. */
   dateOrder?: 'month-first' | 'day-first';
   /** The decimal mark numbers are written with: a point (1,234.50) or a comma (1.234,50). */
-  decimalMark: '.' | ',';
+  decimalMark?: '.' | ',';
   /** Which currency a sign stands for (`$`: USD, CAD, AUD …); a sign no setting names is only itself. */
   currencySigns: Record<string, string>;
   /** Live reporting: off, or the dashboard server the block's events go to as they happen. */
@@ -527,7 +527,6 @@ export const SETTINGS_DEFAULTS: Settings = {
   liveCache: 250,
   heapValve: HEAP_VALVE_DEFAULT,
   identity: { rows: 3000, spots: 60 },
-  decimalMark: '.',
   currencySigns: {},
   liveReport: 'off',
   dialogWait: 3000,
@@ -802,7 +801,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   decimalMark: {
     about:
-      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). A locale profile sets it.",
+      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). Unset, a number with both marks or one mark used twice still reads, and 1,234 alone is not read. A locale profile sets it.",
     example: "decimalMark: ','",
   },
   currencySigns: {
@@ -968,6 +967,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
     'launchName',
     'autoScroll',
     'dateOrder',
+    'decimalMark',
   ]) {
     const name = settingEnvName(key);
     if (env[name] !== undefined && env[name] !== '') {
@@ -1187,6 +1187,7 @@ const KEYS = new Set([
   'autoScroll',
   'cleanUp',
   'dateOrder',
+  'decimalMark',
 ]);
 const RULES = ['never', 'text', 'any'];
 

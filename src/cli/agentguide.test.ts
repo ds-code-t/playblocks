@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { parseSentence } from '../steps/index.ts';
-import { agentsGuide, GUIDE_DIR, guideChapters, guidePage, initOp, localeFor } from './agentguide.ts';
+import { agentsGuide, GUIDE_DIR, guideChapters, guidePage, initOp } from './agentguide.ts';
 import { loadRegistry } from './catalog.ts';
 
 test('init puts a pointer (never a copy) in AGENTS.md and CLAUDE.md, and the MCP server in .mcp.json; again updates in place', async (t) => {
@@ -13,7 +13,7 @@ test('init puts a pointer (never a copy) in AGENTS.md and CLAUDE.md, and the MCP
   writeFileSync(join(dir, '.mcp.json'), '{ "mcpServers": { "other": { "command": "x" } } }\n');
   const run = () => initOp.run({}, { cwd: dir } as never);
   const first = run() as Record<string, unknown>;
-  assert.match(String(first['profiles/default/profile.ts']), /^added/, 'a default profile');
+  assert.equal(first['profiles/default/profile.ts'], 'added', 'a default profile, no locale guessed');
   delete first['profiles/default/profile.ts'];
   assert.deepEqual(first, { 'AGENTS.md': 'added', 'CLAUDE.md': 'added', '.mcp.json': 'added' });
   const once = readFileSync(join(dir, 'AGENTS.md'), 'utf8');
@@ -30,16 +30,6 @@ test('init puts a pointer (never a copy) in AGENTS.md and CLAUDE.md, and the MCP
     file: 'AGENTS.md',
     updated: true,
   });
-});
-
-test("init's locale profile comes from the machine's locale", () => {
-  assert.equal(localeFor('en-US'), 'us');
-  assert.equal(localeFor('en-GB'), 'uk');
-  assert.equal(localeFor('en-AU'), 'au');
-  assert.equal(localeFor('fr-CA'), 'ca');
-  assert.equal(localeFor('de-DE'), 'eu');
-  assert.equal(localeFor('ja-JP'), undefined);
-  assert.equal(localeFor('en'), undefined);
 });
 
 test('the guide: a first page with a task table, chapters on demand, operations generated', async () => {

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operation (390)
+## Operation (391)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -125,7 +125,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `host.serve` | Run the local session host in this terminal (the CLI starts one on demand) | `npx playblocks host.serve` |
 | `host.stop` | Stop the local session host and its sessions | `npx playblocks host.stop` |
 | `index.rebuild` | Rebuild the history (baselines across launches) from the run records; the files themselves are the source | `npx playblocks index.rebuild` |
-| `init` | Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, a default profile that includes the machine's locale profile (builtin:us, uk, au, ca or eu) | `npx playblocks init` |
+| `init` | Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, its default profile, with no locale until one is chosen | `npx playblocks init` |
 | `keys.explain` | Resolve a {{...}} template and name the layer that answered each reference | `npx playblocks keys.explain <template>` |
 | `keys.list` | Every key in the project: data files, calls, flows, and selectors, with their files (clashes shown) | `npx playblocks keys.list` |
 | `keys.rename` | Rename a key or a data path everywhere: lists every place first (dry run by default); with --apply changes each reference and the data entry | `npx playblocks keys.rename <from> <to>` |
@@ -216,6 +216,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `profile.include` | Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from) | `npx playblocks profile.include Claims Pega` |
 | `profile.learn` | Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before | `npx playblocks profile.learn <files> --app <app> --env <env>` |
 | `profile.list` | The profile folders under profiles/: what each includes and its open clashes (two includes defining one type, unsettled on its settings block) | `npx playblocks profile.list` |
+| `profile.locale` | Read or set a profile's locale (us, ca, uk, au, eu or none): how dates, numbers and money are written | `npx playblocks profile.locale default us` |
 | `profile.map` | The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts (an old catalog-map.yaml is read and replaced). --again reruns it on the same snapshots (what the upgrade check does) and lists what changed | `npx playblocks profile.map <app> [files]` |
 | `profile.new` | Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega) | `npx playblocks profile.new Pega/Claims` |
 | `profile.rows` | The whenever lines a profile's body holds (default: the root profile): its standalone rows, which reach wherever the profile is in force, each as the grammar reads it | `npx playblocks profile.rows [name]` |

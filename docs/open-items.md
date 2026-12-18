@@ -57,7 +57,6 @@ Two research sessions, each in a chat of its own; the prompts are in `docs/plan.
 ## Locked, to build
 
 - Locked by Dan, 2026-12-18 late review of the build's calls (for the next build, as one):
-  - **No locale by default.** Nothing is guessed from the machine (a team in India may test a US site): a project starts with no locale, written in its default profile, and chooses one when it matters. With none, a bare `$` stays just a dollar sign, a date like 03/04 and a number like 1,234 are not read; 2026-03-04 and `40 USD` still are. The project profile has a locale dropdown at the top in the Workbench, none to start; a step that fails only because there is no locale says so and points to it.
   - **Blank values and unreadable values in a search.** The known "no value" markers (empty, N/A, NA, null, nil, a lone dash; a setting a profile can extend) are skipped quietly. Any other value that cannot be read (`abc` in a number column) is skipped too, with a warning in the run log. If nothing in the whole set could be read, the step fails saying so ("none of these could be read as a number").
   - **The only control in its container is a key.** Near the bottom of the trusted list: the container is found again by its own keys and still holds exactly one control of that kind; a second one appears and the key drops out. A Save that becomes Speichern, or Play that becomes Pause, is still found. The same on the web and the desktop.
 Value types and the grammar's definitions, on the one registry of definitions:

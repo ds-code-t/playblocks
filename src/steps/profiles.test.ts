@@ -10,7 +10,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { catalogKeys, resetCatalog } from '../data/index.ts';
 import { getCategory } from '../describe/index.ts';
-import { profileIncludeOp, profileListOp, profileSettleOp, profileShowOp } from './ops.ts';
+import { profileIncludeOp, profileListOp, profileLocaleOp, profileSettleOp, profileShowOp } from './ops.ts';
 import { ensureProfile, type LearnedLike } from './profiles.ts';
 
 /** A block file's header (profile.ts, catalog-map.ts). */
@@ -91,6 +91,23 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   );
   const notes = ((await profileShowOp.run({ name: 'Claims' }, ctx)) as { notes: string[] }).notes;
   assert.match(notes[0], /pins the built-in profile "pega" to 0.0.1/);
+  // The locale: none to start; set, it is written first among the includes; none takes it out.
+  assert.equal(((await profileLocaleOp.run({}, ctx)) as { locale: string }).locale, 'none');
+  await profileLocaleOp.run({ name: 'Claims', locale: 'uk' }, ctx);
+  assert.deepEqual(header(join(cwd, 'profiles/Claims/profile.ts'), 'profile').includes, [
+    'builtin:uk',
+    'Pega',
+    'Common',
+    { pack: 'pega', version: '0.0.1' },
+  ]);
+  await profileLocaleOp.run({ name: 'Claims', locale: 'au' }, ctx);
+  assert.equal(((await profileLocaleOp.run({ name: 'Claims' }, ctx)) as { locale: string }).locale, 'au');
+  await profileLocaleOp.run({ name: 'Claims', locale: 'none' }, ctx);
+  assert.deepEqual(header(join(cwd, 'profiles/Claims/profile.ts'), 'profile').includes, s.includes);
+  await assert.rejects(
+    async () => profileLocaleOp.run({ name: 'Claims', locale: 'mars' }, ctx),
+    /no locale "mars"/,
+  );
   const c = (await profileIncludeOp.run({ name: 'Mine', from: 'Pega', copy: true }, ctx)) as {
     file: string;
     copied: number;
