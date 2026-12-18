@@ -186,10 +186,6 @@
   function select() {
     const f = filters();
     const { sql, args } = where(f);
-    if ((f.set.log || f.not?.log) && light.size)
-      message(
-        'Log text is searched only in the runs opened so far: this published index keeps each run\'s log lines in the run\'s own file (on the machine, npx playblocks dashboard query "log:…" searches them all).',
-      );
     state.runs = q(
       `SELECT r.*, (SELECT count(*) FROM entities e WHERE e.run = r.id) AS n_entities,
               (SELECT count(*) FROM errors x WHERE x.run = r.id) AS n_errors
@@ -308,6 +304,11 @@
       return;
     }
     box.hidden = false;
+    // Another run opened: its log search starts empty.
+    if (state.logRun !== r.id) {
+      state.logRun = r.id;
+      state.logFind = '';
+    }
     needRuns([r]);
     const steps = q('SELECT * FROM steps WHERE run = ? ORDER BY idx', [r.id]);
     // A light index and the run's own file both hold its errors: the whole ones, once loaded.
@@ -379,7 +380,21 @@ ${String(e.msg)
         }
         ${
           show('logs') && logs.length
-            ? html`<ul class="logs">${logs.map((l) => html`<li>${l.msg} <span class="muted">${l.step}</span></li>`)}</ul>`
+            ? (
+                () => {
+                  // The run's own log search: a field over this run's lines only (the search above
+                  // finds runs by their details).
+                  const want = (state.logFind ?? '').trim().toLowerCase();
+                  const shown = want ? logs.filter((l) => String(l.msg).toLowerCase().includes(want)) : logs;
+                  return html`<input class="log-find" type="search" placeholder="Search this run's log"
+                    .value=${state.logFind ?? ''} @input=${(e) => {
+                      state.logFind = e.target.value;
+                      renderDetail();
+                    }}>
+                  <span class="muted">${want ? `${shown.length} of ${logs.length} lines` : ''}</span>
+                  <ul class="logs">${shown.map((l) => html`<li>${l.msg} <span class="muted">${l.step}</span></li>`)}</ul>`;
+                }
+              )()
             : nothing
         }
       </section>

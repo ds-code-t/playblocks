@@ -41,7 +41,7 @@ export const queryOp = defineOp({
     q: {
       type: 'string',
       pos: 0,
-      desc: 'one-line search: key:value (status, test, entity, tag, kind, steptag, error, scope, log, launch, commit, run, version, since, from, to), -key:value for not, other words in the title',
+      desc: 'one-line search: key:value (status, test, entity, tag, kind, steptag, error, scope, launch, commit, run, version, since, from, to), -key:value for not, other words in the title',
     },
     status: { type: 'string', desc: 'passed, failed, ...' },
     title: { type: 'string', desc: 'title contains' },

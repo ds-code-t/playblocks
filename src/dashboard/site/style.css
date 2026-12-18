@@ -539,3 +539,9 @@ main.timeline-on aside#detail {
   border-color: #c77700;
   color: #8a4b00;
 }
+
+/* An opened run's own log search. */
+.log-find {
+  margin: 0.4rem 0;
+  width: min(24rem, 100%);
+}

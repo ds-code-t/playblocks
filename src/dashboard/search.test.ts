@@ -78,7 +78,6 @@ test('every search gives the same runs on node:sqlite and on sql.js', async (t) 
     ['error:50%', ['pay again']],
     ['-error:timeout since:1d', ['browse', 'pay']],
     ['scope:test', ['pay again']],
-    ['log:retrying', ['pay']],
     ['launch:L0', ['pay']],
     ['commit:abc', ['browse', 'pay', 'pay again']],
     ['version:playwright=1.55', ['pay']],

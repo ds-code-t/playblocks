@@ -18,7 +18,7 @@ A variant is named in a step like any element type, by its own name (`the "Dark"
 
 ## Next: build what Dan locked on 2026-12-17 night
 
-In `docs/open-items.md` under "Locked by Dan, 2026-12-17 night review": the identity of `it` in layers, loops on the same identity, tags on element and value types, the dashboard's two searches.
+In `docs/open-items.md` under "Locked by Dan, 2026-12-17 night review": the identity of `it` in layers, loops on the same identity and tags on element and value types.
 
 ## Next: two research sessions, each in a chat of its own (Dan, 2026-12-17 15:13)
 

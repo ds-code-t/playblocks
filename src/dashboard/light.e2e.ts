@@ -59,6 +59,13 @@ test('a light site fetches a run file on open, and marks version changes', async
   );
   assert.match(await page.locator('#detail').innerText(), /failed pay/);
   assert.equal(fetched.length, 1);
+  // An opened run's log has its own search; the search above finds runs by their details only.
+  await page.locator('#runs tbody tr[data-run]', { hasText: 'pay' }).first().click();
+  await page.waitForSelector('#detail .log-find');
+  await page.fill('#detail .log-find', 'nothing like this');
+  assert.equal(await page.locator('#detail ul.logs li').count(), 0);
+  await page.fill('#detail .log-find', 'paid');
+  assert.equal(await page.locator('#detail ul.logs li').count(), 1);
   // The timeline: the later run is marked where both versions changed.
   await page.click('#view-timeline');
   const mark = page.locator('#timeline .lane', { hasText: 'refund' }).locator('.mark.version');

@@ -13,7 +13,6 @@
  *   kind     a step of this kind (service, ...)
  *   steptag  a step carrying this tag
  *   error    error text contains;  scope: where the error was (test, step, ...)
- *   log      a log message contains
  *   launch   the launch id, or its start;  commit: the Git commit, or its start
  *   name     the launch name contains;  initiator: the computer or user that started the run
  *   machine  the machine the test ran on
@@ -33,7 +32,6 @@
     steptag: 'steptag',
     error: 'error',
     scope: 'scope',
-    log: 'log',
     launch: 'launch',
     name: 'name',
     initiator: 'initiator',
@@ -100,8 +98,6 @@
         return ['r.id IN (SELECT run FROM errors WHERE msg LIKE ?' + E + ')', [like(v)]];
       case 'scope':
         return ['r.id IN (SELECT run FROM errors WHERE scope = ?)', [v]];
-      case 'log':
-        return ['r.id IN (SELECT run FROM logs WHERE msg LIKE ?' + E + ')', [like(v)]];
       case 'launch':
         return ['r.launch LIKE ?' + E, [prefix(v)]];
       case 'name':
