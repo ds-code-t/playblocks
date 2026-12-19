@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T07:05:13Z
+last seen: 2026-12-19T07:05:22Z
 inbox mark: 2026-12-19T06:49:50Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-19T06:49:50Z
 - 2026-12-19T06:50:12Z claimed phase-2d-workbench-lists
 - 2026-12-19T06:50:58Z claimed phase-8-op-lists
 - 2026-12-19T07:05:13Z released phase-8-op-lists: Pushed 984c107: each operation names its group and whether MCP lists it; OP_GROUPS (names), CORE_TOOLS, PERSON_TOOLS and the core-tools line are read from the operations
+- 2026-12-19T07:05:22Z claimed phase-8-tools-guide
