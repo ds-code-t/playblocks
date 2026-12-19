@@ -29,6 +29,7 @@ Phase 0, as locked:
 - The seven unit tests that need the built package become e2e tests, so `npm run check` passes on a fresh clone; the unused imports and variables go.
 - The 25 files named after a build are renamed for what they hold, or deleted when nothing they hold exists.
 - The open bug `src/workbench/switchpill.e2e.ts`.
+- Four guards, each in the commit of the removal it guards (Dan, 2026-12-18 18:20): the leftover check refuses build labels in file names and comments and reads the board's folder (with the 25 files); a check fails on an export nothing imports (with the dead tables and the pipe code); every example in a hand-written page is read by the grammar, fragments too, each as the piece it is (with the guide's fragments); a page script holds no literal list of the grammar's words (with the claim menu and the spell check).
 
 ## Next: build what Dan locked on 2026-12-17 afternoon
 

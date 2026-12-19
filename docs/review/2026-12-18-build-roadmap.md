@@ -163,7 +163,7 @@ The roadmap above deletes copies; the talk that followed (`docs/review/2026-12-1
 | The adapters' interface has no verb in it, only mechanics | structure | 6 | the one runner |
 | A second pass by a chat that did not build it, by running the program | process | every removal | 57 |
 
-Phase 0 is locked with its list as it stands; the first four rows would add four checks to it, which is Dan's call.
+Dan added the first four rows to the locked phase 0 (2026-12-18 18:20).
 
 ## What the roadmap removes, in one view
 
