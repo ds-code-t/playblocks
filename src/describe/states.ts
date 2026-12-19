@@ -1,19 +1,56 @@
-// Element states (a rule for all of PlayBlocks).
-// One registry: each state, its opposite, how a page shows it (a CSS selector for filters, and a
-// check that runs in the page for assertions) and how a snapshot node shows it. States are ordinary
-// filters and checks ("the checked Checkbox", "ensure ... is not inert"). An element type can say
-// how one of its states is detected (Category.states: a CSS selector), inherited like the rest.
+// How each state shows: the one table. A state is a word of the grammar (which says what it is, its
+// opposite and the tag it needs); this table is the shipped default of how it is told, one row per
+// state, with two rules: in a page (`filter`, run by the isolated in-page engine, as a filter and
+// as a check alike) and in a snapshot (`snapshot`, on a stored node). A row also says what the state
+// may be asked of: an element unless it says otherwise; a value, a step or a kept picture is told by
+// what holds those (the runner and the evaluator), and the row says so. Every default is overridable,
+// found nearest first: a variant's `states` part, its type's, the type it is a kind of, a profile's
+// or the project's meaning (`state:<word>` in a grammar file), then the row here (`stateShows` in
+// categories.ts).
 
-interface StateDef {
-  name: string;
-  /** The opposite state's name. */
-  opposite?: string;
-  /** Other words for it in sentences. */
-  words?: string[];
-  /** A selector for filters; absent when only the in-page check can tell. */
-  css?: string;
-  /** The in-page check (no closures: it is sent to the page as text). */
-  dom?: (el: Element) => boolean;
+/**
+ * What the in-page engine gives a rule beside the element: each is its own function there, since a
+ * rule is sent to the page as text and can close over nothing.
+ */
+interface PageHelp {
+  /** A person could see it: drawn, not transparent. */
+  shown(el: Element): boolean;
+  disabled(el: Element): boolean;
+  readOnly(el: Element): boolean;
+  /** Text can be typed into it now. */
+  editable(el: Element): boolean;
+  /** It holds a value: what is typed or chosen, else its text. */
+  filled(el: Element): boolean;
+  /** The element with the focus, through shadow roots. */
+  active(doc: Document): Element | null;
+  /** What its ::before and ::after draw. */
+  pseudo(el: Element): { before: string; after: string };
+}
+
+/** A stored node, as a snapshot rule reads it: its markup, its role, and what the snapshot noted of it. */
+interface StoredNode {
+  el: Element;
+  role: string;
+  tag: string;
+  /** What the snapshot noted when it was taken (checked, disabled, expanded, read-only …). */
+  states: string[];
+  /** The text it shows. */
+  text: string;
+  value?: string;
+  /** How far a person is from seeing it. */
+  level?: string;
+}
+
+/** What a state may be asked of. */
+type StateSubject = 'element' | 'value' | 'step' | 'picture';
+
+interface StateRow {
+  /** What the state may be asked of: an element when unsaid. The rules here tell it of an element. */
+  of?: readonly StateSubject[];
+  /** In a page (no closures: it is sent to the page as text). */
+  filter?: (el: Element, p: PageHelp) => boolean;
+  /** In a snapshot. */
+  snapshot?: (n: StoredNode) => boolean;
 }
 
 /**
@@ -21,164 +58,185 @@ interface StateDef {
  * handler, and the widget roles. (The in-page check of `interactive` spells it out, since it is sent
  * to the page as text.)
  */
-export const ACTIONABLE =
+const ACTIONABLE =
   'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [onclick], [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="slider"], [role="spinbutton"], [role="textbox"], [role="combobox"], [role="searchbox"], [role="treeitem"]';
 
 /** The roles a person acts on (a desktop control has its role, not a tag). */
-export const ACTION_ROLES =
+const ACTION_ROLES =
   /^(button|link|checkbox|radio|switch|tab|menuitem|menuitemcheckbox|menuitemradio|option|slider|spinbutton|textbox|combobox|searchbox|treeitem)$/;
 
-/** The states defined here, beyond the ones descriptions and checks have of their own. */
-export const NEW_STATES: StateDef[] = [
-  {
-    name: 'inert',
-    css: '[inert], [inert] *',
-    dom: (el) => !!el.closest('[inert]'),
+const ON_BOTH: readonly StateSubject[] = ['element', 'value'];
+const ON_VALUE: readonly StateSubject[] = ['value'];
+const ON_STEP: readonly StateSubject[] = ['step'];
+
+/** The roles a field has, for asking whether one may be left empty. */
+const FIELD_ROLES = /^(textbox|searchbox|combobox|spinbutton|listbox|checkbox|radio)$/;
+
+/** How each of the grammar's states shows. */
+export const STATE_TABLE: Record<string, StateRow> = {
+  // ----- whether it is there and whether it shows
+  visible: { filter: (el, p) => p.shown(el), snapshot: (n) => n.level === 'visible' },
+  displayed: { filter: (el, p) => p.shown(el), snapshot: (n) => n.level === 'visible' },
+  invisible: { filter: (el, p) => !p.shown(el), snapshot: (n) => n.level === 'hidden' },
+  hidden: { filter: (el, p) => !p.shown(el), snapshot: (n) => n.level === 'hidden' },
+  present: { filter: (el) => el.isConnected, snapshot: () => true },
+  // ----- controls
+  checked: {
+    filter: (el) => (el as HTMLInputElement).checked === true || el.getAttribute('aria-checked') === 'true',
+    snapshot: (n) => n.states.includes('checked'),
   },
+  unchecked: {
+    filter: (el) =>
+      !(
+        (el as HTMLInputElement).checked === true ||
+        el.getAttribute('aria-checked') === 'true' ||
+        el.getAttribute('aria-checked') === 'mixed'
+      ),
+    snapshot: (n) => n.states.includes('unchecked'),
+  },
+  selected: {
+    filter: (el) =>
+      (el as HTMLOptionElement).selected === true || el.getAttribute('aria-selected') === 'true',
+    snapshot: (n) => n.states.includes('selected'),
+  },
+  unselected: {
+    filter: (el) =>
+      el.getAttribute('aria-selected') === 'false' ||
+      (el.tagName === 'OPTION' && !(el as HTMLOptionElement).selected),
+    snapshot: (n) =>
+      !n.states.includes('selected') && (n.tag === 'option' || n.el.hasAttribute('aria-selected')),
+  },
+  enabled: { filter: (el, p) => !p.disabled(el), snapshot: (n) => !n.states.includes('disabled') },
+  disabled: { filter: (el, p) => p.disabled(el), snapshot: (n) => n.states.includes('disabled') },
+  expanded: {
+    filter: (el) =>
+      el.getAttribute('aria-expanded') === 'true' ||
+      (el.tagName === 'DETAILS' && (el as HTMLDetailsElement).open),
+    snapshot: (n) => n.states.includes('expanded'),
+  },
+  collapsed: {
+    filter: (el) =>
+      el.getAttribute('aria-expanded') === 'false' ||
+      (el.tagName === 'DETAILS' && !(el as HTMLDetailsElement).open),
+    snapshot: (n) => n.states.includes('collapsed'),
+  },
+  // A window's own state: on the web, a closed disclosure or a data marker is minimized, full
+  // screen or a marker maximized.
+  minimized: {
+    filter: (el) =>
+      (el.tagName === 'DETAILS' && !el.hasAttribute('open')) ||
+      el.hasAttribute('data-minimized') ||
+      el.getAttribute('data-state') === 'minimized',
+    snapshot: (n) => n.states.includes('minimized'),
+  },
+  maximized: {
+    filter: (el) =>
+      el.matches(':fullscreen') ||
+      el.hasAttribute('data-maximized') ||
+      el.getAttribute('data-state') === 'maximized',
+    snapshot: (n) => n.states.includes('maximized'),
+  },
+  pressed: {
+    filter: (el) => el.getAttribute('aria-pressed') === 'true',
+    snapshot: (n) => n.states.includes('pressed'),
+  },
+  unpressed: {
+    filter: (el) => el.getAttribute('aria-pressed') === 'false',
+    snapshot: (n) => n.states.includes('unpressed'),
+  },
+  // ----- fields
+  // A "*" drawn by its label's ::before or ::after marks it required too.
+  required: {
+    filter: (el, p) =>
+      (el as HTMLInputElement).required === true ||
+      el.getAttribute('aria-required') === 'true' ||
+      [...((el as HTMLInputElement).labels ?? [])].some((l) =>
+        [l, ...l.querySelectorAll('span, abbr, b')].some((x) => {
+          const d = p.pseudo(x);
+          return /^\s*\*\s*$/.test(d.before) || /^\s*\*\s*$/.test(d.after);
+        }),
+      ),
+    snapshot: (n) => n.states.includes('required'),
+  },
+  optional: {
+    filter: (el) => !(el as HTMLInputElement).required && el.getAttribute('aria-required') !== 'true',
+    snapshot: (n) => !n.states.includes('required') && FIELD_ROLES.test(n.role),
+  },
+  focused: {
+    filter: (el, p) => el === p.active(el.ownerDocument),
+    snapshot: (n) => n.el.hasAttribute('data-pb-focused'),
+  },
+  editable: {
+    filter: (el, p) => p.editable(el),
+    snapshot: (n) => !n.states.includes('disabled') && !n.states.includes('read-only'),
+  },
+  'read-only': { filter: (el, p) => p.readOnly(el), snapshot: (n) => n.states.includes('read-only') },
+  // A value is empty or blank too (`valueState` in src/lexicon/evaluate.ts tells it there).
+  empty: { of: ON_BOTH, filter: (el, p) => !p.filled(el), snapshot: (n) => !n.value && !n.text.trim() },
+  filled: { filter: (el, p) => p.filled(el), snapshot: (n) => !!n.value || !!n.text.trim() },
+  blank: {
+    of: ON_BOTH,
+    filter: (el) =>
+      !String((el as HTMLInputElement).value ?? (el as HTMLElement).innerText ?? el.textContent ?? '').trim(),
+    snapshot: (n) => !(n.value ?? n.text).trim(),
+  },
+  invalid: {
+    filter: (el) =>
+      el.getAttribute('aria-invalid') === 'true' ||
+      (typeof (el as HTMLInputElement).checkValidity === 'function' && el.matches(':user-invalid')),
+    snapshot: (n) => n.states.includes('invalid'),
+  },
+  valid: {
+    filter: (el) => el.getAttribute('aria-invalid') !== 'true' && !el.matches(':user-invalid'),
+    snapshot: (n) => !n.states.includes('invalid'),
+  },
+  inert: { filter: (el) => !!el.closest('[inert]'), snapshot: (n) => n.states.includes('inert') },
   // Something a person acts on (a control, a link, anything Tab reaches or with a click handler, or
   // what sits inside one: an image in a link), and can act on now: not inert, not disabled. Per
-  // element, not per type: a plain label or text is not interactive.
-  {
-    name: 'interactive',
-    css: `:is(${ACTIONABLE}, :is(${ACTIONABLE}) *):not([inert], [inert] *):not(:disabled, [aria-disabled="true"])`,
-    dom: (el) =>
+  // element, not per type: a plain label or text is not interactive. The selector is written out
+  // in full: the rule is sent to the page as text.
+  interactive: {
+    filter: (el) =>
       !!el.closest(
         'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [onclick], [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="slider"], [role="spinbutton"], [role="textbox"], [role="combobox"], [role="searchbox"], [role="treeitem"]',
       ) &&
       !el.closest('[inert]') &&
       !el.matches(':disabled') &&
       el.getAttribute('aria-disabled') !== 'true',
-  },
-  {
-    name: 'invalid',
-    opposite: 'valid',
-    words: ['in error'],
-    css: '[aria-invalid="true"], :user-invalid',
-    dom: (el) =>
-      el.getAttribute('aria-invalid') === 'true' ||
-      (typeof (el as HTMLInputElement).checkValidity === 'function' &&
-        (el as HTMLInputElement).matches(':user-invalid')),
-  },
-  {
-    name: 'valid',
-    opposite: 'invalid',
-    css: ':not([aria-invalid="true"]):not(:user-invalid)',
-    dom: (el) => el.getAttribute('aria-invalid') !== 'true' && !el.matches(':user-invalid'),
-  },
-  {
-    name: 'busy',
-    css: '[aria-busy="true"]',
-    dom: (el) => !!el.closest('[aria-busy="true"]'),
-  },
-  {
-    name: 'pressed',
-    opposite: 'unpressed',
-    css: '[aria-pressed="true"]',
-    dom: (el) => el.getAttribute('aria-pressed') === 'true',
-  },
-  {
-    name: 'unpressed',
-    opposite: 'pressed',
-    css: '[aria-pressed="false"]',
-    dom: (el) => el.getAttribute('aria-pressed') === 'false',
-  },
-  {
-    name: 'current',
-    css: '[aria-current]:not([aria-current="false"])',
-    dom: (el) => !!el.getAttribute('aria-current') && el.getAttribute('aria-current') !== 'false',
-  },
-  // open and closed are not states: open/close are verbs whose outcomes are
-  // visible/hidden. minimized and maximized are; each type can define its own (judgment call: on
-  // the web, a closed disclosure or a data marker is minimized, fullscreen or a marker maximized).
-  {
-    name: 'minimized',
-    opposite: 'maximized',
-    css: 'details:not([open]), [data-minimized], [data-state="minimized"]',
-    dom: (el) =>
-      (el.tagName === 'DETAILS' && !el.hasAttribute('open')) ||
-      el.hasAttribute('data-minimized') ||
-      el.getAttribute('data-state') === 'minimized',
-  },
-  {
-    name: 'maximized',
-    opposite: 'minimized',
-    css: ':fullscreen, [data-maximized], [data-state="maximized"]',
-    dom: (el) =>
-      el.matches(':fullscreen') ||
-      el.hasAttribute('data-maximized') ||
-      el.getAttribute('data-state') === 'maximized',
-  },
-  {
-    name: 'unselected',
-    opposite: 'selected',
-    css: '[aria-selected="false"], option:not(:checked)',
-    dom: (el) =>
-      el.getAttribute('aria-selected') === 'false' ||
-      (el.tagName === 'OPTION' && !(el as HTMLOptionElement).selected),
-  },
-  {
-    name: 'optional',
-    opposite: 'required',
-    words: ['not required'],
-    css: ':is(input, select, textarea, [role="textbox"], [role="combobox"]):not([required]):not([aria-required="true"])',
-    dom: (el) => !(el as HTMLInputElement).required && el.getAttribute('aria-required') !== 'true',
-  },
-  {
-    name: 'filled',
-    opposite: 'empty',
-    words: ['has a value'],
-    // A control has a value when something is set (typed, chosen, ticked); a container when it holds
-    // any text or any control (empty Cells and Rows do not count).
-    // Written out in full: it is sent to the page as text.
-    dom: (el) => {
-      const CONTROL =
-        'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
-      if (el.matches(CONTROL)) {
-        const f = el as HTMLInputElement;
-        if (el.tagName === 'SELECT')
-          return [...(el as HTMLSelectElement).selectedOptions].some(
-            (o) => o.text.trim() !== '' || o.value !== '',
-          );
-        if (el.tagName === 'INPUT' && (f.type === 'checkbox' || f.type === 'radio')) return f.checked;
-        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (f.value ?? '') !== '';
-        const aria = el.getAttribute('aria-checked');
-        if (aria !== null) return aria === 'true' || aria === 'mixed';
-        return ((el as HTMLElement).innerText ?? el.textContent ?? '') !== '';
-      }
-      if (((el as HTMLElement).innerText ?? el.textContent ?? '').trim() !== '') return true;
-      return !!el.querySelector(CONTROL);
+    snapshot: (n) => {
+      let actionable = ACTION_ROLES.test(n.role);
+      try {
+        actionable ||= !!n.el.closest(ACTIONABLE);
+      } catch {}
+      return actionable && !n.states.includes('inert') && !n.states.includes('disabled');
     },
   },
-];
+  busy: { filter: (el) => !!el.closest('[aria-busy="true"]'), snapshot: (n) => n.states.includes('busy') },
+  current: {
+    filter: (el) => !!el.getAttribute('aria-current') && el.getAttribute('aria-current') !== 'false',
+    snapshot: (n) => n.states.includes('current'),
+  },
+  // ----- asked of a value: the runner tells its truth, or whether its reference resolved
+  true: { of: ON_VALUE },
+  false: { of: ON_VALUE },
+  truthy: { of: ON_VALUE },
+  falsy: { of: ON_VALUE },
+  resolved: { of: ON_VALUE },
+  // ----- asked of a step: the run's record of it answers
+  running: { of: ON_STEP },
+  finished: { of: ON_STEP },
+  passed: { of: ON_STEP },
+  failed: { of: ON_STEP },
+  // ----- asked of a kept picture: the comparison with the page answers
+  alike: { of: ['picture'] },
+};
 
-const BY_NAME = new Map(NEW_STATES.map((s) => [s.name, s]));
-
-export function stateDef(name: string): StateDef | undefined {
-  return BY_NAME.get(name);
+/** The shipped row of a state. */
+export function stateRow(name: string): StateRow | undefined {
+  return Object.hasOwn(STATE_TABLE, name) ? STATE_TABLE[name] : undefined;
 }
 
-/** The new states' names, for descriptions and checks. */
-export const NEW_STATE_NAMES = NEW_STATES.map((s) => s.name);
-
-/**
- * Every state a type's definition may give its own meaning: its state slots. An
- * empty slot uses the built-in meaning; a name not listed here is a typo and is refused.
- */
-export const STATE_SLOTS = [
-  'checked',
-  'unchecked',
-  'disabled',
-  'enabled',
-  'selected',
-  'expanded',
-  'collapsed',
-  'required',
-  'empty',
-  'focused',
-  'editable',
-  'visible',
-  'displayed',
-  'invisible',
-  'present',
-  ...NEW_STATE_NAMES,
-];
+/** What a state may be asked of: its row's say, else an element (a project's own state is one of an element). */
+export function stateAskedOf(name: string): readonly StateSubject[] {
+  return stateRow(name)?.of ?? ['element'];
+}

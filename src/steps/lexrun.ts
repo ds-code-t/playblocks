@@ -160,8 +160,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const loc = await deps.locate(d, within?.loc ?? deps.root);
       return nodesOf(loc);
     },
-    // read-only is the older reader's readonly state.
-    state: (n, s) => deps.state(n.loc, s === 'read-only' ? 'readonly' : s),
+    state: (n, s) => deps.state(n.loc, s),
     async relate(n, word, o, types) {
       switch (word) {
         case 'of': {

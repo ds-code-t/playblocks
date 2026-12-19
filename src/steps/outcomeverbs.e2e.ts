@@ -16,7 +16,7 @@ const PAGE = `
   <button onclick="this.parentElement.dataset.state = 'minimized'">Minimize</button>
   <button onclick="this.parentElement.dataset.state = 'maximized'">Maximize</button>
 </section>
-<div role="region" aria-label="Stuck">nothing to open</div>
+<div role="group" aria-label="Stuck">nothing to open</div>
 <div class="toast">Saved <button aria-label="Close" onclick="this.parentElement.remove()">x</button></div>`;
 
 async function open(): Promise<{ browser: Browser; page: Page }> {
@@ -54,12 +54,12 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   await run('close the "Help" Dialog');
   assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), false);
   // A window: its Minimize and Maximize buttons, then the state.
-  await run('minimize the "Chat" Region');
+  await run('minimize the "Chat" Pane');
   assert.equal(await page.locator('section').getAttribute('data-state'), 'minimized');
-  await run('maximize the "Chat" Region');
+  await run('maximize the "Chat" Pane');
   assert.equal(await page.locator('section').getAttribute('data-state'), 'maximized');
   // Nothing says how: a clear error that names the fix.
-  await assert.rejects(run('expand the "Stuck" Region'), /does not say how it is expanded/);
+  await assert.rejects(run('expand the "Stuck" Group'), /does not say how it is expanded/);
 });
 
 test('dismiss on a message closes the message, as close does, and the page stays open', async (t) => {

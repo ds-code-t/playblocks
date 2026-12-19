@@ -233,7 +233,7 @@ export interface StepAction {
   check?: 'ensure' | 'verify';
   /**
    * What is checked: a state (visible, hidden, enabled, disabled, checked, unchecked, focused,
-   * expanded, collapsed, required, selected, editable, readonly, empty), exists, contains, text,
+   * expanded, collapsed, required, selected, editable, read-only, empty), exists, contains, text,
    * value, title, url, compare (a value), count, none, dialog.
    */
   expect?: string;
@@ -1236,7 +1236,7 @@ function checkTextPlain(a: StepAction, adv?: string): string {
       return `${T(a.target)} has ${not ? 'no ' : art}${word}${a.value !== undefined ? ` ${V(a.value)}` : ''}`;
     }
     default:
-      return `${T(a.target)} is ${not ? 'not ' : ''}${a.expect === 'readonly' ? 'read-only' : a.expect}`;
+      return `${T(a.target)} is ${not ? 'not ' : ''}${a.expect}`;
   }
 }
 

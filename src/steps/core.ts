@@ -403,3 +403,8 @@ export function timeUnits(cwd: string = process.cwd()): { unit: string; many: st
 export function stepDefinitions(cwd: string = process.cwd(), chain: string[] = profileChain()): Definitions {
   return stepEngine(cwd, chain).defs;
 }
+
+/** Does a word of the grammar in force carry a tag (a word's group is its first tag)? */
+export function carriesTag(kind: string, key: string, tag: string): boolean {
+  return stepDefinitions().words.some((w) => w.kind === kind && w.key === key && !!w.tags?.includes(tag));
+}

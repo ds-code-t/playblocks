@@ -1100,7 +1100,7 @@ export function valueState(v: unknown, state: string): boolean {
       return s.trim() === '';
     default:
       throw new PbError('E_INPUT', `"${state}" is a state of elements, not of values`, {
-        possibleCause: 'this may be because values take the states empty and blank (batch 24)',
+        possibleCause: 'this may be because values take the states empty and blank',
       });
   }
 }

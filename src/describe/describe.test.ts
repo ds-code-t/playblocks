@@ -202,7 +202,7 @@ test('descriptions: contains as a relation, states as filters after the type', a
     false,
     'a quoted text stays the text filter',
   );
-  assert.deepEqual(parseDescription('the Links that are not displayed').states, ['invisible']);
+  assert.deepEqual(parseDescription('the Links that are not displayed').states, ['not displayed']);
   assert.deepEqual(parseDescription('the displayed Links').states, ['displayed']);
   assert.deepEqual(parseDescription('the Buttons that are visible').states, ['visible']);
 });

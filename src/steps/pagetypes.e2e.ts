@@ -23,7 +23,7 @@ test('a label wrapped round a dropdown names it by its own words, not the option
     await ok('select "Spain" from the "Country" Dropdown');
     assert.equal(await page.locator('select').first().inputValue(), 'Spain');
     await ok('ensure the "Country" Dropdown is displayed');
-    registerCategory('Picker', { query: 'css=select.pick' });
+    registerCategory('Picker', { query: 'css=select.pick', tags: ['choosable'] });
     await ok('select "LG" from the "Size" Picker');
     assert.equal(await page.locator('select.pick').inputValue(), 'LG');
     await ok('ensure the "Size" Picker is displayed');
@@ -102,6 +102,7 @@ test('named variants, lowercase_Type in steps, sub-definitions never named', asy
     // A project's own named variants bring their own state slots.
     registerCategory('Toggle box', {
       roles: ['checkbox', 'switch'],
+      tags: ['checkable'],
       variants: {
         fancy: { find: 'css=.fancy', states: { checked: '.is-on' } },
       },

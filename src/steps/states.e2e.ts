@@ -40,7 +40,11 @@ test("states: checks and filters for the new states, and an element type's own w
     await ok('click the pressed Button');
     await ok('ensure the unselected Tab is "Two"');
     // An element type that shows "invalid" its own way (a class), inherited like the rest.
-    registerCategory('Card field', { roles: ['textbox'], states: { invalid: '.pb-err' } });
+    registerCategory('Card field', {
+      roles: ['textbox'],
+      tags: ['settable'],
+      states: { invalid: '.pb-err' },
+    });
     await ok('ensure the "Card" Card Field is invalid');
     // The snapshot agrees, on any surface's markup.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());
@@ -48,6 +52,59 @@ test("states: checks and filters for the new states, and an element type's own w
     assert.equal(query(snap, 'the pressed Button').length, 1);
     assert.equal(query(snap, 'the current Link').length, 1);
     assert.equal(query(snap, 'the inert Button', { mode: 'full' }).length, 1);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('every state of an element is told by its row of the state table, as a check and as a filter, both ways', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <label>Agree <input type="checkbox" checked></label><label>News <input type="checkbox"></label>
+      <label>Name <input required value="Ada"></label><label>Code <input readonly></label>
+      <label>Off <input disabled></label>
+      <select aria-label="Size"><option>S</option><option selected>M</option></select>
+      <button aria-expanded="true">More</button><button aria-expanded="false">Less</button>
+      <details><summary>Notes</summary>n</details>
+      <div aria-busy="true"><button>Loading</button></div>
+      <table><tr><td>Ann</td><td></td></tr></table>`);
+    const ok = (s: string) => runSentence(page, s, { timeout: 2000 });
+    const no = (s: string) => assert.rejects(runSentence(page, s, { timeout: 800 }), s);
+    for (const [line, turned] of [
+      ['ensure the "Agree" Checkbox is checked', 'ensure the "News" Checkbox is checked'],
+      ['ensure the "News" Checkbox is unchecked', 'ensure the "Agree" Checkbox is unchecked'],
+      ['ensure the "Name" Textbox is required', 'ensure the "Code" Textbox is required'],
+      ['ensure the "Code" Textbox is optional', 'ensure the "Name" Textbox is optional'],
+      ['ensure the "Code" Textbox is read-only', 'ensure the "Name" Textbox is read-only'],
+      ['ensure the "Name" Textbox is editable', 'ensure the "Code" Textbox is editable'],
+      ['ensure the "Off" Textbox is disabled', 'ensure the "Name" Textbox is disabled'],
+      ['ensure the "Name" Textbox is enabled', 'ensure the "Off" Textbox is enabled'],
+      ['ensure the "Name" Textbox is filled', 'ensure the "Code" Textbox is filled'],
+      ['ensure the "Code" Textbox is empty', 'ensure the "Name" Textbox is empty'],
+      ['ensure the "M" Option is selected', 'ensure the "S" Option is selected'],
+      ['ensure the "More" Button is expanded', 'ensure the "Less" Button is expanded'],
+      ['ensure the "Less" Button is collapsed', 'ensure the "More" Button is collapsed'],
+      ['ensure the "Loading" Button is busy', 'ensure the "More" Button is busy'],
+      ['ensure the 1st Cell is filled', 'ensure the 2nd Cell is filled'],
+    ]) {
+      await ok(line);
+      await no(turned);
+    }
+    // As filters, before the type and after it.
+    await ok('ensure the checked Checkbox is the "Agree" Checkbox');
+    await ok('ensure the read-only Textbox is the "Code" Textbox');
+    await ok('ensure the 1st Textbox that is not required is the "Code" Textbox');
+    await ok('ensure the collapsed Button is the "Less" Button');
+    await ok('ensure the empty Cell is the 2nd Cell');
+    // Focused: what has the focus now.
+    await page.focus('input[readonly]');
+    await ok('ensure the "Code" Textbox is focused');
+    await no('ensure the "Name" Textbox is focused');
   } finally {
     await browser.close();
   }

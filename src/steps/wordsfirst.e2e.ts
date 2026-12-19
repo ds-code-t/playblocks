@@ -229,6 +229,7 @@ test('profiles: a profile in force by the setting, its type branching by the mat
     join(dir, 'profiles', 'Shop', 'types.selectors.yaml'),
     `categories:
   Picker:
+    tags: [choosable]
     variants:
       - { name: native, query: "css=select" }
       - name: custom
@@ -249,11 +250,11 @@ test('profiles: a profile in force by the setting, its type branching by the mat
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Blue</li>
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Red</li>
     </ul>`);
-  // Not in force: no Picker type. An unknown name goes to Custom * (the <picker> tag), which finds
-  // nothing here, so the step fails by timing out.
+  // Not in force: no Picker type. An unknown name is the fallback type's, which carries only
+  // placed, so the line is refused naming the Picker type.
   await assert.rejects(
     runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),
-    /Picker|Timeout/,
+    /the Picker type does not carry/,
   );
   profile('Shop');
   await runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 3000 });

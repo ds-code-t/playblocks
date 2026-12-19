@@ -25,7 +25,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Checkbox` | A box that is ticked or not. | `click the "I agree" Checkbox` | src/describe/catalog.ts |
 | `Child` | An element directly inside the one on its left. | `click the 1st Child of the "Menu" List` | src/backbone/definitions.ts |
 | `Clip` | A picture of part of the page, kept to compare with later. | `ensure the "Checkout" Clip is alike` | src/backbone/definitions.ts |
-| `Clock` | The page's clock, which a test may stop and move on. | `advance the Clock by 2 minutes` | src/backbone/definitions.ts |
+| `Clock` | The page's clock, which a test may stop, set and move on. | `advance the Clock by 2 minutes` | src/backbone/definitions.ts |
 | `Close Button` | The button, often an X, that closes something. | `click the Close Button in the Dialog` | src/describe/catalog.ts |
 | `Column` | The cells of one column, named by its header. | `ensure every Cell of the "Status" Column is "Done"` | src/describe/catalog.ts |
 | `Column Header` | The title of one column. | `click the "Price" Column Header` | src/describe/catalog.ts, profile angular-material (built in), profile mui (built in), profile ag-grid (built in), profile kendo (built in), profile devextreme (built in) |

@@ -2998,7 +2998,11 @@ export const WORDS: WordDef[] = [
         'navigate to the "Kitchen" Page',
         { tags: ['placed'] },
       ],
-      Clock: ["The page's clock, which a test may stop and move on.", 'advance the Clock by 2 minutes'],
+      Clock: [
+        "The page's clock, which a test may stop, set and move on.",
+        'advance the Clock by 2 minutes',
+        { tags: ['settable'] },
+      ],
       Download: ['A file the browser downloaded.', 'wait for a Download'],
       Request: ['A call the page made to a server.', 'wait for a Request containing "/api/orders"'],
       Profile: ['A named profile of the project.', 'run "Checkout" using the "admin" Profile'],

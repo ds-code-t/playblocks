@@ -333,7 +333,7 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
         if (!word) continue;
         // A verb acts on things: a value it acts on (a cookie, a saved name) is asked nothing.
         const things = saidOf(actedOn(engine, r, word)).filter((x) => x.is !== 'value');
-        ask('verb', word.key, r.at, things);
+        ask('verb', word.key, r.at, things, { holds: 'thing' });
         ask('adverb', r.adverb, r.at, [{ is: 'word', kind: 'verb', key: word.key }]);
       }
     }

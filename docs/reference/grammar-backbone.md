@@ -780,7 +780,7 @@ a kind of thing on the page, or in the data
 | `App` | one: `App`, many: `Apps`° |  |  | outside, placed, windowed | A desktop app or a named app of the project. |
 | `Browser` | one: `Browser`, many: `Browsers`° |  |  | outside, placed, windowed | A browser, with its tabs, settings, cookies and storage. |
 | `Page` | one: `Page`, many: `Pages`° |  |  | outside, placed | A page of the browser, or a named page of the project. |
-| `Clock` | one: `Clock`, many: `Clocks`° |  |  | outside | The page's clock, which a test may stop and move on. |
+| `Clock` | one: `Clock`, many: `Clocks`° |  |  | outside, settable | The page's clock, which a test may stop, set and move on. |
 | `Download` | one: `Download`, many: `Downloads`° |  |  | outside | A file the browser downloaded. |
 | `Request` | one: `Request`, many: `Requests`° |  |  | outside | A call the page made to a server. |
 | `Profile` | one: `Profile`, many: `Profiles`° |  |  | outside | A named profile of the project. |

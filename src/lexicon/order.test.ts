@@ -3,7 +3,7 @@
 // without it fails the comparison, saying so.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareValues, orderHolds, valueTypeTags } from './index.ts';
+import { compareValues, orderHolds } from './index.ts';
 
 test('the order words: numbers, ordered value types, and text only alphabetically', () => {
   assert.equal(orderHolds('greater than', '12', '3'), true);
@@ -26,23 +26,4 @@ test('the length words: text by its characters, a list by its items', () => {
   assert.equal(orderHolds('shorter than', 'Bob', '4'), true);
   assert.equal(orderHolds('longer than', ['a', 'b'], 1), true);
   assert.throws(() => orderHolds('longer than', 5, 3), /has none/);
-});
-
-test('the shipped value types carry their tags; a variant keeps its parent’s', () => {
-  for (const n of [
-    'number',
-    'money',
-    'date',
-    'time',
-    'duration',
-    'size',
-    'length',
-    'percentage',
-    'dollar-sign',
-    'megabyte',
-  ])
-    assert.deepEqual(valueTypeTags(n), ['orderable'], n);
-  for (const n of ['email', 'url', 'path', 'phone', 'zip-code', 'address', 'uuid'])
-    assert.deepEqual(valueTypeTags(n), ['sized'], n);
-  assert.deepEqual(valueTypeTags('color'), []);
 });

@@ -10,7 +10,7 @@
 import { endAt, type Engine, lookup, type Reading, type ReadingNode, read } from '../backbone/index.ts';
 import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
-import { getCategory, categoryWord } from '../describe/index.ts';
+import { getCategory, categoryWord, stateAskedOf } from '../describe/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
@@ -462,7 +462,7 @@ function thingOf(r: N, c: BindCtx): Operand {
     if (t.quant === 'every' && !pos.to) t.nth = pos;
     else t.position = pos;
   }
-  for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: stateName(s) });
+  for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: s });
   if (r.name !== undefined) {
     const nv = litValue(r.name as string);
     // A pattern in front of a type is its identifier's: `the /^Na/ Textbox`.
@@ -528,15 +528,12 @@ interface Bound {
   special?: Partial<StepAction>;
 }
 
-/** A state word as the runner names it (`read-only` is its `readonly`). */
-const stateName = (s: string): string => (s === 'read-only' ? 'readonly' : s);
-
 const not = (cl: Claim, yes: unknown): Claim => (yes ? ({ ...cl, not: !cl.not } as Claim) : cl);
 
 function stateClaim(r: Reading, c: BindCtx): Claim {
   if (typeof r === 'string') {
     if (r === 'present') return { kind: 'exists' };
-    return { kind: 'state', state: stateName(r) };
+    return { kind: 'state', state: r };
   }
   if (idOf(r) === 'state.group') return stateClaim(r.group as Reading, c);
   if (idOf(r) === 'states')
@@ -1099,15 +1096,13 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
         ...(b.claim.not ? { not: true } : {}),
       };
   }
-  // A written text with a state only an element has (`"PlayBlocks" is not displayed`): the thing
-  // called that, as the older reader read it (`the "PlayBlocks" Element`).
+  // A written text with a state only an element has (`"Save" is enabled`): the thing called that
+  // (`the "Save" Element`). The state table says what each state may be asked of.
   if (
     subject.kind === 'value' &&
     subject.quote === 'double' &&
     b.claim.kind === 'state' &&
-    !['true', 'false', 'truthy', 'falsy', 'resolved', 'blank', 'empty', 'valid', 'invalid'].includes(
-      b.claim.state,
-    )
+    !stateAskedOf(b.claim.state).includes('value')
   )
     subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
   if (b.past) return pastOf2(base, subject, b, r, c);
@@ -1584,7 +1579,7 @@ defineBinder('wait for', (v) => {
       ...many(n.filters).flatMap((f) => (isNode(f) && isNode(f.claim) ? many(f.claim.states) : [])),
     ]
       .map((x) => str(x))
-      .find((x) => x === 'finished' || x === 'running' || x === 'passed' || x === 'failed');
+      .find((x) => !!x && stateAskedOf(x).includes('step'));
     return { verb: 'wait', value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
   }
   // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
@@ -2134,7 +2129,8 @@ function truthOf(a: StepAction): Pick<StepAction, 'value' | 'truth' | 'negate'> 
   const v = valueText(ch.subject);
   const cl = ch.claim;
   if (cl.kind === 'valued') return { value: v, truth: cl.not ? 'novalue' : 'value' };
-  if (cl.kind === 'state' && ['true', 'truthy', 'false', 'falsy', 'resolved'].includes(cl.state)) {
+  // A state asked only of a value, whose truth the runner tells (`empty` and `blank` are the evaluator's).
+  if (cl.kind === 'state' && stateAskedOf(cl.state).every((x) => x === 'value')) {
     const falseish = cl.state === 'false' || cl.state === 'falsy';
     if (cl.state === 'resolved') return { value: v, truth: 'resolved', ...(cl.not ? { negate: true } : {}) };
     return { value: v, truth: falseish !== !!cl.not ? 'false' : 'true' };

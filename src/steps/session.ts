@@ -750,9 +750,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
               `${e.file}: category "${name}": ${p.key} is ${(p.values as string[]).map((x) => `"${x}"`).join(' or ')}`,
             );
         }
-      // Its tags (and its variants') are tags of the library in force.
-      const { checkTypeTags } = await import('./tags.ts');
-      checkTypeTags(name, def, e.file, root);
+      // Its tags and states (and its variants') are tags and states in force.
+      const { checkTypeWords } = await import('./tags.ts');
+      checkTypeWords(name, def, e.file, root);
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => TYPE_KEYS.has(k) && x !== undefined),
       );

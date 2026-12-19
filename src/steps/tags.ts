@@ -1,4 +1,5 @@
-// Tags in a project: the tag library in force, a type's tags checked against it as the type loads,
+// Tags in a project: the tag library in force, a type's tags and states checked against the grammar
+// in force as the type loads,
 // a verb done a tag's own way, and what fits a selected block. Whether a word fits where it stands
 // has one answer, the grammar's (`misfits` and `lacks` in src/backbone/fits.ts, asked of a reading):
 // the reader refuses a line with a word that does not fit, and what the menus grey is the same
@@ -21,8 +22,8 @@ import { stepDefinitions, stepEngine } from './core.ts';
 import { VERBS } from './grammar.ts';
 
 /** The tag library in force: every tag by name. */
-function tagLibrary(cwd?: string, chain?: string[]): Record<string, TagDef> {
-  return stepDefinitions(cwd, chain).tags ?? {};
+function tagLibrary(): Record<string, TagDef> {
+  return stepDefinitions().tags ?? {};
 }
 
 /** A verb done a tag's way: the first of the type's tags (in its order) whose tag has a way for it. */
@@ -41,18 +42,23 @@ export function tagWay(
 }
 
 /**
- * A type's tags, and its variants' at every depth, are tags of the library in force: one that is
- * not fails the type's loading, naming it. `chain` is the profile chain the type is loaded under.
+ * A type's words are words in force, and its variants' at every depth: each tag it carries is a tag
+ * of the library, and each state its `states` part says how it shows is a state of the grammar (a
+ * project's own state too). One that is not fails the type's loading, naming it. There is no list of
+ * states to check against: the grammar's registry is the one. `chain` is the profile chain the type
+ * is loaded under.
  */
-export function checkTypeTags(
+export function checkTypeWords(
   name: string,
-  def: { tags?: unknown; variants?: unknown },
+  def: { tags?: unknown; states?: unknown; variants?: unknown },
   where: string,
   cwd?: string,
   chain?: string[],
 ): void {
-  const library = tagLibrary(cwd, chain);
-  const visit = (d: { tags?: unknown; variants?: unknown }, path: string) => {
+  const defs = stepDefinitions(cwd, chain);
+  const library = defs.tags ?? {};
+  const states = new Set(defs.words.filter((w) => w.kind === 'state').map((w) => w.key));
+  const visit = (d: { tags?: unknown; states?: unknown; variants?: unknown }, path: string) => {
     for (const t of Array.isArray(d.tags) ? (d.tags as unknown[]) : [])
       if (typeof t === 'string' && !library[t])
         throw new PbError(
@@ -64,6 +70,18 @@ export function checkTypeTags(
               .map(([k]) => k),
             possibleCause:
               'this may be because the tag is spelt another way, or because no profile in force adds it (a profile adds tags in its grammar.json, under tags)',
+          },
+        );
+    const own = d.states && typeof d.states === 'object' ? Object.keys(d.states) : [];
+    for (const st of own)
+      if (!states.has(st))
+        throw new PbError(
+          'E_INPUT',
+          `${where}: the type "${name}"${path} says how "${st}" shows, which is no state of the grammar`,
+          {
+            candidates: [...states],
+            possibleCause:
+              'this may be because the state is spelt another way, or because no profile in force defines it (a project adds a state in its grammar.json, under words, with kind state)',
           },
         );
     for (const v of variantList(d.variants as Variants | undefined))
@@ -92,9 +110,17 @@ function firstThing(r: unknown): { type: string } | undefined {
   return undefined;
 }
 
-/** Whether a word's need, whatever it holds on its right, is met by what it would be said of. */
+/**
+ * Whether a word's need, whatever it holds on its right, is met by what it would be said of. A verb
+ * is said of the thing it acts on: its need is the one for a thing.
+ */
 function unfit(engine: Engine, word: WordDef, said: SaidOf): string | undefined {
-  const holds = typeof word.needs === 'string' ? [undefined] : (['thing', 'value'] as const);
+  const holds =
+    typeof word.needs === 'string'
+      ? [undefined]
+      : word.kind === 'verb'
+        ? (['thing'] as const)
+        : (['thing', 'value'] as const);
   let tag: string | undefined;
   for (const h of holds) {
     tag = lacks(engine, word, said, { holds: h });

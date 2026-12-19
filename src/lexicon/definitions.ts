@@ -10,7 +10,9 @@
 // - coupling words over values (`containing`, `equaling`, `starting with`, ...), definable per what
 //   they hold (text, a number, a regex), per type, variant and profile;
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;
-// - acting words (`ensure`, `verify`): hard or soft.
+// - acting words (`ensure`, `verify`): hard or soft;
+// - states (`archived`, `checked`): how a state shows, where a profile or a project says it its own
+//   way; the shipped default of each is its row in the state table (src/describe/states.ts).
 // An override of a core word (every, any, no, ensure, verify) is reported by `coreOverrides`, so
 // the run log and the Workbench note it: it changes every test that uses it.
 //
@@ -59,11 +61,20 @@ export interface ActingDef {
   soft: boolean;
 }
 
+/**
+ * A state's meaning: how it shows, as a type's `states` part writes it: a CSS selector, a query, or
+ * `builtin:<state>` for another state's shipped way.
+ */
+interface StateShows {
+  shows: string;
+}
+
 interface Kinds {
   modifier: Modifier;
   coupling: Coupling;
   quantifier: QuantifierDef;
   acting: ActingDef;
+  state: StateShows;
 }
 type Kind = keyof Kinds;
 
@@ -288,7 +299,7 @@ ship('acting', 'ensure', { soft: false });
 ship('acting', 'verify', { soft: true });
 
 /** The kinds of meaning a definitions file may give (principle 22). */
-export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting'];
+export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting', 'state'];
 
 /**
  * A word's meaning given as data, as a profile's or the project's grammar.json writes it under
@@ -296,7 +307,9 @@ export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'act
  *
  * - `{ like: "<word>" }`: mean what that word of the same kind means (any kind);
  * - `{ soft: true | false }`: an acting word that notes and goes on, or stops the test;
- * - `{ atLeast: n, atMost: n }`: a quantifier that passes when that many members pass.
+ * - `{ atLeast: n, atMost: n }`: a quantifier that passes when that many members pass;
+ * - `{ shows: "<selector or query>" }`: a state, told by what an element matches (a state may also
+ *   be `like` another state: it then shows as that one does).
  *
  * `type`, `variant` and `holds` narrow where it applies, as with defineDefinition. Nothing else is
  * read, and a meaning that cannot be made is an error naming its key: a file never half-loads.
@@ -314,17 +327,28 @@ export function defineMeaning(
     fail(`is not "<kind>:<word>" with a kind of ${MEANING_KINDS.join(', ')}`);
   const kind = m![1] as Kind;
   const word = m![2];
-  const known = ['like', 'soft', 'atLeast', 'atMost', 'type', 'variant', 'holds'];
+  const known = ['like', 'soft', 'atLeast', 'atMost', 'shows', 'type', 'variant', 'holds'];
   const extra = Object.keys(data).filter((k) => !known.includes(k));
   if (extra.length) fail(`has ${extra.join(', ')}, which a meaning does not take (${known.join(', ')})`);
   const scope = { type: data.type as string | undefined, variant: data.variant as string | undefined };
   const holds = data.holds as Holds | undefined;
   if (holds !== undefined && !['text', 'number', 'regex', 'element'].includes(holds))
     fail('holds text, number, regex or element only');
-  const ways = ['like', 'soft', 'atLeast'].filter((k) => k in data || (k === 'atLeast' && 'atMost' in data));
-  if (ways.length !== 1) fail('gives exactly one of like, soft, or atLeast and atMost');
+  const ways = ['like', 'soft', 'atLeast', 'shows'].filter(
+    (k) => k in data || (k === 'atLeast' && 'atMost' in data),
+  );
+  if (ways.length !== 1) fail('gives exactly one of like, soft, shows, or atLeast and atMost');
   let def: Kinds[Kind];
-  if ('like' in data) {
+  if (kind === 'state') {
+    // A state like another shows as that one does: its shipped way, by name.
+    const shows = 'like' in data ? `builtin:${String(data.like)}` : data.shows;
+    if (typeof shows !== 'string' || !shows.trim() || !('like' in data || 'shows' in data))
+      fail('gives a state shows (a selector or a query), or like another state');
+    def = { shows: (shows as string).trim() };
+  } else if ('shows' in data) {
+    fail('gives shows to a state only');
+    return;
+  } else if ('like' in data) {
     if (typeof data.like !== 'string') fail('names the word it is like as text');
     const src = definitionOf(kind, data.like as string, {
       ...scope,

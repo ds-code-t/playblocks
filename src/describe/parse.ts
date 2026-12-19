@@ -3,10 +3,9 @@
 //   the last "View" Link in the "Orders" Table
 //   the checked "Remember me" Checkbox
 //   the Textbox near "Email"        the Button containing "Sav"
-import { NEW_STATE_NAMES } from './states.ts';
 import type { MatchMode } from './match.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryWord, customCategory, getCategory } from './categories.ts';
+import { categoryWord, customCategory, getCategory, isStateWord } from './categories.ts';
 
 type Relation =
   | 'in'
@@ -87,41 +86,6 @@ export interface Description {
    */
   variant?: string;
 }
-
-const STATES: string[] = [
-  'checked',
-  'unchecked',
-  'disabled',
-  'enabled',
-  'selected',
-  'expanded',
-  'collapsed',
-  'required',
-  'empty',
-  'focused',
-  'editable',
-  'read-only',
-  // The predicate words: visible and displayed (shown), invisible (present but
-  // not shown). As filters they keep those of the set.
-  'visible',
-  'displayed',
-  'invisible',
-  // The states: src/describe/states.ts.
-  ...NEW_STATE_NAMES,
-];
-
-/** The filter a "not" turns a state into ("not displayed" keeps the hidden ones). */
-const OPPOSITE: Record<string, string> = {
-  displayed: 'invisible',
-  visible: 'invisible',
-  invisible: 'visible',
-  checked: 'unchecked',
-  unchecked: 'checked',
-  enabled: 'disabled',
-  disabled: 'enabled',
-  expanded: 'collapsed',
-  collapsed: 'expanded',
-};
 
 const ORDINAL_WORDS: Record<string, number> = {
   first: 1,
@@ -265,9 +229,8 @@ function parseHead(tokens: Token[], src: string): Description {
       d.ordinal = ord;
       continue;
     }
-    if (STATES.includes(w) && !words.length) {
-      // read-only is written with its dash and kept under the hood as readonly (the state's key).
-      d.states.push(w === 'read-only' ? 'readonly' : w);
+    if (isStateWord(w) && !words.length) {
+      d.states.push(w);
       continue;
     }
     // containing "Sav": the text filter. with only relates things, and `with the text`, `with the
@@ -284,8 +247,9 @@ function parseHead(tokens: Token[], src: string): Description {
       const neg = tokens[k]?.text.toLowerCase() === 'not';
       if (neg) k++;
       const st = tokens[k]?.text.toLowerCase();
-      if (st && !tokens[k].quoted && STATES.includes(st)) {
-        d.states.push(neg ? (OPPOSITE[st] ?? `not ${st}`) : st);
+      if (st && !tokens[k].quoted && isStateWord(st)) {
+        // `not` in front of a state keeps what is not in it (the engines read `not <state>`).
+        d.states.push(neg ? `not ${st}` : st);
         i = k;
         continue;
       }
@@ -422,7 +386,8 @@ export function formatDescription(d: Description): string {
   if (d.selector) return `${lead() || 'the'} @${d.selector}`;
   const parts = [lead()].filter(Boolean);
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
-  parts.push(...d.states.map((x) => (x === 'readonly' ? 'read-only' : x)));
+  // A state stands in front of the type; one that is denied stands after it, as a claim.
+  parts.push(...d.states.filter((x) => !x.startsWith('not ')));
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
   // A pattern goes in front of the type: `the /^Case/ Field`.
   const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
@@ -434,6 +399,8 @@ export function formatDescription(d: Description): string {
     const word = d.match === 'starts' ? 'starting with' : d.match === 'ends' ? 'ending with' : 'containing';
     parts.push(word, quote(d.text));
   }
+  for (const x of d.states.filter((s) => s.startsWith('not ')))
+    parts.push(d.plural || d.every ? 'that are' : 'that is', x);
   if (d.where !== undefined) parts.push('where the query is', quote(d.where));
   d.context.forEach((c, k) => {
     const next = d.context[k + 1];

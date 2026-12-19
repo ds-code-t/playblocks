@@ -1,7 +1,5 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
 import {
-  ACTION_ROLES,
-  ACTIONABLE,
   categoryWord,
   type Description,
   getCategory,
@@ -9,6 +7,8 @@ import {
   type MatchMode,
   parseDescription,
   textMatches,
+  stateRow,
+  stateShows,
 } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
@@ -65,9 +65,15 @@ function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode
   return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));
 }
 
-/** Whether a node shows a state (the opposites and element-type selectors included). */
+/**
+ * Whether a node shows a state: what a type, a profile or the project says of it here (`own`, a
+ * selector on the canonical markup), else the state's snapshot rule in the state table. `not
+ * <state>` holds where the state does not.
+ */
 export function stateOk(n: SNode, s: string, own?: string): boolean {
-  // An element type's own way of showing the state (Category.states), on the canonical markup.
+  if (s.startsWith('not ')) return !stateOk(n, s.slice(4), own);
+  // Another state's shipped way, by name.
+  if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length));
   if (own) {
     try {
       return n.el.matches(own);
@@ -75,47 +81,7 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
       return false;
     }
   }
-  switch (s) {
-    case 'interactive': {
-      // Something a person acts on (or inside one), and can act on now.
-      let actionable = ACTION_ROLES.test(n.role);
-      try {
-        actionable ||= !!n.el.closest(ACTIONABLE);
-      } catch {}
-      return actionable && !n.states.includes('inert') && !n.states.includes('disabled');
-    }
-    case 'valid':
-      return !n.states.includes('invalid');
-    case 'unselected':
-      return !n.states.includes('selected') && (n.tag === 'option' || n.el.hasAttribute('aria-selected'));
-    case 'optional':
-      return (
-        !n.states.includes('required') &&
-        /^(textbox|searchbox|combobox|spinbutton|listbox|checkbox|radio)$/.test(n.role)
-      );
-    case 'open':
-      return n.states.includes('open') || n.states.includes('expanded');
-    case 'closed':
-      return n.states.includes('closed') || n.states.includes('collapsed');
-    case 'filled':
-      return !!n.value;
-    case 'enabled':
-      return !n.states.includes('disabled');
-    case 'editable':
-      return !n.states.includes('disabled') && !n.states.includes('readonly');
-    case 'empty':
-      return !n.value;
-    case 'focused':
-      return n.el.hasAttribute('data-pb-focused');
-    // Shown or not, from the node's level.
-    case 'visible':
-    case 'displayed':
-      return n.level === 'visible';
-    case 'invisible':
-      return n.level === 'hidden';
-    default:
-      return n.states.includes(s);
-  }
+  return stateRow(s)?.snapshot?.(n) ?? n.states.includes(s);
 }
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
@@ -236,6 +202,9 @@ export function matchDescription(
   const fromQuery = cat?.query
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
     : undefined;
+  // How a state shows for this type, when something nearer than its shipped row says.
+  const shows = (state: string): string | undefined =>
+    stateShows(state.replace(/^not /, ''), d.category, d.variant)?.value;
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
@@ -243,7 +212,7 @@ export function matchDescription(
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
-    return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
+    return d.states.every((s) => stateOk(n, s, shows(s)));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order.
@@ -257,9 +226,7 @@ export function matchDescription(
       const inPool = new Set(pool);
       const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
         .found.map((e) => snap.byEl.get(e))
-        .filter(
-          (n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, cat.states?.[s])),
-        );
+        .filter((n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s))));
       const all =
         (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);

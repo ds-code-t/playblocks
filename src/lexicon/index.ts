@@ -113,6 +113,7 @@ export {
   type Locale,
   useBlanks,
   useLocale,
+  profilesInForce,
   useProfilesInForce,
   zipExists,
   zipState,

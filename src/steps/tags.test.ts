@@ -235,6 +235,26 @@ test('the reader and sentence.fits give one answer through the operations', asyn
   assert.equal(fits['state:required'], undefined);
 });
 
+test('Element is judged like any type: the reader, the thing and the phrase give one answer for every verb with a need', () => {
+  const engine = stepEngine();
+  const greyed = tagFits({ thing: 'the "X" Element' }).words;
+  const verbs = engine.defs.words.filter((w) => w.kind === 'verb' && w.needs);
+  assert.ok(verbs.length >= 10);
+  for (const w of verbs) {
+    const example = w.example ?? '';
+    const r = read(engine, example, { hints: false });
+    const type = r.ok ? firstType(r.reading) : undefined;
+    if (!type) continue;
+    const line = example.replace(type, 'Element');
+    const plain = read(engine, line, { hints: false, fits: false });
+    const forIt = plain.ok && misfits(engine, plain.reading).some((m) => m.word === w.key);
+    assert.equal(forIt, !!greyed[`verb:${w.key}`], `${line}: the thing`);
+    assert.equal(forIt, !!tagFits({ phrase: example }).types.element, `${line}: the phrase`);
+    // Element carries only placed, so a verb that needs another tag is refused on it.
+    assert.equal(forIt, w.needs !== 'placed', line);
+  }
+});
+
 test("a value type's variant keeps the tags of the type it is a variant of; the root's own are not handed down", () => {
   defineValueType({ name: 'ticket-ref', pattern: 'T-\\d+', tags: ['sized'], from: 'a test' });
   defineValueType({

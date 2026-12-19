@@ -15,11 +15,11 @@
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
 import type { MOUSE_PATHS, SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
-import { pluralOf } from '../lexicon/index.ts';
+import { definitionOf, pluralOf, profilesInForce } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
-import { STATE_SLOTS } from './states.ts';
+import { stateRow } from './states.ts';
 import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 
 /** The routes quoted words can take to an element of a type (words first). */
@@ -442,7 +442,11 @@ function checkVariants(name: string, vs: Variant[]): void {
   }
 }
 
-/** A definition's slots are the known ones: a state or word slot by another name is a typo. */
+/**
+ * A definition's slots are the known ones: a word slot by another name is a typo. Its state slots
+ * are state words of the grammar in force, which the loader checks there (`checkTypeWords` in
+ * src/steps/tags.ts): no list of states is kept here to check against.
+ */
 function checkSlots(
   name: string,
   d: {
@@ -473,13 +477,6 @@ function checkSlots(
       possibleCause:
         'this may be because the base is the type it is a kind of (element when unset; thing for what does not live on a screen)',
     });
-  for (const st of Object.keys(d.states ?? {}))
-    if (!STATE_SLOTS.includes(st))
-      throw new PbError('E_INPUT', `category "${name}": unknown state slot "${st}"`, {
-        candidates: STATE_SLOTS,
-        possibleCause:
-          'the slot name may be misspelt (the state slots are the state words a step can use: checked, selected, displayed, ...)',
-      });
   for (const w of Object.keys(d.words ?? {}))
     if (!(WORD_SLOTS as readonly string[]).includes(w))
       throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
@@ -748,6 +745,29 @@ export function slotOf(
   return undefined;
 }
 
+/**
+ * How a state shows here, when something nearer than its shipped row says, nearest first: the
+ * variant's `states` part, the type's, a type it is a kind of, then the meaning a profile in force
+ * or the project gives the state word (`state:<word>` in a grammar file). The value is a CSS
+ * selector, a query, or `builtin:<state>` for another state's shipped row. Undefined: the shipped
+ * row of the state table.
+ */
+export function stateShows(
+  state: string,
+  type?: string,
+  variant?: string,
+): { value: string; from: string } | undefined {
+  const slot = slotOf(type, 'states', state, variant);
+  if (slot) return slot;
+  const meant = definitionOf('state', state, { type, variant, profiles: profilesInForce() });
+  return meant ? { value: meant.def.shows, from: meant.from } : undefined;
+}
+
+/** Is this word a state: one with a shipped row, or one a profile in force or the project gives a meaning. */
+export function isStateWord(word: string): boolean {
+  return !!stateRow(word) || !!definitionOf('state', word, { profiles: profilesInForce() });
+}
+
 /** The root of the element types: every type is a kind of it. */
 const ROOT = 'thing';
 /** What a type is a kind of when it names no base: anything on a screen. */
@@ -791,6 +811,33 @@ export function typeTags(type: string | undefined, variant?: string): string[] {
     vs = variantList(v.variants);
   }
   return [...new Set(out)];
+}
+
+const rolesBy = new WeakMap<object, Map<string, Set<string>>>();
+
+/**
+ * The roles of the types in force that carry a tag, or whose value is a given part of them
+ * (`value:checked`: the controls whose value is whether they are ticked). A snapshot notes a state
+ * a node is not in (`unchecked`, `collapsed`) only for these roles. Kept until a type changes.
+ */
+export function rolesOfTypes(having: string): Set<string> {
+  const index = names();
+  const by = rolesBy.get(index) ?? new Map<string, Set<string>>();
+  rolesBy.set(index, by);
+  let roles = by.get(having);
+  if (!roles) {
+    roles = new Set<string>();
+    for (const { own } of new Set(index.values())) {
+      const raw = rawOf(own);
+      if (!raw) continue;
+      const has = having.startsWith('value:')
+        ? raw.defaultValue === having.slice('value:'.length)
+        : typeTags(own).includes(having);
+      if (has) for (const r of raw.roles ?? []) roles.add(r);
+    }
+    by.set(having, roles);
+  }
+  return roles;
 }
 
 /** How close `near` counts when nothing says otherwise: pixels between the centres. */
