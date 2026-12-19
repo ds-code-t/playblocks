@@ -19,18 +19,21 @@ import {
   engineFor,
   type ProjectDefinitions,
   readProject,
+  type WordDef,
   withProject,
   wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
-import { categoryNames } from '../describe/index.ts';
+import { categoryNames, getCategory, typeTags } from '../describe/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
+  isWholeValue,
   resetDefinitionsFrom,
   useWordForms,
   valueTypeDef,
   valueTypeNames,
+  valueTypeTags,
   type WordForms,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -44,8 +47,6 @@ export const GRAMMAR_FILE = 'grammar.json';
 let given: ProjectDefinitions | undefined;
 const fromFiles = new Map<string, { mtime: number; defs: ProjectDefinitions }>();
 const built = new Map<string, Engine>();
-/** The merged definitions each engine was built from (grammar.card reads them). */
-const definitionsOf = new WeakMap<Engine, Definitions>();
 
 /** Use these project definitions (a test, or a tool) in place of the project's file. */
 export function useGrammar(defs: ProjectDefinitions | undefined): void {
@@ -225,12 +226,38 @@ passOverIt((v) => {
   return tagged.has(t);
 });
 
+/**
+ * The shipped definitions with what each type carries in force: an element type's tags are its
+ * definition's in the catalog (a project's or a profile's own over the shipped one), a value type's
+ * those of its definition in the lexicon. A type no definition gives (a step, a clip, the text of a
+ * thing) keeps the tags its word says. The word's first tag, its group, stays.
+ */
+function shippedInForce(chain: string[]): { defs: Definitions; stamp: string } {
+  const stamp: string[] = [];
+  const words = DEFINITIONS.words.map((w) => {
+    const known =
+      w.kind === 'type' ? !!getCategory(w.key) : w.kind === 'valuetype' && !!valueTypeDef(w.key, chain);
+    if (!known) return w;
+    const carried = w.kind === 'type' ? typeTags(w.key) : valueTypeTags(w.key, chain);
+    const tags = [...new Set([...(w.kind === 'type' ? (w.tags ?? []).slice(0, 1) : []), ...carried])];
+    stamp.push(`${w.key}:${tags.join(',')}`);
+    return { ...w, tags };
+  });
+  return { defs: { ...DEFINITIONS, words }, stamp: stamp.join(';') };
+}
+
+/** The value types a written value is wholly a value of: the lexicon's own readings. */
+function valueTypesOf(written: string): string[] {
+  return valueTypeNames().filter((n) => !valueTypeDef(n)?.of && isWholeValue(written, n));
+}
+
 export function stepEngine(
   cwd: string = process.cwd(),
   chain: string[] = profileChain(),
   blocks: ProjectDefinitions[] = blockGrammar(),
 ): Engine {
   const project = given ?? projectFile(cwd) ?? {};
+  const shippedNow = shippedInForce(chain);
   const shipped = new Set(
     DEFINITIONS.words
       .filter((w) => w.kind === 'type')
@@ -242,10 +269,16 @@ export function stepEngine(
   const types: { key: string; kind: string }[] = categoryNames()
     .filter((k) => !k.includes('*') && !shipped.has(k) && !own.has(k))
     .map((k) => ({ key: title(k), kind: 'type' }));
+  // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
+  const carried = new Map<string, string[]>(types.map((t) => [t.key, typeTags(t.key)]));
   // The pattern library's names are value types: `every caseId Match in "{{email}}"`.
   const words = new Set(DEFINITIONS.words.map((w) => w.key));
   for (const k of patternNames(cwd))
-    if (!words.has(k) && !own.has(k)) types.push({ key: k, kind: 'valuetype' });
+    if (!words.has(k) && !own.has(k)) {
+      types.push({ key: k, kind: 'valuetype' });
+      // What a pattern finds is text, whatever it stands for: its kind is known when it is read.
+      carried.set(k, ['view']);
+    }
   // So are the project's own value types (valuetypes.selectors.yaml) and those of the profiles in
   // force (profiles/<name>/valuetypes.selectors.yaml): a value type is a word.
   // Only those defined in a file (shipped value types are words already, some as forms of others).
@@ -257,8 +290,10 @@ export function stepEngine(
     ]),
   );
   for (const k of valueTypeNames())
-    if (!spelled.has(k) && !own.has(k) && !types.some((t) => t.key === k) && valueTypeDef(k, chain)?.from)
+    if (!spelled.has(k) && !own.has(k) && !types.some((t) => t.key === k) && valueTypeDef(k, chain)?.from) {
       types.push({ key: k, kind: 'valuetype' });
+      carried.set(k, valueTypeTags(k, chain));
+    }
   loadMeanings(cwd);
   // Each profile of the chain in force, on top of the project's file (outermost first).
   const layers = given
@@ -266,10 +301,12 @@ export function stepEngine(
     : chain
         .map((name) => ({ name, defs: readDefs(profileGrammarFile(cwd, name)) }))
         .filter((l): l is { name: string; defs: ProjectDefinitions } => !!l.defs);
-  const key = JSON.stringify([types.map((t) => t.key), project, layers, blocks]);
+  // What the fallback for a name no definition has carries.
+  const openTags = typeTags('custom *');
+  const key = JSON.stringify([[...carried], shippedNow.stamp, openTags, project, layers, blocks]);
   let e = built.get(key);
   if (!e) {
-    let merged = withProject(DEFINITIONS, { ...project, words: [...(project.words ?? []), ...types] });
+    let merged = withProject(shippedNow.defs, { ...project, words: [...(project.words ?? []), ...types] });
     if (merged.problems.length)
       throw new PbError('E_CONFIG', `the project's grammar does not load: ${merged.problems[0].message}`, {
         possibleCause: `this may be because ${GRAMMAR_FILE} changes a word it may not (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
@@ -310,14 +347,29 @@ export function stepEngine(
           candidates: base.problems.slice(1, 6).map((p) => p.message),
         },
       );
-    // A name no definition has is a type of its own (the fallback `Custom *`).
-    e = { ...base, openNames: true };
+    // A name no definition has is a type of its own (the fallback `Custom *`). The tables are shared
+    // by grammars that read alike; the definitions, with the tags in force, are this grammar's own.
+    const defs = {
+      ...merged.defs,
+      words: merged.defs.words.map((w) => {
+        const more = carried.get(w.key);
+        return more?.length ? { ...w, tags: [...new Set([...(w.tags ?? []), ...more])] } : w;
+      }),
+    };
+    e = { ...base, defs, openNames: true, openTags, valueTypesOf };
     built.set(key, e);
-    definitionsOf.set(e, merged.defs);
   }
   // The writer writes each word the way the grammar in force does.
   forms = wordFormsOf(e.compiled);
   return e;
+}
+
+/**
+ * The grammar's own definition of the verb an action was read from (the plan keeps the word's key):
+ * the tag it needs, the state it ends in, what its step gives back.
+ */
+export function verbRead(word: string | undefined, cwd: string = process.cwd()): WordDef | undefined {
+  return word ? stepEngine(cwd).defs.words.find((w) => w.kind === 'verb' && w.key === word) : undefined;
 }
 
 /**
@@ -326,7 +378,7 @@ export function stepEngine(
  */
 export function savePlaces(cwd: string = process.cwd()): string[] {
   return stepEngine(cwd)
-    .defs.words.filter((w) => w.kind === 'saveoption' && w.group === 'where')
+    .defs.words.filter((w) => w.kind === 'saveoption' && w.tags?.includes('where'))
     .map((w) => w.key);
 }
 
@@ -349,5 +401,5 @@ export function timeUnits(cwd: string = process.cwd()): { unit: string; many: st
 
 /** The grammar in force for a chain of profiles: the shipped definitions, the project's and each profile's words, merged and proved. */
 export function stepDefinitions(cwd: string = process.cwd(), chain: string[] = profileChain()): Definitions {
-  return definitionsOf.get(stepEngine(cwd, chain)) ?? DEFINITIONS;
+  return stepEngine(cwd, chain).defs;
 }

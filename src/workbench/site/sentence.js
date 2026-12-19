@@ -1373,12 +1373,9 @@ window.pbSentence = (() => {
       );
       const out = {};
       offers.forEach((o, k) => {
-        // A line that reads may still pair a type with a state or a verb it does not take.
-        if (rs[k].ok && !rs[k].refused) return;
+        if (rs[k].ok) return;
         const [field, value] = o.key.includes('\u0000') ? o.key.split('\u0000') : ['MENU', o.key];
-        (out[field] ??= {})[value] = rs[k].ok
-          ? `${rs[k].refused} (its type lists what it takes)`
-          : rs[k].message;
+        (out[field] ??= {})[value] = rs[k].message;
       });
       block.refusals_ = out;
     } catch {}
@@ -1760,7 +1757,7 @@ window.pbSentence = (() => {
     const out = [];
     for (const c of cands) {
       const got = c.lines.map(() => rs[n++]);
-      const k = got.findIndex((r) => r?.ok && !r.refused);
+      const k = got.findIndex((r) => r?.ok);
       if (k >= 0) out.push({ group: c.group, word: c.word, on: c.on, line: c.lines[k] });
     }
     return out;

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every element type PlayBlocks ships, from the catalog (`src/describe/catalog.ts`) and the built-in profiles. A project adds or changes one in a `*.selectors.yaml` file or a profile folder. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Element types (149)
+## Element types (150)
 
 An element type: a kind of thing on the screen, found in a context.
 
@@ -47,7 +47,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Dropdown` | A control that opens a list to choose from, a native select or one an app draws. | `select "Blue" from the "Colour" Dropdown` | src/describe/catalog.ts, profile angular-material (built in), profile ant (built in), profile oracle-jet (built in) |
 | `Dropdown Selection` | The option chosen now in a dropdown. | `ensure the "Colour" Dropdown Selection is "Blue"` | src/describe/catalog.ts |
 | `Edit Button` | The button, often a pencil, that edits something. | `click the Edit Button in the "Address" Card` | src/describe/catalog.ts |
-| `Element` | Anything at all: the type every thing has. | `ensure the Element containing "Total" is displayed` | src/describe/catalog.ts |
+| `Element` | Anything on a screen: the type every element type is a kind of unless it says another base. It carries only the tag `placed`. | `ensure the Element containing "Total" is displayed` | src/describe/catalog.ts |
 | `Error` | An error message, such as one under a field that is wrong. | `ensure the Error near the "Email" Textbox contains "required"` | src/describe/catalog.ts |
 | `Error Banner` | A message across the page that says something failed. | `ensure the Error Banner contains "Payment declined"` | src/describe/catalog.ts, profile salesforce (built in), profile bootstrap (built in) |
 | `Error Icon` | An icon that shows an error, such as a red cross. | `ensure no Error Icon is displayed` | src/describe/catalog.ts |
@@ -145,6 +145,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Text` | Any words on the screen. | `ensure the "Order placed" Text is displayed` | src/describe/catalog.ts |
 | `Textarea` | A box for several lines of text. | `enter "Ring twice" into the "Notes" Textarea` | src/describe/catalog.ts |
 | `Textbox` | A box a person types one line of text into, named by its label. | `enter "Ada" into the "Name" Textbox` | src/describe/catalog.ts |
+| `Thing` | Anything a step can name, on a screen or not: the root of the element types. It carries no tag. | `for every Thing in {{orders}}:` | src/describe/catalog.ts |
 | `Toast` | A short message that appears for a moment, usually in a corner. | `ensure the Toast contains "Copied"` | src/describe/catalog.ts |
 | `Toggle` | A control that is on or off: a checkbox, a switch or a pressed button. | `ensure the "Dark mode" Toggle is checked` | src/describe/catalog.ts |
 | `Toolbar` | A row of controls for the part of the page it sits in. | `in the Toolbar, click the "Bold" Button` | src/describe/catalog.ts |

@@ -13,7 +13,7 @@ test('uploads, rich text, and a custom dropdown', async ({}, testInfo) => {
   mkdirSync(testInfo.outputDir, { recursive: true });
   const file = join(testInfo.outputDir, 'note.txt');
   writeFileSync(file, 'hello');
-  await pb(`attach "${file.replace(/\\/g, '/')}" to the "Upload" Button`);
+  await pb(`attach "${file.replace(/\\/g, '/')}" to the "Upload" File Upload`);
   await pb('ensure the "file: note.txt" Text is visible');
   await pb('click the "Rich text" Textbox, then enter "Bold words"');
   await pb('ensure the "Rich text" Textbox is "Bold words"');
@@ -25,7 +25,7 @@ test('loading, drag and drop, hover', async () => {
   await pb('click the "Load report" Button');
   await pb('wait for the Loading');
   await pb('ensure the "report ready" Text is visible');
-  await pb('drag the "Card A" Text to the "Done" Region');
+  await pb('drag the "Card A" Drag Handle to the "Done" Region');
   await pb('ensure the "Done" Region is "dropped"');
   await pb('hover over the "Hover me" Button');
   await pb('ensure the "Tooltip shown" Text is visible');

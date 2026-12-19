@@ -37,7 +37,6 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     [
       'does-not-read',
       'repeat-without-count',
-      'type-does-not-take',
       'unused-name',
       'dead-code',
       'plural-means-two',

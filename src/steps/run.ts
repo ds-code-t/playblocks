@@ -212,6 +212,7 @@ import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { maskedBoxes } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
+import { verbRead } from './core.ts';
 import { track } from './tracked.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import type { ChangeEntry } from '../watch/index.ts';
@@ -230,7 +231,6 @@ import {
   failureSlot,
   listOf,
   parseSentence,
-  VERB_RESULT,
   type StepAction,
   type Target,
   writeAction,
@@ -5753,7 +5753,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     );
     // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
     // element gives the element (`it` after it is the element), as the built-in one does.
-    if (VERB_RESULT[a.verb]?.shape === 'the element') {
+    if (verbRead(a.word)?.gives?.shape === 'the element') {
       ctx.prev = loc.first();
       return { done: true, value: undefined };
     }
@@ -5781,17 +5781,6 @@ async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
   await btn.first().click({ timeout: ctx.timeout });
   return undefined;
 }
-
-/** The state each outcome verb ends in. */
-const OUTCOME_STATE: Record<string, string> = {
-  open: 'visible',
-  // close ends hidden, or gone from the page altogether.
-  close: 'not visible',
-  expand: 'expanded',
-  collapse: 'collapsed',
-  minimize: 'minimized',
-  maximize: 'maximized',
-};
 
 /** Is any part of the element inside the viewport now? */
 async function inViewport(l: Locator): Promise<boolean> {
@@ -5897,7 +5886,9 @@ async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
   };
   const opened = signs?.tag === 'DETAILS' ? signs.open : signs?.expanded === 'true';
   const disclosure = signs?.tag === 'DETAILS' || signs?.expanded === 'true' || signs?.expanded === 'false';
-  let state = OUTCOME_STATE[verb];
+  // The state the word says it ends in (the grammar's own line for the verb).
+  const ends = verbRead(a.word ?? verb)?.ends;
+  let state = ends;
   if ((verb === 'expand' || verb === 'open') && disclosure) {
     if (!opened) await clickToggle();
     state = 'expanded';
@@ -5923,7 +5914,7 @@ async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
       );
     await btn.first().click({ timeout: ctx.timeout });
   } else {
-    throw new PbError('E_INPUT', `${said}: it does not say how it is ${OUTCOME_STATE[verb]}`, {
+    throw new PbError('E_INPUT', `${said}: it does not say how it is ${ends}`, {
       possibleCause: `this may be because it is neither a disclosure (details, aria-expanded) nor a dialog; give its type a ${verb} verb in its definition`,
     });
   }

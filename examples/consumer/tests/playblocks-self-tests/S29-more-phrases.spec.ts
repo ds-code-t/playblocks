@@ -45,7 +45,7 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   await pb('click the "Code" Textbox, then enter "ab"');
   await pb('press "backspace" 1 times');
   await pb('ensure the "Code" Textbox is "a"');
-  await pb('drag the "Card A" Text to the "Done" Region');
+  await pb('drag the "Card A" Drag Handle to the "Done" Region');
   await pb('ensure the "Done" Region is "dropped"');
   await pb('ensure the "Price" Text does not exist');
   await pb('ensure the Text starting with "$12" is visible');

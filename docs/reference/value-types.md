@@ -16,7 +16,7 @@ A state: something that is or is not true of a thing or a value now.
 | `current` | The current one of its set: the page, the step, the tab. | `ensure the "Billing" Tab is current` |
 | `disabled` | Greyed out: a person cannot use it. | `ensure the "Pay" Button is disabled` |
 | `displayed` | It is drawn on the page, in view or not. | `ensure the "Footer" Text is displayed` |
-| `editable` | Can be typed into. | `ensure the "Name" Textbox is editable` |
+| `editable` | Its value can be changed now. | `ensure the "Name" Textbox is editable` |
 | `empty` | Has no value; for a value, an empty text. | `ensure the "Search" Textbox is empty` |
 | `enabled` | A person can use it. | `ensure the "Pay" Button is enabled` |
 | `expanded` | Open, showing what it holds. | `ensure the "Details" Expander is expanded` |
@@ -66,7 +66,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `content` | Everything inside it as text, hidden parts included. | `log the "Terms" Section content` | src/backbone/definitions.ts |
 | `cookie` | A cookie of the Browser, by name. | `clear the Browser "token" cookie` | src/backbone/definitions.ts |
 | `count` | How many there are: a whole number from 0. | `0` | src/lexicon/valuetypes.ts |
-| `data` | Stored data read by a query, as values. | `save the "users" data as "users"` | src/backbone/definitions.ts |
+| `data` | The root of the value types: a value exactly as it is written or stored, and what a query reads from stored data. Every other value type is a kind of it, so a place that takes data takes any value. Its own tags are what a written value carries when no type is named (it has a length); a type under it reads the writing as something else and takes only its own tags. | `save the "users" data as "users"` | src/backbone/definitions.ts |
 | `date` | A real calendar date: ISO (2026-12-12), or day and month either way round | `2026-12-12` | src/lexicon/valuetypes.ts |
 | `dollar-sign` | Money written with $, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own dollar-sign with a currency). | `$12.50` | src/lexicon/valuetypes.ts |
 | `duration` | An amount of time, in any of its units. | `ensure the Step duration is less than 30 seconds` | src/backbone/definitions.ts |

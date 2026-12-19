@@ -971,11 +971,10 @@ window.pbBlocks = (() => {
   /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (TYPE_META). */
   let DEF_META = [];
   /**
-   * A list of words picked from a list the program gives (a type's accepted states, the tag library
-   * in force): a click opens a check box per word; the value stays the words, comma-separated.
+   * A list of words picked from a list the program gives (the tag library in force): a click opens a
+   * check box per word; the value stays the words, comma-separated.
    */
   const PICKS = {
-    states: () => [...(schema().grammar?.state ?? [])].map((w) => [w, w]),
     tags: () => (schema().tags ?? []).map((t) => [t.name, t.name, t.about]),
   };
   class ChecklistField extends B.FieldTextInput {

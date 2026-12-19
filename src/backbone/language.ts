@@ -141,8 +141,6 @@ export interface WordDef {
   uses?: Use[];
   /** A parent word: this one inherits its uses and may only narrow them. */
   variantOf?: string;
-  /** A label for sorting and lookup (identity, order, inclusion, position …). */
-  group?: string;
   /**
    * An adverb: what it applies to (`ADVERB_SITES`), each with what it means there when that
    * differs. It is read only where a template's `adverbOn` is one of these, and offered only there.
@@ -154,19 +152,39 @@ export interface WordDef {
   about?: string;
   /** A line that uses it. */
   example?: string;
-  /** Its tags, from the tag library in force: many per word (`metadata`). A tag never changes how a line reads. */
+  /**
+   * Its tags, from the tag library in force: many per word. The first is its group, what its words
+   * have in common (`input`, `outcome`, `presence`, `place` …). An element type's and a value type's
+   * tags say what can be asked of it and done to it. A tag never changes which words a line is cut
+   * into; a word that needs one is refused where it is missing (`needs`).
+   */
   tags?: string[];
   /**
-   * A verb: the tag the thing it acts on must carry for the verb to fit it (`drag` needs
-   * `draggable`). Which verbs fit an element type comes from its tags, a project's types too; a
-   * verb that needs none fits every type.
+   * The tag that what the word is said of must carry for the word to fit there. What it is said of:
+   * a verb, the thing it acts on; a state, the thing or value it is claimed of; a comparing word,
+   * what stands on its left; a value type, the thing it is read from; an adverb, the word it stands
+   * before, by that word's own tags. A word that needs none fits everywhere. Where the need goes
+   * by what the word holds on its right, it says so for each: `between` two things needs `placed`,
+   * between two values `orderable`.
    */
-  needs?: string;
+  needs?: string | Needs;
   /**
    * An adverb: the tag it gives what it compares (`alphabetically` gives text the order
    * `greater than` needs). A word needing that tag fits with the adverb.
    */
   supplies?: string;
+  /** A state: the state that holds exactly when this one does not (`checked` and `unchecked`). */
+  opposite?: string;
+  /** A verb that brings a thing to a state: the state it ends in (`expand` ends in `expanded`). */
+  ends?: string;
+  /** A verb: what its step gives back, as a shape in words and, for a record, its fields. */
+  gives?: { shape: string; fields?: string[] };
+}
+
+/** A need that goes by what the word holds: the tag when it holds a thing, the tag when it holds a value. */
+export interface Needs {
+  thing?: string;
+  value?: string;
 }
 
 /**
@@ -175,10 +193,16 @@ export interface WordDef {
  * it). `locked`: PlayBlocks' own, which a project or profile may neither change nor give to
  * anything. `menus: false`: the words carrying it are not offered in the step menus (a line that
  * writes one still reads). `verbs`: verbs done this tag's way on a thing carrying it (verb to the
- * steps it runs, `it` the element), after the type's own way and before the profile's.
+ * steps it runs, `it` the element), after the type's own way and before the profile's. `of`: what
+ * carries the tag, when it is not a thing: `value` is a tag of values (value types carry it), and a
+ * thing compared by a word needing it stands for the value read from it when the step runs, so
+ * nothing is asked of its element type. `open`: a type carrying the tag is no kind of its own (the
+ * Parent of a thing): what is found says what it is, so every word fits it until it resolves.
  */
 export interface TagDef {
   about: string;
+  of?: 'value';
+  open?: boolean;
   hidden?: boolean;
   locked?: boolean;
   menus?: boolean;
@@ -216,6 +240,11 @@ export interface Definitions {
   marks?: [string, string][];
   /** The tag library: every tag a word may carry, by name. */
   tags?: Record<string, TagDef>;
+  /**
+   * The roots: the element type every thing is a kind of, and the value type every value is a kind
+   * of. A written value with no type named is one of the root value type, and carries its tags.
+   */
+  roots: { thing: string; value: string };
 }
 
 // ---------- patterns ----------

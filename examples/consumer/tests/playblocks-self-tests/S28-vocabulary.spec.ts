@@ -110,7 +110,7 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('attach and wait', async () => {
-      await pb('attach a new "note.txt" File containing "hello" to the "Upload" Button');
+      await pb('attach a new "note.txt" File containing "hello" to the "Upload" File Upload');
       await pb('ensure the "file: note.txt" Text is visible');
       await pb('click the "Finish" Button');
       await pb('until the "Done" Text is not displayed then wait for 1 second');

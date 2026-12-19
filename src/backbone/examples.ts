@@ -93,7 +93,7 @@ export const EXAMPLES: Example[] = [
     'click the first 3 Rows',
     'click Row #2 from last',
     'click Rows #1 to #3',
-    'click 3 checked "Save" Buttons',
+    'click 3 checked "Agree" Checkboxes',
     'click the /^Case/ Field',
     'click the number Cell',
     'in any Table, click Row #2',

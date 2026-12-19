@@ -53,11 +53,11 @@ test('the Library runner: a sentence on a recorded Notepad acts by real input at
 test('drag, tabs and dialogs on a desktop app', async () => {
   const { b, d } = await notepad();
   const h = driverHost(d);
-  await runOnDriver(h, 'drag the "File" Menu Item by \'30, 0\'');
+  await runOnDriver(h, 'drag the "File" Item by \'30, 0\'');
   const drag = b.calls.find((c) => c.fn === 'drag');
   assert.ok(drag, JSON.stringify(b.calls));
   assert.equal((drag.args[2] as number) - (drag.args[0] as number), 30);
-  await runOnDriver(h, 'drag the "File" Menu Item to the "Help" Menu Item');
+  await runOnDriver(h, 'drag the "File" Item to the "Help" Menu Item');
   assert.equal(b.calls.filter((c) => c.fn === 'drag').length, 2);
   await runOnDriver(h, 'close the Tab');
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+W'] });

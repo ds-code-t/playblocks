@@ -1,19 +1,37 @@
-// Runs the proof of the grammar backbone, keeps the passing hash (src/backbone/proof.json) and
+// Writes what the grammar backbone takes from the catalog and the value types (src/backbone/types.ts),
+// runs the proof of the grammar backbone, keeps the passing hash (src/backbone/proof.json) and
 // writes the reference pages: docs/reference/grammar-backbone.md, and one page per kind of the
 // registry of definitions (src/steps/reference.ts) (npm run backbone).
-import { writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadRegistry } from '../src/cli/catalog.ts';
-import { sharedUtilitiesPage } from './check-boundaries.ts';
-import { referencePages } from '../src/steps/reference.ts';
-import { DEFINITIONS } from '../src/backbone/definitions.ts';
-import { engineFor, prove } from '../src/backbone/prove.ts';
-import { backboneReport } from '../src/backbone/report.ts';
+import { typesFile } from './backbone-types.ts';
+
+const root = join(import.meta.dirname, '..');
+// First, since the shipped definitions read it: the file is laid out by the formatter, and written
+// only when what it holds changed.
+const typesPath = join(root, 'src', 'backbone', 'types.ts');
+const before = readFileSync(typesPath, 'utf8');
+writeFileSync(typesPath, typesFile());
+spawnSync(
+  process.execPath,
+  [join(root, 'node_modules', '@biomejs', 'biome', 'bin', 'biome'), 'format', '--write', typesPath],
+  {
+    cwd: root,
+  },
+);
+if (readFileSync(typesPath, 'utf8') !== before) console.log('src/backbone/types.ts rewritten');
+
+const { loadRegistry } = await import('../src/cli/catalog.ts');
+const { sharedUtilitiesPage } = await import('./check-boundaries.ts');
+const { referencePages } = await import('../src/steps/reference.ts');
+const { DEFINITIONS } = await import('../src/backbone/definitions.ts');
+const { engineFor, prove } = await import('../src/backbone/prove.ts');
+const { backboneReport } = await import('../src/backbone/report.ts');
 
 const proof = prove(DEFINITIONS, { force: true, write: true });
-const page = join(import.meta.dirname, '..', 'docs', 'reference', 'grammar-backbone.md');
+const page = join(root, 'docs', 'reference', 'grammar-backbone.md');
 writeFileSync(page, backboneReport(engineFor(), proof));
-const root = join(import.meta.dirname, '..');
 const ops = (await loadRegistry()).list();
 for (const [file, text] of Object.entries(referencePages(root, ops)))
   writeFileSync(join(root, 'docs', 'reference', file), text);

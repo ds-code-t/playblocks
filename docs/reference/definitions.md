@@ -85,23 +85,58 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (11)
+## Word tags (46)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `attachable` | It takes a file (a file upload): `attach` needs it. | `npx playblocks grammar.tags` |
-| `choosable` | A value is chosen from its options (a dropdown, a list box): `select` needs it. | `npx playblocks grammar.tags` |
-| `dismissible` | It goes away when cancelled or closed (a dialog, a message): `dismiss` needs it. | `npx playblocks grammar.tags` |
-| `draggable` | It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row): `drag` needs it. | `npx playblocks grammar.tags` |
-| `expandable` | It opens and closes in place to show what it holds (a section, a tree item): `expand` and `collapse` need it. | `npx playblocks grammar.tags` |
-| `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units): `greater than`, `less than`, `at least` and `at most` need it; `alphabetically` gives text an order. | `npx playblocks grammar.tags` |
+| `attachable` | It takes a file (a file upload). | `npx playblocks grammar.tags` |
+| `catalog` | An element type PlayBlocks ships. | `npx playblocks grammar.tags` |
+| `checkable` | It is ticked or not, on or off (a check box, a radio, a switch). | `npx playblocks grammar.tags` |
+| `choosable` | A value is chosen from its options (a dropdown, a list box). | `npx playblocks grammar.tags` |
+| `comparing` | Says how two values are compared. | `npx playblocks grammar.tags` |
+| `context` | A context a step may name to say where it looks. | `npx playblocks grammar.tags` |
+| `control` | A state of a control: ticked, chosen, usable, open, pushed in. | `npx playblocks grammar.tags` |
+| `data` | Works with values: reads, keeps, tracks or drops them. | `npx playblocks grammar.tags` |
+| `dismissible` | It goes away when cancelled or closed (a dialog, a message). | `npx playblocks grammar.tags` |
+| `draggable` | It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row). | `npx playblocks grammar.tags` |
+| `examples` | A project's own element type, used by the example sentences. | `npx playblocks grammar.tags` |
+| `expandable` | It opens and closes in place to show what it holds (a section, a tree item, a menu button). | `npx playblocks grammar.tags` |
+| `field` | A state of a field and what it holds: required, filled, valid, focused. | `npx playblocks grammar.tags` |
+| `flow` | Steers the run: logging, calling, running flows, ending a test, the network, the clock. | `npx playblocks grammar.tags` |
+| `how` | Says how a value is saved. | `npx playblocks grammar.tags` |
+| `identity` | Says that two values are the same. | `npx playblocks grammar.tags` |
+| `inclusion` | Says what holds what: in, of, from, with, containing. | `npx playblocks grammar.tags` |
+| `input` | Gives the page input as a person does: the mouse, the keyboard, the address bar. | `npx playblocks grammar.tags` |
+| `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
+| `order` | Compares by order or by size: more, less, between, before, after. | `npx playblocks grammar.tags` |
+| `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units). | `npx playblocks grammar.tags` |
+| `outcome` | Brings a thing to a state, however its type gets there. | `npx playblocks grammar.tags` |
+| `outside` | A thing a step names outside the page: an app, a browser, a file, a step. | `npx playblocks grammar.tags` |
+| `path` | Says the path the mouse takes. | `npx playblocks grammar.tags` |
+| `picture` | A state of a kept picture: how it compares with the page now. | `npx playblocks grammar.tags` |
+| `pictured` | It is kept as a picture or a copy of the page, to compare the page with later. | `npx playblocks grammar.tags` |
+| `place` | Says where a thing is on the screen relative to another. | `npx playblocks grammar.tags` |
+| `placed` | It has a place on a screen: it can be seen or hidden, and stand near, above or beside another thing. Everything that is a kind of Element carries it; stored data does not. | `npx playblocks grammar.tags` |
+| `presence` | Says whether a thing is there and whether it shows. | `npx playblocks grammar.tags` |
+| `pressable` | It stays pushed in when pressed, until pressed again (a toggle button). | `npx playblocks grammar.tags` |
 | `quiet` | An action that does not work the page (keeping a value, writing to the log, waiting, ending the test): the editor draws its phrase muted. | `npx playblocks grammar.tags` |
-| `repeats` | Runs what follows again and again (`until`, `for every`): the editor draws its phrase in the loop colour. | `npx playblocks grammar.tags` |
-| `settable` | It is brought to a value, however its type does that (a box, a check box, a slider): `set` needs it. | `npx playblocks grammar.tags` |
-| `sized` | Its values have a length (text, a list): `longer than` and `shorter than` need it. | `npx playblocks grammar.tags` |
-| `typeable` | Text can be typed into it, pasted into it and cleared from it (a text box): `enter`, `paste` and `clear` need it. | `npx playblocks grammar.tags` |
+| `relative` | Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found. | `npx playblocks grammar.tags` |
+| `repeats` | Runs what follows again and again: the editor draws its phrase in the loop colour. | `npx playblocks grammar.tags` |
+| `rules` | Says which values a save keeps or requires. | `npx playblocks grammar.tags` |
+| `runnable` | It runs and ends, passed or failed (a step, a flow). | `npx playblocks grammar.tags` |
+| `selectable` | It is one of a set from which some are chosen (an option, a tab, a row). | `npx playblocks grammar.tags` |
+| `settable` | It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it can be required, valid or read-only. | `npx playblocks grammar.tags` |
+| `sized` | Its values have a length (text, a list). | `npx playblocks grammar.tags` |
+| `step` | A state of a step or a flow: running, ended, passed, failed. | `npx playblocks grammar.tags` |
+| `stored` | Found in a value or in stored data, never on a screen. | `npx playblocks grammar.tags` |
+| `timing` | Says when a step acts or checks. | `npx playblocks grammar.tags` |
+| `typeable` | Text can be typed into it, pasted into it and cleared from it (a text box). | `npx playblocks grammar.tags` |
+| `value` | A state of a value: true, false, filled in. | `npx playblocks grammar.tags` |
+| `view` | Read off a thing or a value when the step runs (its text, its label, its value, its plain form): what kind of value comes back is known only then. | `npx playblocks grammar.tags` |
+| `where` | Says how long a saved value lasts: where it is kept. | `npx playblocks grammar.tags` |
+| `windowed` | It is a window, or has one: it can be as big as the screen or put away to the taskbar. | `npx playblocks grammar.tags` |
 
 ## Possible causes (14)
 
@@ -201,7 +236,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
-## Kinds of hint (9)
+## Kinds of hint (8)
 
 A kind of hint the editor gives on steps in order; a hint never stops a step.
 
@@ -213,7 +248,6 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
 | `spelling` | an unknown type name, with the closest known one | `npx playblocks hints "<step>" "<step>" --off spelling` |
-| `type-does-not-take` | a state or a verb its type does not take | `npx playblocks hints "<step>" "<step>" --off type-does-not-take` |
 | `unknown-key` | a {{key}} that nothing saves, and nothing checks | `npx playblocks hints "<step>" "<step>" --off unknown-key` |
 | `unused-name` | a name given with "as" that nothing uses | `npx playblocks hints "<step>" "<step>" --off unused-name` |
 

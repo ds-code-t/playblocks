@@ -417,10 +417,10 @@
   let refused = new Map();
   let fitsGen = 0;
   /**
-   * The words that do not fit the selected block: a state the grammar refuses with a selected thing
-   * (`ensure <it> is <state>`, each line read by the grammar), a verb whose tag the thing's type does
-   * not carry, an element type that does not carry the selected action's tag, an adverb or option
-   * on a selected phrase. Their leaves grey, with the reason.
+   * The words that do not fit the selected block, each the grammar's own answer (`sentence.fits`):
+   * with a thing selected, every word that needs a tag its type does not carry (a verb, a state, a
+   * place word); with a phrase selected, the element types that do not carry a tag one of its words
+   * needs, and an adverb or option the grammar takes nowhere in it. Their leaves grey, with the reason.
    */
   async function fitsSelected(block) {
     const gen = ++fitsGen;
@@ -429,27 +429,14 @@
     const entries = S.all ?? [];
     if (block?.type === 'sb_query' && Sn) {
       const thing = Sn.queryText(block);
-      const tries = [];
-      for (const n of entries) if (n.defKind === 'state') tries.push([n, `ensure ${thing} is ${n.name}`]);
-      // Which verbs fit a thing comes from its type's tags.
+      // Which words fit a thing comes from its type's tags.
       try {
         const fit = [].concat(await call('sentence.fits', { thing, profile: profileAt(block) }))[0] ?? {};
-        for (const n of entries)
-          if (n.defKind === 'verb' && fit.verbs?.[n.name]) next.set(`verb:${n.name}`, fit.verbs[n.name]);
+        for (const n of entries) {
+          const why = fit.words?.[`${n.defKind}:${n.name}`];
+          if (why) next.set(`${n.defKind}:${n.name}`, why);
+        }
       } catch {}
-      if (tries.length) {
-        try {
-          const rs = await call('sentence.read', {
-            lines: tries.map(([, l]) => l),
-            profile: profileAt(block),
-          });
-          tries.forEach(([n, line], k) => {
-            const r = rs[k];
-            if (!r.ok || r.refused)
-              next.set(`${n.defKind}:${n.name}`, `${line}: ${r.ok ? r.refused : r.message}`);
-          });
-        } catch {}
-      }
     } else if (block && Sn?.isPhrase(block)) {
       // The element types its verb fits come from their tags.
       try {

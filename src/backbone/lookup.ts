@@ -3,6 +3,7 @@
 // to ask during a talk instead of anyone's memory.
 import { type Compiled, compile, type Filling, type FormRow } from './compile.ts';
 import { DEFINITIONS } from './definitions.ts';
+import { givesText, needsText } from './fits.ts';
 import { type Definitions, distance, parsePattern, type TemplateDef } from './language.ts';
 
 interface TemplateInfo {
@@ -36,11 +37,18 @@ interface WordHit {
   tags?: string[];
   /** Made by rule from the key (not given by hand). */
   made: boolean;
-  group?: string;
+  /** The word's own tags, its group first. */
+  carries?: string[];
   /** An adverb: what it applies to, each with what it means there when that differs. */
   appliesTo?: Record<string, string>;
-  /** A verb: the tag the thing it acts on must carry. */
+  /** The tag what the word is said of must carry, in words. */
   needs?: string;
+  /** A state: the state that says the reverse. */
+  opposite?: string;
+  /** A verb: the state it ends in. */
+  ends?: string;
+  /** A verb: what its step gives back. */
+  gives?: string;
   variantOf?: string;
   fixed?: string;
   about?: string;
@@ -208,9 +216,12 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       where: kind?.roles.find((r) => r.id === row.role)?.what ?? '',
       tags: row.tags,
       made: row.made,
-      group: w?.group,
+      ...(w?.tags?.length ? { carries: w.tags } : {}),
       ...(w?.appliesTo ? { appliesTo: w.appliesTo as Record<string, string> } : {}),
-      ...(w?.needs ? { needs: w.needs } : {}),
+      ...(w?.needs ? { needs: needsText(w.needs) } : {}),
+      ...(w?.opposite ? { opposite: w.opposite } : {}),
+      ...(w?.ends ? { ends: w.ends } : {}),
+      ...(w?.gives ? { gives: givesText(w.gives) } : {}),
       variantOf: w?.variantOf,
       fixed: w?.fixed,
       about: w?.about,

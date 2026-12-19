@@ -1,18 +1,19 @@
-// Tags on things: a verb needs a tag on what it acts on, asked of the word the grammar read; a
-// type's tags come from the tag library in force; a variant keeps its parent's tags and may add; a
-// tag may do a verb its own way, after the type's own; a value type's variant keeps its parent's tags.
+// Tags: a word says the tag it needs of what it is said of, a type says the tags it carries, and
+// one function answers whether a word fits. The reader refuses a line with a word that does not
+// fit, and the menus grey exactly what the reader would refuse: asked here for every word of the
+// grammar that has a need, on a type made up for the test.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { misfits, read } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
 import { registerCategory, typeTags, unregisterCategory } from '../describe/index.ts';
-import { defineValueType, valueTypeTags } from '../lexicon/index.ts';
-import { stepDefinitions } from './core.ts';
+import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/index.ts';
+import { stepDefinitions, stepEngine } from './core.ts';
 import { parseSentence } from './grammar.ts';
-import { hintsFor } from './hints.ts';
-import { lacks, misfits, tagFits, tagLibrary, valueTagMissing } from './tags.ts';
+import { tagFits } from './tags.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 // A project of its own for the operations test: nothing another test writes is in force in it.
@@ -22,148 +23,242 @@ after(() => {
 });
 const run = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
 
-/** The verbs of the grammar in force, and one of them by its key. */
-const verbs = () => stepDefinitions().words.filter((w) => w.kind === 'verb');
-const verb = (key: string) => {
-  const w = verbs().find((x) => x.key === key);
-  assert.ok(w, `the grammar has the verb ${key}`);
-  return w;
-};
-/** The words the hint says a type does not take, for one line. */
-const hinted = (line: string) =>
-  hintsFor([line])
-    .filter((h) => h.id === 'type-does-not-take')
-    .map((h) => h.message);
+/** The type of the first thing a reading names by its type. */
+function firstType(r: unknown): string | undefined {
+  if (Array.isArray(r)) return r.map(firstType).find(Boolean);
+  if (!r || typeof r !== 'object') return undefined;
+  const n = r as Record<string, unknown>;
+  if (n.is === 'noun.thing' && typeof n.type === 'string') return n.type;
+  return Object.entries(n)
+    .filter(([k]) => k !== 'is' && k !== 'at')
+    .map(([, v]) => firstType(v))
+    .find(Boolean);
+}
 
-test('a verb says the tag it needs; one needing none fits every type', () => {
-  assert.equal(verb('drag').needs, 'draggable');
-  assert.equal(verb('enter').needs, 'typeable');
-  assert.equal(verb('set').needs, 'settable');
-  assert.equal(verb('click').needs, undefined);
-  // Every tag a verb needs is in the library, with words saying what it means.
-  for (const w of verbs()) if (w.needs) assert.ok(tagLibrary()[w.needs]?.about, `${w.key} needs ${w.needs}`);
+/** Why the grammar in force refuses a line, or undefined when it reads. */
+const refusal = (line: string) => {
+  const r = read(stepEngine(), line, { hints: false });
+  return r.ok ? undefined : r;
+};
+
+test('every tag a word needs or carries is in the tag library, with words saying what it means', () => {
+  const defs = stepDefinitions();
+  for (const w of defs.words) {
+    for (const t of typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {}))
+      assert.ok(defs.tags?.[t]?.about, `${w.key} needs ${t}`);
+    for (const t of w.tags ?? []) assert.ok(defs.tags?.[t]?.about, `${w.key} carries ${t}`);
+  }
 });
 
-test('which verbs fit a type comes from its tags; a variant keeps its parent tags and adds', () => {
-  assert.equal(lacks(verb('enter'), { type: 'Textbox' }), undefined);
-  assert.equal(lacks(verb('drag'), { type: 'Textbox' }), 'draggable');
-  assert.equal(lacks(verb('click'), { type: 'Textbox' }), undefined);
-  // Element, the root every type sits under, promises least: it carries no tag, so a verb needing
-  // none fits it and one needing a tag does not.
-  for (const w of verbs()) assert.equal(lacks(w, { type: 'Element' }), w.needs, w.key);
-  // A type no definition gives has no tags to go by: nothing is said of it.
-  assert.equal(lacks(verb('drag'), { type: 'Gizmo' }), undefined);
+test('a type carries the tags of the type it is a kind of, and a variant those of its type; each may add', () => {
   registerCategory('Kanban Card', {
     query: 'css=.kcard',
     tags: ['draggable'],
     variants: [{ name: 'editable', query: 'css=.kcard.edit', tags: ['typeable'] }],
   } as never);
+  registerCategory('Ledger Line', { query: 'css=.line', base: 'thing' } as never);
   try {
-    assert.deepEqual(typeTags('Kanban Card'), ['draggable']);
-    assert.deepEqual(typeTags('Kanban Card', 'editable'), ['draggable', 'typeable']);
-    assert.equal(lacks(verb('enter'), { type: 'Kanban Card' }), 'typeable');
-    assert.equal(lacks(verb('enter'), { type: 'Kanban Card', variant: 'editable' }), undefined);
+    // Anything on a screen is a kind of Element, which is placed; what says `thing` is not.
+    assert.deepEqual(typeTags('Element'), ['placed']);
+    assert.deepEqual(typeTags('Kanban Card'), ['placed', 'draggable']);
+    assert.deepEqual(typeTags('Kanban Card', 'editable'), ['placed', 'draggable', 'typeable']);
+    assert.deepEqual(typeTags('Ledger Line'), []);
+    assert.equal(refusal('drag the "A" Kanban Card to the "Done" List'), undefined);
+    assert.match(refusal('enter "x" into the "A" Kanban Card')?.message ?? '', /needs the tag typeable/);
+    assert.match(refusal('ensure the "A" Ledger Line is visible')?.message ?? '', /needs the tag placed/);
+    assert.equal(refusal('ensure the "A" Ledger Line is empty'), undefined);
   } finally {
     unregisterCategory('Kanban Card');
+    unregisterCategory('Ledger Line');
   }
+  assert.throws(
+    () => registerCategory('Odd Card', { query: 'css=.odd', base: 'gizmo' } as never),
+    /its base "gizmo" is no element type/,
+  );
 });
 
-test('every verb needing a tag, on a type without it: the hint names the word and the menus grey it', () => {
-  registerCategory('Plain Card', { query: 'css=.plain' } as never);
+test('for every word with a need, on a type with no tag: the reader refuses the line and the menus grey the word, alike', () => {
+  registerCategory('Plain Card', { query: 'css=.plain', base: 'thing' } as never);
   try {
+    const engine = stepEngine();
     const thing = 'the "X" Plain Card';
-    const needing = verbs().filter((w) => w.needs);
-    assert.ok(needing.some((w) => w.key === 'dismiss'));
-    const greyed = tagFits({ thing }).verbs;
+    const greyed = tagFits({ thing }).words;
+    const needing = engine.defs.words.filter((w) => w.needs && w.kind !== 'adverb');
+    for (const kind of ['verb', 'state', 'relation', 'claimverb', 'order', 'valuetype'])
+      assert.ok(
+        needing.some((w) => w.kind === kind),
+        `a ${kind} has a need`,
+      );
+    let refused = 0;
     for (const w of needing) {
-      // The verb's own example, with the tagless thing wherever a thing stands.
-      const pieces = parseSentence(w.example ?? '').phrases;
-      assert.ok(
-        pieces.some((p) => p.kind === 'target'),
-        `${w.key}: its example names a thing`,
-      );
-      const line = pieces.map((p) => (p.kind === 'target' ? thing : p.text)).join(' ');
-      assert.deepEqual(
-        misfits(parseSentence(line).actions),
-        [{ word: w.key, type: 'Plain Card', tag: w.needs }],
-        line,
-      );
-      assert.equal(hinted(line).length, 1, line);
-      assert.ok(
-        hinted(line)[0].startsWith(`the Plain Card does not take ${w.key}: it needs the tag ${w.needs}`),
-        hinted(line)[0],
-      );
-      assert.equal(greyed[w.key], `the Plain Card does not carry the tag ${w.needs}, which ${w.key} needs`);
-      // The other way round, the action greys the type.
-      assert.equal(
-        tagFits({ phrase: line }).types['plain card'],
-        `${w.key} needs the tag ${w.needs}, which the plain card type does not carry`,
-      );
+      // The word's own example, with the tagless type where its first thing stands.
+      const example = w.example ?? '';
+      const r = read(engine, example, { hints: false });
+      assert.ok(r.ok, `${w.key}: its example reads: ${example}`);
+      const type = firstType(r.reading);
+      if (!type) continue;
+      const line = example.replace(type, 'Plain Card');
+      const stop = refusal(line);
+      const key = `${w.kind}:${w.key}`;
+      // Nothing is offered that is then refused, and nothing refused is offered: the line is
+      // refused for this word exactly when the menus grey it (an example may hold a second word
+      // with a need of its own, which stops the line first).
+      const plain = read(engine, line, { hints: false, fits: false });
+      const forIt = plain.ok && misfits(engine, plain.reading).some((m) => m.word === w.key);
+      assert.equal(forIt, !!greyed[key], `${line}: refused ${forIt}, greyed ${!!greyed[key]}`);
+      if (forIt) {
+        refused++;
+        assert.ok(stop, line);
+        assert.match(stop.message, /needs the tag \S+, which the Plain Card type does not carry/);
+        assert.match(greyed[key], /^the Plain Card type does not carry the tag /);
+        // The other way round, the phrase greys the type.
+        assert.ok(tagFits({ phrase: example }).types['plain card'], line);
+      }
     }
-    // The menus grey no verb the hint does not flag.
-    assert.deepEqual(Object.keys(greyed).sort(), needing.map((w) => w.key).sort());
+    assert.ok(refused > 30, `${refused} words refused`);
+    // The menus grey no word the reader takes.
+    assert.deepEqual(
+      Object.keys(greyed).sort(),
+      needing
+        .filter((w) => greyed[`${w.kind}:${w.key}`])
+        .map((w) => `${w.kind}:${w.key}`)
+        .sort(),
+    );
   } finally {
     unregisterCategory('Plain Card');
   }
 });
 
-test('a word is asked for itself, whichever verb the runner does it with', () => {
-  // `dismiss` and `close` on a thing are one runner verb; only `dismiss` needs a tag.
-  const [dismiss] = parseSentence('dismiss the "Name" Textbox').actions;
-  const [close] = parseSentence('close the "Name" Textbox').actions;
-  assert.equal(dismiss.verb, close.verb);
-  assert.deepEqual([dismiss.word, close.word], ['dismiss', 'close']);
-  // The fit is asked of a word of the grammar. The runner's name for a verb is not one: the type
-  // check refuses it here, and fails on this line the day it is accepted.
-  // @ts-expect-error
-  lacks(dismiss.verb, { type: 'Textbox' });
+test('a word is asked for itself, wherever the line holds it', () => {
+  // `dismiss` and `close` on a thing are one verb to the runner; only `dismiss` needs a tag.
   assert.match(
-    hinted('dismiss the "Name" Textbox')[0] ?? '',
-    /^the Textbox does not take dismiss: it needs the tag dismissible/,
+    refusal('dismiss the "Name" Textbox')?.message ?? '',
+    /^"dismiss" needs the tag dismissible, which the Textbox type does not carry/,
   );
-  assert.deepEqual(hinted('close the "Name" Textbox'), []);
-  assert.deepEqual(hinted('dismiss the "Saved" Toast'), []);
-  // A verb inside a condition, after `or`, or on a thing the evaluator finds is asked too.
-  assert.match(
-    hinted('if able to dismiss the "Go" Button, click the "Go" Button')[0] ?? '',
-    /Button does not take dismiss/,
-  );
-  assert.match(hinted('click or dismiss the "Go" Button')[0] ?? '', /Button does not take dismiss/);
-  assert.match(hinted('enter "x" into the 2nd to 4th Buttons')[0] ?? '', /Button does not take enter/);
-  assert.match(
-    hinted('drag the "A" Row and the "B" Textbox to the "Bin" Section')[0] ?? '',
-    /^the Textbox does not take drag/,
-  );
-  // The Item of a thing is an Item, which a drag moves; `it` has a type only the page tells.
-  assert.deepEqual(hinted('drag the Item of the "Sizes" Dropdown to the "Bin" Section'), []);
-  assert.deepEqual(hinted('click the "Name" Textbox, then dismiss it'), []);
+  assert.equal(refusal('close the "Name" Textbox'), undefined);
+  assert.equal(refusal('dismiss the "Saved" Toast'), undefined);
+  // The plan is never built from a line the reader refuses.
+  assert.throws(() => parseSentence('dismiss the "Name" Textbox'), /needs the tag dismissible/);
+  // A verb inside a condition, after `or`, on one thing of a list, a state in front of a type or
+  // in a filter, a place word in a filter: each is asked.
+  for (const [line, word] of [
+    ['if able to dismiss the "Go" Button, click the "Go" Button', 'dismiss'],
+    ['click or dismiss the "Go" Button', 'dismiss'],
+    ['enter "x" into the 2nd to 4th Buttons', 'enter'],
+    ['drag the "A" Row and the "B" Textbox to the "Bin" Section', 'drag'],
+    ['click the checked Heading', 'checked'],
+    ['click the Row with a checked Heading', 'checked'],
+    ['click the Rows that are pressed', 'pressed'],
+    ['click the Data Cell near the "Ada" Text', 'near'],
+    ['ensure the "Save" Button likeness is at least 95', 'likeness'],
+  ])
+    assert.equal(refusal(line)?.lacks?.word, word, line);
+  // The Item of a thing is an Item, which a drag moves.
+  assert.equal(refusal('drag the Item of the "Sizes" Dropdown to the "Bin" Section'), undefined);
+  // What a reference stands for is known only when the step runs, and so is a thing named by
+  // where it sits: nothing is said of them.
+  for (const line of [
+    'click the "Name" Textbox, then dismiss it',
+    'ensure {{row}} is checked',
+    'expand the Parent of the "Ada" Text',
+  ])
+    assert.equal(refusal(line), undefined, line);
+  // A verb acts on things: a cookie it clears is a value, asked nothing.
+  assert.equal(refusal('clear the Browser "token" cookie'), undefined);
 });
 
-test('the hints and sentence.fits operations give one answer', async () => {
+test('a comparing word asks its need of a value; a thing stands for the value read from it', () => {
+  const stop = refusal('ensure "Bob" is greater than "Al"');
+  assert.match(
+    stop?.message ?? '',
+    /^"greater than" needs the tag orderable, which the value "Bob" does not carry; alphabetically gives it one/,
+  );
+  for (const line of [
+    'ensure "Bob" is alphabetically greater than "Al"',
+    'ensure "12" is greater than "3"',
+    'ensure "$40" is greater than "$30"',
+    // A reference inside the quotes is filled when the step runs.
+    'ensure "{{count}}" is greater than "3"',
+    // Written text has a length: the root value type carries `sized`.
+    'ensure "Bob" is longer than 2',
+    // What a thing shows is read when the step runs: a number or not.
+    'ensure the "Total" Text is greater than 10',
+    'ensure the "Email" Textbox label is longer than 3',
+    // Between two values a thing is compared as its value; between two things it is placed.
+    'ensure the "status" Data Cell is between 1 and 5',
+    'ensure the "Ada" Row is between the "A" Row and the "B" Row',
+  ])
+    assert.equal(refusal(line), undefined, line);
+  // A value type named says what its values carry: a number has an order and no length.
+  assert.match(
+    refusal('ensure the "Total" Text number is longer than 2')?.message ?? '',
+    /the value type number/,
+  );
+  assert.match(
+    refusal('ensure the "Ada" Data Row is between the "A" Row and the "B" Row')?.message ?? '',
+    /placed/,
+  );
+  // What is asked of a thing is never carried by a value.
+  assert.match(refusal('ensure "abc" is checked')?.message ?? '', /the value "abc"/);
+});
+
+test('a path adverb needs a verb that moves the mouse', () => {
+  assert.equal(refusal('straight click the "Save" Button'), undefined);
+  assert.equal(refusal('horizontally hover over the "Settings" Menu Item'), undefined);
+  assert.equal(refusal('vertically shift-click the 3rd Row'), undefined);
+  assert.match(
+    refusal('straight save "x" as "y"')?.message ?? '',
+    /^"straight" needs the tag mouse, which the verb save does not carry/,
+  );
+});
+
+test('the reader and sentence.fits give one answer through the operations', async () => {
   const items = async (...a: string[]) => {
     const r = await main(a, { out: () => {}, cwd: bare, env: {} });
     assert.ok(r.ok, JSON.stringify(r.err));
-    return (r.items ?? []) as { id?: string; message?: string; verbs?: Record<string, string> }[];
+    return (r.items ?? []) as { ok?: boolean; message?: string; words?: Record<string, string> }[];
   };
-  const fits = (await items('sentence.fits', '--thing', 'the "Name" Textbox'))[0]?.verbs ?? {};
+  const fits = (await items('sentence.fits', '--thing', 'the "Name" Textbox'))[0]?.words ?? {};
   for (const [w, line] of [
-    ['dismiss', 'dismiss the "Name" Textbox'],
-    ['drag', 'drag the "Name" Textbox to the "Bin" Section'],
+    ['verb:dismiss', 'dismiss the "Name" Textbox'],
+    ['verb:drag', 'drag the "Name" Textbox to the "Bin" Section'],
+    ['state:checked', 'ensure the "Name" Textbox is checked'],
   ]) {
-    const hints = await items('hints', line);
-    assert.equal(hints.length, 1, line);
-    assert.match(hints[0].message ?? '', new RegExp(`^the Textbox does not take ${w}: `));
+    const [r] = await items('grammar.read', line);
+    assert.equal(r.ok, false, line);
+    assert.match(r.message ?? '', /which the Textbox type does not carry/);
     assert.ok(fits[w], `sentence.fits greys ${w}`);
   }
-  // A verb the Textbox takes is in neither answer.
-  assert.deepEqual(await items('hints', 'enter "Ada" into the "Name" Textbox'), []);
-  assert.equal(fits.enter, undefined);
+  // A word the Textbox takes is in neither answer.
+  assert.equal((await items('grammar.read', 'enter "Ada" into the "Name" Textbox'))[0].ok, true);
+  assert.equal(fits['verb:enter'], undefined);
+  assert.equal(fits['state:required'], undefined);
 });
 
-test("a value type's variant keeps the tags of the type it is a variant of", () => {
-  defineValueType({ name: 'ticket-ref', pattern: 'T-\\d+', tags: ['draggable'] });
-  defineValueType({ name: 'loose-ticket-ref', pattern: 't-?\\d+', of: 'ticket-ref', tags: ['typeable'] });
-  assert.deepEqual(valueTypeTags('loose-ticket-ref'), ['typeable', 'draggable']);
+test("a value type's variant keeps the tags of the type it is a variant of; the root's own are not handed down", () => {
+  defineValueType({ name: 'ticket-ref', pattern: 'T-\\d+', tags: ['sized'], from: 'a test' });
+  defineValueType({
+    name: 'loose-ticket-ref',
+    pattern: 't-?\\d+',
+    of: 'ticket-ref',
+    tags: ['orderable'],
+    from: 'a test',
+  });
+  try {
+    assert.deepEqual(valueTypeTags('loose-ticket-ref'), ['orderable', 'sized']);
+    // The grammar in force gives the value type's word the tags of its definition.
+    assert.equal(refusal('ensure "{{t}}" ticket-ref is longer than 2'), undefined);
+    assert.match(refusal('ensure "{{t}}" ticket-ref is greater than 2')?.message ?? '', /orderable/);
+    assert.equal(refusal('ensure "{{t}}" loose-ticket-ref is greater than 2'), undefined);
+  } finally {
+    removeValueType('loose-ticket-ref');
+    removeValueType('ticket-ref');
+  }
+  // A written value with no type named is one of the root, which has a length; a number under the
+  // root reads the writing as a number, and takes only its own tags.
+  const data = stepDefinitions().words.find((w) => w.kind === 'valuetype' && w.key === 'data');
+  assert.deepEqual(data?.tags, ['sized']);
+  assert.deepEqual(valueTypeTags('number'), ['orderable']);
 });
 
 test('a type carrying a tag the library does not have is refused as it loads; a project adds tags in its grammar', async () => {
@@ -181,26 +276,4 @@ test('a type carrying a tag the library does not have is refused as it loads; a 
   );
   const ok = await run('parse', 'click the Promo Card');
   assert.ok(ok.ok, JSON.stringify(ok.err));
-});
-
-test('what fits, both ways: the verbs a thing takes by its tags, the types a verb takes by theirs', () => {
-  const { verbs } = tagFits({ thing: 'the "Name" Textbox' });
-  assert.ok(verbs.drag, 'a Textbox carries no draggable');
-  assert.equal(verbs.enter, undefined);
-  const { types } = tagFits({ phrase: 'enter "Ada" into the "Name" Textbox' });
-  assert.equal(types.textbox, undefined);
-  assert.match(types.checkbox ?? '', /enter needs the tag typeable/);
-});
-
-test('plain greater than on text is flagged, naming alphabetically; a number, money or alphabetically fits', () => {
-  assert.match(
-    valueTagMissing('gt', 'Bob', undefined) ?? '',
-    /"Bob" is text, which does not carry the tag orderable[\s\S]*alphabetically gives it one/,
-  );
-  assert.equal(valueTagMissing('gt', 'Bob', 'alphabetical'), undefined);
-  assert.equal(valueTagMissing('gt', '12', undefined), undefined);
-  assert.equal(valueTagMissing('gt', '$40', undefined), undefined);
-  // A bare reference is checked when it runs.
-  assert.equal(valueTagMissing('gt', '{{x}}', undefined), undefined);
-  assert.equal(valueTagMissing('longer', 'Bob', undefined), undefined);
 });

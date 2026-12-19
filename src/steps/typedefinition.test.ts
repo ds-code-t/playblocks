@@ -81,14 +81,13 @@ test('a verb line the grammar does not read is refused, and the file is unchange
   assert.ok(good.ok, JSON.stringify(good));
 });
 
-test('relations and accepts are checked as the type loads; a bad one is refused and nothing stays written', async () => {
+test('relations and the base are checked as the type loads; a bad one is refused and nothing stays written', async () => {
   const before = readFileSync(file, 'utf8');
   for (const [part, why] of [
     [{ relations: { above: '3' } }, /"above" is not a relation a type reads its own way/],
     [{ relations: { near: 'close' } }, /near is a distance in pixels/],
     [{ relations: { in: 'inside' } }, /in is "opens"/],
-    [{ accepts: { states: ['shiny'] } }, /"shiny" is not a state/],
-    [{ accepts: { colours: ['red'] } }, /accepts lists states, not/],
+    [{ base: 'gizmo' }, /its base "gizmo" is no element type/],
   ] as const) {
     const r = await run(
       'categories.set',
@@ -106,7 +105,7 @@ test('relations and accepts are checked as the type loads; a bad one is refused 
     '--definition',
     JSON.stringify({
       query: 'css=.promo',
-      accepts: { states: ['checked'] },
+      base: 'element',
       tags: ['draggable'],
       relations: { in: 'opens' },
     }),
@@ -130,43 +129,46 @@ test('a built-in edited whole becomes the project copy, with where it was copied
   assert.ok(existsSync(file));
 });
 
-test('a pairing its type does not take gets a hint; one it takes, or a type that lists nothing, gets none', async () => {
+test('a word that needs a tag its type does not carry is refused as the line is read; one it carries reads', async () => {
   await run(
     'categories.set',
     'Promo Card',
     '--definition',
-    JSON.stringify({ query: 'css=.promo', accepts: { states: ['checked', 'visible'] }, tags: ['draggable'] }),
+    JSON.stringify({ query: 'css=.promo', tags: ['draggable', 'checkable'] }),
   );
-  const hints = async (sentence: string) =>
-    ((items(await run('parse', sentence)).hints ?? []) as { id: string; message: string }[]).filter(
-      (h) => h.id === 'type-does-not-take',
-    );
+  const refused = async (sentence: string) => {
+    const r = await run('parse', sentence);
+    return r.ok ? '' : String(r.err?.msg);
+  };
   assert.match(
-    (await hints('ensure the Promo Card is enabled'))[0]?.message ?? '',
-    /the Promo Card does not take enabled/,
+    await refused('ensure the Promo Card is pressed'),
+    /"pressed" needs the tag pressable, which the Promo Card type does not carry/,
   );
-  // A verb that needs a tag the type does not carry; one needing none, or one it carries, fits.
   assert.match(
-    (await hints('enter "x" into the Promo Card'))[0]?.message ?? '',
-    /the Promo Card does not take enter: it needs the tag typeable/,
+    await refused('enter "x" into the Promo Card'),
+    /"enter" needs the tag typeable, which the Promo Card type does not carry/,
   );
-  assert.equal((await hints('ensure the Promo Card is checked, then click it')).length, 0);
-  assert.equal((await hints('drag the Promo Card to the "Done" List')).length, 0);
-  assert.equal((await hints('ensure the Promo Card contains "Sale"')).length, 0);
-  assert.equal((await hints('ensure the "Save" Button is enabled')).length, 0);
+  // A word needing none, or one whose tag the type carries, fits.
+  for (const line of [
+    'ensure the Promo Card is checked, then click it',
+    'drag the Promo Card to the "Done" List',
+    'ensure the Promo Card contains "Sale"',
+    'ensure the Promo Card is enabled',
+  ])
+    assert.equal(await refused(line), '', line);
 });
 
-test("the Workbench's offers: a line that pairs a type with what it does not take reads, and says why it is greyed", async () => {
+test("the Workbench's offers: a line that pairs a type with a word it does not take is no line, and says why", async () => {
   await run(
     'categories.set',
     'Promo Card',
     '--definition',
-    JSON.stringify({ query: 'css=.promo', accepts: { states: ['checked'] } }),
+    JSON.stringify({ query: 'css=.promo', tags: ['checkable'] }),
   );
   const r = (
-    await run('sentence.read', 'ensure the Promo Card is enabled', 'ensure the Promo Card is checked')
-  ).items as { ok: boolean; refused?: string }[];
-  assert.equal(r[0]!.ok, true);
-  assert.match(r[0]!.refused ?? '', /the Promo Card does not take enabled/);
-  assert.equal(r[1]!.refused, undefined);
+    await run('sentence.read', 'ensure the Promo Card is pressed', 'ensure the Promo Card is checked')
+  ).items as { ok: boolean; message?: string }[];
+  assert.equal(r[0]!.ok, false);
+  assert.match(r[0]!.message ?? '', /needs the tag pressable, which the Promo Card type does not carry/);
+  assert.equal(r[1]!.ok, true);
 });

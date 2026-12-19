@@ -43,12 +43,10 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
-  refusedPairings,
   tagFits,
   withBlockGrammar,
   RECORD_BASE,
   type StepAction,
-  VERB_RESULT,
   withFailureSlot,
   writeSentence,
   writeStep,
@@ -57,6 +55,7 @@ import {
   unsureFormProblems,
   readPieces,
   stepEngine,
+  verbRead,
   underTheHood,
   ensureProfile,
 } from '../steps/index.ts';
@@ -352,7 +351,7 @@ export const sentenceRead = defineOp({
   },
   async run(i: { lines: string[]; profile?: string }, ctx) {
     await loadSelectorFiles(ctx.cwd);
-    // The profile's own element types (its folder's *.selectors.yaml, their accepts) are in force,
+    // The profile's own element types (its folder's *.selectors.yaml, their tags) are in force,
     // as they are when the lines run.
     const name = i.profile ?? (currentSettings().profile as string | undefined);
     try {
@@ -365,32 +364,32 @@ export const sentenceRead = defineOp({
       ...new Set(['default', ...parts.map((_, k) => parts.slice(0, k + 1).join('/'))]),
     ]);
     return i.lines.map((line) => {
+      // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
+      // like any other line that is no line of the grammar.
       const r = readPieces(engine, line);
       if (!r.ok)
         return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
       // What the line means is checked too (a colon only where nested steps can stand).
-      let actions: Parameters<typeof refusedPairings>[0];
       try {
-        actions = readStep(line).actions;
+        readStep(line);
       } catch (e) {
         return { ok: false, at: 0, message: (e as Error).message, pieces: r.pieces };
       }
-      // A pairing a type does not take (its accepts part): the line reads, and the menus grey it.
-      const refused = refusedPairings(actions);
-      return { ok: true, pieces: r.pieces, ...(refused.length ? { refused: refused.join('; ') } : {}) };
+      return { ok: true, pieces: r.pieces };
     });
   },
 });
 
 /**
- * What fits a selected block by tags, both ways: for a thing, the verbs whose
- * tag its type does not carry; for an action phrase, the element types that do not carry its verb's
- * tag. The tree greys them with the reason.
+ * What fits a selected block by tags, both ways, each answer the grammar's own (the one function
+ * the reader refuses a line by): for a thing, every word that needs a tag its type does not carry;
+ * for a phrase, the element types that do not carry a tag one of its words needs. The tree greys
+ * them with the reason.
  */
 const sentenceFits = defineOp({
   name: 'sentence.fits',
   summary:
-    "For a thing, the verbs it does not take (a verb needs a tag its type does not carry); for an action phrase, the element types that do not carry its verb's tag",
+    'For a thing, the words it does not take, by kind:key (a verb, a state, a place word or a part needs a tag its type does not carry); for a phrase, the element types that do not carry a tag one of its words needs',
   example: 'npx playblocks sentence.fits --thing \'the "Name" Textbox\'',
   tags: SPEC_READ,
   params: {
@@ -991,7 +990,8 @@ export const fieldsSuggest = defineOp({
           known = true;
           const plan = parseSentence(m[2].replace(/\\(['"`\\])/g, '$1'));
           const last = plan.actions.at(-1);
-          result = last ? VERB_RESULT[last.verb] : undefined;
+          // What the last line's verb says its step gives back (the word's own line).
+          result = verbRead(last?.word, ctx.cwd)?.gives;
           for (const f of result?.fields ?? [])
             fields.push({ path: `$RETURN.${f}`, label: `result ${f}`, help: result!.shape, from: 'schema' });
         }

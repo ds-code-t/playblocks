@@ -219,12 +219,6 @@ const WORD_PARTS = partsOf<Omit<WordDef, 'key' | 'kind'>>()(
     example: 'click',
   },
   {
-    key: 'group',
-    label: 'Its group',
-    kind: 'text',
-    about: 'A label for sorting and lookup (identity, order, inclusion, position …).',
-  },
-  {
     key: 'appliesTo',
     label: 'An adverb applies to',
     kind: 'map',
@@ -236,15 +230,38 @@ const WORD_PARTS = partsOf<Omit<WordDef, 'key' | 'kind'>>()(
     key: 'tags',
     label: 'Its tags',
     kind: 'list',
-    about: 'Its tags, from the tag library in force. A tag never changes how a line reads.',
-    example: ['quiet'],
+    about:
+      'Its tags, from the tag library in force: the first is its group. A word that needs a tag is refused where it is missing.',
+    example: ['outcome', 'quiet'],
   },
   {
     key: 'needs',
-    label: 'A verb needs the tag',
+    label: 'It needs the tag',
     kind: 'text',
-    about: 'A verb: the tag the thing it acts on must carry for the verb to fit it.',
+    about:
+      'The tag that what the word is said of must carry: a verb, the thing it acts on; a state, the thing or value it is claimed of; a comparing word, what stands on its left.',
     example: 'draggable',
+  },
+  {
+    key: 'opposite',
+    label: 'A state is the opposite of',
+    kind: 'text',
+    about: 'A state: the state that says the reverse.',
+    example: 'unchecked',
+  },
+  {
+    key: 'ends',
+    label: 'A verb ends in the state',
+    kind: 'text',
+    about: 'A verb that brings a thing to a state: the state it ends in.',
+    example: 'expanded',
+  },
+  {
+    key: 'gives',
+    label: 'A verb gives back',
+    kind: 'map',
+    about: 'A verb: what its step gives back, as a shape in words and, for a record, its fields.',
+    example: { shape: 'the element', fields: ['name', 'role'] },
   },
   {
     key: 'supplies',

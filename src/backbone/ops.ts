@@ -81,7 +81,11 @@ function brief(h: Hit): string {
         fills ? `fills: ${fills}` : '',
         open ? `open to its kind: ${open}` : '',
         h.fixed ? `fixed: ${h.fixed}` : '',
-        h.needs ? `needs the tag "${h.needs}" on what it acts on` : '',
+        h.carries ? `tags: ${h.carries.join(', ')}` : '',
+        h.needs ? `needs ${h.needs} of what it is said of` : '',
+        h.opposite ? `opposite: ${h.opposite}` : '',
+        h.ends ? `ends in: ${h.ends}` : '',
+        h.gives ? `gives back: ${h.gives}` : '',
         h.about ?? '',
         h.example ? `e.g. ${h.example}` : '',
       ]
@@ -268,7 +272,7 @@ const grammarTemplates = defineOp({
 const grammarTags = defineOp({
   name: 'grammar.tags',
   summary:
-    'List the tag library in force: each tag, what it means and the words carrying it (a profile adds tags in its grammar.json under tags, and gives them to words under tagged)',
+    'List the tag library in force: each tag, what it means, the words and the types carrying it, the words needing it, and for the verbs and states among those the state a verb ends in and each opposite (a profile adds tags in its grammar.json under tags, and gives them to words under tagged)',
   example: 'npx playblocks grammar.tags --hidden',
   tags: READ,
   params: {
@@ -282,7 +286,11 @@ const grammarTags = defineOp({
     if (i.word === undefined) return { tags: shown };
     const w = defs.words.find((x) => x.key === i.word);
     if (!w) throw new PbError('E_NOT_FOUND', `no word "${i.word}"`);
-    return { word: w.key, tags: shown.filter((t) => t.words.includes(w.key)).map((t) => t.name) };
+    return {
+      word: w.key,
+      tags: shown.filter((t) => t.words.includes(w.key) || t.types.includes(w.key)).map((t) => t.name),
+      needs: shown.filter((t) => t.needs.includes(`${w.kind} ${w.key}`)).map((t) => t.name),
+    };
   },
 });
 

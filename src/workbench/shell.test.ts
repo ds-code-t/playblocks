@@ -99,7 +99,7 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
     mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
     writeFileSync(
       join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
-      'categories:\n  Thing: css=.thing\n  Button: css=.act\n',
+      'categories:\n  Gadget: css=.gadget\n  Button: css=.act\n',
     );
     type Node = {
       name: string;
@@ -130,7 +130,10 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
     const types = (await run('defs.tree', 'defs:project/Pega/type')).nodes;
     assert.deepEqual(
       types.map((n) => `${n.name} ${n.mark} ${n.file}`),
-      ['Button overrides profiles/Pega/types.selectors.yaml', 'Thing own profiles/Pega/types.selectors.yaml'],
+      [
+        'Button overrides profiles/Pega/types.selectors.yaml',
+        'Gadget own profiles/Pega/types.selectors.yaml',
+      ],
       'own and overriding only, by default',
     );
     const all = (await run('defs.tree', 'project/Pega/type', '--inherited')).nodes;
@@ -213,13 +216,15 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
     assert.equal(refused.ok, false, 'PlayBlocks is read only');
     // Finding names every entry whose key holds the text, where it is defined.
     assert.ok(
-      (await run('defs.tree', '--find', 'thing')).nodes.some((n) => n.pointer === 'project/Pega/type/Thing'),
+      (await run('defs.tree', '--find', 'gadget')).nodes.some(
+        (n) => n.pointer === 'project/Pega/type/Gadget',
+      ),
     );
     await run('profile.new', 'Pega/Claims');
     assert.ok(
       (await run('defs.tree', 'project/Pega')).nodes.some((n) => n.pointer === 'project/Pega/Claims'),
     );
-    const usage = (await run('defs.usage', 'project/Pega/type/Thing')) as unknown as { profiles: string[] };
+    const usage = (await run('defs.usage', 'project/Pega/type/Gadget')) as unknown as { profiles: string[] };
     assert.deepEqual(usage.profiles, ['Pega', 'Pega/Claims']);
     const bad = await main(['profile.new', '../x'], { out: () => {}, cwd: dir, env: {} });
     assert.equal(bad.ok, false);

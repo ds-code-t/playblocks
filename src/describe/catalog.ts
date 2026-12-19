@@ -15,6 +15,9 @@ const LINKED_NAME: Route[] = ['linked name'];
 /** Buttons a person names by their look: glyph, icon name, attributes, then the picture. */
 const LOOK: Route[] = ['glyph', 'icon name', 'attributes', 'picture'];
 
+/** A button named by its look is a button: it may be a toggle, and may open what it names. */
+const BUTTON_TAGS = ['pressable', 'expandable'];
+
 const lookButton = (look: string, aliases: string[], extra: Partial<Category> = {}): Category => ({
   roles: ['button', 'link', 'menuitem', 'tab'],
   look,
@@ -22,6 +25,7 @@ const lookButton = (look: string, aliases: string[], extra: Partial<Category> = 
   hiddenNames: true,
   routes: ['on it', ...LOOK],
   ...extra,
+  tags: [...BUTTON_TAGS, ...(extra.tags ?? [])],
 });
 
 const MESSAGE =
@@ -32,12 +36,14 @@ const ICONISH =
 export const CATALOG: Record<string, Category> = {
   // ---- 1. Actions ----
   button: {
+    tags: ['pressable', 'expandable'],
     about: 'A control a person presses to do something, named by the words on it.',
     example: 'click the "Save" Button',
     roles: ['button'],
     routes: OWN,
   },
   'icon button': {
+    tags: ['pressable', 'expandable'],
     about: 'A button with no words on it, named by its label for screen readers or its icon.',
     example: 'click the "Settings" Icon Button',
     roles: ['button'],
@@ -59,6 +65,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   'menu item': {
+    tags: ['checkable', 'expandable'],
     about: 'One choice in a menu.',
     example: 'click the "Rename" Menu Item',
     roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
@@ -67,7 +74,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   tab: {
-    tags: ['draggable'],
+    tags: ['draggable', 'selectable'],
     about: 'One of a row of tabs; choosing it shows its panel.',
     example: 'click the "Billing" Tab',
     roles: ['tab'],
@@ -76,7 +83,7 @@ export const CATALOG: Record<string, Category> = {
   // A close relative: found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
-    tags: ['settable'],
+    tags: ['settable', 'checkable', 'pressable'],
     about: 'A control that is on or off: a checkbox, a switch or a pressed button.',
     example: 'ensure the "Dark mode" Toggle is checked',
     defaultValue: 'checked',
@@ -85,7 +92,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   switch: {
-    tags: ['settable'],
+    tags: ['settable', 'checkable'],
     about: 'An on-off switch, checked when on.',
     example: 'click the "Notifications" Switch',
     roles: ['switch'],
@@ -174,7 +181,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'file upload': {
-    tags: ['attachable'],
+    tags: ['attachable', 'settable'],
     about: 'A place that takes a file: a file input or a drop zone.',
     example: 'attach "report.pdf" to the File Upload',
     roles: [],
@@ -183,7 +190,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   input: {
-    tags: ['typeable', 'settable'],
+    tags: ['typeable', 'settable', 'attachable'],
     about: 'Any control a person fills in or sets: a box, a checkbox, a radio, a slider, a dropdown.',
     example: 'ensure every Input in the Form is enabled',
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
@@ -256,6 +263,7 @@ export const CATALOG: Record<string, Category> = {
   // An Option counts as displayed when a person could pick it: shown, or in a dropdown that is
   // shown and can be opened, and enabled.
   option: {
+    tags: ['checkable', 'selectable', 'draggable'],
     about: 'One choice in a dropdown or a list.',
     example: 'click the "Express" Option',
     roles: ['option'],
@@ -287,7 +295,7 @@ export const CATALOG: Record<string, Category> = {
     states: { displayed: 'builtin:pickable' },
   },
   checkbox: {
-    tags: ['settable'],
+    tags: ['settable', 'checkable'],
     about: 'A box that is ticked or not.',
     example: 'click the "I agree" Checkbox',
     roles: ['checkbox'],
@@ -295,7 +303,7 @@ export const CATALOG: Record<string, Category> = {
     defaultValue: 'checked',
   },
   radio: {
-    tags: ['settable'],
+    tags: ['settable', 'checkable', 'selectable'],
     about: 'One of a group of choices of which only one is chosen.',
     example: 'click the "Express" Radio',
     roles: ['radio'],
@@ -314,7 +322,7 @@ export const CATALOG: Record<string, Category> = {
   // value beside its label (right on its line, else just below), or a table cell under its column
   // header. Column headers are never a read-only Field's label.
   field: {
-    tags: ['typeable', 'choosable', 'settable'],
+    tags: ['typeable', 'choosable', 'settable', 'attachable'],
     about: 'A labelled value: a box to fill in, or a value shown read-only beside its label.',
     example: 'ensure the "Email" Field is "ada@example.com"',
     roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'],
@@ -338,7 +346,7 @@ export const CATALOG: Record<string, Category> = {
   // role, an aria-label, numbering running down it, a style kept down the column and unlike the
   // rest), otherwise by its whole text ("containing" for part).
   row: {
-    tags: ['draggable'],
+    tags: ['draggable', 'checkable', 'selectable', 'expandable'],
     about: 'One row of a table, named by the text in it.',
     example: 'click the Checkbox in the Row containing "Ada"',
     roles: ['row'],
@@ -372,6 +380,7 @@ export const CATALOG: Record<string, Category> = {
   // the cell under Price, and the cell showing $5 is `the Cell containing "$5"`. With no header
   // above it, it answers to its own words (a call for this build; Dan's open question).
   cell: {
+    tags: ['selectable', 'checkable'],
     about: 'One cell of a table, named by its column and its text.',
     example: 'ensure the "Total" Cell in the last Row is "$40"',
     roles: ['cell', 'gridcell'],
@@ -388,6 +397,7 @@ export const CATALOG: Record<string, Category> = {
     of: { 'column header': 'builtin:header' },
   },
   'header filter': {
+    tags: ['typeable', 'settable'],
     about: 'A filter box or choice inside a column header.',
     example: 'enter "Ada" into the "Name" Header Filter',
     roles: [],
@@ -419,14 +429,14 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   item: {
-    tags: ['draggable'],
+    tags: ['draggable', 'checkable', 'selectable'],
     about: 'One item of a list, a menu, a tree or a listbox.',
     example: 'click the "Milk" Item',
     roles: ['listitem', 'option', 'menuitem', 'treeitem'],
     routes: OWN,
   },
   'list item': {
-    tags: ['draggable'],
+    tags: ['draggable', 'checkable', 'selectable'],
     about: 'One item of a list.',
     example: 'ensure the 3rd List Item contains "Eggs"',
     roles: ['listitem'],
@@ -439,7 +449,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'tree item': {
-    tags: ['expandable', 'draggable'],
+    tags: ['expandable', 'draggable', 'checkable', 'selectable'],
     about: 'One item of a tree.',
     example: 'expand the "Documents" Tree Item',
     roles: ['treeitem'],
@@ -544,17 +554,20 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   window: {
+    tags: ['windowed'],
     about: "A window: a desktop app's window, or a dialog drawn as one.",
     example: 'maximize the "Notepad" Window',
     roles: ['window', 'dialog'],
   },
   pane: {
+    tags: ['windowed'],
     about: 'A part of a window or a page with its own content, often beside another.',
     example: 'in the "Preview" Pane, click the "Print" Button',
     roles: ['group', 'region'],
     routes: LINKED_NAME,
   },
   group: {
+    tags: ['expandable'],
     about: 'Controls grouped under one name, such as a set of radios.',
     example: 'click the "Express" Radio in the "Delivery" Group',
     roles: ['group'],
@@ -790,10 +803,19 @@ export const CATALOG: Record<string, Category> = {
   },
   // `of` for belonging: a Label of any element is the label tied to it.
   element: {
-    about: 'Anything at all: the type every thing has.',
+    tags: ['placed'],
+    about:
+      'Anything on a screen: the type every element type is a kind of unless it says another base. It carries only the tag `placed`.',
     example: 'ensure the Element containing "Total" is displayed',
     roles: [],
+    base: 'thing',
     of: { label: 'builtin:label' },
+  },
+  // The root: what does not live on a screen says `base: 'thing'` and so is not `placed`.
+  thing: {
+    about: 'Anything a step can name, on a screen or not: the root of the element types. It carries no tag.',
+    example: 'for every Thing in {{orders}}:',
+    roles: [],
   },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----
   'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger'], {
@@ -815,7 +837,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'for every Data Row in the Data Table:',
     roles: [],
     css: 'pb-data-element',
-    data: true,
+    base: 'thing',
     routes: [],
   },
   'data row': {
@@ -823,7 +845,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'for every Data Row in {{orders}}:',
     roles: [],
     css: 'pb-data-element',
-    data: true,
+    base: 'thing',
     routes: [],
   },
   'data cell': {
@@ -831,7 +853,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'ensure the "status" Data Cell of the 1st Data Row is "open"',
     roles: [],
     css: 'pb-data-element',
-    data: true,
+    base: 'thing',
     routes: [],
   },
   // The fallback for unknown type names: a type like any other,
@@ -900,6 +922,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the Download Button in the Row containing "Invoice"',
   }),
   'upload button': lookButton('upload', [], {
+    tags: ['attachable'],
     about: 'The button that uploads a file.',
     example: 'click the Upload Button',
   }),
@@ -952,6 +975,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the Like Button',
   }),
   'drag handle': lookButton('drag', ['grip'], {
+    tags: ['draggable'],
     about: 'The grip that drags an item to a new place.',
     example: 'drag the Drag Handle in the Row containing "Ada" to the 1st Row',
     roles: [],

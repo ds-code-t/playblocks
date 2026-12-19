@@ -31,8 +31,7 @@ test('the tree greys what the selected thing does not take; a dragged leaf light
     'package.json': '{ "type": "module" }\n',
     'f.spec.ts': SPEC,
     // A type of the project's default profile folder: the editor's checks see it as the run does.
-    'profiles/default/types.selectors.yaml':
-      'categories:\n  Badge:\n    css: .badge\n    accepts:\n      states: [visible, invisible]\n',
+    'profiles/default/types.selectors.yaml': 'categories:\n  Badge:\n    css: .badge\n',
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -51,7 +50,7 @@ test('the tree greys what the selected thing does not take; a dragged leaf light
   );
   assert.match(
     (await leaf('checked').getAttribute('title')) ?? '',
-    /Not with the selected block: .*Badge does not take checked/,
+    /Not with the selected block: the Badge type does not carry the tag checkable, which checked needs/,
   );
   assert.equal(await leaf('visible').evaluate((e) => e.classList.contains('greyed')), false);
   // Selecting another block clears it.
@@ -120,6 +119,9 @@ test('f', async () => {
   await page.waitForFunction(() =>
     [...document.querySelectorAll('.pf-entry.greyed')].some((e) => /Checkbox/.test(e.textContent ?? '')),
   );
-  assert.match((await leaf('Checkbox').getAttribute('title')) ?? '', /enter needs the tag typeable/);
+  assert.match(
+    (await leaf('Checkbox').getAttribute('title')) ?? '',
+    /"enter" needs the tag typeable, which the Checkbox type does not carry/,
+  );
   assert.equal(await leaf('Textbox').evaluate((e) => e.classList.contains('greyed')), false);
 });

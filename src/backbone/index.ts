@@ -4,7 +4,18 @@
 // the running project. Built so that the core redesign can be put on top of it.
 export { type Compiled, compile } from './compile.ts';
 export { DEFINITIONS, KIND_LABELS, KINDS, TEMPLATES, WORDS } from './definitions.ts';
-export { build, type Engine, endAt, lex, type Reading, type ReadingNode, read, show } from './engine.ts';
+export {
+  build,
+  type Engine,
+  endAt,
+  lex,
+  type Reading,
+  type ReadingNode,
+  read,
+  readAs,
+  show,
+} from './engine.ts';
+export { lacks, misfits, type SaidOf, saidOf } from './fits.ts';
 export { EXAMPLES, REFUSED } from './examples.ts';
 export type { Definitions, TagDef, TemplateDef, WordDef } from './language.ts';
 export { tagLibrary, wordsOffMenus, wordsTagged } from './tags.ts';

@@ -64,7 +64,7 @@ function allOf(type: string): string {
   return `every ${type.replace(/\b\w/g, (x) => x.toUpperCase())}`;
 }
 
-const BROAD = new Set(['element', 'text', 'any']);
+const BROAD = new Set(['thing', 'element', 'text', 'any']);
 const NOT_TYPES = new Set(['generic', 'none', 'presentation', 'group', 'paragraph', '']);
 /** Class words that say nothing about what an element is. */
 const NOISE =

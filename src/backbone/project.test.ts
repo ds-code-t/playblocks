@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import {
   DEFINITIONS,
+  engineFor,
   loadProject,
   ops,
   type ProjectDefinitions,
@@ -277,46 +278,27 @@ test("a project's proof is kept beside its file, answers while nothing changed, 
   }
 });
 
-/** The shipped tags offered to people (the hidden ones left out), in order. */
-const SHOWN = [
-  'attachable',
-  'choosable',
-  'dismissible',
-  'draggable',
-  'expandable',
-  'orderable',
-  'quiet',
-  'repeats',
-  'settable',
-  'sized',
-  'typeable',
-];
-
 test("word tags: a tag library per profile, many tags per word, locked tags are PlayBlocks' own", () => {
   // The shipped library: `metadata`, hidden and locked, on the key a value is saved under.
   assert.deepEqual(wordsTagged(DEFINITIONS, 'metadata'), ['key']);
-  // The editor's look tags and the tags of what can be done to a thing are offered (a project tags
-  // its own words and types with them); hidden ones are not.
-  assert.deepEqual(
-    tagLibrary(DEFINITIONS).map((t) => t.name),
-    SHOWN,
-    'hidden tags are not offered',
-  );
+  // A hidden tag is not offered to people; every other tag is, with words saying what it means.
+  const shown = tagLibrary(DEFINITIONS);
+  const hidden = Object.entries(DEFINITIONS.tags ?? {})
+    .filter(([, t]) => t.hidden)
+    .map(([name]) => name);
+  assert.ok(hidden.includes('metadata'));
+  for (const t of shown) assert.ok(!hidden.includes(t.name) && t.about, t.name);
+  assert.equal(shown.length + hidden.length, Object.keys(DEFINITIONS.tags ?? {}).length);
   const merged = withProject(DEFINITIONS, {
     tags: { money: { about: 'An amount of money.' }, page: { about: 'On the page.' } },
     tagged: { Price: ['money', 'page'], dollar: ['money'] },
   });
   assert.deepEqual(merged.problems, []);
-  assert.deepEqual(
-    tagLibrary(merged.defs)
-      .filter((t) => !SHOWN.includes(t.name))
-      .map((t) => [t.name, t.words]),
-    [
-      ['money', ['dollar', 'Price']],
-      ['page', ['Price']],
-    ],
-  );
-  // A tag never changes how a line reads: the proof's hash stays.
+  // A word of the project's is listed with the tag's words; an element type with its types.
+  const of = (name: string) => tagLibrary(merged.defs).find((t) => t.name === name);
+  assert.deepEqual([of('money')?.words, of('money')?.types], [['dollar'], ['Price']]);
+  assert.deepEqual([of('page')?.words, of('page')?.types], [[], ['Price']]);
+  // A tag never changes which words a line is cut into: the proof's hash stays.
   assert.equal(hashOf(merged.defs), hashOf(DEFINITIONS));
   assert.deepEqual(
     messages({
@@ -333,19 +315,75 @@ test("word tags: a tag library per profile, many tags per word, locked tags are 
   );
 });
 
+test('the tag library lists, for each tag, the words and types carrying it, the words needing it, and the pairs it holds', () => {
+  const of = (name: string) => tagLibrary(DEFINITIONS).find((t) => t.name === name);
+  // Made up for the test: a tag, a verb needing it that ends in a state, and the state's opposite.
+  const merged = withProject(DEFINITIONS, {
+    tags: { lockable: { about: 'It can be locked and unlocked.' } },
+    words: [
+      { key: 'Vault', kind: 'type', tags: ['lockable'] },
+      { key: 'locked', kind: 'state', needs: 'lockable', opposite: 'unlocked' },
+      { key: 'unlocked', kind: 'state', needs: 'lockable', opposite: 'locked' },
+      {
+        key: 'lock',
+        kind: 'verb',
+        uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+        needs: 'lockable',
+        ends: 'locked',
+      },
+    ],
+  });
+  assert.deepEqual(merged.problems, []);
+  const t = tagLibrary(merged.defs).find((x) => x.name === 'lockable');
+  assert.deepEqual(t?.types, ['Vault']);
+  assert.deepEqual(t?.needs, ['state locked', 'state unlocked', 'verb lock']);
+  assert.deepEqual(t?.verbs, [{ verb: 'lock', ends: 'locked', opposite: 'unlocked' }]);
+  assert.deepEqual(t?.states, [
+    { state: 'locked', opposite: 'unlocked' },
+    { state: 'unlocked', opposite: 'locked' },
+  ]);
+  // The shipped library pairs its own the same way, from each word's own line.
+  assert.deepEqual(of('expandable')?.verbs, [
+    { verb: 'expand', ends: 'expanded', opposite: 'collapsed' },
+    { verb: 'collapse', ends: 'collapsed', opposite: 'expanded' },
+  ]);
+  // A tag of values says so; a value type's variant is listed with its parent's tag.
+  assert.equal(of('orderable')?.of, 'value');
+  assert.ok(of('orderable')?.types.includes('integer'));
+  // A word that names a state as its opposite, or as where it ends, names a state of the grammar.
+  const bad = withProject(DEFINITIONS, {
+    words: [{ key: 'ajar', kind: 'state', opposite: 'shut' }],
+  });
+  assert.match(
+    engineFor(bad.defs)
+      .problems.map((p) => p.message)
+      .join('; '),
+    /"ajar" says its opposite is "shut", which is no state/,
+  );
+});
+
 test('grammar.tags lists the tag library in force and the tags of one word', async () => {
   const reg = new Registry().add(...ops);
   const run = async (input: Record<string, unknown>): Promise<any> =>
     (await invoke(reg, 'grammar.tags', input, { surface: SURFACES.agent, cwd: tmpdir() })).items?.[0];
   assert.deepEqual(
     (await run({})).tags.map((t: { name: string }) => t.name),
-    SHOWN,
+    tagLibrary(DEFINITIONS).map((t) => t.name),
   );
   assert.deepEqual(
     (await run({ hidden: true })).tags
       .filter((t: { name: string }) => t.name === 'metadata')
-      .map((t: { name: string; words: string[] }) => [t.name, t.words]),
+      .map((t: { name: string; types: string[] }) => [t.name, t.types]),
     [['metadata', ['key']]],
   );
-  assert.deepEqual(await run({ word: 'key', hidden: true }), { word: 'key', tags: ['metadata'] });
+  assert.deepEqual(await run({ word: 'key', hidden: true }), {
+    word: 'key',
+    tags: ['metadata', 'view'],
+    needs: [],
+  });
+  assert.deepEqual(await run({ word: 'drag' }), {
+    word: 'drag',
+    tags: ['input', 'mouse'],
+    needs: ['draggable'],
+  });
 });

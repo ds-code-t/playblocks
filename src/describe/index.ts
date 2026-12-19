@@ -57,7 +57,7 @@ export { countMarkers, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 export { type Description, formatDescription, parseDescription, quote } from './parse.ts';
 export { hasLineBreak, type MatchMode, namePattern, normalizeText, textMatches } from './match.ts';
-export { ACTION_ROLES, ACTIONABLE, NEW_STATES, STATE_SLOTS, stateDef } from './states.ts';
+export { ACTION_ROLES, ACTIONABLE, NEW_STATES, stateDef } from './states.ts';
 export { chooseAgain, type Signature } from './refind.ts';
 export {
   activeBranch,

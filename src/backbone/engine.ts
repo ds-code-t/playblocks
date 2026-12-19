@@ -13,10 +13,11 @@
 //                a template that needs a partner (`else`) takes the nearest free one before it
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, distance, type TemplateDef } from './language.ts';
+import { type Misfit, misfits } from './fits.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-4';
+export const ENGINE_VERSION = 'backbone-5';
 
 export interface Engine {
   defs: Definitions;
@@ -35,6 +36,13 @@ export interface Engine {
    * reads its own types this way. The proof is the same: a type is one lexeme whatever its name.
    */
   openNames?: boolean;
+  /** The tags of that fallback type: what a name no definition has carries. */
+  openTags?: string[];
+  /**
+   * The value types a written value is wholly a value of (`40` is a number, `$40` money), from
+   * whoever knows the value types' own readings. Absent: nothing is said of a written value's tags.
+   */
+  valueTypesOf?: (written: string) => string[];
   problems: Problem[];
   hash: string;
 }
@@ -524,6 +532,8 @@ type ReadResult =
       expected?: string[];
       /** The line with one small change that makes it read, when there is one. */
       tryThis?: string[];
+      /** The word that does not fit what it is said of, and the tag missing, when that is the stop. */
+      lacks?: Misfit;
     };
 
 /** Marks that end a piece: putting one in would "fix" almost any line, so no hint offers them. */
@@ -678,7 +688,28 @@ function walk(r: Reading | Reading[] | string | number, visit: (n: ReadingNode) 
   }
 }
 
-export function read(engine: Engine, text: string, opts: { hints?: boolean } = {}): ReadResult {
+const startedAt = new WeakMap<Compiled, Map<string, Tables>>();
+
+/**
+ * Read a piece of a line as the piece it is (a thing, a claim, a filter): the engine's own words
+ * and rules, started at what a template makes instead of at a line.
+ */
+export function readAs(engine: Engine, text: string, makes: string, opts: ReadOptions = {}): ReadResult {
+  const by = startedAt.get(engine.compiled) ?? new Map<string, Tables>();
+  startedAt.set(engine.compiled, by);
+  let tables = by.get(makes);
+  if (!tables) by.set(makes, (tables = buildTables(makes, engine.compiled.productions, { mode: 'lalr' })));
+  return read({ ...engine, tables }, text, { hints: false, ...opts });
+}
+
+interface ReadOptions {
+  /** Offer small changes that make a refused line read (on by default). */
+  hints?: boolean;
+  /** Ask whether each word fits what it is said of (on by default): off gives the reading alone. */
+  fits?: boolean;
+}
+
+export function read(engine: Engine, text: string, opts: ReadOptions = {}): ReadResult {
   const hints = opts.hints !== false;
   const lexed = lex(engine, text);
   if (!lexed.ok) {
@@ -738,6 +769,10 @@ export function read(engine: Engine, text: string, opts: { hints?: boolean } = {
     };
   });
   if (misplaced) return { ok: false, ...misplaced };
+  // A word fits only what carries the tag it needs: a line that pairs one with a thing or a value
+  // that lacks it is no line of the grammar, whoever wrote it.
+  const misfit = opts.fits === false ? undefined : misfits(engine, reading)[0];
+  if (misfit) return { ok: false, at: misfit.at, message: misfit.message, lacks: misfit };
   if (orphan) {
     const t = engine.templates.get(baseId(orphan.is)) as TemplateDef;
     return {

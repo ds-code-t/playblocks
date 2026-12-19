@@ -9,7 +9,7 @@ const PAGE = `
 <p id="log"></p>
 <button id="b">Row 3</button>
 <a id="docs" href="#">Docs</a>
-<div id="pad" role="region" aria-label="Pad" style="width:200px;height:120px;background:#eee"></div>
+<div id="pad" class="drag-pad" role="region" aria-label="Pad" style="width:200px;height:120px;background:#eee"></div>
 <script>
   const log = (t) => (document.getElementById('log').textContent += t + ' ');
   document.getElementById('k').addEventListener('keydown', (e) =>
@@ -47,6 +47,6 @@ test('modifier clicks and the middle button', async ({ page }) => {
 
 test('press, move and release the mouse; drag by an offset', async ({ page }) => {
   await pb('press the mouse on the "Pad" Region, then move the mouse by \'50, 0\', then release the mouse');
-  await pb('drag the "Pad" Region by \'-30, 10\'');
+  await pb('drag the "Pad" Drag Handle by \'-30, 10\'');
   expect(await logText(page)).toBe('down up dx=50 down up dx=-30');
 });

@@ -19,10 +19,10 @@ test('outcome verbs end in their states', async ({ page }) => {
   await pb('ensure the "More" Group is expanded');
   await pb('collapse the "More" Group');
   await pb('ensure the "More" Group is collapsed');
-  await pb('minimize the "Chat" Region');
-  await pb('ensure the "Chat" Region is minimized');
-  await pb('maximize the "Chat" Region');
-  await pb('ensure the "Chat" Region is maximized');
+  await pb('minimize the "Chat" Pane');
+  await pb('ensure the "Chat" Pane is minimized');
+  await pb('maximize the "Chat" Pane');
+  await pb('ensure the "Chat" Pane is maximized');
 });
 
 test('where, patterns, matches and counts', async ({ page }) => {

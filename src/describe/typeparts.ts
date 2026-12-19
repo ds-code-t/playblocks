@@ -36,8 +36,8 @@ interface TypePart {
   value?: string;
   /** Its own words in the Add a part menu, when the label alone does not say it. */
   menu?: string;
-  /** A list the editor picks its words from (the menus' states, or the tag library in force). */
-  pick?: 'states' | 'tags';
+  /** A list the editor picks its words from (the tag library in force). */
+  pick?: 'tags';
 }
 
 /** Where a type looks: here only, or anywhere. */
@@ -149,16 +149,16 @@ export const TYPE_PARTS: TypePart[] = [
   { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
   { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
   {
-    id: 'acceptsStates',
-    label: 'takes only the states',
-    kind: 'csv',
-    pick: 'states',
-    key: 'accepts.states',
+    id: 'base',
+    menu: 'its base: the type it is a kind of (element, or thing for what is not on a screen)',
+    label: 'it is a kind of',
+    kind: 'text',
+    key: 'base',
     on: 'type',
   },
   {
     id: 'tags',
-    menu: 'tags: what can be done to it (a verb needing a tag fits only a type carrying it)',
+    menu: 'tags: what can be asked of it and done to it (a word needing a tag fits only a type carrying it)',
     label: 'its tags are',
     kind: 'csv',
     pick: 'tags',
@@ -206,7 +206,6 @@ export const TYPE_PARTS: TypePart[] = [
     key: 'columnOnly',
     on: 'type',
   },
-  { id: 'data', label: 'found inside a value, never on the page', kind: 'flag', key: 'data', on: 'type' },
   {
     id: 'formsConfirmed',
     label: 'its word forms are confirmed by a person',

@@ -218,14 +218,17 @@ export interface Category {
    */
   relations?: Partial<Record<RelationSlot, string>>;
   /**
-   * The states this type takes (the type's side of a pairing): a step that pairs the type with one
-   * it does not take gets a hint in the Workbench, and its menus grey it. Unset: every one.
+   * The type it is a kind of: it carries that type's tags and reads its slots where it sets none.
+   * Unset: `element`, anything on a screen. What does not live on a screen (a row of stored data)
+   * says `thing`, the root, and so does not carry `placed`.
    */
-  accepts?: { states?: string[] };
+  base?: string;
   /**
    * Its tags, from the tag library in force (the grammar's, a profile adding its own): what can be
-   * done to it. A verb that needs a tag fits only a type carrying it (`drag` needs `draggable`); a
-   * tag may do a verb its own way, after the type's own. A variant keeps these and may add more.
+   * asked of it and done to it. A word that needs a tag fits only a type carrying it (`drag` needs
+   * `draggable`, `checked` needs `checkable`); a tag says the question makes sense for the type,
+   * never that it holds for an element. A tag may do a verb its own way, after the type's own. A
+   * type keeps the tags of its base, and a variant those of its type; each may add more.
    */
   tags?: string[];
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
@@ -242,11 +245,6 @@ export interface Category {
   severity?: (typeof SEVERITIES)[number];
   /** Elements with no words of their own (an icon button). */
   wordless?: boolean;
-  /**
-   * A data element type (Data Table, Data Row, Data Cell): found inside a value, never
-   * on the page; the lexicon's data side reads it.
-   */
-  data?: boolean;
   /** Named only through a column header (Column: the value cells under it). */
   columnOnly?: boolean;
   /** A copy's short history (principle 20): copied from which definition, which version, when. */
@@ -451,8 +449,8 @@ function checkSlots(
     states?: Record<string, string>;
     words?: Record<string, unknown>;
     relations?: Record<string, string>;
-    accepts?: { states?: unknown };
     tags?: unknown;
+    base?: unknown;
   },
 ): void {
   for (const [r, v] of Object.entries(d.relations ?? {})) {
@@ -470,17 +468,11 @@ function checkSlots(
     (!Array.isArray(d.tags) || d.tags.some((x) => typeof x !== 'string' || !x.trim()))
   )
     throw new PbError('E_INPUT', `category "${name}": tags is a list of tag names`);
-  for (const [k, v] of Object.entries(d.accepts ?? {})) {
-    if (k !== 'states') throw new PbError('E_INPUT', `category "${name}": accepts lists states, not "${k}"`);
-    if (!Array.isArray(v) || v.some((x) => typeof x !== 'string'))
-      throw new PbError('E_INPUT', `category "${name}": accepts.${k} is a list of words`);
-    if (k === 'states')
-      for (const st of v as string[])
-        if (!STATE_SLOTS.includes(st))
-          throw new PbError('E_INPUT', `category "${name}": "${st}" is not a state`, {
-            candidates: STATE_SLOTS,
-          });
-  }
+  if (d.base !== undefined && (typeof d.base !== 'string' || !names().has(key(d.base))))
+    throw new PbError('E_INPUT', `category "${name}": its base "${String(d.base)}" is no element type`, {
+      possibleCause:
+        'this may be because the base is the type it is a kind of (element when unset; thing for what does not live on a screen)',
+    });
   for (const st of Object.keys(d.states ?? {}))
     if (!STATE_SLOTS.includes(st))
       throw new PbError('E_INPUT', `category "${name}": unknown state slot "${st}"`, {
@@ -738,7 +730,7 @@ export function slotOf(
     if (variant) levels.push({ own, variant });
     levels.push({ own });
   }
-  if (own !== 'element') levels.push({ own: 'element' });
+  for (const b of own ? basesOf(own) : [DEFAULT_BASE, ROOT]) levels.push({ own: b });
   for (const lv of levels)
     for (const { c, from } of sourcesOf(lv.own)) {
       if (lv.variant) {
@@ -756,15 +748,40 @@ export function slotOf(
   return undefined;
 }
 
+/** The root of the element types: every type is a kind of it. */
+const ROOT = 'thing';
+/** What a type is a kind of when it names no base: anything on a screen. */
+const DEFAULT_BASE = 'element';
+
+/** The types a type is a kind of, nearest first, up to the root (a base that loops back ends there). */
+function basesOf(own: string): string[] {
+  const out: string[] = [];
+  for (let at = own; at !== ROOT; ) {
+    const said = rawOf(at)?.base;
+    const next =
+      (said ? names().get(key(said))?.own : undefined) ?? (at === DEFAULT_BASE ? ROOT : DEFAULT_BASE);
+    if (next === own || out.includes(next)) break;
+    out.push(next);
+    at = next;
+  }
+  return out;
+}
+
 /**
- * A type's tags in force, and with a variant (`searchable`, nested `multiselect/tag box`) the tags
- * each variant on the way down adds: a variant keeps its parent's tags and may add, never remove.
+ * A type's tags in force: those of every type it is a kind of (its base, up to the root), its own,
+ * and with a variant (`searchable`, nested `multiselect/tag box`) the tags each variant on the way
+ * down adds. A type keeps its base's tags and a variant its type's: each may add, never remove.
  */
 export function typeTags(type: string | undefined, variant?: string): string[] {
   const own = type ? names().get(key(type))?.own : undefined;
   const raw = own ? rawOf(own) : undefined;
-  if (!raw) return [];
-  const out = [...(raw.tags ?? [])];
+  if (!own || !raw) return [];
+  const out = [
+    ...basesOf(own)
+      .reverse()
+      .flatMap((b) => rawOf(b)?.tags ?? []),
+    ...(raw.tags ?? []),
+  ];
   const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
   let vs = variantList(raw.variants);
   for (const step of variant ? variant.split('/') : []) {

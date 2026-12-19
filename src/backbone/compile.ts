@@ -132,6 +132,9 @@ export function hashDefinitions(defs: Definitions, engineVersion: string): strin
                     'tags',
                     'needs',
                     'supplies',
+                    'opposite',
+                    'ends',
+                    'gives',
                   ].includes(k) && x !== undefined,
               )
               .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -195,16 +198,19 @@ export function compile(defs: Definitions): Compiled {
         `the adverb "${w.key}" says nothing of what it applies to (appliesTo: ${Object.keys(ADVERB_SITES).join(', ')})`,
         [w.key],
       );
-    // A need is a tag of the library, said by a verb or a comparing word (an order); what an adverb
-    // supplies is one too.
-    if (w.needs !== undefined && w.kind !== 'verb' && w.kind !== 'order')
-      bad(
-        'definition',
-        `"${w.key}" says it needs the tag "${w.needs}": only a verb or a comparing word needs one`,
-        [w.key],
-      );
-    else if (w.needs !== undefined && !defs.tags?.[w.needs])
-      bad('definition', `"${w.key}" needs the tag "${w.needs}", which is not in the tag library`, [w.key]);
+    // Every tag a word carries or needs is a tag of the library, and so is what an adverb supplies.
+    for (const t of w.tags ?? [])
+      if (!defs.tags?.[t])
+        bad('definition', `"${w.key}" carries the tag "${t}", which is not in the tag library`, [w.key, t]);
+    for (const t of typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {}))
+      if (!defs.tags?.[t])
+        bad('definition', `"${w.key}" needs the tag "${t}", which is not in the tag library`, [w.key, t]);
+    // A state's opposite, and the state a verb ends in, are states of the grammar.
+    const state = (key: string) => defs.words.some((x) => x.kind === 'state' && x.key === key);
+    if (w.opposite !== undefined && (w.kind !== 'state' || !state(w.opposite)))
+      bad('definition', `"${w.key}" says its opposite is "${w.opposite}", which is no state`, [w.key]);
+    if (w.ends !== undefined && (w.kind !== 'verb' || !state(w.ends.replace(/^not /, ''))))
+      bad('definition', `"${w.key}" says it ends in "${w.ends}", which is no state`, [w.key]);
     if (w.supplies !== undefined && w.kind !== 'adverb')
       bad('definition', `"${w.key}" says it supplies the tag "${w.supplies}": only an adverb supplies one`, [
         w.key,

@@ -3,6 +3,7 @@
 import { LEXEMES } from './compile.ts';
 import { type Engine, read, show } from './engine.ts';
 import { EXAMPLES, type Example, REFUSED } from './examples.ts';
+import { givesText, needsText } from './fits.ts';
 import type { ProofResult } from './prove.ts';
 
 const code = (s: string): string => `\`${s.replace(/\|/g, '\\|')}\``;
@@ -104,7 +105,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       '',
       cell(k.about),
       '',
-      '| Key | Forms | Aliases | Fills | Group | Note |',
+      '| Key | Forms | Aliases | Fills | Tags | Note |',
       '|---|---|---|---|---|---|',
     );
     for (const w of ws) {
@@ -134,11 +135,16 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
               .map(([site, means]) => (means ? `${site} (${means})` : site))
               .join(', ')}.`
           : '',
-        w.needs ? `Needs the tag ${code(w.needs)} on what it acts on.` : '',
+        w.needs ? `Needs ${needsText(w.needs)} of what it is said of.` : '',
+        w.opposite ? `Opposite: ${code(w.opposite)}.` : '',
+        w.ends ? `Ends in ${code(w.ends)}.` : '',
+        w.gives ? `Gives back ${givesText(w.gives)}.` : '',
       ]
         .filter(Boolean)
         .join(' ');
-      p(`| ${code(w.key)} | ${forms} | ${aliases} | ${cell(fills)} | ${w.group ?? ''} | ${cell(note)} |`);
+      p(
+        `| ${code(w.key)} | ${forms} | ${aliases} | ${cell(fills)} | ${(w.tags ?? []).join(', ')} | ${cell(note)} |`,
+      );
     }
     p('');
   }

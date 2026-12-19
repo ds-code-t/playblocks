@@ -126,7 +126,7 @@ const wordEntry = (w: WordDef): Omit<DefEntry, 'where'> => ({
   key: w.key,
   kind: w.kind,
   ...explain(w),
-  ...(w.group ? { group: w.group } : {}),
+  ...(w.tags?.length ? { group: w.tags[0] } : {}),
 });
 
 /** A reserved word with no meaning in force: the grammar keeps its place, and nothing offers it. */
