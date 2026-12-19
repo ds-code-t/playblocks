@@ -95,6 +95,7 @@ Value types and the grammar's definitions, on the one registry of definitions:
 - `the` and `any` in an action do not do what their definitions say: `the` takes the first of two and passes (its definition says exactly one); `any` acts on one, not all, and `any 2nd` clicks the first (the same, 19). Phase 6 ends the cause, a word's meaning written once in its definition and again in the runner.
 - `ensure none of (the "Hover me" Button) are visible` passes though the button is visible: a list of one item in parentheses is read as `no "Hover me" Button`. The demo project's self-test S53 expects the failure, so `src/config/consumer.e2e.ts` fails on it.
 - E2e files that fail on main, each run alone on a quiet machine (they failed before phase 0 too):
+  - `src/config/consumer.e2e.ts`, in the whole demo run only: S55's first test reads `{{Portal.account}}` as nothing (the app's values flow gives `qa-user`); the same test passes when S55 runs without the other self-tests, so something another test leaves in its worker reaches it.
   - `src/workbench/folding.e2e.ts`: see the pill blocks under "Waits on Dan: decisions".
   - `src/workbench/flowsets.e2e.ts`: the flow's row (`[data-file="flows/greet.ts"]`) never shows in the Explorer.
   - `src/workbench/machines.e2e.ts`: the Machines page waits for a page that never opens.
