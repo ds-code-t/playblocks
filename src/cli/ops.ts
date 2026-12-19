@@ -22,6 +22,11 @@ const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, 
 const opsList = defineOp({
   name: 'ops',
   group: 'tools',
+  guide: {
+    layer: 'index',
+    rank: 1,
+    next: "`ops <group>` for one group, or `ops <name>` for one operation's parameters; then that call, or `batch` when you already know several",
+  },
   listed: { on: 'core' },
   summary: 'The operations: a short index of groups; a group, an operation (with its parameters), or --all',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'] }),
@@ -31,7 +36,7 @@ const opsList = defineOp({
       pos: 0,
       desc: 'a group (page, sessions, …), an operation for its parameters, or the start of operation names',
     },
-    all: { type: 'boolean', desc: 'every operation, not the index' },
+    all: { type: 'boolean', desc: 'every operation, one line each, not the index' },
     for: {
       type: 'string',
       desc: 'list for another surface: agent, agent-human, mcp, mcp-human, gui, gui-human, library',
@@ -107,6 +112,11 @@ const BATCH_MAX = 32;
 export const batch = defineOp({
   name: 'batch',
   group: 'tools',
+  guide: {
+    layer: 'control',
+    rank: 3,
+    next: 'the `attention` pointers on the reply, if any (a pointer is not an instruction)',
+  },
   listed: { on: 'core', rank: 8, says: 'runs several calls in one' },
   summary:
     'Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused',

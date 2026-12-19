@@ -16,7 +16,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `analyze.run` | The analysis after a test (classic, no neural net): template changes by the three rules (new template, count above the baseline, unseen pair), slow steps, failure group, visual changes; information, never an alert | `npx playblocks analyze.run <run>` |
 | `analyze.structure` | Across earlier snapshots of an app: its repeating structures (groups, items, sections) and which attributes are stable or not, from the profile builder's structure code; information only | `npx playblocks analyze.structure` |
 | `ask` | Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait | `npx playblocks ask <text>` |
-| `attention.rules` | The attention rules in force (shipped defaults plus attention.json) and any problem with that file | `npx playblocks attention.rules` |
+| `attention.rules` | The attention rules in force (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one) and any problem with that file (a set where two rules could name the same row is refused) | `npx playblocks attention.rules` |
 | `audit` | A Lighthouse audit of the session's page: scores, the main metrics, what to fix first (with the flagged node's selector), and the full report. file: and about:blank use snapshot mode. Takes 10 to 30 s; Workbench and agents only, never part of a saved test | `npx playblocks audit` |
 | `audit.forms` | Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each | `npx playblocks audit.forms` |
 | `audit.report` | The full Lighthouse report of an audit, as HTML (the report path that audit returned) | `npx playblocks audit.report <file>` |
@@ -86,14 +86,14 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `diagnose` | A short summary of what went wrong in the session, for an agent: page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the last input | `npx playblocks diagnose` |
 | `dialog` | Answer the page's open dialog (alert, confirm, prompt): accept or dismiss, with text for a prompt. snap names an open one as [blocking] | `npx playblocks dialog <answer>` |
 | `doctor` | Check Node, Playwright, browsers and the working directory | `npx playblocks doctor` |
-| `emulate` | Set how the page is seen: colour scheme, motion, contrast, viewport, network, locale and the rest. The reply lists what this call replaced. --reset restores the defaults | `npx playblocks emulate` |
+| `emulate` | Set how the page is seen: colour scheme, motion, contrast, viewport, network, CPU rate, locale, the position, a device sensor and the rest. The reply lists what this call replaced. --reset restores the defaults | `npx playblocks emulate` |
 | `entities` | Business entities the tests worked with (account=ACC-1), the most often failing first: runs, failed runs, tests, last seen; --of kind=id shows everything linked to one | `npx playblocks entities [of]` |
-| `eval` | Evaluate JavaScript in the page (control tier) | `npx playblocks eval <js>` |
-| `events.wait` | Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all) | `npx playblocks events.wait` |
+| `eval` | Evaluate JavaScript in the page (control tier). --pure only reads and refuses a write | `npx playblocks eval <js>` |
+| `events.wait` | Wait for what the person did in the Workbench: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all); without a running Workbench it says so | `npx playblocks events.wait` |
 | `evidence` | One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked | `npx playblocks evidence <target>` |
-| `export.har` | Write a HAR of one run. Secret headers are redacted. The file is the result, not the reply | `npx playblocks export.har <run>` |
-| `export.otel` | Write OTLP-JSON traces and logs for a run or a launch. No network call | `npx playblocks export.otel <run>` |
-| `export.perfetto` | Write a Perfetto trace (Trace Event JSON) of a run or a launch: steps, phrases and calls as nested slices, logs as instants, a lane per run; open it in ui.perfetto.dev. No network call | `npx playblocks export.perfetto <run>` |
+| `export.har` | Write a HAR of one run beside the run and return its path: the file is the result, not the reply. Secret headers are redacted. No network call | `npx playblocks export.har <run>` |
+| `export.otel` | Write OTLP-JSON traces and logs for a run or a launch beside it and return the path. No network call | `npx playblocks export.otel <run>` |
+| `export.perfetto` | Write a Perfetto trace (Trace Event JSON, trace.perfetto.json beside the run or launch) of a run or a launch: steps, phrases and calls as nested slices, logs as instants, a lane per run; open it in ui.perfetto.dev. No network call | `npx playblocks export.perfetto <run>` |
 | `failures.groups` | Failures of a launch grouped by signature (the same failure in many tests), with counts, first seen and machines | `npx playblocks failures.groups` |
 | `fields.suggest` | The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read) | `npx playblocks fields.suggest <name>` |
 | `find` | Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions) | `npx playblocks find <q>` |
@@ -175,7 +175,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `mcp` | Run the MCP server on stdio (--human limits it to human-mode tools; --person also makes its input the person's own, for an agent playing the person in a trial). It joins the running hub (Workbench or session host) or becomes the hub itself | `npx playblocks mcp` |
 | `mem.counters` | Heap, nodes, documents and listeners. --gc collects garbage first | `npx playblocks mem.counters` |
 | `mem.diff` | How a later class list grew against an earlier one. Two lists, or two snapshot files | `npx playblocks mem.diff <a> <b>` |
-| `mem.snapshot` | Write a heap snapshot and return the largest classes, detached nodes and retainers | `npx playblocks mem.snapshot` |
+| `mem.snapshot` | Write a heap snapshot and return the eight largest classes, detached nodes and retainers. A snapshot over 48 MB stays on disk and is not summarised | `npx playblocks mem.snapshot` |
 | `net.block` | Fail a matching request. The rule stays on this session until net.clear | `npx playblocks net.block <url>` |
 | `net.certs` | The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only | `npx playblocks net.certs` |
 | `net.chain` | Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment | `npx playblocks net.chain intranet.example.com:8443` |
@@ -184,7 +184,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `net.mock` | Answer a matching request with a status and a body. The rule stays on this session | `npx playblocks net.mock <url>` |
 | `net.resend` | Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body | `npx playblocks net.resend <id>` |
 | `net.rules` | The route rules on this session. A step receipt also names them | `npx playblocks net.rules` |
-| `net.search` | Which stored response contains this text. A pointer and a few words, not the body | `npx playblocks net.search <q>` |
+| `net.search` | Which stored responses contain this text: at most eight lines, each a pointer and a few words, not the body | `npx playblocks net.search <q>` |
 | `net.throttle` | Delay a matching request, then let the next route or the network answer it | `npx playblocks net.throttle <url>` |
 | `net.trust` | Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS | `npx playblocks net.trust <address> --fingerprint <fingerprint>` |
 | `network` | Recent network requests of the session | `npx playblocks network` |
@@ -234,7 +234,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pwconfig.reset` | Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again | `npx playblocks pwconfig.reset <path>` |
 | `pwconfig.set` | Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments | `npx playblocks pwconfig.set <path> <value>` |
 | `pwconfig.show` | Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out; and the plain values PlayBlocks sets by default (its defaults block shows them, view only) | `npx playblocks pwconfig.show` |
-| `query.view` | Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported | `npx playblocks query.view 'the "Save" Button in the "Main" Section' --claim "is enabled"` |
+| `query.view` | Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported. A click on a query block in the Workbench does the same | `npx playblocks query.view 'the "Save" Button in the "Main" Section' --claim "is enabled"` |
 | `record.list` | Steps recorded so far | `npx playblocks record.list` |
 | `record.start` | Record the person's actions as reusable step sentences (or Playwright code when no sentence fits) | `npx playblocks record.start` |
 | `record.stop` | Stop recording and return the recorded steps, including what the page sends late (it is flushed first) | `npx playblocks record.stop` |
@@ -258,7 +258,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `runs.attachment` | A screenshot kept with a run record, as a data URL (for the replay bar) | `npx playblocks runs.attachment --launch <launch> --dir <dir> --file <file>` |
 | `runs.baseline` | Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record | `npx playblocks runs.baseline <run> <action>` |
 | `runs.cause` | Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
-| `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge | `npx playblocks runs.diff r42` |
+| `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed | `npx playblocks runs.diff r42` |
 | `runs.flip` | A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
 | `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
 | `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary --run r42` |
@@ -278,8 +278,8 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `scratch.open` | Open the scratch area in the Workbench: a canvas to try blocks on, never saved into the project (kept in the browser until cleared); --close closes it | `npx playblocks scratch.open` |
 | `scratch.state` | What is on the scratch area: whether it is open, its block kinds and its sentence steps | `npx playblocks scratch.state` |
 | `screen.picture` | A screen block's picture (as a data URL, scaled by the browser) and the elements its steps act on | `npx playblocks screen.picture <name>` |
-| `screenshot` | Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it) | `npx playblocks screenshot [path]` |
-| `screenshot.diff` | How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned | `npx playblocks screenshot.diff [a] [b]` |
+| `screenshot` | Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it; --marks numbers the controls) | `npx playblocks screenshot [path]` |
+| `screenshot.diff` | How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned. With no picture named, the screen now against the session's last screenshot (the unmarked one, when --marks drew on it) | `npx playblocks screenshot.diff [a] [b]` |
 | `search.across` | The same failure, template or text across tests and runs: grouped by test with counts, first and last seen | `npx playblocks search.across` |
 | `search.exact` | The source's own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>) | `npx playblocks search.exact <ptr> --q <q>` |
 | `search.find` | Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer | `npx playblocks search.find "Out of stock" --run r42` |
@@ -308,7 +308,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `shots.find` | The first step whose screen showed a text (from the pages kept before element actions and the failure copy) | `npx playblocks shots.find <run> --q <q>` |
 | `shots.get` | A picture: its metadata (default), or the file to open, only when its meaning matters | `npx playblocks shots.get <ref>` |
 | `shots.similar` | Has a screen like this been seen before? A step picture (img:<id>, or a run with --step) against every picture in the history: where it looked alike, where only its colours (app or theme) match, and the page style | `npx playblocks shots.similar <ref>` |
-| `shots.text` | Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given | `npx playblocks shots.text [ref]` |
+| `shots.text` | Words read from a picture by the Windows OCR engine (another platform says it cannot), with their boxes. A path, an img: id, or the live session when neither is given | `npx playblocks shots.text [ref]` |
 | `shots.timeline` | A test's pictures step by step: the share of the screen each step changed, steps that look the same folded, areas ignored as volatile | `npx playblocks shots.timeline <run>` |
 | `signals.first` | For a failed test: where each signal first appeared, and whether it was still there at the failure | `npx playblocks signals.first <run>` |
 | `signals.list` | Signal hits across a launch (or since a time), counted, with pointers; by signal or machine | `npx playblocks signals.list` |
@@ -336,7 +336,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `state.clear` | Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed | `npx playblocks state.clear` |
 | `state.diff` | What changed since a state.digest, in the kinds both hold. With no baseline, against an empty page: anything present is new. Names only | `npx playblocks state.diff` |
 | `state.digest` | Names, sizes and hashes, no values. Human mode: what a person sees (the page's address, title and text, each field's value). Full mode adds cookies, storage, IndexedDB, caches and service workers | `npx playblocks state.digest` |
-| `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible | `npx playblocks step <sentence>` |
+| `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the receipt names the ref acted on and whether the outline changed, and --diff adds the changed lines | `npx playblocks step <sentence>` |
 | `styles` | The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB | `npx playblocks styles <ref>` |
 | `suite.list` | The suites in the data tree (data/suites/) | `npx playblocks suite.list` |
 | `suite.run` | Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch | `npx playblocks suite.run <name>` |

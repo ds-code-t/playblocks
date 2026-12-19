@@ -1,7 +1,8 @@
 // Writes what the grammar backbone takes from the catalog and the value types (src/backbone/types.ts),
 // runs the proof of the grammar backbone, keeps the passing hash (src/backbone/proof.json) and
 // writes the reference pages: docs/reference/grammar-backbone.md, and one page per kind of the
-// registry of definitions (src/steps/reference.ts) (npm run backbone).
+// registry of definitions (src/steps/reference.ts), and the agents' map of tools, guide/tools.md, from
+// each operation's guide (src/cli/toolsguide.ts) (npm run backbone).
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ if (readFileSync(typesPath, 'utf8') !== before) console.log('src/backbone/types.
 const { loadRegistry } = await import('../src/cli/catalog.ts');
 const { sharedUtilitiesPage } = await import('./check-boundaries.ts');
 const { referencePages } = await import('../src/steps/reference.ts');
+const { TOOLS_PAGE, toolsPage } = await import('../src/cli/toolsguide.ts');
 const { DEFINITIONS } = await import('../src/backbone/definitions.ts');
 const { engineFor, prove } = await import('../src/backbone/prove.ts');
 const { backboneReport } = await import('../src/backbone/report.ts');
@@ -36,6 +38,7 @@ const ops = (await loadRegistry()).list();
 for (const [file, text] of Object.entries(referencePages(root, ops)))
   writeFileSync(join(root, 'docs', 'reference', file), text);
 writeFileSync(join(root, 'docs', 'reference', 'shared-utilities.md'), sharedUtilitiesPage(join(root, 'src')));
+writeFileSync(join(root, 'guide', TOOLS_PAGE), toolsPage(ops));
 for (const p of proof.problems) console.log(`- ${p.kind}: ${p.message}`);
 for (const p of proof.examples.problems) console.log(`- example (${p.kind}): ${p.text}: ${p.message}`);
 console.log(

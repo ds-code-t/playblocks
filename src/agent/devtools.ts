@@ -86,6 +86,7 @@ async function send(cdp: CDPSession, method: string, params?: Record<string, unk
 const netGet = defineOp({
   name: 'net.get',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 3, next: '`net_search "<words>"`' },
   summary:
     'One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer',
   tags: READ,
@@ -125,7 +126,8 @@ const netGet = defineOp({
 const netSearch = defineOp({
   name: 'net.search',
   group: 'devtools',
-  summary: 'Which stored response contains this text. A pointer and a few words, not the body',
+  summary:
+    'Which stored responses contain this text: at most eight lines, each a pointer and a few words, not the body',
   tags: READ,
   host: 'session',
   params: {
@@ -238,6 +240,7 @@ const perfTrace = defineOp({
 const perfInsights = defineOp({
   name: 'perf.insights',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 10, next: 'open the trace file only when the five lines are not enough' },
   summary:
     'The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file',
   tags: READ,
@@ -263,8 +266,9 @@ const perfInsights = defineOp({
 const emulate = defineOp({
   name: 'emulate',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 11, next: '`emulate --reset`' },
   summary:
-    'Set how the page is seen: colour scheme, motion, contrast, viewport, network, locale and the rest. The reply lists what this call replaced. --reset restores the defaults',
+    'Set how the page is seen: colour scheme, motion, contrast, viewport, network, CPU rate, locale, the position, a device sensor and the rest. The reply lists what this call replaced. --reset restores the defaults',
   tags: WRITE,
   host: 'session',
   params: {
@@ -501,6 +505,7 @@ async function nodeIdOf(
 const styles = defineOp({
   name: 'styles',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 12, next: '`ax_query` when the question is the accessibility tree' },
   summary:
     'The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB',
   tags: READ,
@@ -535,6 +540,7 @@ const styles = defineOp({
 const listeners = defineOp({
   name: 'listeners',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 13, next: '`ax_query` when the question is the accessibility tree' },
   summary: 'The event listeners on one element: the event, the script and the line. The page is not paused',
   tags: READ,
   host: 'session',
@@ -574,6 +580,7 @@ interface AxNode {
 const axQuery = defineOp({
   name: 'ax.query',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 18, next: '`find` when you need to act' },
   summary:
     "Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules",
   tags: READ,

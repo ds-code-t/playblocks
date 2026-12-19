@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
 import type { OpGroup } from './groups.ts';
+import type { GuideLayer } from './layers.ts';
 import { type Params, validate } from './schema.ts';
 
 type Tier = 'human' | 'control';
@@ -62,6 +63,11 @@ export interface OpDef<I = any> {
    * instructions ("session_start a URL or app"), in the order of `rank`.
    */
   listed?: { on: 'core' | 'person'; says?: string; rank?: number };
+  /**
+   * Its line on the agents' map of tools (guide/tools.md): the layer it is in, the call that comes next
+   * as an agent writes it (MCP names, `_` for `.`), and its place in the layer (`rank`, lowest first).
+   */
+  guide?: { layer: GuideLayer; next?: string; rank?: number };
   /** How it is called, when its call shape from the parameters does not show it well. */
   example?: string;
   tags: OpTags;

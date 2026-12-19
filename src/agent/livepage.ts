@@ -647,6 +647,7 @@ function delayOf(n: number | undefined): number {
 const netMock = defineOp({
   name: 'net.mock',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 4, next: '`net_rules`, then `net_clear` when you are done' },
   summary: 'Answer a matching request with a status and a body. The rule stays on this session',
   tags: WRITE,
   host: 'session',
@@ -670,6 +671,7 @@ const netMock = defineOp({
 const netBlock = defineOp({
   name: 'net.block',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 5, next: '`net_rules`, then `net_clear` when you are done' },
   summary: 'Fail a matching request. The rule stays on this session until net.clear',
   tags: WRITE,
   host: 'session',
@@ -685,6 +687,7 @@ const netBlock = defineOp({
 const netThrottle = defineOp({
   name: 'net.throttle',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 6, next: '`net_rules`, then `net_clear` when you are done' },
   summary: 'Delay a matching request, then let the next route or the network answer it',
   tags: WRITE,
   host: 'session',
@@ -730,6 +733,7 @@ const netClear = defineOp({
 const logpointSet = defineOp({
   name: 'logpoint.set',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 14, next: '`logpoint_list`, then `logpoint_drop`' },
   summary: 'Log an expression when a script line runs. The page does not pause',
   tags: WRITE,
   host: 'session',
@@ -830,7 +834,9 @@ const logpointDrop = defineOp({
 const memSnapshot = defineOp({
   name: 'mem.snapshot',
   group: 'devtools',
-  summary: 'Write a heap snapshot and return the largest classes, detached nodes and retainers',
+  guide: { layer: 'devtools', rank: 16, next: '`mem_diff` against an earlier class list' },
+  summary:
+    'Write a heap snapshot and return the eight largest classes, detached nodes and retainers. A snapshot over 48 MB stays on disk and is not summarised',
   tags: READ,
   host: 'session',
   params: { ...sessionParam },
@@ -879,6 +885,7 @@ const memDiff = defineOp({
 const memCounters = defineOp({
   name: 'mem.counters',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 15, next: '`mem_snapshot`' },
   summary: 'Heap, nodes, documents and listeners. --gc collects garbage first',
   tags: READ,
   host: 'session',
@@ -916,6 +923,7 @@ const memCounters = defineOp({
 const netResend = defineOp({
   name: 'net.resend',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 22, next: '`net_get` on the new row when you need its headers' },
   summary:
     "Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body",
   tags: WRITE,
@@ -954,6 +962,7 @@ const netResend = defineOp({
 const auditForms = defineOp({
   name: 'audit.forms',
   group: 'audit',
+  guide: { layer: 'devtools', rank: 25 },
   summary:
     "Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each",
   tags: READ,

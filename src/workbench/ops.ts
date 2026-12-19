@@ -2384,9 +2384,14 @@ const ask = defineOp({
 const eventsWait = defineOp({
   name: 'events.wait',
   group: 'events',
+  guide: {
+    layer: 'control',
+    rank: 1,
+    next: '`watch --since <seq>` for the page itself, with or without a Workbench',
+  },
   listed: { on: 'person' },
   summary:
-    'Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all)',
+    'Wait for what the person did in the Workbench: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all); without a running Workbench it says so',
   tags: COLLAB_READ,
   host: 'session',
   params: {
@@ -2536,8 +2541,9 @@ const guidePlace = defineOp({
 const queryView = defineOp({
   name: 'query.view',
   group: 'collab',
+  guide: { layer: 'control', rank: 4, next: '`guide_clear`' },
   summary:
-    'Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported',
+    'Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported. A click on a query block in the Workbench does the same',
   example: 'npx playblocks query.view \'the "Save" Button in the "Main" Section\' --claim "is enabled"',
   tags: COLLAB,
   host: 'session',

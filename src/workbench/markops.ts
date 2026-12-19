@@ -18,6 +18,7 @@ const MARK_STYLES = ['highlight', 'point', 'warn', 'done'] as const;
 const wbMark = defineOp({
   name: 'wb.mark',
   group: 'window',
+  guide: { layer: 'control', rank: 5, next: '`wb_unmark <id>`, or `wb_unmark --all`' },
   summary:
     'Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test',
   tags: TAGS,
@@ -29,12 +30,17 @@ const wbMark = defineOp({
       pos: 0,
       desc: 'a component name, or a wb: target as guide.place takes',
     },
-    style: { type: 'string', enum: [...MARK_STYLES], default: 'highlight' },
+    style: {
+      type: 'string',
+      enum: [...MARK_STYLES],
+      default: 'highlight',
+      desc: 'highlight, point, warn or done: a class and a word on the real element',
+    },
     note: { type: 'string', desc: 'an instruction shown inside the component (moves and hides with it)' },
     id: { type: 'string', desc: 'name the mark (the same id replaces it); default m1, m2, …' },
     reveal: {
       type: 'boolean',
-      desc: 'show the component first if it is not showing (open its panel, scroll it in)',
+      desc: 'show the component first if it is not showing (open its panel, scroll it in); without it, a component not showing fails with how to show it',
     },
   },
   run(i: { target: string; style: string; note?: string; id?: string; reveal?: boolean }, ctx) {

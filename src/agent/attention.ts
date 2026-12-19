@@ -327,8 +327,9 @@ defineKind({
 export const attentionRules = defineOp({
   name: 'attention.rules',
   group: 'events',
+  guide: { layer: 'control', rank: 6 },
   summary:
-    'The attention rules in force (shipped defaults plus attention.json) and any problem with that file',
+    "The attention rules in force (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one) and any problem with that file (a set where two rules could name the same row is refused)",
   tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { off: { type: 'boolean' } },
   run(i: { off?: boolean }, ctx) {

@@ -34,6 +34,11 @@ export function matchesView(sentence: string, row: Record<string, unknown>): boo
 export const viewSet = defineOp({
   name: 'view.set',
   group: 'page',
+  guide: {
+    layer: 'control',
+    rank: 2,
+    next: '`snap --view <name>` or `watch --view <name>` (a view is opt-in: the full outline stays the default)',
+  },
   summary: 'Remember a filter: a step sentence the grammar reads. It is resolved when a call uses it',
   tags: { ...tags, effect: 'write' },
   host: 'session',

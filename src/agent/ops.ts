@@ -138,6 +138,11 @@ async function revealNode(
 const sessionStart = defineOp({
   name: 'session.start',
   group: 'sessions',
+  guide: {
+    layer: 'isolate',
+    rank: 1,
+    next: '`step` one sentence on it, and the same sentence again after you change it',
+  },
   listed: { on: 'core', rank: 1, says: 'a URL or app' },
   summary: 'Start a browser session (optionally open a URL), or a desktop session with --app or --window',
   example: 'npx playblocks session.start https://shop.example.com --headed',
@@ -203,6 +208,7 @@ const sessionStart = defineOp({
 export const sessionLean = defineOp({
   name: 'session.lean',
   group: 'sessions',
+  guide: { layer: 'cheaper', rank: 1 },
   summary:
     'Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging',
   tags: HUMAN_WRITE,
@@ -433,6 +439,7 @@ function outlineText(sn: Snapshot, mode: 'human' | 'full'): string {
 export const snapDiff = defineOp({
   name: 'snap.diff',
   group: 'page',
+  guide: { layer: 'isolate', rank: 5, next: '`find` or `act` on a ref from those lines' },
   listed: { on: 'core', rank: 6, says: 'shows what changed' },
   summary:
     'Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest',
@@ -768,8 +775,9 @@ const wait = defineOp({
 const screenshot = defineOp({
   name: 'screenshot',
   group: 'pictures',
+  guide: { layer: 'see', rank: 3, next: '`find` or `act` on a control of the `--marks` list, by its name' },
   summary:
-    'Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it)',
+    'Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it; --marks numbers the controls)',
   // It writes a file.
   tags: HUMAN_WRITE,
   host: 'session',
@@ -778,7 +786,10 @@ const screenshot = defineOp({
     full: { type: 'boolean' },
     of: { type: 'string', desc: 'ref, description or query: a picture of that element only (batch 3, G86)' },
     around: { type: 'number', desc: 'pixels around the element (with --of)' },
-    marks: { type: 'boolean', desc: 'number the actionable elements and return the index' },
+    marks: {
+      type: 'boolean',
+      desc: "number the actionable elements and return the index; each box is coloured by where its node came from (red the tree's own, blue another source such as OCR, amber suspect: the sources disagree), and the index says from and suspect",
+    },
     ...sessionParam,
   },
   async run(
@@ -877,8 +888,9 @@ const screenshot = defineOp({
 const screenshotDiff = defineOp({
   name: 'screenshot.diff',
   group: 'pictures',
+  guide: { layer: 'see', rank: 1, next: '`shots_text` when the question is the words' },
   summary:
-    'How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned',
+    "How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned. With no picture named, the screen now against the session's last screenshot (the unmarked one, when --marks drew on it)",
   tags: HUMAN_READ,
   host: 'session',
   params: {
@@ -927,7 +939,8 @@ const screenshotDiff = defineOp({
 const evalOp = defineOp({
   name: 'eval',
   group: 'page',
-  summary: 'Evaluate JavaScript in the page (control tier)',
+  guide: { layer: 'devtools', rank: 17, next: '`step` when you meant to change the page' },
+  summary: 'Evaluate JavaScript in the page (control tier). --pure only reads and refuses a write',
   tags: CONTROL_WRITE,
   host: 'session',
   params: {
@@ -1002,6 +1015,7 @@ const cdp = defineOp({
 const cdpSubscribe = defineOp({
   name: 'cdp.subscribe',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 1, next: '`watch --since <seq>`' },
   summary: 'Listen for DevTools events on the session page. Rows arrive on watch as kind cdp',
   tags: CONTROL_WRITE,
   host: 'session',
@@ -1038,6 +1052,7 @@ const cdpUnsubscribe = defineOp({
 export const cdpDescribe = defineOp({
   name: 'cdp.describe',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 2, next: '`cdp` with those parameters' },
   summary: 'Parameters and result of a DevTools domain or method, from the installed protocol',
   tags: CONTROL_READ,
   params: { name: { type: 'string', required: true, pos: 0 } },

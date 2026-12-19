@@ -2,9 +2,9 @@
 // It ships inside the package (`guide/`), so it
 // always matches the installed version: a first page read every time (what PlayBlocks is, the
 // Workbench boundary, a task-to-first-tool table) and chapters read only when a task needs them.
-// The operations chapter is generated from the registry. guide/tools.md is the layered map
-// (the ops index, look, isolate, see, compare, control, and the devtools group);
-// guideChapters() picks that file up with the others. A consumer project's AGENTS.md and
+// The operations chapter is generated from the registry. guide/tools.md, the layered map, is written
+// from each operation's `guide` (its layer and the call that comes next) by `npm run backbone`
+// (src/cli/toolsguide.ts); guideChapters() picks that file up with the others. A consumer project's AGENTS.md and
 // CLAUDE.md hold only a pointer to it (`playblocks init`), never a copy that goes stale.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

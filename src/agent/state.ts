@@ -164,6 +164,7 @@ async function digestPage(page: Page, cookies: { name: string; value: string }[]
 export const stateDigest = defineOp({
   name: 'state.digest',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 7, next: '`step` the sentence that should clear it, then `state_diff`' },
   summary:
     "Names, sizes and hashes, no values. Human mode: what a person sees (the page's address, title and text, each field's value). Full mode adds cookies, storage, IndexedDB, caches and service workers",
   tags,
@@ -184,6 +185,7 @@ export const stateDigest = defineOp({
 export const stateDiff = defineOp({
   name: 'state.diff',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 8, next: '`step` the sentence that should have cleared what it names' },
   summary:
     'What changed since a state.digest, in the kinds both hold. With no baseline, against an empty page: anything present is new. Names only',
   tags,
@@ -206,6 +208,7 @@ export const stateDiff = defineOp({
 export const stateClear = defineOp({
   name: 'state.clear',
   group: 'devtools',
+  guide: { layer: 'devtools', rank: 9, next: '`state_digest` to see it is empty' },
   summary:
     "Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed",
   tags: { input: ['control'], view: ['full'], on: tags.on, effect: 'write' },

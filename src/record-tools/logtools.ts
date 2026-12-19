@@ -667,8 +667,9 @@ export function lastPass(
 export const runsDiff = defineOp({
   name: 'runs.diff',
   group: 'records',
+  guide: { layer: 'compare', rank: 1, next: '`runs_window --back` on that step' },
   summary:
-    'Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge',
+    'Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed',
   example: 'npx playblocks runs.diff r42',
   tags,
   params: {
@@ -923,6 +924,7 @@ function picOf(results: string, ref: string, cwd: string): { file: string; launc
 const shotsDiff = defineOp({
   name: 'shots.diff',
   group: 'look',
+  guide: { layer: 'see', rank: 4, next: '`screenshot_diff` on the live page when the session is still open' },
   summary: 'How two pictures differ: the share changed and up to 4 boxes (no image)',
   tags,
   params: {
@@ -953,8 +955,9 @@ const shotsDiff = defineOp({
 const shotsText = defineOp({
   name: 'shots.text',
   group: 'look',
+  guide: { layer: 'see', rank: 2, next: '`find` the control those words name' },
   summary:
-    'Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given',
+    'Words read from a picture by the Windows OCR engine (another platform says it cannot), with their boxes. A path, an img: id, or the live session when neither is given',
   tags,
   params: {
     ref: { type: 'string', pos: 0, desc: 'img:<id> or a png path; omit for the live session picture' },
@@ -1435,6 +1438,7 @@ const logCut = defineOp({
 export const runsCause = defineOp({
   name: 'runs.cause',
   group: 'records',
+  guide: { layer: 'isolate', rank: 3, next: '`runs_window <run> --at failure --back`' },
   summary:
     'Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal',
   tags,

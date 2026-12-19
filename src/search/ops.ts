@@ -23,6 +23,7 @@ const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], ef
 const findOp = defineOp({
   name: 'search.find',
   group: 'look',
+  guide: { layer: 'look', rank: 1, next: '`search_narrow` on the pointer it returns' },
   summary:
     'Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer',
   example: 'npx playblocks search.find "Out of stock" --run r42',
@@ -59,6 +60,7 @@ const findOp = defineOp({
 const narrowOp = defineOp({
   name: 'search.narrow',
   group: 'look',
+  guide: { layer: 'look', rank: 2, next: '`search_exact` when you need a field, a role or a box' },
   summary:
     'Search inside one pointer: a test (r1a2b), a step (r1a2b/st9), an entry and what is inside it (r1a2b/e12), a span (r1a2b/e10..e40), a time range (r1a2b/t1000..5000), a snapshot or a node (snap:<key>/n12), a picture region (img:<id>@x,y,w,h)',
   tags,
@@ -143,6 +145,7 @@ function fieldFilter(q: string): (e: import('../records/index.ts').Entry) => boo
 const exactOp = defineOp({
   name: 'search.exact',
   group: 'look',
+  guide: { layer: 'look', rank: 3, next: 'the call the pointer names (`log_get`, `snap`, or `shots_get`)' },
   summary:
     'The source\'s own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>)',
   tags,
