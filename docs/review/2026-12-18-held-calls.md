@@ -130,6 +130,38 @@ Main at `c6db35b`. "Reads" means `grammar.read` reads the line today; that says 
 75. **The ledger is one more layer of the one kind of map**: the map that outlives the run, shared across machines, with a time on every entry. Written with an ordinary save (`save "service down" to the ledger as "account service"`), read with a reference pinned to it (`{{ledger: account service}}`); the last-hour question is a filter on entry times, wording the grammar's. A flow's option "if this flow fails, record it" stays. The ledger's own three sentences go with `defineStep`. Reading the ledger is always explicit.
 76. **One reader of references** (the template module); the 63 patterns elsewhere go. Inside the braces only an ordinary space is allowed, never a tab, a line break or a non-breaking space, and never a space just inside a brace (`Hi {{name}}` keeps its space outside). A quoted string inside an expression is data and the rule does not reach into it; a line break there is written `\n`, since a step is one line.
 
+### The Workbench, names and cleanup
+
+77. **Picture mode names elements through the one engine.** In order: a defined type that fits; else `Element` with the first trusted key that makes the step land on the clicked element; else narrowed by where it sits; else nothing is written and it offers to define a new type. The test is that the step's first match on that frame is the element clicked (`the` takes the first), so it narrows by a key, a place or a position until it does.
+78. **Picture mode follows the context.** Under `in the "Orders" Table:` it shows only that table of the old frame (a view takes a slice), and the first-match check runs inside it. If the context is not on that frame it says so; a click outside the context cannot land in that group.
+79. **Workbench-only blocks are flagged by their definition, look different, and are never saved into a test.** They are kept in the Workbench's own local state, so they come back when the test is reopened. Nothing nests inside them. A saved test therefore cannot depend on the Workbench.
+80. **Passive means a failure of it is noted, never fails the test** (a picture that cannot be saved). Separate from the Workbench.
+81. **Modules follow natural seams, as the phases touch each part.** A part becomes a module when it has a job of its own and others use it without the rest: settings, the capture, remote machines, ReportPortal, the audit. The runner's verb families stay files of one runner.
+82. **An alias is one definition with two names; two types are two definitions.** An alias may never equal another definition's name, checked as a profile loads. `Sort Control` drops its other name `Sort Button`; `Sort Button` stays a type of its own (a variant of `Sort Control` if it is meant to match it). The two meanings of "tier" become **level** (the four values) and **input** (human or full).
+83. **Nothing old survives.** Each of the 25 files named after a build is renamed for what it holds if it holds something that exists, and deleted otherwise. The guide's build label and the stale pointers in `AGENTS.md` (`<customer.name>`) and the board's README (a deleted design file) are fixed. The leftover check refuses build labels in file names and comments, and reaches the board's folder.
+
+### Saving, users, profiles, custom steps, roots
+
+84. **Saving, settled:** a plain save goes to the root of the current flow (the test's map when there is no key). `to the step` keeps a value on the saving line itself, seen by steps nested under it; `to the parent` is the group around it; a keyed group above is named by its key (the wording, and whether it reads, to check). Outside a keyed group `{{createOrder.id}}` reaches in. A keyed flow or group has a map of its own under its key in the test's map, every name in it keeping its history; reads look in its own map first, then the test's, unless the caller isolates it.
+85. **A user is a definition in the profile**, inherited and overridable, drawn as blocks, its values written in the block, pointing at a data file, or worked out by code with its own caching. `actors.yaml` and the code way go. JSON and YAML files are only data with no meaning of their own.
+86. **Profiles are TypeScript in a fixed shape**, read without running, as tests are. Anything outside the shape opens as a read-only code block and the save check flags it. Each definition is one file with one root block; anything loose is parked (greyed, kept, never run); a profile inside another is a folder inside its folder. An inherited definition has a look of its own (never the parked grey) and says where it comes from; editing it makes a copy, shown as overridden.
+87. **A custom step is written `'( … )'`, its fixed words with each slot in parentheses**: `'(apply discount to (the "Ada" Row) in (red))'`. No keyword: the opening mark says what the phrase is. Its fixed words can never hold a parenthesis, refused when it is defined, so inside it a parenthesis only opens a slot; the reader pairs them by depth and skips quoted text. Each slot is read by the grammar as a thing or a value. Two custom steps clash when their text with every slot replaced by one placeholder is the same (a lower profile may override); different behaviour for different kinds is a branch inside the step, which needs a way to ask what kind a slot holds.
+88. **The roots are `Thing` (element types) and `data` (value types).** `data` is a value type today ("stored data read by a query, as values"), which is close to what the root means; the build checks that the two fold into one and keeps the element type `Data` as the thing a query finds in stored data.
+
+### The look-back, from the repo's history
+
+The history (3,037 commits from 2026-12-01) shows the same kinds of removal coming back, which is what the drift yardstick (70) is for:
+
+| What came back | The history | Why it came back | Recommendation |
+| --- | --- | --- | --- |
+| Build labels in comments | Taken out 2026-12-15 (`003e7dc7`) and again 2026-12-16 (`25808c60`); about 580 lines today | A clean-up with nothing to stop the next build writing them | A check (83): cheap, and it limits nothing |
+| A second reader | The old step reader removed 2026-12-15 (`0dfb59c4`); an unused second sentence reader 2026-12-17 (`aa6012bc`); the describe reader, `defineStep` and a pipe reader in a page script remain | Each removal took one reader; nothing said there may be only one | Structure (56, the first row of the table above): only the grammar module may export a reader |
+| A dropped form still read | Pipes dropped 2026-12-02 (`9033588a`), still read today; the joined variant form built 2026-12-07 (`22334888`), dropped, still read in six places | The form left the grammar but not the other readers | Goes with the single reader; the two passes (57) prove it |
+| Lists of words in page scripts | The "One master" commits of 2026-12-17 moved a dozen to the program; the table block's save words, the claim menu's states and the spell check's words remain | Fixed one list at a time; a page script still has room for a list | Structure (blocks from served definitions), with a check as backstop |
+| Pointers to deleted documents | The design file deleted 2026-12-15 (`19d67ccb`); the board's README still names it three times | The leftover check skips the board's folder | The check reaches every document (83) |
+| Dead exports | Six helpers nothing called removed 2026-12-05 (`cb054983`); the unused pipe exports remain | Found only by a review | A check on exports nothing imports |
+| Builds drifting from a lock | A second pass on 2026-12-07 found build calls that drifted from locks (`811ffb27`) | A build checks its own work | The second pass by another chat (57) |
+
 ## Could it have been made impossible? A first pass
 
 Each line: the copy, what would have stopped it, and my recommendation. A check where structure would box people in.
@@ -183,8 +215,5 @@ Each is to be run, not read: a unit or e2e test that stays.
 
 ## Open, not yet held
 
-- **Users** are defined in three places (code, `actors.yaml`, the `users` data folder). Held in talk: a user is a definition in the profile, inherited, its values written in the block or pointing at data, secrets kept by their definition as anywhere else. Not yet a call.
-- **A named step group** keeping its saves under its name, like a keyed flow: asked, not answered.
-- **The word for a custom step** (`do` stands in), **the name of the value types' root**.
 - **Whether a variant may read text directly**, skipping its parents: settled by 33 (it may not); listed here so a builder does not reopen it.
-- The remaining findings of the list (numbers 6 onward) and the roadmap's other calls.
+- The roadmap's calls not answered in this talk: 2 (the six new tags), 3 (a type's `accepts` list), 4 (`contains` and `sized`; `placed`), 6 (`[[text]]`), 9 (the query language), 11 (how deep a pinned level goes), 12 (canvas text), 13 (checks about the past at the lowest level), 18 (a project's own mode word), 19 (`phrases` and the coverage map), 21 and 22 (the Workbench's lists, colours), 23 (the review folder), 25 (business entities), 26 (placeholders, after phase 1). Answered here: 1 (9), 5 (88), 7 and 8 (82, 40), 10 (61), 14 and 15 (72, 73), 16 and 17 (67, 12), 20 (25), 24 (83).
