@@ -3,7 +3,7 @@
 status: active
 purpose: Build chat: phase 0 of docs/plan.md, after reading the 2026-12-18 review files (held calls, held checks, build roadmap)
 started: 2026-12-19T01:30:50Z
-last seen: 2026-12-19T01:41:18Z
+last seen: 2026-12-19T02:00:40Z
 inbox mark: 2026-12-19T01:30:50Z
 
 ## Log
@@ -75,3 +75,4 @@ inbox mark: 2026-12-19T01:30:50Z
 - 2026-12-19T01:30:50Z started: Build chat: phase 0 of docs/plan.md, after reading the 2026-12-18 review files (held calls, held checks, build roadmap)
 - 2026-12-19T01:32:10Z claimed phase-0
 - 2026-12-19T01:41:18Z read AGENTS, board, plan, principles, open-items, the roadmap, held calls and held checks; measuring what the four guards reach on main before any code
+- 2026-12-19T02:00:40Z Dan (2026-12-18 19:00): build everything recommended, all phases, calls tracked in open-items; starting phase 0
