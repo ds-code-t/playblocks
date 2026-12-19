@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2a, 2b, 2c, 2d, then 8 of the build roadmap
 started: 2026-12-19T05:07:19Z
-last seen: 2026-12-19T06:02:24Z
+last seen: 2026-12-19T06:09:28Z
 inbox mark: 2026-12-19T05:25:24Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-19T05:25:24Z
 - 2026-12-19T05:42:47Z released phase-2a-settings-table: Pushed: src/settings (table.ts, kinds.ts, settings.ts, master.ts, whenever.ts); the copies are deleted; plan, open items and the second-pass list are current
 - 2026-12-19T05:43:13Z claimed phase-2b-kinds-carry-their-parts
 - 2026-12-19T06:02:24Z 2b: defineKind is the one way to make a kind; defs.add/change, the schema, grammar.words and the reference pages read it; 7 kinds added; tests next
+- 2026-12-19T06:09:28Z 2b: kinds built, guard test and targeted e2e pass; running the full check before the push
