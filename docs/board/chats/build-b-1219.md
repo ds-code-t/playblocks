@@ -3,7 +3,7 @@
 status: active
 purpose: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
 started: 2026-12-19T05:06:06Z
-last seen: 2026-12-19T06:36:16Z
+last seen: 2026-12-19T06:45:26Z
 inbox mark: 2026-12-19T06:32:21Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-19T06:32:21Z
 - 2026-12-19T05:11:55Z claimed phase-4b-one-change-feed
 - 2026-12-19T06:36:14Z released phase-4a-one-pixel-source: pushed: one pixel source (shot from outside with no clip, live picture by screencast, masks painted on the stored picture), guards in shot.test.ts and the boundary check
 - 2026-12-19T06:36:16Z released phase-4b-one-change-feed: pushed by the background builder: one change feed per page in src/watch (feedOf), one observer as an isolated script, guards in feed.test.ts and the boundary check
+- 2026-12-19T06:45:26Z claimed phase-4c-4d-the-level
