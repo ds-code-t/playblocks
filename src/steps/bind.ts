@@ -1900,6 +1900,8 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
         args: [slotText(a as Reading), slotText(n.b as Reading)].filter((x): x is string => x !== undefined),
       };
     }
+    // The plan keeps the word the grammar read: what the word needs is asked of it.
+    s.word = w;
     const adv = str(n.adverb);
     const path = PATH_ADVERBS.find(([w]) => w === adv)?.[1];
     if (path) s.path = path;

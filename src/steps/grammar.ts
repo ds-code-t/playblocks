@@ -170,6 +170,12 @@ export interface WheneverRow {
 
 export interface StepAction {
   verb: Verb;
+  /**
+   * The verb as the grammar read it, by its key (`dismiss`, `set`), on every action a verb of the
+   * line made. `verb` says how the runner does the step; what the word needs of the thing it acts
+   * on (its tag) is asked of this word.
+   */
+  word?: string;
   /** The actor doing this phrase ("I" or a registered actor name), when the phrase names one. */
   actor?: string;
   target?: Target;

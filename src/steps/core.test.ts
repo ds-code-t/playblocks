@@ -35,7 +35,11 @@ const same = (a: unknown, b: unknown) => {
 
 test('a step is read by the grammar and bound into the plan the runner runs', () => {
   same(plan('click the "Save" Button'), [
-    { verb: 'click', target: { exact: true, states: [], context: [], category: 'Button', text: 'Save' } },
+    {
+      verb: 'click',
+      word: 'click',
+      target: { exact: true, states: [], context: [], category: 'Button', text: 'Save' },
+    },
   ]);
   // The runner's own fields where one says it all; the lexicon's query where it does not.
   assert.equal(plan('ensure the "Save" Button is visible')[0].expect, 'visible');
@@ -85,7 +89,9 @@ test("a project's grammar file adds its own words, and a verb with no binder run
 
 test('the Root Context is the desktop: switching to it leaves every app', () => {
   for (const { step } of [{ step: 'switch to the Root Context' }])
-    assert.deepEqual(plan(step), [{ verb: 'switch', kind: 'app', app: { desktop: true } }]);
+    assert.deepEqual(plan(step), [
+      { verb: 'switch', word: 'switch to', kind: 'app', app: { desktop: true } },
+    ]);
 });
 
 test('an element named in an app says which app: the runner looks there', () => {
