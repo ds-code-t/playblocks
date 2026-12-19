@@ -760,7 +760,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   completeCopy: {
     about:
-      "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
+      "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Whatever it is set to, a test keeps deltas between steps, a frozen page before each step on an element (the 'freeze page' row), and a composite when something notable appears and at a failure (failureDiagnosis).",
     example: "completeCopy: 'steps'",
   },
   desktopGuide: {
