@@ -1,10 +1,10 @@
 # Chat "build-c-1219"
 
-status: ended
-purpose: Lane C, the tables: phases 2a, 2b, 2c, 2d, then 8 of the build roadmap
-started: 2026-12-19T05:07:19Z
-last seen: 2026-12-19T06:35:34Z
-inbox mark: 2026-12-19T06:19:14Z
+status: active
+purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
+started: 2026-12-19T06:49:50Z
+last seen: 2026-12-19T06:49:50Z
+inbox mark: 2026-12-19T06:49:50Z
 
 ## Log
 - 2026-12-19T05:07:19Z started: Lane C, the tables: phases 2a, 2b, 2c, 2d, then 8 of the build roadmap
@@ -17,3 +17,4 @@ inbox mark: 2026-12-19T06:19:14Z
 - 2026-12-19T06:18:27Z 2b pushed (4fb41c2): defineKind, the editor's form and defs.add read each kind's parts, 7 kinds added, check passes
 - 2026-12-19T06:26:45Z released phase-2b-kinds-carry-their-parts: Pushed (fb8b45d, 4fb41c2): defineKind in src/registry/definitions.ts, every shipped kind in src/steps/kinds.ts; the editor's form, defs.add, defs.change, the registry and the reference pages read it; SHAPE, the kind lists and the ladders are deleted
 - 2026-12-19T06:35:34Z ended: Lane C: 2a (the settings table, src/settings) and 2b (defineKind, each kind carries its parts) are on main; plan, open items and the second-pass list are current. Left for the chat that continues: 2c, 2d, then 8. 2c builds on lane A's 3d move of the step-sentence reader out of src/workbench/spec.ts.
+- 2026-12-19T06:49:50Z started: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
