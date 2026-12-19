@@ -476,7 +476,9 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
         parts.push(` data-pb-value="${escA(s.selectedOptions[0]?.textContent?.trim() ?? '')}"`);
       } else parts.push(` data-pb-value="${escA(secret(f) && f.value ? '******' : f.value.slice(0, 500))}"`);
     }
-    if (document.activeElement === el) parts.push(' data-pb-focused="1"');
+    // A document that does not hold the focus still names its body as active: only the one that
+    // holds it has a focused element.
+    if (document.activeElement === el && document.hasFocus()) parts.push(' data-pb-focused="1"');
     if (tag === 'iframe') parts.push(` data-pb-frame="${ref}"`);
     if (tag === 'html') {
       const se = document.scrollingElement ?? document.documentElement;

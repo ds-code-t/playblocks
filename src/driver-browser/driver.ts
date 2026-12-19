@@ -381,22 +381,28 @@ export class BrowserDriver implements Driver {
       try {
         const fe = await frame.frameElement();
         const box = await fe.boundingBox();
-        const parentRef = await fe.evaluate(
-          (el, key) => (window as any)[Symbol.for(key)]?.byEl.get(el) as string | undefined,
+        // The frame's ref in its parent, and its border: its document starts inside the border.
+        const [parentRef, left, top] = await fe.evaluate(
+          (el, key) =>
+            [
+              (window as any)[Symbol.for(key)]?.byEl.get(el) as string | undefined,
+              (el as Element).clientLeft,
+              (el as Element).clientTop,
+            ] as const,
           REFS,
         );
         if (!box || !parentRef) continue;
         const prefix = `f${k++}`;
         const sub = (await frame.evaluate(capturePage, {
           prefix,
-          offsetX: box.x,
-          offsetY: box.y,
+          offsetX: box.x + left,
+          offsetY: box.y + top,
           maxHits: 500,
         })) as CaptureResult;
         this.#frames.set(prefix, frame);
         nodes += sub.count;
         skipped += sub.skippedHits;
-        frames.push({ prefix, ref: parentRef, offset: { x: box.x, y: box.y }, scale: 1 });
+        frames.push({ prefix, ref: parentRef, offset: { x: box.x + left, y: box.y + top }, scale: 1 });
         const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${parentRef}"[^>]*>)`);
         html = html.replace(marker, (m) => `${m}${frameMarkup(sub.html)}`);
       } catch {

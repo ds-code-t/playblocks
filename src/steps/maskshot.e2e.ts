@@ -8,7 +8,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
 import { addSecret, dropMasks, maskMap, maskText } from '../template/index.ts';
-import { maskedBoxes } from './maskshot.ts';
+import { maskCover } from './maskshot.ts';
 
 let browser: Browser;
 before(async () => {
@@ -45,17 +45,13 @@ test('a masked value is painted over everywhere the page shows it, and the page 
     </script></body>`);
   await page.frameLocator('iframe').locator('#inner').waitFor();
 
-  let boxes = 0;
-  const picture = decodePng(
-    await shot(page, {
-      cover: async () => {
-        const found = await maskedBoxes(page, true);
-        boxes = found.length;
-        return found;
-      },
-    }),
+  const masks = maskCover(page, true);
+  const picture = decodePng(await shot(page, { cover: masks.cover }));
+  assert.equal(
+    masks.shown(),
+    7,
+    'the text, the field, both shadow roots, the other case, the dropdown, the frame',
   );
-  assert.equal(boxes, 7, 'the text, the field, both shadow roots, the other case, the dropdown, the frame');
   const covered = (x: number, y: number) =>
     [...picture.data.subarray((y * picture.width + x) * 4, (y * picture.width + x) * 4 + 3)].join() ===
     '38,38,38';
@@ -77,13 +73,20 @@ test('a masked value is painted over everywhere the page shows it, and the page 
   assert.equal(await page.textContent('#t'), 'your code is hunter2-secret, keep it');
   assert.equal(await page.inputValue('#f'), 'hunter2-secret');
 
+  // While the page stays as it is, the boxes are read once; a change makes the next ask read again.
+  const still = await masks.cover();
+  assert.equal(await masks.cover(), still, 'nothing moved: the same answer, with no read');
+  await page.evaluate(() => {
+    document.getElementById('plain')!.textContent = 'now hunter2-secret shows here too';
+  });
+  assert.equal((await masks.cover()).length, 8);
   // The setting off, or nothing masked: no box, so nothing is painted and nothing is read.
-  assert.deepEqual(await maskedBoxes(page, false), []);
+  assert.deepEqual(await maskCover(page, false).cover(), []);
   // The mask map: fixed ids, no values; the test's own values leave with it.
   assert.ok(maskMap().some((m) => m.length === 'hunter2-secret'.length && !m.run));
   assert.equal(maskText('HUNTER2-SECRET and ZEBRA-CODE'), 'HUNTER2-SECRET and ******');
   dropMasks(owner);
   assert.equal(maskText('hunter2-secret'), 'hunter2-secret');
-  assert.deepEqual(await maskedBoxes(page, true), []);
+  assert.deepEqual(await masks.cover(), []);
   await page.close();
 });

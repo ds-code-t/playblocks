@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { RECIPES } from '../snapshot/index.ts';
+import { queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './index.ts';
 
 const launch = (args: string[] = []) => {
@@ -147,4 +147,28 @@ test('in a frame of another site (its own process): the typed value and the focu
     /<textarea data-pb-id="f\d+n\d+"[^>]*data-pb-value="typed in the other site"[^>]*>inner start</,
   );
   assert.match(focusedTags(file.html).join('\n'), /^<input data-pb-id="f\d+n\d+" id="inner"[^>]*>$/);
+});
+
+test('a bordered frame: both readers lay its document inside the border and mark one focused element', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
+  await page.setContent(`<body style="margin:0"><input id="top" aria-label="Top">
+    <iframe style="position:absolute;left:40px;top:60px;width:300px;height:100px;border:7px solid #999"
+      srcdoc="<body style='margin:0'><button style='position:absolute;left:20px;top:10px'>Inside</button></body>"></iframe></body>`);
+  await page.frameLocator('iframe').locator('button').waitFor();
+  await page.locator('#top').focus();
+  const driver = new BrowserDriver(page);
+  const read = async (recipe: Recipe) => {
+    const file = await driver.snapshot(recipe);
+    const box = queryOne(new Snapshot(file), 'the "Inside" Button').box!;
+    const focused = focusedTags(file.html).map((tag) => /^<([\w-]+)/.exec(tag)?.[1]);
+    return { inside: [Math.round(box.x), Math.round(box.y)], focused };
+  };
+  const outsideRead = await read(RECIPES.step);
+  assert.equal(driver.lastBase?.base, 'domsnapshot');
+  const inPage = await read({ ...RECIPES.step, base: 'walker' });
+  assert.equal(driver.lastBase?.base, 'walker');
+  assert.deepEqual(outsideRead, { inside: [67, 77], focused: ['input'] });
+  assert.deepEqual(inPage, outsideRead);
 });

@@ -6,12 +6,13 @@
 import type { Page } from '@playwright/test';
 import { boxesShowing, type PictureBox } from '../driver-browser/index.ts';
 import { screenMasks } from '../template/index.ts';
+import { pageStamp } from './capture.ts';
 
 /**
  * Where the page shows a masked value now, in the CSS pixels of its window; nothing when the
  * setting is off or no value is masked.
  */
-export async function maskedBoxes(page: Page, on: boolean): Promise<PictureBox[]> {
+async function maskedBoxes(page: Page, on: boolean): Promise<PictureBox[]> {
   const masks = on ? screenMasks().filter((m) => m.value) : [];
   if (!masks.length) return [];
   const exact = masks.filter((m) => !m.anyCase).map((m) => m.value);
@@ -23,4 +24,27 @@ export async function maskedBoxes(page: Page, on: boolean): Promise<PictureBox[]
     const lower = text.toLowerCase();
     return anyCase.some((v) => lower.includes(v));
   });
+}
+
+/**
+ * A picture's cover for masked values (`shot`'s `cover`, asked before the picture and after it):
+ * where they show now. An ask reads the page again only when its change feed says something moved
+ * since the last read; `shown` is how many boxes the last read found.
+ */
+export function maskCover(
+  page: Page,
+  on: boolean,
+): { cover: () => Promise<PictureBox[]>; shown: () => number } {
+  let last: { stamp: string | undefined; boxes: PictureBox[] } | undefined;
+  return {
+    shown: () => last?.boxes.length ?? 0,
+    cover: async () => {
+      if (!on || !screenMasks().some((m) => m.value)) return [];
+      // The stamp is taken before the read: a change in between only makes the next ask read again.
+      const stamp = (await pageStamp(page).catch(() => undefined))?.any;
+      if (!last || stamp === undefined || stamp !== last.stamp)
+        last = { stamp, boxes: await maskedBoxes(page, on) };
+      return last.boxes;
+    },
+  };
 }

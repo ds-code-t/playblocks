@@ -209,7 +209,7 @@ import {
 import { resolveKeys } from '../driver/index.ts';
 import { shot, windowOf } from '../driver-browser/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
-import { maskedBoxes } from './maskshot.ts';
+import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
 import { verbRead } from './core.ts';
@@ -5224,14 +5224,14 @@ async function attachPartScreenshot(
     y >= win.scroll.y &&
     x + clip.width <= win.scroll.x + win.width &&
     y + clip.height <= win.scroll.y + win.height;
-  const mask = currentSettings().maskScreenshots;
+  const masks = maskCover(page, currentSettings().maskScreenshots);
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
   if (inWindow)
     await shot(page, {
       path: file,
       timeout: 3000,
       clip: { ...clip, x: x - win.scroll.x, y: y - win.scroll.y },
-      cover: () => maskedBoxes(page, mask),
+      cover: masks.cover,
     });
   else
     await shot(page, {
@@ -5240,7 +5240,7 @@ async function attachPartScreenshot(
       fullPage: true,
       clip,
       cover: async () =>
-        (await maskedBoxes(page, mask)).map((b) => ({ ...b, x: b.x + win.scroll.x, y: b.y + win.scroll.y })),
+        (await masks.cover()).map((b) => ({ ...b, x: b.x + win.scroll.x, y: b.y + win.scroll.y })),
     });
   const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
   recordEvent({ type: 'shot', name, img: hash, part: { ...clip } });
@@ -5315,26 +5315,19 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     try {
       reach = currentSettings().pictureReach ?? 'page';
     } catch {}
-    let masked = 0;
-    const cover = async () => {
-      const boxes = await maskedBoxes(page, mask);
-      masked += boxes.length;
-      return boxes;
-    };
+    const masks = maskCover(page, mask);
     // A wider picture: the window or every screen, from outside. Where the page sits in it is not
     // known, so nothing can be painted over there: while a masked value shows, the picture is the
     // page's own.
     const wide =
-      reach !== 'page' && !(await cover()).length
+      reach !== 'page' && !(await masks.cover()).length
         ? await pictureAtReach(page, reach).catch(() => undefined)
         : undefined;
-    if (wide && !(await cover()).length) {
+    if (wide && !(await masks.cover()).length) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, wide);
-    } else {
-      masked = 0;
-      await shot(page, { path: file, timeout: 3000, cover });
-    }
+    } else await shot(page, { path: file, timeout: 3000, cover: masks.cover });
+    const masked = masks.shown();
     // Stored once: a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
