@@ -1,4 +1,4 @@
-// The browser snapshot's base on ordinary pages:
+// The browser snapshot's base:
 // DevTools' DOMSnapshot, read from outside the page. One call gives the flat tree (open and closed
 // shadow roots, slots resolved), every same-process frame, layout boxes, paint order, computed
 // styles and live form values. This file turns that reply into the same canonical markup the
@@ -6,8 +6,8 @@
 //
 // Nothing here runs in the page or writes into it: hit tests come from paint order and boxes,
 // hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools.
-// Huge pages keep the walker (cheaper there); the
-// driver picks (src/driver-browser/driver.ts, `snapshot`).
+// The driver (src/driver-browser/driver.ts, `snapshot`) uses the walker only where DevTools cannot
+// read the page: a browser without them, print emulation, a reply that failed.
 import type { CDPSession } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
 

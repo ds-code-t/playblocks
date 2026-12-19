@@ -1,6 +1,6 @@
 // Playwright browser driver. Human-tier actions use real mouse and keyboard input.
 import { inflateSync } from 'node:zlib';
-import type { ElementHandle, Frame, Page } from '@playwright/test';
+import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import {
   type Action,
   type CaptureOptions,
@@ -40,8 +40,6 @@ useParser(parseMarkup);
 interface BaseChoice {
   base: 'domsnapshot' | 'walker';
   why: string;
-  /** DOM nodes on the page, as DevTools counts them (when it was asked). */
-  nodes?: number;
 }
 
 const REFS = 'playblocks.refs';
@@ -58,9 +56,9 @@ function frameMarkup(html: string): string {
 }
 
 /**
- * Whether the run is locked to the most passive level: then the in-page reader is refused (a huge
- * page, a browser without DevTools, print emulation), never used quietly. Set by the steps layer
- * from its settings (intrusiveness.never).
+ * Whether the run is locked to the most passive level: then the in-page reader is refused (a
+ * browser without DevTools, print emulation, a DOMSnapshot that failed), never used quietly. Set by
+ * the steps layer from its settings (intrusiveness.never).
  */
 export const passiveLock = { on: (): boolean => false };
 
@@ -79,72 +77,46 @@ export class BrowserDriver implements Driver {
     this.timeout = opts.timeout ?? 10_000;
   }
 
+  /**
+   * The page's composite. DevTools' DOMSnapshot builds it from outside the page, whatever the page's
+   * size. The reader in the page (src/driver/capture.ts) builds it where the recipe pins it (print
+   * emulation), in a browser without DevTools (Firefox, WebKit) and when DOMSnapshot fails; `lastBase`
+   * says which and why.
+   */
   async snapshot(recipe: Recipe = RECIPES.step): Promise<SnapshotFile> {
-    const choice = await this.pickBase(recipe);
-    this.lastBase = choice;
-    if (choice.base === 'domsnapshot') {
-      try {
-        return await this.#fromDomSnapshot(recipe, choice);
-      } catch (e) {
-        // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
-        this.lastBase = {
-          base: 'walker',
-          why: `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`,
-        };
+    let why = 'the recipe asks for the walker';
+    if (recipe.base !== 'walker') {
+      const cdp = await this.page
+        .context()
+        .newCDPSession(this.page)
+        .catch(() => undefined);
+      why = 'no DevTools in this browser';
+      if (cdp) {
+        const choice: BaseChoice = { base: 'domsnapshot', why: 'read from outside, through DevTools' };
+        this.lastBase = choice;
+        try {
+          return await this.#fromDomSnapshot(recipe, choice, cdp);
+        } catch (e) {
+          // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
+          why = `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`;
+        }
       }
     }
+    this.lastBase = { base: 'walker', why };
     // A run locked to the most passive level never reads the page from inside it, not quietly.
     if (passiveLock.on())
-      throw new PbError(
-        'E_UNSUPPORTED',
-        `this page cannot be read passively: ${this.lastBase?.why ?? choice.why}`,
-        {
-          possibleCause:
-            'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it',
-        },
-      );
+      throw new PbError('E_UNSUPPORTED', `this page cannot be read passively: ${why}`, {
+        possibleCause:
+          'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it',
+      });
     return this.#fromWalker(recipe);
   }
 
-  /**
-   * DevTools' DOMSnapshot on ordinary pages, the viewport walker on huge ones (Dan, 2026-12-06
-   * 12:24, locked). The recipe's `base` can pin either; `huge` is the cut (DOM nodes, as DevTools'
-   * own counter says, read from outside). Browsers without DevTools (Firefox, WebKit) use the walker.
-   */
-  async pickBase(recipe: Recipe): Promise<BaseChoice> {
-    const want = recipe.base ?? 'auto';
-    if (want === 'walker') return { base: 'walker', why: 'the recipe asks for the walker' };
-    let cdp: import('@playwright/test').CDPSession;
-    try {
-      cdp = await this.page.context().newCDPSession(this.page);
-    } catch {
-      return { base: 'walker', why: 'no DevTools in this browser' };
-    }
-    try {
-      if (want === 'domsnapshot') return { base: 'domsnapshot', why: 'the recipe asks for DOMSnapshot' };
-      await cdp.send('Performance.enable');
-      const { metrics } = (await cdp.send('Performance.getMetrics')) as {
-        metrics: { name: string; value: number }[];
-      };
-      await cdp.send('Performance.disable').catch(() => {});
-      const nodes = metrics.find((m) => m.name === 'Nodes')?.value ?? 0;
-      const huge = recipe.huge ?? HUGE_NODES;
-      return nodes > huge
-        ? { base: 'walker', why: `huge page (${nodes} DOM nodes, over ${huge})`, nodes }
-        : { base: 'domsnapshot', why: `ordinary page (${nodes} DOM nodes)`, nodes };
-    } catch {
-      return { base: 'walker', why: 'DevTools could not count the page' };
-    } finally {
-      await cdp.detach().catch(() => {});
-    }
-  }
-
-  /** The snapshot built from DevTools' DOMSnapshot, read from outside the page. */
-  async #fromDomSnapshot(recipe: Recipe, choice: BaseChoice): Promise<SnapshotFile> {
+  /** The snapshot built from DevTools' DOMSnapshot, read from outside the page (closes the session). */
+  async #fromDomSnapshot(recipe: Recipe, choice: BaseChoice, cdp: CDPSession): Promise<SnapshotFile> {
     const page = this.page;
     const main = page.mainFrame();
     const t0 = performance.now();
-    const cdp = await page.context().newCDPSession(page);
     let r: DomSnapResult;
     const backend = new Map<string, number>();
     const frames: NestedFrame[] = [];
@@ -263,7 +235,7 @@ export class BrowserDriver implements Driver {
     let k = frames.length + 1;
     for (const frame of page.frames()) {
       if (frame === main || frame.isDetached()) continue;
-      let fcdp: import('@playwright/test').CDPSession;
+      let fcdp: CDPSession;
       try {
         fcdp = await page.context().newCDPSession(frame);
       } catch {
@@ -350,7 +322,7 @@ export class BrowserDriver implements Driver {
     return (await this.page.evaluate(() => window.devicePixelRatio).catch(() => 1)) || 1;
   }
 
-  /** The in-page walker (src/driver/capture.ts): huge pages, and browsers without DevTools. */
+  /** The in-page walker (src/driver/capture.ts): print emulation, and browsers without DevTools. */
   async #fromWalker(recipe: Recipe): Promise<SnapshotFile> {
     this.#backend = undefined;
     const page = this.page;
@@ -707,7 +679,7 @@ export class BrowserDriver implements Driver {
       (parts.includes('Control') ? 2 : 0) |
       (parts.includes('Meta') ? 4 : 0) |
       (parts.includes('Shift') ? 8 : 0);
-    let cdp: import('@playwright/test').CDPSession;
+    let cdp: CDPSession;
     try {
       cdp = await this.page.context().newCDPSession(this.page);
     } catch {
@@ -823,9 +795,6 @@ export function browserKey(chord: string): string {
 
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** DOM nodes over which a page counts as huge: the walker reads it (viewport first) instead. */
-const HUGE_NODES = 30_000;
-
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -848,7 +817,7 @@ function withNames(html: string, named: Record<string, string>): string {
 
 /** Accessibility names for refs, each resolved to a DevTools object by the caller. */
 async function axNamesBy(
-  cdp: import('@playwright/test').CDPSession,
+  cdp: CDPSession,
   refs: string[],
   resolve: (ref: string) => Promise<string | undefined>,
 ): Promise<Record<string, string>> {

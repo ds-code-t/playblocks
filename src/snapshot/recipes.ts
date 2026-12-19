@@ -21,13 +21,11 @@ export interface Recipe {
    */
   budgetMs?: number;
   /**
-   * What builds the browser tree: `auto` (default) reads DevTools'
-   * DOMSnapshot on ordinary pages and the viewport walker on huge ones; `domsnapshot` or `walker`
-   * pins one. Browsers without DevTools always use the walker.
+   * What builds the browser tree: DevTools' DOMSnapshot, read from outside the page, unless
+   * `walker` pins the reader that runs in the page (print emulation, where DOMSnapshot still reads
+   * the screen's layout). Browsers without DevTools always use the walker.
    */
-  base?: 'auto' | 'domsnapshot' | 'walker';
-  /** DOM nodes over which a page is huge (auto base). Default 30,000. */
-  huge?: number;
+  base?: 'walker';
 }
 
 /**

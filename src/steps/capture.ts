@@ -77,7 +77,7 @@ export async function pageCapture(
   const driver = new BrowserDriver(page);
   const { applyOverrides, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
   // The recipe in force. A page over budget is not captured lighter (batch 8, CS 45: no light
-  // version); giant pages are read by the viewport walker and steps find words first on the page.
+  // version); on a giant page steps find words first on the page.
   const recipe = recipeOf(currentSettings().composite);
   // Steps choose their sources together with the recipe.
   const engine = page.context().browser()?.browserType().name();
