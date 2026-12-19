@@ -35,8 +35,8 @@ test('platform packs: markers, pins, and where their types sit', () => {
     assert.match(getCategory('Cell')!.query!, /mat-cell/, 'the pack builds on the built-in Cell');
     assert.equal(getCategory('Cell')!.pack, 'angular-material');
     registerCategory('Cell', { roles: ['cell'], states: { selected: '.is-picked' } });
-    // Batch 10: a loaded profile's type beats the project's default profile's; an empty slot
-    // falls through to the project's.
+    // A loaded profile's type beats the project's default profile's; an empty slot falls through
+    // to the project's.
     assert.match(getCategory('Cell')!.query!, /mat-cell/, "the loaded profile's definition wins");
     assert.equal(slotOf('Cell', 'states', 'selected')?.value, '.is-picked');
   } finally {

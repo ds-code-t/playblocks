@@ -1,9 +1,9 @@
-// Data elements: Data Table (a list of maps), Data Row
-// (one map, keyed by the headers), Data Cell (one value of a row, named by its header). They live in
-// the global profile beside the element types and answer the same query words: `the Data Row
-// containing "Ada" in {{users}}`, `the "Price" Data Cell of the Data Row #2 in {{orders}}`. The whole
-// defines its split (a container type says how it divides into its parts; a project overrides it),
-// and a data element turns into its value where text is expected.
+// Data elements: Data Table (a list of maps), Data Row (one map, keyed by the headers), Data Cell
+// (one value of a row, named by its header). They live in the global profile beside the element
+// types and answer the same query words: `the Data Row containing "Ada" in {{users}}`, `the "Price"
+// Data Cell of the 2nd Data Row in {{orders}}`. The whole defines its split (a container type says
+// how it divides into its parts; a project overrides it), and a data element turns into its value
+// where text is expected.
 //
 // The core: plain values, no pages (principle 21). `withData` wraps any adapter so a query can mix
 // data and elements; the evaluator finds data members inside a value named by `in` or `of`.
@@ -35,7 +35,7 @@ export class DataNode {
   }
 }
 
-/** How a container divides into its parts (row 16: the whole defines its split). */
+/** How a container divides into its parts (the whole defines its split). */
 export type DataSplit = (value: unknown) => { value: unknown; header?: string }[];
 
 const splits = new Map<string, DataSplit>();
@@ -64,7 +64,7 @@ function splitOf(type: string): DataSplit | undefined {
   return splits.get(key(type)) ?? SHIPPED[key(type)];
 }
 
-/** A data value as text (row 16: data turns into its value where text is expected). */
+/** A data value as text (data turns into its value where text is expected). */
 export function dataText(v: unknown): string {
   if (v instanceof DataNode) return dataText(v.value);
   if (v === undefined || v === null) return '';

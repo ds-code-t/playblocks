@@ -1,6 +1,6 @@
-// Layers outside the scope chain (data-model decision 2): the override layer on top, and the
-// finished-steps and files layers below the run. Lookup order, highest first: override, step
-// (and its parents), test, run, finished steps, files; a template default comes last.
+// Layers outside the scope chain: the override layer on top, and the finished-steps and files
+// layers below the run. Lookup order, highest first: override, step (and its parents), test, run,
+// finished steps, files; a template default comes last.
 import { PbError } from '../registry/index.ts';
 import { catalogEntry, fileValue } from './catalog.ts';
 
@@ -41,12 +41,11 @@ export function overrideValues(): Record<string, unknown> {
 
 // ---------- finished steps ----------
 
-// A named step's record belongs to the test that ran it and ends with that test (Dan, 2026-12-11
-// 18:03; principle 15: every test starts clean). Before, one list per worker kept every record, so
-// a later test on the same worker could read an earlier test's values. Records are kept per owner:
-// the running test first, then the worker for steps run outside any test (a worker-level hook).
-// The owners are held weakly, so a test's records go when its scope goes. With no owner known
-// (plain code, outside any scope) the record goes on a list of its own.
+// A named step's record belongs to the test that ran it and ends with that test (principle 15:
+// every test starts clean), so a later test on the same worker never reads an earlier test's
+// values. Records are kept per owner: the running test first, then the worker for steps run outside
+// any test (a worker-level hook). The owners are held weakly, so a test's records go when its scope
+// goes. With no owner known (plain code, outside any scope) the record goes on a list of its own.
 type StepRecords = Map<string, Record<string, unknown>>;
 let recordsOf = new WeakMap<object, StepRecords>();
 const unowned: StepRecords = new Map();

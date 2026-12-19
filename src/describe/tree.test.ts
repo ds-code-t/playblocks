@@ -1,4 +1,4 @@
-// The built-in profile tree and the prefix lists in profiles (row 10).
+// The built-in profile tree and the prefix lists in profiles.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

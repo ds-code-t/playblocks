@@ -24,8 +24,8 @@ export interface Description {
   /** Category as written (for example "Button"); undefined means any element. */
   category?: string;
   /**
-   * The type name is unknown and goes through the explicit fallback definition `Custom *` (lexicon
-   * row 9, held 09:55 to 10:00): logged, outlined, never silent.
+   * The type name is unknown and goes through the explicit fallback definition `Custom *`: logged,
+   * outlined, never silent.
    */
   custom?: boolean;
   /** Visible text or accessible name. */
@@ -239,9 +239,8 @@ function parseHead(tokens: Token[], src: string): Description {
       continue;
     }
     const w = t.text.toLowerCase();
-    // A page query under the hood: `where the query is "css=…"`, the part form of where
-    // (locked 2026-12-12 01:45: description `where "…"` is dropped; judgment call: the query is the
-    // part named).
+    // A page query under the hood: `where the query is "css=…"`, the part form of where (the query
+    // is the part named).
     if (
       w === 'where' &&
       tokens[i + 1]?.text.toLowerCase() === 'the' &&

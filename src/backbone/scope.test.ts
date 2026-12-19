@@ -131,7 +131,7 @@ test('a mode word with a colon holds for the rest of its line and the lines unde
     const s = scopes(r.reading);
     return { steps: s.steps.map((st) => st.modes), down: s.down?.modes };
   };
-  // Batch 31: `verify:` / `try:` wrap the nested steps; `try as "login":` names how they went.
+  // `verify:` / `try:` wrap the nested steps; `try as "login":` names how they went.
   assert.deepEqual(modes('try:'), { steps: [], down: [{ mode: 'try' }] });
   assert.deepEqual(modes('try as "login":'), { steps: [], down: [{ mode: 'try', name: '"login"' }] });
   // On one line the colon reaches across the period, like a colon opener.

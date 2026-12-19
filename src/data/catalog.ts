@@ -1,8 +1,8 @@
-// The key catalog (data-model decision 1). Any YAML or JSON file in the project is data, keyed
-// by its file name: users.yaml with "admin:" gives users.admin. Folders never form part of a
-// key, so files can move freely. Suffixes mark what is not plain data: name.call.yaml,
-// name.flow.ts, name.selectors.yaml. A file may declare its own key with a top-level "key:".
-// Two files claiming one key is an error naming both.
+// The key catalog. Any YAML or JSON file in the project is data, keyed by its file name: users.yaml
+// with "admin:" gives users.admin. Folders never form part of a key, so files can move freely.
+// Suffixes mark what is not plain data: name.call.yaml, name.flow.ts, name.selectors.yaml. A file
+// may declare its own key with a top-level "key:". Two files claiming one key is an error naming
+// both.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';

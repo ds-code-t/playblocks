@@ -172,7 +172,7 @@ export function resolveRequest(
     req.params = bound.params.length ? bound.params : (params ?? []).map((p) => sqlValue(resolve(p, opts)));
   }
   // A request leaves PlayBlocks: tagged literals come off ([~raw: …~] gives its text, [~mask: …~]
-  // its secret; batch 16, G164).
+  // its secret).
   return forUse(req);
 }
 

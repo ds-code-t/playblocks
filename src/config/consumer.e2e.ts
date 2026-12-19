@@ -1,7 +1,7 @@
-// Phase 30: the demo consumer project (examples/consumer) runs green using PlayBlocks only through
-// its public package: one self-explaining test for each piece of the language and the data model.
-// Its suites run in consumer-suites.e2e.ts (round 9: on Windows the two files together came near
-// the per-file time limit; each Playwright start there costs 6 to 13 s).
+// The demo consumer project (examples/consumer) runs green using PlayBlocks only through its public
+// package: one self-explaining test for each piece of the language and the data model. Its suites
+// run in consumer-suites.e2e.ts (on Windows the two files together come near the per-file time
+// limit; each Playwright start there costs 6 to 13 s).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

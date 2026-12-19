@@ -1,6 +1,6 @@
-// The how-many words, defined once (held by Dan on 2026-12-11: every in place of all, 15:56; a bare
-// count is exact, 16:05; the only, 16:14; every on nothing fails in an action and a loop alike,
-// 17:42; a count after for, 18:25; one kind of word, 18:45).
+// The how-many words, defined once. `every` is the word for all of them; a bare count is exact;
+// `the only` is a how-many word; `every` on nothing fails in an action and a loop alike; a count can
+// stand after `for`; all of them are one kind of word.
 //
 // One row per word. Everything in the core that says how many reads this table: the reader (what may
 // stand where), the writer (the noun's number), a check and a relation's object (holds), an action

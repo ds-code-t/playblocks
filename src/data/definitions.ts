@@ -1,5 +1,4 @@
-// Caching lives in the definition (batch 17, G166; lexicon "Resolution and caching", clash 3, Dan,
-// 2026-12-08 15:05 to 15:20, locked 15:30).
+// Caching lives in the definition.
 //
 // A value that is worked out (a timestamp, a GUID, a call) is a definition: a function whose own
 // logic decides, each time its name is used, whether to hand back its last value or make a new one.
@@ -293,9 +292,9 @@ function findDefinition(name: string, from: Scope = currentScope()): Definition 
 
 /**
  * Work out the async definitions among these names (a phrase's references) and hold each one's value
- * while the phrase runs, so the runner's synchronous resolves read it (2026-12-09 round 2: async
- * `where` entries in steps). Only async definitions are touched; a plain one is still worked out when
- * the resolve reaches it. Returns the release, called when the phrase ends.
+ * while the phrase runs, so the runner's synchronous resolves read it (async `where` entries in
+ * steps). Only async definitions are touched; a plain one is still worked out when the resolve
+ * reaches it. Returns the release, called when the phrase ends.
  */
 export async function holdDefinitions(names: string[], from: Scope = currentScope()): Promise<() => void> {
   const held: Definition[] = [];

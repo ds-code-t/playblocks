@@ -1,6 +1,6 @@
-// The demo consumer project's suites (Phase 30; split from consumer.e2e.ts in round 9, when the
-// two together came near the per-file time limit on Windows, where each Playwright start costs 6 to
-// 13 s): tests picked by title and tag under one launch, and the ordered suite with its map.
+// The demo consumer project's suites: tests picked by title and tag under one launch, and the
+// ordered suite with its map. They are a file apart from consumer.e2e.ts because the two together
+// come near the per-file time limit on Windows, where each Playwright start costs 6 to 13 s.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

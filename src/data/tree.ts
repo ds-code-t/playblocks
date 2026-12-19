@@ -4,12 +4,12 @@
 // is users.alice. Kind folders (users, apps, pages, calls, flows, selectors, categories) that live
 // elsewhere in the project are mounted under their usual name. Within one folder, two entries
 // whose names are the same after dropping the extension and ignoring letter case, spaces and
-// punctuation (a file and a folder too) are a hard error naming both (Dan, 2026-12-06, design part
-// 7: "Maps"); it is checked at load (`checkTreeNames`, the run's start) and before a push
-// (`playblocks data.names`). Keys inside files keep their exact case. The tree is the global map:
-// read-only for the run (a run never writes these files; saving a value under the same name keeps
-// it in the run's own maps, which shadow it). Every path into it goes through one selector
-// (`selectTreePath`, below, and `selectPath` in path.ts for paths below a file).
+// punctuation (a file and a folder too) are a hard error naming both; it is checked at load
+// (`checkTreeNames`, the run's start) and before a push (`playblocks data.names`). Keys inside
+// files keep their exact case. The tree is the global map: read-only for the run (a run never
+// writes these files; saving a value under the same name keeps it in the run's own maps, which
+// shadow it). Every path into it goes through one selector (`selectTreePath`, below, and
+// `selectPath` in path.ts for paths below a file).
 //
 // Data is data everywhere: a file holds plain data, and what an entry means comes from the step
 // that uses it. YAML, JSON and TypeScript data files are read (a TypeScript file's default export,
@@ -286,8 +286,8 @@ interface NameClash {
 }
 
 /**
- * Every name clash in the data tree and the mounted kind folders (Dan, 2026-12-06: a hard error at
- * load and before a push). Reads folder names only; no file is parsed.
+ * Every name clash in the data tree and the mounted kind folders (a hard error at load and before
+ * a push). Reads folder names only; no file is parsed.
  */
 export function treeNameClashes(cwd: string = process.cwd()): NameClash[] {
   const out: NameClash[] = [];
@@ -358,11 +358,11 @@ export function checkTreeNames(cwd: string = process.cwd()): void {
 }
 
 /**
- * The tree's one path selector for names (Dan, 2026-12-06: "one selector for every path into
- * it"): the leading names of a path, written as the tree writes them, as far as they go through
- * folders and files. `Users.Alice Smith.role` reads users/alice-smith.yaml's role, and the
- * answer is the names as written: ['users', 'alice-smith', 'role']. Names inside a file are left
- * as written (keys keep their exact case).
+ * The tree's one path selector for names (every path into the tree goes through one selector): the
+ * leading names of a path, written as the tree writes them, as far as they go through folders and
+ * files. `Users.Alice Smith.role` reads users/alice-smith.yaml's role, and the answer is the names
+ * as written: ['users', 'alice-smith', 'role']. Names inside a file are left as written (keys keep
+ * their exact case).
  */
 export function canonicalTreeNames(names: string[], cwd: string = process.cwd()): string[] {
   if (!names.length) return names;

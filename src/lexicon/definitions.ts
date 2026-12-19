@@ -1,6 +1,6 @@
-// Definition maps for the words of the grammar (lexicon rows 3, 7 and 8;
-// AGENTS.md principle 22): every keyword is a definition with a shipped default
-// that a type, a variant or a profile can override, with no exceptions. Kinds:
+// Definition maps for the words of the grammar (AGENTS.md principle 22): every keyword is a
+// definition with a shipped default that a type, a variant or a profile can override, with no
+// exceptions. Kinds:
 //
 // - comparison modifiers, keyed by the adverb a step writes: small flows returning true or false,
 //   chosen per comparison (`loosely contains "x"`); the default (`numerically`) is
@@ -24,7 +24,7 @@ export interface DefScope {
   profile?: string;
 }
 
-/** What a coupling word holds on its right side (row 8: "the redefinition may depend on what the word holds"). */
+/** What a coupling word holds on its right side (a redefinition may depend on what the word holds). */
 export type Holds = 'text' | 'number' | 'regex' | 'element';
 
 /**

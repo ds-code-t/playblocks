@@ -1,6 +1,6 @@
-// Order and length (Dan, 2026-12-18): the order words need values that come in an order (numbers,
-// or values of an ordered value type), or text when alphabetically; the length words need text or a
-// list. A value without it fails the comparison, saying so.
+// Order and length: the order words need values that come in an order (numbers, or values of an
+// ordered value type), or text when alphabetically; the length words need text or a list. A value
+// without it fails the comparison, saying so.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareValues, orderHolds, valueTypeTags } from './index.ts';

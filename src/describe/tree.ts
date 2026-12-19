@@ -1,15 +1,14 @@
-// The built-in profile tree (lexicon row 15; locked in batch 17, 2026-12-08 15:30: "batch 11's single
-// PlayBlocks default profile becomes the built-in profile tree"): global at the root, then browser
-// (with a sub-profile per browser) and desktop (Windows, Mac, Linux). The branch in force follows
-// where the step runs: a step on a page reads global, browser and that browser's profile; a step in
-// a desktop app reads global, desktop and that system's. The platform profiles (Pega, Salesforce...)
-// sit under browser; a project's profile sits under whichever node it names (global by default).
+// The built-in profile tree: global at the root, then browser (with a sub-profile per browser) and
+// desktop (Windows, Mac, Linux). The branch in force follows where the step runs: a step on a page
+// reads global, browser and that browser's profile; a step in a desktop app reads global, desktop
+// and that system's. The platform profiles (Pega, Salesforce...) sit under browser; a project's
+// profile sits under whichever node it names (global by default).
 //
-// Each node is a definition block like any profile: name prefixes, the consonant-pair prefix pattern,
-// attributes that hold names (under-the-hood naming lives only in definitions, section 14 of
-//), the unknown-type fallback switch, and types of its own. A
-// more specific node wins; lists join along the branch unless a node says `replace: true`.
-// This is the core: plain data and lookups, no pages and no files (principle 21).
+// Each node is a definition block like any profile: name prefixes, the consonant-pair prefix
+// pattern, attributes that hold names (under-the-hood naming lives only in definitions), the
+// unknown-type fallback switch, and types of its own. A more specific node wins; lists join along
+// the branch unless a node says `replace: true`. This is the core: plain data and lookups, no pages
+// and no files (principle 21).
 import type { Category } from './categories.ts';
 
 interface TreeNode {
@@ -38,9 +37,9 @@ interface TreeNode {
 export const CONSONANT_PREFIX = '^[bcdfghjklmnpqrstvwxz]{2}(?=[A-Z])';
 
 /**
- * Framework namespaces that carry no meaning: `x-btn` (Ext JS), `k-button`
- * (Kendo), `ag-cell`, `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`pz` (Pega). They live on
- * the global profile now (row 10); Pega's `py` is on its own built-in profile too.
+ * Framework namespaces that carry no meaning: `x-btn` (Ext JS), `k-button` (Kendo), `ag-cell`,
+ * `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`pz` (Pega). They live on the global profile;
+ * Pega's `py` is on its own built-in profile too.
  */
 export const GLOBAL_PREFIXES = ['px', 'py', 'pz', 'x', 'k', 'ag', 'slds', 'mat', 'mdc', 'ant', 'mui', 'pi'];
 

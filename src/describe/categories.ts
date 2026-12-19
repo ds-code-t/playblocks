@@ -31,8 +31,8 @@ export const ROUTES = [
   'shared box',
   'flat run',
   'column band',
-  // The value cells beside a row header, in a sideways table (locked 2026-12-12 01:45: a Cell is
-  // called by its column header or its row header).
+  // The value cells beside a row header, in a sideways table (a Cell is called by its column
+  // header or its row header).
   'row band',
   'row label',
   // A row named by the text of its first cell, with no clue needed (a project's choice per type).
@@ -50,7 +50,7 @@ export type Route = (typeof ROUTES)[number];
 const RELATION_SLOTS = ['in', 'near'] as const;
 type RelationSlot = (typeof RELATION_SLOTS)[number];
 
-/** The comparison words a type can route itself (item 18's first form). */
+/** The comparison words a type can route itself. */
 const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
 type WordSlot = (typeof WORD_SLOTS)[number];
 
@@ -67,8 +67,8 @@ export interface Variant {
   /**
    * Or the find rule of another definition, by its path: a type (`dropdown`) or one of its variants
    * (`dropdown/searchable`, nested: `dropdown/multiselect/tag box`). Only the find rule is taken,
-   * never the rest of the definition (Dan, 2026-12-14 2:16 PM: a parent may use its variant's
-   * query). References are followed through; one that comes back to itself is an error.
+   * never the rest of the definition (a parent may use its variant's query). References are
+   * followed through; one that comes back to itself is an error.
    */
   ref?: string;
   /** Use this variant only when this query matches something here (a conditional). */
@@ -85,9 +85,9 @@ export interface Variant {
   /** Tags it adds to its parent's: a variant keeps every tag of its parent and may add, never remove. */
   tags?: string[];
   /**
-   * Batch 10: a variant is a named sub-definition, a map of the same slots as its type. Its
-   * find rule (`find`, the same as `query`, or roles/css) tells its elements; every other slot it
-   * sets overrides the type's for the elements it matched (states, word meanings, routes, verbs).
+   * A variant is a named sub-definition, a map of the same slots as its type. Its find rule
+   * (`find`, the same as `query`, or roles/css) tells its elements; every other slot it sets
+   * overrides the type's for the elements it matched (states, word meanings, routes, verbs).
    */
   find?: string;
   roles?: string[];
@@ -181,8 +181,8 @@ export interface Category {
    */
   hiddenNames?: boolean;
   /**
-   * The path the mouse takes to this type of element when a step does not say (Dan, 2026-12-05,
-   * locked): a menu item goes horizontally first, so a submenu stays open on the way.
+   * The path the mouse takes to this type of element when a step does not say: a menu item goes
+   * horizontally first, so a submenu stays open on the way.
    */
   mousePath?: (typeof MOUSE_PATHS)[number];
   /**
@@ -193,9 +193,10 @@ export interface Category {
    */
   defaultValue?: string;
   /**
-   * What the word `content` means for this type (row 8: content is definable, like associated text):
+   * What the word `content` means for this type (content is definable, like associated text):
    * `value` (what is typed or chosen), `text` (what it shows), `checked` (on or off), `alt` (an
-   * image's text), or an attribute's name. Unset: the parent type's, else what it shows, else its value.
+   * image's text), or an attribute's name. Unset: the parent type's, else what it shows, else its
+   * value.
    */
   content?: string;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
@@ -203,10 +204,10 @@ export interface Category {
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */
   words?: Partial<Record<WordSlot, string>>;
   /**
-   * What `of` means with this type as the whole (batch 18, G167: "of for belonging, defined by the
-   * whole"): per part type, how a part belongs to it: `builtin:label` (the label tied to it),
-   * `builtin:header` (the column header above it), `in` (inside it). A part type the whole does not
-   * name falls back to `in`.
+   * What `of` means with this type as the whole (`of` is for belonging, defined by the whole): per
+   * part type, how a part belongs to it: `builtin:label` (the label tied to it), `builtin:header`
+   * (the column header above it), `in` (inside it). A part type the whole does not name falls back
+   * to `in`.
    */
   of?: Record<string, string>;
   /**
@@ -230,9 +231,9 @@ export interface Category {
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
   look?: string;
   /**
-   * Whole class tokens (any case) that show the look on an element that is in fact a button (lexicon
-   * row 11, held 10:00 to 10:04: Close Button counts a whole `x` class on a real button; never `x` as
-   * a prefix, as Ext JS's `x-tool`, and never on things that are not buttons).
+   * Whole class tokens (any case) that show the look on an element that is in fact a button (Close
+   * Button counts a whole `x` class on a real button; never `x` as a prefix, as Ext JS's `x-tool`,
+   * and never on things that are not buttons).
    */
   lookTokens?: string[];
   /** Path fingerprints (svgFingerprint) that mean this type in an app (a profile sets them). */
@@ -348,7 +349,7 @@ export function projectCategory(name: string): Category | undefined {
 }
 
 function key(name: string): string {
-  // G161: spaces collapse to one and an underscore counts as a space; a dash stays.
+  // Spaces collapse to one and an underscore counts as a space; a dash stays.
   return name.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
 }
 
@@ -568,11 +569,10 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
 }
 
 /**
- * The definition in force for a type (batch 10, G140: by source, lowest to highest: PlayBlocks'
- * default profile (the built-ins), the project's default profile (its own top-level types), a
- * loaded profile (a built-in profile switched on for the page), the project's edits of it (the
- * profile in force)). A loaded profile's type beats the project's base one; to change it, the
- * project edits that profile.
+ * The definition in force for a type, by source, lowest to highest: PlayBlocks' default profile
+ * (the built-ins), the project's default profile (its own top-level types), a loaded profile (a
+ * built-in profile switched on for the page), the project's edits of it (the profile in force). A
+ * loaded profile's type beats the project's base one; to change it, the project edits that profile.
  */
 function rawOf(own: string): Category | undefined {
   // The Main Area a built-in profile ships is replaced by the project's own.
@@ -599,7 +599,7 @@ function sourcesOf(own: string): { c: Category; from: string }[] {
 
 /**
  * Every source's definition of a type in force now, most specific first (the effective view of a
- * profile, G143): which layer each came from and its definition as written.
+ * profile): which layer each came from and its definition as written.
  */
 export function typeSources(name: string): { from: string; def: Category }[] {
   const hit = names().get(key(name));
@@ -880,9 +880,9 @@ export function categoryWord(
 const VALUE_ROLES = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', 'listbox', 'slider']);
 
 /**
- * Whether a type's elements hold a value of their own, apart from what they are called (held
- * 2026-12-11 17:35): a Textbox holds what is typed in it and a Dropdown the option chosen, while a
- * Button, a Row or a Cell holds its text. A type says so with `content: value`, or by its roles.
+ * Whether a type's elements hold a value of their own, apart from what they are called: a Textbox
+ * holds what is typed in it and a Dropdown the option chosen, while a Button, a Row or a Cell holds
+ * its text. A type says so with `content: value`, or by its roles.
  */
 export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined): boolean {
   return !!cat && (cat.content === 'value' || !!cat.roles?.some((r) => VALUE_ROLES.has(r)));
@@ -1051,9 +1051,9 @@ export function typeDefinition(name: string): Record<string, unknown> | undefine
 }
 
 /**
- * Every element type in force, each with its references followed (Dan, 2026-12-14 2:16 PM: checked
- * like the grammar, so a definition can never loop or name what is not there). The problems, one
- * line each; none means every type resolves.
+ * Every element type in force, each with its references followed (checked like the grammar, so a
+ * definition can never loop or name what is not there). The problems, one line each; none means
+ * every type resolves.
  */
 export function checkCategories(holds?: Holds): string[] {
   const out: string[] = [];

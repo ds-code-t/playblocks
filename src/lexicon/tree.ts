@@ -19,8 +19,8 @@ export interface Value {
   text: string;
   /**
    * double: a string; number: a plain number; template: {{x}}; slot: '...'; regex: /.../;
-   * kind: `a number`, any value of the value type named in `text` (Dan, 2026-12-11 22:09: the Cell
-   * contains a number), as the object of a comparison word.
+   * kind: `a number`, any value of the value type named in `text` (the Cell contains a number), as
+   * the object of a comparison word.
    */
   quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
   /** A value type after it: "5" number, {{x}} number. */
@@ -72,7 +72,7 @@ export interface Thing {
   type?: string;
   /** Written as a plural (the whole set). */
   plural?: boolean;
-  /** `Row #2`: picks first. */
+  /** `Cell #2`: picks first. */
   pick?: number;
   /** A value type reading this thing (`Price number`, `Cells count`). */
   vtype?: string;

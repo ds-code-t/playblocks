@@ -1,10 +1,9 @@
-// The default element-type catalog (batch 5, G108; Dan, voice, 2026-12-07 02:00, locked; research
-//). Shipped whole; a project overrides, removes or resets any
-// type. Each type is data: what it is (roles, a CSS selector or a query), its other names and its
-// declared plural, its name routes in order (how quoted words reach it, words first: see
-// `ROUTES` in categories.ts), and its settings (states, hidden-name rule, mouse path, where it
-// looks). Severity (Error, Warning, Info, Success) follows one rule, strongest clue first, with
-// colour as backing evidence only (`severity=` operand).
+// The default element-type catalog. Shipped whole; a project overrides, removes or resets any type.
+// Each type is data: what it is (roles, a CSS selector or a query), its other names and its declared
+// plural, its name routes in order (how quoted words reach it, words first: see `ROUTES` in
+// categories.ts), and its settings (states, hidden-name rule, mouse path, where it looks). Severity
+// (Error, Warning, Info, Success) follows one rule, strongest clue first, with colour as backing
+// evidence only (`severity=` operand).
 import type { Category, Route } from './categories.ts';
 
 /** How a control is named by words near it: its own text, a linked label, a shared box, a flat run. */
@@ -337,7 +336,7 @@ export const CATALOG: Record<string, Category> = {
   },
   // A row is named by its label cell when a clue marks a label column (header cells, the row-header
   // role, an aria-label, numbering running down it, a style kept down the column and unlike the
-  // rest), otherwise by its whole text ("containing" for part). Item 13, batch 5.
+  // rest), otherwise by its whole text ("containing" for part).
   row: {
     tags: ['draggable'],
     about: 'One row of a table, named by the text in it.',
@@ -844,8 +843,8 @@ export const CATALOG: Record<string, Category> = {
     css: '$tag',
     routes: ['on it', 'linked', 'linked name'],
   },
-  // Lexicon row 11: Close Button's clues are the drawn glyph, the word, an icon
-  // library's class and a whole `x` class token on a real button; the close action looks for it.
+  // Close Button's clues are the drawn glyph, the word, an icon library's class and a whole `x`
+  // class token on a real button; the close action looks for it.
   'close button': lookButton('close', ['close icon', 'x button'], {
     about: 'The button, often an X, that closes something.',
     example: 'click the Close Button in the Dialog',

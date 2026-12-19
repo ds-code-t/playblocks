@@ -55,7 +55,7 @@ test('what an action acts on says which: an article, every, any, no, a plain num
 });
 
 test('a reading keeps the number of a type as written: with no how-many word it is the meaning', () => {
-  // Held 2026-12-12 23:38: a plural with no how-many word is every one; a singular is the first found.
+  // A plural with no how-many word is every one; a singular is the first found.
   assert.equal(
     reading('click the Row'),
     'step.act(action=action.do(word=click obj=noun.thing(det=the type=Row)))',
@@ -249,7 +249,7 @@ test('one joiner in a list, and a group to mix them: items, states and claims al
 });
 
 test("`save` is a verb like any other: the name is the step's own `as`, and may be left out", () => {
-  // Held 2026-12-13 02:05: a save with no `as` is named after what it found.
+  // A save with no `as` is named after what it found.
   assert.equal(
     reading('save the "Total" Text'),
     'step.act(action=action.do(word=save obj=noun.thing(det=the name="Total" type=Text)))',

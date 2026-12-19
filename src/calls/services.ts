@@ -1,8 +1,8 @@
-// Services (Phase 59). The services a project's tests
-// depend on are listed in a plain data file, `data/services.yaml`, kept in Git and edited by hand or
-// by agents (`services.harvest` proposes entries). The standard health test checks each one
-// (`checkServices()`), recording a `service` entity per service, which the dashboard's Services
-// page reads. Checks only read: a service call that writes is refused.
+// Services. The services a project's tests depend on are listed in a plain data file,
+// `data/services.yaml`, kept in Git and edited by hand or by agents (`services.harvest` proposes
+// entries). The standard health test checks each one (`checkServices()`), recording a `service`
+// entity per service, which the dashboard's Services page reads. Checks only read: a service call
+// that writes is refused.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -74,8 +74,8 @@ export async function checkService(s: Service, cwd = process.cwd()): Promise<Che
     try {
       if (definitionEffect(getDefinition(name, cwd)) === 'write')
         throw new PbError('E_INPUT', `the call "${name}" writes; a health check only reads`);
-      // A health probe follows the same rule as any flow (batch 9, D5 12, reversed): a call whose
-      // templates stay unfilled fails here, naming them, rather than going out as written.
+      // A health probe follows the same rule as any flow: a call whose templates stay unfilled
+      // fails here, naming them, rather than going out as written.
       const r = await call(name, {}, { cwd, readOnly: true });
       const ok = !r.error && (r.status === undefined || (r.status > 0 && r.status < 400));
       checks.push({

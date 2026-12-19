@@ -69,10 +69,10 @@ export function runStoreFile(): string {
 let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
 
 /**
- * Large values in the run store's file are references to their files (held 2026-12-11 17:58: "when
- * it is saved to the run, the run store holds the same reference"), so the file every worker
- * re-reads stays small. Reading opens the latest values; the history's stay references until asked.
- * Only for this computer's file: a run map held by another machine keeps its values as they are.
+ * Large values in the run store's file are references to their files (when a value is saved to the
+ * run, the run store holds the same reference), so the file every worker re-reads stays small.
+ * Reading opens the latest values; the history's stay references until asked. Only for this
+ * computer's file: a run map held by another machine keeps its values as they are.
  */
 function pack(d: RunStoreData): RunStoreData {
   return {

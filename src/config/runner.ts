@@ -200,9 +200,9 @@ export function noReport(code: number, output: string): PbError {
 }
 
 /**
- * Playwright wrote a report but could not load the tests (round 9, R9-9: a missing package in a
- * spec showed as "0 failed, 0 passed"). Load errors, or no test run at all, are a configuration
- * error with the first message and the same fix as noReport.
+ * Playwright wrote a report but could not load the tests (a missing package in a spec shows as
+ * "0 failed, 0 passed"). Load errors, or no test run at all, are a configuration error with the
+ * first message and the same fix as noReport.
  */
 export function loadError(
   report: { stats: Record<string, number>; errors?: { message?: string }[] },

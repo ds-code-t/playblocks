@@ -1,7 +1,7 @@
 // The US ZIP codes in use, one bit per five-digit code (bit n of the 100,000 is set when n is a
 // ZIP code). Made from the US Census Bureau's ZIP Code Tabulation Areas as listed by the us-zips
 // package (MIT, Copyright (c) 2021 Blake Knight; https://github.com/blakek/us-zips, version
-// 2022.9.1): only the codes are kept. Dan, 2026-12-12 02:56: "the US Census" table for addresses.
+// 2022.9.1): only the codes are kept.
 // Regenerate with scripts/zipbits.mjs when the list changes.
 
 export const US_ZIP_BITS =

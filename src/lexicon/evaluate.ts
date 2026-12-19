@@ -112,8 +112,7 @@ interface Fixed<N> {
 const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
 
 function plainValue<N>(v: Value, a: Adapter<N>): unknown {
-  // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with (held
-  // 2026-12-12 02:51; matches is no longer a comparison word).
+  // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with.
   if (v.quote === 'regex') return new RegExp(v.text);
   let x: unknown =
     v.quote === 'number'
@@ -130,9 +129,9 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
 
 /**
  * Is a value of a value type? `is` asserts that its owner is of a type: an element type (the Cell
- * is a Textbox) or a value type (the Cell is a number), Dan, 2026-12-11 22:06. One rule per value
- * type, strict about the whole value: "12 items" is not a number, though it can be read as one.
- * A type with no rule here cannot be asked yet, and says so.
+ * is a Textbox) or a value type (the Cell is a number). One rule per value type, strict about the
+ * whole value: "12 items" is not a number, though it can be read as one. A type with no rule here
+ * cannot be asked yet, and says so.
  */
 const numberText = (x: unknown): string | undefined =>
   typeof x === 'number'
@@ -341,11 +340,11 @@ export const ORDER_OPS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Does an order or length word hold (Dan, 2026-12-18)? The order words need values that come in an
- * order: numbers (as numbers), or text when `alphabetical` (by its letters, case not counted). The
- * length words need values with a length: text (its characters) or a list (its items), against a
- * number or the other value's length. A value without what the word needs fails the comparison,
- * saying so, rather than reading as false.
+ * Does an order or length word hold? The order words need values that come in an order: numbers
+ * (as numbers), or text when `alphabetical` (by its letters, case not counted). The length words
+ * need values with a length: text (its characters) or a list (its items), against a number or the
+ * other value's length. A value without what the word needs fails the comparison, saying so, rather
+ * than reading as false.
  */
 export function orderHolds(word: string, have: unknown, want: unknown, alphabetical = false): boolean {
   const shown = (x: unknown) => JSON.stringify(x ?? '');
@@ -612,8 +611,8 @@ export class Evaluator<N> {
     }
     let set: N[];
     let filters = th.filters;
-    // Data elements (row 16) are found inside the value an `in` or `of` names (`the Data Row in
-    // {{orders}}`), or inside the data elements it names (`the Data Cell of the Data Row #2 in …`).
+    // Data elements are found inside the value an `in` or `of` names (`the Data Row in
+    // {{orders}}`), or inside the data elements it names (`the Data Cell of the 2nd Data Row in …`).
     const dataRoot = isDataType(th.type)
       ? filters.findIndex((f) => f.kind === 'couple' && (f.word === 'in' || f.word === 'of') && !f.not)
       : -1;
@@ -630,10 +629,9 @@ export class Evaluator<N> {
       for (const r of roots)
         set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
     } else {
-      // with the identifier "Name" on a thing with no name in front is that name (held 2026-12-11
-      // 23:27): one search, the same one `the "Name" Textbox` makes.
-      // So is `where the identifier contains "Case"` and a pattern in front: the
-      // finder's own name match in that mode.
+      // with the identifier "Name" on a thing with no name in front is that name: one search, the
+      // same one `the "Name" Textbox` makes. So is `where the identifier contains "Case"` and a
+      // pattern in front: the finder's own name match in that mode.
       let name = th.name;
       let how: string | undefined;
       if (!name) {

@@ -1,8 +1,7 @@
-// Finding an element again scores, never takes the first fit (Dan, voice, 2026-12-06 12:24,
-// locked; open item 2). Wherever PlayBlocks finds an element again (a redraw during "every", a
-// re-render between finding and acting), every candidate is scored on the signature clues and one
-// is taken only when it clearly beats the runner-up. A single exact match wins outright. With no
-// clear winner the step stops and says so.
+// Finding an element again scores, never takes the first fit. Wherever PlayBlocks finds an element
+// again (a redraw during "every", a re-render between finding and acting), every candidate is
+// scored on the signature clues and one is taken only when it clearly beats the runner-up. A single
+// exact match wins outright. With no clear winner the step stops and says so.
 //
 // Pure functions: the browser side collects signatures in the page (steps/run.ts), the snapshot
 // side has its own fingerprint scoring (snapshot/identity.ts) built on the same rule.

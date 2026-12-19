@@ -135,9 +135,9 @@ const testRun = defineOp({
 });
 
 /**
- * How many workers this machine can take (Dan, 2026-12-03, locked at 22:05: a suggestion the agent
- * weighs, never applied by itself). Roughly the cores less one, held back by free memory at about
- * 1 GB per Chrome worker, and by the load already on the machine.
+ * How many workers this machine can take (a suggestion the agent weighs, never applied by itself).
+ * Roughly the cores less one, held back by free memory at about 1 GB per Chrome worker, and by the
+ * load already on the machine.
  */
 export function suggestWorkers(m: { cores: number; freeGb: number; load: number }): number {
   const byCores = Math.max(1, m.cores - 1 - Math.floor(Math.max(0, m.load - 1)));

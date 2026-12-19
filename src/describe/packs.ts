@@ -1,11 +1,10 @@
-// Built-in profiles, formerly platform packs (batch 5, G112; renamed in batch 11, G146; Dan, voice, 2026-12-07 01:00 to 02:00, locked; research
-//). A pack is an ordinary set of type definitions,
-// name prefixes, name attributes and icon names for one platform, built on the catalog by
-// reference. It is switched on by markers the page shows (any two of its markers, counted once per
-// page), logged, and pinnable on or off on the master block (setting platformPacks). A pack is a
-// shipped profile: a project's own definitions win over it, and it wins over the
-// built-ins. The markers are from public documentation and pickleball (Pega) and are still to be
-// confirmed on real pages (attended).
+// Built-in profiles, called packs in this file's names. A pack is an ordinary set of type
+// definitions, name prefixes, name attributes and icon names for one platform, built on the catalog
+// by reference. It is switched on by markers the page shows (any two of its markers, counted once
+// per page), logged, and pinnable on or off on the master block (setting builtInProfiles). A pack
+// is a shipped profile: a project's own definitions win over it, and it wins over the built-ins.
+// The markers are from public documentation and pickleball (Pega) and are still to be confirmed on
+// real pages (attended).
 import { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 import type { Category } from './categories.ts';
 
@@ -13,9 +12,9 @@ import type { Category } from './categories.ts';
 interface PackMarker {
   name: string;
   /**
-   * A marker other sites use too (batch 11, G145: Dynamics' `data-id` is on every MUI grid row,
-   * `ms-` is all of Fluent v8, `data-automation-id` is a common test-id habit): it never switches a
-   * profile on by itself; a second, platform-only clue must be seen as well.
+   * A marker other sites use too (Dynamics' `data-id` is on every MUI grid row, `ms-` is all of
+   * Fluent v8, `data-automation-id` is a common test-id habit): it never switches a profile on by
+   * itself; a second, platform-only clue must be seen as well.
    */
   weak?: boolean;
   css?: string;
@@ -46,10 +45,9 @@ interface PlatformPack {
    */
   mainArea?: string;
   /**
-   * A locale profile (Dan, 2026-12-18): what differs from PlayBlocks' default in a country or a
-   * region, as settings (date order, decimal mark, which currency a sign means). It has no markers:
-   * a profile includes it (`includes: ['builtin:au']`), and its settings come in under the
-   * profile's own.
+   * A locale profile: what differs from PlayBlocks' default in a country or a region, as settings
+   * (date order, decimal mark, which currency a sign means). It has no markers: a profile includes
+   * it (`includes: ['builtin:au']`), and its settings come in under the profile's own.
    */
   locale?: {
     dateOrder?: 'month-first' | 'day-first';
@@ -228,7 +226,6 @@ export const PACKS: Record<string, PlatformPack> = {
       'column header': plus('column header', '.dx-header-row > td'),
     },
   },
-  // Batch 11.
   wordpress: {
     label: 'WordPress (wp-admin and the block editor)',
     mainArea: 'css=iframe[name="editor-canvas"]',
@@ -331,8 +328,8 @@ export function countMarkers(
   doc: Document,
   packs: Record<string, { markers: PackMarker[] }>,
 ): Record<string, Record<string, number>> {
-  // Every element, open shadow roots included (batch 11, G145: Lightning, ServiceNow's Next
-  // Experience and Shopify's web components keep their markers inside them).
+  // Every element, open shadow roots included (Lightning, ServiceNow's Next Experience and
+  // Shopify's web components keep their markers inside them).
   const all: Element[] = [];
   const roots: (Document | ShadowRoot)[] = [doc];
   for (let r = 0; r < roots.length && all.length < 50000; r++)

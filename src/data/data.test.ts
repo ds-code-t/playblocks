@@ -142,8 +142,8 @@ test('block timings: a named step keeps when it started and ended; took and sinc
 });
 
 test("a named step's values belong to the test that ran it and end with it", async () => {
-  // Dan, 2026-12-11 18:03 (principle 15: every test starts clean). Before, one list per worker kept
-  // every record, so a later test on the same worker read an earlier test's values.
+  // Principle 15: every test starts clean. A later test on the same worker never reads an earlier
+  // test's values.
   const { finishStep, finishedStep, finishedSteps, resetLayers } = await import('./layers.ts');
   const { resolve } = await import('../template/index.ts');
   resetLayers();

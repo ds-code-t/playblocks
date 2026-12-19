@@ -1,10 +1,10 @@
-// Icon meanings and the names each library gives them (batch 5, G109; Dan, voice, 2026-12-07 01:00
-// to 02:00, locked). A button with no words is named by its look ("the Hamburger Button"): the drawn
-// glyph when it is text, the icon's own name (an icon font's class or ligature, an SVG symbol id or
-// title, a sprite file name), its hidden name or attributes, and last the picture match against the
-// reference shapes in `iconrefs.ts`. Names are what a page shows anyway, so name maps cover every
-// library, licensed or not (Font Awesome, Salesforce, Pega and Remix by name only); pictures ship
-// only from permissive libraries (Material, Lucide, Tabler; see `iconrefs.ts` for the notices).
+// Icon meanings and the names each library gives them. A button with no words is named by its look
+// ("the Hamburger Button"): the drawn glyph when it is text, the icon's own name (an icon font's
+// class or ligature, an SVG symbol id or title, a sprite file name), its hidden name or attributes,
+// and last the picture match against the reference shapes in `iconrefs.ts`. Names are what a page
+// shows anyway, so name maps cover every library, licensed or not (Font Awesome, Salesforce, Pega
+// and Remix by name only); pictures ship only from permissive libraries (Material, Lucide, Tabler;
+// see `iconrefs.ts` for the notices).
 //
 // Each meaning lists: glyphs (text characters drawn as the icon), and names, the words an icon's
 // name is cleaned to (`more_vert`, `fa-ellipsis-vertical`, `bi-three-dots-vertical`, `pi-more`,

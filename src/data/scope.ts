@@ -84,8 +84,8 @@ export class Scope {
    */
   settingsParent?: Scope;
   /**
-   * Every value saved to each top-level name, oldest first (data-model decision 9): a call or a
-   * loop that saves several times loses nothing. A plain read gives the latest.
+   * Every value saved to each top-level name, oldest first: a call or a loop that saves several
+   * times loses nothing. A plain read gives the latest.
    */
   readonly history = new Map<string, unknown[]>();
   /**
@@ -148,9 +148,9 @@ export class Scope {
   }
 
   /**
-   * A bound on what a name's save history holds in memory (investigation 6; the large-values hold
-   * of 2026-12-11 17:58): every earlier entry that is binary or larger than the limit is kept as a
-   * reference to its file. The latest value stays as it is. Nothing is lost: entries() opens them.
+   * A bound on what a name's save history holds in memory: every earlier entry that is binary or
+   * larger than the limit is kept as a reference to its file. The latest value stays as it is.
+   * Nothing is lost: entries() opens them.
    */
   settle(key: string): void {
     const h = this.history.get(key);

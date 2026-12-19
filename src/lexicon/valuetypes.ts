@@ -192,7 +192,7 @@ function readsWithALocale(v: unknown, name: string): boolean {
   }
 }
 
-/** What the locale in force says (the settings a locale profile sets; Dan, 2026-12-18). */
+/** What the locale in force says (the settings a locale profile sets). */
 export interface Locale {
   dateOrder?: 'month-first' | 'day-first';
   decimalMark?: '.' | ',';
@@ -368,7 +368,7 @@ export function compareTyped(
   const a = readAs(have, name);
   const b = readAs(want, name);
   // A value that cannot be read stays as written: "N/A" is no number, never 0, and the comparison
-  // fails saying so (Dan, 2026-12-18).
+  // fails saying so.
   if (a === undefined || b === undefined) throw unreadable(a === undefined ? have : want, name);
   const step = inherited(name, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);

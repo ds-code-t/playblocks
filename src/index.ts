@@ -37,14 +37,14 @@ export { type Category, registerCategory } from './describe/index.ts';
 // What the grammar's words mean: comparison modifiers, comparison words, quantifiers and acting
 // words, overridable by type, variant and profile. A project's own words go in its grammar.json.
 export { defineDefinition, resetDefinition } from './lexicon/index.ts';
-// Keys by system: a project's own shortcuts, made like the built-in ones (2026-12-04).
+// Keys by system: a project's own shortcuts, made like the built-in ones.
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
 // Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
 // file, and a block's own profile, all written profile(...).
 export { type ProfileBlock, type ProfileBodyInput, profile } from './steps/index.ts';
 // A settings block of its own: the profile builder's catalog map.
 export { catalogMap, type SettingsBlock } from './data/index.ts';
-// The ledger (2026-12-06): a light store tests read and write, shared across runs and machines.
+// The ledger: a light store tests read and write, shared across runs and machines.
 export {
   type LedgerEntry,
   ledgerQuery as ledger,
@@ -52,11 +52,11 @@ export {
   recordIfFails,
   registerHealthCheck,
 } from './steps/index.ts';
-// The value maps of the run and of the current test (2026-12-04).
+// The value maps of the run and of the current test.
 export { type ValueEntry, valueMap } from './steps/index.ts';
-// The tracked map (2026-12-04): IDs and anything worth following, across the run.
+// The tracked map: IDs and anything worth following, across the run.
 export { type Tracked, type TrackRole, track, trackedValues } from './steps/index.ts';
-// Locks and throttling (2026-12-04): one lock block, keyed by ordinary logic.
+// Locks and throttling: one lock block, keyed by ordinary logic.
 export { type LockOptions, lock } from './steps/index.ts';
 export {
   actingAs,
