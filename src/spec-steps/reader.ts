@@ -224,7 +224,8 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
   };
 
   const call = (n: Node, grammar: Record<string, unknown>[]) => {
-    const how = HOLDERS[calleeName(n) ?? ''];
+    const name = calleeName(n);
+    const how = name !== undefined && Object.hasOwn(HOLDERS, name) ? HOLDERS[name] : undefined;
     const args = n.arguments as Node[];
     if (!how || !args.length) return;
     const step = sentenceAt(how, n, args[0], grammar)!;

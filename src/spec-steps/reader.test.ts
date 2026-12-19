@@ -31,6 +31,7 @@ test('a call in a comment or inside a string is not a step; quoted code is read 
     "const spec = `test('t', async () => {\n  await pb('click the \"Quoted\" Button');\n});`;",
     `const pattern = /pb\\('x'\\)/;`,
     `await pb('click the "Real" Button');`,
+    `const shown = toString('pb(') + valueOf('x');`,
   ].join('\n');
   assert.deepEqual(
     stepCalls(text).map((c) => c.sentence),
