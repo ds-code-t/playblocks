@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
 import { unusedExports } from './check-exports.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
+import { grammarWordKinds, pageWordLists } from './check-page-words.ts';
 import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
+import { stepEngine } from '../src/steps/index.ts';
 
 const fx = join(import.meta.dirname, 'fixtures');
 
@@ -40,6 +42,62 @@ test('export check: an export no other file imports is reported; an index, a laz
     'src/a/a.ts: dead',
     'src/a/index.ts: handedToNobody',
   ]);
+});
+
+test('page-words check: a list of two words of one kind is reported, in every form a list takes', () => {
+  const words = new Map(
+    Object.entries({
+      state: ['visible', 'hidden', 'checked'],
+      mode: ['try', 'verify'],
+      condition: ['if'],
+      saveoption: ['to the test', 'to the run'],
+      verb: ['click', 'open', 'close', 'save'],
+      unit: ['seconds', 'minutes'],
+      reference: ['it', 'them'],
+    }).flatMap(([kind, list]) => list.map((w): [string, Set<string>] => [w, new Set([kind])])),
+  );
+  const found = pageWordLists(join(fx, 'page-words'), words).map(
+    (l) => `${l.file}:${l.line}: ${l.how}: ${l.kind}: ${l.words.join(', ')}`,
+  );
+  const at = 'src/demo/site/menus.js';
+  assert.deepEqual(found, [
+    `${at}:4: an array: state: visible, hidden`,
+    `${at}:6: an array: mode: try, verify`,
+    `${at}:12: an array: saveoption: to the test, to the run`,
+    `${at}:14: the keys of an object: saveoption: to the test, to the run`,
+    `${at}:16: a pattern: verb: open, close`,
+    `${at}:17: a pattern: unit: seconds, minutes`,
+    `${at}:19: a string cut by split: verb: click, open`,
+  ]);
+  const r = spawnSync(process.execPath, [
+    join(import.meta.dirname, 'check-page-words.ts'),
+    join(fx, 'page-words'),
+  ]);
+  assert.equal(r.status, 1);
+  assert.match(
+    String(r.stderr),
+    /menus\.js:4: an array lists 2 state words of the grammar \(visible, hidden\)/,
+  );
+});
+
+test("page-words check: the words are the program's own, by kind, without type names and JSON values", () => {
+  const words = grammarWordKinds();
+  const engine = stepEngine(join(import.meta.dirname, '..'), ['default']);
+  const isJsonValue = (text: string) => {
+    try {
+      JSON.parse(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const w of engine.defs.words) {
+    const counted = w.kind !== 'type' && w.kind !== 'valuetype' && !isJsonValue(w.key);
+    assert.equal(words.get(w.key)?.has(w.kind) ?? false, counted, `${w.kind} ${w.key}`);
+  }
+  // A form that is not the key counts too: the filter form of a claim verb, the plural of a unit.
+  for (const f of engine.compiled.forms.filter((x) => x.kind === 'claimverb' || x.kind === 'unit'))
+    assert.ok(words.get(f.text)?.has(f.kind), f.text);
 });
 
 test('license expressions', () => {
