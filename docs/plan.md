@@ -24,7 +24,7 @@ Every lane works the same way:
 
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
-| A, the grammar | 3b, 3c, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
+| A, the grammar | 3b, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
 | C, the tables | 2c, then the rest of 8 (built: its lists of operation names, each operation naming its group and whether MCP lists it, and `guide/tools.md`, written from each operation's layer and next call) | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
 
@@ -44,7 +44,7 @@ A variant is named in a step like any element type, by its own name (`the "Dark"
 
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 
-The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3b, 3c, 3e, 6c); the lane that builds it deletes its line there.
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3b, 3e, 6c); the lane that builds it deletes its line there.
 
 ## What waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 

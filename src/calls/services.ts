@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { step } from '../data/index.ts';
 import { entity } from '../records/index.ts';
-import { resolve } from '../template/index.ts';
+import { hasReference, resolve } from '../template/index.ts';
 import { PbError } from '../registry/index.ts';
 import { call, definitionEffect, getDefinition } from './call.ts';
 
@@ -58,7 +58,7 @@ export async function checkService(s: Service, cwd = process.cwd()): Promise<Che
   const t0 = Date.now();
   const checks: CheckResult['checks'] = [];
   // An address may hold references ({{env:PORT}}), resolved when checked.
-  const address = s.address?.includes('{{') ? String(resolve(s.address) ?? '') : s.address;
+  const address = s.address && hasReference(s.address) ? String(resolve(s.address) ?? '') : s.address;
   if (address && /^https?:\/\//i.test(address)) {
     const t = Date.now();
     try {

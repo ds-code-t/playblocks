@@ -11,6 +11,7 @@
 //   2. parse     the LR tables give the one parse (the proof is that they have no conflict)
 //   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
 //                a template that needs a partner (`else`) takes the nearest free one before it
+import { opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, distance, type TemplateDef } from './language.ts';
 import { type Misfit, misfits } from './fits.ts';
@@ -194,11 +195,17 @@ export function lex(engine: Engine, text: string): LexResult {
       if (end < 0) return { ok: false, at: i, message: 'a tagged literal is never closed' };
       push('VALUE', i, end + 2);
       i = end + 2;
-    } else if (rest.startsWith('{{')) {
-      const end = text.indexOf('}}', i);
-      if (end < 0) return { ok: false, at: i, message: 'a reference is never closed' };
-      push('REF', i, end + 2);
-      i = end + 2;
+    } else if (opensReference(text, i)) {
+      // Where a reference ends is the template module's reading (nested references, quotes).
+      const end = referenceEnd(text, i);
+      if (end < 0)
+        return {
+          ok: false,
+          at: i,
+          message: 'a reference is closed on the same line, with no space just inside its braces ({{name}})',
+        };
+      push('REF', i, end);
+      i = end;
     } else if (ch === '/') {
       const m = /^\/(?:[^/\\]|\\.)+\/[a-z]*/.exec(rest);
       if (!m) return { ok: false, at: i, message: 'a pattern is never closed' };

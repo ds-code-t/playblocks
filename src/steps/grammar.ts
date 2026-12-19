@@ -8,6 +8,7 @@
 import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, formatDescription, quote, customTagOf } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
+import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { bindLine } from './bind.ts';
@@ -992,7 +993,7 @@ function conditionText(
     resolved: ' is resolved',
   }[a.truth ?? 'true'];
   const v = a.value ?? '';
-  return `${/^\{\{[\s\S]*\}\}$/.test(v) && !v.slice(2, -2).includes('}}') ? v : V(v)}${rule}`;
+  return `${isReference(v) && v === v.trim() ? v : V(v)}${rule}`;
 }
 
 /** One slot per system, written back as the grammar reads it: `'Mac: Meta+A; Windows, Linux: Control+A'`. */
@@ -1085,36 +1086,19 @@ const T = (x?: Target): string => {
 };
 /** An element target as a sentence writes it (the "Save" Button, every Row, it). */
 export const writeTarget = (x?: Target): string => T(x);
-/** A quoted value; templates and pills inside it are written as they are (they are sealed when read). */
+/** A quoted value; references inside it are written as they are (they are sealed when read). */
 const V = (x?: string) => {
   const v = x ?? '';
-  if (!/\{\{|\[\[/.test(v)) return quote(v);
+  const refs = references(v);
+  if (!refs.length) return quote(v);
+  const esc = (s: string) => s.replace(/["\\]/g, '\\$&');
   let out = '';
-  let i = 0;
-  while (i < v.length) {
-    const open = v.startsWith('{{', i) ? '{{' : v.startsWith('[[', i) ? '[[' : '';
-    if (open) {
-      const close = open === '{{' ? '}}' : ']]';
-      let depth = 0;
-      let j = i;
-      for (; j < v.length; j++) {
-        if (v.startsWith(open, j)) {
-          depth++;
-          j++;
-        } else if (v.startsWith(close, j)) {
-          depth--;
-          j++;
-          if (!depth) break;
-        }
-      }
-      out += v.slice(i, j + 1);
-      i = j + 1;
-      continue;
-    }
-    const c = v[i++];
-    out += c === '"' || c === '\\' ? `\\${c}` : c;
+  let at = 0;
+  for (const r of refs) {
+    out += esc(v.slice(at, r.start)) + v.slice(r.start, r.end);
+    at = r.end;
   }
-  return `"${out}"`;
+  return `"${out}${esc(v.slice(at))}"`;
 };
 /** The words the writer puts for a comparison code (`is` in front of the order words). */
 const OPW = (op?: CheckOp): string => {
@@ -1281,7 +1265,9 @@ export function writeAction(a: StepAction): string {
   }
   if (a.saveType) {
     const plain = writeAction({ ...a, saveType: undefined });
-    return plain.replace(/^(save\s+(?:"(?:\\.|[^"\\])*"|\{\{[^}]*\}\}|\S+))/, `$1 ${a.saveType}`);
+    const end = referenceEnd(plain, /^save\s+/.exec(plain)?.[0].length ?? -1);
+    if (end > 0) return `${plain.slice(0, end)} ${a.saveType}${plain.slice(end)}`;
+    return plain.replace(/^(save\s+(?:"(?:\\.|[^"\\])*"|\S+))/, `$1 ${a.saveType}`);
   }
   if (a.repeatTimes !== undefined) {
     const n = a.repeatTimes;
@@ -1419,7 +1405,7 @@ export function writeAction(a: StepAction): string {
                 : a.force
                   ? ' as passed anyway'
                   : ''
-          }${a.returns !== undefined ? ` returning ${/^\{\{[\s\S]*\}\}$/.test(a.returns) ? a.returns : V(a.returns)}` : ''}${
+          }${a.returns !== undefined ? ` returning ${isReference(a.returns) ? a.returns : V(a.returns)}` : ''}${
             a.value !== undefined ? ` because ${V(a.value)}` : ''
           }${a.noCleanup ? ' without cleanup' : ''}`;
         return a.outcome === 'fail'

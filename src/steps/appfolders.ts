@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Flow, flowNamed, flowNames } from '../data/index.ts';
 import { PbError, lazyModule } from '../registry/index.ts';
-import { registerName } from '../template/index.ts';
+import { references, registerName } from '../template/index.ts';
 import type * as YAMLTypes from 'yaml';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -116,7 +116,7 @@ export function appsNamedIn(sentence: string, cwd = process.cwd()): string[] {
   const names = appFolders(cwd).map((a) => a.name);
   return names.filter(
     (n) =>
-      new RegExp(`\\{\\{\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.\\s}\\[]`, 'i').test(sentence) ||
+      references(sentence).some((r) => r.raw.toLowerCase().split(/[.[\s]/)[0] === n.toLowerCase()) ||
       new RegExp(`["']${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']\\s+App\\b`, 'i').test(sentence),
   );
 }

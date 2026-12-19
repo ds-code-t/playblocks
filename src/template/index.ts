@@ -14,7 +14,17 @@ export {
   unmask,
   wrapTag,
 } from './tagged.ts';
-export { scan } from './parse.ts';
+export {
+  hasReference,
+  isReference,
+  mapReferences,
+  onlyReference,
+  opensReference,
+  referenceEnd,
+  referenceRoots,
+  references,
+  scan,
+} from './reference.ts';
 export {
   addSecret,
   dropMasks,

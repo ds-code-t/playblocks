@@ -6,7 +6,7 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../describe/index.ts';
 import { type Adapter, storedMode, type Value } from '../lexicon/index.ts';
-import { lazyValue, resolve } from '../template/index.ts';
+import { hasReference, lazyValue, resolve } from '../template/index.ts';
 
 export interface PageNode {
   loc: Locator;
@@ -32,7 +32,7 @@ interface PageDeps {
  */
 function lexValue(v: Value): unknown {
   // A string holding a reference ("{{orders}}"): the string form, resolved when reached.
-  if (v.quote === 'double' && v.text.includes('{{')) {
+  if (v.quote === 'double' && hasReference(v.text)) {
     try {
       const f = lazyValue(`"${v.text}"`).get();
       return f.missing ? undefined : f.value;
@@ -42,12 +42,12 @@ function lexValue(v: Value): unknown {
   }
   if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
   const written =
-    v.quote === 'template' ? `{{${v.text}}}` : v.text.includes('{{') ? `'${v.text}'` : `'{{${v.text}}}'`;
+    v.quote === 'template' ? `{{${v.text}}}` : hasReference(v.text) ? `'${v.text}'` : `'{{${v.text}}}'`;
   let lazy: ReturnType<typeof lazyValue>;
   try {
     lazy = lazyValue(written);
   } catch {
-    return resolve(v.text.includes('{{') ? v.text : `{{${v.text}}}`);
+    return resolve(hasReference(v.text) ? v.text : `{{${v.text}}}`);
   }
   const f = lazy.get();
   return f.missing || f.placeholder !== undefined ? undefined : f.value;
@@ -327,6 +327,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return false;
     },
     value: lexValue,
+    holdsReference: hasReference,
     async it() {
       const l = deps.it?.();
       const h = l ? await l.elementHandle().catch(() => null) : null;

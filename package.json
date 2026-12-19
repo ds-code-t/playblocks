@@ -51,8 +51,9 @@
     "check:leftovers": "node scripts/check-leftovers.ts",
     "check:exports": "node scripts/check-exports.ts",
     "check:page-words": "node scripts/check-page-words.ts",
+    "check:references": "node scripts/check-references.ts",
     "backbone": "node scripts/backbone.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:licenses && npm run check:pack && npm run check:leftovers && npm run check:exports && npm run check:page-words && npm run test:unit"
+    "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:licenses && npm run check:pack && npm run check:leftovers && npm run check:exports && npm run check:page-words && npm run check:references && npm run test:unit"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.50.0 <2",

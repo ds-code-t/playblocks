@@ -65,6 +65,8 @@ export interface Adapter<N> {
   hasValue?(n: N): Promise<boolean>;
   /** A value as the run sees it ({{x}} resolved lazily, when reached): the data side's hook. */
   value?(v: Value): unknown;
+  /** True when a double-quoted text holds a reference, which `value` fills (the lexicon reads none). */
+  holdsReference?(text: string): boolean;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
@@ -119,7 +121,7 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
       ? Number(v.text)
       : v.quote === 'template' ||
           v.quote === 'slot' ||
-          (v.quote === 'double' && v.text.includes('{{') && a.value)
+          (v.quote === 'double' && a.value && a.holdsReference?.(v.text))
         ? a.value?.(v)
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;

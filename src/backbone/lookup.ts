@@ -1,6 +1,7 @@
 // The lookup engine: what any word, form, alias, fixed word, mark, template, family, kind or slot
 // is, straight from the definitions. It reads no tables, so it answers at once; it is the record
 // to ask during a talk instead of anyone's memory.
+import { isReference } from '../template/index.ts';
 import { type Compiled, compile, type Filling, type FormRow } from './compile.ts';
 import { DEFINITIONS } from './definitions.ts';
 import { givesText, needsText } from './fits.ts';
@@ -91,11 +92,11 @@ interface Answer {
   near: string[];
 }
 
-const LEXEME_NOTES: Record<string, [string, string, RegExp]> = {
+const LEXEME_NOTES: Record<string, [string, string, { test(q: string): boolean }]> = {
   TEXT: ['A name or a text, in double quotes.', '"Save"', /^".*"$/],
   VALUE: ['A value, in single quotes; doubled quotes fence a value that holds one.', "'5'", /^'.*'$/],
   PATTERN: ['A pattern, between slashes.', '/^Case/', /^\/.+\/[a-z]*$/],
-  REF: ['A stored value or thing, by name.', '{{total}}', /^\{\{.*\}\}$/],
+  REF: ['A stored value or thing, by name.', '{{total}}', { test: isReference }],
   NUMBER: ['A whole number.', '3', /^\d+$/],
   COUNTOF: [
     'A number right before `of`: so many of a set. The two are read as one word.',

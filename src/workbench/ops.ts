@@ -52,7 +52,7 @@ import {
   ensureProfile,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
-import { builtInReserved, checkTemplate, templateForms } from '../template/index.ts';
+import { builtInReserved, checkTemplate, hasReference, templateForms } from '../template/index.ts';
 import { pluralOf } from '../lexicon/index.ts';
 import {
   categoryNames,
@@ -1234,7 +1234,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
         }
         for (const a of plan.actions) {
           if (a.verb !== 'run' || a.value === undefined) continue;
-          const dynamic = a.value.includes('{{');
+          const dynamic = hasReference(a.value);
           const id = dynamic ? `t:${a.value}` : `c:${a.value}`;
           if (!nodes.has(id)) nodes.set(id, { id, label: a.value, kind: dynamic ? 'target' : 'flow' });
           edges.push({ from, to: id, how: dynamic ? 'runs (picked at run time)' : 'runs' });

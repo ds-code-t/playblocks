@@ -9,7 +9,7 @@ import { stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve, truthy } from '../template/index.ts';
+import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from '../settings/index.ts';
@@ -77,7 +77,7 @@ function ms(v: number | string | undefined, fallback: number): number {
 async function holds(c: RepeatCondition): Promise<boolean> {
   if (typeof c === 'function') return truthy(await c());
   const t = c.trim();
-  if (/^\{\{[\s\S]*\}\}$/.test(t)) return truthy(resolve(t));
+  if (isReference(t)) return truthy(resolve(t));
   // A condition check looks once, briefly, like an inline if's (the "condition look" setting).
   return pb.test(t, { timeout: currentSettings().conditionLook });
 }
@@ -135,7 +135,7 @@ export async function repeat(
   if (o.forEveryRow !== undefined) {
     const r =
       typeof o.forEveryRow === 'string'
-        ? resolve(/\{\{/.test(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
+        ? resolve(hasReference(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
         : o.forEveryRow;
     if (!Array.isArray(r))
       throw new PbError(

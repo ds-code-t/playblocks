@@ -36,7 +36,7 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 
 ## Pills and the log view (Phase 29)
 
-- Pills (`site/pills.js`) are the value slots of the other blocks (log messages, repeat counts, flow arguments): plain text is a grey pill; `[[ ]]` makes it a live variable; `{{ }}` holds a typed value, a reference with layers and defaults, a file, a key, or the page as data. A position block (`#1,3-7`, counted from one) and a reach-into block (`( pill ).path`) wrap a pill. A changed lookup is marked with `•`; bad syntax turns a pill red (`template.check`).
+- Pills (`site/pills.js`) are the value slots of the other blocks (log messages, repeat counts, flow arguments): plain text is a grey pill; `{{ }}` holds a typed value, a reference with layers and defaults, a file, a key, or the page as data. A position block (`#1,3-7`, counted from one) and a reach-into block (`( pill ).path`) wrap a pill. A changed lookup is marked with `•`; bad syntax turns a pill red (`template.check`).
 - Clicking a pill opens its editor in place: kind and value types, the click-in data tree (`data.tree`), the file selector (`data.files`), layers to untick and drag, both defaults, required, ignore case, list chips, info icons.
 - The project's own code is read with Babel and never run (`source.ts`; `blocks.list`, `code.definition`, `code.save`): calls get one argument pill per parameter, and "Open the definition" shows the real TypeScript and saves it. PlayBlocks' built-in steps are read-only.
 - The data view opens locked; unlocking warns first. A copy can't keep a `$key`. "Rename everywhere…" lists every place before changing anything (`keys.rename`).

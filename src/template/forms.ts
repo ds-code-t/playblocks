@@ -13,7 +13,7 @@
 // and a flag on the step. This module only reads and fills; parsing the sentence is the grammar's.
 // Nothing here resolves until asked: `templateForms` only parses (save checks and previews use it).
 import { PbError } from '../registry/index.ts';
-import { scan } from './parse.ts';
+import { scan } from './reference.ts';
 import { emitFill, type ResolveOptions, resolveReference, takeHoles } from './resolve.ts';
 import { templateNote } from './tagged.ts';
 

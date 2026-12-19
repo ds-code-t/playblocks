@@ -10,6 +10,7 @@
 // So a-b outside parentheses is a name and (a - b) is subtraction. The Workbench's path pill and
 // expression pill write these forms; nobody has to type them.
 import { PbError } from '../registry/index.ts';
+import { closing } from './reference.ts';
 
 /** Record fields a path may name ($RETURN, $status, ...): names, not JSONata variables. */
 const RECORD_FIELDS = new Set([
@@ -45,26 +46,6 @@ export function isExpression(src: string): boolean {
   if (f && RECORD_FIELDS.has(f) && /^(?:$|[.[])/.test(s.slice(f.length))) return false;
   // A path never starts with these; text that starts with a quote and goes on is an expression too.
   return /^[($[{"'`]/.test(s) && !/^`[^`]*`(?:$|[.[(])/.test(s);
-}
-
-/** The index of the bracket that closes the one at `at` (quotes and backticks skipped), or -1. */
-function closing(s: string, at: number): number {
-  const open = s[at];
-  const close = ({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[open];
-  let depth = 0;
-  let q = '';
-  for (let i = at; i < s.length; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '\\' && q !== '`') i++;
-      else if (c === q) q = '';
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') q = c;
-    else if (c === open) depth++;
-    else if (c === close && !--depth) return i;
-  }
-  return -1;
 }
 
 /** A name as JSONata reads it: bare when it can be, else in backticks. */

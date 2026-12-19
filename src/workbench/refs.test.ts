@@ -3,11 +3,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { reference } from '../template/index.ts';
 
 const code = readFileSync(join(import.meta.dirname, 'site', 'refs.js'), 'utf8');
 function load(): { referencesOf(m: unknown): string[]; shortName(f: string): string } {
   const ctx = {
-    window: {} as { pbRefs?: { referencesOf(m: unknown): string[]; shortName(f: string): string } },
+    // The page loads the template module's reader as window.pbRef; here it is imported.
+    window: { pbRef: reference } as {
+      pbRef: unknown;
+      pbRefs?: { referencesOf(m: unknown): string[]; shortName(f: string): string };
+    },
   };
   runInNewContext(code, ctx);
   return ctx.window.pbRefs!;

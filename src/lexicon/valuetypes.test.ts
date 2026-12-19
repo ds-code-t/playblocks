@@ -217,12 +217,16 @@ test('conversions come from the definitions: to the parent and back, siblings th
 });
 
 test('a value read as several types in turn: each converts what the last one gave', async () => {
-  const typed: Adapter<{ t: string }> = { ...adapter, value: () => '12/31/2026' };
+  const typed: Adapter<{ t: string }> = { ...adapter, value: () => '12/31/2026', holdsReference: () => true };
   const q = parseQuery('"{{x}}" date text', P).query;
   assert.deepEqual(q, { kind: 'value', quote: 'double', text: '{{x}}', vtype: 'text', via: ['date'] });
   const got = await new Evaluator(typed).set(q);
   assert.deepEqual(got, [{ value: '12/31/2026' }], 'already a date: kept as written, then its text');
-  const rgb: Adapter<{ t: string }> = { ...adapter, value: () => 'rgb(255, 0, 0)' };
+  const rgb: Adapter<{ t: string }> = {
+    ...adapter,
+    value: () => 'rgb(255, 0, 0)',
+    holdsReference: () => true,
+  };
   assert.deepEqual(await new Evaluator(rgb).set(parseQuery('"{{c}}" hex', P).query), [{ value: '#ff0000' }]);
 });
 

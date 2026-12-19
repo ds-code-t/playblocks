@@ -315,26 +315,27 @@ window.pbSentence = (() => {
     ["'", "'"],
     ['\u201c', '\u201d'],
   ];
-  const REF = /\{\{([\s\S]*?)\}\}/g;
+  // Where references are is the template module's reading (/lib/template/reference.js).
+  const R = () => window.pbRef;
   /**
    * A value as written, cut for showing: a quoted text (its words and the references in it), one
    * reference on its own, or a number. Anything else (a list of values, a word) is shown as written.
    */
   function segmentsOf(raw) {
     const s = String(raw ?? '');
-    const lone = /^\{\{([\s\S]*?)\}\}$/.exec(s);
-    if (lone && !lone[1].includes('{{') && !lone[1].includes('}}'))
-      return { open: '', close: '', segs: [{ t: 'ref', v: lone[1].trim(), raw: lone[1] }] };
+    const lone = s === s.trim() ? R()?.onlyReference(s) : undefined;
+    if (lone !== undefined && !R().hasReference(lone))
+      return { open: '', close: '', segs: [{ t: 'ref', v: lone, raw: lone }] };
     for (const [o, c] of QUOTES) {
       if (s.length < 2 || !s.startsWith(o) || !s.endsWith(c)) continue;
       const inner = s.slice(o.length, s.length - c.length);
       if (inner.includes(c) || inner.includes('\\')) return null;
       const segs = [];
       let at = 0;
-      for (const m of inner.matchAll(REF)) {
-        if (m.index > at) segs.push({ t: 'text', v: inner.slice(at, m.index) });
-        segs.push({ t: 'ref', v: m[1].trim(), raw: m[1] });
-        at = m.index + m[0].length;
+      for (const r of R()?.references(inner) ?? []) {
+        if (r.start > at) segs.push({ t: 'text', v: inner.slice(at, r.start) });
+        segs.push({ t: 'ref', v: r.raw, raw: r.raw });
+        at = r.end;
       }
       if (at < inner.length || !segs.length) segs.push({ t: 'text', v: inner.slice(at) });
       return { open: o, close: c, segs };
@@ -640,11 +641,7 @@ window.pbSentence = (() => {
               : 'text';
         cut.segs.forEach((x, i) => {
           if (x.t === 'ref') {
-            const f = field(x.v, (v) =>
-              String(v)
-                .replace(/^\s*\{\{|\}\}\s*$/g, '')
-                .trim(),
-            );
+            const f = field(x.v, (v) => R()?.onlyReference(v) ?? String(v).trim());
             if (sw) f.switch_ = { on: sw.on, flip: () => this.flipSwitch_() };
             row.appendField(f, `R${i}`);
           } else row.appendField(field(x.v), `T${i}`);
@@ -730,8 +727,8 @@ window.pbSentence = (() => {
         set: (text) => {
           const cut = this.cut_;
           const segs = this.liveSegs_();
-          const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim());
-          if (inner) segs[i] = { t: 'ref', v: inner[1].trim() };
+          const inner = R()?.onlyReference(text);
+          if (inner !== undefined) segs[i] = { t: 'ref', v: inner };
           else segs[i] = { t: 'text', v: text };
           this.setValue_(rawOf({ ...cut, segs }));
         },

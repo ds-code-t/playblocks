@@ -29,7 +29,6 @@ const P = (
 test('every pill form reads back as written', () => {
   for (const t of [
     'Save',
-    '[[Save]]',
     '{{"hello"}}',
     '{{42}}',
     '{{true}}',
@@ -54,9 +53,9 @@ test('every pill form reads back as written', () => {
     assert.equal(P.write(P.parse(t)), t, t);
 });
 
-test('grey and live pills, values with types', () => {
+test('grey pills, values with types', () => {
   assert.equal(P.look('Save').family, 'grey');
-  assert.equal(P.look('[[Save]]').family, 'text');
+  assert.equal(P.look('{{"Save"}}').family, 'text');
   assert.deepEqual(P.parse('{{42}}'), { kind: 'value', type: 'number', value: '42' });
   assert.deepEqual(P.parse("{{'a b'}}"), { kind: 'value', type: 'text', value: 'a b' });
   assert.equal(P.write({ kind: 'value', type: 'text', value: 'say "hi"' }), '{{"say \\"hi\\""}}');

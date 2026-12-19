@@ -8,16 +8,21 @@
 import { type Description, quote } from '../describe/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
+import { hasReference, isReference, mapReferences, referenceEnd, references } from '../template/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 import { comparingAdverbs, MODE_ADVERB, PATH_ADVERBS } from './adverbs.ts';
 
+/** True when a text is one reference, with nothing around it. */
+const whole = (v: unknown): boolean => typeof v === 'string' && v === v.trim() && isReference(v);
+/** True when a text starts with a reference (a stored thing named first). */
+const refFirst = (v: string): boolean => references(v)[0]?.start === 0;
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
   const v = x ?? '';
   // A whole reference with quotes of its own inside is written bare, as quoting it would break it.
-  if (/^\{\{(?:(?!\}\}).)*\}\}$/s.test(v) && v.includes('"')) return v;
+  if (whole(v) && v.includes('"')) return v;
   // Any other quote inside is written with a backslash.
-  if (/\{\{|\[\[/.test(v)) return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  if (hasReference(v)) return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
   return quote(v);
 };
 /** `all Rows` is an older spelling of `every Row`: the grammar has one wording for it. */
@@ -46,11 +51,14 @@ const capitals = <V>(x: V): V =>
         ) as V)
       : x;
 /** Change only the words outside quotes, patterns and references. */
-const outside = (s: string, f: (x: string) => string): string =>
-  s
-    .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/(?:[^/\\]|\\.)+\/|\{\{[\s\S]*?\}\})/)
+const outside = (s: string, f: (x: string) => string): string => {
+  const refs: string[] = [];
+  return mapReferences(s, (raw) => `\u0001${refs.push(`{{${raw}}}`) - 1}\u0002`)
+    .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/(?:[^/\\]|\\.)+\/)/)
     .map((x, i) => (i % 2 ? x : f(x)))
-    .join('');
+    .join('')
+    .replace(/\u0001(\d+)\u0002/g, (_, n: string) => refs[Number(n)]!);
+};
 /** Groups, items and parents as the grammar names them: types of their own (the plan, 4.3). */
 const relatives = (s: string): string =>
   outside(s, (x) =>
@@ -84,7 +92,7 @@ const T = (t: StepAction['target']): string => {
       "a query belongs in a type's definition (2026-12-13 01:01): define a type with it and name the type",
     );
   if (d && only) {
-    if (/^\{\{(?:(?!\}\}).)*\}\}$/s.test(d.text as string)) return d.text as string;
+    if (whole(d.text)) return d.text as string;
     return `the ${quote(d.text as string)} Element`;
   }
   return relatives(writeTarget(capitals(everyNotAll(elements(t)))));
@@ -105,7 +113,7 @@ function elements<V>(x: V): V {
       !c.target.selector &&
       !c.target.where &&
       c.target.group === undefined &&
-      !/^\{\{/.test(c.target.text)
+      !refFirst(c.target.text)
         ? { ...c, target: { ...c.target, category: 'Element' } }
         : c,
     );
@@ -139,22 +147,6 @@ export function writeStep(given: StepAction): string {
  * The older spellings the plans carry, in the grammar's: lists without commas, a decimal margin in
  * single quotes, a time window in front, matches as Match, below for `under`.
  */
-/** Where the reference opening at `i` (`{{`) ends: just after its own `}}`, references inside counted. */
-function refEnd(line: string, i: number): number {
-  let depth = 0;
-  for (let k = i; k < line.length - 1; k++) {
-    if (line.startsWith('{{', k)) {
-      depth++;
-      k++;
-    } else if (line.startsWith('}}', k)) {
-      depth--;
-      k++;
-      if (depth === 0) return k + 1;
-    }
-  }
-  return -1;
-}
-
 /**
  * References kept whole: a quoted whole reference with quotes of its own is written bare (as the
  * grammar reads it), and nothing inside a reference is respelled. `f` gets the line with each
@@ -164,19 +156,12 @@ function keepRefs(line: string, f: (x: string) => string): string {
   const refs: string[] = [];
   let out = '';
   for (let k = 0; k < line.length; ) {
-    if (line.startsWith('{{', k)) {
-      const end = refEnd(line, k);
+    {
+      const end = referenceEnd(line, k);
       if (end > 0) {
         let ref = line.slice(k, end);
         // `"{{…"x"…}}"`: bare, as quoting it would end the text early.
-        // (A reference with references inside stays quoted, its quotes with a backslash: the
-        // reader ends a bare reference at the first `}}`.)
-        if (
-          out.endsWith('"') &&
-          line[end] === '"' &&
-          /"/.test(ref.slice(2, -2)) &&
-          !ref.slice(2).includes('{{')
-        ) {
+        if (out.endsWith('"') && line[end] === '"' && /"/.test(ref.slice(2, -2))) {
           out = out.slice(0, -1);
           refs.push(ref.replace(/\\(["\\])/g, '$1'));
           out += `\u0000${refs.length - 1}\u0000`;
@@ -304,7 +289,7 @@ function writeStep0(given: StepAction): string {
     t0 &&
     !t0.category &&
     t0.text !== undefined &&
-    !/^\{\{/.test(t0.text) &&
+    !refFirst(t0.text) &&
     !t0.selector &&
     !t0.where &&
     t0.group === undefined;
@@ -452,9 +437,7 @@ function writeStep0(given: StepAction): string {
         ? `${a.outcome === 'fail' ? 'fail' : a.outcome === 'soft' ? 'soft-fail' : 'leave'} the ${V(a.endTarget)} Step`
         : `${a.outcome === 'fail' ? 'fail' : a.outcome === 'soft' ? 'soft-fail' : a.endTarget === 'flow' ? 'leave' : 'pass'} ${what}`;
       return `${head}${a.value !== undefined ? ` ${named ? 'because' : 'with'} ${V(a.value)}` : ''}${a.force ? ' anyway' : ''}${
-        a.returns !== undefined
-          ? ` returning ${/^\{\{[\s\S]*\}\}$/.test(a.returns) ? a.returns : V(a.returns)}`
-          : ''
+        a.returns !== undefined ? ` returning ${isReference(a.returns) ? a.returns : V(a.returns)}` : ''
       }${a.noCleanup ? ' without cleanup' : ''}`;
     }
     case 'forget':
@@ -530,12 +513,8 @@ function writeStep0(given: StepAction): string {
         return `${/^\d+$/.test(a.loop.times) ? a.loop.times : V(a.loop.times)} times`;
       // Once for each item of a stored list: `for all of {{orders}}` (the older `for every {{orders}}`,
       // and `for any orders` naming the data by its bare name).
-      if (
-        a.each &&
-        !a.lex &&
-        (/^\{\{[\s\S]*\}\}$/.test(a.each.what) || /^[a-z_$][\w.$]*$/.test(a.each.what))
-      ) {
-        const ref = a.each.what.startsWith('{{') ? a.each.what : `{{${a.each.what}}}`;
+      if (a.each && !a.lex && (isReference(a.each.what) || /^[a-z_$][\w.$]*$/.test(a.each.what))) {
+        const ref = isReference(a.each.what) ? a.each.what.trim() : `{{${a.each.what}}}`;
         const word = a.each.need === 'any' ? 'any' : a.each.need === 'no' ? 'none' : 'all';
         return `for ${word} of ${ref}${a.each.as !== undefined ? ` as ${V(a.each.as)}` : ''}`;
       }

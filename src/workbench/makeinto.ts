@@ -11,6 +11,7 @@ import { join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { parseSentence, writeSentence } from '../steps/index.ts';
 import { relativePosix } from '../paths/index.ts';
+import { hasReference } from '../template/index.ts';
 
 /** A fixed value a step types, picks or checks: the input it could become. */
 export interface StepValue {
@@ -50,7 +51,7 @@ export function stepValues(sentences: string[]): StepValue[] {
       return;
     }
     plan.actions.forEach((a, phrase) => {
-      if (!VALUE_VERBS.has(a.verb) || a.value === undefined || /\{\{|\[\[/.test(a.value)) return;
+      if (!VALUE_VERBS.has(a.verb) || a.value === undefined || hasReference(a.value)) return;
       const t = a.target && !('it' in a.target) ? a.target : undefined;
       let name = nameFrom(t?.text ?? t?.category ?? 'value');
       const n = (used.get(name) ?? 0) + 1;

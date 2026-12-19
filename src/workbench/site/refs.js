@@ -3,8 +3,7 @@
    level of escaping per pass and show as a new name (P7). Each reference is unescaped, then
    de-duplicated on its plain text. */
 (() => {
-  // A reference as the template module reads one: no space just inside a brace, on one line.
-  const REF = /\{\{(?!\s)([^{}\r\n]*?[^{}\s])\}\}/g;
+  // Where references are is the template module's reading (/lib/template/reference.js).
   /** Undo JSON string escaping, however many levels deep. */
   function unescapeAll(s) {
     let prev;
@@ -29,7 +28,8 @@
       const plain = unescapeAll(n).trim();
       if (plain && !names.has(plain)) names.set(plain, plain);
     };
-    for (const s of strings(model)) for (const m of unescapeAll(s).matchAll(REF)) add(m[1]);
+    for (const s of strings(model))
+      for (const r of window.pbRef?.references(unescapeAll(s)) ?? []) add(r.raw);
     const walk = (bs) => {
       for (const b of bs || []) {
         if (b && b.kind === 'data' && b.name) add(b.name);

@@ -52,7 +52,6 @@ import {
   enclosingBlocks,
   namedElement,
   holdDefinitions,
-  templateRootNames,
   scopeDefinition,
   runInScope,
 } from '../data/index.ts';
@@ -135,6 +134,12 @@ import {
   convertDataType,
   fillWildcards,
   lazyValue,
+  hasReference,
+  isReference,
+  onlyReference,
+  mapReferences,
+  reference,
+  referenceRoots,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
@@ -1581,7 +1586,7 @@ function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | un
   if (!t || 'it' in t) return undefined;
   const d = t as Description;
   if (d.category || d.text === undefined || d.context.length) return undefined;
-  const m = /^\{\{([A-Za-z_$][\w$-]*)(?:\.(live|query))?\}\}$/.exec(d.text.trim());
+  const m = /^([A-Za-z_$][\w$-]*)(?:\.(live|query))?$/.exec(onlyReference(d.text) ?? '');
   if (!m || !namedElement(m[1])) return undefined;
   return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
 }
@@ -1655,8 +1660,8 @@ export async function itemsOf(
     if (set) return set;
     throw new PbError('E_INPUT', `cannot repeat for ${lexWriteOperand(what)}: it is not a set of elements`);
   }
-  const src = what.trim().replace(/\[\[([\s\S]*?)\]\]/g, '$1');
-  if (/^\{\{[\s\S]*\}\}$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src)) return { items: toList(resolve(src)) };
+  const src = what.trim();
+  if (isReference(src)) return { items: toList(resolve(src)) };
   // A key or a path of saved data: a name with no quotes or spaces.
   if (/^[A-Za-z_$][\w$.-]*(?:\[[^\]]*\])*(?:\.[\w$-]+)*$/.test(src)) {
     const v = resolve(`{{${src}}}`);
@@ -1830,19 +1835,19 @@ function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
 }
 
 /**
- * A slot's value when the step runs: [[pill]] markers are only marks, templates resolve. A value
+ * A slot's value when the step runs: templates resolve. A value
  * that is one template finding nothing is an error here, because the step needs a value (a blank
  * template next to other text leaves a blank, and never changes how the sentence was read).
  */
 const text = (v?: string) => {
-  const src = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
+  const src = v ?? '';
   // An action uses the value: tagged literals come off. A value that is one
   // reference is the data side's lazy value, resolved here where the phrase uses it.
-  const one = /^\s*\{\{[\s\S]*\}\}\s*$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src);
+  const one = isReference(src);
   const lazy = one ? oneLazy(src.trim()) : undefined;
   const got = lazy?.get();
   const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
-  if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
+  if ((r === null || r === undefined) && one)
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
       possibleCause:
         'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
@@ -3687,7 +3692,7 @@ function lightValue(v: unknown): unknown {
 function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
   if (depth > 8) return out;
   if (typeof x === 'string') {
-    if (x.includes('{{')) out.push(x);
+    if (hasReference(x)) out.push(x);
   } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
   else if (x && typeof x === 'object')
     for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
@@ -3701,7 +3706,7 @@ function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
  * before the phrase and gives that one value for the whole phrase.
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
-  const names = phraseStrings(a).flatMap(templateRootNames);
+  const names = phraseStrings(a).flatMap(referenceRoots);
   if (names.length) await workOutFused(names, ctx);
   const release = names.length ? await holdDefinitions(names) : undefined;
   try {
@@ -4539,7 +4544,7 @@ function readStep(sentence: string): ReturnType<typeof parseSentence> {
   try {
     return parseSentence(sentence);
   } catch (e) {
-    if (!/\{\{/.test(sentence)) throw e;
+    if (!hasReference(sentence)) throw e;
     const f = fillWildcards(sentence);
     if (!f.filled.length || f.text === sentence) throw e;
     recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
@@ -4556,8 +4561,7 @@ function readStep(sentence: string): ReturnType<typeof parseSentence> {
 function resolveTimes(t: string): unknown {
   const s = t.trim();
   if (/^\d+$/.test(s)) return Number(s);
-  if (/\{\{/.test(s) && /^\{\{[\s\S]*\}\}$/.test(s)) return resolve(s);
-  return resolve(s.includes('{{') ? s : `{{${s}}}`);
+  return resolve(hasReference(s) ? s : `{{${s}}}`);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -5323,25 +5327,28 @@ const lastShot = new WeakMap<object, string>();
  * key just reads it. step: runs one sentence inline and gives its return value.
  */
 let preN = 0;
+/** The sources that run something or read the page, filled before the phrase runs. */
+const RUNS = new Set(['key', 'step', 'page']);
 async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
   const fields = ['value', 'input', 'subject'] as const;
   for (const f of fields) {
     const v = a[f];
-    if (typeof v !== 'string' || !/\{\{\s*(key|step|page):/.test(v)) continue;
+    const heads = typeof v === 'string' ? scanTemplate(v) : [];
+    if (!heads.some((p) => p.kind === 'ref' && RUNS.has(reference.readHead(p.raw).source ?? ''))) continue;
     let out = '';
-    for (const p of scanTemplate(v)) {
+    for (const p of heads) {
       if (p.kind === 'text') {
         out += p.text;
         continue;
       }
-      const m = /^(key|step|page):([\s\S]*)$/.exec(p.raw.trim());
-      if (!m) {
+      const h = reference.readHead(p.raw);
+      if (!RUNS.has(h.source ?? '')) {
         out += `{{${p.raw}}}`;
         continue;
       }
       let value: unknown;
-      if (m[1] === 'page') value = await pageData(m[2].trim(), ctx);
-      else value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
+      if (h.source === 'page') value = await pageData(h.rest, ctx);
+      else value = h.source === 'step' ? await runInline(h.rest, ctx) : await runKeyed(h.rest, ctx);
       const name = `__pb${++preN}`;
       data.set(name, value);
       out += `{{${name}}}`;
@@ -5680,7 +5687,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     if (only) return { done: true, value: await runKeyed(only[1], ctx) };
     // The value the step typed or chose is {{value}} in each sentence.
     const v = a.value !== undefined ? String(resolve(a.value)) : '';
-    const sentences = lines.map((l) => l.replace(/\{\{\s*value\s*\}\}/g, v));
+    const sentences = lines.map((l) => mapReferences(l, (raw) => (raw === 'value' ? v : undefined)));
     const title =
       sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
     const value = await step(

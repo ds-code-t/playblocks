@@ -12,6 +12,7 @@
 // of them ask here. Three things are not known until a step runs, and nothing is said of them: a
 // bare reference (`it`, `{{row}}`), a type that only says where a thing sits (the Parent of a
 // thing), and a thing compared as a value (its text may be a number or not).
+import { hasReference, isReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
 import type { Definitions, Needs, WordDef } from './language.ts';
 
@@ -92,7 +93,7 @@ function carried(engine: Engine, said: SaidOf): string[] | undefined {
   // writing is wholly a value of (the engine's recogniser says which; without one only the root's
   // tags are known, so nothing is said of the others). A reference inside it is filled when the
   // step runs.
-  if (said.written === undefined || said.written.includes('{{')) return undefined;
+  if (said.written === undefined || hasReference(said.written)) return undefined;
   const types = [defs.roots.value, ...(engine.valueTypesOf?.(said.written) ?? [])];
   const tags = [...new Set(types.flatMap((t) => tagsOf(defs, wordOf(defs, 'valuetype', t))))];
   return engine.valueTypesOf ? tags : [...tags, ANY_VALUE_TAG];
@@ -142,7 +143,7 @@ function partType(parts: unknown): string | undefined {
 export function saidOf(r: unknown): SaidOf[] {
   if (typeof r === 'number') return [{ is: 'value', written: String(r) }];
   if (typeof r === 'string') {
-    if (r.startsWith('{{')) return [{ is: 'unknown' }];
+    if (isReference(r)) return [{ is: 'unknown' }];
     return [{ is: 'value', written: unquote(r) }];
   }
   if (Array.isArray(r)) return r.flatMap(saidOf);

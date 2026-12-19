@@ -10,6 +10,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { useDesktopNeed } from './remote.ts';
 import { relativePosix } from '../paths/index.ts';
+import { hasReference } from '../template/index.ts';
 
 const DESKTOP = /"[^"\n]+"\s+App\b|\bthe App\b|\bthe Root Context\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
 
@@ -35,7 +36,7 @@ function partOf(text: string): Part {
   const dynamic: string[] = [];
   for (const m of text.matchAll(/\brun\s+"([^"\n]+)"/g)) {
     const n = m[1].includes('>') ? m[1].split('>').pop()!.trim() : m[1];
-    if (n.includes('{{')) dynamic.push(n);
+    if (hasReference(n)) dynamic.push(n);
     else names.push(n);
   }
   const idents = [...text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]);

@@ -409,7 +409,7 @@ window.pbBlocks = (() => {
       const ref =
         parts.kind === 'ref'
           ? parts
-          : parts.kind === 'plain' || parts.kind === 'live'
+          : parts.kind === 'plain'
             ? { kind: 'ref', layers: null, base: parts.value, wraps: [] }
             : null;
       if (!ref) return inner;
@@ -2061,12 +2061,12 @@ window.pbBlocks = (() => {
       return;
     }
     if (dragged.type === 'pb_pill' && !dragged.getParent()) {
-      const m = /^\{\{\s*step:\s*([\s\S]*)\}\}$/.exec(dragged.text_ || '');
-      if (!m) return;
+      const head = window.pbRef?.readHead(window.pbRef.onlyReference(dragged.text_ || '') ?? '');
+      if (head?.source !== 'step') return;
       const xy = dragged.getRelativeToSurfaceXY();
       let prev = null;
       let first = null;
-      for (const s of m[1].split(/,\s*then\s+/i)) {
+      for (const s of head.rest.split(/,\s*then\s+/i)) {
         const b = ws.newBlock('pb_step');
         b.setFieldValue(s.trim(), 'SENTENCE');
         b.initSvg();
@@ -2566,7 +2566,7 @@ window.pbBlocks = (() => {
           : `${t}${changes.length ? `\nChanged from the standard lookup: ${changes.join('; ')}` : ''} (click to edit)`;
       if (this.style_ !== 'normal') this.tip_ = `${st.label}: ${st.help}\n${this.tip_}`;
       this.setTooltip(this.tip_);
-      if (t.includes('{{')) window.pbCheckPill?.(this);
+      if (window.pbRef?.hasReference(t)) window.pbCheckPill?.(this);
       else if (this.problem_) this.setProblem_('');
     },
   };

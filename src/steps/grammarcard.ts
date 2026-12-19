@@ -13,6 +13,7 @@ import {
   filterEntries,
   kindsHere,
 } from './defs.ts';
+import { mapReferences } from '../template/index.ts';
 
 const READ = {
   input: ['control', 'human'],
@@ -265,7 +266,10 @@ const grammarExplain = defineOp({
     const { lexicon, capitals } = stepEngine(c.cwd, chain).compiled;
     const entries = new Map(definitionsHere(c.cwd, chain.at(-1)).map((e) => [`${e.kind}\u0000${e.key}`, e]));
     // The words outside quotes, patterns and references, each looked up by its longest spelling.
-    const plain = i.text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|\{\{[\s\S]*?\}\}|\/(?:[^/\\]|\\.)+\//g, ' ');
+    const plain = mapReferences(i.text, () => ' ').replace(
+      /"(?:[^"\\]|\\.)*"|'[^']*'|\/(?:[^/\\]|\\.)+\//g,
+      ' ',
+    );
     const ws = plain.match(/[A-Za-z][\w-]*/g) ?? [];
     const words: { text: string; word: string; kind: string; about: string; example: string }[] = [];
     for (let k = 0; k < ws.length; ) {

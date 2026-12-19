@@ -311,16 +311,6 @@ export async function holdDefinitions(names: string[], from: Scope = currentScop
   };
 }
 
-/** The names a text's templates start from (`{{order.id}}` and `{{ $x + total }}` give order, total). */
-export function templateRootNames(text: string): string[] {
-  const out = new Set<string>();
-  for (const m of text.matchAll(/\{\{([\s\S]*?)\}\}/g)) {
-    const body = m[1]!.replace(/"(?:[^"\\]|\\.)*"|`[^`]*`/g, ' ');
-    for (const w of body.matchAll(/(?<![\w$.])([A-Za-z_][\w]*)/g)) out.add(w[1]!);
-  }
-  return [...out];
-}
-
 // ---------- ready-made caching ----------
 
 const span = (v: number | string): number => {

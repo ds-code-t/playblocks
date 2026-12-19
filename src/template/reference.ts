@@ -1,14 +1,23 @@
-// A reference as its parts (principle 25: the one reading of `{{…}}` for the pills): one value
-// slot's text <-> the parts the Workbench's pill editor shows (its layers, its query, the defaults
-// and history pick wrapped around it, a position or a path reached into, a source). Every form it
-// writes is ordinary template text. It runs in Node and, served by the Workbench
+// The one reader of references (principle 25). It tells whether a text holds a reference and
+// where (`scan`, `hasReference`, `isReference`, `references`), reads a reference's head (a list of
+// layers or a source, `readHead`), and splits one value slot's text into the parts the Workbench's
+// pill editor shows (its layers, its query, the defaults and history pick wrapped around it, a
+// position or a path reached into, a source) and back. The resolver evaluates from what it reads,
+// and nothing outside the template module looks for the braces itself. Every form it writes is
+// ordinary template text. It runs in Node and, served by the Workbench
 // (/lib/template/reference.js), in the page: the pills draw what it reads. Its words are the
 // template module's own: the layers (expr.ts), the history picks and the true-or-false readings
 // below (resolve.ts evaluates them), and the sources (structural ones here, the registered ones
 // added by registerSource).
 //
+// What is a reference: `{{` and its `}}` on one line, with no whitespace just inside either brace
+// (`Hi {{name}}` keeps its space outside; `{{ name }}` is plain text, as is a pairing spread over
+// lines). Inside, only an ordinary space may stand: a tab or a non-breaking space there is refused
+// with one message (`ODD_SPACE`). Quoted text inside an expression is data and the rule does not
+// reach into it; a line break there is written `\n`, since a step is one line. `\{{` is a literal
+// `{{`, and a tagged literal (`[~raw: …~]`) hides what is in it.
+//
 //   Save                      plain text, the sentence stays plain English
-//   [[Save]]                  a live value (a variable) around plain text
 //   {{42}} {{"x"}} {{true}}   a value with a type (number, text, true/false, null, list, object)
 //   {{run,test:$ifEmpty($default(users.alice, "x"), "y")}}
 //                             a reference: layers in order, then the query wrapped in the
@@ -18,9 +27,205 @@
 //                             a position (#1,3-7, counted from one) and a reach-into path
 //   {{file:users/alice.yaml#name}}  {{key:adminUser.name}}  {{page: elements[checked].name}}
 /* eslint-disable */
-import { LAYERS } from './expr.ts';
 
-export { LAYERS };
+/** The layers a reference may be pinned to, in the order a name is looked up; `data` is the data tree. */
+export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'] as const;
+export type Layer = (typeof LAYERS)[number];
+
+/** The one message for a reference that holds a tab, a line break or a non-breaking space. */
+export const ODD_SPACE =
+  'only an ordinary space may stand inside {{ }}: no tab, line break or non-breaking space (in quoted text, write \\t or \\n)';
+
+/** A piece of a template: plain text, or a reference with its inside (`raw`) and where it stands. */
+export type Part =
+  | { kind: 'text'; text: string }
+  | { kind: 'ref'; raw: string; start: number; end: number; problem?: string };
+
+/**
+ * Split a template into text and references. `\{{` is a literal `{{`. Only a real reference
+ * counts: `{{` and its `}}` on one line with no whitespace just inside either brace; anything else
+ * (`{{ price }}`, a pairing spread over lines in a document) is plain text. A reference whose
+ * inside holds other whitespace than an ordinary space, outside quoted text, carries `problem`.
+ */
+export function scan(src: string): Part[] {
+  const parts: Part[] = [];
+  let text = '';
+  let i = 0;
+  // Tagged literals ([~raw: …~]) are text: nothing inside is ever a reference.
+  const spans = src.includes('[~') ? taggedSpans(src) : [];
+  let nextSpan = 0;
+  while (i < src.length) {
+    if (nextSpan < spans.length && spans[nextSpan].start === i) {
+      text += src.slice(i, spans[nextSpan].end);
+      i = spans[nextSpan++].end;
+      continue;
+    }
+    while (nextSpan < spans.length && spans[nextSpan].start < i) nextSpan++;
+    if (src.startsWith('\\{{', i)) {
+      text += '{{';
+      i += 3;
+      continue;
+    }
+    if (src.startsWith('{{', i) && !/\s/.test(src[i + 2] ?? ' ')) {
+      const end = closeOfRef(src, i + 2);
+      const inner = end < 0 ? '' : src.slice(i + 2, end);
+      // No close, whitespace just inside the closing braces, or a line break inside: plain text.
+      if (end < 0 || /\s$/.test(inner) || /[\r\n]/.test(inner)) {
+        text += src[i++];
+        continue;
+      }
+      if (text) parts.push({ kind: 'text', text });
+      text = '';
+      const odd = oddSpace(inner);
+      parts.push({ kind: 'ref', raw: inner, start: i, end: end + 2, ...(odd ? { problem: ODD_SPACE } : {}) });
+      i = end + 2;
+      continue;
+    }
+    text += src[i++];
+  }
+  if (text) parts.push({ kind: 'text', text });
+  return parts;
+}
+
+/**
+ * Index of the `}}` closing a reference opened before `from`, honoring nesting and quotes. A
+ * backslash makes the next character plain, inside quotes and out (`\}` in a key, `\"` in a
+ * reference written inside quoted text).
+ */
+function closeOfRef(src: string, from: number): number {
+  let depth = 1;
+  let quote = '';
+  for (let i = from; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\\') {
+      i++;
+      continue;
+    }
+    if (quote) {
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === "'" || c === '"') quote = c;
+    else if (src.startsWith('{{', i)) {
+      depth++;
+      i++;
+    } else if (src.startsWith('}}', i)) {
+      depth--;
+      if (depth === 0) return i;
+      i++;
+    }
+  }
+  return -1;
+}
+
+/** True when a reference's inside holds whitespace other than an ordinary space, outside quotes. */
+function oddSpace(inner: string): boolean {
+  let quote = '';
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    if (quote) {
+      if (c === '\\' && quote !== '`') i++;
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c !== ' ' && /\s/.test(c)) return true;
+  }
+  return false;
+}
+
+/** The references in a text, in order (each with its inside and where it stands). */
+export function references(text: unknown): Extract<Part, { kind: 'ref' }>[] {
+  if (typeof text !== 'string' || !text.includes('{{')) return [];
+  return scan(text).filter((p): p is Extract<Part, { kind: 'ref' }> => p.kind === 'ref');
+}
+
+/** The names a text's references start from (`{{order.id}}` and `{{$x + total}}` give order, total). */
+export function referenceRoots(text: unknown): string[] {
+  const out = new Set<string>();
+  for (const r of references(text)) {
+    const body = r.raw.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, ' ');
+    for (const w of body.matchAll(/(?<![\w$.])([A-Za-z_][\w]*)/g)) out.add(w[1]!);
+  }
+  return [...out];
+}
+
+/** True when a reference's opening marks stand at `i` (whether it closes is `referenceEnd`'s). */
+export function opensReference(text: string, i = 0): boolean {
+  return text.startsWith('{{', i);
+}
+
+/** Where the reference opening at `i` ends (just after its `}}`), or -1 when no reference opens there. */
+export function referenceEnd(text: string, i: number): number {
+  const r = text.startsWith('{{', i) ? references(text.slice(i))[0] : undefined;
+  return r && r.start === 0 ? i + r.end : -1;
+}
+
+/** True when a text holds a reference anywhere. */
+export function hasReference(text: unknown): boolean {
+  return references(text).length > 0;
+}
+
+/**
+ * The inside of the one reference a text is, whitespace around it allowed (`{{order.id}}` gives
+ * `order.id`), or undefined when the text is anything more or less than one reference.
+ */
+export function onlyReference(text: unknown): string | undefined {
+  if (typeof text !== 'string') return undefined;
+  const t = text.trim();
+  const refs = references(t);
+  return refs.length === 1 && refs[0].start === 0 && refs[0].end === t.length ? refs[0].raw : undefined;
+}
+
+/** True when a text is one reference and nothing more (whitespace around it allowed). */
+export function isReference(text: unknown): boolean {
+  return onlyReference(text) !== undefined;
+}
+
+/**
+ * The text with each reference replaced by what `fn` gives for its inside; a reference `fn` gives
+ * undefined for stays as written, and everything between references is kept exactly.
+ */
+export function mapReferences(text: string, fn: (raw: string) => string | undefined): string {
+  let out = '';
+  let at = 0;
+  for (const r of references(text)) {
+    const v = fn(r.raw);
+    if (v === undefined) continue;
+    out += text.slice(at, r.start) + v;
+    at = r.end;
+  }
+  return out + text.slice(at);
+}
+
+/** A list of layers or a source before a colon, at the start of a reference's inside. */
+const HEAD = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/;
+
+/**
+ * A reference's head: the layers it is pinned to (`run,test:x`), or the source it reads from
+ * (`env:HOME`, `file:a.yaml#x`, `page: …`), and the rest after the colon. A single name that is
+ * neither is no head (the whole inside is the query); a list that names something other than
+ * layers is `bad`, naming the layers.
+ */
+export function readHead(inner: string): {
+  layers?: string[];
+  source?: string;
+  rest: string;
+  /** Where the head ends in the text given, just after its colon (0 when there is no head). */
+  at: number;
+  bad?: string;
+} {
+  const t = inner.trim();
+  const m = HEAD.exec(t);
+  if (!m) return { rest: t, at: 0 };
+  const names = m[1].split(',').map((x) => x.trim());
+  const rest = t.slice(m[0].length).trim();
+  const at = inner.length - inner.trimStart().length + m[0].length;
+  if (names.length === 1 && SOURCES.has(names[0])) return { source: names[0], rest, at };
+  if (names.every((n) => (LAYERS as readonly string[]).includes(n))) return { layers: names, rest, at };
+  if (names.length === 1) return { rest: t, at: 0 };
+  return { rest: t, at: 0, bad: `known layers (${LAYERS.join(', ')})` };
+}
 
 /** The history picks: a name given to them alone stands for its saved history; `at` and `linked` take more. */
 export const HISTORY_PICKS = [
@@ -57,11 +262,105 @@ export const TRUTH_READS = [
 export type Parts = Record<string, any>;
 
 export const SOURCES = new Set<string>(['file', 'key', 'step', 'page']);
+/**
+ * The kinds of reference a value slot's text reads as (what `parse` gives as `kind`), each with
+ * its label in the pill editor's menu and what it is. `offered` is false for a kind the text only
+ * reads as and nobody picks (text with references inside, a registered source).
+ */
+export const KINDS: readonly { kind: string; label: string; about: string; offered: boolean }[] = [
+  {
+    kind: 'plain',
+    label: 'plain text (grey)',
+    about: 'Plain text: the sentence stays plain English (a grey pill).',
+    offered: true,
+  },
+  {
+    kind: 'value',
+    label: 'value',
+    about: 'A value with a type: text, a number, true/false, null, a list or an object.',
+    offered: true,
+  },
+  {
+    kind: 'ref',
+    label: 'reference (name or query)',
+    about: 'A reference: a name or a JSONata query over the data tree, saved values and step records.',
+    offered: true,
+  },
+  {
+    kind: 'expr',
+    label: 'expression (raw JSONata)',
+    about: 'Raw JSONata, passed exactly as written: no automatic backticks, no positions, no path reading.',
+    offered: true,
+  },
+  {
+    kind: 'file',
+    label: 'file',
+    about: 'A file under the data root, picked from the project; reach into it with a path after #.',
+    offered: true,
+  },
+  {
+    kind: 'key',
+    label: 'key',
+    about: 'A key declared in a file with $key, unique across the project.',
+    offered: true,
+  },
+  {
+    kind: 'page',
+    label: 'the page as data',
+    about: 'The current page read as data: a snapshot of its elements, queried with JSONata.',
+    offered: true,
+  },
+  {
+    kind: 'step',
+    label: 'a step inline',
+    about: 'Run one sentence inline and use what it returns.',
+    offered: true,
+  },
+  {
+    kind: 'current',
+    label: 'current item (in a repeat)',
+    about: 'Inside a repeat over a list: the item of this pass. A path reaches into it (current item.id).',
+    offered: true,
+  },
+  {
+    kind: 'loop',
+    label: 'loop count (in a repeat, from 1)',
+    about: 'Inside a repeat: which pass this is, counting from 1.',
+    offered: true,
+  },
+  {
+    kind: 'reserved',
+    label: 'reserved object ($INITIATOR, $BROWSER, ...)',
+    about:
+      'A reserved object, in capitals: $INITIATOR (the machine and the run, fixed for the run), $BROWSERS and $BROWSER (live: the open browsers, the one in focus), or one the project defines with defineConstant or defineLive.',
+    offered: true,
+  },
+  { kind: 'mixed', label: 'mixed', about: 'Text with references inside it.', offered: false },
+  { kind: 'source', label: 'source', about: 'A value from a source (env, secret, config).', offered: false },
+];
+
+/** The options a reference carries, each with what it does (the pill editor's ⓘ). */
+export const OPTIONS: Readonly<Record<string, string>> = {
+  layers:
+    'Where a name is looked up, in order. Untick to skip a layer, drag to change the order. A changed order or a pinned layer marks the pill.',
+  pick: 'What a saved name gives back: the latest value by default, or its history.',
+  def: 'Used when nothing is found or the value is null.',
+  ifEmpty: 'Used when the value is empty (blank text or an empty list).',
+  required: 'Fail the step when nothing is found.',
+  asJson:
+    'Send the value as one string of JSON text instead of as data: for a service call field that needs an object written as text.',
+  truth:
+    'Read the value as true or false, wherever it is used: "is true" treats false, 0, "0", null, empty lists and objects, blank text and no/false/null/nil as false.',
+  icase: 'Match the keys whatever their case (two keys that differ only by case are an error).',
+  pos: 'Pick from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1.',
+  reach: 'Reach into the result: a path after it (addr.city).',
+};
+
 export function addSource(prefix: string): void {
   SOURCES.add(prefix);
 }
 
-/** The index of the bracket closing the one at `at` (quotes skipped), or -1. */
+/** The index of the bracket closing the one at `at` (quotes and backticks skipped), or -1. */
 export function closing(s: any, at: any) {
   const open = s[at];
   const close = ({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[open];
@@ -70,7 +369,7 @@ export function closing(s: any, at: any) {
   for (let i = at; i < s.length; i++) {
     const c = s[i];
     if (q) {
-      if (c === '\\') i++;
+      if (c === '\\' && q !== '`') i++;
       else if (c === q) q = '';
       continue;
     }
@@ -225,15 +524,16 @@ export function peel(src: any, out: any) {
   return s;
 }
 
-/** Text -> parts. Kinds: plain, live, value, ref, file, key, page, step, query, mixed. */
+/** Text -> parts. Kinds: plain, value, ref, file, key, page, step, source, query, mixed and the rest. */
 export function parse(text: any): Parts {
   const t = String(text ?? '');
-  const live = /^\[\[([\s\S]*)\]\]$/.exec(t);
-  if (live && !live[1].includes(']]')) return { kind: 'live', value: live[1] };
-  const tm = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
-  // Only a real template counts: no whitespace just inside a brace, no line break inside.
-  if (!tm || closingBraces(t.trim()) !== t.trim().length - 2 || /^\s|\s$|[\r\n]/.test(tm[1]))
-    return t.includes('{{') || t.includes('[[') ? { kind: 'mixed', value: t } : { kind: 'plain', value: t };
+  const refs = references(t.trim());
+  const one =
+    refs.length === 1 && refs[0].start === 0 && refs[0].end === t.trim().length ? refs[0] : undefined;
+  if (!one || one.problem)
+    return refs.length
+      ? { kind: 'mixed', value: t, ...(refs.some((r) => r.problem) ? { problem: ODD_SPACE } : {}) }
+      : { kind: 'plain', value: t };
   const out: Parts = {
     kind: 'ref',
     layers: null,
@@ -243,36 +543,33 @@ export function parse(text: any): Parts {
     def: undefined,
     ifEmpty: undefined,
   };
-  let core = tm[1].trim();
+  let core = one.raw.trim();
   // The repeat's special pills: the current item and the loop count.
   const loop = /^\$(current|loop)((?:\.[\s\S]*)?)$/.exec(core);
   if (loop) return { kind: loop[1], path: loop[2].replace(/^\./, '') };
   // Reserved objects: $INITIATOR, $BROWSERS, $BROWSER and a project's own.
   const reserved = /^\$([A-Z][A-Z0-9_]*)((?:[.[][\s\S]*)?)$/.exec(core);
   if (reserved) return { kind: 'reserved', name: reserved[1], path: reserved[2].replace(/^\./, '') };
-  const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
-  if (pre) {
-    const names = pre[1].split(',').map((x: any) => x.trim());
-    if (names.length === 1 && SOURCES.has(names[0])) {
-      const kind = names[0];
-      const rest = pre[2].trim();
-      if (kind === 'file') {
-        const [path, reach] = rest.split('#');
-        return { ...out, kind, path, reach: reach ?? '' };
-      }
-      // A source reads names from itself, so its defaults wrap the name after the prefix.
-      const base = kind === 'page' ? rest : peel(rest, out);
-      return {
-        ...out,
-        kind: ['key', 'page', 'step'].includes(kind) ? kind : 'source',
-        source: kind,
-        base,
-      };
+  const head = readHead(core);
+  if (head.source) {
+    const kind = head.source;
+    const rest = head.rest;
+    if (kind === 'file') {
+      const [path, reach] = rest.split('#');
+      return { ...out, kind, path, reach: reach ?? '' };
     }
-    if (names.every((n: any) => (LAYERS as readonly string[]).includes(n))) {
-      out.layers = names;
-      core = pre[2].trim();
-    }
+    // A source reads names from itself, so its defaults wrap the name after the prefix.
+    const base = kind === 'page' ? rest : peel(rest, out);
+    return {
+      ...out,
+      kind: ['key', 'page', 'step'].includes(kind) ? kind : 'source',
+      source: kind,
+      base,
+    };
+  }
+  if (head.layers) {
+    out.layers = head.layers;
+    core = head.rest;
   }
   core = peel(core, out);
   const lt = !out.layers && !hasWrappers(out) ? literalType(core) : undefined;
@@ -308,37 +605,12 @@ export function parse(text: any): Parts {
     out.query = true;
   return out;
 }
-// The }} that closes a {{ at 0, counting nested pairs (inner pills inside a path).
-export function closingBraces(s: any) {
-  let depth = 0;
-  let q = '';
-  for (let i = 0; i < s.length - 1; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '\\') i++;
-      else if (c === q) q = '';
-      continue;
-    }
-    if ((c === '"' || c === "'") && depth) q = c;
-    else if (s.startsWith('{{', i)) {
-      depth++;
-      i++;
-    } else if (s.startsWith('}}', i)) {
-      if (!--depth) return i;
-      i++;
-    }
-  }
-  return -1;
-}
-
 /** Parts -> text (the inverse of parse). */
 export function write(p: any) {
   switch (p.kind) {
     case 'plain':
     case 'mixed':
       return p.value ?? '';
-    case 'live':
-      return `[[${p.value ?? ''}]]`;
     case 'value': {
       const v = p.value ?? '';
       if (p.type === 'text') return `{{${q(v)}}}`;
@@ -508,8 +780,6 @@ export function look(text: any): { family: string; label: string; changed: boole
   switch (p.kind) {
     case 'plain':
       return { family: 'grey', label: short(`"${p.value}"`), changed: false, parts: p };
-    case 'live':
-      return { family: 'text', label: short(p.value), changed: false, parts: p };
     case 'value':
       return {
         family: (

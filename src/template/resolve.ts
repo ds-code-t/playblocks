@@ -36,10 +36,10 @@ import {
 } from '../data/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
+import { type Expr, formatExpr, parseExpr } from './expr.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { KeyName } from './valuetypes.ts';
-import { scan } from './parse.ts';
+
 import {
   displayTagged,
   keepMasksOf,
@@ -59,7 +59,7 @@ import {
   runQuery,
 } from './query.ts';
 import { hasValue, isExpression, toQuery, truthy } from './reading.ts';
-import { addSource, HISTORY_PICKS } from './reference.ts';
+import { addSource, HISTORY_PICKS, LAYERS, type Layer, readHead, SOURCES, scan } from './reference.ts';
 
 export const MASK = '******';
 
@@ -462,6 +462,14 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   const key = e.key;
   if (e.source) {
     const fn = sources.get(e.source);
+    if (!fn && SOURCES.has(e.source))
+      throw new PbError(
+        'E_TEMPLATE',
+        `{{${e.source}: …}} is read where a step runs, not in a value on its own`,
+        {
+          possibleCause: `this may be because {{${e.source}: …}} stands outside a step's own value (a step fills it before its phrase runs)`,
+        },
+      );
     if (!fn)
       throw new PbError('E_TEMPLATE', `unknown source or layer "${e.source}:"`, {
         candidates: [...sources.keys(), ...LAYERS].map((x) => `${x}:`),
@@ -485,7 +493,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     return v === MISSING ? MISSING : { value: v, layer: 'values' };
   }
   const scope = currentScope();
-  const want = (e.layers ?? ['override', 'step', 'test', 'run', 'steps', 'data']) as Layer[];
+  const want = (e.layers ?? LAYERS) as readonly Layer[];
   for (const layer of want) {
     let base: unknown = MISSING;
     let entries: unknown[] | undefined;
@@ -774,18 +782,6 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
 const unquoted = (src: string) =>
   src.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`/g, (m) => '_'.repeat(m.length));
 
-/** A source or a layer list at the start: env:, secret:, file:, key:, run,test: ... */
-const PREFIX = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/;
-
-function hasPrefix(src: string): boolean {
-  const m = PREFIX.exec(src);
-  if (!m) return false;
-  const parts = m[1].split(',').map((p) => p.trim());
-  return parts.length === 1
-    ? sources.has(parts[0]) || (LAYERS as readonly string[]).includes(parts[0])
-    : true;
-}
-
 /**
  * Nested references resolve first ({{users[{{i}}].name}}, {{users.{{who}}.email}}). Their value is
  * put in as a value, never as syntax: a name in a path is backticked, a number stays a number,
@@ -796,6 +792,7 @@ function substituteNested(raw: string, o: ResolveOptions): string {
   let out = '';
   let quote = '';
   for (const p of scan(raw)) {
+    refuseOdd(p);
     if (p.kind === 'text') {
       for (let i = 0; i < p.text.length; i++) {
         const c = p.text[i];
@@ -1054,19 +1051,16 @@ export function templateProblem(
     return (e as Error).message;
   }
   try {
-    const page = /^page:([\s\S]*)$/.exec(head);
-    const pm = PREFIX.exec(head);
-    if (page) {
-      if (page[1].trim()) compileQuery(page[1].trim());
-    } else if (pm && hasPrefix(head)) {
-      const parts = pm[1].split(',').map((p) => p.trim());
-      const isLayers =
-        parts.every((p) => (LAYERS as readonly string[]).includes(p)) && !sources.has(parts[0]);
-      const rest = head.slice(pm[0].length).trim();
-      if (isLayers) compileQuery(toQuery(rest));
-      else if (parts.length === 1 && sources.has(parts[0]) && /^[($]/.test(rest)) compileQuery(rest);
-      else parseExpr(head);
-    } else compileQuery(toQuery(head));
+    const h = readHead(head);
+    if (h.bad) parseExpr(head);
+    else if (h.source === 'page') {
+      if (h.rest) compileQuery(h.rest);
+    } else if (h.source === 'step') {
+      // A sentence: the grammar checks it when the step runs.
+    } else if (h.layers) compileQuery(toQuery(h.rest));
+    else if (h.source && /^[($]/.test(h.rest)) compileQuery(h.rest);
+    else if (h.source) parseExpr(head);
+    else compileQuery(toQuery(head));
   } catch (e) {
     return (e as Error).message;
   }
@@ -1175,9 +1169,9 @@ let prepared: [string, string] | undefined;
 function prepareRef(raw: string, o: ResolveOptions): string {
   prepared = undefined;
   const t = raw.trim();
-  const pm = PREFIX.exec(t);
-  const head = pm && hasPrefix(t) ? t.slice(0, pm[0].length) : '';
-  const body = t.slice(head.length).trim();
+  const h = readHead(t);
+  const body = h.layers || h.source ? h.rest : t;
+  const head = h.layers ? `${h.layers.join(',')}:` : h.source ? `${h.source}:` : '';
   if (!isExpression(body)) return substituteNested(raw, o).trim();
   const refs = prepareReferences(body, {
     bare: (r) => toText(resolveRef(r, { ...o, display: false }).value),
@@ -1200,18 +1194,16 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   const inner = prepareRef(raw, o);
   lastInputs = [];
   let v: Val;
-  const pm = PREFIX.exec(inner);
-  if (pm && hasPrefix(inner)) {
-    const parts = pm[1].split(',').map((p) => p.trim());
-    const isLayers = parts.every((p) => (LAYERS as readonly string[]).includes(p)) && !sources.has(parts[0]);
-    v = isLayers
-      ? evaluateQuery(toQuery(inner.slice(pm[0].length)), o, parts)
-      : // A source with an expression after it reads every name from that source:
-        // {{key:$default(appSettings.nickname, "Guest")}}.
-        parts.length === 1 && sources.has(parts[0]) && /^[($]/.test(inner.slice(pm[0].length).trim())
-        ? evaluateQuery(inner.slice(pm[0].length).trim(), o, undefined, parts[0])
-        : evaluate(parseExpr(inner), o, inner);
-  } else v = evaluateQuery(toQuery(treeSpelling(inner, o)), o);
+  const h = readHead(inner);
+  v = h.layers
+    ? evaluateQuery(toQuery(h.rest), o, h.layers)
+    : // A source with an expression after it reads every name from that source:
+      // {{key:$default(appSettings.nickname, "Guest")}}.
+      h.source && /^[($]/.test(h.rest)
+      ? evaluateQuery(h.rest, o, undefined, h.source)
+      : h.source || h.bad
+        ? evaluate(parseExpr(inner), o, inner)
+        : evaluateQuery(toQuery(treeSpelling(inner, o)), o);
   // {{order}} alone gives the named element's default value; its parts by path.
   const value = v.missing !== undefined ? null : v.value instanceof NamedElement ? v.value.value : v.value;
   const inputs = lastInputs;
@@ -1248,8 +1240,14 @@ export function takeHoles(): string[] {
   return h;
 }
 
+/** A reference with a tab, a line break or a non-breaking space inside is refused, with one message. */
+function refuseOdd(p: ReturnType<typeof scan>[number]): void {
+  if (p.kind === 'ref' && p.problem) throw new PbError('E_TEMPLATE', `in {{${p.raw}}}: ${p.problem}`);
+}
+
 function resolveTemplate(src: string, o: ResolveOptions): unknown {
   const parts = scan(src);
+  for (const p of parts) refuseOdd(p);
   if (parts.length === 1 && parts[0].kind === 'ref') {
     const r = resolveRef(parts[0].raw, o);
     return o.display && r.secret ? MASK : r.value;

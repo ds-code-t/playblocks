@@ -9,6 +9,7 @@ import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
+import { hasReference, references } from '../template/index.ts';
 
 interface Hint {
   /** The kind, for turning a kind off. */
@@ -96,7 +97,7 @@ defineHint({
     const m = /^([A-Z][\w ]*?)(\s+(?:in|of|on|below)\b[\s\S]*)?$/.exec(what);
     // The Rows count in the "Orders" Table; data as it is, with its count after it ({{orders}} count).
     const counted =
-      m && !what.startsWith('{{') ? `the ${pluralOf(m[1]!)} count${m[2] ?? ''}` : `${what} count`;
+      m && references(what)[0]?.start !== 0 ? `the ${pluralOf(m[1]!)} count${m[2] ?? ''}` : `${what} count`;
     return {
       message:
         'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',
@@ -127,7 +128,7 @@ defineHint({
       .join('\n');
     const unused = [...names].filter((n) => {
       const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return !new RegExp(`\\{\\{[^}]*\\b${esc}\\b`).test(later);
+      return !references(later).some((r) => new RegExp(`\\b${esc}\\b`).test(r.raw));
     });
     return unused.length
       ? {
@@ -159,7 +160,7 @@ defineHint({
       const cond = (a as { cond?: { expect?: string; subject?: unknown; value?: unknown; op?: string } })
         .cond;
       if (a.verb === 'if' && cond?.expect === 'compare' && (cond.op === 'is' || cond.op === 'equals')) {
-        const plain = (x: unknown) => typeof x === 'string' && !x.includes('{{');
+        const plain = (x: unknown) => typeof x === 'string' && !hasReference(x);
         if (plain(cond.subject) && plain(cond.value)) {
           const holds = String(cond.subject).trim() === String(cond.value).trim();
           return {
@@ -211,18 +212,21 @@ defineHint({
       for (const a of st.actions) {
         if (k < i && a.saveAs) saved.add(pathHead(a.saveAs));
       }
-      for (const m of st.sentence.matchAll(
-        /\{\{\s*([A-Za-z_][\w-]*)[^}]*\}\}\s+(?:has\s+a\s+value|has\s+no\s+value|is\s+fully\s+resolved)/gi,
-      ))
-        checked.add(m[1]!);
+      for (const r of references(st.sentence)) {
+        const head = /^[A-Za-z_][\w-]*/.exec(r.raw)?.[0];
+        const after = st.sentence.slice(r.end);
+        if (head && /^\s+(?:has\s+a\s+value|has\s+no\s+value|is\s+fully\s+resolved)/i.test(after))
+          checked.add(head);
+      }
       for (const m of st.sentence.matchAll(
         /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*([A-Za-z_][\w-]*)/g,
       ))
         checked.add(m[1]!);
     }
     const unknown: string[] = [];
-    for (const m of s.sentence.matchAll(/\{\{\s*([A-Za-z_][\w-]*)(?=[\s.[}])/g)) {
-      const head = m[1]!;
+    for (const r of references(s.sentence)) {
+      const head = /^[A-Za-z_][\w-]*(?=[\s.[]|$)/.exec(r.raw)?.[0];
+      if (!head) continue;
       if (saved.has(head) || checked.has(head) || unknown.includes(head)) continue;
       if (['it', 'true', 'false', 'null', 'parent'].includes(head)) continue;
       if (catalogEntry(head) || catalogEntry(head, 'call') || catalogEntry(head, 'flow')) continue;

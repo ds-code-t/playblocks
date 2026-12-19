@@ -8,8 +8,8 @@ import { pageModule, rewriteImports, TEMPLATE_DIR } from './libserve.ts';
 
 test('imports point at the served names', () => {
   assert.equal(
-    rewriteImports(`import { PbError } from '../registry/index.ts';\nexport { a } from './expr.ts';`),
-    `import { PbError } from './__registry.js';\nexport { a } from './expr.js';`,
+    rewriteImports(`import { b } from './tagged.ts';\nexport { a } from './expr.ts';`),
+    `import { b } from './tagged.js';\nexport { a } from './expr.js';`,
   );
   assert.equal(rewriteImports(`import x from 'node:fs'`), `import x from 'node:fs'`);
 });
@@ -25,8 +25,7 @@ test('the served reference reader runs as plain ES modules (the same code, no co
     for (const m of code.matchAll(/from '\.\/([\w-]+)\.js'/g)) if (!names.includes(m[1])) names.push(m[1]);
     writeFileSync(join(dir, `${n}.mjs`), code.replace(/\.js'/g, ".mjs'"));
   }
-  assert.ok(names.includes('__registry'), 'the registry is the stand-in');
-  for (const n of names.filter((x) => !x.startsWith('__')))
+  for (const n of names)
     assert.ok(readdirSync(TEMPLATE_DIR).includes(`${n}.ts`), `${n} is a file of the template module`);
   const ref = await import(pathToFileURL(join(dir, 'reference.mjs')).href);
   const parts = ref.parse('{{users.alice.name}}');

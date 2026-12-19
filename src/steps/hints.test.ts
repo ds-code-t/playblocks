@@ -86,7 +86,8 @@ test('hints: a name saved with "as" that nothing after it uses', () => {
     /"total" is saved here, but nothing/,
   );
   assert.equal(ids(['save "12" as "total"', 'log "{{total}}"']).length, 0);
-  assert.equal(ids(['save "12" as "total", then log "{{ total }}"']).length, 0);
+  // A space just inside the braces is plain text, so it uses nothing.
+  assert.equal(ids(['save "12" as "total", then log "{{ total }}"']).length, 1);
 });
 
 test('hints: steps that can never run are shaded', () => {

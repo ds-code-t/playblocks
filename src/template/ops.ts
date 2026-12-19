@@ -28,10 +28,10 @@ import {
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { deltaOps } from './deltaops.ts';
-import { LAYERS, parseExpr } from './expr.ts';
+import { parseExpr } from './expr.ts';
 import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
-import { scan } from './parse.ts';
+import { readHead, scan } from './reference.ts';
 import { onResolve, resolve, templateProblem } from './resolve.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -55,7 +55,7 @@ export function checkTemplate(text: string, cwd?: string, known: string[] = []):
   }
   for (const p of parts) {
     if (p.kind !== 'ref') continue;
-    const problem = templateProblem(p.raw, cwd, known);
+    const problem = p.problem ?? templateProblem(p.raw, cwd, known);
     if (problem) out.push(problem);
   }
   return out;
@@ -69,10 +69,9 @@ function refHeads(line: string): string[] {
       if (p.kind !== 'ref' || p.raw.includes('{{')) continue;
       const raw = p.raw.trim();
       try {
-        const pin = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/.exec(raw);
-        if (pin && pin[1].split(',').every((x) => (LAYERS as readonly string[]).includes(x.trim())))
-          out.push(...rootNames(toQuery(raw.slice(pin[0].length))).map((r) => r.name));
-        else if (pin) {
+        const h = readHead(raw);
+        if (h.layers) out.push(...rootNames(toQuery(h.rest)).map((r) => r.name));
+        else if (h.source || h.bad) {
           const e = parseExpr(raw);
           if (e.t === 'ref' && e.source === 'file') out.push(e.key.split('.')[0]);
         } else out.push(...rootNames(toQuery(raw)).map((r) => r.name));

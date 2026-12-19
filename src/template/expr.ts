@@ -9,6 +9,7 @@
 //
 // A backslash makes the next character plain: \| \} \. \, \: in keys, \" or \' in quoted text.
 import { PbError } from '../registry/index.ts';
+import { readHead } from './reference.ts';
 
 export type Expr =
   | { t: 'lit'; v: unknown }
@@ -16,11 +17,6 @@ export type Expr =
   | { t: 'obj'; entries: [string, Expr][] }
   | { t: 'call'; name: string; args: Expr[] }
   | { t: 'ref'; layers?: string[]; source?: string; key: string; path: (string | number)[] };
-
-/** Layers a reference can be pinned to. */
-/** Layers a reference can be pinned to; `data` is the data tree (file: is a file path, not a layer). */
-export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'] as const;
-export type Layer = (typeof LAYERS)[number];
 
 class Reader {
   i = 0;
@@ -133,20 +129,12 @@ function primary(r: Reader): Expr {
     }
     return { t: 'call', name: first, args };
   }
-  // A prefix: layer list (run,file:) or a source (env:, secret:, ...).
-  let layers: string[] | undefined;
-  let source: string | undefined;
+  // A head: a list of layers (run,test:) or a source (env:, secret:, file: ...), as the one reader reads it.
   r.i = start;
-  const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/.exec(r.s.slice(r.i));
-  if (pre) {
-    const parts = pre[1].split(',').map((p) => p.trim());
-    // A single file: is the file source (a path from the data root).
-    if (parts.length === 1 && parts[0] === 'file') source = 'file';
-    else if (parts.every((p) => (LAYERS as readonly string[]).includes(p))) layers = parts;
-    else if (parts.length === 1) source = parts[0];
-    else r.fail(`known layers (${LAYERS.join(', ')})`);
-    r.i += pre[0].length;
-  }
+  const h = readHead(r.s.slice(r.i));
+  if (h.bad) r.fail(h.bad);
+  const { layers, source } = h;
+  r.i += h.at;
   if (source) {
     // A source key runs to the end of the reference or the next unescaped comma.
     let key = '';

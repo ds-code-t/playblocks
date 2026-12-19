@@ -332,38 +332,13 @@
   // ---- pills: edit a value, its kind, its layers, defaults, position, and how it comes back ----
   // The model lives in pills.js (shared with the blocks and unit tested); this is the editor.
   const P = window.pbPills;
-  const KIND_HELP = {
-    plain: 'Plain text: the sentence stays plain English (a grey pill).',
-    live: 'The same text made a variable ([[ ]] in the sentence): a live pill that can be dragged and reused.',
-    value: 'A value with a type: text, a number, true/false, null, a list or an object.',
-    ref: 'A reference: a name or a JSONata query over the data tree, saved values and step records.',
-    file: 'A file under the data root, picked from the project; reach into it with a path after #.',
-    key: 'A key declared in a file with $key, unique across the project.',
-    page: 'The current page read as data: a snapshot of its elements, queried with JSONata.',
-    step: 'Run one sentence inline and use what it returns.',
-    mixed: 'Text with references inside it.',
-    source: 'A value from a source (env, secret, config).',
-    expr: 'Raw JSONata, passed exactly as written: no automatic backticks, no positions, no path reading.',
-    current: 'Inside a repeat over a list: the item of this pass. A path reaches into it (current item.id).',
-    loop: 'Inside a repeat: which pass this is, counting from 1.',
-    reserved:
-      'A reserved object, in capitals: $INITIATOR (the machine and the run, fixed for the run), $BROWSERS and $BROWSER (live: the open browsers, the one in focus), or one the project defines with defineConstant or defineLive.',
-  };
-  const OPTION_HELP = {
-    layers:
-      'Where a name is looked up, in order. Untick to skip a layer, drag to change the order. A changed order or a pinned layer marks the pill.',
-    pick: 'What a saved name gives back: the latest value by default, or its history.',
-    def: 'Used when nothing is found or the value is null.',
-    ifEmpty: 'Used when the value is empty (blank text or an empty list).',
-    required: 'Fail the step when nothing is found.',
-    asJson:
-      'Send the value as one string of JSON text instead of as data: for a service call field that needs an object written as text.',
-    truth:
-      'Read the value as true or false, wherever it is used: "is true" treats false, 0, "0", null, empty lists and objects, blank text and no/false/null/nil as false.',
-    icase: 'Match the keys whatever their case (two keys that differ only by case are an error).',
-    pos: 'Pick from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1.',
-    reach: 'Reach into the result: a path after it (addr.city).',
-  };
+  /** What a masked value pill (`{{$mask(x)}}`) masks, or undefined when it is no masked value. */
+  const maskedOf = (t) => /^\$mask\(([\s\S]*)\)$/.exec(window.pbRef?.onlyReference(t) ?? '')?.[1];
+  /** How many references a text holds, those inside a reference counted too (the order they resolve in). */
+  const countRefs = (t) => (window.pbRef?.references(t) ?? []).reduce((n, r) => n + 1 + countRefs(r.raw), 0);
+  // What each kind of reference and each option is: the template module's own (pbRef.KINDS, .OPTIONS).
+  const kindHelp = (k) => window.pbRef?.KINDS.find((x) => x.kind === k)?.about ?? '';
+  const optionHelp = (o) => window.pbRef?.OPTIONS[o] ?? '';
   const checkTimers = new WeakMap();
   /** Red on bad syntax: the hub checks the template (debounced per pill). */
   window.pbCheckPill = (block) => {
@@ -455,7 +430,7 @@
         }
       }
       let problem = '';
-      if (text.includes('{{')) {
+      if (window.pbRef?.hasReference(text)) {
         try {
           const [r] = await call('template.check', { text });
           if (!fresh()) return;
@@ -472,7 +447,7 @@
             const k = e.target.value;
             const v = st.value ?? st.base ?? '';
             for (const x of Object.keys(st)) delete st[x];
-            if (k === 'plain' || k === 'live') Object.assign(st, { kind: k, value: v });
+            if (k === 'plain') Object.assign(st, { kind: k, value: v });
             else if (k === 'value') Object.assign(st, { kind: 'value', type: 'text', value: v });
             else if (k === 'file') Object.assign(st, { kind: 'file', path: '', reach: '' });
             else if (k === 'current' || k === 'loop') Object.assign(st, { kind: k, path: '' });
@@ -484,23 +459,12 @@
             filePath = '';
             sync(true);
           }}>
-            ${[
-              ['plain', 'plain text (grey)'],
-              ['live', 'text as a variable (live)'],
-              ['value', 'value'],
-              ['ref', 'reference (name or query)'],
-              ['expr', 'expression (raw JSONata)'],
-              ['file', 'file'],
-              ['key', 'key'],
-              ['page', 'the page as data'],
-              ['step', 'a step inline'],
-              ['current', 'current item (in a repeat)'],
-              ['loop', 'loop count (in a repeat, from 1)'],
-              ['reserved', 'reserved object ($INITIATOR, $BROWSER, ...)'],
-              ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
-            ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
+            ${(window.pbRef?.KINDS ?? [])
+              .filter((x) => x.offered || x.kind === st.kind)
+              .map((x) => [x.kind, x.label])
+              .map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
           </select>
-          <span class="info" title=${KIND_HELP[st.kind] || ''}>ⓘ</span>
+          <span class="info" title=${kindHelp(st.kind)}>ⓘ</span>
           ${
             st.kind === 'value'
               ? html`<label>Type <select id="pill-vtype" @change=${(e) => {
@@ -546,7 +510,7 @@
               : ''
           }
           ${
-            ['plain', 'live', 'value', 'mixed'].includes(st.kind) &&
+            ['plain', 'value', 'mixed'].includes(st.kind) &&
             !(st.kind === 'value' && (st.type === 'list' || st.type === 'null'))
               ? html`<input id="pill-value" aria-label="Value" spellcheck="false" .value=${live(String(st.value ?? ''))}
                 @input=${(e) => {
@@ -606,7 +570,7 @@
           }
           ${
             st.kind === 'file'
-              ? html`<fieldset id="pill-file"><legend>File <span class="info" title=${KIND_HELP.file}>ⓘ</span></legend>
+              ? html`<fieldset id="pill-file"><legend>File <span class="info" title=${kindHelp('file')}>ⓘ</span></legend>
                 ${
                   filePath
                     ? html`<p><code>${filePath}</code> <button type="button" @click=${() => {
@@ -658,7 +622,7 @@
           ${
             ref()
               ? html`<fieldset id="pill-ref"><legend>Lookup</legend>
-                <div>Layers <span class="info" title=${OPTION_HELP.layers}>ⓘ</span></div>
+                <div>Layers <span class="info" title=${optionHelp('layers')}>ⓘ</span></div>
                 <ol id="pill-layers" class="layers">${repeat(
                   // Keyed by layer: a row moves with its layer, so the box a person clicked stays
                   // that layer's box when the redraw moves it (an unticked layer goes last).
@@ -706,13 +670,13 @@
                 ].map(
                   ([v, l]) => html`<option value=${v} ?selected=${(st.pick || '') === v}>${l}</option>`,
                 )}</select></label>
-                <span class="info" title=${OPTION_HELP.pick}>ⓘ</span>
+                <span class="info" title=${optionHelp('pick')}>ⓘ</span>
                 <label><input id="pill-icase" type="checkbox" .checked=${live(!!st.ignoreCase)} @change=${(
                   e,
                 ) => {
                   st.ignoreCase = e.target.checked;
                   sync();
-                }}> ignore case</label> <span class="info" title=${OPTION_HELP.icase}>ⓘ</span>
+                }}> ignore case</label> <span class="info" title=${optionHelp('icase')}>ⓘ</span>
                 <label>Position # <input id="pill-pos" size="8" placeholder="all" .value=${live(wrap0()?.pos ?? '')} @change=${(
                   e,
                 ) => {
@@ -727,7 +691,7 @@
                     }
                   }
                   sync();
-                }}></label> <span class="info" title=${OPTION_HELP.pos}>ⓘ</span>
+                }}></label> <span class="info" title=${optionHelp('pos')}>ⓘ</span>
                 <label>Then <input id="pill-reach" size="14" placeholder=".path" .value=${live(wrap0()?.reach ?? '')} @change=${(
                   e,
                 ) => {
@@ -739,29 +703,29 @@
                     if (!w.pos && !w.reach) st.wraps.pop();
                   } else if (v) st.wraps = [{ reach: v }];
                   sync();
-                }}></label> <span class="info" title=${OPTION_HELP.reach}>ⓘ</span>
+                }}></label> <span class="info" title=${optionHelp('reach')}>ⓘ</span>
               </fieldset>`
               : ''
           }
           ${
-            !['plain', 'live', 'value', 'mixed', 'file', 'page', 'expr'].includes(st.kind)
+            !['plain', 'value', 'mixed', 'file', 'page', 'expr'].includes(st.kind)
               ? html`<fieldset id="pill-defaults"><legend>Defaults</legend>
                 <label>When missing or null <input id="pill-def" .value=${live(st.def ?? '')} @input=${(
                   e,
                 ) => {
                   st.def = e.target.value || undefined;
                   sync();
-                }}></label> <span class="info" title=${OPTION_HELP.def}>ⓘ</span>
+                }}></label> <span class="info" title=${optionHelp('def')}>ⓘ</span>
                 <label>When empty <input id="pill-empty" .value=${live(st.ifEmpty ?? '')} @input=${(e) => {
                   st.ifEmpty = e.target.value || undefined;
                   sync();
-                }}></label> <span class="info" title=${OPTION_HELP.ifEmpty}>ⓘ</span>
+                }}></label> <span class="info" title=${optionHelp('ifEmpty')}>ⓘ</span>
                 <label><input id="pill-required" type="checkbox" .checked=${live(!!st.required)} @change=${(
                   e,
                 ) => {
                   st.required = e.target.checked;
                   sync();
-                }}> required</label> <span class="info" title=${OPTION_HELP.required}>ⓘ</span>
+                }}> required</label> <span class="info" title=${optionHelp('required')}>ⓘ</span>
                 <label>True or false <select id="pill-truth" @change=${(e) => {
                   st.truth = e.target.value || undefined;
                   sync();
@@ -775,13 +739,13 @@
                   ].map(
                     ([v, l]) => html`<option value=${v} ?selected=${(st.truth ?? '') === v}>${l}</option>`,
                   )}
-                </select></label> <span class="info" title=${OPTION_HELP.truth}>ⓘ</span>
+                </select></label> <span class="info" title=${optionHelp('truth')}>ⓘ</span>
                 <label><input id="pill-asjson" type="checkbox" .checked=${live(!!st.asJson)} @change=${(
                   e,
                 ) => {
                   st.asJson = e.target.checked || undefined;
                   sync();
-                }}> as JSON text</label> <span class="info" title=${OPTION_HELP.asJson}>ⓘ</span>
+                }}> as JSON text</label> <span class="info" title=${optionHelp('asJson')}>ⓘ</span>
               </fieldset>`
               : ''
           }
@@ -2586,19 +2550,18 @@
     id: 'pb_pill_mask',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
     displayText: (s) =>
-      /^\{\{\$mask\(/.test(s.block?.text_ ?? '') ? 'Stop masking this value' : 'Mask this value',
+      maskedOf(s.block?.text_ ?? '') !== undefined ? 'Stop masking this value' : 'Mask this value',
     preconditionFn: (s) => (s.block?.type === 'pb_pill' ? 'enabled' : 'hidden'),
     callback: (s) => {
       const b = s.block;
       const t = b.text_ ?? '';
-      const m = /^\{\{\$mask\(([\s\S]*)\)\}\}$/.exec(t);
-      if (m) {
-        const inner = m[1];
+      const inner = maskedOf(t);
+      if (inner !== undefined) {
         // A literal comes back as typed; a reference back as {{path}}.
         b.setPill_(/^"(.*)"$/s.test(inner) ? JSON.parse(inner) : `{{${inner}}}`);
       } else {
-        const ref = /^\{\{([\s\S]*)\}\}$/.exec(t);
-        b.setPill_(`{{$mask(${ref ? ref[1] : JSON.stringify(t)})}}`);
+        const ref = window.pbRef?.onlyReference(t);
+        b.setPill_(`{{$mask(${ref ?? JSON.stringify(t)})}}`);
       }
       changed(b.getParent() ?? b);
     },
@@ -4584,17 +4547,14 @@
           .flatMap((c) => c.getDescendants(false))
           .filter((x) => x.type === 'pb_pill' || x.type === 'sb_value');
         for (const pill of own) {
-          const refs = (pill.text_.match(/\{\{/g) ?? []).length;
+          const refs = countRefs(pill.text_);
           const at = k + refs - 1;
           const info = refs >= 1 && this.mode === 'resolved' && st ? vals[at] : undefined;
           const before = other?.vals[at];
           pill.trace_ = info
             ? { template: pill.text_, refs: vals.slice(k, k + refs), compare: before }
             : undefined;
-          if (info)
-            pill.setter_ = (t?.saves ?? []).find(
-              (sv) => pill.text_.includes(`{{${sv.key}`) || pill.text_.includes(sv.key),
-            );
+          if (info) pill.setter_ = (t?.saves ?? []).find((sv) => pill.text_.includes(sv.key));
           pill.showResolved_(info);
           if (info && before && JSON.stringify(before.value) !== JSON.stringify(info.value)) {
             pill.setFieldValue(`≠ ${pill.getFieldValue('LABEL')}`, 'LABEL');

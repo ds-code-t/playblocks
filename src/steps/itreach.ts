@@ -4,6 +4,7 @@
 // header that names nothing (`3 times:`, `try:`) it has nothing to point at: a save-time error.
 import { type Engine, type Reading, type ReadingNode, read, scopes } from '../backbone/index.ts';
 import { stepEngine } from './core.ts';
+import { isReference } from '../template/index.ts';
 
 export interface StepNode {
   sentence: string;
@@ -24,7 +25,7 @@ function marks(r: Reading): { named: number[]; back: { at: number; word: string 
       return;
     }
     if (typeof n === 'string') {
-      if (/^["']|^\{\{/.test(n)) named.push(at);
+      if (/^["']/.test(n) || isReference(n)) named.push(at);
       return;
     }
     if (!isNode(n)) return;

@@ -17,7 +17,7 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
-import { defineBuiltIn, resolve } from '../template/index.ts';
+import { defineBuiltIn, hasReference, resolve } from '../template/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export interface LockOptions {
@@ -270,7 +270,7 @@ export async function lock<T>(
   o: LockOptions,
   fn: (entry: { enteredAt: number }) => T | Promise<T>,
 ): Promise<T> {
-  const key = o.key.includes('{{') ? String(resolve(o.key)) : o.key;
+  const key = hasReference(o.key) ? String(resolve(o.key)) : o.key;
   const held = await acquire({ ...o, key });
   try {
     return await fn({ enteredAt: held.enteredAt });

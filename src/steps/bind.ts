@@ -33,6 +33,7 @@ import {
   type WheneverRow,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
+import { isReference, onlyReference } from '../template/index.ts';
 
 // ---------- the reading tree ----------
 
@@ -77,7 +78,8 @@ function litValue(tok: string): Value {
   const fence = /^('+)([\s\S]*)\1$/.exec(tok);
   if (fence) return { kind: 'value', quote: 'slot', text: fence[2] };
   if (tok.startsWith('/')) return { kind: 'value', quote: 'regex', text: tok.slice(1, tok.lastIndexOf('/')) };
-  if (tok.startsWith('{{')) return { kind: 'value', quote: 'template', text: tok.slice(2, -2) };
+  const ref = onlyReference(tok);
+  if (ref !== undefined) return { kind: 'value', quote: 'template', text: ref };
   if (/^-?\d/.test(tok)) return { kind: 'value', quote: 'number', text: tok };
   return { kind: 'value', quote: 'double', text: tok };
 }
@@ -2317,7 +2319,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
     const obj = filters[0].obj as N;
     // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}} (the
     // older `for every {{orders}}`).
-    if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && /^\{\{/.test(obj.of) && isNode(obj.det)) {
+    if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && isReference(obj.of) && isNode(obj.det)) {
       const w = str((obj.det as N).word);
       const need = w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every';
       return {
