@@ -9,7 +9,6 @@ export {
   parseSentence,
   RECORD_BASE,
   VERB_RESULT,
-  registerSentence,
   underTheHood,
   type StepAction,
 } from './grammar.ts';
@@ -55,12 +54,10 @@ export {
 export { hasPicture, locatePicture } from './pagequery.ts';
 export {
   actingAs,
-  defineStep,
   locateQuery,
   type PbOptions,
   pb,
   runSentence,
-  type StepContext,
   type StepMode,
   usePage,
 } from './run.ts';
@@ -80,9 +77,7 @@ export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts
 export { acquire, type LockOptions, lock, machineName } from './lock.ts';
 export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';
 export { type LedgerEntry, ledgerQuery, ledgerWrite, recordIfFails } from './ledger.ts';
-import './ledgersteps.ts';
 import './desktopscan.ts';
-import './remotesteps.ts';
 export { registerHealthCheck } from './health.ts';
 export { ensureProfile, profileSettings } from './profiles.ts';
 // A spec file's real nesting and the `it` reach rule over it (the save check).

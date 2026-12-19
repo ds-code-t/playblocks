@@ -28,7 +28,7 @@ import {
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { parseSentence, phraseTable, schema } from './grammar.ts';
+import { parseSentence, PHRASES, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, savePlaces, stepDefinitions, stepEngine, timeUnits, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
@@ -42,8 +42,7 @@ import {
 } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
-import { FUNCTION_DEFS } from './blocks.ts';
-import { SLOT_TYPES, STEP_DEFS } from './run.ts';
+import { FUNCTION_DEFS, PARAM_TYPES } from './blocks.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
   launchRows,
@@ -137,9 +136,9 @@ function readableActions(actions: unknown): unknown {
 
 const phrasesOp = defineOp({
   name: 'phrases',
-  summary: 'Every sentence form the step grammar reads, with an example of each (plus project sentences)',
+  summary: 'Every sentence form the step grammar reads, with an example of each',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  run: () => phraseTable(),
+  run: () => PHRASES,
 });
 
 const hintsOp = defineOp({
@@ -173,7 +172,6 @@ const schemaOp = defineOp({
       categories: categoryNames(),
       // Each element type's declared plural, for the blocks (a plural shows in its own colour).
       plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),
-      steps: [...STEP_DEFS.values()],
       functions: Object.fromEntries(FUNCTION_DEFS),
       functionHelp: FUNCTION_HELP,
       queryFunctions: queryFunctionNames(),
@@ -274,8 +272,8 @@ const schemaOp = defineOp({
       ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
       // The prefixes a reference may name its source by (every source registered with the resolver).
       sources: [...(await import('../template/index.ts')).SOURCES],
-      // The types a project step's slot may have.
-      slotTypes: SLOT_TYPES,
+      // The types a project function's parameter may have.
+      paramTypes: PARAM_TYPES,
       // What a failure does, and when a code condition is true (the library's modes), in words.
       ifItFails: IF_IT_FAILS,
       trueWhen: TRUE_WHEN,

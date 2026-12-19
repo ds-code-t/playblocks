@@ -2,7 +2,7 @@
 // which tests control a desktop, so their desktop lease is taken when they start, in the machine's
 // queue, rather than in the middle of the test. A test controls a desktop when its own steps open
 // or use an app ("open the "Calculator" App", "in the "X" App, ...", "in the Root Context, ...", "close
-// the App", "reserve the desktop"), or when a flow it calls does (followed through flows called by
+// the App"), or when a flow it calls does (followed through flows called by
 // name or by their variable). The scan only warns where it cannot know: a flow called by a
 // templated name, or a name it cannot find, "may touch a desktop app through a called flow". A test
 // that reaches a desktop step on a machine with no desktop reserved fails at once (remote.ts).
@@ -11,8 +11,7 @@ import { join, resolve } from 'node:path';
 import { useDesktopNeed } from './remote.ts';
 import { relativePosix } from '../paths/index.ts';
 
-const DESKTOP =
-  /"[^"\n]+"\s+App\b|\bthe App\b|\bthe Root Context\b|\breserve the desktop\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
+const DESKTOP = /"[^"\n]+"\s+App\b|\bthe App\b|\bthe Root Context\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
 
 interface Part {
   direct: boolean;

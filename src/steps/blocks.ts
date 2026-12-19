@@ -1,20 +1,38 @@
 // Project functions and the blocks folder. A project adds a function with
 // defineFunction: a name, typed parameters with help, and a body that returns the value. It is then
-// $name(...) inside {{ }}. The call itself is the marker (as defineStep is for steps), so plain
-// utilities are never picked up. Custom steps and functions live in blocks/ by default (the
-// config's `blocks` setting changes it); a run loads that folder once per worker, and the Workbench
-// reads it as source without running it.
+// $name(...) inside {{ }}. The call itself is the marker, so plain utilities are never picked up.
+// A project's functions live in blocks/ by default (the config's `blocks` setting changes it); a
+// run loads that folder once per worker, and the Workbench reads it as source without running it.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
-import type { SlotDef } from './run.ts';
+
+/** The types a project function's parameter may have: the Workbench builds each field from its type. */
+export const PARAM_TYPES = [
+  'text',
+  'number',
+  'boolean',
+  'choice',
+  'colour',
+  'element',
+  'key',
+  'date',
+] as const;
+
+/** A typed parameter of a project function: the Workbench builds its field from this. */
+interface ParamDef {
+  type: (typeof PARAM_TYPES)[number];
+  help?: string;
+  /** choice: the values the dropdown offers. */
+  values?: string[];
+}
 
 interface FunctionDef {
   help?: string;
   /** The parameters in order, each with a type and help (the Workbench builds argument pills). */
-  params?: ({ name: string } & SlotDef)[];
+  params?: ({ name: string } & ParamDef)[];
   /** What it returns, for the help text. */
   returns?: string;
 }
@@ -42,7 +60,7 @@ export function defineFunction(
   FUNCTION_DEFS.set(name, def);
 }
 
-/** Where custom steps and functions live: blocks/ by default, or PLAYBLOCKS_BLOCKS_DIR. */
+/** Where a project's functions live: blocks/ by default, or PLAYBLOCKS_BLOCKS_DIR. */
 export function blocksDir(cwd = process.cwd()): string {
   return resolvePath(cwd, process.env.PLAYBLOCKS_BLOCKS_DIR ?? 'blocks');
 }
@@ -56,8 +74,8 @@ export async function loadBlocks(cwd = process.cwd()): Promise<void> {
 
 /**
  * Load the code files of one blocks folder once per process (the project's, or a profile's own
- * `blocks/` folder). Code cannot be unloaded: a profile's functions and steps stay registered once
- * it has been in force.
+ * `blocks/` folder). Code cannot be unloaded: a profile's functions stay registered once it has
+ * been in force.
  */
 export async function loadBlocksIn(dir: string): Promise<void> {
   if (loaded.has(dir) || !existsSync(dir)) return;

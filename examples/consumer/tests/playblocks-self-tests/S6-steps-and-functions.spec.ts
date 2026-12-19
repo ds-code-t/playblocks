@@ -1,4 +1,5 @@
-// Steps: templates are values, steps return values, and the project adds its own steps and functions.
+// Steps: templates are values, steps return values, the project adds its own functions, and its
+// one-off code is a code line in the test.
 import { expect } from '@playwright/test';
 import { data, pb, resolve, test } from 'playblocks';
 
@@ -8,10 +9,15 @@ test('log steps: levels, and error fails the step', async () => {
   await expect(pb('fail the step with "Something is wrong"')).rejects.toThrow(/Something is wrong/);
 });
 
-test("the project's own step and function (from blocks/)", async () => {
+/** The project's own code is an ordinary function: a test calls it as a code line. */
+async function pickTheme(theme: string): Promise<void> {
+  data.set('theme', theme);
+  await pb('click the "{{theme}}" Button');
+}
+
+test("the project's own code is a code line, and its own function comes from blocks/", async () => {
   await pb('navigate to the "Home" Page');
-  // blocks/theme.ts: defineStep('set the {theme} theme', { slots: ... }, ...)
-  await pb('set the "Dark" theme');
+  await pickTheme('Dark');
   await pb('ensure the "Theme: Dark" Text is visible');
   // blocks/initials.ts: defineFunction('initials', ...), used as $initials(...).
   expect(resolve('{{$initials("Ada Lovelace")}}')).toBe('AL');

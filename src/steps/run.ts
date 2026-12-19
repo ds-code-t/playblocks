@@ -238,7 +238,6 @@ import {
   listOf,
   parseSentence,
   VERB_RESULT,
-  registerSentence,
   type StepAction,
   type Target,
   writeAction,
@@ -2174,99 +2173,6 @@ async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
   return loc;
 }
 
-const handlers = new Map<string, (ctx: StepContext, ...args: string[]) => unknown>();
-
-export interface StepContext {
-  page: Page;
-  mode: StepMode;
-  /** Locate an element from a description. */
-  locate(description: string): Promise<Locator>;
-}
-
-/**
- * Add a project sentence. The pattern must match a whole phrase; capture groups are
- * passed to the handler. A sentence the built-in grammar also reads is an error unless
- * { override: true } is given. Example:
- *   defineStep(/log in as "(.+)"/, async ({ page }, user) => { ... });
- */
-/** The types a project step's slot may have: the Workbench builds each slot's field from its type. */
-export const SLOT_TYPES = [
-  'text',
-  'number',
-  'boolean',
-  'choice',
-  'colour',
-  'element',
-  'key',
-  'date',
-] as const;
-
-/** A typed slot of a project step: the Workbench builds its field from this. */
-export interface SlotDef {
-  type: (typeof SLOT_TYPES)[number];
-  help?: string;
-  /** choice: the values the dropdown offers. */
-  values?: string[];
-}
-
-interface StepDef {
-  help?: string;
-  slots?: Record<string, SlotDef>;
-  override?: boolean;
-}
-
-/** Every project step's sentence, help and typed slots (for the schema, the Workbench and agents). */
-export const STEP_DEFS = new Map<string, { sentence: string } & StepDef>();
-
-/**
- * Add a project sentence. The pattern is a sentence with {named} slots, each a quoted value when
- * written (defineStep('set the {theme} theme', { slots: { theme: { type: 'choice', values: [...] } } }, fn)),
- * or a regular expression. A sentence that also matches a built-in step is an error unless
- * { override: true } is given.
- */
-export function defineStep(
-  pattern: RegExp | string,
-  fnOrDef: ((ctx: StepContext, ...args: string[]) => unknown) | StepDef,
-  fnOrOpts?: ((ctx: StepContext, ...args: string[]) => unknown) | { override?: boolean },
-): void {
-  const def: StepDef = typeof fnOrDef === 'function' ? ((fnOrOpts as StepDef) ?? {}) : fnOrDef;
-  const fn = (typeof fnOrDef === 'function' ? fnOrDef : fnOrOpts) as (
-    ctx: StepContext,
-    ...args: string[]
-  ) => unknown;
-  if (typeof fn !== 'function')
-    throw new PbError('E_INPUT', 'defineStep needs the function that runs the step');
-  const re =
-    typeof pattern === 'string'
-      ? new RegExp(
-          `^${pattern
-            .split(/(\{\w+\})/)
-            .map((part) =>
-              /^\{\w+\}$/.test(part)
-                ? `(?:"((?:\\\\.|[^"\\\\])*)"|'((?:\\\\.|[^'\\\\])*)')`
-                : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'),
-            )
-            .join('')}$`,
-          'i',
-        )
-      : pattern;
-  const name = `custom:${re.source}`;
-  registerSentence(name, re, { override: def.override });
-  // A string pattern's slots each capture double or single quotes: pass one value per slot.
-  const slots = typeof pattern === 'string' ? (pattern.match(/\{\w+\}/g) ?? []).length : 0;
-  handlers.set(
-    name,
-    slots
-      ? (ctx: StepContext, ...args: string[]) => {
-          const vals: string[] = [];
-          for (let i = 0; i < slots; i++) vals.push(args[2 * i] ?? args[2 * i + 1] ?? '');
-          return fn(ctx, ...vals);
-        }
-      : fn,
-  );
-  if (typeof pattern === 'string') STEP_DEFS.set(name, { sentence: pattern, ...def });
-}
-
 /** A waiter started before the phrase that triggers it (a download, a response). */
 const armed = new WeakMap<StepAction, Promise<() => Promise<unknown>>>();
 
@@ -3765,7 +3671,6 @@ const ELEMENT_VERBS = new Set([
   'attach',
 ]);
 
-/** A phrase as text for its record (a project step is named by its pattern's name). */
 /**
  * Add a line to an error's message, and to its stack, which is what the test runner reports from
  * (Playwright reads the stack's first lines as the message).
@@ -3805,7 +3710,6 @@ const GESTURE_VERBS = new Set(['press', 'type', 'wait', 'mouse']);
 function phraseText(a: StepAction): string {
   const g = gestureText.get(a);
   if (g) return g;
-  if (a.verb === 'custom') return a.custom ?? 'custom step';
   try {
     return writeAction(a);
   } catch {
@@ -6213,9 +6117,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   if (
     !ctx.page &&
-    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return', 'end', 'forget', 'track'].includes(
-      a.verb,
-    ) &&
+    !['open', 'log', 'save', 'run', 'switch', 'call', 'return', 'end', 'forget', 'track'].includes(a.verb) &&
     // A plain wait for some time needs no page.
     !(a.verb === 'wait' && a.ms !== undefined && !a.target && !a.loading) &&
     !(a.verb === 'get' && !a.get?.from?.target) &&
@@ -6241,14 +6143,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const timeout = ctx.timeout;
   const human = mode === 'human';
   switch (a.verb) {
-    case 'custom': {
-      const fn = handlers.get(a.custom!)!;
-      const { parseDescription } = await import('../describe/index.ts');
-      return fn(
-        { page, mode, locate: (d) => locate(page, parseDescription(d), mode) },
-        ...(a.args ?? []).map((x) => text(x)),
-      );
-    }
     case 'navigate': {
       if (!a.place) {
         await page.goto(textOut(a.value, 'navigated to'));
@@ -7508,7 +7402,7 @@ export async function pb(
               sentence,
               ...(opts.name ? { name: opts.name } : {}),
             };
-            const stepKit = phraseKit(allActions(plan.actions)[0] ?? { verb: 'custom' }, ctx);
+            const stepKit = phraseKit(allActions(plan.actions)[0] ?? { verb: 'group' }, ctx);
             stepKit.kinds.clear();
             await runHooks('beforeStep', stepInfo, stepKit);
             // Health checks a test, flow or step attaches: once per test, before its first step.

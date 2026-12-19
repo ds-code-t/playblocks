@@ -44,7 +44,6 @@ export function stepsFrom(r: RunRecord, entries?: Entry[]): DiffStep[] {
     ok: s.ok,
     ms: s.ms,
     ...(s.hash ? { hash: s.hash } : {}),
-    ...(s.def ? { def: s.def } : {}),
     ...(s.err ? { err: s.err } : {}),
   }));
   if (!logged.length) return fromRecord;
@@ -61,7 +60,6 @@ export function stepsFrom(r: RunRecord, entries?: Entry[]): DiffStep[] {
       ok: log.ok,
       ms: log.ms,
       ...(s.hash ? { hash: s.hash } : {}),
-      ...(s.def ? { def: s.def } : {}),
       ...(log.err ? { err: log.err } : {}),
     };
   });

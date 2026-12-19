@@ -10,12 +10,11 @@ export interface DiffStep {
   ms: number;
   err?: string;
   hash?: string;
-  def?: string;
 }
 
-/** 12 hex characters of the ordered step keys, sentence hashes and definition hashes. */
-export function scriptVersion(steps: Pick<DiffStep, 'key' | 'hash' | 'def'>[]): string {
-  const body = steps.map((s) => `${s.key}|${s.hash ?? ''}|${s.def ?? ''}`).join('\n');
+/** 12 hex characters of the ordered step keys and sentence hashes. */
+export function scriptVersion(steps: Pick<DiffStep, 'key' | 'hash'>[]): string {
+  const body = steps.map((s) => `${s.key}|${s.hash ?? ''}`).join('\n');
   return createHash('sha256').update(body).digest('hex').slice(0, 12);
 }
 
@@ -121,10 +120,10 @@ export function diverge(a: DiffStep[], b: DiffStep[], margin = 50): Divergence {
       break;
     }
   }
-  // A side with no hash or definition (a history row) is not another script on that alone.
+  // A side with no hash (a history row) is not another script on that alone.
   // The keys themselves, or hashes both sides recorded, are what make the definitions differ.
   const keysDiffer = a.map((s) => s.key).join('\n') !== b.map((s) => s.key).join('\n');
-  const bothRecorded = a.some((s) => s.hash || s.def) && b.some((s) => s.hash || s.def);
+  const bothRecorded = a.some((s) => s.hash) && b.some((s) => s.hash);
   return {
     versionA,
     versionB,

@@ -676,8 +676,8 @@ function setSection(s: ProfileSections, section: Keyed, item: string, v: unknown
 }
 
 /**
- * Load the code of the profiles in the chain (each folder's own `blocks/`: template functions and
- * steps defined with defineFunction and defineStep). Once per folder per process.
+ * Load the code of the profiles in the chain (each folder's own `blocks/`: template functions
+ * defined with defineFunction). Once per folder per process.
  */
 export async function loadProfileBlocks(name: string | undefined, cwd = process.cwd()): Promise<void> {
   for (const n of profileChain(name, cwd)) {

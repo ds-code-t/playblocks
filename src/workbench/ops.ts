@@ -141,7 +141,7 @@ const writeLineOf = (action: StepAction): string => {
   return line || writeStep(action);
 };
 
-/** Mark each step: a phrase step (with its actions) or a custom step (with the reason). */
+/** Mark each step with its reading (its actions and pieces), or with the reader's reason when the grammar does not read it. */
 function annotateSteps(model: SpecModel): void {
   eachStepReach(model.blocks, (b, reach) => {
     try {
@@ -589,11 +589,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
           ),
         );
       } catch (e) {
-        out.push({
-          line: n + 1,
-          problem: `custom step (not a built-in sentence): ${(e as Error).message}`,
-          sentence,
-        });
+        out.push({ line: n + 1, problem: (e as Error).message, sentence });
       }
       for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: n + 1, problem: p, sentence });
     }
@@ -606,7 +602,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
 const checkOp = defineOp({
   name: 'check',
   summary:
-    'Check every spec: pb() sentences the grammar does not read (custom steps), and {{ }} templates with bad syntax or unknown functions',
+    'Check every spec: pb() sentences the grammar does not read, and {{ }} templates with bad syntax or unknown functions',
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -3048,19 +3044,17 @@ const recorded = defineOp({
 
 const blocksList = defineOp({
   name: 'blocks.list',
-  summary:
-    "The project's own steps, functions, flows and exported functions, with parameters and help, read from source (never run)",
+  summary: "The project's own functions and flows, with parameters and help, read from source (never run)",
   tags: SPEC_READ,
   run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
 });
 
 const blocksWrite = defineOp({
   name: 'blocks.write',
-  summary:
-    'The builder: write a new step (defineStep with typed slots) or function (defineFunction with typed parameters) into the blocks folder',
+  summary: 'The builder: write a new function (defineFunction with typed parameters) into the blocks folder',
   tags: SPEC_WRITE,
   params: {
-    definition: { type: 'json', required: true, pos: 0, desc: '{ kind, name, help, params, body, returns }' },
+    definition: { type: 'json', required: true, pos: 0, desc: '{ name, help, params, body, returns }' },
     overwrite: { type: 'boolean' },
   },
   run(i: { definition: BuiltDefinition; overwrite?: boolean }, ctx) {
@@ -3070,7 +3064,7 @@ const blocksWrite = defineOp({
 
 const codeDefinition = defineOp({
   name: 'code.definition',
-  summary: "A project step's or function's real TypeScript, by name or sentence, to open in the code editor",
+  summary: "A project function's or flow's real TypeScript, by name, to open in the code editor",
   tags: SPEC_READ,
   params: { name: { type: 'string', required: true, pos: 0 } },
   run: (i: { name: string }, ctx) => {
@@ -3093,7 +3087,7 @@ const codeSave = defineOp({
         "only the project's own TypeScript or JavaScript files can be saved here",
         {
           possibleCause:
-            "the file may be one of PlayBlocks' built-in steps, which are read-only (a fix goes in a project step)",
+            "the file may be one of PlayBlocks' built-in steps, which are read-only (a fix goes in the project's own code)",
         },
       );
     writeFileSync(p, i.text);

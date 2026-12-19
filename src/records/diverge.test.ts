@@ -51,13 +51,13 @@ test('identical steps do not diverge, a deletion does not shift the rest, and ev
   assert.equal(foreign.diverge, undefined);
 });
 
-test('a definition hash both sides recorded marks another script; a missing hash does not', () => {
-  const full = (def: string) => [{ key: 'a.ts:1:h', title: 'hold', ok: true, ms: 10, hash: 'h', def }];
-  const d = diverge(full('d1'), full('d2'));
+test('a sentence hash both sides recorded marks another script; a missing hash does not', () => {
+  const full = (hash: string) => [{ key: 'a.ts:1', title: 'hold', ok: true, ms: 10, hash }];
+  const d = diverge(full('h1'), full('h2'));
   assert.equal(d.otherDefinition, true);
   assert.equal(d.changed.length, 0);
-  const bare = [{ key: 'a.ts:1:h', title: 'hold', ok: true, ms: 10 }];
-  assert.equal(diverge(full('d1'), bare).otherDefinition, false);
+  const bare = [{ key: 'a.ts:1', title: 'hold', ok: true, ms: 10 }];
+  assert.equal(diverge(full('h1'), bare).otherDefinition, false);
 });
 
 test('a duration counts only past the margin and half the shorter step', () => {

@@ -31,7 +31,7 @@ flows marked `{ test: true }` also run as tests.
 | `tests/19-unfilled-templates.spec.ts` | unfilled templates: a block can allow a missing reference to be sent as written |
 
 The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
-project's own steps and functions in `blocks/`.
+project's own functions in `blocks/`.
 
 ## Run it
 

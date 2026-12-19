@@ -1,15 +1,9 @@
 // The built-in step vocabulary, in human mode and in full mode: every test runs once per mode, on the
 // demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, defineStep, locateQuery, pb, profile, registerCategory, test } from 'playblocks';
+import { data, locateQuery, pb, profile, registerCategory, test } from 'playblocks';
 
 registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
-
-defineStep(/greet "(.+)"/, async ({ page }, who) => {
-  await page.evaluate((w) => {
-    document.getElementById('out')!.textContent = `hello ${w}`;
-  }, who);
-});
 
 for (const mode of ['human', 'full'] as const) {
   test.describe(`${mode} mode`, () => {
@@ -124,7 +118,7 @@ for (const mode of ['human', 'full'] as const) {
       await pb('wait for the "Shop" Heading');
     });
 
-    test('save, templates, chains, it, and custom steps', async () => {
+    test('save, templates, chains, it, and a code line', async ({ page }) => {
       const total = await pb('save the "$12.50" Text as "total"');
       expect(total).toBe('$12.50');
       expect(data.get('total')).toBe('$12.50');
@@ -133,19 +127,22 @@ for (const mode of ['human', 'full'] as const) {
       await pb('save "Ada" as "who"');
       await pb('click the "Name" Textbox, then clear it and enter "{{who}}" into it');
       await pb('ensure the "Name" Textbox is "Ada"');
-      await pb('greet "{{who}}"');
+      // The project's one-off code is a code line between the steps.
+      await page.evaluate((who) => {
+        document.getElementById('out')!.textContent = `hello ${who}`;
+      }, String(data.get('who')));
       await pb('ensure the "hello Ada" Text is visible');
     });
   });
 }
 
 // Read through the public run output (playblocks-results/), as any project can: the report shows
-// the sentence as the step title, steps carry stable keys, and a project step names the
-// definition that ran it. The tests above ran first in this file (tests in a file run in order).
+// the sentence as the step title, and steps carry stable keys. The tests above ran first in this
+// file (tests in a file run in order).
 test('run records keep each sentence, its plan, and stable keys', async () => {
   const { existsSync, readdirSync, readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
-  type St = { title: string; id?: string; def?: string };
+  type St = { title: string; id?: string };
   type Rec = { steps: St[]; events: { type: string; sentence?: string }[] };
   const find = (): Rec | undefined => {
     const root = 'playblocks-results';
@@ -159,7 +156,7 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
         const f = join(root, l, d, 'record.json');
         if (!existsSync(f)) continue;
         const r = JSON.parse(readFileSync(f, 'utf8')) as Rec;
-        if (r.steps?.some((s) => s.title === 'greet "{{who}}"')) return r;
+        if (r.steps?.some((s) => s.title === 'save "Ada" as "who"')) return r;
       }
     return undefined;
   };
@@ -175,10 +172,8 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
       : 'no playblocks-results folder: PlayBlocks records are off (a --reporter on the command line replaces the config\'s; add playblocks/reporter)',
   ).toBeTruthy();
   expect(r!.steps.some((s) => s.title === 'save the "$12.50" Text as "total"')).toBe(true);
-  const greet = r!.steps.find((s) => s.title === 'greet "{{who}}"')!;
-  expect(greet.id).toMatch(/^tests\/playblocks-self-tests\/S28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);
-  expect(greet.def).toMatch(/^[0-9a-f]{12}$/);
-  expect(r!.steps.every((s) => s.title === 'greet "{{who}}"' || !s.def)).toBe(true);
+  const who = r!.steps.find((s) => s.title === 'save "Ada" as "who"')!;
+  expect(who.id).toMatch(/^tests\/playblocks-self-tests\/S28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);
   expect(
     r!.events.some((e) => e.type === 'plan' && e.sentence?.startsWith('click the "Name" Textbox, then')),
   ).toBe(true);

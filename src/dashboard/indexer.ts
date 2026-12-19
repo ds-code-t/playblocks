@@ -15,7 +15,7 @@ import { type Description, formatDescription } from '../describe/index.ts';
 import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '8';
+export const SCHEMA_VERSION = '9';
 
 const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -26,7 +26,7 @@ CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, t
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
   commit_sha TEXT, machine TEXT, script TEXT);
 CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
-  sid TEXT, file TEXT, line INTEGER, hash TEXT, def TEXT);
+  sid TEXT, file TEXT, line INTEGER, hash TEXT);
 CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT, use TEXT);
 CREATE TABLE errors (run TEXT, scope TEXT, msg TEXT, loc TEXT, step TEXT);
 CREATE TABLE logs (run TEXT, at INTEGER, level TEXT, msg TEXT, step TEXT);
@@ -150,7 +150,7 @@ function insertLaunch(
     (l as { interrupted?: boolean }).interrupted ? 1 : 0,
   );
   const R = ins('runs', 20);
-  const S = ins('steps', 14);
+  const S = ins('steps', 13);
   const E = ins('entities', 7);
   const X = ins('errors', 5);
   const G = ins('logs', 5);
@@ -244,7 +244,6 @@ function insertLaunch(
         r.steps.map((s) => ({
           key: s.id ?? `${s.file ?? ''}:${s.line ?? 0}:${s.hash ?? ''}`,
           ...(s.hash ? { hash: s.hash } : {}),
-          ...(s.def ? { def: s.def } : {}),
         })),
       ),
     );
@@ -263,7 +262,6 @@ function insertLaunch(
         nul(s.file),
         nul(s.line),
         nul(s.hash),
-        nul(s.def),
       );
     });
     for (const e of r.entities) {

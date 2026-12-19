@@ -59,7 +59,7 @@ export type Block =
         /** A group's member lines and the writer's joiner between each pair. Display only. */
         shown?: { lines: string[]; joins: string[] };
       };
-      /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
+      /** Set when the grammar does not read the sentence: the reader's reason (it opens as text, kept exactly). */
       invalid?: string;
       /** Disabled: skip: true in its options. */
       skip?: boolean;

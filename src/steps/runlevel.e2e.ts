@@ -19,8 +19,7 @@ export default profile({
 });
 `;
 
-// The ledger's step wordings (record … in the ledger, the ledger has …) have no grammar template
-// yet (tech debt, docs/plan.md); the tests use the public calls.
+// The ledger is the library's calls and a flow's option.
 const SPEC = `import { flow, ledger, recordInLedger, test } from 'playblocks';
 const pay = flow('Pay', { ledger: 'payments' }, async () => { throw new Error('card declined'); });
 test('writes and reads the ledger', async ({ page }) => {

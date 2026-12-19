@@ -354,18 +354,6 @@ export default class PlayBlocksReporter implements Reporter {
         step: e.step,
         at: e.at,
       }));
-    // pb() steps say which project step definitions (defineStep) ran them.
-    for (const e of events) {
-      if (e.type !== 'plan') continue;
-      const defs = ((e.plan as { custom?: string }[]) ?? [])
-        .filter((a) => a.custom)
-        .map((a) => shortHash(a.custom!));
-      if (!defs.length) continue;
-      const s = st.steps.find(
-        (x) => x.title === e.sentence && (x.path === e.step || x.path.endsWith(String(e.sentence))),
-      );
-      if (s) s.def = defs.join(',');
-    }
     const ids = entities.map((e) => e.id);
     const errors: ErrorRecord[] = [
       ...events

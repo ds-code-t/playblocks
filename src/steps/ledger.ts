@@ -13,7 +13,8 @@
 // - Shared through the dashboard's own publishing path: publishing adds the run files to the
 //   target's `ledger/` and brings the target's files back into `shared/`, so every machine reads
 //   all of them. Live sharing within a run is the cross-test map.
-import { cleanUp, localResults } from '../records/index.ts';
+import { onFlowFail } from '../data/index.ts';
+import { cleanUp, localResults, recordEvent } from '../records/index.ts';
 import {
   appendFileSync,
   existsSync,
@@ -242,3 +243,18 @@ export async function recordIfFails<T>(
     throw e;
   }
 }
+
+// A flow with { ledger: 'account service' } records its failure once, where it happens.
+onFlowFail((name, opts, error) => {
+  if (!opts.ledger || !error || typeof error !== 'object' || recorded.has(error)) return;
+  recorded.add(error);
+  const key = typeof opts.ledger === 'string' ? opts.ledger : opts.ledger.key;
+  const text =
+    typeof opts.ledger === 'object' && opts.ledger.text
+      ? opts.ledger.text
+      : `${name} failed: ${(error as Error).message?.split('\n')[0] ?? String(error)}`;
+  try {
+    ledgerWrite(key, text, { flow: name });
+    recordEvent({ type: 'log', level: 'warn', msg: `ledger: ${key}: ${text}` });
+  } catch {}
+});

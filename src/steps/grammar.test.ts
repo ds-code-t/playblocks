@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main } from '../cli/index.ts';
-import { PHRASES, parseSentence, registerSentence, writeLine } from './index.ts';
-
-const one = (s: string) => {
-  const p = parseSentence(s);
-  assert.equal(p.actions.length, 1, s);
-  return p.actions[0];
-};
+import { PHRASES, parseSentence, writeLine } from './index.ts';
 
 test('playblocks parse', async () => {
   const env = await main(['parse', 'click', 'the', '"Save"', 'Button'], {
@@ -47,25 +41,4 @@ test("every action is explained by a word of the registry, and every one of Play
       `no word of the registry explains ${v.verb} (${v.words.join(', ')})`,
     );
   for (const f of queryFunctionNames()) assert.ok(FUNCTION_HELP[f], `no help for $${f}`);
-});
-
-test('a line has one reading: a project pattern that overlaps the grammar or another pattern is an error', () => {
-  registerSentence('custom:zed-own', /wiggle the "Zed" widget/);
-  assert.equal(one('wiggle the "Zed" widget').custom, 'custom:zed-own');
-  registerSentence('custom:zed-clash', /click the "Zed" Button/);
-  assert.throws(
-    () => parseSentence('click the "Zed" Button'),
-    /the grammar reads, and the project step .* matches it too/,
-  );
-  registerSentence('custom:zed-over', /click the "Zed2" Button/, { override: true });
-  assert.equal(one('click the "Zed2" Button').custom, 'custom:zed-over');
-  registerSentence('custom:zed-twin', /wiggle the "(\w+)" widget/);
-  assert.throws(() => parseSentence('wiggle the "Zed" widget'), /matches 2 project steps/);
-  assert.equal(one('wiggle the "Yod" widget').custom, 'custom:zed-twin');
-});
-
-test('a project pattern registered again under its name is redefined, not added twice', () => {
-  registerSentence('custom:again', /twirl the "(\w+)" knob/);
-  registerSentence('custom:again', /twirl the "(\w+)" knob/);
-  assert.equal(one('twirl the "A" knob').custom, 'custom:again');
 });

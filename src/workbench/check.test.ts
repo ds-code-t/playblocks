@@ -45,7 +45,9 @@ test('keys, check, and bookmark through the CLI', async (t) => {
   assert.equal(ex.value, 'Ada');
   assert.deepEqual(ex.refs[0].layers, ['data']);
   const problems = (await cli('check')).items as { line: number; problem: string }[];
-  assert.ok(problems.some((p) => p.line === 5 && /custom step/.test(p.problem)));
+  assert.ok(
+    problems.some((p) => p.line === 5 && /^cannot read "dance with the "Save" Button": /.test(p.problem)),
+  );
   assert.ok(problems.some((p) => p.line === 6 && /unknown function "nope"/.test(p.problem)));
   // keys.write changes one value and keeps comments.
   writeFileSync(join(cwd, 'data', 'users.yaml'), '# people\nadmin:\n  name: Ada # the owner\n');
@@ -148,10 +150,10 @@ test("check reads each step with the grammar of the blocks around it: a block's 
   );
   // Inside the block and after the statement it reads; outside the block it does not; the clash is refused.
   assert.equal(problems.length, 2, JSON.stringify(problems));
-  assert.match(problems[0], /^6 custom step/);
-  assert.match(problems[1], /^14 custom step/);
+  assert.match(problems[0], /^6 cannot read /);
+  assert.match(problems[1], /^14 /);
   assert.match(
     (r.items as { problem: string }[])[1].problem,
-    /a block's own profile's grammar does not load: "click" is already a word/,
+    /^a block's own profile's grammar does not load: "click" is already a word/,
   );
 });

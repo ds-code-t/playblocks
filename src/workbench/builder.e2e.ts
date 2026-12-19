@@ -1,4 +1,4 @@
-// The add-step picker, the builder, the project's own code (definitions, argument pills), text and
+// The add-step picker, the function builder, the project's own code (definitions, argument pills), text and
 // blocks toggles, and the data view (unlock warning, copy key handling, rename everywhere).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,14 +32,12 @@ test('the picker, the builder, definitions, text toggles and the data view', asy
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'b.spec.ts': SPEC,
-    'blocks/theme.ts': `import { defineStep, pb } from 'playblocks';
+    'blocks/shout.ts': `import { defineFunction } from 'playblocks';
 
-defineStep('set the {theme} theme', {
-  help: 'Pick a colour theme.',
-  slots: { theme: { type: 'choice', values: ['Light', 'Dark'] } },
-}, async ({ page }, theme) => {
-  await pb('click the "Theme" Button');
-});
+defineFunction('shout', {
+  help: 'Capitals and an exclamation mark.',
+  params: [{ name: 'text', type: 'text' }],
+}, (text: string) => \`\${text.toUpperCase()}!\`);
 `,
     'data/admin.yaml': '$key: adminUser\nurl: https://example.com\n',
   });
@@ -71,12 +69,12 @@ defineStep('set the {theme} theme', {
   });
   await page.keyboard.press('/');
   await page.waitForSelector('#picker[open]');
-  // Built-in phrases, the project's own steps (read from source, with help) and control blocks.
+  // The grammar's phrases, the project's own functions (read from source, with help) and control blocks.
   const groups = await page.locator('#picker-list .group').allTextContents();
-  for (const g of ['Phrase', 'Project step', 'Control']) assert.ok(groups.includes(g), g);
+  for (const g of ['Phrase', 'Function', 'Control']) assert.ok(groups.includes(g), g);
   assert.match(
     (await page.textContent('#picker-list')) ?? '',
-    /set the "theme" theme[\s\S]*Pick a colour theme/,
+    /\$shout\(text\)[\s\S]*Capitals and an exclamation mark/,
   );
   await page.fill('#picker-q', 'click the "Agree" Checkbox');
   await page.waitForSelector('#picker-list li .group:text("Sentence")');
@@ -109,38 +107,30 @@ defineStep('set the {theme} theme', {
   );
   assert.ok(asText.includes('click the "Save" Button, then wait for 2 seconds'), String(asText));
 
-  // The builder: a step with a typed slot and a body from blocks, written into blocks/.
+  // The builder: a function with a typed parameter and its code, written into blocks/.
   await clickMoved(page, '#build');
   await page.waitForSelector('#builder[open]');
-  await page.fill('#builder-name', 'pick the {size} size');
-  await page.fill('#builder-help', 'Choose a size.');
-  await page.evaluate(() => {
-    const w = window as any;
-    const ws = w.pbBuilderWorkspace;
-    const b = ws.newBlock('pb_step');
-    b.setFieldValue('click the "{{size}}" Button', 'SENTENCE');
-    b.initSvg();
-    b.render();
-    // Into the new step's root block: what it holds is the step's body.
-    w.pbBlocks.rootOf(ws).getInput('BODY').connection.connect(b.previousConnection);
-  });
+  await page.fill('#builder-name', 'initials');
+  await page.fill('#builder-help', 'The first letters of a name.');
+  await page.fill('#builder-code', "return text.split(' ').map((w) => w[0]).join('');");
   await page.click('#builder-save');
   await page.waitForFunction(() => /Saved blocks\//.test(document.querySelector('#status')!.textContent!));
-  const built = readFileSync(join(dir, 'blocks', 'pick-the-size-size.ts'), 'utf8');
-  assert.match(built, /defineStep\(\n {2}'pick the \{size\} size',/);
-  assert.match(built, /size: \{ type: 'text' \}/);
-  assert.match(built, /data\.set\('size', size\);\n {4}await pb\('click the "\{\{size\}\}" Button'\);/);
+  const built = readFileSync(join(dir, 'blocks', 'initials.ts'), 'utf8');
+  assert.match(built, /defineFunction\(\n {2}'initials',/);
+  assert.match(built, /help: 'The first letters of a name\.',/);
+  assert.match(built, /\{ name: 'text', type: 'text' \},/);
+  assert.match(built, /\(text\) => \{\n {4}return text\.split/);
   // It is in the picker now.
   await page.keyboard.press('/');
   await page.waitForSelector('#picker[open]');
-  await page.fill('#picker-q', 'pick the');
-  await page.waitForSelector('#picker-list li:has-text("pick the \\"size\\" size")');
+  await page.fill('#picker-q', 'initials');
+  await page.waitForSelector('#picker-list li:has-text("$initials(text)")');
   await page.click('#picker button[value="cancel"]');
 
-  // The project's own step opens its real TypeScript.
-  await page.evaluate(() => (window as any).pbOpenDefinition('set the {theme} theme'));
+  // The project's own function opens its real TypeScript.
+  await page.evaluate(() => (window as any).pbOpenDefinition('shout'));
   await page.waitForSelector('#editor[open]');
-  assert.match((await page.textContent('#editor-title')) ?? '', /blocks\/theme\.ts:3/);
+  assert.match((await page.textContent('#editor-title')) ?? '', /blocks\/shout\.ts:3/);
   await page.click('#editor button[value="cancel"]');
 
   // The data view: a copy can't keep a $key: remove it, or a new key (red until unique).

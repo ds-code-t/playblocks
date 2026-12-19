@@ -1279,44 +1279,26 @@
   /** The info icons: the help text from the schema, shown in the status line. */
 
   // ---- the add-step picker: +, / and Enter open one searchable list ----
-  // Type a sentence (read live by the grammar), or pick a built-in phrase, a project step, a flow,
+  // Type a sentence (read live by the grammar), or pick a phrase, a project function, a flow,
   // a service call, data, or a control block. Each entry shows its help. A new phrase goes after
   // the row it was added from; a new step after the selected block.
   async function pickerEntries() {
     const sc = window.pbSchema || {};
     const out = [];
-    // The project's own steps and functions, read from source (never run), with their help.
-    const projectSteps = [...(sc.steps || [])];
+    // The project's own functions, read from source (never run), with their help.
     try {
       const defs = await call('blocks.list');
       for (const d of defs) {
-        if (d.kind === 'step' && !projectSteps.some((x) => x.sentence === d.sentence)) projectSteps.push(d);
-        else if (d.kind === 'function') {
-          const args = d.params.map((p) => p.name).join(', ');
-          out.push({
-            group: 'Function',
-            label: `$${d.name}(${args})`,
-            help: d.help || '',
-            sentence: `save "{{$${d.name}(${args})}}" as "${d.name}"`,
-          });
-        }
+        if (d.kind !== 'function') continue;
+        const args = d.params.map((p) => p.name).join(', ');
+        out.push({
+          group: 'Function',
+          label: `$${d.name}(${args})`,
+          help: d.help || '',
+          sentence: `save "{{$${d.name}(${args})}}" as "${d.name}"`,
+        });
       }
     } catch {}
-    for (const st of projectSteps)
-      out.push({
-        group: 'Project step',
-        label: st.sentence.replace(/\{(\w+)\}/g, '"$1"'),
-        help: [
-          st.help,
-          ...Object.entries(st.slots || {}).map(
-            ([k, v]) => `${k}: ${v.type}${v.values ? ` (${v.values.join(', ')})` : ''}`,
-          ),
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        sentence: st.sentence.replace(/\{(\w+)\}/g, (_m, k) => `"${st.slots?.[k]?.values?.[0] ?? ''}"`),
-        text: true,
-      });
     try {
       const keys = await call('keys.list');
       for (const k of keys) {
@@ -2703,30 +2685,8 @@
     id: 'pb_definition',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
     displayText: 'Open the definition',
-    preconditionFn: (s) =>
-      s.block && (s.block.type === 'pb_call' || s.block.type === 'pb_step') ? 'enabled' : 'hidden',
-    callback: async (s) => {
-      const b = s.block;
-      if (b.type === 'pb_call') return openDefinition(b.getFieldValue('NAME'));
-      // A project step: find the definition whose sentence matches.
-      const defs = await call('blocks.list');
-      const sentence = b.getFieldValue('SENTENCE');
-      const hit = defs.find(
-        (d) =>
-          d.kind === 'step' &&
-          new RegExp(
-            `^${d.sentence
-              .split(/(\{\w+\})/)
-              .map((x) =>
-                /^\{\w+\}$/.test(x) ? `(?:"[^"]*"|'[^']*')` : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-              )
-              .join('')}$`,
-            'i',
-          ).test(sentence),
-      );
-      if (hit) openDefinition(hit.sentence);
-      else status("This sentence is not one of the project's own steps (built-in steps are read-only)", true);
-    },
+    preconditionFn: (s) => (s.block && s.block.type === 'pb_call' ? 'enabled' : 'hidden'),
+    callback: (s) => openDefinition(s.block.getFieldValue('NAME')),
     weight: 3,
   });
   // Every step can be shown as its text or as blocks.
@@ -2900,59 +2860,34 @@
     weight: 210,
   });
 
-  // ---- the builder (one shared model): name, typed parameters with help, a body built from
-  // blocks, an optional return; saving writes an ordinary defineStep / defineFunction into blocks/.
-  let bws;
+  // ---- the builder: a new function's name, typed parameters with help, its code and what it
+  // returns; saving writes an ordinary defineFunction into blocks/.
   function openBuilder() {
     const dlg = $('#builder');
     const st = {
-      kind: 'step',
-      name: 'set the {theme} theme',
+      name: 'myFunction',
       help: '',
-      params: [{ name: 'theme', type: 'choice', help: '', values: 'Light, Dark' }],
+      params: [{ name: 'text', type: 'text', help: '', values: '' }],
       body: '',
       returns: '',
     };
-    const syncParams = () => {
-      if (st.kind !== 'step') return;
-      const names = (st.name.match(/\{(\w+)\}/g) ?? []).map((x) => x.slice(1, -1));
-      st.params = names.map(
-        (n) => st.params.find((p) => p.name === n) ?? { name: n, type: 'text', help: '', values: '' },
-      );
-    };
-    // A slot's types: the library's (SLOT_TYPES, src/steps/run.ts), from the schema.
-    const TYPES = window.pbSchema?.slotTypes ?? [];
+    // A parameter's types: the library's (PARAM_TYPES, src/steps/blocks.ts), from the schema.
+    const TYPES = window.pbSchema?.paramTypes ?? [];
     const drawB = () =>
       draw(
-        html`<label>Make a <select id="builder-kind" @change=${(e) => {
-          st.kind = e.target.value;
-          if (st.kind === 'function' && /\s|\{/.test(st.name)) st.name = 'myFunction';
-          if (st.kind === 'step' && !/\s/.test(st.name)) st.name = 'do the {thing}';
-          syncParams();
-          drawB();
-          $('#builder-ws').hidden = st.kind !== 'step';
-        }}><option value="step" ?selected=${st.kind === 'step'}>step (a sentence)</option><option value="function" ?selected=${st.kind === 'function'}>function ($name in templates)</option></select></label>
-          <span class="info" title="A step is a sentence with {slots}; a function returns a value and is used as $name(...) inside {{ }}.">ⓘ</span><br>
-          <label>${st.kind === 'step' ? 'Sentence, with {slots}' : 'Name'} <input id="builder-name" size="40" .value=${live(st.name)} @input=${(
-            e,
-          ) => {
-            st.name = e.target.value;
-            syncParams();
-            drawB();
-          }}></label><br>
+        html`<label>Name <input id="builder-name" size="40" .value=${live(st.name)} @input=${(e) => {
+          st.name = e.target.value;
+        }}></label>
+          <span class="info" title="A function returns a value and is used as $name(...) inside {{ }}.">ⓘ</span><br>
           <label>Help <input id="builder-help" size="50" .value=${live(st.help)} @input=${(e) => {
             st.help = e.target.value;
           }}></label>
-          <table class="params"><tr><th>${st.kind === 'step' ? 'Slot' : 'Parameter'}</th><th>Type</th><th>Help</th><th>Choices</th></tr>
+          <table class="params"><tr><th>Parameter</th><th>Type</th><th>Help</th><th>Choices</th></tr>
           ${st.params.map(
             (p, n) => html`<tr>
-              <td>${
-                st.kind === 'step'
-                  ? p.name
-                  : html`<input size="10" .value=${live(p.name)} @input=${(e) => {
-                      p.name = e.target.value;
-                    }}>`
-              }</td>
+              <td><input size="10" .value=${live(p.name)} @input=${(e) => {
+                p.name = e.target.value;
+              }}></td>
               <td><select @change=${(e) => {
                 p.type = e.target.value;
                 drawB();
@@ -2966,29 +2901,21 @@
                       p.values = e.target.value;
                     }}>`
                   : ''
-              }${
-                st.kind === 'function'
-                  ? html`<button type="button" @click=${() => {
-                      st.params.splice(n, 1);
-                      drawB();
-                    }}>×</button>`
-                  : ''
-              }</td></tr>`,
+              }<button type="button" @click=${() => {
+                st.params.splice(n, 1);
+                drawB();
+              }}>×</button></td></tr>`,
           )}</table>
-          ${
-            st.kind === 'function'
-              ? html`<button type="button" @click=${() => {
-                  st.params.push({ name: `p${st.params.length + 1}`, type: 'text', help: '', values: '' });
-                  drawB();
-                }}>Add a parameter</button>
+          <button type="button" @click=${() => {
+            st.params.push({ name: `p${st.params.length + 1}`, type: 'text', help: '', values: '' });
+            drawB();
+          }}>Add a parameter</button>
           <label>Body (TypeScript) <textarea id="builder-code" rows="4" .value=${live(st.body)} @input=${(
             e,
           ) => {
             st.body = e.target.value;
-          }}></textarea></label>`
-              : html`<p class="muted">Body: build it from blocks below; the slots are names you can use as {{slot}}.</p>`
-          }
-          <label>${st.kind === 'step' ? 'Return (optional template)' : 'Returns (help)'} <input id="builder-return" size="30" .value=${live(st.returns)} @input=${(
+          }}></textarea></label>
+          <label>Returns (help) <input id="builder-return" size="30" .value=${live(st.returns)} @input=${(
             e,
           ) => {
             st.returns = e.target.value;
@@ -2998,51 +2925,8 @@
     drawB();
     dlg.returnValue = '';
     dlg.showModal();
-    $('#builder-ws').hidden = false;
-    if (!bws)
-      bws = Blockly.inject('builder-ws', {
-        theme: window.pbTheme,
-        toolbox: {
-          kind: 'flyoutToolbox',
-          contents: ['pb_line', 'pb_step', 'pb_group', 'pb_if', 'pb_code'].map((type) => ({
-            kind: 'block',
-            type,
-          })),
-        },
-        trashcan: true,
-        zoom: { startScale: 0.75 },
-      });
-    else bws.clear();
-    window.pbBlocks.watchRoot(bws, { note: (m) => status(m) });
-    // The root holds the new step's steps; it is not written itself.
-    const broot = bws.newBlock('pb_holder');
-    broot.initSvg();
-    broot.render();
-    broot.moveBy(16, 16);
-    window.pbBlocks.setRoot(bws, broot, 'the new step does');
-    window.pbBuilderWorkspace = bws;
     $('#builder-save').onclick = async () => {
-      let body = st.body;
-      if (st.kind === 'step') {
-        // A block left loose is never dropped: it goes into the step or is deleted first.
-        const loose = window.pbBlocks.looseOf(bws).length;
-        if (loose) {
-          status(
-            `${loose} ${loose === 1 ? 'block lies' : 'blocks lie'} loose beside the new step: put ${loose === 1 ? 'it' : 'them'} in the step or delete ${loose === 1 ? 'it' : 'them'} first`,
-            true,
-          );
-          return;
-        }
-        const blocks = [];
-        for (let b = broot.getInputTargetBlock('BODY'); b; b = b.getNextBlock())
-          blocks.push(window.pbBlocks.toModel(b));
-        const [{ text }] = await call('spec.emit', {
-          model: { blocks: blocks.map((m) => ({ ...m, raw: undefined })), trailer: '' },
-        });
-        body = text.trim();
-      }
       const definition = {
-        kind: st.kind,
         name: st.name.trim(),
         help: st.help.trim() || undefined,
         params: st.params.map((p) => ({
@@ -3058,7 +2942,7 @@
               }
             : {}),
         })),
-        body,
+        body: st.body,
         returns: st.returns.trim() || undefined,
       };
       try {

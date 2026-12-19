@@ -260,8 +260,7 @@ window.pbBlocks = (() => {
   const BLOCK_HELP = {
     pb_test: 'A test: its steps run in a fresh browser; the second field lists what it uses ({ page }).',
     pb_describe: 'A group of tests that share a title.',
-    pb_step:
-      'A step as text: a sentence PlayBlocks reads, or a project step; the second field saves what it returns.',
+    pb_step: 'A step as text: a sentence PlayBlocks reads; the second field saves what it returns.',
     pb_group:
       'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
     pb_flow: 'A flow: a named, reusable set of steps with parameters.',
@@ -1268,7 +1267,7 @@ window.pbBlocks = (() => {
       this.setMovable(false);
     },
   };
-  // A root that holds steps and is never saved: the scratch area, a new step's body.
+  // A root that holds steps and is never saved: the scratch area.
   B.Blocks.pb_holder = {
     init() {
       this.setColour('#4b5563');
@@ -1887,8 +1886,8 @@ window.pbBlocks = (() => {
         }
         b.setFieldValue(m.sentence, 'SENTENCE');
         b.setFieldValue(m.saveAs || '', 'SAVEAS');
-        // A sentence the grammar does not read is a custom step: kept exactly, with the reason.
-        if (m.invalid) b.setWarningText?.(`Custom step (not a built-in phrase): ${m.invalid}`);
+        // A sentence the grammar does not read is kept exactly, with the reader's reason.
+        if (m.invalid) b.setWarningText?.(m.invalid);
         break;
       case 'group':
         b.setFieldValue(m.title, 'TITLE');

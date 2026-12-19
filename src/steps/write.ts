@@ -866,8 +866,7 @@ export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: Ste
   let out = '';
   actions.forEach((a, i) => {
     const same = typed && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
-    const text =
-      same && typed ? typed.phrases[i] : a.verb === 'custom' ? (typed?.phrases[i] ?? '') : writeStep(a);
+    const text = same && typed ? typed.phrases[i] : writeStep(a);
     const prev = actions[i - 1];
     const join = a.gesture
       ? ' -> '

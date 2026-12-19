@@ -22,8 +22,8 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `audit.report` | The full Lighthouse report of an audit, as HTML (the report path that audit returned) | `npx playblocks audit.report <file>` |
 | `ax.query` | Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules | `npx playblocks ax.query` |
 | `batch` | Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused | `npx playblocks batch <entries>` |
-| `blocks.list` | The project's own steps, functions, flows and exported functions, with parameters and help, read from source (never run) | `npx playblocks blocks.list` |
-| `blocks.write` | The builder: write a new step (defineStep with typed slots) or function (defineFunction with typed parameters) into the blocks folder | `npx playblocks blocks.write <definition>` |
+| `blocks.list` | The project's own functions and flows, with parameters and help, read from source (never run) | `npx playblocks blocks.list` |
+| `blocks.write` | The builder: write a new function (defineFunction with typed parameters) into the blocks folder | `npx playblocks blocks.write <definition>` |
 | `bookmark` | Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept | `npx playblocks bookmark <file> <line>` |
 | `call` | Run a named service call (REST, SOAP, database) | `npx playblocks call <name>` |
 | `calls.list` | List service call definitions with protocol and effect | `npx playblocks calls.list` |
@@ -48,10 +48,10 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `chat.send` | Send the person a chat message (in the page, or the Workbench chat window) | `npx playblocks chat.send <text>` |
 | `chat.share` | The person shares a picture of a window or the screen with the agent (chat window) | `npx playblocks chat.share --data <data>` |
 | `chat.wait` | Wait for the person's next reply (other operations keep working meanwhile) | `npx playblocks chat.wait` |
-| `check` | Check every spec: pb() sentences the grammar does not read (custom steps), and {{ }} templates with bad syntax or unknown functions | `npx playblocks check [file]` |
+| `check` | Check every spec: pb() sentences the grammar does not read, and {{ }} templates with bad syntax or unknown functions | `npx playblocks check [file]` |
 | `clip.list` | The project's clips (clips/<name>/clip.json) | `npx playblocks clip.list` |
 | `clip.make` | Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>" | `npx playblocks clip.make <run> --name <name>` |
-| `code.definition` | A project step's or function's real TypeScript, by name or sentence, to open in the code editor | `npx playblocks code.definition <name>` |
+| `code.definition` | A project function's or flow's real TypeScript, by name, to open in the code editor | `npx playblocks code.definition <name>` |
 | `code.save` | Save a project source file edited in the Workbench (the project's own code only; never PlayBlocks' built-in steps) | `npx playblocks code.save <file> --text <text>` |
 | `config.show` | Show the merged configuration and where each value came from | `npx playblocks config.show [key]` |
 | `control.release` | Hand input control back (nobody claims it) | `npx playblocks control.release` |
@@ -206,7 +206,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `payload.tree` | A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype) | `npx playblocks payload.tree [file]` |
 | `perf.insights` | The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file | `npx playblocks perf.insights` |
 | `perf.trace` | Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON | `npx playblocks perf.trace <action>` |
-| `phrases` | Every sentence form the step grammar reads, with an example of each (plus project sentences) | `npx playblocks phrases` |
+| `phrases` | Every sentence form the step grammar reads, with an example of each | `npx playblocks phrases` |
 | `phrases.schema` | The step grammar as data (verbs, slots, the words by kind, the claims a check can make, actors, categories), for building blocks | `npx playblocks phrases.schema` |
 | `point` | Ask the person to click an element; returns its ref, role, name, and identity | `npx playblocks point [prompt]` |
 | `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective Pega --section types --inherited` |

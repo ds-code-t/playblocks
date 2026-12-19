@@ -7,7 +7,7 @@
 //    describe the present: none holds a history word.
 // 3. Every step sentence in examples/, guide/ and the hand-written docs is read by the grammar in
 //    force for it: each example project's own (its grammar.json and profiles, the grammar the blocks
-//    around a step give, its selectors, actors, element types and project steps), and the shipped
+//    around a step give, its selectors, actors and element types), and the shipped
 //    grammar for the guide and the docs. A sentence a
 //    test expects to be refused (`expect(pb('…')).rejects.toThrow(/…/)`) is refused by the reader,
 //    with a message that matches what the test expects.
@@ -52,7 +52,6 @@ import YAML from 'yaml';
 import { buildTables, type Engine, lex, lookup, parse as parseWords, read } from '../src/backbone/index.ts';
 import { makesOf } from '../src/backbone/lookup.ts';
 import {
-  defineStep,
   loadActorFiles,
   loadSelectorFiles,
   parseSentence,
@@ -269,10 +268,8 @@ function literal(n: Node): unknown {
   }
 }
 
-/** What a project file defines that the grammar in force reads with: its steps and its element types. */
+/** What a project file defines that the grammar in force reads with: its element types. */
 interface ProjectWords {
-  /** `defineStep(pattern, …)`: the pattern. */
-  steps: (string | RegExp)[];
   /** `registerCategory(name, definition)`: written as literals. */
   categories: { name: string; def: Record<string, unknown> }[];
 }
@@ -280,7 +277,6 @@ interface ProjectWords {
 /** The step sentences of a TypeScript or JavaScript file, and the project words it defines. */
 export function sentencesInCode(file: string, text: string): { sentences: StepSentence[] } & ProjectWords {
   const sentences: StepSentence[] = [];
-  const steps: (string | RegExp)[] = [];
   const categories: ProjectWords['categories'] = [];
   const ast = parse(text, {
     sourceType: 'module',
@@ -312,11 +308,6 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
         if (c !== undefined && check)
           sentences.push({ file, line: (check.loc as { start: { line: number } }).start.line, sentence: c });
       }
-      if (name === 'defineStep' && first) {
-        if (first.type === 'StringLiteral') steps.push(first.value as string);
-        else if (first.type === 'RegExpLiteral')
-          steps.push(new RegExp(first.pattern as string, first.flags as string));
-      }
       if (name === 'registerCategory' && first?.type === 'StringLiteral') {
         const def = literal((n.arguments as Node[])[1] ?? { type: 'ObjectExpression', properties: [] });
         if (def && typeof def === 'object')
@@ -331,7 +322,7 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
     }
   };
   visit(ast.program as unknown as Node, []);
-  return { sentences, steps, categories };
+  return { sentences, categories };
 }
 
 /** The step sentences of a Markdown page: the `pb('…')` and `pb.test('…')` calls in its code. */
@@ -659,7 +650,6 @@ async function readAll(
       await loadSelectorFiles(at);
     }
     const found: { s: StepSentence; grammar: Record<string, unknown>[][] }[] = [];
-    const steps: ProjectWords['steps'] = [];
     const categories: ProjectWords['categories'] = [];
     const pages: { file: string; text: string }[] = [];
     const teaching = new Set(teachingPages(files));
@@ -667,7 +657,6 @@ async function readAll(
       const text = readFileSync(join(root, f), 'utf8');
       if (/\.(ts|mts|mjs|js)$/.test(f)) {
         const r = sentencesInCode(f, text);
-        steps.push(...r.steps);
         categories.push(...r.categories);
         // The grammar the blocks around each step give, matched to the steps in document order.
         const scoped = new Map<string, Record<string, unknown>[][]>();
@@ -684,11 +673,8 @@ async function readAll(
         if (teaching.has(f)) pages.push({ file: f, text });
       } else if (/\.ya?ml$/.test(f)) for (const s of sentencesInYaml(f, text)) found.push({ s, grammar: [] });
     }
-    // The project's own steps, as the project defines them (they run when the grammar does not read a line).
-    if (project) {
-      for (const c of categories) registerCategory(c.name, c.def as never);
-      for (const p of steps) defineStep(p, () => undefined);
-    }
+    // The project's own element types, as the project defines them.
+    if (project) for (const c of categories) registerCategory(c.name, c.def as never);
     into.count.sentences += found.length;
     for (const { s, grammar } of found) {
       const why = refusal(s.sentence, grammar.shift() ?? []);

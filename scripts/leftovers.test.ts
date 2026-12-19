@@ -33,15 +33,13 @@ const CLEAN = {
   'guide/README.md':
     'Steps are sentences: `await pb(\'click the "Save" Button\')`. Back to [the top](../AGENTS.md#top).\n',
   'examples/shop/package.json': '{ "name": "shop" }\n',
-  'examples/shop/blocks/theme.ts':
-    "import { defineStep, registerCategory } from 'playblocks';\n" +
-    "registerCategory('Price Tag', { query: 'css=.price' });\n" +
-    "defineStep('set the {theme} theme', async () => {});\n",
+  'examples/shop/blocks/types.ts':
+    "import { registerCategory } from 'playblocks';\n" +
+    "registerCategory('Price Tag', { query: 'css=.price' });\n",
   'examples/shop/tests/a.spec.ts':
     "import { expect } from '@playwright/test';\nimport { pb, test } from 'playblocks';\n" +
     "test('a', async () => {\n" +
     "  await pb('navigate to \"' + site + '/a.html\"');\n" +
-    '  await pb(\'set the "Dark" theme\');\n' +
     '  await pb(\'click the "Total" Price Tag\');\n' +
     "  if (await pb.test('the \"Cookie\" Button is visible')) await pb('click it');\n" +
     '  await expect(pb(\'wobble the "Save" Button\')).rejects.toThrow(/"wobble" is not a known word/);\n' +
@@ -83,7 +81,7 @@ test('rule 2: a hand-written doc that holds a history word', (t) => {
   ]);
 });
 
-test('rule 3: a step sentence (examples, guide, docs) the grammar in force does not read, a project step that overlaps it, and a refusal that says the wrong thing', async (t) => {
+test('rule 3: a step sentence (examples, guide, docs) the grammar in force does not read, and a refusal that says the wrong thing', async (t) => {
   const dir = repo(t, {
     ...CLEAN,
     'guide/writing.md': 'Write `await pb(\'clack the "Save" Button\')`.\n',
@@ -95,15 +93,12 @@ test('rule 3: a step sentence (examples, guide, docs) the grammar in force does 
       '  await expect(pb(\'wobble the "Save" Button\')).rejects.toThrow();\n' +
       '  await expect(pb(\'wobble the "Save" Button\')).rejects.toThrow(/no such button/);\n' +
       '  await pb(\'{{verb}} the "Save" Button\', { dynamic: true });\n' +
-      "  await pb('reload the page');\n" +
       '});\n',
-    // A project step whose pattern the grammar reads too: the line would have two readings.
-    'examples/shop/blocks/reload.ts': "defineStep('reload the page', async () => {});\n",
     'examples/shop/data/apps/crm.yaml': 'login:\n  check: \'ensure the "Home" Heading is shwon\'\n',
   });
   const p = await unreadSentences(dir);
   const at = (prefix: string) => p.filter((x) => x.startsWith(prefix));
-  assert.equal(p.length, 7, p.join('\n'));
+  assert.equal(p.length, 6, p.join('\n'));
   assert.equal(at('README.md:2: clack it').length, 1);
   assert.equal(at('guide/writing.md:1: clack the "Save" Button').length, 1);
   assert.equal(at('examples/shop/tests/b.spec.ts:4: click the "Total" Price Label').length, 1);
@@ -111,10 +106,6 @@ test('rule 3: a step sentence (examples, guide, docs) the grammar in force does 
   assert.match(
     at('examples/shop/tests/b.spec.ts:6:')[0],
     /expects \/no such button\/; the reader says: .*"wobble"/,
-  );
-  assert.match(
-    at('examples/shop/tests/b.spec.ts:8: reload the page')[0],
-    /the grammar reads, and the project step/,
   );
   assert.equal(at('examples/shop/data/apps/crm.yaml:2: ensure the "Home" Heading is shwon').length, 1);
 });
@@ -162,9 +153,9 @@ test('rule 4: a piece the grammar reads as no line and as no piece is listed wit
     'docs/plan.md': `# The plan\n\n${wrong}`,
     'docs/open-items.md': wrong,
     'docs/review/report.md': wrong,
-    // A project's page is read with the project's own words: its element type and its step.
+    // A project's page is read with the project's own words: its element type.
     'examples/shop/README.md':
-      'Its own words: `the "Total" Price Tag` and `set the "Dark" theme`. Wrong: `the Price Tag "Total" the`.\n',
+      'Its own words: `the "Total" Price Tag`. Wrong: `the Price Tag "Total" the`.\n',
   });
   const p = await unreadPieces(dir);
   const at = (prefix: string) => p.filter((x) => x.startsWith(prefix));

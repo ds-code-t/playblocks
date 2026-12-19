@@ -1,8 +1,8 @@
 // Reading the project's own code for the Workbench: source text only, through the Babel parser, never
-// running it. It finds the project's steps (defineStep), functions (defineFunction), flows and plain
-// exported functions, with their parameters and help, so the Workbench can show them as blocks with
-// argument pills and open their real TypeScript. The builder writes new ones as ordinary defineStep /
-// defineFunction code into blocks/.
+// running it. It finds the project's functions (defineFunction), flows and plain functions, with
+// their parameters and help, so the Workbench can show them as blocks with argument pills and open
+// their real TypeScript. The builder writes a new function as ordinary defineFunction code into
+// blocks/.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
@@ -17,12 +17,10 @@ type N = { type: string; start: number; end: number; loc?: { start: { line: numb
 >;
 
 interface Definition {
-  kind: 'step' | 'function' | 'flow' | 'code';
-  /** The function's name, or a step's sentence. */
+  kind: 'function' | 'flow' | 'code';
+  /** The function's or the flow's name. */
   name: string;
-  sentence?: string;
   help?: string;
-  slots?: Record<string, { type: string; help?: string; values?: string[] }>;
   params: { name: string; type?: string; help?: string }[];
   /** A flow takes one map of named values: its params are the map's keys. */
   map?: boolean;
@@ -137,31 +135,7 @@ export function definitionsIn(src: string, file: string): Definition[] {
       const callee = node.callee as N;
       const fname = callee.type === 'Identifier' ? (callee.name as string) : undefined;
       const args = node.arguments as N[];
-      if (fname === 'defineStep' && args[0]) {
-        const sentence = literal(args[0]);
-        const def = (args.length > 2 ? literal(args[1]) : {}) as {
-          help?: string;
-          slots?: Definition['slots'];
-        };
-        const fn = args.at(-1);
-        if (typeof sentence === 'string') {
-          const slots = def?.slots ?? {};
-          out.push({
-            kind: 'step',
-            name: sentence,
-            sentence,
-            help: def?.help,
-            slots,
-            params: (sentence.match(/\{(\w+)\}/g) ?? []).map((s) => {
-              const name = s.slice(1, -1);
-              return { name, ...(slots[name] ?? {}) };
-            }),
-            title: def?.help ?? sentence,
-            ...at(stmt ?? node),
-          });
-          void fn;
-        }
-      } else if (fname === 'defineFunction' && args[0]) {
+      if (fname === 'defineFunction' && args[0]) {
         const name = literal(args[0]);
         const def = (args.length > 2 ? literal(args[1]) : {}) as {
           help?: string;
@@ -248,18 +222,18 @@ function sourceFiles(cwd: string): string[] {
   return out;
 }
 
-/** Every step, function, flow and exported function the project defines (read, never run). */
+/** Every function and flow the project defines (read, never run). */
 export function projectDefinitions(cwd: string): Definition[] {
   const out: Definition[] = [];
   for (const f of sourceFiles(cwd)) {
     const src = readFileSync(f, 'utf8');
-    if (!/defineStep|defineFunction|flow\(|function|=>/.test(src)) continue;
+    if (!/defineFunction|flow\(|function|=>/.test(src)) continue;
     for (const d of definitionsIn(src, toPosix(relative(cwd, f)))) out.push(d);
   }
   return out;
 }
 
-/** The text of one definition, by name (or sentence), with the whole file for saving back. */
+/** The text of one definition, by name, with the whole file for saving back. */
 export function definitionSource(cwd: string, name: string): Definition & { text: string } {
   const defs = projectDefinitions(cwd).filter((d) => d.name === name);
   const d = defs.find((x) => x.kind !== 'code') ?? defs[0];
@@ -268,16 +242,15 @@ export function definitionSource(cwd: string, name: string): Definition & { text
   return { ...d, text: src.slice(d.start, d.end) };
 }
 
-/** The builder's output: an ordinary defineStep or defineFunction, written into blocks/. */
+/** The builder's output: an ordinary defineFunction, written into blocks/. */
 export interface BuiltDefinition {
-  kind: 'step' | 'function';
-  /** A step's sentence with {slots}, or a function's name. */
+  /** The function's name. */
   name: string;
   help?: string;
   params: { name: string; type: string; help?: string; values?: string[] }[];
-  /** A step's body: the code lines (await pb(...) and the like). A function's body: its code. */
+  /** The function's body: its code. */
   body: string;
-  /** A step's optional return value: a template resolved after the body. */
+  /** What it returns, for the help text. */
   returns?: string;
 }
 
@@ -293,32 +266,9 @@ export function writeDefinition(d: BuiltDefinition): string {
       .join('\n');
   const help = d.help ? `\n  help: ${js(d.help)},` : '';
   const field = (p: BuiltDefinition['params'][number]) =>
-    `{ type: '${p.type}'${p.help ? `, help: ${js(p.help)}` : ''}${p.values?.length ? `, values: [${p.values.map(js).join(', ')}]` : ''} }`;
-  if (d.kind === 'step') {
-    const slots = params.length
-      ? `\n  slots: {\n${params.map((p) => `    ${p.name}: ${field(p)},`).join('\n')}\n  },`
-      : '';
-    // Each slot value is saved under its own name, so the body's templates read it ({{theme}}).
-    const lines = [
-      ...params.map((p) => `data.set('${p.name}', ${p.name});`),
-      ...d.body.trim().split('\n'),
-      ...(d.returns ? [`return resolve(${js(d.returns)});`] : []),
-    ];
-    const imports = ['data', 'defineStep', 'pb', ...(d.returns ? ['resolve'] : [])].sort();
-    return `import { ${imports.join(', ')} } from 'playblocks';
-
-defineStep(
-  ${js(d.name)},
-  {${help}${slots}
-  },
-  async ({ page }${params.map((p) => `, ${p.name}`).join('')}) => {
-${ind(lines.join('\n'), 4)}
-  },
-);
-`;
-  }
+    `type: '${p.type}'${p.help ? `, help: ${js(p.help)}` : ''}${p.values?.length ? `, values: [${p.values.map(js).join(', ')}]` : ''} }`;
   const ps = params.length
-    ? `\n  params: [\n${params.map((p) => `    { name: '${p.name}', ${field(p).slice(2)},`).join('\n')}\n  ],`
+    ? `\n  params: [\n${params.map((p) => `    { name: '${p.name}', ${field(p)},`).join('\n')}\n  ],`
     : '';
   const returns = d.returns ? `\n  returns: ${js(d.returns)},` : '';
   return `import { defineFunction } from 'playblocks';
@@ -341,13 +291,13 @@ export function saveDefinition(
   d: BuiltDefinition,
   overwrite = false,
 ): { file: string; text: string } {
-  const base = (d.kind === 'function' ? d.name : d.name.replace(/\{(\w+)\}/g, '$1'))
+  const base = d.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 60);
-  if (!base) throw new PbError('E_INPUT', 'a step or function needs a name');
-  if (d.kind === 'function' && !/^[A-Za-z_]\w*$/.test(d.name))
+  if (!base) throw new PbError('E_INPUT', 'a function needs a name');
+  if (!/^[A-Za-z_]\w*$/.test(d.name))
     throw new PbError('E_INPUT', `"${d.name}" is not a function name (letters, digits and _)`);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${base}.ts`);

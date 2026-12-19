@@ -20,7 +20,7 @@
     C('file.new-flow', 'New flow', 'File', 'spec.new', { click: '[data-new="flow"]' }),
     C('file.new-data', 'New data file', 'File', 'project.new', { click: '[data-new="data"]' }),
     C('file.save', 'Save', 'File', 'spec.save', { click: '#save' }, 'Ctrl+S'),
-    C('file.new-step', 'New step or function', 'File', 'blocks.write', { click: '#build' }),
+    C('file.new-function', 'New function', 'File', 'blocks.write', { click: '#build' }),
     // View
     C('view.text', 'Text', 'View', 'wb.view', { click: '#look-text' }),
     C('view.blocks', 'Blocks', 'View', 'wb.view', { click: '#look-blocks' }),

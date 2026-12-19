@@ -79,8 +79,7 @@ type Verb =
   | 'else'
   | 'repeat'
   /** Actions that run as one: what an opener or a condition covers. */
-  | 'group'
-  | 'custom';
+  | 'group';
 
 export type Target = Description | { it: true };
 
@@ -470,9 +469,6 @@ export interface StepAction {
    * context" (everything the calling step can read passes, saved values included).
    */
   callSettings?: 'without' | 'nested';
-  /** For custom steps: the regex groups. */
-  args?: string[];
-  custom?: string;
   /** The actions of a group (verb `group`), run in order with their own conditions and contexts. */
   group?: StepAction[];
   /** A mode word with a colon (`verify:`, `try as "login":`): how the group's failures go, and its name. */
@@ -492,7 +488,16 @@ export interface Phrase {
   text: string;
 }
 
+/** The mark of a plan the binder made from the backbone's reading of a line. */
+declare const boundReading: unique symbol;
+
+/**
+ * What a step sentence is to the runner: the binding of the backbone's one reading of the line.
+ * Only the binder makes one (`bindLine`), so a sentence runs by being read by the grammar in force
+ * and in no other way.
+ */
 export interface Plan {
+  readonly [boundReading]: true;
   sentence: string;
   actions: StepAction[];
   /**
@@ -511,6 +516,9 @@ export interface Plan {
   /** The failure-mode slot in front of the step (failureSlot): verify is soft, try is ignore. */
   ifItFails?: 'soft' | 'ignore';
 }
+
+/** A plan's parts as the binder fills them, before its mark. */
+export type PlanParts = Omit<Plan, typeof boundReading>;
 
 /**
  * The failure-mode slot in front of a step. ensure, verify and try are one
@@ -940,7 +948,7 @@ const VERB_WORDS = new Set(
  * browser, settings and login) rather than a node on the page. The name is the capitalized words
  * after "User" ("User Mary Ann"); a plain "User" is the test's own default actor, like "I".
  * Without the keyword a capitalized first word is never taken for an actor, so it stays free for
- * elements, lists and project sentences.
+ * elements and lists.
  */
 export const ACTOR_KEYWORD = 'User';
 
@@ -959,28 +967,6 @@ export function unknownUser(words: string): PbError {
       : 'the project may have no users yet (data/users/<name>.yaml or data/users.yaml); a step with no subject needs none',
     candidates: ['I', ACTOR_KEYWORD, ...known.map((k) => `${ACTOR_KEYWORD} ${k}`)],
   });
-}
-
-// ---------- custom sentences ----------
-
-interface CustomStep {
-  name: string;
-  pattern: RegExp;
-  override?: boolean;
-}
-
-const custom: CustomStep[] = [];
-
-/** Register a project sentence. The pattern must match a whole phrase; a name given again is redefined. */
-export function registerSentence(name: string, pattern: RegExp, opts: { override?: boolean } = {}): void {
-  const step = {
-    name,
-    pattern: new RegExp(`^(?:${pattern.source})$`, pattern.flags.replace('g', '')),
-    override: opts.override,
-  };
-  const at = custom.findIndex((c) => c.name === name);
-  if (at < 0) custom.push(step);
-  else custom[at] = step;
 }
 
 // ---------- splitting ----------
@@ -1020,8 +1006,6 @@ function keysBySystemText(k: KeysBySystem, _V?: (v: string | undefined) => strin
 }
 
 // ---------- parsing ----------
-
-const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
 
 /**
  * An explicit list of elements (no implicit carrying forward): "all of (the "A"
@@ -1601,8 +1585,6 @@ export function writeAction(a: StepAction): string {
         const to = a.saveTo ? ` to the ${a.saveTo}` : '';
         return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
       }
-      case 'custom':
-        throw new PbError('E_INPUT', 'a custom step is written from its own text');
     }
   })();
   if (!a.actor) return body;
@@ -1620,45 +1602,12 @@ export function writeAction(a: StepAction): string {
 // ---------- the editor's phrase rows ----------
 
 /**
- * Read a step. The grammar backbone reads it and the binder turns its one reading into the plan
- *: what may be written, and what it means, comes from the templates.
- * A sentence the project registered by pattern (registerSentence) still runs when the grammar does
- * not read the line, with a hint to write it as a word of the project's grammar. A line has one
- * reading: when the grammar reads it and a project pattern matches it too, it is an error unless that
- * pattern was given with `override` (then the project's step runs), and two project patterns that
- * match the same line are an error.
+ * Read a step: the grammar backbone reads the line and the binder turns its one reading into the
+ * plan. This is the one way from a sentence's text to something that runs; what may be written, and
+ * what it means, comes from the grammar in force.
  */
 export function parseSentence(sentence: string): Plan {
-  const s = sentence.trim().replace(/[.:]$/, '');
-  const own = custom.filter((c) => c.pattern.test(s));
-  if (own.length > 1)
-    throw new PbError(
-      'E_INPUT',
-      `"${s}" matches ${own.length} project steps (${own.map((c) => `/${c.pattern.source}/`).join(', ')}): a line has one reading; change one pattern so they do not overlap`,
-    );
-  const asCustom = (c: CustomStep, m: RegExpExecArray): Plan => ({
-    sentence,
-    actions: [
-      { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) },
-    ],
-    phrases: [{ kind: 'action', text: s }],
-    raw: { phrases: [s], joins: [] },
-  });
-  let plan: Plan;
-  try {
-    plan = bindLine(sentence, stepEngine());
-  } catch (e) {
-    const c = own[0];
-    if (c) return asCustom(c, c.pattern.exec(s)!);
-    throw e;
-  }
-  const c = own[0];
-  if (!c) return plan;
-  if (c.override) return asCustom(c, c.pattern.exec(s)!);
-  throw new PbError(
-    'E_INPUT',
-    `"${s}" is a sentence the grammar reads, and the project step /${c.pattern.source}/ matches it too: a line has one reading; write the project step in other words, or define it with { override: true } so it runs in place of the grammar's reading`,
-  );
+  return bindLine(sentence, stepEngine());
 }
 
 // ---------- the phrase table ----------
@@ -1869,14 +1818,6 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'save', example: 'set "users[role=\'admin\'].status" to "active"' },
 ];
 
-/** The phrase table plus the project's own sentences (defineStep patterns). */
-export function phraseTable(): { verb: string; example: string; custom?: boolean }[] {
-  return [
-    ...PHRASES,
-    ...custom.map((c) => ({ verb: 'custom', example: c.name.replace(/^custom:/, ''), custom: true })),
-  ];
-}
-
 /**
  * What every step's record holds, in the words blocks show: the same
  * base fields for every step. Error kinds are a fixed list.
@@ -1971,6 +1912,6 @@ export function schema() {
       help: p.help,
     })),
     actors: actorNames(),
-    phrases: phraseTable(),
+    phrases: PHRASES,
   };
 }

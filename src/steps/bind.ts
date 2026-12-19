@@ -4,9 +4,9 @@
 //
 // Binding is decoupled the way the grammar is (principles 21 and 22): what a thing, a claim or a
 // check is comes from the template that made it; what a verb does comes from a binder looked up by
-// the verb's key. A project replaces or adds a binder with `defineBinder`, without touching the
-// grammar, and a word the project adds to the grammar with no binder of its own runs as a project
-// step (`custom`), so its behaviour lives where the project keeps it.
+// the verb's key (`defineBinder`), without touching the grammar. A verb with no binder has no
+// meaning, and a line that uses it is refused. The plan is made here and nowhere else: a step
+// reaches the runner only as the binding of the backbone's reading.
 import { endAt, type Engine, lookup, type Reading, type ReadingNode, read } from '../backbone/index.ts';
 import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
@@ -24,7 +24,14 @@ import {
   writeOperand,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { OP_OF_WORD, type Phrase, type Plan, type StepAction, type WheneverRow } from './grammar.ts';
+import {
+  OP_OF_WORD,
+  type Phrase,
+  type Plan,
+  type PlanParts,
+  type StepAction,
+  type WheneverRow,
+} from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
 
 // ---------- the reading tree ----------
@@ -1863,7 +1870,7 @@ function actorOf(r: Reading | undefined): string | undefined {
   return undefined;
 }
 
-/** One action of a step: its binder, or the project's own step when the verb has none. */
+/** One action of a step, from its verb's binder. */
 function bindAction(n: N, c: BindCtx): StepAction[] {
   const words = n.word;
   const verbs = isNode(words) && Array.isArray(words.items) ? (words.items as string[]) : [words as string];
@@ -1892,16 +1899,13 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       }
       checkQuantifiedSlots(slots, w);
     }
-    let s: StepAction;
-    if (b) s = b(input);
-    else {
-      // A verb a project added to the grammar runs as the project's step of that name.
-      s = {
-        verb: 'custom',
-        custom: w,
-        args: [slotText(a as Reading), slotText(n.b as Reading)].filter((x): x is string => x !== undefined),
-      };
-    }
+    // A verb the grammar reads and nothing gives a meaning: the line is refused, as a reserved
+    // word with no meaning is.
+    if (!b)
+      throw new PbError('E_INPUT', `cannot read "${c.line}": \`${w}\` has no meaning in this profile`, {
+        possibleCause: `this may be because the grammar in force adds the verb \`${w}\` and nothing says what it does; a project's own code is a code line in its test`,
+      });
+    const s = b(input);
     // The plan keeps the word the grammar read: what the word needs is asked of it.
     s.word = w;
     const adv = str(n.adverb);
@@ -2597,7 +2601,7 @@ export function bindLine(line: string, engine: Engine): Plan {
     actions.length === 1 && actions[0].lex?.query && !actions[0].loop
       ? [{ kind: 'action' as const, text: typed }]
       : piecesOf(r.reading, line, typed);
-  return {
+  const plan: PlanParts = {
     sentence: line,
     actions,
     phrases,
@@ -2606,6 +2610,8 @@ export function bindLine(line: string, engine: Engine): Plan {
     ...(colonGuard ? { colonGuard: true } : {}),
     ...(ifItFails ? { ifItFails } : {}),
   };
+  // The one place a plan is made: the binding of the reading above.
+  return plan as Plan;
 }
 
 /**

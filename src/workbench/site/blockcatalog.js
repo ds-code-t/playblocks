@@ -97,7 +97,7 @@
       ),
       B('pb_table', 'table', 'more', 'A table of rows, saved by the normal save rules.'),
       B('pb_data', 'data value', 'more', 'A value written in the spec: JSON, XML or YAML.'),
-      B('pb_step', 'typed step', 'more', 'A step as text: a project step, or a sentence typed whole.'),
+      B('pb_step', 'typed step', 'more', 'A step as text: a sentence typed whole.'),
       B('pb_if', 'if (in code)', 'more', 'A TypeScript if around steps; an else is added from its menu.'),
       B('pb_loop', 'loop (in code)', 'more', 'A TypeScript loop (for or while) around the steps inside.'),
       B(

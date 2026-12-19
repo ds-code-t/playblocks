@@ -58,8 +58,6 @@ export interface StepRecord {
   line?: number;
   /** Hash of the step title (the sentence for pb() steps). */
   hash?: string;
-  /** Hash of the project step definition (defineStep) that ran it, when one did. */
-  def?: string;
   path: string;
   title: string;
   cat: string;

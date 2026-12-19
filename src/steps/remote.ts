@@ -352,7 +352,6 @@ interface TestHold {
 }
 
 const holds = new WeakMap<TestInfo, Map<string, TestHold>>();
-const reservedBy = new WeakMap<TestInfo, boolean>();
 
 /** The test's priority: its annotation ({ type: 'priority' }), else the setting in force. */
 function priorityOf(info: TestInfo): number {
@@ -430,9 +429,7 @@ export async function remoteTestStart(info: TestInfo): Promise<void> {
   const need = desktopNeed(info);
   for (const may of need.may)
     recordEvent({ type: 'log', level: 'warn', msg: `may touch a desktop app through a called flow: ${may}` });
-  const reserve = s.desktop || need.needs;
-  reservedBy.set(info, reserve);
-  await holdOn(info, c, reserve);
+  await holdOn(info, c, s.desktop || need.needs);
 }
 
 async function chooseFor(runOn: string): Promise<MachineClient | undefined> {
@@ -484,18 +481,9 @@ export async function desktopGate(info: TestInfo | undefined, machine: string | 
     `this test reached a desktop step on ${machine} with no desktop reserved, so another run could be using it`,
     {
       possibleCause:
-        "the test may not reserve the desktop (profile({ desktop: true }) on its top block (the Workbench's \"reserve the desktop\" block, or the phrase 'reserve the desktop' as its first step); a flow can set desktopLease: { mode: 'force' } or { mode: 'ignore' }",
+        "the test may not have the desktop reserved (profile({ desktop: true }) on its top block); a flow can set desktopLease: { mode: 'force' } or { mode: 'ignore' }",
     },
   );
-}
-
-/** The phrase "reserve the desktop": the test controls a desktop from here on. */
-export async function reserveDesktop(info: TestInfo | undefined): Promise<void> {
-  if (!info) return;
-  reservedBy.set(info, true);
-  const local = localEntry();
-  const c = local ? await clientFor(local) : workerMachine;
-  if (c) await holdOn(info, c, true);
 }
 
 /** Whole-run mode: this machine's name (the tests run on it); undefined otherwise. */

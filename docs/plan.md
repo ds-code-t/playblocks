@@ -24,7 +24,7 @@ Every lane works the same way:
 
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
-| A, the grammar | 1, 3a, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
+| A, the grammar | 1, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 4a, 4b, 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
 | C, the tables | 2b, 2c, 2d, then 8 | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
 
@@ -36,11 +36,9 @@ After the lanes: phase 6, the one runner, by a chat of its own once lane A has f
 
 What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs" and "Locked, to build".
 
-## Phase 3a and 3b in detail: what Dan locked on 2026-12-17 afternoon
+## Phase 3b in detail: what Dan locked on 2026-12-17 afternoon
 
-In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": `defineStep` goes (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`).
-
-Removing `defineStep` (Dan, 2026-12-17 18:48 and 18:51): delete `defineStep` and every sentence made with it, with their uses in tests and examples, and list each here to revisit what it was for: the ledger's three (`record "text" in the ledger as "key"`, `ensure the ledger has "key" in the last "1h"` and its `has no` form; the ledger stays as a flow's option and the library's calls: why would a test's steps read it at all, apart from the dashboard?), the remote three (`reserve the desktop`; `wait until the value "key" is set`, with and without `within "2m"`), and the examples' own (`set the "Dark" theme` in `examples/consumer/blocks/theme.ts`, `greet "Ada"` in S28, the steps in S6). A project's one-off code stays a code line in its test, shown as a code block.
+In `docs/open-items.md` under "Locked, to build": the describe reader's fold (`docs/review/2026-12-17-one-master-audit.md`).
 
 A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). The joined form (`the "Country" searchable_Dropdown`) is deleted from the describe reader and everywhere else it is read or written. It cannot come back once the grammar is the only reader: the describe reader is folded into it, so the joined form is simply not something PlayBlocks reads (written, it fails as an unknown type name, as any typo does), with no separate pattern check. A variant's name is a type name like any other, its parent named only in its definition, so the hard error for one name with two meanings covers it.
 

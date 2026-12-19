@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { definitionsIn, projectDefinitions, saveDefinition, writeDefinition } from './source.ts';
 
-const SRC = `import { flow, defineFunction, defineStep, pb } from 'playblocks';
+const SRC = `import { flow, defineFunction, pb } from 'playblocks';
 
 /** Sign in as someone. */
 export async function signIn(page, user, password = 'x') {
@@ -14,15 +14,10 @@ export async function signIn(page, user, password = 'x') {
 
 export const checkout = flow('Check out', async ({ cart, coupon, parent }) => {});
 
-defineStep('set the {theme} theme', {
-  help: 'Pick a colour theme.',
-  slots: { theme: { type: 'choice', values: ['Light', 'Dark'], help: 'Which theme' } },
-}, async ({ page }, theme) => {});
-
 defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', type: 'text' }] }, (text) => text.toUpperCase());
 `;
 
-test('the source reader finds steps, functions, flows and plain functions without running them', () => {
+test('the source reader finds functions, flows and plain functions without running them', () => {
   const defs = definitionsIn(SRC, 'flows.ts');
   const by = Object.fromEntries(defs.map((d) => [d.name, d]));
   assert.deepEqual(
@@ -36,57 +31,38 @@ test('the source reader finds steps, functions, flows and plain functions withou
     by.checkout.params.map((p) => p.name),
     ['cart', 'coupon'],
   );
-  const step = by['set the {theme} theme'];
-  assert.equal(step.kind, 'step');
-  assert.equal(step.help, 'Pick a colour theme.');
-  assert.deepEqual(step.params, [
-    { name: 'theme', type: 'choice', values: ['Light', 'Dark'], help: 'Which theme' },
-  ]);
   assert.equal(by.shout.kind, 'function');
   assert.deepEqual(by.shout.params, [{ name: 'text', type: 'text' }]);
 });
 
-test('the builder writes ordinary defineStep and defineFunction code that reads back the same', (t) => {
-  const step = writeDefinition({
-    kind: 'step',
-    name: 'pick the {size} size',
-    help: "Choose a size (it's required).",
-    params: [{ name: 'size', type: 'choice', values: ['S', 'M'], help: 'The size' }],
-    body: `await pb('click the "{{size}}" Button');`,
-    returns: '{{size}}',
-  });
-  assert.match(step, /data\.set\('size', size\);/);
-  assert.match(step, /return resolve\('\{\{size\}\}'\);/);
-  const back = definitionsIn(step, 'x.ts')[0];
-  assert.equal(back.sentence, 'pick the {size} size');
-  assert.equal(back.help, "Choose a size (it's required).");
-  assert.deepEqual(back.params, [{ name: 'size', type: 'choice', values: ['S', 'M'], help: 'The size' }]);
+test('the builder writes ordinary defineFunction code that reads back the same', (t) => {
   const fn = writeDefinition({
-    kind: 'function',
     name: 'initials',
+    help: "A name's first letters (it's short).",
     params: [
-      { name: 'first', type: 'text' },
-      { name: 'last', type: 'text' },
+      { name: 'first', type: 'text', help: 'The first name' },
+      { name: 'size', type: 'choice', values: ['S', 'M'] },
     ],
-    body: 'return first[0] + last[0];',
+    body: 'return first[0] + size;',
+    returns: 'two letters',
   });
   const f = definitionsIn(fn, 'y.ts')[0];
   assert.equal(f.kind, 'function');
-  assert.deepEqual(
-    f.params.map((p) => p.name),
-    ['first', 'last'],
-  );
+  assert.equal(f.help, "A name's first letters (it's short).");
+  assert.equal(f.returns, 'two letters');
+  assert.deepEqual(f.params, [
+    { name: 'first', type: 'text', help: 'The first name' },
+    { name: 'size', type: 'choice', values: ['S', 'M'] },
+  ]);
   const dir = tempDir(t, 'pb-builder-');
   const r = saveDefinition(dir, join(dir, 'blocks'), {
-    kind: 'function',
     name: 'initials',
     params: [],
     body: 'return 1;',
   });
   assert.equal(r.file, 'blocks/initials.ts');
   assert.throws(
-    () =>
-      saveDefinition(dir, join(dir, 'blocks'), { kind: 'function', name: 'initials', params: [], body: '' }),
+    () => saveDefinition(dir, join(dir, 'blocks'), { name: 'initials', params: [], body: '' }),
     /already exists/,
   );
   assert.match(readFileSync(join(dir, r.file), 'utf8'), /defineFunction/);

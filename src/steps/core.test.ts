@@ -68,7 +68,7 @@ test('the writer writes every plan in the grammar, and an unchanged line as it w
   }
 });
 
-test("a project's grammar file adds its own words, and a verb with no binder runs as the project's step", (t) => {
+test("a project's grammar file adds its own words, and a verb means what its binder says", (t) => {
   const dir = tempDir(t, 'pb-core-');
   useGrammar({
     words: [
@@ -76,10 +76,12 @@ test("a project's grammar file adds its own words, and a verb with no binder run
     ],
   });
   t.after(() => useGrammar(undefined));
-  const [a] = bindLine('dance with the "Buy" Button', stepEngine(dir)).actions;
-  assert.equal(a.verb, 'custom');
-  assert.equal(a.custom, 'dance with');
-  // A binder the project defines replaces the default.
+  // The grammar reads the verb; with nothing that says what it does, the line is refused.
+  assert.throws(
+    () => bindLine('dance with the "Buy" Button', stepEngine(dir)),
+    /cannot read "dance with the "Buy" Button": `dance with` has no meaning in this profile/,
+  );
+  // A binder gives the verb its meaning.
   defineBinder('dance with', () => ({ verb: 'click', target: { it: true } }));
   assert.equal(bindLine('dance with the "Buy" Button', stepEngine(dir)).actions[0].verb, 'click');
   // An unknown name is a type of its own (the fallback `Custom *`).
