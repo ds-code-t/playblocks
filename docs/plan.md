@@ -25,7 +25,7 @@ Every lane works the same way:
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
 | A, the grammar | 1, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
-| B, the capture | 4b, 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
+| B, the capture | 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
 | C, the tables | 2c, 2d, then 8 | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
 
 Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
