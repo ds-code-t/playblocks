@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T07:45:21Z
+last seen: 2026-12-19T07:45:23Z
 inbox mark: 2026-12-19T07:05:11Z
 
 ## Log
@@ -28,3 +28,4 @@ inbox mark: 2026-12-19T07:05:11Z
 - 2026-12-19T07:38:22Z phase 1: done and on main (f2792a3): the state table, type states checked against the grammar, project states as definitions; side branch deleted
 - 2026-12-19T07:39:05Z phase 1: done and on main (f2792a3): the state table, type states checked against the grammar, project states as definitions. The side branch wip/build-a-1219-phase-1 could not be deleted (the proxy refuses branch deletion)
 - 2026-12-19T07:45:21Z released phase-1-words-say-their-facts: every word says the tag it needs and the reader refuses a misfit (aa077c4); one table says how each of the 41 states shows, a project's state is a definition, the hand lists are gone (f2792a3)
+- 2026-12-19T07:45:23Z claimed phase-3b-one-reader
