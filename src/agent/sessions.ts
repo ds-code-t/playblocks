@@ -134,6 +134,28 @@ export class SessionManager {
   gate?: (s: Session, actor: 'agent' | 'person') => void;
   /** Optional wrapper around agent input (the Workbench marks agent input in the page). */
   wrapInput?: <T>(s: Session, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * The pages an in-page tool of the Workbench is open in (its overlay: placements, pointing,
+   * recording), each with the number of the snapshot whose refs it holds. Such a tool looks refs up
+   * in the page, so each snap hands them over there; in any other page a snap writes nothing.
+   */
+  readonly #refsIn = new WeakMap<Page, number>();
+
+  /** An in-page tool opened in the session's page: from here on it is handed each snapshot's refs. */
+  wantRefs(s: Session): void {
+    if (s.page && !this.#refsIn.has(s.page)) this.#refsIn.set(s.page, -1);
+  }
+
+  /**
+   * Hand the latest snapshot's refs to the page's in-page tool (a map in the page's own world),
+   * unless it holds them already. Nothing is written to a page no such tool is open in.
+   */
+  async handRefs(s: Session): Promise<void> {
+    if (!s.page || !this.#refsIn.has(s.page) || this.#refsIn.get(s.page) === s.snaps) return;
+    this.#refsIn.set(s.page, s.snaps);
+    const pub = (s.driver as { publishRefs?: () => Promise<number> }).publishRefs;
+    if (pub) await pub.call(s.driver).catch(() => 0);
+  }
 
   readonly #chains = new Map<string, Promise<unknown>>();
 
@@ -331,12 +353,11 @@ export class SessionManager {
         });
       throw e;
     });
-    // The Workbench's in-page tools look refs up in the page: a DOMSnapshot capture hands them over.
-    const pub = (s.driver as { publishRefs?: () => Promise<number> }).publishRefs;
-    if (pub) await pub.call(s.driver).catch(() => 0);
     const snap = new Snapshot(file);
     s.last = snap;
     s.snaps++;
+    // The Workbench's in-page tools look refs up in the page: while one is open there, it gets them.
+    await this.handRefs(s);
     const dir = join(this.cwd, '.playblocks', 'snapshots');
     mkdirSync(dir, { recursive: true });
     s.lastFile = join(dir, `${s.id}-${s.snaps}.json`);

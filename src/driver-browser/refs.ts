@@ -5,7 +5,8 @@
 //
 // - refOf: the ref of an element a step holds, read without writing anything into the page.
 // - publishRefs: the Workbench's in-page tools (overlay placements, pointing, recording) look refs
-//   up in the page; this hands them over, in one call per frame. Workbench and agents only.
+//   up in the page; this hands them over, in one call per frame. Only while such a tool is open in
+//   the page (src/agent/sessions.ts, `handRefs`): a snap alone writes nothing.
 import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import { CLOSED_KEY, exposeClosedRoots } from './closed.ts';
 
@@ -119,7 +120,8 @@ export async function refOf(
 /**
  * Hand a DOMSnapshot capture's refs to the page, so in-page tools find elements by ref as they do
  * after a walker capture. One call per frame; closed shadow roots through the map DevTools hands
- * over. Workbench and agents only: it writes a ref map into the page's window.
+ * over. It writes a ref map into the page's window, so it is called only while an in-page tool of
+ * the Workbench is open there.
  */
 export async function publishRefs(
   page: Page,

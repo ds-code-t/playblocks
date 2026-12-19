@@ -1702,21 +1702,25 @@ const paletteList = defineOp({
 /** An element found in a snapshot, put on the palette (palette.add, and a pick on the page's mirror). */
 async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
   const sentence = describeAction(snap, node, 'click').sentence;
-  const attrs = (await s
-    .page!.evaluate(
-      ([ref, key]) => {
-        const el = (window as any)[Symbol.for(key)]?.byRef.get(ref) as Element | undefined;
-        if (!el) return {};
-        const out: Record<string, string> = {};
-        for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
-        const v = (el as HTMLInputElement).value;
-        if (typeof v === 'string') out.value = v.slice(0, 200);
-        out.text = (el.textContent ?? '').trim().slice(0, 200);
-        return out;
-      },
-      [node.ref, 'playblocks.refs'] as const,
-    )
-    .catch(() => ({}))) as Record<string, string>;
+  // The live element, by its ref, as an action reaches it (no overlay needs to be open).
+  const live = s.driver as {
+    handle?: (ref: string) => Promise<import('@playwright/test').ElementHandle<Element>>;
+  };
+  const attrs: Record<string, string> = live.handle
+    ? await live
+        .handle(node.ref)
+        .then((h) =>
+          h.evaluate((el) => {
+            const out: Record<string, string> = {};
+            for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
+            const v = (el as HTMLInputElement).value;
+            if (typeof v === 'string') out.value = v.slice(0, 200);
+            out.text = (el.textContent ?? '').trim().slice(0, 200);
+            return out;
+          }),
+        )
+        .catch(() => ({}))
+    : {};
   return c.addToPalette({
     ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
     role: node.role,

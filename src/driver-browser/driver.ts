@@ -563,7 +563,7 @@ export class BrowserDriver implements Driver {
 
   /**
    * Hand the last DOMSnapshot capture's refs to the page, for the Workbench's in-page tools (the
-   * overlay, pointing, recording), as a walker capture leaves them. Workbench and agents only.
+   * overlay, pointing, recording), as a walker capture leaves them. Only while one is open there.
    */
   async publishRefs(): Promise<number> {
     return this.#backend ? publishRefs(this.page, this.#backend, this.#frames) : 0;

@@ -429,6 +429,9 @@ export class Collab extends EventEmitter {
       );
     if (!this.attached.has(page)) {
       this.attached.add(page);
+      // The overlay looks refs up in the page (placements, pointing, recording): from here on each
+      // snap hands them over.
+      this.sessions.wantRefs(s);
       await page.exposeBinding('__pbToHost', (src, msg: Record<string, unknown>) => {
         if (src.frame !== page.mainFrame()) return;
         void this.fromPage(s, msg).catch((e) => this.emit('error', e));
@@ -471,6 +474,8 @@ export class Collab extends EventEmitter {
         .catch(() => {});
     if (existsSync(FLOATING)) await page.evaluate(readFileSync(FLOATING, 'utf8')).catch(() => {});
     await page.evaluate(installOverlay).catch(() => {});
+    // An overlay that opens after a snap finds that snapshot's refs.
+    await this.sessions.handRefs(s);
     await this.push(s);
   }
 
