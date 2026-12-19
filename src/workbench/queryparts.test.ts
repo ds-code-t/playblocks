@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-// Dan, voice, 2026-12-14 3:48 PM: parts inside a query are selected one at a time but cannot be
-// dragged out of their parent query.
+// Parts inside a query are selected one at a time but cannot be dragged out of their parent query.
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 
 test('a query part is movable only while it has no parent part', () => {

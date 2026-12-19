@@ -1,5 +1,5 @@
-// The colour swatch on a value (the open gaps, 2026-12-17): a value written as a colour shows its
-// colour; the picker writes the chosen colour back in the form the value had.
+// The colour swatch on a value: a value written as a colour shows its colour; the picker writes the
+// chosen colour back in the form the value had.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

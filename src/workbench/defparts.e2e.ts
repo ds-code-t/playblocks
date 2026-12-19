@@ -1,7 +1,7 @@
-// Definitions as blocks (plan, 2026-12-16 23:52): an element type opens with one block per part it
-// has; a part is added from the right-click menu and its queries are query blocks; Save writes the
-// whole definition, an untouched part byte for byte; a verb line the grammar does not read is
-// refused. A value type opens the same way, its code parts listed read only.
+// Definitions as blocks: an element type opens with one block per part it has; a part is added from the
+// right-click menu and its queries are query blocks; Save writes the whole definition, an untouched
+// part byte for byte; a verb line the grammar does not read is refused. A value type opens the same
+// way, its code parts listed read only.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

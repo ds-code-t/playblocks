@@ -1,8 +1,7 @@
-/* In-place choices and small forms (Dan, Q27, held 2026-12-14 and locked 4:44 PM: confirmations are
-   not popups; the choice and the warning show inside the definition, the profile panel or the tab). A bar
-   is drawn inside the given host, never over the page: nothing else is blocked while it waits, the
-   first (safe) button has the focus, Esc cancels, and a second bar in the same host replaces the first
-   (the earlier one answers "cancel"). */
+/* In-place choices and small forms: confirmations are not popups; the choice and the warning show
+   inside the definition, the profile panel or the tab. A bar is drawn inside the given host, never over
+   the page: nothing else is blocked while it waits, the first (safe) button has the focus, Esc cancels,
+   and a second bar in the same host replaces the first (the earlier one answers "cancel"). */
 (() => {
   const open = new WeakMap();
   function bar(host, title, text) {

@@ -1,5 +1,5 @@
-// The × on a query part (the open gaps, 2026-12-17): while the pointer is over an open query, each
-// part shows an ×; a click takes that part off, wherever it stands, and the line is read again.
+// The × on a query part: while the pointer is over an open query, each part shows an ×; a click takes
+// that part off, wherever it stands, and the line is read again.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';

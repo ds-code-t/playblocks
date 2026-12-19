@@ -1,6 +1,6 @@
-/* The Machines page (Dan, 2026-12-06, design part 7): its own simple page, not Blockly. A list of
-   machines with plus and minus; each row shows status, failure stats and settings, with pause,
-   resume, bench and put back. Every action is a registry operation over POST /invoke. */
+/* The Machines page: its own simple page, not Blockly. A list of machines with plus and minus; each row
+   shows status, failure stats and settings, with pause, resume, bench and put back. Every action is a
+   registry operation over POST /invoke. */
 (() => {
   const token = new URLSearchParams(location.search).get('t') || (window.PB || {}).token || '';
   const $ = (s) => document.querySelector(s);

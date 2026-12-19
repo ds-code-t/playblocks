@@ -1,5 +1,5 @@
-// Phase 38: the agent drives the Workbench window (open, views, select, the dashboard, the query
-// builder) while it talks with the person; the window reports what it shows.
+// The agent drives the Workbench window (open, views, select, the dashboard, the query builder) while
+// it talks with the person; the window reports what it shows.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

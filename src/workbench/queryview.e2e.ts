@@ -1,5 +1,5 @@
-// The query view (the open gaps, 2026-12-17): a query's places are drawn on the page as labelled
-// borders, outermost first, the element it picks lit, and the claim on it last.
+// The query view: a query's places are drawn on the page as labelled borders, outermost first, the
+// element it picks lit, and the claim on it last.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { type TestContext, test } from 'node:test';

@@ -1,6 +1,5 @@
-// A flow's named sets of defaults and its "runs as a test" mark in the Workbench (Dan, 2026-12-03,
-// locked): shown under its head, edited as a table, saved back into the flow's options; the op
-// writes tests/flows.spec.ts.
+// A flow's named sets of defaults and its "runs as a test" mark in the Workbench: shown under its head,
+// edited as a table, saved back into the flow's options; the op writes tests/flows.spec.ts.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

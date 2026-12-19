@@ -1,6 +1,6 @@
-// A walkthrough and a demonstration in the Workbench window (the open gaps, 2026-12-17): steps with
-// wb: targets are drawn in the window; a walkthrough step ends when the person clicks its target, a
-// demonstration clicks it for them. No browser session is needed.
+// A walkthrough and a demonstration in the Workbench window: steps with wb: targets are drawn in the
+// window; a walkthrough step ends when the person clicks its target, a demonstration clicks it for
+// them. No browser session is needed.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

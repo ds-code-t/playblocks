@@ -1,5 +1,5 @@
-// Phase 14: the agent channel. One event inbox, questions and walkthroughs that return
-// at once, placement batches that report back, and secrets that are never recorded.
+// The agent channel. One event inbox, questions and walkthroughs that return at once, placement batches
+// that report back, and secrets that are never recorded.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -232,7 +232,7 @@ test('recording keeps one step per action: no click for a checkbox, a field or p
   await page.waitForTimeout(300);
   const steps = JSON.stringify(await all('record', 'stop'));
   assert.equal((steps.match(/Agree/g) ?? []).length, 1, steps);
-  // A box is clicked (check and uncheck are not verbs, 2026-12-12).
+  // A box is clicked (check and uncheck are not verbs).
   assert.ok(steps.includes('click the \\"Agree\\" Checkbox') && steps.includes('Start'), steps);
   assert.ok(!steps.includes('Sign up'), `a click on the heading is not recorded: ${steps}`);
   // The field's text comes before the Tab that left it, once.

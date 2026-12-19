@@ -1,6 +1,6 @@
-// The look of nesting and folding (the open gaps, 2026-12-17): thin walls at rest, a click thickens
-// a piece and the pieces holding it, a double-click folds a piece into a pill, and a line's nested
-// steps fold behind an arrow ("2 steps"); folding is a view, the file stays the same.
+// The look of nesting and folding: thin walls at rest, a click thickens a piece and the pieces holding
+// it, a double-click folds a piece into a pill, and a line's nested steps fold behind an arrow ("2
+// steps"); folding is a view, the file stays the same.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

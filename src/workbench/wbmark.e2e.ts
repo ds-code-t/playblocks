@@ -1,6 +1,6 @@
-// Marks and the collaboration tools in the Workbench window (GUI plan W12, 9.5; Dan, 2026-12-14, 5:29,
-// 5:31 and 5:33 PM), and the Chat panel that floats, docks and anchors (W13, 4.7). For Grok on Windows
-// Chrome: the agent names components, never positions; a mark is a class and a word on the real element.
+// Marks and the collaboration tools in the Workbench window, and the Chat panel that floats, docks and
+// anchors. For Grok on Windows Chrome: the agent names components, never positions; a mark is a class
+// and a word on the real element.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

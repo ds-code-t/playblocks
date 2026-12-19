@@ -1,5 +1,5 @@
-// The lock-out of the Workbench window (the open gaps, 2026-12-17): while the agent drives, the
-// person's clicks on the work area are held; Take control lifts it, and so does the agent's release.
+// The lock-out of the Workbench window: while the agent drives, the person's clicks on the work area
+// are held; Take control lifts it, and so does the agent's release.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

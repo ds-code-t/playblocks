@@ -1,5 +1,6 @@
-// The forms held on 2026-12-11, opened in the Workbench: a spec using them opens as blocks with no
-// step marked unreadable and no stray hint, and saves back byte for byte.
+// Step forms opened in the Workbench (verify and try before an action, "if able to", "run test", "with"
+// parts, "has a value", "as" names and more): a spec using them opens as blocks with no step marked
+// unreadable and no stray hint, and saves back byte for byte.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';

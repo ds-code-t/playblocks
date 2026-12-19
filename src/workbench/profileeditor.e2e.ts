@@ -1,9 +1,9 @@
-// The profile editor (Dan, voice, 2026-12-16): the right panel is one editor of profiles. A strip of
-// the profile chain on top, the profile's parents and tools under it, the kinds, and the entries of a
-// kind: own ones bright with a dot, inherited ones faded with their source, switched-off ones folded
-// at the bottom. An entry drags onto the canvas as its example line; switching one off warns with the
-// lines that use it first; run-wide settings are greyed below the root; a test can get a profile of
-// its own; a YAML, JSON or XML file anywhere opens as a tree. Real mouse clicks and keys.
+// The profile editor: the right panel is one editor of profiles. A strip of the profile chain on top,
+// the profile's parents and tools under it, the kinds, and the entries of a kind: own ones bright with
+// a dot, inherited ones faded with their source, switched-off ones folded at the bottom. An entry drags
+// onto the canvas as its example line; switching one off warns with the lines that use it first;
+// run-wide settings are greyed below the root; a test can get a profile of its own; a YAML, JSON or XML
+// file anywhere opens as a tree. Real mouse clicks and keys.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

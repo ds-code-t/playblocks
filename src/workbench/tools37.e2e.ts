@@ -1,5 +1,5 @@
-// Phase 37: the pointing tools with a real Workbench and session: the magnifier, picking elements
-// into the palette (in the page and in the Workbench), the pretend cursor, and "Do it for me".
+// The pointing tools with a real Workbench and session: the magnifier, picking elements into the
+// palette (in the page and in the Workbench), the pretend cursor, and "Do it for me".
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';

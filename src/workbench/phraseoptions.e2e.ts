@@ -1,6 +1,6 @@
-// Adverbs and options from a phrase's own menu (the open gaps, 2026-12-17): the menu offers each
-// word the grammar reads in that phrase, in place of one of its kind already there or put in; a
-// word already there is ticked, to take it off.
+// Adverbs and options from a phrase's own menu: the menu offers each word the grammar reads in that
+// phrase, in place of one of its kind already there or put in; a word already there is ticked, to take
+// it off.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';

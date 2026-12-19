@@ -1,5 +1,5 @@
-// The operations behind the step blocks (Dan, 2026-12-15): a line cut into its blocks by the
-// grammar, with the reason when it does not read, and a new test file to start from.
+// The operations behind the step blocks: a line cut into its blocks by the grammar, with the reason
+// when it does not read, and a new test file to start from.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

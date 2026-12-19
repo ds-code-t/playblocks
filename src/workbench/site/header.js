@@ -1,7 +1,7 @@
-/* The file header is not on the canvas (Dan, m30, 2026-12-14: "Only Playwright Test steps need to be
-   represented in blockly. Not code like imports or any other boiler plate and file headers"). The
-   leading code of a file that is only import lines, comments or blank lines is kept aside when the
-   file opens and put back in front, unchanged, when it saves; the Code view still shows it. */
+/* The file header is not on the canvas: only Playwright Test steps are represented in Blockly, not
+   imports, other boilerplate or file headers. The leading code of a file that is only import lines,
+   comments or blank lines is kept aside when the file opens and put back in front, unchanged, when it
+   saves; the Code view still shows it. */
 (() => {
   /** Code that is only import lines (and blank lines or comments). */
   const isFileHeader = (code) => {

@@ -1,5 +1,4 @@
-// One test per work area (Dan, 2026-12-14 8:18 PM: "Only the current test should be in one work area
-// anyway, even if there are more tests in same file"): the canvas holds one test, the test bar
+// One test per work area: the canvas holds one test, even when its file holds more, the test bar
 // switches, edits survive a switch, and saving writes the rest of the file as it was.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

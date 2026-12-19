@@ -1,6 +1,6 @@
-// The Workbench as tabs (Dan, 2026-12-16): the most tabs open is a preference and the tab untouched
-// longest closes; Page and Record is one tool in a tab; a code block edits in place over its step;
-// a data folder renamed on disk lists its references first and changes them with it.
+// The Workbench as tabs: the most tabs open is a preference and the tab untouched longest closes; Page
+// and Record is one tool in a tab; a code block edits in place over its step; a data folder renamed on
+// disk lists its references first and changes them with it.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

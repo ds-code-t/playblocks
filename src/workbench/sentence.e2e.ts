@@ -1,8 +1,8 @@
-// Steps as lines of phrase blocks (Dan, 2026-12-15): a line opens cut by the grammar's reading, a
-// query with parts is one folded pill that a click opens in place, the claim of a check is its own
-// dropdown, an if with nothing after it is a C with its colon and a "+ else" at its foot, a phrase
-// dropped loose becomes a step, an edit saves only its own line, and the gallery plays an example.
-// Real mouse clicks on the canvas, as a person makes them.
+// Steps as lines of phrase blocks: a line opens cut by the grammar's reading, a query with parts is one
+// folded pill that a click opens in place, the claim of a check is its own dropdown, an if with nothing
+// after it is a C with its colon and a "+ else" at its foot, a phrase dropped loose becomes a step, an
+// edit saves only its own line, and the gallery plays an example. Real mouse clicks on the canvas, as a
+// person makes them.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

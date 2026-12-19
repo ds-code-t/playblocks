@@ -1,5 +1,5 @@
-// Hints on the canvas (the open gaps, 2026-12-17): a name saved with "as" that nothing uses gets a
-// hint; steps that can never run are shaded, the reason on the hint.
+// Hints on the canvas: a name saved with "as" that nothing uses gets a hint; steps that can never run
+// are shaded, the reason on the hint.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

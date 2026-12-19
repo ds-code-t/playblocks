@@ -1,8 +1,7 @@
-// The overlay and the Workbench after round 9's findings: secret fields by whole
-// words, the shield in frames and under an input method, recording in frames (agent actions left
-// out, keys kept), placements kept across same-document navigation, comment cover reports after
-// placement, the panel brought back on screen after a reload, names taken when the person acted,
-// and the agent's own typing left out of a recording.
+// The overlay and the Workbench: secret fields by whole words, the shield in frames and under an input
+// method, recording in frames (agent actions left out, keys kept), placements kept across same-document
+// navigation, comment cover reports after placement, the panel brought back on screen after a reload,
+// names taken when the person acted, and the agent's own typing left out of a recording.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { join } from 'node:path';

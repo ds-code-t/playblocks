@@ -1,4 +1,4 @@
-/* The look of the step blocks (Dan, 2026-12-15). Each channel means one thing:
+/* The look of the step blocks. Each channel means one thing:
 
    - The colour of a block is its role: an action (bright for one that works the page, muted for
      save, wait, log …), a check, an if or else, an "in …", a loop. A thing (the query object) takes

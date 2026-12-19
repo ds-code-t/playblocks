@@ -1,5 +1,5 @@
-// Phase 36: the chat panel is dragged, resized and popped out of the page and back; nothing done
-// on PlayBlocks' own UI reaches the page's handlers; and the panel answers quickly.
+// The chat panel is dragged, resized and popped out of the page and back; nothing done on PlayBlocks'
+// own UI reaches the page's handlers; and the panel answers quickly.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';

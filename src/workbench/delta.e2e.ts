@@ -1,6 +1,6 @@
-// Deltas on references (the open gaps, 2026-12-17): the value picker on a reference asks "change
-// just here / make my own copy / edit the original"; a change just here is kept as changes on the
-// reference (a delta), shown as a tree, and the chip keeps the reference's own style.
+// Deltas on references: the value picker on a reference asks "change just here / make my own copy /
+// edit the original"; a change just here is kept as changes on the reference (a delta), shown as a
+// tree, and the chip keeps the reference's own style.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

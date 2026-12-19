@@ -1,6 +1,6 @@
-// The master block is global settings, so a test opens on its own (Dan, voice, 2026-12-16): the whole
-// project is a view of its own, View ▸ Project overview, with PlayBlocks' defaults above the master
-// block and every test inside it, one line each. An untouched file saves byte for byte.
+// The master block is global settings, so a test opens on its own: the whole project is a view of its
+// own, View ▸ Project overview, with PlayBlocks' defaults above the master block and every test inside
+// it, one line each. An untouched file saves byte for byte.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

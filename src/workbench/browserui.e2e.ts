@@ -1,5 +1,5 @@
-// Phase 20: the browser as the interface. Steps on any driver, generated pages that can
-// only reach registry ops, and the chat window's notifications, floating, and screen sharing.
+// The browser as the interface. Steps on any driver, generated pages that can only reach registry ops,
+// and the chat window's notifications, floating, and screen sharing.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';

@@ -8,9 +8,9 @@ import { parseHTML } from 'linkedom';
 import { loadRegistry } from '../cli/index.ts';
 import { checkWbTarget, isWbTarget, resetHeld, splitPlacements } from './wbguide.ts';
 
-// W12 (plan 9.5) and the marks on the Workbench's own components (Dan, 2026-12-14, 5:29, 5:31 and
-// 5:33 PM): wb.mark, wb.unmark, guide.place with wb: targets, ask --near, point --in workbench; and
-// W13 (plan 4.7): the Chat panel floats, docks and anchors. Run on a small page with a stand-in Blockly.
+// The marks on the Workbench's own components: wb.mark, wb.unmark, guide.place with wb: targets, ask
+// --near, point --in workbench; and the Chat panel, which floats, docks and anchors. Run on a small
+// page with a stand-in Blockly.
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 

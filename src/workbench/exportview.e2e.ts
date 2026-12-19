@@ -1,6 +1,5 @@
-// A block's own resolved view exported as a standalone profile (the open gaps, 2026-12-17): from the
-// block's menu, the profile in force at the block and every setting it holds or inherits, each with
-// where it came from.
+// A block's own resolved view exported as a standalone profile: from the block's menu, the profile in
+// force at the block and every setting it holds or inherits, each with where it came from.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

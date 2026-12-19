@@ -1,5 +1,5 @@
-// The page in the Workbench (Dan, 2026-12-16 evening): Page and Record shows the session's page as a
-// live picture, and a click, typing and a pick on the picture happen on the page itself.
+// The page in the Workbench: Page and Record shows the session's page as a live picture, and a click,
+// typing and a pick on the picture happen on the page itself.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';

@@ -1,5 +1,5 @@
-// Split (locked 2026-12-16): two halves, each with its own tabs and its own canvas. A file is open
-// in one half at a time; a block goes across by copy and paste; each half saves its own file.
+// Split: two halves, each with its own tabs and its own canvas. A file is open in one half at a time; a
+// block goes across by copy and paste; each half saves its own file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

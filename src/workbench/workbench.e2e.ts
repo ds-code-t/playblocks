@@ -216,7 +216,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     const refused = await agent('act', 'click', 'the "Buy" Button');
     assert.equal(refused.err?.code, 'E_STATE');
     // An agent playing the person (a trial's role-play): its input is the person's own, so shared
-    // control lets it through (Phase 63, decision 8). Only a human-mode surface may act as the person.
+    // control lets it through. Only a human-mode surface may act as the person.
     await ok(agent('act', 'click', 'the "Buy" Button', '--as', 'person'));
     assert.equal(
       (await agent('act', 'click', 'the "Buy" Button', '--as', 'person', '--surface', 'agent')).err?.code,
@@ -224,7 +224,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     );
     // The Workbench page is the person's own window: its Run and Try on the page are never refused.
     await ok(agent('act', 'click', 'the "Buy" Button', '--surface', 'gui'));
-    // While the person has control, desktop steps of tests on this machine wait their turn (Phase 61).
+    // While the person has control, desktop steps of tests on this machine wait their turn.
     const { statSync } = await import('node:fs');
     const { join: pj } = await import('node:path');
     const { tmpdir } = await import('node:os');

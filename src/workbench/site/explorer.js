@@ -1,9 +1,9 @@
-/* The Explorer holds what you work on, one kind of thing per mode (Dan, 2026-12-16): Tests (each
-   test file with its tests), Flows (each flow file with its flows), Data (every data folder and
-   file as one tree; a file opens in the data editor) and Files (the project folder). Element types
-   and definitions are things you build with: they live in the profile, the right panel (drawn here too, when their
-   tab shows). One filter box narrows the mode that shows. Each tree is a WAI-ARIA tree: arrow keys
-   move, Right opens, Left closes, Enter opens. */
+/* The Explorer holds what you work on, one kind of thing per mode: Tests (each test file with its
+   tests), Flows (each flow file with its flows), Data (every data folder and file as one tree; a file
+   opens in the data editor) and Files (the project folder). Element types and definitions are things
+   you build with: they live in the profile, the right panel (drawn here too, when their tab shows). One
+   filter box narrows the mode that shows. Each tree is a WAI-ARIA tree: arrow keys move, Right opens,
+   Left closes, Enter opens. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const call = (op, args) => window.pbApi.call(op, args).then((r) => r);

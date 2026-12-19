@@ -1,5 +1,5 @@
-// The log block's "when done:" and "when it fails:" holding steps (the open gaps, 2026-12-17): read
-// from code as a C under the block, saved back unchanged; added from the block's Add menu.
+// The log block's "when done:" and "when it fails:" holding steps: read from code as a C under the
+// block, saved back unchanged; added from the block's Add menu.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,8 +1,8 @@
-// The composite snapshot of the Workbench window (GUI plan 8.9; Dan, voice, 2026-12-14, locked
-// 4:44 PM). Its main purpose is knowing exactly what the person sees when that matters, above all
-// when there is confusion between the agent and the person; also debugging PlayBlocks itself, and
-// when the person asks. Not for routine reads: wb.state and the other ops give the state, so it is
-// not in the default MCP list. Light by default, with a change counter read first.
+// The composite snapshot of the Workbench window. Its main purpose is knowing exactly what the person
+// sees when that matters, above all when there is confusion between the agent and the person; also
+// debugging PlayBlocks itself, and when the person asks. Not for routine reads: wb.state and the other
+// ops give the state, so it is not in the default MCP list. Light by default, with a change counter
+// read first.
 import { writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { defineOp, type OpTags, PbError } from '../registry/index.ts';
@@ -63,7 +63,7 @@ const wbSnap = defineOp({
   },
 });
 
-/** The most a deep wb.snap puts in its reply when no --max is given (agent metrics F2, G220). */
+/** The most a deep wb.snap puts in its reply when no --max is given. */
 export const DEEP_BUDGET = 50_000;
 
 /**

@@ -1,6 +1,6 @@
-/* The Certificates page (the open gaps, 2026-12-17): check the chain a site serves (net.chain) and
-   trust one of its certificates as the person (net.trust, the person's own click, never an agent's).
-   The certificates already trusted for the project come from net.certs. */
+/* The Certificates page: check the chain a site serves (net.chain) and trust one of its certificates as
+   the person (net.trust, the person's own click, never an agent's). The certificates already trusted
+   for the project come from net.certs. */
 (() => {
   const token = new URLSearchParams(location.search).get('t') || (window.PB || {}).token || '';
   const $ = (s) => document.querySelector(s);

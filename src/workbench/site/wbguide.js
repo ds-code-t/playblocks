@@ -1,15 +1,14 @@
-/* The page's collaboration tools inside the Workbench window (GUI plan W12, 9.5). The same kinds
-   and catalogue as on a page (guide.place, guide.clear, guide.list, ask, point), aimed by a `wb:`
-   target:
+/* The page's collaboration tools inside the Workbench window. The same kinds and catalogue as on a page
+   (guide.place, guide.clear, guide.list, ask, point), aimed by a `wb:` target:
      wb:block:<text or #n>   a block, as wb.select names it      wb:selection  the selected block
      wb:defs:… wb:data:… wb:file:…  an Explorer or Definitions row      wb:control:<command id>
-   The Workbench is PlayBlocks' own UI, so a mark styles the real element (Dan, 2026-12-14): a class
-   and data-pb-mark / data-pb-word on the block's SVG root, the row or the button, with its word shown
-   inside that element. An overlay is used only where it works better: an arrow (it spans two places),
-   a spotlight (it dims the rest of the window) and a checklist (it has no element). Every mark carries
-   a word as well as a colour, shows in wb.state (marks) and wb.snap (data-pb-mark), never changes the
-   test, is never saved, and guide.clear removes it cleanly. A target that is hidden (a collapsed
-   panel, a closed tab) is reported as a page placement reports a lost one. */
+   The Workbench is PlayBlocks' own UI, so a mark styles the real element: a class and data-pb-mark /
+   data-pb-word on the block's SVG root, the row or the button, with its word shown inside that element.
+   An overlay is used only where it works better: an arrow (it spans two places), a spotlight (it dims
+   the rest of the window) and a checklist (it has no element). Every mark carries a word as well as a
+   colour, shows in wb.state (marks) and wb.snap (data-pb-mark), never changes the test, is never saved,
+   and guide.clear removes it cleanly. A target that is hidden (a collapsed panel, a closed tab) is
+   reported as a page placement reports a lost one. */
 (() => {
   const SVGNS = 'http://www.w3.org/2000/svg';
   const layer = document.createElement('div');

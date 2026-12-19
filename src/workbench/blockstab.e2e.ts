@@ -2,7 +2,7 @@
 // and no Structure group; a file's own blocks (a test, a group of tests, a flow) come from the
 // canvas's right-click. An element type opens as its whole definition, and one not this profile's
 // own is edited as a copy made here. A heading of Definitions opens what it heads; only the option
-// picked last is marked (Dan, voice, 2026-12-16).
+// picked last is marked.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

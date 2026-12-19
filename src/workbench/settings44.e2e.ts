@@ -101,7 +101,7 @@ test('the settings panel: project and block settings, inherited values and their
   await page.waitForSelector('g.pb-switched[data-whenever="screenshot"]', { state: 'attached' });
   assert.match(out, /\}, \{ type: 'container', profile: \{ stepPause: 20 \} \}\);/);
 
-  // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.
+  // The audit toggle on the container: on, then its submenu leaves out SEO and the end snapshot.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');
   // Settings are grouped: a group says when it holds a change made here.

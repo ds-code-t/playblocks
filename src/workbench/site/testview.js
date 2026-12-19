@@ -1,10 +1,9 @@
-/* One test or flow per work area (Dan, 2026-12-14 8:18 PM: "Only the current test should be in one
-   work area anyway, even if there are more tests in same file"; 2026-12-16: a test's or a flow's
-   tab is that test or flow, not its file). A file's model stays whole in memory; the canvas holds
-   one view of it: one test or flow (inside the groups it sits in), or the file's setup (everything
-   outside them: hooks, code, groups), where each test is one locked line. Saving
-   puts the canvas's blocks back into the whole model at the test's place, so the rest of the file
-   is written as it was. Pure: no Blockly, no page; unit-tested in testview.test.ts. */
+/* One test or flow per work area: only the current test is in the work area, even when its file holds
+   more tests, and a test's or a flow's tab is that test or flow, not its file. A file's model stays
+   whole in memory; the canvas holds one view of it: one test or flow (inside the groups it sits in), or
+   the file's setup (everything outside them: hooks, code, groups), where each test is one locked line.
+   Saving puts the canvas's blocks back into the whole model at the test's place, so the rest of the
+   file is written as it was. Pure: no Blockly, no page; unit-tested in testview.test.ts. */
 (() => {
   const SETUP = 'setup';
 

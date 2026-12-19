@@ -1,5 +1,5 @@
-// The Certificates page (the open gaps, 2026-12-17): check what a site serves and trust it as the
-// person, with one click; the trust is recorded for the project.
+// The Certificates page: check what a site serves and trust it as the person, with one click; the trust
+// is recorded for the project.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

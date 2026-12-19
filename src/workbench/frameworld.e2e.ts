@@ -1,6 +1,6 @@
-// The recorder and the shield in a child frame live in an isolated world (the open gaps,
-// 2026-12-17): a frame sandboxed without allow-scripts runs none of the page's own scripts, yet the
-// person's clicks there are recorded and held back while the agent drives.
+// The recorder and the shield in a child frame live in an isolated world: a frame sandboxed without
+// allow-scripts runs none of the page's own scripts, yet the person's clicks there are recorded and
+// held back while the agent drives.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

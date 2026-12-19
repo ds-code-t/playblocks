@@ -6,8 +6,8 @@
 (() => {
   const B = (type, name, group, help) => ({ type, name, group, help });
   const catalog = {
-    // The main pieces first (Dan, 2026-12-15): a step, the things it acts on, and the four kinds of
-    // phrase. Everything rarer sits in the lower groups, out of the way until wanted.
+    // The main pieces first: a step, the things it acts on, and the four kinds of phrase. Everything
+    // rarer sits in the lower groups, out of the way until wanted.
     groups: [
       { id: 'build', name: 'Build a step' },
       { id: 'tests', name: 'Test and group blocks' },

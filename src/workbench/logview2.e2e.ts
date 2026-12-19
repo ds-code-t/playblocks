@@ -1,5 +1,4 @@
-// Phase 29: the log view's run selector, compare, resolution trace and replay; the run step's
-// panel.
+// The log view's run selector, compare, resolution trace and replay; the run step's panel.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

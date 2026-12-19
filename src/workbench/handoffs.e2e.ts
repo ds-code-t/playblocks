@@ -1,6 +1,5 @@
-// Responsiveness (Dan, 2026-12-03, voice: "it's kind of sluggish"): a role-play of an agent and a
-// person, timing each hand-off between them: a walkthrough, typing (with the blinking caret),
-// chat and a question.
+// Responsiveness: a role-play of an agent and a person, timing each hand-off between them: a
+// walkthrough, typing (with the blinking caret), chat and a question.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';

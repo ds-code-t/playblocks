@@ -1,8 +1,8 @@
-// The shared block selection and the agent's hold on the window (W10 and gaps G1, G2, G4 to G9,
-// 2026-12-14): the selection stays drawn when focus moves away, Shift+click takes a range and
-// Ctrl+click toggles, the agent reads and sets it and highlights without changing it; the agent
-// opens and closes a menu, closes a dialog, sets "Follow the agent", adds a block, opens a definition
-// by pointer, and sees what the person changed. Windows and Chrome (Grok's run).
+// The shared block selection and the agent's hold on the window: the selection stays drawn when focus
+// moves away, Shift+click takes a range and Ctrl+click toggles, the agent reads and sets it and
+// highlights without changing it; the agent opens and closes a menu, closes a dialog, sets "Follow the
+// agent", adds a block, opens a definition by pointer, and sees what the person changed. Windows and
+// Chrome (Grok's run).
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,6 +1,5 @@
-// The Project view (held, Dan, voice, 2026-12-12 03:24: "an editor for everything"): the profiles,
-// the files and folders, and the value types on one zoomable map, with a side panel that shows and
-// edits what is picked.
+// The Project view, an editor for everything: the profiles, the files and folders, and the value types
+// on one zoomable map, with a side panel that shows and edits what is picked.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

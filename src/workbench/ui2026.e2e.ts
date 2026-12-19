@@ -1,6 +1,6 @@
-// The Workbench pieces of the 2026-12-04 roadmap: the master block (Playwright's config fixed in
-// its top slot, written in place), hints with their fix, a plural type and a past check as lines of
-// phrase blocks, and the run block's list.
+// Workbench pieces: the master block (Playwright's config fixed in its top slot, written in place),
+// hints with their fix, a plural type and a past check as lines of phrase blocks, and the run block's
+// list.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

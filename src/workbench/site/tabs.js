@@ -1,14 +1,14 @@
-/* The tabs of the main area (Dan, 2026-12-16): everything that opens in the middle is a tab with ✕.
-   A test's tab is that test (file#test), not its file: two tests of one file are two tabs sharing
-   the file's model. Switching away from a file with unsaved edits keeps them (its whole model is
-   held here, per file) and brings them back when one of its tabs is chosen again, so nothing is
-   lost, whoever opened the next one: an agent's wb.open never discards the person's edits. A tab is
-   unsaved only while its file's content differs from the file on disk. Closing the last tab of a
-   file with unsaved edits asks Save, Discard or Cancel; an agent cannot close one (wb.tab refuses).
-   Past the maximum (a Workbench preference, 10 by default) the tab untouched longest closes, never
-   one with unsaved edits. A tab can also hold a document of another kind (the data editor, a code
-   file, the scratch area, Page and Record): its handler shows it in place of the canvas, says
-   whether it has unsaved edits, and saves or drops them. Right-click a tab for Split right. */
+/* The tabs of the main area: everything that opens in the middle is a tab with ✕. A test's tab is that
+   test (file#test), not its file: two tests of one file are two tabs sharing the file's model.
+   Switching away from a file with unsaved edits keeps them (its whole model is held here, per file) and
+   brings them back when one of its tabs is chosen again, so nothing is lost, whoever opened the next
+   one: an agent's wb.open never discards the person's edits. A tab is unsaved only while its file's
+   content differs from the file on disk. Closing the last tab of a file with unsaved edits asks Save,
+   Discard or Cancel; an agent cannot close one (wb.tab refuses). Past the maximum (a Workbench
+   preference, 10 by default) the tab untouched longest closes, never one with unsaved edits. A tab can
+   also hold a document of another kind (the data editor, a code file, the scratch area, Page and
+   Record): its handler shows it in place of the canvas, says whether it has unsaved edits, and saves or
+   drops them. Right-click a tab for Split right. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const app = () => window.pbApp;

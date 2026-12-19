@@ -1,7 +1,7 @@
-// The project view's operations (held, Dan, voice, 2026-12-12 03:24: "an editor for everything"):
-// the project's files and folders as one nested tree, and the value types (their regexes, checks,
-// generators and parts), read, tried and written. The Workbench's Project view draws them; the CLI
-// and the MCP server get them too, as every operation.
+// The project view's operations, an editor for everything: the project's files and folders as one
+// nested tree, and the value types (their regexes, checks, generators and parts), read, tried and
+// written. The Workbench's Project view draws them; the CLI and the MCP server get them too, as every
+// operation.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';

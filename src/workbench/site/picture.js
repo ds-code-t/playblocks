@@ -650,7 +650,7 @@
   });
   $('#runs').addEventListener('click', openRun);
   $('#run-back').addEventListener('click', closeRun);
-  // The Diagnosis tab (Phase 57): the failure's diagnosis, its recording's files, and the trace's findings.
+  // The Diagnosis tab: the failure's diagnosis, its recording's files, and the trace's findings.
   $('#run-diagnosis').addEventListener('click', async () => {
     const t = run.test;
     const id = `${t.launch}/${t.dir}`;

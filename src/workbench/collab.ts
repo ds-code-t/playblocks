@@ -63,7 +63,7 @@ export interface Placement {
   lost?: boolean;
   /** A "Do it for me" button on it: the Workbench does the step for the person. */
   doIt?: boolean;
-  /** The page it was placed on (origin and path, R10-2): drawn only there, found again there after a reload. */
+  /** The page it was placed on (origin and path): drawn only there, found again there after a reload. */
   url?: string;
   /**
    * The page's document when it was placed: a same-document navigation (pushState, a
@@ -288,8 +288,8 @@ export class Collab extends EventEmitter {
   #control: 'agent' | 'person' | '' = '';
   #personTimer?: NodeJS.Timeout;
   /**
-   * Who has control. While the person has it, desktop steps of tests on this machine wait their
-   * turn (desktop-coverage-trials decision 5): the person's use of the machine is noted for them.
+   * Who has control. While the person has it, desktop steps of tests on this machine wait their turn:
+   * the person's use of the machine is noted for them.
    */
   get control(): 'agent' | 'person' | '' {
     return this.#control;
@@ -358,7 +358,7 @@ export class Collab extends EventEmitter {
    * PLAYBLOCKS_OVERLAY=open opens it.
    */
   overlayOpen = process.env.PLAYBLOCKS_OVERLAY === 'open';
-  /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
+  /** Runs a live step typed in the overlay, a full sentence; set by the host. */
   live?: (s: Session, sentence: string) => Promise<string>;
 
   constructor(sessions: SessionManager, cwd: string, hub: Hub = new Hub()) {
@@ -532,7 +532,7 @@ export class Collab extends EventEmitter {
     }
   }
 
-  // ---- the Workbench as a GUI the agent drives (Phase 38) ----
+  // ---- the Workbench as a GUI the agent drives ----
   /** What the Workbench window shows now, as it last reported it. */
   guiState: Record<string, unknown> = {};
   readonly #gui = new Map<
@@ -653,8 +653,8 @@ export class Collab extends EventEmitter {
   }
 
   /**
-   * After a load: the placements made on this page find their elements again (the page's refs
-   * are new after a reload; R8-9: a comment stayed lost after going back to its page).
+   * After a load: the placements made on this page find their elements again (the page's refs are new
+   * after a reload, and a comment is found again after going back to its page).
    */
   async reanchor(s: Session): Promise<void> {
     if (!s.page || s.page.isClosed()) return;

@@ -1,7 +1,7 @@
-// The look of the step blocks (Dan, 2026-12-15): Text and Blocks views, the step being edited in
-// full, colour by role, the region of an if washed behind the phrases it guards and barred beside
-// the steps under its colon, references as chips without braces or quotes (typed in, they split),
-// names without their quotes, and a run's marks over the phrases. Real mouse clicks and keys.
+// The look of the step blocks: Text and Blocks views, the step being edited in full, colour by role,
+// the region of an if washed behind the phrases it guards and barred beside the steps under its colon,
+// references as chips without braces or quotes (typed in, they split), names without their quotes, and
+// a run's marks over the phrases. Real mouse clicks and keys.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

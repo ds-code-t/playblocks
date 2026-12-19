@@ -1,8 +1,7 @@
-// The overlay and the Workbench after round 8's findings:
-// one panel in the top frame only, the shield holding back text that arrives without keys,
-// docking from Picture-in-Picture, comment cards that let clicks through and say what they cover,
-// placements on shadow and frame elements, the panel kept on screen, open questions and
-// placements across reloads and navigation, and recording from the panel and in frames.
+// The overlay and the Workbench: one panel in the top frame only, the shield holding back text that
+// arrives without keys, docking from Picture-in-Picture, comment cards that let clicks through and say
+// what they cover, placements on shadow and frame elements, the panel kept on screen, open questions
+// and placements across reloads and navigation, and recording from the panel and in frames.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';

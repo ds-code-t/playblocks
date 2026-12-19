@@ -1,4 +1,4 @@
-// Phase 19: flow-call blocks and the phrase table in the Workbench editor.
+// Flow-call blocks and the phrase table in the Workbench editor.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

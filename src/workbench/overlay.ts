@@ -161,8 +161,8 @@ export function installOverlay(): void {
     if (recSeen === false && on) recGen++;
     recSeen = on;
   };
-  // Shared control: while the agent drives, the person's input on the page is held back (in the
-  // top page and in every frame, R9-2). The agent's own input is marked with __pbAgentActing.
+  // Shared control: while the agent drives, the person's input on the page is held back (in the top
+  // page and in every frame). The agent's own input is marked with __pbAgentActing.
   const SHIELDED = [
     'pointerdown',
     'mousedown',
@@ -235,9 +235,9 @@ export function installOverlay(): void {
       );
     }
   };
-  // A child frame gets no panel (round 8, R8-3: a second bar was drawn inside iframes), only the
-  // recorder: the person's clicks, changes and keys there are sent up as recorded actions, and the
-  // Workbench keeps them only while it records. The element is looked up in this frame.
+  // A child frame gets no panel, only the recorder: the person's clicks, changes and keys there are
+  // sent up as recorded actions, and the Workbench keeps them only while it records. The element is
+  // looked up in this frame.
   if (window !== window.top) {
     // Only in the frame's isolated world (frameworld.ts): a frame sandboxed without scripts runs
     // none in its own world, and two recorders would send everything twice.
@@ -245,7 +245,7 @@ export function installOverlay(): void {
     // Each frame carries its own flag: the Workbench sets it in every frame while the agent acts,
     // since a frame from another origin cannot read the top page's.
     const agentActing = () => !!w.__pbAgentActing;
-    // Who drives, sent by the Workbench to every frame (R9-2: the shield held only the top page).
+    // Who drives, sent by the Workbench to every frame (the shield holds in each, not only the top page).
     let control = '';
     w.__pbFromHost = (msg: any) => {
       if (msg?.type !== 'state') return;
@@ -532,8 +532,8 @@ export function installOverlay(): void {
       lost?: boolean;
     }[],
     pointing: false,
-    // Recording survives a reload at once: before the Workbench's state arrives, the first keys
-    // on the new page were not recorded (1 in 8 runs in the Windows HCR, round 4).
+    // Recording survives a reload at once, so the first keys on the page that loads are recorded before
+    // the Workbench's state arrives.
     recording: (() => {
       try {
         return sessionStorage.getItem('__pb_rec') === '1';
@@ -646,7 +646,7 @@ export function installOverlay(): void {
     }
   };
   window.addEventListener('resize', () => refit());
-  // ---- moving, sizing and popping out the panel (Phase 36) ----
+  // ---- moving, sizing and popping out the panel ----
   // Dragged by its title bar (a press that does not move toggles it), resized from its corner;
   // both are kept for the session.
   const KEY = '__pb_panel';
@@ -841,7 +841,7 @@ export function installOverlay(): void {
   });
   $('pb-rec').addEventListener('click', () => send({ type: state.recording ? 'rec-stop' : 'rec-start' }));
 
-  // ---- picking elements into the palette (Phase 37) ----
+  // ---- picking elements into the palette ----
   const setPicking = (on: boolean) => {
     state.picking = on;
     $('pb-pick').classList.toggle('on', on);
@@ -1055,7 +1055,7 @@ export function installOverlay(): void {
     }
     return new DOMRect(x, y, r.width, r.height);
   };
-  /** Whether a holds b, across shadow roots and frames (contains() stops at both; R8-13). */
+  /** Whether a holds b, across shadow roots and frames (contains() stops at both). */
   const holds = (a: Node, b: Node | null): boolean => {
     for (let n: Node | null = b; n; ) {
       if (n === a) return true;
@@ -1070,8 +1070,8 @@ export function installOverlay(): void {
   const drawn = new Map<string, HTMLElement[]>();
   const observed = new Set<Element>();
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
-  // Settles once Floating UI has placed the last drawing's labels and comments (R9-5: covers and
-  // overlaps were measured before they moved).
+  // Settles once Floating UI has placed the last drawing's labels and comments, so covers and overlaps
+  // are measured after they move.
   let positioned: Promise<unknown> = Promise.resolve();
   const renderPlacements = (force = false): Promise<unknown> => {
     const rects = new Map<string, DOMRect>();
@@ -1516,8 +1516,8 @@ export function installOverlay(): void {
         if (pip || panel.classList.contains('away')) dockHere();
         break;
       case 'place':
-        // A placement made on another page is not drawn here (R8-9: a label re-anchored itself
-        // to whatever had the same ref on the next page).
+        // A placement made on another page is not drawn here: the same ref on the next page is whatever
+        // element happens to have it.
         state.placements = (msg.placements as { away?: boolean }[]).filter((p) => !p.away) as never;
         renderPlacements(true);
         break;

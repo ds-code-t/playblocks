@@ -1,6 +1,6 @@
-// What fits the selected block (the open gaps, 2026-12-17): with a thing selected, the tree's states
-// it does not take are greyed with the grammar's reason; while a leaf is dragged over the canvas, the
-// place it would join lights up.
+// What fits the selected block: with a thing selected, the tree's states it does not take are greyed
+// with the grammar's reason; while a leaf is dragged over the canvas, the place it would join lights
+// up.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

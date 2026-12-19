@@ -1,6 +1,5 @@
-// The Workbench after round 10's findings: secret fields named only by their visible label,
-// aria-labelledby or title, and placements across a reload after pushState or a new query
-//.
+// Secret fields named only by their visible label, aria-labelledby or title, and placements across a
+// reload after pushState or a new query.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';

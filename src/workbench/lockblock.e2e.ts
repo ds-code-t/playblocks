@@ -1,5 +1,5 @@
-// The lock block (the open gaps, 2026-12-17): lock() around steps opens as a C block with its key,
-// slots, gap and weight; an untouched file saves unchanged, and an edit writes the new options.
+// The lock block: lock() around steps opens as a C block with its key, slots, gap and weight; an
+// untouched file saves unchanged, and an edit writes the new options.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

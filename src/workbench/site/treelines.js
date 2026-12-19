@@ -1,8 +1,7 @@
-/* Tree lines (Dan, 2026-12-16): every tree in the Workbench (Tests, Flows, Data, Files,
-   Definitions, the data editor) is drawn as a classic file tree. Each level is indented, a dotted
-   line runs down the side of the items under a branch, a short line joins each item to it, a box
-   with + or − sits on each branch, and an icon says what the item is. Expanding a branch only shows
-   what is under it: you never leave the tree.
+/* Tree lines: every tree in the Workbench (Tests, Flows, Data, Files, Definitions, the data editor) is
+   drawn as a classic file tree. Each level is indented, a dotted line runs down the side of the items
+   under a branch, a short line joins each item to it, a box with + or − sits on each branch, and an
+   icon says what the item is. Expanding a branch only shows what is under it: you never leave the tree.
 
    The trees are flat WAI-ARIA lists (each row a treeitem with aria-level); the lines are worked out
    from the rows in order: an item is the last of its branch when no item of its level comes before

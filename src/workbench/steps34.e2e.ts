@@ -1,6 +1,6 @@
-// Phase 34: the Workbench blocks for Phases 31 to 33: "if it fails" on every step (hidden while it
-// stops the test), the log container, "true when" on the if block, the table block and its
-// editor, the get row, the raw JSONata pill, and suites.
+// Workbench blocks: "if it fails" on every step (hidden while it stops the test), the log container,
+// "true when" on the if block, the table block and its editor, the get row, the raw JSONata pill, and
+// suites.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,5 +1,5 @@
-// A chat message with its own anchor (the open gaps, 2026-12-17): the agent says what a message is
-// about (a block); the person's Show points at it in the Workbench.
+// A chat message with its own anchor: the agent says what a message is about (a block); the person's
+// Show points at it in the Workbench.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

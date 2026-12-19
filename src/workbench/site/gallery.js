@@ -1,7 +1,7 @@
-/* The examples gallery (Dan, 2026-12-15): a handful of runnable uses for each kind of block, opened
-   when asked for (the canvas bar's Gallery button, or right-click ▸ Show examples on a block). An
-   example opens in the scratch area, never in the project; Run plays it on a small page of its own
-   and the log says, line by line, what happened and why ("the if did not hold, so this was skipped").
+/* The examples gallery: a handful of runnable uses for each kind of block, opened when asked for (the
+   canvas bar's Gallery button, or right-click ▸ Show examples on a block). An example opens in the
+   scratch area, never in the project; Run plays it on a small page of its own and the log says, line by
+   line, what happened and why ("the if did not hold, so this was skipped").
 
    This file is the gallery's only data, shipped with PlayBlocks and read by the page and by the
    server (`gallery.list`, through vm, as tutorials.js is). A line indented by two spaces is nested

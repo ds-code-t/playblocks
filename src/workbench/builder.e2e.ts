@@ -1,5 +1,5 @@
-// Phase 29: the add-step picker, the builder, the project's own code (definitions, argument pills),
-// text and blocks toggles, and the data view (unlock warning, copy key handling, rename everywhere).
+// The add-step picker, the builder, the project's own code (definitions, argument pills), text and
+// blocks toggles, and the data view (unlock warning, copy key handling, rename everywhere).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

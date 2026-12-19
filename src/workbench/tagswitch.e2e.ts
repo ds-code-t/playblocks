@@ -1,5 +1,5 @@
-// The word tags' "shown in menus" switch (the open gaps, 2026-12-17): in the profile's tree, each
-// tag has a check box; off, the step menus leave out the words carrying it.
+// The word tags' "shown in menus" switch: in the profile's tree, each tag has a check box; off, the
+// step menus leave out the words carrying it.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

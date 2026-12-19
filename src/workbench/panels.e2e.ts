@@ -1,9 +1,9 @@
-// The panels and the documents (Dan, 2026-12-16): each panel collapses from its own header and
-// comes back from the rail it leaves on its own side; the Explorer holds what you work on (Tests,
-// Flows, Data, Files) as trees with lines; the right holds what is shared, the profile editor first,
-// and its blocks open beside the canvas's right edge while a test is open; the data editor is one tree of every data
-// folder and file, edited in place, undone per file, restored to saved, written only on Save with
-// its comments kept; a code file opens in its own tab. Real mouse clicks and keys.
+// The panels and the documents: each panel collapses from its own header and comes back from the rail
+// it leaves on its own side; the Explorer holds what you work on (Tests, Flows, Data, Files) as trees
+// with lines; the right holds what is shared, the profile editor first, and its blocks open beside the
+// canvas's right edge while a test is open; the data editor is one tree of every data folder and file,
+// edited in place, undone per file, restored to saved, written only on Save with its comments kept; a
+// code file opens in its own tab. Real mouse clicks and keys.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

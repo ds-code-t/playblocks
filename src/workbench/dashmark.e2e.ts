@@ -1,5 +1,5 @@
-// Marks on the dashboard and ledger pages (the open gaps, 2026-12-17): wb.mark reaches an element of
-// the Dashboard panel's page by its words (wb:dashboard:<words>), drawn there with the marks' look.
+// Marks on the dashboard and ledger pages: wb.mark reaches an element of the Dashboard panel's page by
+// its words (wb:dashboard:<words>), drawn there with the marks' look.
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

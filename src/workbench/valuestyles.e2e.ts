@@ -1,7 +1,7 @@
-// The value-style dictionary on value blocks (the open gaps, 2026-12-17): a reference chip shows
-// where its value comes from and whether it can change. External references (into another file)
-// are dashed with ↗; properties fixed when a browser opens are dotted, and setting one later is
-// flagged on its step. The value picker opens on a chip.
+// The value-style dictionary on value blocks: a reference chip shows where its value comes from and
+// whether it can change. External references (into another file) are dashed with ↗; properties fixed
+// when a browser opens are dotted, and setting one later is flagged on its step. The value picker opens
+// on a chip.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

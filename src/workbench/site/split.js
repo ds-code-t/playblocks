@@ -1,10 +1,10 @@
-/* Split: two halves, each with its own tabs and its own canvas (locked 2026-12-16).
-   The right half is the same editor once more, in a frame of its own (?pane=1): its tabs, its canvas,
-   its Save and its undo are its own, and everything a half does works as in a window of one. The
-   frame shows only the middle (tabs, canvas bar, canvas); the Explorer, the menus, the profile panel
-   and the Chat stay the window's, and so does the agent's view of the window (wb.* reads and acts on
-   the left half). A file is open in one half at a time: asking for it in the other shows it where
-   it is. Blocks go from one half to the other by copy and paste. */
+/* Split: two halves, each with its own tabs and its own canvas. The right half is the same editor once
+   more, in a frame of its own (?pane=1): its tabs, its canvas, its Save and its undo are its own, and
+   everything a half does works as in a window of one. The frame shows only the middle (tabs, canvas
+   bar, canvas); the Explorer, the menus, the profile panel and the Chat stay the window's, and so does
+   the agent's view of the window (wb.* reads and acts on the left half). A file is open in one half at
+   a time: asking for it in the other shows it where it is. Blocks go from one half to the other by copy
+   and paste. */
 (() => {
   const params = new URLSearchParams(location.search);
   const PANE = params.has('pane');

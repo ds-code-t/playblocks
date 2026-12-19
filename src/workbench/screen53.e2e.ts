@@ -1,5 +1,4 @@
-// Phase 53: the screen block opens with its picture, its look setting, and the steps inside, and
-// saves back.
+// The screen block opens with its picture, its look setting, and the steps inside, and saves back.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

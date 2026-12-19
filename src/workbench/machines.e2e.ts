@@ -1,6 +1,6 @@
-// The Machines page (design part 7, 2026-12-06): its own simple page from the toolbar. Add a
-// machine (plus), see its state and stats, pause, bench and put it back, remove it (minus). The
-// machine here is not running, so it shows as not reachable; pausing and benching are still noted.
+// The Machines page: its own simple page from the toolbar. Add a machine (plus), see its state and
+// stats, pause, bench and put it back, remove it (minus). The machine here is not running, so it shows
+// as not reachable; pausing and benching are still noted.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

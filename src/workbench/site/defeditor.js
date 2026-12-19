@@ -1,11 +1,10 @@
-/* The single-definition editor (GUI plan W7): an element type opens as one
-   Blockly block, its variants nested inside and collapsed to one line each. A variant opens as its
-   own editor, its parent named in the header with a link back. A variant may use another
-   definition's find rule (a reference, e.g. Dropdown using "dropdown/searchable"); "Open" on that
-   variant goes to it. Saving writes through categories.set, which checks every type with its
-   references followed (no loop, nothing missing) and takes the change back if the check fails.
-   Each definition opened is a tab of the main area (Dan, 2026-12-16); its unsaved block edits stay
-   with its tab while another one shows. */
+/* The single-definition editor: an element type opens as one Blockly block, its variants nested inside
+   and collapsed to one line each. A variant opens as its own editor, its parent named in the header
+   with a link back. A variant may use another definition's find rule (a reference, e.g. Dropdown using
+   "dropdown/searchable"); "Open" on that variant goes to it. Saving writes through categories.set,
+   which checks every type with its references followed (no loop, nothing missing) and takes the change
+   back if the check fails. Each definition opened is a tab of the main area; its unsaved block edits
+   stay with its tab while another one shows. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const call = (op, args) => window.pbApi.call(op, args);

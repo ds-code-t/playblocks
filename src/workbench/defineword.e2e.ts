@@ -1,6 +1,5 @@
-// "Define … in …" (the open gaps, 2026-12-17): a typed word the grammar does not know offers to
-// become a word of the grammar, in the profile the step is under or one around it; after that the
-// word check knows it.
+// "Define … in …": a typed word the grammar does not know offers to become a word of the grammar, in
+// the profile the step is under or one around it; after that the word check knows it.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

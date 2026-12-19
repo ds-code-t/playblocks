@@ -1,5 +1,5 @@
-/* Documents that open in the main area in place of the canvas, each in its own tab (Dan,
-   2026-12-16): the data editor and code files.
+/* Documents that open in the main area in place of the canvas, each in its own tab: the data editor and
+   code files.
 
    The data editor shows the data as one tree: folders and files are its top branches, named as
    references read them (users/alice.yaml is the key alice under users: no suffix), and the keys and

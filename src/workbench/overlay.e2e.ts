@@ -1,4 +1,4 @@
-// Phase 13: the overlay stays out of the page's way and works on hard pages.
+// The overlay stays out of the page's way and works on hard pages.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';

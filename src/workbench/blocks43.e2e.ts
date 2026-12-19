@@ -1,5 +1,5 @@
-// Phases 42 and 43: a new if block starts on "is true", an if read from code keeps "as written",
-// and the repeat block opens, flips its slot between the top and the bottom, and saves back.
+// A new if block starts on "is true", an if read from code keeps "as written", and the repeat block
+// opens, flips its slot between the top and the bottom, and saves back.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

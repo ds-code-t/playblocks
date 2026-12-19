@@ -1,7 +1,7 @@
-// wb.snap's time budget (the open gaps, 2026-12-17): a snapshot says how long it took, and one that
-// runs past its budget leaves the rest out and says so. Also measures a long test, lean and deep, and
-// opens it within wb.open's wait (a 200-step test took 25 s to open, past it, before each line stopped
-// asking for every block after it on every change).
+// wb.snap's time budget: a snapshot says how long it took, and one that runs past its budget leaves the
+// rest out and says so. Also measures a long test, lean and deep, and opens it within wb.open's wait: a
+// line never asks for every block after it on every change, which would take a 200-step test 25 s to
+// open.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

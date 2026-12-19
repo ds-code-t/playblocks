@@ -1,10 +1,9 @@
-/* The Project view (held, Dan, voice, 2026-12-12 03:24: "an editor for everything … a nice interface
-   for it"): one zoomable map of the whole project. Three lanes: the profiles and what each puts in
-   force, the project's folders and files as one nested tree, and the value types with their
-   patterns, checks, generators and parts. A side panel shows and edits what is picked. Zoom with the
-   buttons, Ctrl and the wheel, or + and -; drag the background to move about. Zoomed out, the cards
-   keep their titles only. Every change goes through the registry's operations, so the CLI and the
-   agents can do the same. */
+/* The Project view, an editor for everything: one zoomable map of the whole project. Three lanes: the
+   profiles and what each puts in force, the project's folders and files as one nested tree, and the
+   value types with their patterns, checks, generators and parts. A side panel shows and edits what is
+   picked. Zoom with the buttons, Ctrl and the wheel, or + and -; drag the background to move about.
+   Zoomed out, the cards keep their titles only. Every change goes through the registry's operations, so
+   the CLI and the agents can do the same. */
 (() => {
   const { html, render: draw, nothing } = window.pbLit;
   const call = (op, input) => window.pbApi.call(op, input);

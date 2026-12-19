@@ -1,8 +1,8 @@
-// Reading the project's own code for the Workbench (Dan, 2026-12-02, new call 2): source text only,
-// through the Babel parser, never running it. It finds the project's steps (defineStep), functions
-// (defineFunction), flows and plain exported functions, with their parameters and help, so
-// the Workbench can show them as blocks with argument pills and open their real TypeScript.
-// The builder writes new ones as ordinary defineStep / defineFunction code into blocks/.
+// Reading the project's own code for the Workbench: source text only, through the Babel parser, never
+// running it. It finds the project's steps (defineStep), functions (defineFunction), flows and plain
+// exported functions, with their parameters and help, so the Workbench can show them as blocks with
+// argument pills and open their real TypeScript. The builder writes new ones as ordinary defineStep /
+// defineFunction code into blocks/.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';

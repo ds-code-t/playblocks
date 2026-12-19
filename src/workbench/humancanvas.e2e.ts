@@ -1,6 +1,5 @@
-// Human mode on the block canvas (the open gaps, 2026-12-17): the blocks are on the page's outline
-// as named groups, and a click at a point on the page reaches what is drawn there, as a person's
-// pointer does.
+// Human mode on the block canvas: the blocks are on the page's outline as named groups, and a click at
+// a point on the page reaches what is drawn there, as a person's pointer does.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import type { Page } from '@playwright/test';

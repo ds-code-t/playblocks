@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../cli/index.ts';
 
-// Dan, 2026-12-14 5:36 PM, locked: a project never edits PlayBlocks' own definitions; it copies one
-// into its own profile to override it. The Workbench's file ops refuse an installed package's files.
+// A project never edits PlayBlocks' own definitions; it copies one into its own profile to override it.
+// The Workbench's file ops refuse an installed package's files.
 test("the Workbench's file ops refuse a path inside an installed package", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-shipped-'));
   try {

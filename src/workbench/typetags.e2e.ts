@@ -1,5 +1,5 @@
-// A type's tags as a checklist (Dan, 2026-12-17 night review): the part opens a check box per tag of
-// the library in force, a profile's own tags among them; ticking one writes it into the type's tags.
+// A type's tags as a checklist: the part opens a check box per tag of the library in force, a profile's
+// own tags among them; ticking one writes it into the type's tags.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

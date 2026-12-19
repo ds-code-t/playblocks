@@ -1,4 +1,4 @@
-// G175 in the save check: `it` over a spec file's real nesting (playblocks check).
+// `it` in the save check, over a spec file's real nesting (playblocks check).
 import assert from 'node:assert/strict';
 import { utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
