@@ -1,0 +1,1057 @@
+// The settings table: one row per setting, and nothing about a setting is said anywhere else. A row
+// holds its key, what it does, how it is written, the kind of value it takes (with each part's
+// label, default and choices), its group in the panel, whether it is run-wide, and how a block's
+// value joins the one above. The settings type, the defaults, the check, the join, the
+// environment's variable names, the panel's rows and the registry's entries are read from the rows.
+import { PROJECT_PARTS } from '../backbone/index.ts';
+import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
+import { HEAP_VALVE_DEFAULT } from '../data/index.ts';
+import { BLANKS } from '../lexicon/index.ts';
+import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
+import { PbError } from '../registry/index.ts';
+import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
+import {
+  any,
+  checkValue,
+  choice,
+  defaultOf,
+  either,
+  type Field,
+  fieldOf,
+  flag,
+  fromEnv,
+  joinValue,
+  type Kind,
+  layers,
+  list,
+  ms,
+  named,
+  num,
+  type PatchOf,
+  parts,
+  shaped,
+  text,
+  unset,
+  type ValueOf,
+} from './kinds.ts';
+import {
+  DEFAULT_HOOKS,
+  DEFAULT_TRIGGERS,
+  type Hooks,
+  type HooksPatch,
+  mergeHooks,
+  mergeTriggers,
+  type Triggers,
+} from './whenever.ts';
+
+/** One row of the table. */
+interface Row {
+  /** What the setting does. */
+  about: string;
+  /** How it is written. */
+  example: string;
+  /** Its group in the settings panel; none: a headline setting. */
+  group?: string;
+  /** The whole run has one value: set only on the root profile and the launch block. */
+  runWide?: true;
+  /** Filled by whenever lines, never written as a setting. */
+  rows?: true;
+  /** The kind of value it takes; its default, its label and how it joins are the kind's. */
+  value: Kind;
+  /** How a block's value joins the one above, where the kind cannot say it. */
+  joinWith?: (above: never, own: never) => unknown;
+}
+
+const DIAGNOSIS_LEVELS = ['off', 'light', 'full'] as const;
+const FOCUS_RULES = ['never', 'text', 'any'] as const;
+/** What an audit covers. */
+export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
+const HTTP = /^https?:\/\//;
+const PUBLISH_TO = /^(pages:[\w.-]+\/[\w.-]+|folder:.+)$/;
+/** The health checks PlayBlocks ships, each with its label. */
+const HEALTH_SHIPPED = {
+  network: 'Network health check',
+  browsers: 'Browsers installed check',
+  versions: 'Versions check',
+  machines: 'Remote machines check',
+};
+
+const HEALTH_KINDS = ['check', 'url', 'call', 'step'];
+function oneHealthKind(v: Record<string, unknown>, name: string, where: string): void {
+  const kinds = HEALTH_KINDS.filter((k) => v[k] !== undefined);
+  if (kinds.length > 1)
+    throw new PbError('E_INPUT', `setting "${name}" in ${where} has ${kinds.join(' and ')}: give one`);
+}
+
+function signalOn(on: unknown, name: string, where: string): void {
+  if (!on || typeof on !== 'object' || !['text', 'image', 'blank', 'log'].some((x) => x in on))
+    throw new PbError('E_INPUT', `setting "${name}" in ${where} is { text | image | blank | log }`);
+}
+
+// The key is never written in settings (they are committed): a secret holds it, named there.
+function noKeyInSettings(v: Record<string, unknown>, name: string, where: string): void {
+  for (const k of ['apiKey', 'token'])
+    if (v[k] !== undefined)
+      throw new PbError(
+        'E_INPUT',
+        `setting "${name}" in ${where} has "${k}": the API key is never written in settings`,
+        {
+          possibleCause:
+            'the API key may have been written in the settings (it belongs in a secret, PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY or a secret provider, named with apiKeySecret if not reportPortalApiKey)',
+        },
+      );
+}
+
+function grammarParts(v: Record<string, unknown>, name: string, where: string): void {
+  if (!Object.keys(v).every((x) => PROJECT_PARTS.includes(x)))
+    throw new PbError(
+      'E_INPUT',
+      `setting "${name}" in ${where} is a grammar: { ${PROJECT_PARTS.join(', ')} }`,
+    );
+}
+
+/** Set by the services' definitions (they are read above this module): checks a services value. */
+let checkServices: ((v: unknown, where: string) => void) | undefined;
+export function onCheckServices(fn: (v: unknown, where: string) => void): void {
+  checkServices = fn;
+}
+
+/** Every setting, in the panel's order. */
+export const SETTINGS = {
+  launchName: {
+    about:
+      "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
+    example: "launchName: 'nightly'",
+    runWide: true,
+    value: text({
+      label: "The run's name (on every record, the ledger and the dashboard)",
+      filled: true,
+      match: /^.{1,200}$/s,
+      says: 'a name (1 to 200 characters)',
+    }),
+  },
+  phrasePause: {
+    about: 'The pause after a page interaction before the next phrase, with the normal joiner (ms).',
+    example: 'phrasePause: 100',
+    value: ms({ label: 'Pause between phrases (normal joiner), ms', default: 50 }),
+  },
+  waitTime: {
+    about: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
+    example: 'waitTime: 10000',
+    value: ms({ label: 'Wait time for elements and checks, ms' }),
+  },
+  humanMode: {
+    about:
+      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
+    example: "humanMode: 'fallback'",
+    value: choice(['strict', 'fallback', 'full'], {
+      label: 'Human mode (when a person could not see the element)',
+      default: 'strict',
+    }),
+  },
+  diagnosis: {
+    about:
+      "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
+    example: "diagnosis: 'light'",
+    value: either(
+      [
+        choice(DIAGNOSIS_LEVELS),
+        parts(
+          {
+            level: choice(DIAGNOSIS_LEVELS, { required: true }),
+            screen: flag(),
+            window: either([text(), ms()]),
+          },
+          { whole: true },
+        ),
+      ],
+      {
+        label: 'Failure recording (saved when a test fails)',
+        default: 'off',
+        says: 'off, light or full (or { level, screen, window })',
+      },
+    ),
+  },
+  chainedPause: {
+    about: 'The pause with the chained joiner ";" (ms); usually none.',
+    example: 'chainedPause: 0',
+    group: 'Joiners and pauses',
+    value: ms({ label: 'Pause with the chained joiner ";", ms', default: 0 }),
+  },
+  stepPause: {
+    about: 'The pause between steps (ms).',
+    example: 'stepPause: 250',
+    group: 'Joiners and pauses',
+    value: ms({ label: 'Pause between steps, ms', default: 0 }),
+  },
+  conditionLook: {
+    about: 'How long an if, while or until condition looks before it counts as false (ms).',
+    example: 'conditionLook: 500',
+    group: 'Joiners and pauses',
+    value: ms({ label: 'How long a condition looks, ms', default: 250 }),
+  },
+  focus: {
+    about:
+      'When each joiner drops focus between phrases: never, only after text fields and text areas (text), or after any page interaction (any).',
+    example: "focus: { normal: 'any' }",
+    group: 'Joiners and pauses',
+    value: parts({
+      normal: choice(FOCUS_RULES, {
+        label: 'Normal joiner drops focus',
+        default: 'text',
+        about:
+          'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
+        example: "focus: { normal: 'any' }",
+      }),
+      chained: choice(FOCUS_RULES, {
+        label: 'Chained joiner drops focus',
+        default: 'never',
+        about: 'When the chained joiner drops focus: never (default), text, or any.',
+        example: "focus: { chained: 'text' }",
+      }),
+    }),
+  },
+  dialogWait: {
+    about:
+      'How long "accept the Dialog" (or dismiss) waits for a desktop dialog to open before it fails (ms).',
+    example: 'dialogWait: 5000',
+    group: 'Joiners and pauses',
+    value: ms({ label: 'How long "accept the Dialog" waits for a desktop dialog, ms', default: 3000 }),
+  },
+  intrusiveness: {
+    about:
+      'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools reads from outside (the copy, and the composite wherever the page can be read from outside). never: true turns all of it off, for real automation on production sites.',
+    example: "intrusiveness: { softFailure: 'quiet' }",
+    group: 'Intrusiveness and diagnosis',
+    value: parts({
+      never: flag({
+        label: 'Never intrusive (real automation on live sites)',
+        default: false,
+        about:
+          'Never intrusive (the most passive level): no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside. Pages are read only through DevTools: a browser without them (Firefox, WebKit) is refused before the test starts, and a page that needs the reader inside it (print emulation) fails that step, saying so.',
+        example: 'intrusiveness: { never: true }',
+      }),
+      hardFailure: choice(['live', 'copy', 'quiet'], {
+        label: 'After a hard failure, diagnosis may go',
+        default: 'live',
+        about: 'After a hard failure: live (default; anything, the test has stopped), copy, or quiet.',
+        example: "intrusiveness: { hardFailure: 'copy' }",
+      }),
+      softFailure: choice(['copy', 'quiet'], {
+        label: 'After a soft failure, diagnosis uses',
+        default: 'copy',
+        about:
+          'After a soft failure (the test carries on): copy (default; the offline copy at that moment, never live) or quiet.',
+        example: "intrusiveness: { softFailure: 'quiet' }",
+      }),
+      agents: choice(['any', 'quiet'], {
+        label: 'The Workbench and agents may',
+        default: 'any',
+        about: 'The Workbench and agents: any (default, at their declared tier) or quiet.',
+        example: "intrusiveness: { agents: 'quiet' }",
+      }),
+    }),
+  },
+  hideSecrets: {
+    about:
+      "Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+    example: 'hideSecrets: true',
+    group: 'Intrusiveness and diagnosis',
+    value: flag({
+      label: 'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
+      default: false,
+    }),
+  },
+  failureDiagnosis: {
+    about:
+      "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
+    example: 'failureDiagnosis: { budgetMs: 5000 }',
+    group: 'Intrusiveness and diagnosis',
+    value: either([choice(['on', 'off']), parts({ budgetMs: num(), cut: num() }, { whole: true })], {
+      label: 'Failure diagnosis: explain a failure from the complete copy of the page',
+      default: 'on',
+    }),
+  },
+  completeCopy: {
+    about:
+      "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Whatever it is set to, a test keeps deltas between steps, a frozen page before each step on an element (the 'freeze page' row), and a composite when something notable appears and at a failure (failureDiagnosis).",
+    example: "completeCopy: 'steps'",
+    group: 'Intrusiveness and diagnosis',
+    value: choice(['failure', 'steps', 'never'], {
+      label: 'Keep the complete copy of the page (the heavy capture) on',
+      default: 'failure',
+    }),
+  },
+  audit: {
+    about:
+      'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+    example: "audit: { categories: ['accessibility'] }",
+    group: 'Intrusiveness and diagnosis',
+    value: either(
+      [
+        choice(['on', 'off']),
+        parts({ categories: list(choice(AUDIT_CATEGORIES)), snapshot: flag() }, { whole: true }),
+      ],
+      { label: 'Audit this block (Workbench runs only)', default: 'off' },
+    ),
+  },
+  reveal: {
+    about:
+      'What a step may do on its own to reach its target, one switch per kind of reveal. Scrolling is on; expanding, opening, selecting a tab, hovering, dismissing a cover and resizing the window are off, so the test says them. When a needed reveal is off, the step fails and names what would show the element.',
+    example: 'reveal: { expand: true }',
+    group: 'Reveal',
+    value: parts({
+      scroll: flag({ label: 'Steps may scroll to their element', default: true }),
+      expand: flag({ label: 'Steps may expand a closed section', default: false }),
+      open: flag({ label: 'Steps may open a menu or dropdown', default: false }),
+      select: flag({ label: 'Steps may select a tab', default: false }),
+      hover: flag({ label: 'Steps may hover to show a menu', default: false }),
+      dismiss: flag({ label: 'Steps may dismiss a cover', default: false }),
+      resize: flag({ label: 'Steps may resize the window', default: false }),
+    }),
+  },
+  visibility: {
+    about:
+      'Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read) }.',
+    example: 'visibility: { opacity: 0.1 }',
+    group: 'Visibility cut-offs',
+    value: parts({
+      opacity: num({
+        default: THRESHOLDS.opacity,
+        label: 'Below this opacity, an element is hidden',
+        min: 0,
+        decimal: true,
+      }),
+      size: num({
+        default: THRESHOLDS.size,
+        label: 'Below this size (px), an element is hidden',
+        min: 0,
+        decimal: true,
+      }),
+      sliver: num({
+        default: THRESHOLDS.sliver,
+        label: 'A sliver this thin (px) does not count as shown',
+        min: 0,
+        decimal: true,
+      }),
+      ink: num({
+        default: THRESHOLDS.ink,
+        label: 'Contrast below this, text is not seen',
+        min: 0,
+        decimal: true,
+      }),
+      text: num({
+        default: THRESHOLDS.text,
+        label: 'Text drawn smaller than this (px) cannot be read',
+        min: 0,
+        decimal: true,
+      }),
+    }),
+  },
+  network: {
+    about:
+      'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
+    example: "network: { proxies: { office: { url: 'http://proxy.example.com:8080' } }, proxy: 'office' }",
+    group: 'Network and certificates',
+    value: shaped<NetworkSettings, Partial<NetworkSettings>>()(
+      parts(
+        {
+          proxies: named(any<unknown>('a proxy entry')()),
+          certificates: named(any<unknown>('a certificate entry')()),
+          proxy: text({
+            says: 'a name',
+            label: 'Proxy entry used when nothing names one',
+            about: 'The proxy entry used when nothing names one ("system" by default).',
+            example: "network: { proxy: 'office' }",
+          }),
+          certificate: text({
+            says: 'a name',
+            label: 'Certificate entry used when nothing names one',
+            about: 'The certificate entry used when nothing names one ("system" by default).',
+            example: "network: { certificate: 'company-root' }",
+          }),
+          strict: flag({
+            label: 'Only named entries (never "system" or "environment")',
+            about: 'Only named entries: "system" is never used, even as a default.',
+            example: 'network: { strict: true }',
+          }),
+          downloadHost: text({
+            label: 'Browser download host',
+            about: 'A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST).',
+            example: "network: { downloadHost: 'https://mirror.example.com/playwright' }",
+          }),
+        },
+        { default: NETWORK_DEFAULTS },
+      ),
+    ),
+  },
+  health: {
+    about:
+      'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
+    example: "health: { api: { url: 'https://api.example.com/health', status: 200 } }",
+    group: 'Health checks',
+    runWide: true,
+    value: named(
+      parts(
+        {
+          check: choice(Object.keys(HEALTH_SHIPPED)),
+          url: text(),
+          status: num(),
+          call: text(),
+          step: text(),
+          onFail: choice(['warn', 'stop'], { label: 'on failure' }),
+          at: list(choice(['start', 'launch', 'end'])),
+          ifSignals: unset(named(num(), { whole: true })),
+          about: text(),
+        },
+        { check: oneHealthKind },
+      ),
+      {
+        off: true,
+        shipped: HEALTH_SHIPPED,
+        default: {
+          network: { check: 'network', at: ['launch'], onFail: 'warn' },
+          browsers: { check: 'browsers', at: ['start'], onFail: 'warn' },
+          versions: { check: 'versions', at: ['start'], onFail: 'warn' },
+          machines: { check: 'machines', at: ['launch'], onFail: 'warn' },
+        },
+      },
+    ),
+  },
+  runOn: {
+    about:
+      'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here" or unset: this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
+    example: "runOn: 'Windows 11 with Edge'",
+    group: 'Remote machines',
+    value: text({
+      label: 'Run browsers and apps on (a machine, or "Windows 11 with Edge")',
+      says: 'a machine\'s name or a requirement ("Windows 11 with Edge")',
+    }),
+  },
+  desktop: {
+    about:
+      "This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this.",
+    example: 'desktop: true',
+    group: 'Remote machines',
+    value: flag({ label: "This block controls a machine's desktop (reserve it)", default: false }),
+  },
+  priority: {
+    about:
+      "A number on a test's top block, inherited: among tests waiting for a machine's slot or desktop, higher starts first (0 by default; a test can also say test('...', { annotation: { type: 'priority', description: '5' } }, ...)).",
+    example: 'priority: 5',
+    group: 'Remote machines',
+    value: num({
+      label: 'Priority among tests waiting for a machine (higher first)',
+      default: 0,
+      decimal: true,
+    }),
+  },
+  exclusive: {
+    about: 'Take every slot of the machine for this test (nothing else runs there meanwhile).',
+    example: 'exclusive: true',
+    group: 'Remote machines',
+    value: flag({ label: 'Take every slot of the machine', default: false }),
+  },
+  desktopLease: {
+    about:
+      'The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto | force (take it over) | ignore (do not ask) }.',
+    example: 'desktopLease: { maxWait: 120000 }',
+    group: 'Remote machines',
+    value: parts({
+      mode: choice(['auto', 'force', 'ignore'], {
+        label: 'Desktop lease',
+        default: 'auto',
+        about: 'auto (default), force (take the lease over from another run) or ignore (do not ask for it).',
+        example: "desktopLease: { mode: 'force' }",
+      }),
+      expires: ms({
+        label: 'Desktop lease lapses without a desktop step after, ms',
+        default: 3600000,
+        about: 'How long the desktop lease lasts without a desktop step (ms; 1 hour by default).',
+        example: 'desktopLease: { expires: 1800000 }',
+        above: 0,
+      }),
+      maxWait: ms({
+        label: 'Wait for a desktop another run holds, ms',
+        default: 600000,
+        about:
+          'How long a test waits for a desktop another run holds before it fails, naming the holder (ms).',
+        example: 'desktopLease: { maxWait: 120000 }',
+        above: 0,
+      }),
+    }),
+  },
+  bench: {
+    about:
+      'Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.',
+    example: 'bench: { after: 5 }',
+    group: 'Remote machines',
+    runWide: true,
+    value: either(
+      [
+        choice(['off']),
+        parts({
+          after: num({ label: 'Bench a machine after this many problems in a row', default: 3, min: 0 }),
+          timeoutsAcross: num({
+            label: 'Plain timeouts count when this many tests time out there',
+            default: 2,
+            min: 0,
+          }),
+        }),
+      ],
+      { default: { after: 3, timeoutsAcross: 2 }, says: 'off or { after, timeoutsAcross }' },
+    ),
+  },
+  logDepth: {
+    about:
+      'How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep.',
+    example: "logDepth: 'deep'",
+    group: 'Logs and pictures',
+    value: choice(['normal', 'deep', 'trace'], { label: 'How much the log keeps', default: 'normal' }),
+  },
+  viewer: {
+    about:
+      'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
+    example: "viewer: 'steps'",
+    group: 'Logs and pictures',
+    value: choice(['failures', 'steps', 'off'], {
+      label: 'The viewer in reports (the picture with the tree over it)',
+      default: 'failures',
+    }),
+  },
+  liveReport: {
+    about:
+      "Live reporting from this block down: off (the default), or an always-on dashboard server's address (dashboard.serve --live there) that every event of the tests under the block goes to as it happens, masked as in the run record; { url, tokenEnv } names the environment variable with the server's token (PLAYBLOCKS_LIVE_TOKEN unless named). A server that cannot be reached is said once; the run goes on.",
+    example: "liveReport: 'https://dashboard.example.com'",
+    group: 'Results',
+    value: either(
+      [
+        choice(['off']),
+        text({ match: HTTP }),
+        parts({ url: text({ match: HTTP, required: true }), tokenEnv: text() }, { whole: true }),
+      ],
+      {
+        label: 'Live reporting to a dashboard server (its address, or off)',
+        default: 'off',
+        says: 'off, an http(s) address, or { url, tokenEnv }',
+      },
+    ),
+  },
+  emptyEvery: {
+    about: 'What "every" does on an empty set: fail (the default), warn, or silent.',
+    example: "emptyEvery: 'warn'",
+    group: 'Advanced',
+    value: choice(['fail', 'warn', 'silent'], {
+      label: 'What "every" does on an empty set',
+      default: 'fail',
+    }),
+  },
+  checkGap: {
+    about: 'The gap between checks of an `until` loop or a wait (ms).',
+    example: 'checkGap: 500',
+    group: 'Advanced',
+    value: ms({ label: 'Gap between the checks of an until loop or a wait, ms', default: 200 }),
+  },
+  namedFallback: {
+    about:
+      'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
+    example: "namedFallback: 'error'",
+    group: 'Advanced',
+    value: choice(['warn', 'error', 'silent'], {
+      label: 'A named element found again by its looks only',
+      default: 'warn',
+    }),
+  },
+  desktopGuide: {
+    about:
+      'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
+    example: "desktopGuide: 'overlay'",
+    group: 'Advanced',
+    value: choice(['chat window', 'overlay'], {
+      label: 'How a person is guided on a desktop app',
+      default: 'chat window',
+    }),
+  },
+  keepDeep: {
+    about:
+      'Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always.',
+    example: "keepDeep: 'always'",
+    group: 'Logs and pictures',
+    value: choice(['onFailure', 'always'], { label: 'Keep the deep log entries', default: 'onFailure' }),
+  },
+  signalScan: {
+    about:
+      '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
+    example: "signalScan: { passed: 'end', budgetMs: 5000 }",
+    group: 'Logs and pictures',
+    value: parts({
+      passed: choice(['later', 'end'], { label: 'Scan passed tests for signals' }),
+      budgetMs: ms({ label: 'Time for the signal scan of a failed test, ms' }),
+    }),
+  },
+  pictureReach: {
+    about:
+      "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
+    example: "pictureReach: 'window'",
+    group: 'Logs and pictures',
+    value: choice(['page', 'window', 'screen'], { label: 'How much a step picture covers', default: 'page' }),
+  },
+  profile: {
+    about:
+      "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
+    example: "profile: 'Pega/Claims'",
+    group: 'Element types',
+    value: text({
+      label: 'The profile in force (a folder under profiles/)',
+      default: '',
+      says: 'the name of a folder under profiles/',
+    }),
+  },
+  profileEvaluation: {
+    about:
+      "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
+    example: 'profileEvaluation: true',
+    group: 'Element types',
+    value: flag({
+      label: 'Vetting a profile: every identity fallback is a warning for review',
+      default: false,
+    }),
+  },
+  visual: {
+    about:
+      'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
+    example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
+    group: 'Logs and pictures',
+    value: parts({
+      keepPictures: flag({ label: 'Keep the step pictures (off with scoring on: score only)' }),
+      score: flag({ label: 'Score each step picture (how much changed, where, its hash)' }),
+      noiseCells: num({ label: 'Ignore changes of at most this many cells (0: none)' }),
+      bigChange: num({
+        label: 'Also label a change this big (share, 0 to 1; unset: no label)',
+        decimal: true,
+      }),
+      cellBrightness: num({ label: 'A cell changes at this brightness difference (of 255)' }),
+      cellColour: num({ label: 'A cell changes at this colour difference (of 255)' }),
+      ignore: any<VisualSettings['ignore']>('a list of boxes [x, y, w, h]')(),
+    }),
+  },
+  maskScreenshots: {
+    about:
+      'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
+    example: 'maskScreenshots: false',
+    group: 'Masking and values',
+    value: flag({ label: 'Blank masked values in screenshots', default: true }),
+  },
+  maskShortValues: {
+    about:
+      'Also mask values shorter than 3 characters inside free text (logs, page text); off by default, since masking every "4" wrecks the logs.',
+    example: 'maskShortValues: true',
+    group: 'Masking and values',
+    value: flag({ label: 'Also mask values under 3 characters in free text', default: false }),
+  },
+  unresolved: {
+    about:
+      'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
+    example: "unresolved: 'error'",
+    group: 'Masking and values',
+    value: choice(['warn', 'error', 'off'], {
+      label: 'Templates still unfilled where a value is used (warn flags the step)',
+      default: 'warn',
+    }),
+  },
+  publish: {
+    about:
+      'Run-wide (the root profile or the launch block only): when the run ends, its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
+    example: "publish: 'pages:acme/test-results'",
+    group: 'Results',
+    runWide: true,
+    value: either(
+      [
+        choice(['off']),
+        text({ match: PUBLISH_TO }),
+        parts(
+          { to: text({ match: PUBLISH_TO, required: true }), token: text({ match: /^[A-Za-z_]\w*$/ }) },
+          { whole: true },
+        ),
+      ],
+      {
+        label: 'When the run ends, publish to (pages:owner/repo or folder:path; off)',
+        default: 'off',
+        says: 'off, pages:owner/repo, folder:path, or { to, token } (token: the name of an environment variable)',
+      },
+    ),
+  },
+  localDashboard: {
+    about:
+      'Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+    example: 'localDashboard: true',
+    group: 'Results',
+    runWide: true,
+    value: flag({ label: 'Rebuild the local dashboard when the run ends', default: false }),
+  },
+  composite: {
+    about:
+      "The composite recipe for each step's capture: light, step (the default), big-page, agent or failure, or { recipe, … } to change parts of one.",
+    example: "composite: 'light'",
+    group: 'Advanced',
+    value: shaped<RecipeSetting>()(
+      either([text(), parts({ recipe: text() }, { open: true, whole: true })], {
+        label: 'The composite recipe for each step (light, step, big-page, agent, failure)',
+        default: 'step',
+      }),
+    ),
+  },
+  liveCache: {
+    about:
+      'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
+    example: 'liveCache: 0',
+    group: 'Advanced',
+    value: ms({ label: 'Advanced: how long a live value ($BROWSER …) is kept, ms', default: 250 }),
+  },
+  autoScroll: {
+    about:
+      'Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered).',
+    example: 'autoScroll: false',
+    group: 'Reveal',
+    value: flag({ label: 'Steps scroll what they act on into view' }),
+  },
+  whenever: {
+    about:
+      "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, freeze page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
+    example: "whenever: { screenshot: 'off' }",
+    value: named(choice(['on', 'off'])),
+  },
+  comparison: {
+    about:
+      'The comparison a comparison makes when it names none, by its adverb: numerically (the default: white space tidied, case counted, numbers compared as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x".',
+    example: "comparison: 'loosely'",
+    group: 'Masking and values',
+    value: text({
+      label: 'The comparison where a step names none (its adverb)',
+      default: 'numerically',
+      filled: true,
+      says: 'a comparing adverb (loosely, precisely …)',
+    }),
+  },
+  cleanUp: {
+    about:
+      'Run-wide (the root profile only): keeping runs. Local run records older than days go, oldest first, and past size together the oldest go first; on lists the moments that clean (run, workbench, dashboard, ledger; all four by default). Pinned runs, the newest launch and the running one are always kept; 3 days and 2GB by default.',
+    example: "cleanUp: { days: 30, size: '5GB', on: ['run', 'workbench'] }",
+    runWide: true,
+    value: unset(parts({ days: num(), size: either([text(), num()]), on: list(text()) }, { open: true })),
+  },
+  signals: {
+    about:
+      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
+    example:
+      "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
+    value: named(
+      shaped<SignalDef>()(
+        parts(
+          { on: any<SignalDef['on']>('{ text | image | blank | log }')({ check: signalOn, required: true }) },
+          { open: true },
+        ),
+      ),
+      { off: true },
+    ),
+  },
+  reportPortal: {
+    about:
+      "Stream results live to ReportPortal (the official agent, @reportportal/agent-js-playwright, installed by the project): off (default) or { endpoint, project, apiKeySecret (the name of the secret holding the API key, default reportPortalApiKey; the key itself is never written in settings), launch (default: launchName), pictures: failure (default: the failure's picture, and the step before it when the two differ) | failureOnly | every | none, includeTestSteps (default true), and any other agent option (attributes, description, mode, rerun, rerunOf, ...) }. Each distinct picture is sent once per launch; a repeat is a line saying which step showed it first. One part at a time from the environment: PLAYBLOCKS_REPORT_PORTAL_ENDPOINT, ..._PROJECT, ..._PICTURES.",
+    example: "reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop' }",
+    value: either(
+      [
+        choice(['off']),
+        parts(
+          {
+            endpoint: text({ filled: true }),
+            project: text({ filled: true }),
+            apiKeySecret: text({ filled: true }),
+            launch: text({ filled: true }),
+            pictures: choice(['failure', 'failureOnly', 'every', 'none']),
+            includeTestSteps: flag(),
+            mode: text(),
+            description: text(),
+          },
+          { open: true, env: true, check: noKeyInSettings },
+        ),
+      ],
+      { default: 'off', says: 'off or a map' },
+    ),
+  },
+  names: {
+    about:
+      "Names inside attributes (id, name, title, href, src): { prefixes: [] (your own prefixes dropped from the front, such as cx; the general list px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi and the consonant-pair pattern (pxTable, czButton) are on the global built-in profile, each platform's own on its built-in profile), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.",
+    example: "names: { prefixes: ['cx'] }",
+    group: 'Element types',
+    value: parts({
+      prefixes: list(text(), { default: [] }),
+      noise: list(text(), {
+        default: ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'],
+      }),
+      iconPictures: flag({
+        label: 'Match buttons named by their look against the reference icons',
+        default: true,
+      }),
+    }),
+  },
+  builtInProfiles: {
+    about:
+      'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
+    example: "builtInProfiles: { pega: 'on', bootstrap: 'off' }",
+    value: named(choice(['auto', 'on', 'off'])),
+  },
+  grammar: {
+    about:
+      "Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root.",
+    example: "grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }",
+    value: layers(
+      any<Record<string, unknown>>(`a grammar: { ${PROJECT_PARTS.join(', ')} }`)({ check: grammarParts }),
+    ),
+  },
+  serviceValues: {
+    about:
+      "The values of the project's own services, { <key>: { <field>: value } }, inherited field by field. What a service is (its fields with a type, help, default and whether they are secret) is defined in a profile's services. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
+    example: "serviceValues: { tracker: { project: 'SHOP' } }",
+    value: named(any<Record<string, unknown>>("a map of the service's fields")(), {
+      check: (v: unknown, _name: string, where: string) => checkServices?.(v, where),
+    }),
+  },
+  heapValve: {
+    about:
+      'The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory.',
+    example: 'heapValve: 0.75',
+    value: either([choice(['off']), num({ above: 0, below: 1 })], {
+      default: HEAP_VALVE_DEFAULT,
+      says: 'a share between 0 and 1 (0.85), or off',
+    }),
+  },
+  dateOrder: {
+    about:
+      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and 2026-03-04 always read). A locale profile sets it.',
+    example: "dateOrder: 'day-first'",
+    group: 'Masking and values',
+    value: choice(['month-first', 'day-first'], { label: 'How 03/04/2026 reads' }),
+  },
+  decimalMark: {
+    about:
+      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). Unset, a number with both marks or one mark used twice still reads, and 1,234 alone is not read. A locale profile sets it.",
+    example: "decimalMark: ','",
+    group: 'Masking and values',
+    value: choice(['.', ','], { label: 'The decimal mark numbers are written with' }),
+  },
+  currencySigns: {
+    about:
+      'Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. A locale profile sets it.',
+    example: "currencySigns: { $: 'AUD' }",
+    value: named(text({ match: /^[A-Z]{3}$/, says: 'a currency code' }), {
+      whole: true,
+      says: "{ <sign>: <currency code> } ({ $: 'AUD' })",
+    }),
+  },
+  blanks: {
+    about:
+      'The writings that mean no value is there, case and spaces not counted: empty, N/A, NA, null, nil and a lone dash. A search skips a blank value quietly (another value that cannot be read is skipped with a warning), and a check on one fails saying it is blank. A profile extends the list by writing it with its own added.',
+    example: "blanks: ['', 'N/A', 'NA', 'null', 'nil', '-', '–', '—', 'n.v.']",
+    value: list(text(), { default: [...BLANKS], says: "a list of texts (['N/A', 'null'])" }),
+  },
+  identity: {
+    about:
+      'How far finding an element again reads (the same element after a redraw, `it`, a loop over rows): { rows: the most members of a group (rows of a table, items of a list) whose texts are compared, 3000; spots: the most places read inside one member, 60 }. A bigger group is found again by its attributes only.',
+    example: 'identity: { rows: 20000 }',
+    group: 'Advanced',
+    value: parts({
+      rows: num({
+        label: 'Finding an element again: the most members of a group compared',
+        default: 3000,
+        wholeNumber: true,
+        min: 1,
+      }),
+      spots: num({
+        label: 'Finding an element again: the most spots read inside one member',
+        default: 60,
+        wholeNumber: true,
+        min: 1,
+      }),
+    }),
+  },
+  machines: {
+    about:
+      'Remote machines by name: { address, port (4460), fingerprint (the machine\'s certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page.',
+    example: "machines: { lab1: { address: 'lab1.example.com', tags: ['windows'] } }",
+    runWide: true,
+    value: named(
+      parts({
+        address: text(),
+        port: num({ min: 0 }),
+        fingerprint: text(),
+        tls: choice(['pinned', 'system']),
+        relay: text(),
+        tags: list(text()),
+        min: num({ min: 0 }),
+        proxy: text(),
+        notes: text(),
+        off: flag(),
+      }),
+      { off: true },
+    ),
+  },
+  hooks: {
+    about:
+      'What runs before and after each phrase and each step, by name per moment. Never written as a setting: whenever lines fill it, and the whenever setting switches a named row.',
+    example: 'whenever a phrase ends, take a screenshot',
+    rows: true,
+    joinWith: mergeHooks,
+    value: any<Hooks, HooksPatch>('whenever rows')({ default: DEFAULT_HOOKS }),
+  },
+  triggers: {
+    about:
+      'The whenever rows on events, timers and watchdogs, by name. Never written as a setting: whenever lines fill it, and the whenever setting switches a named row.',
+    example: 'whenever the page loads, log "loaded"',
+    rows: true,
+    joinWith: mergeTriggers,
+    value: any<Triggers>('whenever rows')({ default: DEFAULT_TRIGGERS }),
+  },
+} satisfies Record<string, Row>;
+
+type Table = typeof SETTINGS;
+type Set<K extends keyof Table> = Table[K]['value'] extends { default: {} | null } ? true : false;
+type Flat<T> = { [K in keyof T]: T[K] };
+
+/** The settings in force: every row's value; a row with no default may be unset. */
+export type Settings = Flat<
+  { -readonly [K in keyof Table as Set<K> extends true ? K : never]: ValueOf<Table[K]['value']> } & {
+    -readonly [K in keyof Table as Set<K> extends true ? never : K]?: ValueOf<Table[K]['value']>;
+  }
+>;
+/** Part of the settings, as a project, test, flow, block or step sets them. */
+export type SettingsPatch = { -readonly [K in keyof Table]?: PatchOf<Table[K]['value']> };
+
+/** The shapes other modules name, each read from its row. */
+export type HealthItem = Exclude<Settings['health'][string], 'off'>;
+export type MachineSetting = Exclude<Settings['machines'][string], 'off'>;
+export type PublishSetting = Settings['publish'];
+export type DiagnosisLevel = (typeof DIAGNOSIS_LEVELS)[number];
+export type DiagnosisSetting = Exclude<Settings['diagnosis'], string>;
+export type AuditSetting = Exclude<Settings['audit'], string>;
+export type ReportPortalSetting = Exclude<Settings['reportPortal'], 'off'>;
+
+const ROWS: Record<string, Row> = SETTINGS;
+
+/** PlayBlocks' defaults: each row's own. */
+export const SETTINGS_DEFAULTS = Object.fromEntries(
+  Object.entries(ROWS)
+    .map(([k, r]) => [k, defaultOf(r.value)] as const)
+    .filter(([, v]) => v !== undefined),
+) as Settings;
+
+// A row that describes a shape another module owns holds exactly that shape.
+SETTINGS_DEFAULTS.visibility satisfies Thresholds;
+SETTINGS_DEFAULTS.signalScan satisfies Partial<SignalScan>;
+
+/** The run-wide settings' keys. */
+export const runWide = (): string[] => Object.keys(ROWS).filter((k) => ROWS[k]!.runWide);
+
+/** Check a settings map: known keys, each value of its row's kind. */
+export function checkSettings(p: unknown, where: string): SettingsPatch {
+  if (p === null || typeof p !== 'object' || Array.isArray(p))
+    throw new PbError('E_INPUT', `settings in ${where} must be a map`);
+  for (const [k, v] of Object.entries(p)) {
+    const row = ROWS[k];
+    if (row?.rows)
+      throw new PbError(
+        'E_INPUT',
+        `"${k}" in ${where} is not a setting: what runs when something happens is a whenever line`,
+        {
+          possibleCause:
+            "this may be because a hook or trigger is written as a setting: write a whenever line (whenever a phrase ends, take a screenshot), or switch a named one off with whenever: { screenshot: 'off' }",
+        },
+      );
+    if (!row)
+      throw new PbError('E_INPUT', `unknown setting "${k}" in ${where}`, {
+        candidates: Object.keys(ROWS).filter((x) => !ROWS[x]!.rows),
+      });
+    checkValue(row.value, v, k, where);
+  }
+  return p as SettingsPatch;
+}
+
+/** Join a block's own settings onto the ones above it, each by its row. */
+export function joinSettings<S extends SettingsPatch>(above: S, own: SettingsPatch | undefined): S {
+  if (!own) return above;
+  const out: Record<string, unknown> = { ...above };
+  for (const [k, v] of Object.entries(own)) {
+    const row = ROWS[k];
+    if (v === undefined || !row) continue;
+    const join = row.joinWith as ((above: unknown, own: unknown) => unknown) | undefined;
+    out[k] = join ? join(out[k], v) : joinValue(row.value, out[k], v);
+  }
+  return out as S;
+}
+
+/** The parts of a setting that is a map of parts, or a word or such a map; none for any other. */
+function partsOf(k: Kind): Record<string, Kind> {
+  const map = k.kind === 'either' ? k.forms!.find((f) => f.kind === 'parts') : k;
+  return map?.kind === 'parts' ? map.parts! : {};
+}
+
+/** Whether each part has a variable of its own: a map of parts has, and a word-or-map that says so. */
+const partsFromEnv = (k: Kind): boolean =>
+  k.kind === 'parts' || !!k.forms?.some((f) => f.kind === 'parts' && f.env);
+
+/** A setting's variable: dialogWait -> PLAYBLOCKS_DIALOG_WAIT, focus.normal -> PLAYBLOCKS_FOCUS_NORMAL. */
+export function settingEnvName(key: string): string {
+  return `PLAYBLOCKS_${key
+    .replace(/\./g, '_')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toUpperCase()}`;
+}
+
+/**
+ * Every variable a setting can come from: one per setting, and one per part of a setting that is a
+ * map of parts, each with how its text is read.
+ */
+export function settingVariables(): { key: string; name: string; read: (raw: string) => unknown }[] {
+  const out: { key: string; name: string; read: (raw: string) => unknown }[] = [];
+  for (const [k, row] of Object.entries(ROWS)) {
+    if (row.rows) continue;
+    out.push({ key: k, name: settingEnvName(k), read: (raw) => fromEnv(row.value, raw) });
+    for (const [j, part] of Object.entries(partsFromEnv(row.value) ? partsOf(row.value) : {}))
+      out.push({ key: `${k}.${j}`, name: settingEnvName(`${k}.${j}`), read: (raw) => fromEnv(part, raw) });
+  }
+  return out;
+}
+
+/**
+ * The settings panel's rows: each setting, or each part of one, that is drawn as one field, as
+ * [key, label, the field's kind or its choices, its group (none: a headline setting)].
+ */
+export function panelRows(): [string, string, Field, string?][] {
+  const out: [string, string, Field, string?][] = [];
+  const add = (key: string, k: Kind, label: string | undefined, group?: string) => {
+    const field = fieldOf(k);
+    if (label && field) out.push(group ? [key, label, field, group] : [key, label, field]);
+  };
+  for (const [k, row] of Object.entries(ROWS)) {
+    add(k, row.value, row.value.label, row.group);
+    for (const [j, part] of Object.entries(partsOf(row.value))) add(`${k}.${j}`, part, part.label, row.group);
+    // The entries PlayBlocks ships, each drawn part by part.
+    if (row.value.kind === 'named' && row.value.shipped && row.value.of?.kind === 'parts')
+      for (const [name, label] of Object.entries(row.value.shipped))
+        for (const [j, part] of Object.entries(row.value.of.parts!))
+          add(`${k}.${name}.${j}`, part, part.label && `${label}: ${part.label}`, row.group);
+  }
+  return out;
+}
+
+/** Every setting as the registry of definitions lists it, and each part that explains itself. */
+export function settingEntries(): { key: string; about: string; example: string }[] {
+  const out: { key: string; about: string; example: string }[] = [];
+  for (const [k, row] of Object.entries(ROWS)) {
+    if (row.rows) continue;
+    out.push({ key: k, about: row.about, example: row.example });
+    for (const [j, part] of Object.entries(row.value.kind === 'parts' ? row.value.parts! : {}))
+      if (part.about) out.push({ key: `${k}.${j}`, about: part.about, example: part.example! });
+  }
+  return out;
+}

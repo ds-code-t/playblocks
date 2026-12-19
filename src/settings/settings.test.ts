@@ -12,11 +12,10 @@ import {
   masterSettings,
   profile,
   rowsInForce,
-  settingEnvName,
-  SETTINGS_DEFAULTS,
   settingsWithSources,
   writeMasterSettings,
 } from './settings.ts';
+import { SETTINGS_DEFAULTS, settingEnvName } from './table.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 /** Run fn in a temporary project folder (the master block is read from the folder). */
@@ -312,7 +311,7 @@ test('intrusiveness and network: groups inherited one part at a time; never make
     });
     assert.throws(
       () => profile({ intrusiveness: { hardFailure: 'loud' as 'live' } }),
-      /live or copy or quiet/,
+      /"intrusiveness.hardFailure" in a step is live, copy or quiet/,
     );
     assert.throws(() => profile({ network: { proxy: 3 as unknown as string } }), /network\.proxy.*is a name/);
     // One part from the environment, for a run on a live site.

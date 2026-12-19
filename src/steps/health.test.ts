@@ -36,7 +36,7 @@ test('health checks: built in by default, one registry, pass, warn or stop', asy
   );
   assert.throws(
     () => checkSettings({ health: { a: { check: 'nope' } } }, 'here'),
-    /no built-in health check/,
+    /"health.a.check" in here is network, browsers, versions or machines/,
   );
   assert.throws(() => checkSettings({ health: { a: { url: 'x', call: 'y' } } }, 'here'), /give one/);
   assert.deepEqual(checkSettings({ health: { network: 'off' } }, 'here'), { health: { network: 'off' } });

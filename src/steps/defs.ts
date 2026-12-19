@@ -27,7 +27,7 @@ import { BUILTIN_CAUSES } from './causes.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 import { MASTER_FILE, readMaster } from '../settings/index.ts';
-import { DEFAULT_ROWS, SETTINGS_DEFS } from '../settings/index.ts';
+import { DEFAULT_ROWS, settingEntries } from '../settings/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -37,7 +37,8 @@ const FILES = {
   catalog: 'src/describe/catalog.ts',
   packs: 'src/describe/packs.ts',
   valueTypes: 'src/lexicon/valuetypes.ts',
-  settings: 'src/settings/settings.ts',
+  settings: 'src/settings/table.ts',
+  whenever: 'src/settings/whenever.ts',
   signals: 'src/records/signals.ts',
   services: 'src/steps/settingsblocks.ts',
   secretFields: 'src/driver/secret.ts',
@@ -306,7 +307,7 @@ function projectSettings(cwd: string): { label: string; file: string; s: Record<
 }
 
 function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
-  for (const [key, d] of Object.entries(SETTINGS_DEFS))
+  for (const { key, ...d } of settingEntries())
     book.add(
       { key, kind: 'setting', about: d.about, example: d.example, group: key.split('.')[0] },
       { from: SHIPPED, file: FILES.settings },
@@ -317,7 +318,7 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
   for (const [key, r] of Object.entries(DEFAULT_ROWS))
     book.add(
       { key, kind: 'trigger', about: r.about, example: r.example },
-      { from: SHIPPED, file: FILES.settings },
+      { from: SHIPPED, file: FILES.whenever },
     );
   for (const d of SECRET_FIELD_DEFAULTS)
     book.add(secretEntry(d), { from: SHIPPED, file: FILES.secretFields });

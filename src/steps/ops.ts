@@ -26,7 +26,6 @@ import {
   type Variant,
 } from '../describe/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
-import { AUDIT_CATEGORIES } from './audit.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
@@ -51,9 +50,10 @@ import {
   masterSettings,
   DEFAULT_ROWS,
   SETTINGS_DEFAULTS,
-  RUN_WIDE,
-  SETTINGS_DEFS,
-  SETTING_ROWS,
+  AUDIT_CATEGORIES,
+  runWide,
+  settingEntries,
+  panelRows,
   type SettingsPatch,
   checkSettings,
   PROFILE_PARTS,
@@ -225,7 +225,7 @@ const schemaOp = defineOp({
         .filter(([, d]) => !d.hidden && !d.locked)
         .map(([name, d]) => ({ name, about: d.about })),
       // The settings panel's rows: each setting's label, kind or choices, and group.
-      settingRows: SETTING_ROWS,
+      settingRows: panelRows(),
       // Each kind's name for people (the registry's definition kinds, then the grammar's word kinds),
       // the Workbench tab a definition kind is listed in, and the option word of an option kind.
       kindLabels: {
@@ -348,9 +348,9 @@ const settingsShowOp = defineOp({
     project: masterSettings(ctx.cwd),
     file: MASTER_FILE,
     launch: launchRows(ctx.cwd),
-    help: Object.fromEntries(Object.entries(SETTINGS_DEFS).map(([k, d]) => [k, d.about])),
+    help: Object.fromEntries(settingEntries().map((e) => [e.key, e.about])),
     // Run-wide settings: the root profile and the launch block only, never a block.
-    runWide: RUN_WIDE,
+    runWide: runWide(),
     // Settings blocks of the project's own, and the built-in ones.
     blocks: (() => {
       try {

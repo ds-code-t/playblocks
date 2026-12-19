@@ -25,8 +25,10 @@ Every lane works the same way:
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
 | A, the grammar | 1, 3a, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
-| B, the capture | 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has built 2a | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
-| C, the tables | 2a first, then 2b, 2c, 2d, then 8 | the settings, the spec reader, the definitions operations, the Workbench's tables, the guide |
+| B, the capture | 4a, 4b, 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
+| C, the tables | 2b, 2c, 2d, then 8 | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
+
+Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
 
 Lane A's 3b is the clean-up Dan stressed (held calls 54 and 56): the joined variant form and the describe module's reader are deleted everywhere in one step, nothing kept, with the guard that only the grammar module may export a reader of a sentence or a thing, and the test that every way in (a step, `find`, a query, the dashboard's search, the menus) gives one reading. `docs/review/2026-12-18-held-checks.md` lists the ten files that read or write the joined form and the 16 forms only the describe reader takes: each becomes grammar or goes.
 
@@ -44,7 +46,7 @@ A variant is named in a step like any element type, by its own name (`the "Dark"
 
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 
-The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (2a, 3b, 3c, 3e, 6c); the lane that builds it deletes its line there.
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3b, 3c, 3e, 6c); the lane that builds it deletes its line there.
 
 ## What waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 

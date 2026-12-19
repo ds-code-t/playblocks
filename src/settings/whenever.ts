@@ -22,31 +22,24 @@ export interface HookItem {
   off?: true;
 }
 
-/** One health check as a block attaches it (built-in by name, or the project's own). */
-export interface HealthItem {
-  /** A built-in check: network, browsers, versions, machines. */
-  check?: string;
-  /** Or: this address answers (with this status; any 2xx or 3xx by default). */
-  url?: string;
-  status?: number;
-  /** Or: this named service call answers without an error. */
-  call?: string;
-  /** Or (below the master block): this step works. */
-  step?: string;
-  /** What a failing check does: warn (default) or stop the run (or the test, below the master block). */
-  onFail?: 'warn' | 'stop';
-  /** When, on the master block: start, launch (default), end. */
-  at?: ('start' | 'launch' | 'end')[];
-  /** At the end: run only when these signals were hit at least this often in the run. */
-  ifSignals?: Record<string, number>;
-  /** For people and agents: what a failure means. */
-  about?: string;
-}
-
 /** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
 export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
 /** Hooks as a block sets them: also inherit: false to start a moment empty. */
 export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
+
+/** PlayBlocks' default whenever rows on the moments, each named; the off ones are switched on by name. */
+export const DEFAULT_HOOKS: Hooks = {
+  beforePhrase: {
+    'freeze page': { do: 'freeze page', when: { kinds: ['element'] } },
+    'wait for loading': { do: 'wait for loading', off: true },
+  },
+  afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
+  afterStep: {
+    'accessibility snapshot': { do: 'accessibility snapshot', off: true },
+    'audit snapshot': { do: 'audit snapshot', off: true },
+    pause: { do: 'pause', off: true },
+  },
+};
 
 /** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
 export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {

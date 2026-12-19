@@ -7,6 +7,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { detectBrowsers } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
+import { AUDIT_CATEGORIES } from '../settings/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 /** A free local port. */
@@ -21,8 +22,6 @@ function freePort(): Promise<number> {
     });
   });
 }
-
-export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
 /** Asked for by name. Absent from older Lighthouse builds, which say so instead of guessing. */
 const AUDIT_OPT_IN = ['agentic-browsing'] as const;

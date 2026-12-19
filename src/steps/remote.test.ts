@@ -22,12 +22,18 @@ test('the remote machine settings: machines, runOn, desktop, desktopLease, prior
     'a test',
   );
   assert.equal(ok.priority, 5);
-  assert.throws(() => checkSettings({ machines: { x: { adress: 'a' } } }, 't'), /"adress" is unknown/);
+  assert.throws(
+    () => checkSettings({ machines: { x: { adress: 'a' } } }, 't'),
+    /"machines.x.adress" in t is unknown/,
+  );
   assert.throws(() => checkSettings({ desktopLease: { mode: 'grab' } }, 't'), /auto, force or ignore/);
   assert.throws(() => checkSettings({ priority: 'high' }, 't'), /is a number/);
   assert.throws(() => checkSettings({ bench: { after: 'x' } }, 't'), /bench\.after/);
   assert.throws(() => checkSettings({ runOn: 3 }, 't'), /machine's name or a requirement/);
-  assert.throws(() => checkSettings({ machines: { x: { port: 'a' } } }, 't'), /port is a number/);
+  assert.throws(
+    () => checkSettings({ machines: { x: { port: 'a' } } }, 't'),
+    /"machines.x.port" in t is a number/,
+  );
   // Inherited the usual way: a block changes one part of the lease, keeps the rest.
   const all = settingsWithSources(getWorkerScope());
   assert.ok(all, 'settings with sources read');

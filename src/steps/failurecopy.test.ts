@@ -28,7 +28,10 @@ test('failureDiagnosis is checked; an unknown setting name is refused', async ()
   const { checkSettings, settingsWithSources } = await import('../settings/index.ts');
   assert.deepEqual(checkSettings({ failureDiagnosis: 'off' }, 'a test'), { failureDiagnosis: 'off' });
   assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
-  assert.throws(() => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'), /on, off or/);
+  assert.throws(
+    () => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'),
+    /on or off, or \{ budgetMs, cut \}/,
+  );
   assert.equal(typeof settingsWithSources, 'function');
 });
 
