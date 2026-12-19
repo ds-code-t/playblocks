@@ -49,11 +49,11 @@ Dan checks these himself while using the Workbench (2026-12-18).
 
 ## Waits on research
 
-Two research sessions, each in a chat of its own; the prompts are in `docs/plan.md`, ready to paste.
+- One name, one meaning (Dan, 2026-12-17 17:30): a definition spelt like a word of another kind is a hard error that stops the run. Built for value types (a project's or a profile's value type spelt like a verb, a state or any word of the grammar is refused when its file loads and when it is saved); the grammar already refuses a word defined twice. Left to research: the few words whose meaning genuinely depends on where they stand (`all`, `for` …), and whether they can be handled without exceptions. Measured in `docs/review/2026-12-18-build-roadmap.md` (finding 11); Dan's answers are held in `docs/review/2026-12-18-held-calls.md` (40, 82).
 
-- The composite snapshot as the one capture, and every view of it (also: how the run levels relate to the `intrusiveness` setting, which the passive lock waits on).
-- Source first: the program's logic as the source of every representation (also: states and comparing words moving onto tags; the old forms a second reader still reads).
-- One name, one meaning (Dan, 2026-12-17 17:30): a definition spelt like a word of another kind is a hard error that stops the run. Built for value types (a project's or a profile's value type spelt like a verb, a state or any word of the grammar is refused when its file loads and when it is saved); the grammar already refuses a word defined twice. Left to research: the few words whose meaning genuinely depends on where they stand (`all`, `for` …), and whether they can be handled without exceptions.
+## Held by Dan, 2026-12-18, not locked
+
+`docs/review/2026-12-18-held-calls.md`: 90 calls from the 2026-12-18 talk, with what to check for each; `docs/review/2026-12-18-held-checks.md` has the checks run. Dan goes over them and locks what holds up; until then nothing in them is built. Phase 0 is locked and waits for Dan's go (`docs/plan.md`).
 
 ## Locked, to build
 
@@ -66,11 +66,16 @@ Value types and the grammar's definitions, on the one registry of definitions:
     How: `docs/plan.md` (every sentence made with it is deleted and listed there to revisit).
 - The describe module still reads a description itself (`parseDescription`, for agents' `find`, the selection queries, the live page's queries and the dashboard's): fold it into the backbone's reading (`readQuery`, then `describeThing`). Measured on the describe and selection tests' 27 descriptions: 17 read the same, 10 do not yet. Then, in the grammar or in `describeThing`: a state as a filter (`the Links that are not displayed`), a quoted text after a place word (`after "Billing"`), `right of` chained with `near`, two-word type names (`Menu item`, `Text boxes`), and a thing with no article (`first Link`).
 
-## Bugs (found by Dan in the Workbench, 2026-12-16 evening)
+## Bugs
 
 - Saving after an edit in a test gave a grammar error ("a colon mid-sentence") that the edit did not cause. Not reproduced: saving a moved step, a test, a `.cmd` file and a data file all write cleanly; it needs the steps that led to it.
 
 - `src/workbench/switchpill.e2e.ts` fails: the true-or-false switch pill (`.pb-switch`) never shows (failing before the 2026-12-17 one-master work too).
+
+- Inside a flow, `save … to the test` stays in the flow without a word (`docs/review/2026-12-18-held-checks.md`, 2).
+- `run "Checkout" as "checkout"` reads, but the run refuses it only after the flow has run (the same, 3).
+- `them` after an `ensure` has nothing to refer to: `ensure at least 2 checked Checkboxes, then click them` fails (the same, 17).
+- `the` and `any` in an action do not do what their definitions say: `the` takes the first of two and passes (its definition says exactly one); `any` acts on one, not all, and `any 2nd` clicks the first (the same, 19).
 
 ## Waits on a Windows run (attended)
 
