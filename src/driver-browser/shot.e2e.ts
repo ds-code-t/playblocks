@@ -25,13 +25,13 @@ test('pictures of a page, an element and a snapshot change nothing in the page',
     </script>`);
   await page.locator('#name').focus();
   const changes = () => page.evaluate(() => (window as unknown as { changes: number }).changes);
-  const d = new BrowserDriver(page);
+  const driver = new BrowserDriver(page);
   assert.ok((await shot(page)).length > 100);
   assert.ok((await shot(page.locator('button'))).length > 100);
   assert.ok((await shot((await page.$('#name'))!, { timeout: 2000 })).length > 100);
-  assert.ok((await d.screenshot({ fullPage: true })).length > 100);
-  assert.ok((await d.picture()).png.length > 100);
-  assert.ok((await d.snapshot(RECIPES.agent)).screenshot);
+  assert.ok((await driver.screenshot({ fullPage: true })).length > 100);
+  assert.ok((await driver.picture()).png.length > 100);
+  assert.ok((await driver.snapshot(RECIPES.agent)).screenshot);
   assert.equal(await changes(), 0);
   // Playwright's own default does write one (called here without `shot`, to see it).
   await Reflect.apply(page.screenshot, page, []);
