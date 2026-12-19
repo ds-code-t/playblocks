@@ -533,7 +533,10 @@ export async function remoteDesktopDriver(
 
 // ---------- names: $INITIATOR, $MACHINE, $MACHINES ----------
 
-defineBuiltIn('MACHINES', 'live', () => machinesInUse());
+defineBuiltIn('MACHINES', 'live', () => machinesInUse(), {
+  example: '[0].name',
+  about: 'Every machine in use across the run, read-only.',
+});
 
 // The built-in "machines" health check: every listed machine answers, with the same PlayBlocks.
 registerHealthCheck('machines', async () => {

@@ -2,7 +2,55 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, its words in `grammar.json`. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Value type (61)
+## States (41)
+
+A state: something that is or is not true of a thing or a value now.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `alike` | A Clip or a Frozen Page is alike when the page looks as it did when it was taken. | `ensure the "Checkout" Clip is alike` |
+| `blank` | Has nothing but spaces, or nothing at all. | `ensure the "Notes" Textarea is blank` |
+| `busy` | Marked as loading. | `ensure the "Orders" Table is busy` |
+| `checked` | Ticked or on. | `ensure the "I agree" Checkbox is checked` |
+| `collapsed` | Closed, hiding what it holds. | `ensure the "Details" Expander is collapsed` |
+| `current` | The current one of its set: the page, the step, the tab. | `ensure the "Billing" Tab is current` |
+| `disabled` | Greyed out: a person cannot use it. | `ensure the "Pay" Button is disabled` |
+| `displayed` | It is drawn on the page, in view or not. | `ensure the "Footer" Text is displayed` |
+| `editable` | Can be typed into. | `ensure the "Name" Textbox is editable` |
+| `empty` | Has no value; for a value, an empty text. | `ensure the "Search" Textbox is empty` |
+| `enabled` | A person can use it. | `ensure the "Pay" Button is enabled` |
+| `expanded` | Open, showing what it holds. | `ensure the "Details" Expander is expanded` |
+| `failed` | A step or a test that ended failed. | `ensure the "Login" Step is failed` |
+| `false` | A value that is false. | `ensure "{{done}}" is false` |
+| `falsy` | A value that counts as false: empty, zero or false. | `ensure "{{error}}" is falsy` |
+| `filled` | Has a value. | `ensure the "Name" Textbox is filled` |
+| `finished` | A step or a flow that has ended. | `ensure the "Watch prices" Step is finished` |
+| `focused` | Has the keyboard focus. | `ensure the "Email" Textbox is focused` |
+| `hidden` | It is not drawn on the page. | `ensure the "Details" Section is hidden` |
+| `inert` | Shown but out of reach, as behind an open dialog. | `ensure the "Main" Region is inert` |
+| `interactive` | Something a person acts on (a control, a link, or what sits inside one) that can be acted on now: not inert, not disabled. A plain label or text is not interactive. | `ensure the "Pay" Button is interactive` |
+| `invalid` | Marked wrong, as a field with an error is. | `ensure the "Email" Textbox is invalid` |
+| `invisible` | A person could not see it now. | `ensure the Loading is invisible` |
+| `maximized` | A window as big as the screen. | `ensure the "Notepad" Window is maximized` |
+| `minimized` | A window hidden to the taskbar. | `ensure the "Notepad" Window is minimized` |
+| `optional` | May be left empty. | `ensure the "Phone" Textbox is optional` |
+| `passed` | A step or a test that ended passed. | `ensure the "Login" Step is passed` |
+| `present` | It is in the page, drawn or not. | `ensure the "Token" Textbox is present` |
+| `pressed` | A toggle button pushed in. | `ensure the "Bold" Button is pressed` |
+| `read-only` | Shows a value that cannot be changed. | `ensure the "Order" Textbox is read-only` |
+| `required` | Must be filled in before the form is sent. | `ensure the "Email" Textbox is required` |
+| `resolved` | A value with every template filled. | `ensure "Hi {{name}}" is resolved` |
+| `running` | A step or a flow still running. | `ensure the "Watch prices" Step is running` |
+| `selected` | Chosen. | `ensure the "Express" Option is selected` |
+| `true` | A value that is true. | `ensure "{{done}}" is true` |
+| `truthy` | A value that counts as true: not empty, not zero, not false. | `ensure "{{token}}" is truthy` |
+| `unchecked` | Not ticked, off. | `ensure the "Newsletter" Checkbox is unchecked` |
+| `unpressed` | A toggle button not pushed in. | `ensure the "Bold" Button is unpressed` |
+| `unselected` | Not chosen. | `ensure the "Standard" Option is unselected` |
+| `valid` | Not marked wrong. | `ensure the "Email" Textbox is valid` |
+| `visible` | A person could see it now, in the viewport. | `ensure the "Save" Button is visible` |
+
+## Value types (61)
 
 A value type: a kind of value, written as a literal, read and compared.
 
@@ -69,51 +117,3 @@ A value type: a kind of value, written as a literal, read and compared.
 | `warning` | The warning it shows. | `ensure the "Password" Textbox warning contains "weak"` | src/backbone/definitions.ts |
 | `yen-sign` | Money written with ¥, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own yen-sign with a currency). | `¥12.50` | src/lexicon/valuetypes.ts |
 | `zip-code` | A US ZIP code that exists (the US Census ZIP Code Tabulation Areas) | `85004` | src/lexicon/valuetypes.ts |
-
-## State (41)
-
-A state: something that is or is not true of a thing or a value now.
-
-| Name | What it is | Example |
-| --- | --- | --- |
-| `alike` | A Clip or a Frozen Page is alike when the page looks as it did when it was taken. | `ensure the "Checkout" Clip is alike` |
-| `blank` | Has nothing but spaces, or nothing at all. | `ensure the "Notes" Textarea is blank` |
-| `busy` | Marked as loading. | `ensure the "Orders" Table is busy` |
-| `checked` | Ticked or on. | `ensure the "I agree" Checkbox is checked` |
-| `collapsed` | Closed, hiding what it holds. | `ensure the "Details" Expander is collapsed` |
-| `current` | The current one of its set: the page, the step, the tab. | `ensure the "Billing" Tab is current` |
-| `disabled` | Greyed out: a person cannot use it. | `ensure the "Pay" Button is disabled` |
-| `displayed` | It is drawn on the page, in view or not. | `ensure the "Footer" Text is displayed` |
-| `editable` | Can be typed into. | `ensure the "Name" Textbox is editable` |
-| `empty` | Has no value; for a value, an empty text. | `ensure the "Search" Textbox is empty` |
-| `enabled` | A person can use it. | `ensure the "Pay" Button is enabled` |
-| `expanded` | Open, showing what it holds. | `ensure the "Details" Expander is expanded` |
-| `failed` | A step or a test that ended failed. | `ensure the "Login" Step is failed` |
-| `false` | A value that is false. | `ensure "{{done}}" is false` |
-| `falsy` | A value that counts as false: empty, zero or false. | `ensure "{{error}}" is falsy` |
-| `filled` | Has a value. | `ensure the "Name" Textbox is filled` |
-| `finished` | A step or a flow that has ended. | `ensure the "Watch prices" Step is finished` |
-| `focused` | Has the keyboard focus. | `ensure the "Email" Textbox is focused` |
-| `hidden` | It is not drawn on the page. | `ensure the "Details" Section is hidden` |
-| `inert` | Shown but out of reach, as behind an open dialog. | `ensure the "Main" Region is inert` |
-| `interactive` | Something a person acts on (a control, a link, or what sits inside one) that can be acted on now: not inert, not disabled. A plain label or text is not interactive. | `ensure the "Pay" Button is interactive` |
-| `invalid` | Marked wrong, as a field with an error is. | `ensure the "Email" Textbox is invalid` |
-| `invisible` | A person could not see it now. | `ensure the Loading is invisible` |
-| `maximized` | A window as big as the screen. | `ensure the "Notepad" Window is maximized` |
-| `minimized` | A window hidden to the taskbar. | `ensure the "Notepad" Window is minimized` |
-| `optional` | May be left empty. | `ensure the "Phone" Textbox is optional` |
-| `passed` | A step or a test that ended passed. | `ensure the "Login" Step is passed` |
-| `present` | It is in the page, drawn or not. | `ensure the "Token" Textbox is present` |
-| `pressed` | A toggle button pushed in. | `ensure the "Bold" Button is pressed` |
-| `read-only` | Shows a value that cannot be changed. | `ensure the "Order" Textbox is read-only` |
-| `required` | Must be filled in before the form is sent. | `ensure the "Email" Textbox is required` |
-| `resolved` | A value with every template filled. | `ensure "Hi {{name}}" is resolved` |
-| `running` | A step or a flow still running. | `ensure the "Watch prices" Step is running` |
-| `selected` | Chosen. | `ensure the "Express" Option is selected` |
-| `true` | A value that is true. | `ensure "{{done}}" is true` |
-| `truthy` | A value that counts as true: not empty, not zero, not false. | `ensure "{{token}}" is truthy` |
-| `unchecked` | Not ticked, off. | `ensure the "Newsletter" Checkbox is unchecked` |
-| `unpressed` | A toggle button not pushed in. | `ensure the "Bold" Button is unpressed` |
-| `unselected` | Not chosen. | `ensure the "Standard" Option is unselected` |
-| `valid` | Not marked wrong. | `ensure the "Email" Textbox is valid` |
-| `visible` | A person could see it now, in the viewport. | `ensure the "Save" Button is visible` |

@@ -21,16 +21,20 @@ export {
   tagString,
 } from './registry.ts';
 export {
-  DEF_KINDS,
-  ENTRY_SECTIONS,
-  LIST_SECTIONS,
-  MAP_SECTIONS,
+  checkDefinition,
   type DefEntry,
   type DefinedAt,
-  KIND_NAMES,
+  defineKind,
+  type KindDef,
+  type KindEntry,
+  type KindPart,
+  type KindWrite,
   kindId,
+  kinds,
   opEntry,
+  servedKind,
   unexplained,
+  type Written,
 } from './definitions.ts';
 export { lazyModule } from './lazy.ts';
 export { asLines } from './lines.ts';

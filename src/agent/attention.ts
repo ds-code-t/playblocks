@@ -3,7 +3,7 @@
 // overrides, removes or adds to, checked so that a row never meets two rules of the same reach.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineOp, type Envelope } from '../registry/index.ts';
+import { defineKind, defineOp, type Envelope } from '../registry/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import type { WatchRow } from '../watch/index.ts';
 
@@ -294,6 +294,34 @@ export function attachAttention(
   if (!flags.length) return;
   env.attention = flags.map(({ ptr, reason }) => ({ ptr, reason }));
 }
+
+/** A rule as an entry: why it points something out, and the rule as `attention.json` writes it. */
+const ruleEntry = (r: FlagRule) => ({
+  key: r.id,
+  about: `${r.reason[0].toUpperCase()}${r.reason.slice(1)}.${r.on ? '' : ' Shipped off: a project switches it on.'}`,
+  example: JSON.stringify({ id: r.id, on: r.on, when: r.when, reason: r.reason }),
+  group: r.on ? 'on' : 'off',
+});
+
+defineKind({
+  id: 'attention rule',
+  label: 'Attention rules',
+  tab: 'definitions',
+  about:
+    'A rule for what a reply points out since the last call: the row of the event stream it names, and why.',
+  file: 'src/agent/attention.ts',
+  parts: [],
+  // PlayBlocks' own, then each rule the project's attention.json adds or changes.
+  entries: (cwd) => {
+    const shipped = new Map(ATTENTION_RULES.map((r) => [r.id, JSON.stringify(r)]));
+    return [
+      ...ATTENTION_RULES.map(ruleEntry),
+      ...rulesFromFile(cwd)
+        .rules.filter((r) => shipped.get(r.id) !== JSON.stringify(r))
+        .map((r) => ({ ...ruleEntry(r), from: 'project', file: ATTENTION_FILE })),
+    ];
+  },
+});
 
 /** The rules in force for this folder, and any problem that kept the project's file out. */
 export const attentionRules = defineOp({

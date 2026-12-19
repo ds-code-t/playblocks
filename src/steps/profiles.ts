@@ -55,7 +55,7 @@ import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { checkSettings, currentSettings, splitProfile } from '../settings/index.ts';
-import { ENTRY_SECTIONS, lazyModule, PbError } from '../registry/index.ts';
+import { lazyModule, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -455,8 +455,8 @@ interface ProfileEntry {
 }
 
 /** The sections an entry may name (lists such as causes are added to, not keyed). */
-export const KEYED_SECTIONS = ENTRY_SECTIONS.map((x) => x.section);
-type Keyed = 'types' | 'verbs' | 'shortcuts' | 'programs' | 'icons' | 'services';
+export const KEYED_SECTIONS = ['types', 'services', 'verbs', 'shortcuts', 'programs', 'icons'] as const;
+type Keyed = (typeof KEYED_SECTIONS)[number];
 
 function entriesOf(cwd: string, name: string): Record<string, ProfileEntry> {
   const e = profileSettings(cwd, name).entries;

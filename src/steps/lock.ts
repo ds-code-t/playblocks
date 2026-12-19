@@ -313,17 +313,28 @@ let machineNow: () => Record<string, unknown> | undefined = () => undefined;
 export function useMachineNow(fn: () => Record<string, unknown> | undefined): void {
   machineNow = fn;
 }
-defineBuiltIn('MACHINE', 'live', () => {
-  const m = machineNow();
-  if (m) return { ...m, here: false };
-  let ws: string | undefined;
-  try {
-    ws = (base.info().project.use as { connectOptions?: { wsEndpoint?: string } }).connectOptions?.wsEndpoint;
-  } catch {}
-  if (ws && !/^wss?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(ws)) return { name: machineName(ws), here: false };
-  let own: Record<string, unknown> = {};
-  try {
-    own = JSON.parse(process.env.PLAYBLOCKS_INITIATOR_FACTS ?? '{}');
-  } catch {}
-  return { ...own, name: (own.name as string) ?? hostname(), here: true };
-});
+defineBuiltIn(
+  'MACHINE',
+  'live',
+  () => {
+    const m = machineNow();
+    if (m) return { ...m, here: false };
+    let ws: string | undefined;
+    try {
+      ws = (base.info().project.use as { connectOptions?: { wsEndpoint?: string } }).connectOptions
+        ?.wsEndpoint;
+    } catch {}
+    if (ws && !/^wss?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(ws))
+      return { name: machineName(ws), here: false };
+    let own: Record<string, unknown> = {};
+    try {
+      own = JSON.parse(process.env.PLAYBLOCKS_INITIATOR_FACTS ?? '{}');
+    } catch {}
+    return { ...own, name: (own.name as string) ?? hostname(), here: true };
+  },
+  {
+    example: 'name',
+    about:
+      'The machine where the action takes place now, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session); here is true when that is the initiator.',
+  },
+);

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Setting (75)
+## Settings (75)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -84,7 +84,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `waitTime` | How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own. | `waitTime: 10000` |
 | `whenever` | Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, freeze page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings. | `whenever: { screenshot: 'off' }` |
 
-## Signal (16)
+## Signals (16)
 
 Something to flag in a run: text, a picture or a log line. It never acts.
 
@@ -107,7 +107,7 @@ Something to flag in a run: text, a picture or a log line. It never acts.
 | `try-again-later` | The page asked to try again later: a service was busy or down. | `The page shows "Service unavailable, try again later".` |
 | `warning-icon` | A warning triangle appeared on the screen. | `A yellow warning triangle appears in a banner.` |
 
-## Trigger (7)
+## Whenever rows (7)
 
 Something to do when a condition happens while steps run.
 
@@ -121,7 +121,7 @@ Something to do when a condition happens while steps run.
 | `screenshot` | A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default. | `whenever: { screenshot: 'off' }` |
 | `wait for loading` | Waits for loading to finish (the Loading element type) before each phrase. Off by default. | `whenever: { 'wait for loading': 'on' }` |
 
-## Service (1)
+## Services (1)
 
 A settings block for a service the project uses, with typed fields.
 
@@ -129,7 +129,7 @@ A settings block for a service the project uses, with typed fields.
 | --- | --- | --- |
 | `reportPortal` | Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal. | `reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop', launch: 'nightly' }` |
 
-## Secret field (4)
+## Secret fields (4)
 
 A rule for which fields count as secret, so their values are hidden.
 

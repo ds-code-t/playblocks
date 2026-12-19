@@ -91,6 +91,14 @@ test('the profile editor: entries with where they are set; a double-click opens 
   await openChild(page, 'project/Pega');
   await openKind(page, 'state');
   await page.click('[data-branch="kind:state"] .pf-newrow button');
+  // The form is the kind's own parts: the ones it asks first, then one field for the rest.
+  await page.waitForSelector('#defs-inspector input[name=key]');
+  assert.deepEqual(
+    await page
+      .locator('#defs-inspector form input')
+      .evaluateAll((is) => is.map((i) => (i as HTMLInputElement).name)),
+    ['key', 'about', 'example', 'otherParts'],
+  );
   await page.fill('#defs-inspector input[name=key]', 'archived');
   await page.fill('#defs-inspector input[name=about]', 'Moved to the archive.');
   await page.fill('#defs-inspector input[name=example]', 'ensure the "Case" Row is archived');

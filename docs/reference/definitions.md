@@ -1,0 +1,283 @@
+# Other definitions
+
+Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every other kind of definition PlayBlocks ships, one section per kind: what a template, a query and a reply are written with, and what a profile may give its own of. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
+
+## Icons (38)
+
+An icon meaning (close, menu …) and the icon names that stand for it.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `add` | Icon names: add, plus, new, add circle, plus circle, plus lg | `click the "add" Icon` |
+| `back` | Icon names: back, arrow back, arrow left, chevron left, angle left, left arrow | `click the "back" Icon` |
+| `bell` | Icon names: notifications, bell, notification, alarm, notifications none, bell ring | `click the "bell" Icon` |
+| `calendar` | Icon names: calendar, calendar today, event, date range, calendar days, calendar event | `click the "calendar" Icon` |
+| `chevron` | Icon names: expand, expand more, expand less, chevron, chevron down, chevron up | `click the "chevron" Icon` |
+| `close` | Icon names: close, x, xmark, times, cancel, dismiss | `click the "close" Icon` |
+| `copy` | Icon names: copy, content copy, clone, files, clipboard, duplicate | `click the "copy" Icon` |
+| `delete` | Icon names: delete, trash, trash can, trash alt, bin, delete outline | `click the "delete" Icon` |
+| `dismiss` | Icon names: dismiss, dismiss circle | `click the "dismiss" Icon` |
+| `download` | Icon names: download, file download, cloud download, arrow down tray, save alt, get app | `click the "download" Icon` |
+| `drag` | Icon names: drag, drag indicator, drag handle, grip, grip vertical, grip horizontal | `click the "drag" Icon` |
+| `edit` | Icon names: edit, pencil, pen, mode edit, edit square, pencil square | `click the "edit" Icon` |
+| `error` | Icon names: error, danger, alert circle, circle exclamation, exclamation circle, report | `click the "error" Icon` |
+| `eye` | Icon names: visibility, visibility off, eye, eye slash, eye off, show | `click the "eye" Icon` |
+| `filter` | Icon names: filter, filter list, funnel, filter alt, sliders, tune | `click the "filter" Icon` |
+| `heart` | Icon names: heart, favorite, favourite, favorite border, like | `click the "heart" Icon` |
+| `help` | Icon names: help, question, question circle, circle question, help outline, question mark | `click the "help" Icon` |
+| `home` | Icon names: home, house, house door, dashboard | `click the "home" Icon` |
+| `info` | Icon names: info, information, info circle, circle info, info outline, information circle | `click the "info" Icon` |
+| `maximize` | Icon names: maximize, fullscreen, expand, open in full, arrows maximize, maximize 2 | `click the "maximize" Icon` |
+| `menu` | Icon names: menu, bars, hamburger, list, menu open, nav toggle | `click the "menu" Icon` |
+| `minimize` | Icon names: minimize, fullscreen exit, close fullscreen, window minimize, minimize 2 | `click the "minimize" Icon` |
+| `more` | Icon names: more, more vert, more horiz, ellipsis, ellipsis v, ellipsis h | `click the "more" Icon` |
+| `pause` | Icon names: pause, pause circle, pause fill | `click the "pause" Icon` |
+| `play` | Icon names: play, play arrow, play circle, play fill | `click the "play" Icon` |
+| `print` | Icon names: print, printer, local printshop | `click the "print" Icon` |
+| `refresh` | Icon names: refresh, reload, sync, rotate, redo, autorenew | `click the "refresh" Icon` |
+| `remove` | Icon names: remove, minus, minus circle, dash, dash lg | `click the "remove" Icon` |
+| `search` | Icon names: search, magnifying glass, magnifier, zoom, find, loupe | `click the "search" Icon` |
+| `settings` | Icon names: settings, gear, cog, cogs, gears, preferences | `click the "settings" Icon` |
+| `share` | Icon names: share, share alt, ios share, share nodes, share 2 | `click the "share" Icon` |
+| `sort` | Icon names: sort, sort up, sort down, arrow upward, arrow downward, arrows sort | `click the "sort" Icon` |
+| `star` | Icon names: star, star outline, star border, favorite star, bookmark | `click the "star" Icon` |
+| `stop` | Icon names: stop, stop circle, stop fill, square | `click the "stop" Icon` |
+| `success` | Icon names: success, check, check circle, circle check, done, checkmark | `click the "success" Icon` |
+| `upload` | Icon names: upload, file upload, cloud upload, arrow up tray, publish | `click the "upload" Icon` |
+| `user` | Icon names: user, person, account circle, account, profile, user circle | `click the "user" Icon` |
+| `warning` | Icon names: warning, warn, alert, exclamation triangle, triangle exclamation, report problem | `click the "warning" Icon` |
+
+## Shortcuts (13)
+
+A keyboard shortcut by name, with its keys on each system.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `Close tab` | mac Meta+W, otherwise Control+W | `press the "Close tab" shortcut` |
+| `Copy` | mac Meta+C, otherwise Control+C | `press the "Copy" shortcut` |
+| `Cut` | mac Meta+X, otherwise Control+X | `press the "Cut" shortcut` |
+| `Find` | mac Meta+F, otherwise Control+F | `press the "Find" shortcut` |
+| `New tab` | mac Meta+T, otherwise Control+T | `press the "New tab" shortcut` |
+| `Next tab` | otherwise Control+Tab | `press the "Next tab" shortcut` |
+| `Paste` | mac Meta+V, otherwise Control+V | `press the "Paste" shortcut` |
+| `Previous tab` | otherwise Control+Shift+Tab | `press the "Previous tab" shortcut` |
+| `Redo` | mac Meta+Shift+Z, windows Control+Y, linux Control+Shift+Z | `press the "Redo" shortcut` |
+| `Reload` | mac Meta+R, otherwise Control+R | `press the "Reload" shortcut` |
+| `Save` | mac Meta+S, otherwise Control+S | `press the "Save" shortcut` |
+| `Select all` | mac Meta+A, otherwise Control+A | `press the "Select all" shortcut` |
+| `Undo` | mac Meta+Z, otherwise Control+Z | `press the "Undo" shortcut` |
+
+## Programs (11)
+
+A desktop program by name, with where it is on each system.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `calculator` | win32 calc.exe, darwin Calculator, linux gnome-calculator | `open the "calculator" App` |
+| `character map` | win32 charmap.exe | `open the "character map" App` |
+| `command prompt` | win32 cmd.exe | `open the "command prompt" App` |
+| `finder` | darwin Finder | `open the "finder" App` |
+| `notepad` | win32 notepad.exe, darwin TextEdit, linux gedit | `open the "notepad" App` |
+| `paint` | win32 mspaint.exe | `open the "paint" App` |
+| `powershell` | win32 powershell.exe | `open the "powershell" App` |
+| `terminal` | darwin Terminal, linux gnome-terminal | `open the "terminal" App` |
+| `text editor` | linux gedit | `open the "text editor" App` |
+| `textedit` | darwin TextEdit | `open the "textedit" App` |
+| `wordpad` | win32 write.exe | `open the "wordpad" App` |
+
+## Word tags (11)
+
+A word tag: what the words carrying it have in common, and whether the step menus offer them.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `attachable` | It takes a file (a file upload): `attach` needs it. | `npx playblocks grammar.tags` |
+| `choosable` | A value is chosen from its options (a dropdown, a list box): `select` needs it. | `npx playblocks grammar.tags` |
+| `dismissible` | It goes away when cancelled or closed (a dialog, a message): `dismiss` needs it. | `npx playblocks grammar.tags` |
+| `draggable` | It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row): `drag` needs it. | `npx playblocks grammar.tags` |
+| `expandable` | It opens and closes in place to show what it holds (a section, a tree item): `expand` and `collapse` need it. | `npx playblocks grammar.tags` |
+| `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units): `greater than`, `less than`, `at least` and `at most` need it; `alphabetically` gives text an order. | `npx playblocks grammar.tags` |
+| `quiet` | An action that does not work the page (keeping a value, writing to the log, waiting, ending the test): the editor draws its phrase muted. | `npx playblocks grammar.tags` |
+| `repeats` | Runs what follows again and again (`until`, `for every`): the editor draws its phrase in the loop colour. | `npx playblocks grammar.tags` |
+| `settable` | It is brought to a value, however its type does that (a box, a check box, a slider): `set` needs it. | `npx playblocks grammar.tags` |
+| `sized` | Its values have a length (text, a list): `longer than` and `shorter than` need it. | `npx playblocks grammar.tags` |
+| `typeable` | Text can be typed into it, pasted into it and cleared from it (a text box): `enter`, `paste` and `clear` need it. | `npx playblocks grammar.tags` |
+
+## Possible causes (14)
+
+A possible cause shown under a failure: when it applies, and what to say.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `appears-on-hover` | {detail} | `when condition:hover` |
+| `certificate` | this may be a certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name) | `when /likely root cause \(certificate\)\|unable to get local issuer certificate\|self[- ]signed certificate\|certificate has expired\|ERR_CERT_\|ERR_TLS_CERT/i` |
+| `closed-section` | the element may be in a closed section, or need a reveal the test did not allow | `when /a person would first\|closed section/i` |
+| `covered` | something may be covering the element | `when /covered\|covers it\|intercepts pointer events/i` |
+| `different-value` | the page may show a different value than the check expects | `when /expected .* (but\|got\|received)\|to (equal\|have\|be)\b/i` |
+| `hidden` | the element may be hidden (display none, transparent, clipped, off the page) | `when /display none\|transparent\|clipped to nothing\|off the page\|visibility hidden\|outside the clipping box/i` |
+| `hover-only` | it may appear only on hover, over its row or area | `when /appears on hover/i` |
+| `inert` | the element may be inert | `when /not interactive \(inert\)/i` |
+| `name-mismatch` | the name in the step may not match the one on the page (did you mean ...) | `when /did you mean/i` |
+| `not-reachable` | the element may exist but not be visible or reachable | `when /exist but are not visible or reachable/i` |
+| `profile-version` | {detail} | `when condition:profile-version` |
+| `proxy` | this may be a proxy problem (unreachable, or it asked for a login) | `when /likely root cause \(proxy\)\|ERR_PROXY_\|ERR_TUNNEL_CONNECTION_FAILED\|Proxy Authentication Required/i` |
+| `template` | a template may have been left unfilled | `when /unfilled\|unresolved template/i` |
+| `unfilled-template` | {detail} | `when condition:unfilled` |
+
+## Reserved values (8)
+
+A reserved object, in capitals: read in a template as {{$NAME.path}}, never clashing with data.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `$APP` | The app in focus (or the last one opened): the same fields as one of $APPS. | `{{$APP.title}}` |
+| `$APPS` | Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase. | `{{$APPS[name = 'Notepad'].title}}` |
+| `$BROWSER` | The browser in focus here: the same fields as one of $BROWSERS. | `{{$BROWSER.tab.title}}` |
+| `$BROWSERS` | Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase. | `{{$BROWSERS[owner = 'alice'].tab.title}}` |
+| `$HOOK` | The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the verb, phrase and sentence it runs around. | `{{$HOOK.moment}}` |
+| `$INITIATOR` | The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger. | `{{$INITIATOR.os.version}}` |
+| `$MACHINE` | The machine where the action takes place now, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session); here is true when that is the initiator. | `{{$MACHINE.name}}` |
+| `$MACHINES` | Every machine in use across the run, read-only. | `{{$MACHINES[0].name}}` |
+
+## Template functions (41)
+
+A function a template may call, as $name(...), beside JSONata's own.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `$__pbref` | What a sealed '{{x}}' operand in an expression becomes; written by PlayBlocks, not by hand. | `$__pbref("x")` |
+| `$addBusinessDays` | N business days later, skipping weekends and holidays. | `$addBusinessDays(t, n, holidays)` |
+| `$addTime` | A time plus a duration; months and years move the calendar; negative goes back. | `$addTime(t, "2 days 3 hours")` |
+| `$all` | Every saved value of the name, oldest first (its history). | `$all(name)` |
+| `$asWritten` | True or false as plain JavaScript reads it (only false, 0, "", null and NaN are false). | `$asWritten(x)` |
+| `$at` | The saved value at a position (0 is the first, -1 the last). | `$at(name, 0)` |
+| `$businessDayOnOrAfter` | That day, or the next business day. | `$businessDayOnOrAfter(t, holidays)` |
+| `$count` | How many values are saved under the name (JSONata's $count of a list). | `$count(name)` |
+| `$dataToXml` | Data as XML text (the reverse of $xmlToData). | `$dataToXml(data, root?)` |
+| `$dataToYaml` | Data as YAML text. | `$dataToYaml(data)` |
+| `$deepMerge` | B merged into a, all the way down; lists are joined (JSONata's own $merge is shallow). | `$deepMerge(a, b)` |
+| `$default` | The second value when x is missing or null. | `$default(x, "Guest")` |
+| `$duration` | A duration in milliseconds. | `$duration("2 hours 30 minutes")` |
+| `$escapeXml` | Text safe inside XML. | `$escapeXml(text)` |
+| `$first` | The first saved value (or the first item of a list). | `$first(name)` |
+| `$firstNonBlank` | The first value that is not null or blank text. | `$firstNonBlank(a, b, "x")` |
+| `$firstNonEmpty` | The first value that is not empty. | `$firstNonEmpty(name), or $firstNonEmpty(a, b, "x")` |
+| `$firstNonNull` | The first value that is not null. | `$firstNonNull(a, b, "x")` |
+| `$firstNumber` | The first one that is a number. | `$firstNumber(name), or $firstNumber(a, b, 7)` |
+| `$formatTime` | A time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, 'text'), in a zone; "iso" or "epoch". | `$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix")` |
+| `$hasNoValue` | True when x is missing, null or blank text. | `$hasNoValue(x)` |
+| `$hasValue` | True unless x is missing, null or blank text (0 and false are values). | `$hasValue(x)` |
+| `$humanDuration` | Milliseconds as words ("2 hours 30 minutes"). | `$humanDuration(ms)` |
+| `$ifEmpty` | The second value when x is blank (empty text, only spaces, an empty list). | `$ifEmpty(x, "none")` |
+| `$isBusinessDay` | A weekday not in the holidays (a list of dates). | `$isBusinessDay(t, holidays)` |
+| `$jsonText` | X as one string of JSON text, for a field that needs an object sent as text. | `$jsonText(x)` |
+| `$jsonToData` | JSON text as data. | `$jsonToData(text)` |
+| `$key` | The value under a key whatever its letter case (two keys differing only by case are an error). | `$key(object, "Name")` |
+| `$last` | The last saved value (what a plain read gives). | `$last(name)` |
+| `$lastNonEmpty` | The last saved value that is not empty. | `$lastNonEmpty(name)` |
+| `$linked` | An ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them. | `$linked(name)` |
+| `$mask` | X, masked in logs and records from now on. | `$mask(x)` |
+| `$regex` | Stored text as a regular expression, for $match, $contains, $replace. | `$regex(text)` |
+| `$required` | Fail the step when x is missing or null. | `$required(x)` |
+| `$time` | A time as ISO text; x is ISO text, epoch ms, now, today, tomorrow or yesterday. | `$time(x)` |
+| `$timeBetween` | Milliseconds from a to b. | `$timeBetween(a, b)` |
+| `$truthy` | True or false by the condition rule (trimmed, matching quotes and brackets peeled off, lowercased: empty, "0", or exactly one of false, no, null, nil, undefined, none, off, nan is false; so are null, [] and {}). | `$truthy(x)` |
+| `$uuid` | A new random ID (a version 4 UUID). Remember it on its block to keep one per loop, step or test. | `$uuid()` |
+| `$withinTime` | True when two times are that close. | `$withinTime(a, b, "5 minutes")` |
+| `$xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
+| `$yamlToData` | YAML text as data. | `$yamlToData(text)` |
+
+## Sources (7)
+
+Where a template reads a value from by a prefix: {{env: HOME}}.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `config:` | The running test's config and its project's use options. | `{{config: use.baseURL}}` |
+| `env:` | An environment variable of the run. | `{{env: HOME}}` |
+| `file:` | A file by its path from the data root, read strictly; a path after # reaches into it. | `{{file: apps/crm.yaml#prod.url}}` |
+| `key:` | A key a file declares for itself with $key, found anywhere in the project. | `{{key: createOrder}}` |
+| `parent:` | Inside a flow: a value of the test or flow that called it, read only on purpose. | `{{parent: orderId}}` |
+| `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
+| `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
+
+## Kinds of hint (9)
+
+A kind of hint the editor gives on steps in order; a hint never stops a step.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `dead-code` | steps that can never run | `npx playblocks hints "<step>" "<step>" --off dead-code` |
+| `does-not-read` | a step the grammar cannot read | `npx playblocks hints "<step>" "<step>" --off does-not-read` |
+| `it-reach` | "it" under a header with no subject | `npx playblocks hints "<step>" "<step>" --off it-reach` |
+| `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
+| `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
+| `spelling` | an unknown type name, with the closest known one | `npx playblocks hints "<step>" "<step>" --off spelling` |
+| `type-does-not-take` | a state or a verb its type does not take | `npx playblocks hints "<step>" "<step>" --off type-does-not-take` |
+| `unknown-key` | a {{key}} that nothing saves, and nothing checks | `npx playblocks hints "<step>" "<step>" --off unknown-key` |
+| `unused-name` | a name given with "as" that nothing uses | `npx playblocks hints "<step>" "<step>" --off unused-name` |
+
+## Kinds of query operand (14)
+
+A way a query names elements: by a description, a role, text, a selector …
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `bg` | A background colour, within a colour distance (default 10). | `bg~yellow` |
+| `builtin` | A state's built-in meaning, in a type's state slot. | `builtin:pickable` |
+| `css` | A CSS selector. | `css=.btn-primary` |
+| `desc` | An element described as a step describes it: its type, its words, its states. | `the "Save" Button` |
+| `fg` | Text drawn in a colour, within a colour distance (default 10). | `fg~#d32f2f<12` |
+| `image` | Where a picture shows on the screen, at a likeness from 0 to 1. | `image=icons/save.png@0.8` |
+| `named` | A named selector, its query written once (selector()). | `@SaveButton` |
+| `paint` | An element whose pixels are mostly a colour (a share, default 30%). | `paint~#d32f2f<10>40%` |
+| `ref` | One element of a saved snapshot, by its ref. | `ref=e12` |
+| `role` | An accessibility role, with its name when given (name*= for part of it). | `role=button[name="Save"]` |
+| `severity` | A message by how serious it is: error, warning, info or success. | `severity=error` |
+| `text` | The smallest element holding the text; quoted, the whole text exactly. | `text="Order placed"` |
+| `words` | The elements of a type that the quoted words reach by the type's routes. | `words=Textbox:"Email"` |
+| `xpath` | An XPath (xpath1= or xpath3= to choose the engine; XPath 3 runs on a snapshot). | `xpath=//table//tr[2]` |
+
+## Error codes (16)
+
+The code of an error in a reply: what went wrong, and whether trying again may work.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `E_AMBIGUOUS` | More than one match. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_AMBIGUOUS","msg":"more than one match","retry":false}}` |
+| `E_ASSERT` | Check failed. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_ASSERT","msg":"check failed","retry":false}}` |
+| `E_CONFIG` | Configuration error. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_CONFIG","msg":"configuration error","retry":false}}` |
+| `E_DENIED` | Refused. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_DENIED","msg":"refused","retry":false}}` |
+| `E_INPUT` | Invalid input. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_INPUT","msg":"invalid input","retry":false}}` |
+| `E_INTERNAL` | Internal error. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_INTERNAL","msg":"internal error","retry":false}}` |
+| `E_IO` | File or network error. Trying again may work. | `{"ok":false,"err":{"code":"E_IO","msg":"file or network error","retry":true}}` |
+| `E_NOT_FOUND` | Not found. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_NOT_FOUND","msg":"not found","retry":false}}` |
+| `E_STALE_REF` | Reference is stale; take a new snapshot. Trying again may work. | `{"ok":false,"err":{"code":"E_STALE_REF","msg":"reference is stale; take a new snapshot","retry":true}}` |
+| `E_STATE` | Not valid in the current state. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_STATE","msg":"not valid in the current state","retry":false}}` |
+| `E_TEMPLATE` | Template error. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_TEMPLATE","msg":"template error","retry":false}}` |
+| `E_TIER` | Operation or mode not allowed on this surface. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_TIER","msg":"operation or mode not allowed on this surface","retry":false}}` |
+| `E_TIMEOUT` | Timed out. Trying again may work. | `{"ok":false,"err":{"code":"E_TIMEOUT","msg":"timed out","retry":true}}` |
+| `E_UNKNOWN_OP` | Unknown operation. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation","retry":false}}` |
+| `E_UNSUPPORTED` | Not supported here. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_UNSUPPORTED","msg":"not supported here","retry":false}}` |
+| `E_VERSION` | Versions differ. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_VERSION","msg":"versions differ","retry":false}}` |
+
+## Attention rules (14)
+
+A rule for what a reply points out since the last call: the row of the event stream it names, and why.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `bfcache` | The back-forward cache was not used. | `{"id":"bfcache","on":true,"when":{"kind":"log","sub":"bfcache"},"reason":"the back-forward cache was not used"}` |
+| `cert` | A certificate error. | `{"id":"cert","on":true,"when":{"kind":"net","sub":"failed","codePrefix":"ERR_CERT_"},"reason":"a certificate error"}` |
+| `cookie` | A cookie was blocked. | `{"id":"cookie","on":true,"when":{"kind":"log","sub":"issue","code":"Cookie"},"reason":"a cookie was blocked"}` |
+| `cors` | A request was blocked (CORS). | `{"id":"cors","on":true,"when":{"kind":"log","sub":"issue","code":"Cors"},"reason":"a request was blocked (CORS)"}` |
+| `crash` | The page crashed. | `{"id":"crash","on":true,"when":{"kind":"log","sub":"crash"},"reason":"the page crashed"}` |
+| `dialog` | A dialog opened. | `{"id":"dialog","on":true,"when":{"kind":"dialog"},"reason":"a dialog opened"}` |
+| `failed-request` | A request failed. | `{"id":"failed-request","on":true,"when":{"kind":"net","sub":"failed"},"reason":"a request failed"}` |
+| `http-error` | A request returned an error. | `{"id":"http-error","on":true,"when":{"kind":"net","sub":"response","level":"warn"},"reason":"a request returned an error"}` |
+| `mixed` | The page loaded mixed content. | `{"id":"mixed","on":true,"when":{"kind":"log","sub":"issue","code":"MixedContent"},"reason":"the page loaded mixed content"}` |
+| `navigation` | The page navigated. | `{"id":"navigation","on":true,"when":{"kind":"nav","sub":"committed"},"reason":"the page navigated"}` |
+| `page-error` | The page threw. | `{"id":"page-error","on":true,"when":{"kind":"error"},"reason":"the page threw"}` |
+| `popup` | A new window opened. | `{"id":"popup","on":true,"when":{"kind":"popup"},"reason":"a new window opened"}` |
+| `preload` | A preload failed. Shipped off: a project switches it on. | `{"id":"preload","on":false,"when":{"kind":"log","sub":"issue","code":"Preload"},"reason":"a preload failed"}` |
+| `violation` | A long task or a violation. Shipped off: a project switches it on. | `{"id":"violation","on":false,"when":{"kind":"log","sub":"violation"},"reason":"a long task or a violation"}` |

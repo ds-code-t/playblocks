@@ -28,6 +28,9 @@ interface Reserved {
   /** For live values: how long a value is kept, in ms (undefined: the liveCache setting). */
   cache?: number;
   builtIn?: boolean;
+  /** What a built-in one holds, and a path into it. */
+  about?: string;
+  example?: string;
   value?: unknown;
   known?: boolean;
   at?: number;
@@ -65,14 +68,36 @@ export function defineLive(name: string, fn: Fn, opts: { cache?: number } = {}):
   define(name, { kind: 'live', fn, cache: opts.cache });
 }
 
-/** PlayBlocks' own (SYSTEM here; BROWSERS and BROWSER from the steps). */
+/**
+ * PlayBlocks' own ($INITIATOR here; the browsers and the apps from the steps), each with what it
+ * holds and a path into it.
+ */
 export function defineBuiltIn(
   name: string,
   kind: 'constant' | 'live',
   fn: Fn,
-  opts: { cache?: number } = {},
+  said: { about: string; example: string; cache?: number },
 ): void {
-  define(name, { kind, fn, builtIn: true, cache: opts.cache });
+  define(name, { kind, fn, builtIn: true, cache: said.cache, about: said.about, example: said.example });
+}
+
+/** PlayBlocks' own reserved objects, each with what it holds and a path into it. */
+export function builtInReserved(): {
+  name: string;
+  kind: 'constant' | 'live';
+  builtIn: true;
+  example: string;
+  help: string;
+}[] {
+  return [...table]
+    .filter(([, r]) => r.builtIn)
+    .map(([name, r]) => ({
+      name,
+      kind: r.kind,
+      builtIn: true as const,
+      example: r.example ?? '',
+      help: r.about ?? '',
+    }));
 }
 
 /** The reserved names an expression or a sentence reads. */
@@ -202,4 +227,8 @@ function initiatorValue(): Record<string, unknown> {
   };
 }
 
-defineBuiltIn('INITIATOR', 'constant', initiatorValue);
+defineBuiltIn('INITIATOR', 'constant', initiatorValue, {
+  example: 'os.version',
+  about:
+    'The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger.',
+});

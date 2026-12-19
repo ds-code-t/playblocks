@@ -80,6 +80,8 @@ export interface ResolveOptions {
 type Source = (key: string, opts: ResolveOptions) => unknown;
 
 const sources = new Map<string, Source>();
+/** What each source is, and a reference that reads from it. */
+const sourcesSaid = new Map<string, { about: string; example: string }>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
 
 /** Names answered before any layer ({{it}}: the phrase just before); undefined means none now. */
@@ -88,9 +90,11 @@ export function registerName(name: string, fn: () => unknown): void {
   providedNames.set(name, fn);
 }
 
-export function registerSource(prefix: string, fn: Source): void {
+/** Add a source, read as {{prefix: key}}, with what it is and a reference that reads from it. */
+export function registerSource(prefix: string, said: { about: string; example: string }, fn: Source): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
   sources.set(prefix, fn);
+  sourcesSaid.set(prefix, said);
   // The reference reader (and through it the pills) knows it as a source.
   addSource(prefix);
 }
@@ -276,9 +280,16 @@ function pathValue(root: unknown, path: string): unknown {
 }
 
 // Built-in sources.
-registerSource('env', (key) => process.env[key]);
-// In an ordered suite, the suite map: {{suite: tests.Login.status}}, {{suite: passed}}.
-registerSource('suite', (key, o) => {
+registerSource(
+  'env',
+  { about: 'An environment variable of the run.', example: '{{env: HOME}}' },
+  (key) => process.env[key],
+);
+const SUITE = {
+  about: 'In an ordered suite, the suite map: each test with its status, and the counts.',
+  example: '{{suite: tests.Login.status}}',
+};
+registerSource('suite', SUITE, (key, o) => {
   const file = process.env.PLAYBLOCKS_SUITE_MAP;
   if (!file || !existsSync(file))
     throw new PbError('E_STATE', `{{suite: ${key}}} is only for tests run by an ordered suite`, {
@@ -291,9 +302,16 @@ registerSource('suite', (key, o) => {
     values: { __m: JSON.parse(readFileSync(file, 'utf8')) },
   });
 });
-registerSource('config', (key, o) => pathValue(o.config ?? testConfig(), key));
-registerSource('file', (key, o) => {
-  // A file by its path from the data root (file:apps/crm.yaml#prod.url), read strictly.
+registerSource(
+  'config',
+  { about: "The running test's config and its project's use options.", example: '{{config: use.baseURL}}' },
+  (key, o) => pathValue(o.config ?? testConfig(), key),
+);
+const FILE = {
+  about: 'A file by its path from the data root, read strictly; a path after # reaches into it.',
+  example: '{{file: apps/crm.yaml#prod.url}}',
+};
+registerSource('file', FILE, (key, o) => {
   const [file, path = ''] = key.split('#');
   const cwd = o.cwd ?? process.cwd();
   if (!strictRoot(cwd)) {
@@ -305,8 +323,11 @@ registerSource('file', (key, o) => {
   }
   return pathValue(resolveData(dataFile(file, cwd), o, file), path);
 });
-registerSource('key', (key, o) => {
-  // A key a file declares for itself (key: createOrder), found anywhere in the project.
+const KEY = {
+  about: 'A key a file declares for itself with $key, found anywhere in the project.',
+  example: '{{key: createOrder}}',
+};
+registerSource('key', KEY, (key, o) => {
   const cwd = o.cwd ?? process.cwd();
   const parts = parsePath(key);
   const head = String(parts[0]);
@@ -375,7 +396,19 @@ export function readSecret(key: string): string | undefined {
   const envName = `PLAYBLOCKS_SECRET_${snake.toUpperCase()}`;
   return process.env[envName] ?? process.env[key];
 }
-registerSource('secret', (key) => readSecret(key));
+registerSource(
+  'secret',
+  {
+    about: 'A secret by name, from a secret provider or the environment; masked in logs and records.',
+    example: '{{secret: apiToken}}',
+  },
+  (key) => readSecret(key),
+);
+
+/** Every source, with what it is and a reference that reads from it. */
+export function sourceEntries(): { key: string; about: string; example: string }[] {
+  return [...sourcesSaid].map(([key, said]) => ({ key: `${key}:`, ...said }));
+}
 
 interface Resolved {
   value: unknown;
@@ -616,7 +649,7 @@ export const FUNCTION_HELP: Record<string, string> = {
   at: '$at(name, 0): the saved value at a position (0 is the first, -1 the last).',
   lastNonEmpty: '$lastNonEmpty(name): the last saved value that is not empty.',
   firstNonEmpty: '$firstNonEmpty(name), or $firstNonEmpty(a, b, "x"): the first value that is not empty.',
-  firstNumber: '$firstNumber(name), or of several values: the first one that is a number.',
+  firstNumber: '$firstNumber(name), or $firstNumber(a, b, 7): the first one that is a number.',
   firstNonNull: '$firstNonNull(a, b, "x"): the first value that is not null.',
   firstNonBlank: '$firstNonBlank(a, b, "x"): the first value that is not null or blank text.',
   mask: '$mask(x): x, masked in logs and records from now on.',
@@ -679,6 +712,22 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     registerQueryFunction(name, { fn });
     FUNCTION_HELP[name] = help;
   }
+}
+
+/**
+ * Every function with a help line, as an entry: a help line is the call, then what it gives
+ * (`$default(x, "Guest"): the second value …`).
+ */
+export function functionEntries(): { key: string; about: string; example: string }[] {
+  return Object.entries(FUNCTION_HELP).map(([name, help]) => {
+    const at = help.indexOf('): ');
+    const gives = at < 0 ? help : help.slice(at + 3);
+    return {
+      key: `$${name}`,
+      about: `${gives[0].toUpperCase()}${gives.slice(1)}`,
+      example: at < 0 ? '' : help.slice(0, at + 1),
+    };
+  });
 }
 
 /** Add a function for templates, used as $name(...): registerFunction('slug', (a) => ...). */

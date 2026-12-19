@@ -33,7 +33,8 @@ export {
   type StepIndex,
   writeFrozen,
 } from './frozen.ts';
-export { serviceSettings, writeSecretField, writeSettingsBlock } from './settingsblocks.ts';
+export { serviceSettings } from './settingsblocks.ts';
+export { kindsHere } from './defs.ts';
 export { checkClip } from './clips.ts';
 export {
   always,
@@ -71,7 +72,7 @@ export {
 export { auditPage } from './audit.ts';
 export { type DriverHost, locateOn, revealOn, runOnDriver } from './ondriver.ts';
 export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
-export { defineShortcut, type KeysBySystem, secretFieldKey, shortcutList } from '../driver/index.ts';
+export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, type LockOptions, lock, machineName } from './lock.ts';

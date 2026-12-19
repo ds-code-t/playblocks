@@ -61,7 +61,7 @@ import {
   ensureProfile,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
-import { checkTemplate, templateForms } from '../template/index.ts';
+import { builtInReserved, checkTemplate, templateForms } from '../template/index.ts';
 import { pluralOf } from '../lexicon/index.ts';
 import {
   categoryNames,
@@ -1049,44 +1049,6 @@ export const fieldsSuggest = defineOp({
 
 // ---------- reserved objects ----------
 
-const BUILT_IN_RESERVED = [
-  {
-    name: 'INITIATOR',
-    kind: 'constant',
-    builtIn: true,
-    example: 'os.version',
-    help: 'The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger.',
-  },
-  {
-    name: 'BROWSERS',
-    kind: 'live',
-    builtIn: true,
-    example: "[owner = 'alice'].tab.title",
-    help: 'Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase.',
-  },
-  {
-    name: 'BROWSER',
-    kind: 'live',
-    builtIn: true,
-    example: 'tab.title',
-    help: 'The browser in focus here: the same fields as one of $BROWSERS.',
-  },
-  {
-    name: 'APPS',
-    kind: 'live',
-    builtIn: true,
-    example: "[name = 'Notepad'].title",
-    help: 'Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase.',
-  },
-  {
-    name: 'APP',
-    kind: 'live',
-    builtIn: true,
-    example: 'title',
-    help: 'The app in focus (or the last one opened): the same fields as one of $APPS.',
-  },
-];
-
 const reservedList = defineOp({
   name: 'reserved.list',
   summary:
@@ -1101,7 +1063,7 @@ const reservedList = defineOp({
       file?: string;
       example?: string;
       help?: string;
-    }[] = [...BUILT_IN_RESERVED];
+    }[] = [...builtInReserved()];
     const seen = new Set(out.map((r) => r.name));
     const walk = (dir: string, depth: number) => {
       if (depth > 6) return;

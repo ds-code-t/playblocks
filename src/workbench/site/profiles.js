@@ -41,64 +41,36 @@
     { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'] },
     { name: 'More', blocks: ['pb_table', 'pb_data', 'pb_step', 'pb_if', 'pb_loop', 'pb_code'] },
   ];
-  /** Each group with the kinds whose words it lists: the program's (kindGroups, from the schema). */
-  const blockGroups = () => {
-    const groups = window.pbSchema?.kindGroups ?? {};
-    return BLOCK_GROUPS_.map((g) => ({
+  /**
+   * Every kind of definition as the program describes it (the schema's kinds): its name for people,
+   * the tab and group it is listed in, what one is made of, and whether one can be added or
+   * switched off. Everything this editor knows of a kind is read here.
+   */
+  const kindsNow = () => window.pbSchema?.kinds ?? [];
+  const kindOf = (k) => kindsNow().find((x) => x.id === k);
+  /** Each group with the kinds whose words it lists: each kind names its group. */
+  const blockGroups = () =>
+    BLOCK_GROUPS_.map((g) => ({
       ...g,
-      kinds: Object.keys(groups).filter((k) => groups[k] === g.name),
+      kinds: kindsNow()
+        .filter((k) => k.tab !== 'definitions' && k.group === g.name)
+        .map((k) => k.id),
     }));
-  };
 
   /**
    * The Definitions tab (what shapes a run but never lands on the canvas, one level by kind): the
-   * definition kinds listed there, each with its heading, and every kind's name
-   * for people: the registry's and the grammar's (from the schema), never a list of the editor's own.
+   * kinds that name that tab, each with its heading.
    */
   const DEF_GROUPS_ = () =>
-    (window.pbSchema?.definitionTabs ?? []).map((k) => [k, window.pbSchema.kindLabels?.[k] ?? k]);
-  const KIND_LABEL = new Proxy({}, { get: (_, k) => window.pbSchema?.kindLabels?.[k] });
+    kindsNow()
+      .filter((k) => k.tab === 'definitions')
+      .map((k) => [k.id, k.label]);
+  const KIND_LABEL = new Proxy({}, { get: (_, k) => kindOf(k)?.label });
   const PSEUDO = {
     playwright: {
       name: "Playwright's options",
       detail: "Playwright's config (playwright.config.ts): set at the root profile, for every test.",
     },
-  };
-  /** Kinds that are the program's, never switched off in a profile. */
-  const NEVER_OFF = new Set(['operation']);
-  /** Kinds whose new entry is written with what it means and an example line (the grammar's words). */
-  const NOT_WORDS = new Set([
-    'template',
-    'word kind',
-    'setting',
-    'signal',
-    'trigger',
-    'service',
-    'secret field',
-    'operation',
-    'verb way',
-    'shortcut',
-    'program',
-    'icon',
-    'cause',
-  ]);
-  /** Kinds that are part of the program, never added from a profile. */
-  const NO_NEW = new Set(['operation', 'playwright']);
-  const SHAPE = {
-    type: '{"query":"css=.thing"} or {"usual":"button"}',
-    valuetype: '{"pattern":"T-[0-9]+","examples":["T-12"]}',
-    template: '{"pattern":"…","makes":"Step","about":"…","example":"…"}',
-    'word kind': '{"layer":"…","about":"…","example":"…"}',
-    setting: '{"value":5000}',
-    signal: '{"on":{"text":"Out of stock"},"about":"…"}',
-    trigger: '{"on":"page load","step":"…"}',
-    'secret field': '{"words":["pin"],"about":"…"}',
-    service: '{"help":"…","fields":{"url":{"type":"text"}}}',
-    'verb way': '{"value":"hover over it, then click it"}',
-    shortcut: '{"mac":"Meta+Shift+S","otherwise":"Control+Shift+S"}',
-    program: '{"win32":"C:/Apps/claims.exe","darwin":"/Applications/Claims.app"}',
-    icon: '{"value":["dismiss x","shut"]}',
-    cause: '{"when":"text:Session expired","cause":"The session timed out: sign in again first"}',
   };
   const MARK = {
     locked: 'built in',
@@ -424,7 +396,7 @@
   /** A word's forms and where it stands, from the grammar, once per word: shown on hover. */
   const formsSeen = new Map();
   function showForms(n, el) {
-    if (NOT_WORDS.has(n.defKind) || n.defKind === 'type' || n.defKind === 'valuetype') return;
+    if (kindOf(n.defKind)?.step !== 'word') return;
     const key = `${n.defKind}:${n.name}`;
     const put = (line) => {
       if (line && !el.title.includes(line)) el.title = `${el.title}\n${line}`;
@@ -655,7 +627,7 @@
     const pinned = k === 'type' && S.at === ROOT && !q();
     if (!words.length && !pinned) return nothing;
     const mine = words.filter((x) => x.n.mark === 'own' || x.n.mark === 'overrides').length;
-    const canAdd = !readOnlyHere() && !NO_NEW.has(k);
+    const canAdd = !readOnlyHere() && !!kindOf(k)?.canAdd;
     const body = () =>
       html`${pinned ? html`<li class="pf-pinned-row">${mainArea()}</li>` : nothing}${words.map((x) => leaf(x.n, x.kids))}${
         canAdd
@@ -943,12 +915,13 @@
     if (n.file && n.mark !== 'locked' && !/^src\//.test(n.file))
       list.push([`Open ${n.file}`, () => jump(n.file)]);
     if (at === SHIPPED) return [...list, ['Copy to profile…', () => copyTo(n)]];
-    if (n.mark === 'locked' || n.mark === 'inherited') {
-      if (n.defKind !== 'operation') list.push(['Override here', () => copyInto(n, at)]);
-    }
-    if (n.defKind !== 'operation') list.push(['Copy to profile…', () => copyTo(n)]);
+    // A kind none is added of is part of the program: no copy of one is made either.
+    const kind = kindOf(n.defKind);
+    if (kind?.canAdd && (n.mark === 'locked' || n.mark === 'inherited'))
+      list.push(['Override here', () => copyInto(n, at)]);
+    if (kind?.canAdd) list.push(['Copy to profile…', () => copyTo(n)]);
     if (n.mark === 'own' || n.mark === 'overrides') list.push(['Reset here', () => change(n, 'inherit')]);
-    if (!NEVER_OFF.has(n.defKind) && n.mark !== 'own')
+    if (kind?.canSwitchOff && n.mark !== 'own')
       list.push([
         n.defKind === 'setting' ? "Use PlayBlocks' default here" : 'Switch off here…',
         () => (n.defKind === 'setting' ? change(n, 'off') : switchOff(n)),
@@ -1159,7 +1132,7 @@
         action === 'off' && S.kind === 'setting'
           ? `${n.name} is PlayBlocks' own value in ${labelOf(S.at)}`
           : action === 'off'
-            ? `${n.name} is switched off in ${labelOf(S.at)} and the profiles inside it${n.defKind === 'verb' || n.defKind === 'word kind' ? ' (with what rests on it: its variants, its words)' : ''}`
+            ? `${n.name} is switched off in ${labelOf(S.at)} and the profiles inside it${kindOf(n.defKind)?.step === 'word' ? ' (with what rests on it)' : ''}`
             : `${n.name}: ${labelOf(S.at)} takes it from above again`,
       ),
     );
@@ -1219,36 +1192,58 @@
     }
     await change(n, 'off');
   }
+  /**
+   * A new entry of the kind chosen: its form is the kind's own parts (the ones asked first, each
+   * with its label and what it is; the rest written together as JSON), and defs.add checks them.
+   */
   async function addEntry() {
-    const word = !NOT_WORDS.has(S.kind) && S.kind !== 'type' && S.kind !== 'valuetype';
+    const kind = kindOf(S.kind);
+    if (!kind?.canAdd) return;
+    const parts = kind.parts ?? [];
+    const asked = parts.some((p) => p.first) ? parts.filter((p) => p.first) : parts;
+    const rest = parts.filter((p) => !asked.includes(p));
+    const written = (v) => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v));
     openDetails(undefined);
-    detailsHandler.label = `New (${KIND_LABEL[S.kind] ?? S.kind})`;
+    detailsHandler.label = `New (${kind.label})`;
     const v = await window.pbInline.form(
       box(),
-      `A new entry of ${KIND_LABEL[S.kind] ?? S.kind} in ${labelOf(S.at)}`,
+      `A new entry of ${kind.label} in ${labelOf(S.at)}`,
       [
-        { name: 'key', label: S.kind === 'setting' ? 'Setting' : 'Name' },
-        ...(word
+        { name: 'key', label: kind.keyLabel ?? 'Name' },
+        ...asked.map((p) => ({
+          name: p.key,
+          label: p.label,
+          title: p.about,
+          placeholder: written(p.example),
+          ...(p.kind === 'choice' ? { options: [['', ''], ...p.values.map((x) => [x, x])] } : {}),
+          ...(p.kind === 'flag'
+            ? {
+                options: [
+                  ['', ''],
+                  ['true', 'yes'],
+                  ['false', 'no'],
+                ],
+              }
+            : {}),
+        })),
+        ...(rest.length
           ? [
-              { name: 'about', label: 'What it means' },
-              { name: 'example', label: 'An example line' },
+              {
+                name: OTHER_PARTS,
+                label: 'Other parts',
+                title: rest.map((p) => `${p.key}: ${p.about}`).join('\n'),
+                placeholder: `{ … } of ${rest.map((p) => p.key).join(', ')}`,
+              },
             ]
           : []),
-        {
-          name: 'value',
-          label: 'Definition',
-          value: '{}',
-          placeholder: SHAPE[S.kind] ?? '{"about":"…","example":"…"}',
-        },
       ],
       'Add',
     );
     if (!v?.key) return;
     try {
-      const value = JSON.parse(v.value || '{}');
-      if (v.about) value.about = v.about;
-      if (v.example) value.example = v.example;
-      await call('defs.add', { at: S.at, kind: S.kind, key: v.key, value });
+      const value = v[OTHER_PARTS] ? JSON.parse(v[OTHER_PARTS]) : {};
+      for (const p of asked) if (v[p.key] !== '') value[p.key] = partValue(p, v[p.key]);
+      await call('defs.add', { at: S.at, kind: kind.id, key: v.key, value });
       status(`Added ${v.key} to ${labelOf(S.at)}`);
       await refresh();
       const n = kindEntries().find((x) => x.name === v.key);
@@ -1257,20 +1252,31 @@
       status(err.message, true);
     }
   }
+  /** The form's field for the parts not asked one by one. */
+  const OTHER_PARTS = 'otherParts';
+  /** A part's value as typed: text as it is, a number, yes or no, a list or a map as JSON (a list also as a, b, c). */
+  function partValue(p, typed) {
+    if (p.kind === 'text' || p.kind === 'choice') return typed;
+    if (p.kind === 'flag') return typed === 'true';
+    try {
+      return JSON.parse(typed);
+    } catch {
+      if (p.kind === 'list') return typed.split(',').map((x) => x.trim());
+      if (p.kind === 'any') return typed;
+      throw new Error(`${p.label}: ${p.about} (written as JSON)`);
+    }
+  }
 
   /**
    * "Define … in …": a typed word the grammar does not know becomes a definition of the profile the
-   * step is under (or one around it, which reaches further: the choice says so). Its kind, what it
-   * means and an example are asked in place; it goes through defs.add, with that operation's checks.
+   * step is under (or one around it, which reaches further: the choice says so). Its kind (one of
+   * the open vocabulary's, each with a line that uses one), what it means and an example are asked
+   * in place; it goes through defs.add, with that operation's checks.
    */
-  const DEFINE_KINDS = [
-    ['state', 'a state (the Case is archived)'],
-    ['verb', 'an action (archive the Case)'],
-    ['element type', 'an element type (the Order Card)'],
-    ['value type', 'a value type (a Ticket ID)'],
-    ['adverb', 'an adverb (archive it quietly)'],
-    ['relation', 'a relation (the Row under the Header)'],
-  ];
+  const defineKinds = () =>
+    kindsNow()
+      .filter((k) => k.layer === 'vocabulary' && k.canAdd)
+      .map((k) => [k.id, `${k.said ?? k.id}${k.example ? ` (${k.example})` : ''}`]);
   async function defineWord(word, block) {
     const here = block ? profileAt(block) : 'default';
     const chain = here === 'default' ? [] : here.split('/').map((_, k, a) => a.slice(0, k + 1).join('/'));
@@ -1284,7 +1290,7 @@
       box(),
       `Define "${word}"`,
       [
-        { name: 'kind', label: 'It is', options: DEFINE_KINDS },
+        { name: 'kind', label: 'It is', options: defineKinds() },
         { name: 'key', label: 'Written', value: word },
         { name: 'at', label: 'In', options: places },
         { name: 'about', label: 'What it means' },
@@ -1316,7 +1322,9 @@
   function manyActions() {
     const list = S.all.filter((x) => S.sel.has(x.pointer));
     const at = S.at;
-    const off = list.filter((x) => !NEVER_OFF.has(x.defKind) && x.mark !== 'own' && x.mark !== 'removed');
+    const off = list.filter(
+      (x) => kindOf(x.defKind)?.canSwitchOff && x.mark !== 'own' && x.mark !== 'removed',
+    );
     const reset = list.filter((x) => x.mark === 'own' || x.mark === 'overrides' || x.mark === 'removed');
     const each = (xs, action, said) => async () => {
       for (const x of xs) await call('defs.change', { at: x.pointer, action });
@@ -1349,7 +1357,7 @@
       draw();
     }
     const items = many ? manyActions() : actionsOf(n);
-    if (!many && !readOnlyHere() && !NO_NEW.has(S.kind))
+    if (!many && !readOnlyHere() && kindOf(S.kind)?.canAdd)
       items.push([`＋ New (${KIND_LABEL[S.kind] ?? S.kind})`, () => addEntry().then(() => false)]);
     menuAt(e, items);
   }

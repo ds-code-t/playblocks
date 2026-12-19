@@ -1,35 +1,32 @@
-// The registry of definitions, gathered: every entry of every kind (src/registry/definitions.ts),
-// read from where that kind is defined. Words, templates and word kinds come from the grammar in
-// force (the backbone's own, the project's grammar.json and each profile's); element types from the
-// catalog, the built-in profiles and the project's selector files; value types from their
-// definitions; settings, signals, triggers, services and secret fields from their tables and the
-// project's settings; operations from the operation registry. Nothing is copied: each call reads the
-// sources again.
+// The registry of definitions, gathered: every entry of every kind, read from where that kind is
+// defined. Words, templates and word kinds come from the grammar in force (the backbone's own, the
+// project's grammar.json and each profile's); element types from the catalog, the built-in profiles
+// and the project's selector files; value types from their definitions; every other kind gathers
+// its own entries and reads its own section of a profile's settings (its definition says how:
+// `defineKind`, the shipped kinds in kinds.ts); operations from the operation registry. Nothing is
+// copied: each call reads the sources again.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
 import { catalog } from '../data/index.ts';
-import { CATALOG, ICON_MEANINGS, PACKS } from '../describe/index.ts';
-import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
+import { CATALOG, PACKS } from '../describe/index.ts';
 import { definitionOf, valueTypeDef } from '../lexicon/index.ts';
-import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
+import { toPosix } from '../paths/index.ts';
 import {
   type DefEntry,
   type DefinedAt,
+  type KindDef,
+  type KindEntry,
   kindId,
+  kinds,
   lazyModule,
-  MAP_SECTIONS,
   type OpDef,
   opEntry,
 } from '../registry/index.ts';
-import { BUILT_IN_PROGRAMS } from './apps.ts';
-import { BUILTIN_CAUSES } from './causes.ts';
-import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
-import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 import { MASTER_FILE, readMaster } from '../settings/index.ts';
-import { DEFAULT_ROWS, settingEntries } from '../settings/index.ts';
-import { settingsBlocks } from './settingsblocks.ts';
-import { toPosix } from '../paths/index.ts';
+import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
+import { wordKind } from './kinds.ts';
+import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 
 const SHIPPED = 'PlayBlocks';
 const FILES = {
@@ -37,15 +34,6 @@ const FILES = {
   catalog: 'src/describe/catalog.ts',
   packs: 'src/describe/packs.ts',
   valueTypes: 'src/lexicon/valuetypes.ts',
-  settings: 'src/settings/table.ts',
-  whenever: 'src/settings/whenever.ts',
-  signals: 'src/records/signals.ts',
-  services: 'src/steps/settingsblocks.ts',
-  secretFields: 'src/driver/secret.ts',
-  shortcuts: 'src/driver/shortcuts.ts',
-  icons: 'src/describe/icons.ts',
-  causes: 'src/steps/causes.ts',
-  programs: 'src/steps/apps.ts',
 };
 
 const lower = (s: string) => s.toLowerCase();
@@ -260,36 +248,6 @@ function selectorFileOf(cwd: string, key: string): string | undefined {
 
 // ---------- the other kinds ----------
 
-function signalEntry(key: string, s: SignalDef): Omit<DefEntry, 'where'> {
-  return {
-    key,
-    kind: 'signal',
-    about: s.about,
-    example: s.example ?? '',
-    ...(s.level ? { group: s.level } : {}),
-  };
-}
-
-function secretEntry(d: SecretFieldDef): Omit<DefEntry, 'where'> {
-  return { key: secretFieldKey(d), kind: 'secret field', about: d.about ?? '', example: d.example ?? '' };
-}
-
-/** A key block as text: "mac Meta+A, otherwise Control+A". */
-function keysText(keys: Record<string, string | undefined>): string {
-  return Object.entries(keys)
-    .filter(([, v]) => v)
-    .map(([k, v]) => `${k} ${v}`)
-    .join(', ');
-}
-
-/** What a settings-block section's entry says of itself. */
-function sectionText(kind: string, v: unknown): string {
-  if (kind === 'verb way') return `Done here as: ${String(v)}`;
-  if (kind === 'icon') return `Icon names: ${(Array.isArray(v) ? v : [v]).join(', ')}`;
-  if (v && typeof v === 'object') return keysText(v as Record<string, string>);
-  return String(v);
-}
-
 /** Each profile's settings block as written: the root profile (the project's) and every named one. */
 function projectSettings(cwd: string): { label: string; file: string; s: Record<string, unknown> }[] {
   const out: { label: string; file: string; s: Record<string, unknown> }[] = [];
@@ -306,106 +264,43 @@ function projectSettings(cwd: string): { label: string; file: string; s: Record<
   return out;
 }
 
+/**
+ * Every kind's entries, as the kind gathers them, then what each profile gives and switches off in
+ * the kind's section of its settings block (the kind reads its own section), then the operations.
+ */
 function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
-  for (const { key, ...d } of settingEntries())
-    book.add(
-      { key, kind: 'setting', about: d.about, example: d.example, group: key.split('.')[0] },
-      { from: SHIPPED, file: FILES.settings },
-    );
-  for (const [key, s] of Object.entries(DEFAULT_SIGNALS))
-    book.add(signalEntry(key, s), { from: SHIPPED, file: FILES.signals });
-  // PlayBlocks' default whenever rows, each by its name.
-  for (const [key, r] of Object.entries(DEFAULT_ROWS))
-    book.add(
-      { key, kind: 'trigger', about: r.about, example: r.example },
-      { from: SHIPPED, file: FILES.whenever },
-    );
-  for (const d of SECRET_FIELD_DEFAULTS)
-    book.add(secretEntry(d), { from: SHIPPED, file: FILES.secretFields });
-  for (const sc of shortcutList().filter((x) => x.builtIn))
-    book.add(
-      {
-        key: sc.name,
-        kind: 'shortcut',
-        about: keysText(sc.keys),
-        example: `press the "${sc.name}" shortcut`,
-      },
-      { from: SHIPPED, file: FILES.shortcuts },
-    );
-  for (const [key, m] of Object.entries(ICON_MEANINGS))
-    book.add(
-      {
-        key,
-        kind: 'icon',
-        about: `Icon names: ${m.names.slice(0, 6).join(', ')}`,
-        example: `click the "${key}" Icon`,
-      },
-      { from: SHIPPED, file: FILES.icons },
-    );
-  const programs = new Map<string, Record<string, string>>();
-  for (const [platform, names] of Object.entries(BUILT_IN_PROGRAMS))
-    for (const [name, file] of Object.entries(names))
-      programs.set(name, { ...(programs.get(name) ?? {}), [platform]: file });
-  for (const [key, where] of programs)
-    book.add(
-      { key, kind: 'program', about: keysText(where), example: `open the "${key}" App` },
-      { from: SHIPPED, file: FILES.programs },
-    );
-  for (const c of BUILTIN_CAUSES.filter((x) => x.id))
-    book.add(
-      { key: c.id!, kind: 'cause', about: c.cause, example: `when ${c.when}` },
-      { from: SHIPPED, file: FILES.causes },
-    );
-  // Every profile's own, and what it switches off. One rule for every kind: in a map of the
-  // settings block, the value "off" switches off the entry of that name (signals, whenever rows,
-  // verbs, shortcuts, programs, icons, services); in a list (causes, secret fields), an entry
-  // that replaces one by its name with "off" does.
-  const MAPS: [string, string][] = Object.entries(MAP_SECTIONS).map(([kind, section]) => [section, kind]);
-  for (const p of projectSettings(cwd)) {
-    for (const [section, kind] of MAPS) {
-      const m = p.s[section];
-      if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
-      for (const [key, v] of Object.entries(m as Record<string, unknown>)) {
-        if (v === 'off') book.removed(kind, key, p.label);
-        else if (kind === 'signal')
-          book.add(signalEntry(key, v as SignalDef), { from: p.label, file: p.file });
-        else if (kind === 'trigger') continue;
-        else if (kind === 'service') continue;
-        else
-          book.add({ key, kind, about: sectionText(kind, v), example: '' }, { from: p.label, file: p.file });
-      }
+  const all = kinds();
+  const entry = (kind: string, e: KindEntry): Omit<DefEntry, 'where'> => ({
+    key: e.key,
+    kind,
+    about: e.about,
+    example: e.example,
+    ...(e.group ? { group: e.group } : {}),
+  });
+  for (const k of all)
+    for (const e of k.entries?.(cwd) ?? []) {
+      const file = e.file ?? (e.from ? undefined : k.file);
+      book.add(entry(k.id, e), { from: e.from ?? SHIPPED, ...(file ? { file } : {}) });
     }
-    const sf = p.s.secretFields;
-    for (const d of Array.isArray(sf) ? (sf as SecretFieldDef[]) : [])
-      if (d.replaces && d.off) book.removed('secret field', d.replaces, p.label);
-      else if (!d.usual) book.add(secretEntry(d), { from: p.label, file: p.file });
-    const cs = p.s.causes;
-    for (const c of Array.isArray(cs) ? (cs as { when?: string; cause?: string; replaces?: string }[]) : [])
-      if (c.replaces && /^off$/i.test(String(c.cause ?? '').trim()))
-        book.removed('cause', c.replaces, p.label);
-      else
-        book.add(
-          {
-            key: c.replaces ?? String(c.cause ?? ''),
-            kind: 'cause',
-            about: String(c.cause ?? ''),
-            example: `when ${c.when ?? ''}`,
-          },
-          { from: p.label, file: p.file },
-        );
-  }
-  let blocks: ReturnType<typeof settingsBlocks> = [];
-  try {
-    blocks = settingsBlocks(cwd);
-  } catch {}
-  for (const b of blocks)
-    book.add(
-      { key: b.key, kind: 'service', about: b.help ?? '', example: b.example ?? '' },
-      b.builtIn
-        ? { from: SHIPPED, file: FILES.services }
-        : { from: !b.profile || b.profile === 'default' ? 'project' : `profile ${b.profile}`, file: b.file },
-    );
+  for (const p of projectSettings(cwd))
+    for (const k of all) {
+      if (!k.section || !k.read) continue;
+      const given = k.read(p.s[k.section]);
+      for (const key of given.off) book.removed(k.id, key, p.label);
+      for (const e of given.entries) book.add(entry(k.id, e), { from: p.label, file: p.file });
+    }
   for (const op of ops) book.add(opEntry(op), { from: SHIPPED });
+}
+
+/** Every kind in force for the project: the ones defined, and each kind of words its grammar adds. */
+export function kindsHere(cwd: string): KindDef[] {
+  const defined = kinds();
+  const ids = new Set(defined.map((k) => k.id));
+  let own: Definitions['kinds'] = [];
+  try {
+    own = stepDefinitions(cwd, ['default']).kinds.filter((k) => !ids.has(k.id));
+  } catch {}
+  return [...defined, ...own.map(wordKind)];
 }
 
 // ---------- everything ----------

@@ -6,7 +6,7 @@ import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { DEF_KINDS, defineOp, ENTRY_SECTIONS, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError, lazyModule, servedKind } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -31,7 +31,8 @@ import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, PHRASES, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, savePlaces, stepDefinitions, stepEngine, timeUnits, wordFormsOf } from './core.ts';
-import { definitionsHere } from './defs.ts';
+import { definitionsHere, kindsHere } from './defs.ts';
+import { entrySections } from './kinds.ts';
 import {
   DEFINITIONS,
   KIND_LABELS,
@@ -167,6 +168,9 @@ const schemaOp = defineOp({
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
+    const here = kindsHere(ctx.cwd);
+    // The kinds whose entries a step writes, as a word or as a quoted name.
+    const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
     return {
       ...schema(),
       categories: categoryNames(),
@@ -184,19 +188,7 @@ const schemaOp = defineOp({
       // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
       about: Object.fromEntries(
         definitionsHere(ctx.cwd, profileChain().at(-1))
-          .filter(
-            (e) =>
-              ![
-                'template',
-                'word kind',
-                'setting',
-                'signal',
-                'trigger',
-                'service',
-                'secret field',
-                'operation',
-              ].includes(e.kind),
-          )
+          .filter((e) => stepKinds.has(e.kind))
           .map((e) => [e.key, e.about]),
       ),
       // The claims a check can make with a comparing word, and whether a value follows each.
@@ -213,7 +205,7 @@ const schemaOp = defineOp({
       })),
       paths: pathWords(),
       // The sections a profile's entries name, each with its kind of definition (the registry's).
-      sections: ENTRY_SECTIONS,
+      sections: entrySections(),
       // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
       // (those a file holds, and those only code says). The editor draws exactly these.
       typeParts: TYPE_PARTS,
@@ -224,21 +216,12 @@ const schemaOp = defineOp({
         .map(([name, d]) => ({ name, about: d.about })),
       // The settings panel's rows: each setting's label, kind or choices, and group.
       settingRows: panelRows(),
-      // Each kind's name for people (the registry's definition kinds, then the grammar's word kinds),
-      // the Workbench tab a definition kind is listed in, and the option word of an option kind.
-      kindLabels: {
-        ...Object.fromEntries(Object.entries(KIND_LABELS).map(([k, v]) => [k, v.label])),
-        ...Object.fromEntries(DEF_KINDS.map((k) => [k.id, k.label])),
-      },
-      definitionTabs: DEF_KINDS.filter((k) => k.tab === 'definitions').map((k) => k.id),
+      // Every kind of definition in force, as it describes itself: its name for people, the tab
+      // and group it is listed in, what one is made of (the form of a new one draws exactly these
+      // parts), and whether one can be added or switched off. The profile editor reads only this.
+      kinds: here.map(servedKind),
+      // The option word of each kind of option a phrase may take.
       optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
-      // The Blocks tab group of each kind whose words a step writes (More when its entry names none).
-      kindGroups: {
-        ...Object.fromEntries(
-          Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.group === '' ? [] : [[k, v.group ?? 'More']])),
-        ),
-        ...Object.fromEntries(DEF_KINDS.flatMap((k) => (k.group ? [[k.id, k.group]] : []))),
-      },
       // The grammar's small words: its articles, context words, `is` and `does`, its joiners and the
       // words between steps (the run's phrase is matched to its block by the other words).
       smallWords: [

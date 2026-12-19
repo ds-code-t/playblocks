@@ -97,7 +97,11 @@ test('source prefixes: env, config, file, secret, custom', (t) => {
   assert.equal(r('{{file:note.txt}}', { cwd: dir }), 'plain');
   process.env.PLAYBLOCKS_SECRET_API_KEY = 'sk-secret-999';
   assert.equal(r('{{secret:apiKey}}'), 'sk-secret-999');
-  registerSource('greek', (k) => ({ a: 'alpha' })[k]);
+  registerSource(
+    'greek',
+    { about: 'Greek letters by their first letter.', example: '{{greek: a}}' },
+    (k) => ({ a: 'alpha' })[k],
+  );
   assert.equal(r('{{greek:a}}'), 'alpha');
 });
 

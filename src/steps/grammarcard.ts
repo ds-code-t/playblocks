@@ -4,17 +4,15 @@
 // word's name, forms and explanation; grammar.words is the registry itself. They are lookup aids:
 // they never read or run a step, which only the grammar engine does.
 import { createHash } from 'node:crypto';
-import {
-  DEF_KINDS,
-  defineOp,
-  KIND_NAMES,
-  kindId,
-  type OpContext,
-  type Registry,
-  SURFACES,
-} from '../registry/index.ts';
+import { defineOp, kindId, type OpContext, type Registry, SURFACES } from '../registry/index.ts';
 import { profileChain, stepDefinitions, stepEngine } from './core.ts';
-import { definitionsAnywhere, definitionsHere, definitionsInForce, filterEntries } from './defs.ts';
+import {
+  definitionsAnywhere,
+  definitionsHere,
+  definitionsInForce,
+  filterEntries,
+  kindsHere,
+} from './defs.ts';
 
 const READ = {
   input: ['control', 'human'],
@@ -237,18 +235,13 @@ const grammarWords = defineOp({
         : definitionsAnywhere(c.cwd, { ops });
     const entries = filterEntries(all, i);
     if (i.plain) return { count: entries.length, keys: entries.map((e) => e.key) };
-    const wordKinds = stepDefinitions(c.cwd, ['default']).kinds.map((k) => ({
+    // Every kind in force, each with the name people say for it and, for a kind of words, its layer.
+    const kinds = kindsHere(c.cwd).map((k) => ({
       key: k.id,
-      layer: k.layer,
+      ...(k.layer ? { layer: k.layer } : {}),
       about: k.about,
+      ...(k.said ? { name: k.said } : {}),
     }));
-    const kinds = [
-      ...wordKinds.map((k) => (KIND_NAMES[k.key] ? { ...k, name: KIND_NAMES[k.key] } : k)),
-      ...DEF_KINDS.filter((k) => !wordKinds.some((w) => w.key === k.id)).map((k) => ({
-        key: k.id,
-        about: k.about,
-      })),
-    ];
     return { count: entries.length, ...(i.kind ? {} : { kinds }), entries };
   },
 });

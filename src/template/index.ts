@@ -24,6 +24,8 @@ export {
   MASK,
   maskDeep,
   FUNCTION_HELP,
+  functionEntries,
+  sourceEntries,
   maskText,
   onResolve,
   registerFunction,
@@ -45,6 +47,7 @@ export {
 export { compileQuery, queryFunctionNames, rootNames, runQuery } from './query.ts';
 export { durationMs } from './times.ts';
 export {
+  builtInReserved,
   defineBuiltIn,
   defineConstant,
   defineLive,

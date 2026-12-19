@@ -113,7 +113,12 @@ export interface HookKit {
 const current = new AsyncLocalStorage<HookInfo>();
 
 // {{$HOOK}}: the hook running now (null outside a hook). Never cached: each hook has its own.
-defineBuiltIn('HOOK', 'live', () => current.getStore() ?? null, { cache: 0 });
+defineBuiltIn('HOOK', 'live', () => current.getStore() ?? null, {
+  cache: 0,
+  example: 'moment',
+  about:
+    'The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the verb, phrase and sentence it runs around.',
+});
 
 /** True while a hook runs: a hook's own steps trigger no hooks. */
 function inHook(): boolean {

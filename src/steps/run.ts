@@ -367,15 +367,22 @@ export function usePage(page: Page, testInfo: TestInfo | undefined = info()): vo
 let defaultPage: Page | undefined;
 
 // Inside a flow, the caller is reachable only on purpose: {{parent: key}}.
-registerSource('parent', (key) => {
-  const p = flowParent();
-  if (!p)
-    throw new PbError('E_STATE', `{{parent: ${key}}} is only for steps inside a flow`, {
-      possibleCause:
-        'this may be because the step runs outside any flow, so there is no parent to read (inside flow("Name", ...) there is one)',
-    });
-  return p.get(key);
-});
+registerSource(
+  'parent',
+  {
+    about: 'Inside a flow: a value of the test or flow that called it, read only on purpose.',
+    example: '{{parent: orderId}}',
+  },
+  (key) => {
+    const p = flowParent();
+    if (!p)
+      throw new PbError('E_STATE', `{{parent: ${key}}} is only for steps inside a flow`, {
+        possibleCause:
+          'this may be because the step runs outside any flow, so there is no parent to read (inside flow("Name", ...) there is one)',
+      });
+    return p.get(key);
+  },
+);
 // A flow given a user on purpose acts as that user (otherwise the test's user).
 onFlowStart((input, scope, opts) => {
   if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
@@ -7704,21 +7711,55 @@ async function browserFacts(s: Session, focus: Session | undefined, type?: strin
   };
 }
 
-defineBuiltIn('APPS', 'live', async () => {
-  const { apps, focus } = allApps(info());
-  return apps.map((a) => appFacts(a, focus));
-});
-defineBuiltIn('APP', 'live', async () => {
-  const { apps, focus } = allApps(info());
-  const a = focus ?? apps.at(-1);
-  return a ? appFacts(a, focus) : null;
-});
-defineBuiltIn('BROWSERS', 'live', async () => {
-  const { sessions, focus, type, version } = allBrowsers(info());
-  return Promise.all(sessions.map((s) => browserFacts(s, focus, type, version)));
-});
-defineBuiltIn('BROWSER', 'live', async () => {
-  const { sessions, focus, type, version } = allBrowsers(info());
-  const s = focus ?? sessions[0];
-  return s ? browserFacts(s, focus, type, version) : null;
-});
+defineBuiltIn(
+  'APPS',
+  'live',
+  async () => {
+    const { apps, focus } = allApps(info());
+    return apps.map((a) => appFacts(a, focus));
+  },
+  {
+    example: "[name = 'Notepad'].title",
+    about:
+      'Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase.',
+  },
+);
+defineBuiltIn(
+  'APP',
+  'live',
+  async () => {
+    const { apps, focus } = allApps(info());
+    const a = focus ?? apps.at(-1);
+    return a ? appFacts(a, focus) : null;
+  },
+  {
+    example: 'title',
+    about: 'The app in focus (or the last one opened): the same fields as one of $APPS.',
+  },
+);
+defineBuiltIn(
+  'BROWSERS',
+  'live',
+  async () => {
+    const { sessions, focus, type, version } = allBrowsers(info());
+    return Promise.all(sessions.map((s) => browserFacts(s, focus, type, version)));
+  },
+  {
+    example: "[owner = 'alice'].tab.title",
+    about:
+      'Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase.',
+  },
+);
+defineBuiltIn(
+  'BROWSER',
+  'live',
+  async () => {
+    const { sessions, focus, type, version } = allBrowsers(info());
+    const s = focus ?? sessions[0];
+    return s ? browserFacts(s, focus, type, version) : null;
+  },
+  {
+    example: 'tab.title',
+    about: 'The browser in focus here: the same fields as one of $BROWSERS.',
+  },
+);

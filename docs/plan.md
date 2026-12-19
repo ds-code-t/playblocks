@@ -6,7 +6,7 @@ The goal below stands for all work. What is open is in `docs/open-items.md`; the
 
 Everything that is part of the program is defined once, in one place, with its explanation, and everything else is generated from that: the reference docs, the hover information on blocks, the agent's grammar card and the profile editor (`defs.tree`). There is never a second copy. Only things outside the program (the principles) are written by hand.
 
-Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
+Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field, reserved value, template function, source, kind of hint, kind of query operand, error code, attention rule and operation, with where each is defined, and `--here` what is in force for a profile. A kind of definition is made in one way (`defineKind`), where its definitions live: the editor's form, `defs.add`, the registry and the reference pages read only that. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
 ## Next: the roadmap in three lanes, then the one runner (Dan, 2026-12-18 19:00 to 20:12)
 
@@ -26,7 +26,7 @@ Every lane works the same way:
 | --- | --- | --- |
 | A, the grammar | 1, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 4a, 4b, 4c, 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
-| C, the tables | 2b, 2c, 2d, then 8 | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
+| C, the tables | 2c, 2d, then 8 | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
 
 Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
 

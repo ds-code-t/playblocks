@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every element type PlayBlocks ships, from the catalog (`src/describe/catalog.ts`) and the built-in profiles. A project adds or changes one in a `*.selectors.yaml` file or a profile folder. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Element type (149)
+## Element types (149)
 
 An element type: a kind of thing on the screen, found in a context.
 

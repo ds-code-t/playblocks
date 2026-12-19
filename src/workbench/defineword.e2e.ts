@@ -56,6 +56,14 @@ test('an unknown word in a typed step is defined in place, in the project', asyn
   assert.deepEqual(await page.locator('#defs-inspector form select[name="at"] option').allTextContents(), [
     'the project',
   ]);
+  // The kinds offered are the program's: the kinds of the open vocabulary that one can be added of.
+  assert.deepEqual(
+    await page
+      .locator('#defs-inspector form select[name="kind"] option')
+      .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value)),
+    ['verb', 'state', 'valuetype', 'type'],
+  );
+  await page.selectOption('#defs-inspector form select[name="kind"]', 'state');
   await page.fill('#defs-inspector form input[name="about"]', 'Run through the frobber.');
   await page.fill('#defs-inspector form input[name="example"]', 'ensure the "Case" Row is frobbed');
   await page.click('#defs-inspector form button[type="submit"]');

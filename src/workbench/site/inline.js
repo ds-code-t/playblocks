@@ -56,7 +56,7 @@
       menu.querySelector('button')?.focus();
     });
   }
-  /** A small form: fields [{ name, label, value?, placeholder? }]; resolves with the values, or null. */
+  /** A small form: fields [{ name, label, value?, placeholder?, title?, options? }]; resolves with the values, or null. */
   function form(host, title, fields, submit = 'OK') {
     return new Promise((resolve) => {
       const el = bar(host, title, '');
@@ -65,6 +65,8 @@
       for (const x of fields) {
         const l = document.createElement('label');
         l.textContent = `${x.label} `;
+        // What the field is, on hover.
+        if (x.title) l.title = x.title;
         // A field with options is a choice: [value, label] pairs.
         const i = document.createElement(x.options ? 'select' : 'input');
         i.name = x.name;

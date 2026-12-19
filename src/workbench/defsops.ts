@@ -2,14 +2,17 @@
 // first (PlayBlocks, the project, each profile folder nested inside it), then the kinds in force
 // there, then each entry, whatever file it lives in, with that file and its mark (locked, inherited,
 // own, overrides, removed); a setting also with its value. `defs.tree` reads `grammar.words` for each
-// profile through the op registry and never writes. The changes each go through the operation that
-// owns the file: `defs.add` adds, `defs.copy` makes an entry a profile's own, `defs.change` switches
-// one off or takes back what a profile gives, `defs.usage` says what a change would reach.
+// profile through the op registry and never writes. The changes are each kind's own to make (its
+// definition says how one is checked, written, switched off and taken back: `defineKind`), and
+// nothing here names a kind for them: `defs.add` adds, `defs.copy` makes an entry a profile's own,
+// `defs.change` switches one off or takes back what a profile gives, `defs.usage` says what a change
+// would reach.
 import {
+  checkDefinition,
   type DefEntry,
   defineOp,
-  LIST_SECTIONS,
-  MAP_SECTIONS,
+  type KindDef,
+  type KindWrite,
   type OpContext,
   type OpDef,
   PbError,
@@ -19,14 +22,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultConfig } from '../config/index.ts';
 import { WORDS } from '../backbone/index.ts';
-import {
-  parseSentence,
-  profileSettings,
-  secretFieldKey,
-  writeSecretField,
-  writeSettingsBlock,
-} from '../steps/index.ts';
-import { addWheneverLine, readMaster } from '../settings/index.ts';
+import { kindsHere, profileSettings } from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -444,14 +440,14 @@ const defsUsage = defineOp({
       entry: `${pointerOf(at.profile)}/${slug(at.kind)}/${at.key}`,
       profiles: reached,
       atLeast: { tests: reached.length ? specs.length : 0 },
-      ...(i.uses ? { uses: await linesUsing(ctx, specs, at.key, QUOTED.has(at.kind)) } : {}),
+      ...(i.uses
+        ? { uses: await linesUsing(ctx, specs, at.key, kindOf(ctx, at.kind)?.step === 'name') }
+        : {}),
       note: 'tests counted as at least: a step may choose its profile when it runs',
     };
   },
 });
 
-/** Kinds a step names in quotes (`press the "Copy" shortcut`, `open the "Notepad" App`). */
-const QUOTED = new Set(['shortcut', 'program']);
 /** The most step lines defs.usage lists. */
 const MOST_LINES = 200;
 /**
@@ -505,50 +501,24 @@ async function linesUsing(ctx: OpContext, files: string[], key: string, quoted =
   return out;
 }
 
-/** The name of an entry of a list section (what `replaces` names). */
-const listKey = (kind: string, e: Record<string, unknown>) =>
-  kind === 'cause' ? String(e.replaces ?? e.cause ?? '') : secretFieldKey(e as never);
-
-/**
- * Where each kind is added: the operation that owns its file, and the input it takes. Element types
- * and value types are word kinds too, with files of their own, so they are routed first.
- */
-function routeOf(
-  kind: string,
-  wordKinds: Set<string>,
-  profile: string,
-  key: string,
-  value: Record<string, unknown>,
-): { op: string; input: Record<string, unknown> } | undefined {
-  const inProfile = profile === 'default' ? {} : { profile };
-  if (kind === 'type') return { op: 'categories.set', input: { ...value, name: key, ...inProfile } };
-  if (kind === 'valuetype') return { op: 'valuetypes.save', input: { ...value, name: key, ...inProfile } };
-  if (wordKinds.has(kind))
-    return { op: 'profile.grammar', input: { name: profile, action: 'word', key, kind, value } };
-  if (kind === 'template')
-    return { op: 'profile.grammar', input: { name: profile, action: 'template', key, value } };
-  if (kind === 'word kind')
-    return { op: 'profile.grammar', input: { name: profile, action: 'kind', key, value } };
-  if (kind === 'setting') return { op: 'settings.set', input: { key, value: value.value, ...inProfile } };
-  if (kind === 'signal')
-    return { op: 'settings.set', input: { key: 'signals', entry: key, value, ...inProfile } };
-  if (kind !== 'service' && kind !== 'trigger' && MAP_SECTIONS[kind])
-    return {
-      op: 'settings.set',
-      input: { key: MAP_SECTIONS[kind], entry: key, value: value.value ?? value, ...inProfile },
-    };
-  if (kind === 'cause')
-    return {
-      op: 'settings.set',
-      input: { key: 'causes', append: true, value: { ...value, cause: value.cause ?? key }, ...inProfile },
-    };
-  return undefined;
+/** A kind in force in the project, by its id or the name people say for it. */
+function kindOf(ctx: OpContext, name: string): KindDef | undefined {
+  const wanted = name.trim().toLowerCase().replaceAll('-', ' ');
+  return kindsHere(ctx.cwd).find((k) => k.id === wanted || k.said === wanted);
 }
+/** What a kind is handed to write, switch off or take back one of its definitions. */
+const writeTo = (ctx: OpContext, profile: string, key: string): Omit<KindWrite, 'value'> => ({
+  cwd: ctx.cwd,
+  profile,
+  inProfile: profile === 'default' ? {} : { profile },
+  key,
+  call: async (op, input) => (await read<Record<string, unknown>>(ctx, op, input)) ?? {},
+});
 
 const defsAdd = defineOp({
   name: 'defs.add',
   summary:
-    "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings and signals to the settings block (settings.set), services and secret fields to the profile's own services and secretFields, triggers as whenever lines in the profile's body. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
+    "Add a definition to the project or a profile. Its kind says what one is made of (a part that is not the kind's, or a value that is not the part's, is refused and the parts are named) and writes it to the file that holds the kind there, through the operation that owns that file, with that operation's checks (a word that would make a line read two ways is refused): words, templates and word kinds to the grammar file, element types to the selector file, value types to the value types file, settings, signals and the other maps to the settings block, services and secret fields to the profile's own, triggers as whenever lines in the profile's body",
   example:
     'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
   tags: WRITE,
@@ -562,7 +532,7 @@ const defsAdd = defineOp({
     kind: {
       type: 'string',
       required: true,
-      desc: 'its kind: a word kind (verb, state …), template, word kind, element type, value type, setting, signal, trigger, secret field, service',
+      desc: 'its kind, by its id or the name people say (state, element type, setting …): grammar.words lists the kinds',
     },
     key: {
       type: 'string',
@@ -571,7 +541,7 @@ const defsAdd = defineOp({
     },
     value: {
       type: 'json',
-      desc: "its definition as the owning operation takes it (a setting: { value }); a word's about and example belong in it",
+      desc: "its definition: a map of the kind's parts (a word: about, example …; a setting: { value })",
     },
   },
   async run(i: { at: string; kind: string; key: string; value?: Record<string, unknown> }, ctx) {
@@ -584,42 +554,22 @@ const defsAdd = defineOp({
         'E_INPUT',
         `defs.add adds to the project or a profile (project, project/Pega), not ${i.at}`,
       );
-    const wanted = i.kind.trim().toLowerCase().replaceAll('-', ' ');
-    const kind = kinds.find((k) => k.key === wanted || (k.name ?? '').toLowerCase() === wanted)?.key;
+    const kind = kindOf(ctx, i.kind);
     if (!kind)
       throw new PbError('E_INPUT', `no kind ${i.kind}`, { candidates: kinds.map((k) => k.name ?? k.key) });
+    const said = kind.said ?? kind.id;
+    if (!kind.add)
+      throw new PbError('E_INPUT', `a ${said} is part of the program: none is added to a project`);
     const value = (i.value ?? {}) as Record<string, unknown>;
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
-    const where = { at: pointerOf(at.profile), kind, key: i.key };
-    // What a service is and which fields are secret are parts of the profile's own file.
-    if (kind === 'service')
-      return {
-        ...where,
-        via: 'profile services',
-        file: writeSettingsBlock(ctx.cwd, i.key, value as never, at.profile),
-      };
-    // A trigger is a whenever line: standalone in the profile's body, it reaches wherever the profile is in force.
-    if (kind === 'trigger') {
-      let row: unknown;
-      try {
-        row = parseSentence(i.key).actions[0]?.whenever;
-      } catch {}
-      if (!row)
-        throw new PbError('E_INPUT', `a trigger is a whenever line: ${i.key}`, {
-          possibleCause:
-            'the key may not read as one: whenever <condition>, <step> (whenever the page loads, log "loaded")',
-        });
-      return { ...where, via: 'profile body', file: addWheneverLine(ctx.cwd, at.profile, i.key) };
-    }
-    if (kind === 'secret field')
-      return { ...where, via: 'profile secretFields', file: writeSecretField(ctx.cwd, value, at.profile) };
-    const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
-    const route = routeOf(kind, wordKinds, at.profile, i.key, value);
-    if (!route)
-      throw new PbError('E_INPUT', `a ${kind} is PlayBlocks' own code: it is not added to a project`);
-    const r = (await read<Record<string, unknown>>(ctx, route.op, route.input)) ?? {};
-    return { ...where, via: route.op, ...(typeof r.file === 'string' ? { file: r.file } : {}) };
+    const problems = checkDefinition(kind, value);
+    if (problems.length)
+      throw new PbError('E_INPUT', `not a ${said}: ${problems.join('; ')}`, {
+        possibleCause: `the value may name a part another kind has: a ${said} is made of ${kind.parts.map((p) => p.key).join(', ') || 'its key alone'}`,
+      });
+    const written = await kind.add({ ...writeTo(ctx, at.profile, i.key), value });
+    return { at: pointerOf(at.profile), kind: kind.id, key: i.key, ...written };
   },
 });
 
@@ -662,35 +612,19 @@ const defsCopy = defineOp({
       removedIn: _r,
       ...rest
     } = e as unknown as Record<string, unknown>;
-    let value: Record<string, unknown> = rest;
-    if (at.kind === 'type') {
-      const def = await read<Record<string, unknown>>(ctx, 'categories.show', { name: e.key });
-      const { query, routes } = def as Record<string, unknown>;
-      const where = (def.settings as { where?: string } | undefined)?.where;
-      value = {
-        ...(typeof query === 'string' ? { query } : {}),
-        ...(typeof where === 'string' ? { where } : {}),
-        ...(routes ? { routes } : {}),
-      };
-    } else if (at.kind === 'setting') {
-      const st = await read<{ defaults: Record<string, unknown>; project: Record<string, unknown> }>(
-        ctx,
-        'settings.show',
-      );
-      value = { value: st.project?.[e.key] ?? st.defaults?.[e.key] };
-    }
+    // The definition as it is in force: the kind's own reading of it, else what the entry says of itself.
+    const kind = kindOf(ctx, at.kind);
+    const value = kind?.definition ? await kind.definition(writeTo(ctx, at.profile, e.key)) : rest;
     const key = i.key ?? e.key;
     const to = await resolve(ctx, parse(i.to), kinds);
     if (!to || to.kind || to.profile === SHIPPED)
       throw new PbError('E_INPUT', `defs.copy copies into the project or a profile, not ${i.to}`);
-    // A word already in force there is replaced: taken out first, then given again as the copy (the
-    // grammar is proved each time; if the copy is refused the word is put back).
-    const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
+    // A kind that holds one definition per name: one already in force there is taken out first,
+    // then given again as the copy (the grammar is proved each time; if the copy is refused it is
+    // put back).
     const here = await inForce(ctx, to.profile);
     const replacing =
-      wordKinds.has(at.kind) &&
-      at.kind !== 'type' &&
-      at.kind !== 'valuetype' &&
+      !!kind?.once &&
       here.entries.some((x) => x.kind === at.kind && x.key.toLowerCase() === key.toLowerCase());
     if (replacing) await read(ctx, 'profile.grammar', { name: to.profile, action: 'remove', key });
     try {
@@ -707,7 +641,7 @@ const defsCopy = defineOp({
 const defsChange = defineOp({
   name: 'defs.change',
   summary:
-    'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Words, types, templates and word kinds go through the profile\'s grammar (with what rests on them); map kinds (signals, whenever rows, verb ways, shortcuts, programs, icons, services) are written "off"; list kinds (causes, secret fields) get an entry replacing them; a setting gets PlayBlocks\' own value. Operations are never switched off',
+    'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Each kind does it its own way: words, types, templates and word kinds through the profile\'s grammar (with what rests on them); a kind kept as a map of the settings block is written "off"; one kept as a list gets an entry replacing it; a setting gets PlayBlocks\' own value. A kind that is part of the program (an operation) is never switched off',
   example: 'npx playblocks defs.change project/Pega/verb/click --action off',
   tags: WRITE,
   params: {
@@ -722,104 +656,21 @@ const defsChange = defineOp({
         'E_INPUT',
         `defs.change changes an entry of the project or a profile (project/<profile>/<kind>/<key>), not ${i.at}`,
       );
-    const { profile, kind } = at as Required<At>;
+    const { profile } = at as Required<At>;
+    const kind = kindOf(ctx, at.kind);
     // The key as the registry spells it (Button for button): words and types are kept in that case.
-    const all = await read<Words>(ctx, 'grammar.words', { kind });
+    const all = await read<Words>(ctx, 'grammar.words', { kind: at.kind });
     const key = all.entries.find((e) => e.key.toLowerCase() === at.key!.toLowerCase())?.key ?? at.key!;
-    const inProfile = profile === 'default' ? {} : { profile };
-    const done = (via: string) => ({ entry: i.at, action: i.action, via });
-    const grammar = (action: string) =>
-      read(ctx, 'profile.grammar', { name: profile, action, key }).then(() =>
-        done(`profile.grammar ${action}`),
-      );
-    const wordKinds = new Set(kinds.filter((k) => k.layer).map((k) => k.key));
-    const isWord = wordKinds.has(kind) || kind === 'type' || kind === 'valuetype';
-    if (i.action === 'off') {
-      if (isWord || kind === 'template' || kind === 'word kind') return grammar('remove');
-      if (MAP_SECTIONS[kind]) {
-        await read(ctx, 'settings.set', { key: MAP_SECTIONS[kind], entry: key, value: 'off', ...inProfile });
-        return done(`settings.set ${MAP_SECTIONS[kind]} ${key}: off`);
-      }
-      if (LIST_SECTIONS[kind]) {
-        const value =
-          kind === 'cause' ? { replaces: key, when: '', cause: 'off' } : { replaces: key, off: true };
-        await read(ctx, 'settings.set', { key: LIST_SECTIONS[kind], append: true, value, ...inProfile });
-        return done(`settings.set ${LIST_SECTIONS[kind]}: ${key} off`);
-      }
-      if (kind === 'setting') {
-        // A setting always has a value: off is PlayBlocks' own value, given here.
-        const st = await read<{ defaults: Record<string, unknown> }>(ctx, 'settings.show');
-        if (!(key in st.defaults))
-          throw new PbError(
+    const change = i.action === 'off' ? kind?.off : kind?.inherit;
+    if (!change)
+      throw i.action === 'off'
+        ? new PbError(
             'E_INPUT',
-            `${key} has no value of PlayBlocks' own to give here: set one with settings.set`,
-          );
-        await read(ctx, 'settings.set', { key, value: st.defaults[key], ...inProfile });
-        return done(`settings.set ${key}: PlayBlocks' default`);
-      }
-      throw new PbError(
-        'E_INPUT',
-        `an ${kind} is part of the program, not of a profile: it is never switched off`,
-      );
-    }
-    // inherit: a word switched off here comes back first.
-    const g = await read<{
-      remove?: string[];
-      words?: { key: string }[];
-      templates?: { key?: string; id?: string }[];
-      kinds?: { key: string }[];
-    }>(ctx, 'profile.grammar', { name: profile, action: 'show' });
-    const lower = key.toLowerCase();
-    const inList = (l?: { key?: string; id?: string }[]) =>
-      l?.some((x) => (x.key ?? x.id ?? '').toLowerCase() === lower);
-    if (
-      g.remove?.some((x) => x.toLowerCase() === lower) ||
-      inList(g.words) ||
-      inList(g.templates) ||
-      inList(g.kinds)
-    )
-      return grammar('restore');
-    if (kind === 'type') {
-      try {
-        await read(ctx, 'categories.reset', { name: key, ...inProfile });
-        return done('categories.reset');
-      } catch (err) {
-        if (!('profile' in inProfile) || (err as PbError).code !== 'E_NOT_FOUND') throw err;
-        await read(ctx, 'profile.entry', { name: profile, section: 'types', key, action: 'reset' });
-        return done('profile.entry reset');
-      }
-    }
-    if (kind === 'valuetype') {
-      await read(ctx, 'valuetypes.remove', { name: key, ...inProfile });
-      return done('valuetypes.remove');
-    }
-    if (kind === 'setting') {
-      await read(ctx, 'settings.set', { key, unset: true, ...inProfile });
-      return done('settings.set --unset');
-    }
-    if (MAP_SECTIONS[kind]) {
-      await read(ctx, 'settings.set', { key: MAP_SECTIONS[kind], entry: key, unset: true, ...inProfile });
-      return done('settings.set --unset');
-    }
-    if (LIST_SECTIONS[kind]) {
-      const section = LIST_SECTIONS[kind];
-      const block = (
-        profile === 'default' ? readMaster(ctx.cwd).header : profileSettings(ctx.cwd, profile)
-      ) as Record<string, unknown>;
-      const list = Array.isArray(block[section]) ? (block[section] as Record<string, unknown>[]) : [];
-      const rest = list.filter((e) => listKey(kind, e).toLowerCase() !== lower);
-      if (rest.length === list.length)
-        throw new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
-      await read(
-        ctx,
-        'settings.set',
-        rest.length
-          ? { key: section, value: rest, ...inProfile }
-          : { key: section, unset: true, ...inProfile },
-      );
-      return done(`settings.set ${section}`);
-    }
-    throw new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
+            `a ${kind?.said ?? at.kind} is part of the program, not of a profile: it is never switched off`,
+          )
+        : new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
+    const { via } = await change(writeTo(ctx, profile, key));
+    return { entry: i.at, action: i.action, via };
   },
 });
 
