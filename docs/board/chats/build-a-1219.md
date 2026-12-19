@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T07:24:21Z
+last seen: 2026-12-19T07:38:22Z
 inbox mark: 2026-12-19T07:05:11Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-19T07:05:11Z
 - 2026-12-19T07:06:30Z claimed phase-3c-one-reference-reader
 - 2026-12-19T07:15:54Z 3d on main (07db78b); finishing phase 1 (the state table) and building 3c in their own worktrees; 3b after phase 1, then 3e
 - 2026-12-19T07:24:21Z phase 1: state table finished on the side branch (engines read it, type states checked against the grammar, project state guard test); e2e running, then push
+- 2026-12-19T07:38:22Z phase 1: done and on main (f2792a3): the state table, type states checked against the grammar, project states as definitions; side branch deleted
