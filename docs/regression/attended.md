@@ -18,7 +18,7 @@ Why these cannot run in CI: GitHub's Windows runner gives UI Automation an app's
 | ID | What | Where it is written |
 |---|---|---|
 | A-M01 | First run of the Mac backend: set-up, the Accessibility and Screen Recording permissions, open TextEdit, find its menu, type, read `$APP`, close | `docs/desktop-mac.md` |
-| A-M02 | Keys by system: `Select all`, `Copy`, `Paste` press Command on the Mac; `Control` is the real Control key | `docs/plan.md`, "Keys by system" |
+| A-M02 | Keys by system: "Select all", "Copy", "Paste" press Command on the Mac; `Control` is the real Control key | `docs/plan.md`, "Keys by system" |
 | A-M03 | The desktop regression of A-W02 and A-W03 on a Mac test app | `docs/plan.md`, tech debt |
 
 Who runs the first Mac check is held for the next build (Dan, 17:46).

@@ -11,15 +11,15 @@ Start at the top layer that can answer. Each line is one tool and the call that 
 
 - `search_find "<words>"` searches every kept log, snapshot and picture text. Next: `search_narrow` on the pointer it returns.
 - `search_narrow <pointer>` stays inside that one pointer. Next: `search_exact` when you need a field, a role or a box.
-- `search_exact` is one composite query. Next: the call the pointer names (`log get`, `snap`, or `shots get`).
+- `search_exact` is one composite query. Next: the call the pointer names (`log.get`, `snap`, or `shots.get`).
 
 ## Isolate
 
-- `session_start`, then `step "<sentence>"`. The receipt says whether the outline changed, and the counter change as one token (`counters=nodes+3`; `--counters full` for the object, `false` for none). `step "<sentence>" --diff` also returns the changed outline lines in the same call (`--max` caps them). Next: `snap_diff --since <id>` when you need more than that (each `snap` reply gives its `id`).
+- `session_start`, then `npx playblocks step "<sentence>"`. The receipt says whether the outline changed, and the counter change as one token (`counters=nodes+3`; `--counters full` for the object, `false` for none). `npx playblocks step "<sentence>" --diff` also returns the changed outline lines in the same call (`--max` caps them). Next: `snap_diff --since <id>` when you need more than that (each `snap` reply gives its `id`).
 - `runs_cause <run>` is the failing step, where it diverged from the last pass, and the first signal. Next: `runs_window <run> --at failure --back`.
 - `runs_window` is the logs, calls, signals, pictures and steps around that moment. Next: `state_digest` or `signals_first` when the question is what an earlier step left behind.
 - `snap_diff` is the outline lines that appeared, changed or vanished. Next: `find` or `act` on a ref from those lines.
-- A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `blocked: dialog` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Next: `step 'accept the Dialog'` (or `dismiss`, or `answer "Ava" to the Dialog` for a prompt), or `dialog accept|dismiss`. To answer it in the same call, put the answer after the step that opens it: `step 'click the "Delete" Button, then dismiss the Dialog'` answers the confirm as it opens, goes on, and lists it under `dialogs`.
+- A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `{"blocked": "dialog"}` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Next: `npx playblocks step 'accept the Dialog'` (or `dismiss`, or `answer "Ava" to the Dialog` for a prompt), or `dialog accept|dismiss`. To answer it in the same call, put the answer after the step that opens it: `npx playblocks step 'click the "Delete" Button, then dismiss the Dialog'` answers the confirm as it opens, goes on, and lists it under `dialogs`.
 
 ## See
 

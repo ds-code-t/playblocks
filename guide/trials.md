@@ -10,7 +10,7 @@ reporting what you found. The kit is `trials/README.md` (`trial_init` writes it)
   human-mode tools, and the Workbench takes that input as the person's own: shared control lets it
   through and the page does not mark it as the agent's.
 - `trial_report --answers '{"cold": true, "missing": [...], "wished": [{"tool": "...", "savesSeconds": 20}]}'`:
-  your own words. Say `"cold": false` if you remember earlier sessions.
+  your own words. Say `{"cold": false}` if you remember earlier sessions.
 - `trial_stop`: the report is written into `trials/<date>-<agent>-<script>/` (report.json, report.html):
   time to the first useful action (calls and characters read before it), every dead end with the
   exact call and reply, each tool's time and reply size with slow and wordy ones flagged, round trips

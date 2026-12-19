@@ -6,7 +6,7 @@ lines. The files in `tests/playblocks-self-tests/` (S1, S2, …) test PlayBlocks
 checks look inside PlayBlocks with code lines (`expect(...)`), more than steps a project would
 write. The Workbench lists that folder last. All of it runs green in PlayBlocks' own end-to-end
 tests (`src/config/consumer.e2e.ts`). `tests/flows.spec.ts` is the file PlayBlocks writes so that
-flows marked `test: true` also run as tests.
+flows marked `{ test: true }` also run as tests.
 
 | File | What it shows |
 | --- | --- |

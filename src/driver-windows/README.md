@@ -21,7 +21,7 @@ Windows UI Automation driver behind the shared driver interface. `new WindowsDri
 
 - `driver.overlay(items)` draws highlights, borders, arrows, labels, badges, comments, checklists and question cards over the app, lined up with elements of the latest snapshot (boxes measured from the window). The helper's overlay is a see-through window (one colour is the transparency key), always on top, that lets every click through and never takes the focus; it runs its own message loop on its own thread and follows the window every 100 ms, hidden while the app is minimized. An empty list takes it away; `close` takes it away too.
 - The Workbench uses it only when a desktop session guides through the overlay (`guide.mode overlay`, or the `desktopGuide` setting); the separate chat window is the default, and answers to question cards always come from the chat window. A moving or animating app can leave it lagging; an app running as administrator may sit above it. The Mac and Linux helpers draw none yet (`E_UNSUPPORTED`). Checked on Windows attended (Casita).
-- Ordinals on a desktop (`the 2nd`, `the last`, `every`) count the drawn boxes in reading order, not the tree's order (G153, in `src/steps/ondriver.ts`).
+- Ordinals on a desktop (`the 2nd ...`, `the last ...`, `every ...`) count the drawn boxes in reading order, not the tree's order (G153, in `src/steps/ondriver.ts`).
 
 ## Apps that keep their own state
 

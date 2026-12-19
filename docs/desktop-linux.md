@@ -26,7 +26,7 @@ sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core xdotool imagemagick
 - Input is real, through the X server: AT-SPI's own mouse and typing events; key chords with xdotool.
 - Pictures with ImageMagick's `import`.
 - Built-in names: Notepad and Text Editor are gedit, Calculator is gnome-calculator, Terminal.
-- `on the desktop` is the desktop shell's panel (GNOME Shell, Xfce, KDE, MATE, LXDE), when one runs.
+- `in the Root Context` is the desktop shell's panel (GNOME Shell, Xfce, KDE, MATE, LXDE), when one runs.
 
 ## Known limits
 
