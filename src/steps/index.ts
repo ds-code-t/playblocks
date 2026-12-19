@@ -114,5 +114,6 @@ export { readPieces } from '../backbone/index.ts';
 // The grammar core: every line read by the grammar backbone and bound to the plan; the
 // plan written back as a line of the grammar.
 export { bindLine, readCheck, readQuery } from './bind.ts';
-export { profileChain, stepEngine, withBlockGrammar } from './core.ts';
+export { profileChain, savePlaces, stepEngine, withBlockGrammar } from './core.ts';
+export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
 export { compareWords, pathWords, writeLine, writeLine as writeSentence, writeStep } from './write.ts';

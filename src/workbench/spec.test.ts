@@ -8,6 +8,7 @@ import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
 import { yaml } from '../data/index.ts';
+import { parseSentence, savePlaces } from '../steps/index.ts';
 
 const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'shop.spec.ts'), 'utf8');
 const find = (bs: Block[], pred: (b: Block) => boolean): Block | undefined => {
@@ -418,6 +419,59 @@ test('t', async () => {
   assert.match(out, /\{ table: table\(\[\["name"\], \["Bo"\], \["Cy"\]\]\) \}\);/);
   assert.match(out, /\}, \{ type: 'container' \}\);/);
   assert.match(out, /await repeat\(\{ forEveryRow: table\(\[\["sku"\], \["Z-9"\]\]\) \}, async/);
+});
+
+test('the table block writes its save place where the grammar reads it, for every place the grammar has', () => {
+  const places = savePlaces();
+  assert.ok(places.length > 1, 'the grammar has save places');
+  const empty = `import { pb, table, test } from 'playblocks';\n\ntest('t', async () => {\n});\n`;
+  type Table = Extract<Block, { kind: 'table' }>;
+  const tableIn = (src: string) =>
+    find(parseSpec(src).blocks, (b) => b.kind === 'table') as Table | undefined;
+  for (const place of [undefined, ...places]) {
+    const block: Table = {
+      kind: 'table',
+      saveAs: 'users',
+      ...(place ? { saveTo: place } : {}),
+      rows: [
+        ['name', 'role'],
+        ['Ada', null],
+      ],
+    };
+    const m = parseSpec(empty);
+    (m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>).body.push(block);
+    const out = emitSpec(m);
+    // The line the block writes is one the grammar reads: one save, to that place, under the name.
+    const line = /await pb\('((?:[^'\\]|\\.)*)'/.exec(out)![1];
+    assert.equal(line, `save "{{table}}"${place ? ` ${place}` : ''} as "users"`);
+    const [save, ...more] = parseSentence(line).actions;
+    assert.deepEqual(
+      [save.verb, save.value, save.saveAs, more.length],
+      ['save', '{{table}}', 'users', 0],
+      line,
+    );
+    assert.equal(save.saveTo ? place?.endsWith(` ${save.saveTo}`) : place === undefined, true, line);
+    // And the same line reads back into the same block, which writes the same text again.
+    const back = tableIn(out);
+    assert.deepEqual(
+      [back?.saveAs, back?.saveTo, back?.rows],
+      [block.saveAs, block.saveTo, block.rows],
+      line,
+    );
+    assert.equal(emitSpec(parseSpec(out)), out);
+  }
+  // A place after the name, and a place the grammar does not have, are no table block: kept as code.
+  const written = (line: string) =>
+    `import { pb, table, test } from 'playblocks';\n\ntest('t', async () => {\n  await pb('${line}', {\n    with: {\n      table: table([["name"], ["Ada"]]),\n    },\n  });\n});\n`;
+  assert.ok(tableIn(written(`save "{{table}}" ${places[0]} as "users"`)));
+  for (const line of [
+    `save "{{table}}" as "users" ${places[0]}`,
+    'save "{{table}}" to the moon as "users"',
+  ]) {
+    assert.equal(tableIn(written(line)), undefined, line);
+    assert.throws(() => parseSentence(line), line);
+    assert.equal(emitSpec(parseSpec(written(line))), written(line));
+  }
 });
 
 test('screen blocks round-trip (Phase 53)', () => {

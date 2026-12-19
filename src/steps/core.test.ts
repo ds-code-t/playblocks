@@ -119,6 +119,50 @@ test('phrases.schema serves the grammar words by kind, for the menus', async () 
   assert.ok(g.state.includes('checked') && g.modifier === undefined);
 });
 
+test('phrases.schema serves what the block menus offer: save places, units of time, block forms', async () => {
+  const reg = new Registry().add(...ops);
+  const [sc] = (
+    (await invoke(reg, 'phrases.schema', {}, { surface: SURFACES.agent, cwd: process.cwd() })) as {
+      items: {
+        grammar: Record<string, string[]>;
+        savePlaces: string[];
+        timeUnits: { unit: string; many: string; ms: number }[];
+        ifForms: { form: string; word: string }[];
+      }[];
+    }
+  ).items;
+  const e = stepEngine();
+  // The places a save may name are save options of the grammar, each read where the grammar reads it.
+  assert.ok(sc.savePlaces.length > 1);
+  for (const place of sc.savePlaces) {
+    assert.ok(sc.grammar.saveoption.includes(place), place);
+    assert.equal(bindLine(`save "{{x}}" ${place} as "y"`, e).actions[0].saveAs, 'y', place);
+  }
+  // No other save option says where: a save reads one place at most.
+  const others = sc.grammar.saveoption.filter((w) => !sc.savePlaces.includes(w));
+  assert.ok(
+    others.length > 0 && !others.some((w) => bindLine(`save "{{x}}" ${w} as "y"`, e).actions[0].saveTo),
+  );
+  // Every unit of time, shortest first, in the form a span is written with.
+  assert.deepEqual(sc.timeUnits.map((u) => u.unit).sort(), [...sc.grammar.unit].sort());
+  assert.deepEqual(
+    sc.timeUnits.map((u) => u.ms),
+    [...sc.timeUnits.map((u) => u.ms)].sort((a, b) => a - b),
+  );
+  for (const u of sc.timeUnits)
+    assert.equal(bindLine(`wait for 2 ${u.many}`, e).actions[0].ms, 2 * u.ms, u.many);
+  // The condition block's forms are named by words of the grammar.
+  const forms = new Set(e.compiled.forms.map((f) => f.text));
+  assert.deepEqual(
+    sc.ifForms.map((f) => [f.form, forms.has(f.word)]),
+    [
+      ['if', true],
+      ['try', true],
+      ['verify', true],
+    ],
+  );
+});
+
 test('the grammar keeps the older meanings: margins, value lists, option modes, browsers, colons', () => {
   const e = stepEngine();
   const one = (l: string) => bindLine(l, e).actions;

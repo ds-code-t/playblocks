@@ -9,6 +9,7 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { savePlaces } from '../steps/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -91,6 +92,24 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
      };`,
   )) as Record<string, string>;
   assert.equal(opened.fails, 'ignore');
+  // What a log block may be is the program's list (the schema's logTypes): the words shown, in order.
+  assert.deepEqual(
+    await run(
+      page,
+      `return ${first('pb_log')}.getField('TYPE').getOptions(false).map((o) => o.join(' = '));`,
+    ),
+    [
+      'log = log',
+      'container = container',
+      'ensure = ensure',
+      'verify = verify',
+      'trace = trace',
+      'debug = debug',
+      'info = info',
+      'warning = warn',
+      'error = error',
+    ],
+  );
   assert.match(opened.label, /ignore/);
   assert.equal(opened.msg, 'Checking out');
   assert.equal(opened.failed, 'no buy');
@@ -162,4 +181,26 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
   );
   text = await save(page, dir);
   assert.ok(text.includes(`await log('Checking out', async () => {`), text);
+
+  // The table block's place: the menu is the place left unwritten, then the grammar's save places;
+  // a chosen place is written where the grammar reads it, before the name.
+  const offered = (await run(
+    page,
+    `return ${first('pb_table')}.getField('TO').getOptions(false).map((o) => o[1]);`,
+  )) as string[];
+  assert.deepEqual(offered, ['', ...savePlaces()]);
+  assert.equal(await run(page, `return ${first('pb_table')}.getField('TO').getText();`), '(default)');
+  await run(page, `${first('pb_table')}.setFieldValue('to the test', 'TO');`);
+  text = await save(page, dir);
+  assert.ok(text.includes(`await pb('save "{{table}}" to the test as "users"', {`), text);
+  // Opened again, the block holds the place the line says.
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  assert.deepEqual(
+    await run(page, `const f = ${first('pb_table')}.getField('TO'); return [f.getValue(), f.getText()];`),
+    ['to the test', 'to the test'],
+  );
+  assert.equal(await save(page, dir), text);
 });

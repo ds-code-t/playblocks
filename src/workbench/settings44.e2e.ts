@@ -120,6 +120,14 @@ test('the settings panel: project and block settings, inherited values and their
   await page.waitForSelector('[data-warn="reveal.expand"]');
   assert.match((await page.textContent('[data-warn="reveal.expand"]')) ?? '', /unreliable on many apps/);
   await page.selectOption('[data-setting="reveal.expand"]', '');
+  // Every reveal switch the defaults leave off warns the same way; scrolling, on by default, never does.
+  await page.selectOption('[data-setting="reveal.resize"]', 'on');
+  await page.waitForSelector('[data-warn="reveal.resize"]');
+  await page.selectOption('[data-setting="reveal.resize"]', '');
+  await page.selectOption('[data-setting="reveal.scroll"]', 'on');
+  assert.equal(await page.inputValue('[data-setting="reveal.scroll"]'), 'on');
+  assert.equal(await page.locator('[data-warn]').count(), 0);
+  await page.selectOption('[data-setting="reveal.scroll"]', '');
   // A project's own service is a group of its own; its secret field is environment-only.
   assert.ok(await page.locator('details[data-group="My reporter"]').count());
   assert.match(

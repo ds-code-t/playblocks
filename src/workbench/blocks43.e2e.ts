@@ -54,6 +54,24 @@ test('the repeat block and the if block default', async (t) => {
        slotFirst: r.inputList[0].name, when: window.pbBlocks.getData(i).trueWhen ?? '' };`,
   )) as Record<string, string>;
   assert.deepEqual(opened, { mode: 'times', value: '3', at: 'top', slotFirst: 'SLOT', when: '' });
+  // The menus of the repeat block and the condition block are the program's rows (the schema's
+  // repeatSlots and ifForms): each word shown, and the value the block keeps for it.
+  const menus = await run(
+    page,
+    `const rows = (f) => f.getOptions(false).map((o) => o.join(' = '));
+     return { mode: rows(${first('pb_repeat')}.getField('MODE')), form: rows(${first('pb_if')}.getField('FORM')) };`,
+  );
+  assert.deepEqual(menus, {
+    mode: [
+      'times = times',
+      'while = while',
+      'until = until',
+      'for every = every',
+      'for any = any',
+      'for every row of = rows',
+    ],
+    form: ['if = if', 'try = try', 'verify = verify'],
+  });
   // A step's own table hangs off its bottom.
   const label = await run(
     page,

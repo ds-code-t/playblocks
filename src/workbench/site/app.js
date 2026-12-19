@@ -2051,9 +2051,10 @@
                 : raw.level
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
-      // Auto-opening on: a warning on the settings block, never a quiet switch.
+      // A reveal switch the shipped defaults leave off, turned on: steps open things by themselves.
+      // A warning on the settings block, never a quiet switch.
       const opening =
-        /^reveal\.(expand|open|select|hover|dismiss|resize)$/.test(k) && (mine ?? values[k]) === true;
+        k.startsWith('reveal.') && getPath(info.defaults, k) !== true && (mine ?? values[k]) === true;
       return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div>${
         opening
           ? html`<div class="warn reveal-warn" data-warn=${k}>Steps will open things by themselves. This is unreliable on many apps: an explicit step ("click the \"Shipping\" Tab") is better. Each time it opens something the run log says so.</div>`

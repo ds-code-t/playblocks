@@ -27,11 +27,11 @@ import {
 } from '../describe/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { AUDIT_CATEGORIES } from './audit.ts';
-import { IF_IT_FAILS, TRUE_WHEN } from './modes.ts';
+import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
-import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
+import { profileChain, savePlaces, stepDefinitions, stepEngine, timeUnits, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
 import {
   DEFINITIONS,
@@ -179,6 +179,10 @@ const schemaOp = defineOp({
       queryFunctions: queryFunctionNames(),
       // The grammar's own words by kind: what the menus may offer.
       grammar: grammarWords(ctx.cwd),
+      // The places a save may name (the save options that say where a value goes), as the menus offer them.
+      savePlaces: offeredSavePlaces(ctx.cwd),
+      // The grammar's units of time: each as written after a number, with its length in milliseconds.
+      timeUnits: timeUnits(ctx.cwd),
       // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
       about: Object.fromEntries(
         definitionsHere(ctx.cwd, profileChain().at(-1))
@@ -275,6 +279,10 @@ const schemaOp = defineOp({
       // What a failure does, and when a code condition is true (the library's modes), in words.
       ifItFails: IF_IT_FAILS,
       trueWhen: TRUE_WHEN,
+      // The forms of the condition block, what a log block is, and what a repeat block's slot may be.
+      ifForms: IF_FORMS,
+      logTypes: LOG_TYPES,
+      repeatSlots: REPEAT_SLOTS,
       // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
       wheneverOn: WHENEVER_ON,
       // What an audit covers (the audit module's categories).
@@ -285,6 +293,12 @@ const schemaOp = defineOp({
     };
   },
 });
+
+/** The places a save may name in the project's grammar, without those a tag keeps out of the menus. */
+function offeredSavePlaces(cwd: string): string[] {
+  const off = wordsOffMenus(stepDefinitions(cwd));
+  return savePlaces(cwd).filter((w) => !off.has(w));
+}
 
 /** The words of the project's grammar by kind, without those a tag keeps out of the menus. */
 function grammarWords(cwd: string): Record<string, string[]> {

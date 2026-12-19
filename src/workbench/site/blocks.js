@@ -44,6 +44,46 @@ window.pbBlocks = (() => {
     return l.length > 70 ? `${l.slice(0, 67)}…` : l;
   };
 
+  /**
+   * What the program serves for the blocks' menus (phrases.schema), each as [label, value] rows:
+   * the forms of the condition block, what a log block is, the places a save may name after the
+   * place left unwritten, what a repeat block's slot may be, and the units of a span of time.
+   */
+  const SERVED = {
+    ifForms: () => (schema().ifForms ?? []).map((f) => [f.word, f.form]),
+    logTypes: () => (schema().logTypes ?? []).map((t) => [t.words, t.type]),
+    savePlaces: () => [['(default)', ''], ...(schema().savePlaces ?? []).map((w) => [w, w])],
+    repeatSlots: () => (schema().repeatSlots ?? []).map((x) => [x.words, x.slot]),
+    timeUnits: () => (schema().timeUnits ?? []).map((u) => [u.many, String(u.ms)]),
+  };
+  /**
+   * A dropdown of rows the program serves. It keeps any value it is given and shows it as written,
+   * so a block holds what its file says even when the menus in force do not offer it.
+   */
+  class ServedDropdown extends B.FieldDropdown {
+    constructor(rows, validator) {
+      super(function () {
+        const list = [...rows()];
+        for (const v of [this.given_, this.getValue?.()])
+          if (typeof v === 'string' && !list.some((o) => o[1] === v)) list.push([v, v]);
+        // A menu is never empty: before the schema arrives it holds one blank row.
+        return list.length ? list : [['', '']];
+      }, validator);
+    }
+    static fromJson(o) {
+      return new this(SERVED[o.rows]);
+    }
+    doClassValidation_(v) {
+      if (typeof v !== 'string') return null;
+      // The rows are made again with the value among them, so the field shows it.
+      this.given_ = v;
+      this.getOptions(false);
+      return v;
+    }
+  }
+  if (!B.registry.hasItem(B.registry.Type.FIELD, 'pb_served'))
+    B.fieldRegistry.register('pb_served', ServedDropdown);
+
   const defs = [
     {
       type: 'pb_test',
@@ -144,15 +184,7 @@ window.pbBlocks = (() => {
       // the steps in "when these work" work. The steps inside run on yes; else runs on no.
       message0: '%1 ( %2 )',
       args0: [
-        {
-          type: 'field_dropdown',
-          name: 'FORM',
-          options: [
-            ['if', 'if'],
-            ['try', 'try'],
-            ['verify', 'verify'],
-          ],
-        },
+        { type: 'pb_served', name: 'FORM', rows: 'ifForms' },
         { type: 'field_input', name: 'COND', text: 'condition' },
       ],
       message1: '%1',
@@ -167,21 +199,7 @@ window.pbBlocks = (() => {
       type: 'pb_log',
       message0: '%1 %2 %3 %4 %5 %6',
       args0: [
-        {
-          type: 'field_dropdown',
-          name: 'TYPE',
-          options: [
-            ['log', 'log'],
-            ['container', 'container'],
-            ['ensure', 'ensure'],
-            ['verify', 'verify'],
-            ['trace', 'trace'],
-            ['debug', 'debug'],
-            ['info', 'info'],
-            ['warning', 'warn'],
-            ['error', 'error'],
-          ],
-        },
+        { type: 'pb_served', name: 'TYPE', rows: 'logTypes' },
         { type: 'field_input', name: 'MESSAGE', text: 'Checking out' },
         { type: 'field_label', name: 'DONE_L', text: 'when done' },
         { type: 'field_input', name: 'DONE', text: '' },
@@ -200,16 +218,7 @@ window.pbBlocks = (() => {
       message0: 'save table as %1 %2 %3',
       args0: [
         { type: 'field_input', name: 'NAME', text: 'rows' },
-        {
-          type: 'field_dropdown',
-          name: 'TO',
-          options: [
-            ['(this step)', ''],
-            ['to the parent step', 'parent step'],
-            ['to the test', 'test'],
-            ['to the run', 'run'],
-          ],
-        },
+        { type: 'pb_served', name: 'TO', rows: 'savePlaces' },
         { type: 'field_label_serializable', name: 'PREVIEW', text: '' },
       ],
       previousStatement: null,
@@ -687,10 +696,11 @@ window.pbBlocks = (() => {
       this.appendStatementInput('BODY');
       this.addSlot_(false, 'times', '3');
     },
-    /** Modes over a list (every, any, rows) take what to go through; every and any can make the item the context. */
+    /** A slot over a list takes what to go through; one over items can make the item the context. */
     addSlot_(bottom, mode, value, context) {
       if (this.getInput('SLOT')) this.removeInput('SLOT');
-      const list = mode === 'every' || mode === 'any' || mode === 'rows';
+      const over = (schema().repeatSlots ?? []).find((x) => x.slot === mode)?.over;
+      const list = !!over;
       const defaults = {
         times: '3',
         while: '\'the "Next" Button is enabled\'',
@@ -702,26 +712,16 @@ window.pbBlocks = (() => {
       const row = this.appendDummyInput('SLOT')
         .appendField(bottom ? 'repeat again' : 'repeat')
         .appendField(
-          new B.FieldDropdown(
-            [
-              ['times', 'times'],
-              ['while', 'while'],
-              ['until', 'until'],
-              ['for every', 'every'],
-              ['for any', 'any'],
-              ['for every row of', 'rows'],
-            ],
-            (v) => {
-              const was = this.getFieldValue('MODE');
-              // Setting the mode while the slot is being built is not a change.
-              if (v === was || this.slotting_) return v;
-              setTimeout(() => {
-                this.addSlot_(this.bottom_, v, defaults[v], this.getField('CONTEXT')?.getValueBoolean?.());
-                window.pbBlocks?.showRefTable?.(this);
-              });
-              return v;
-            },
-          ),
+          new ServedDropdown(SERVED.repeatSlots, (v) => {
+            const was = this.getFieldValue('MODE');
+            // Setting the mode while the slot is being built is not a change.
+            if (v === was || this.slotting_) return v;
+            setTimeout(() => {
+              this.addSlot_(this.bottom_, v, defaults[v], this.getField('CONTEXT')?.getValueBoolean?.());
+              window.pbBlocks?.showRefTable?.(this);
+            });
+            return v;
+          }),
           'MODE',
         )
         .appendField(
@@ -731,7 +731,7 @@ window.pbBlocks = (() => {
           }),
           'VALUE',
         );
-      if (mode === 'every' || mode === 'any')
+      if (over === 'items')
         row
           .appendField(new B.FieldCheckbox(context ? 'TRUE' : 'FALSE'), 'CONTEXT')
           .appendField('use as context');
@@ -1524,14 +1524,15 @@ window.pbBlocks = (() => {
   // steps nested beneath are where its triggers are watched. Collapsed it is one line: "3 triggers".
   /** What a whenever row watches for, in words: the library's table (WHENEVER_ON), from the schema. */
   const WHEN_CONDS = () => (window.pbSchema?.wheneverOn ?? []).map((x) => [x.words, x.on]);
-  const WHEN_UNITS = [
-    ['seconds', '1000'],
-    ['milliseconds', '1'],
-    ['minutes', '60000'],
-  ];
-  /** A span in ms as a number and its unit (the largest whole unit of the three). */
-  const spanOf = (ms) =>
-    ms % 60000 === 0 && ms ? [ms / 60000, '60000'] : ms % 1000 === 0 ? [ms / 1000, '1000'] : [ms, '1'];
+  /**
+   * A span in ms as a number and its unit, by the unit's length in ms: the largest of the grammar's
+   * units of time it is a whole number of; an empty span is counted in seconds.
+   */
+  const spanOf = (ms) => {
+    const sizes = (schema().timeUnits ?? []).map((u) => u.ms).sort((a, b) => b - a);
+    const size = sizes.find((u) => (ms ? ms % u === 0 : u === 1000)) ?? 1;
+    return [ms / size, String(size)];
+  };
   B.Blocks.pb_whenever = {
     init() {
       this.setColour('#7a4f8a');
@@ -1561,7 +1562,7 @@ window.pbBlocks = (() => {
       input
         .appendField(new B.FieldDropdown(WHEN_CONDS, (v) => (this.showFields_(i, v), v)), `COND_${i}`)
         .appendField(new B.FieldNumber(w.on === 'loop' && w.passes !== undefined ? w.passes : n, 0), `N_${i}`)
-        .appendField(new B.FieldDropdown(WHEN_UNITS), `UNIT_${i}`)
+        .appendField(new ServedDropdown(SERVED.timeUnits), `UNIT_${i}`)
         .appendField(new B.FieldTextInput(w.signal ?? ''), `SIG_${i}`)
         .appendField(',', `COMMA_${i}`)
         .appendField(new B.FieldTextInput(w.step ?? ''), `STEP_${i}`)

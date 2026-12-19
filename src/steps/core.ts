@@ -25,6 +25,7 @@ import {
 import { dataFile } from '../data/index.ts';
 import { categoryNames } from '../describe/index.ts';
 import {
+  DURATION_UNITS,
   defineMeaning,
   resetDefinitionsFrom,
   useWordForms,
@@ -317,6 +318,33 @@ export function stepEngine(
   // The writer writes each word the way the grammar in force does.
   forms = wordFormsOf(e.compiled);
   return e;
+}
+
+/**
+ * The save options that say where a saved value goes (`to the test`), as the grammar in force
+ * writes them, in the order it defines them: the places a `save` may name.
+ */
+export function savePlaces(cwd: string = process.cwd()): string[] {
+  return stepEngine(cwd)
+    .defs.words.filter((w) => w.kind === 'saveoption' && w.group === 'where')
+    .map((w) => w.key);
+}
+
+/**
+ * The grammar's units of time, each as it is written after a number other than one and with its
+ * length in milliseconds (the duration's units), shortest first.
+ */
+export function timeUnits(cwd: string = process.cwd()): { unit: string; many: string; ms: number }[] {
+  const engine = stepEngine(cwd);
+  const many = new Map(
+    engine.compiled.forms
+      .filter((f) => f.kind === 'unit' && f.role === 'many' && !f.alias)
+      .map((f) => [f.key, f.text]),
+  );
+  return engine.defs.words
+    .filter((w) => w.kind === 'unit' && DURATION_UNITS[w.key] !== undefined)
+    .map((w) => ({ unit: w.key, many: many.get(w.key) ?? w.key, ms: DURATION_UNITS[w.key] }))
+    .sort((a, b) => a.ms - b.ms);
 }
 
 /** The grammar in force for a chain of profiles: the shipped definitions, the project's and each profile's words, merged and proved. */

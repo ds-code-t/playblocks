@@ -5,7 +5,13 @@
 // written in a predictable shape.
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
-import { failureSlot } from '../steps/index.ts';
+import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, savePlaces } from '../steps/index.ts';
+
+/** The forms of the condition block that ask with steps, each through its helper (`attempt`, `verify`). */
+type AskForm = Extract<(typeof IF_FORMS)[number], { helper: string }>;
+const ASK_FORMS = IF_FORMS.filter((f): f is AskForm => 'helper' in f);
+/** The log block types a helper of the library writes (`ensure(…)`, `verify(…)`): the helpers' names. */
+const LOG_HELPERS: readonly string[] = LOG_TYPES.flatMap((t) => ('helper' in t ? [t.helper] : []));
 
 interface Base {
   /** Original text including leading whitespace and comments (absent for new blocks). */
@@ -88,9 +94,10 @@ export type Block =
     })
   | (Base & {
       kind: 'table';
-      /** The key the table is saved under, and where (step by default). */
+      /** The key the table is saved under. */
       saveAs: string;
-      saveTo?: 'test' | 'run' | 'parent step';
+      /** Where it is saved, as the grammar writes that save option (`to the test`); unset: no place is written. */
+      saveTo?: string;
       header?: 'side';
       /** Cells: text, numbers, true/false, null, or undefined for a blank cell. */
       rows: unknown[][];
@@ -136,7 +143,7 @@ export type Block =
       /** The repeat block: a number, or a while / until condition, as written in code. */
       kind: 'repeat';
       /** rows: repeat for every row of its own table, or of the table named in value. */
-      slot: 'times' | 'while' | 'until' | 'rows' | 'every' | 'any';
+      slot: (typeof REPEAT_SLOTS)[number]['slot'];
       /** every / any: the current item is the context of the steps inside. */
       context?: boolean;
       /** Disabled: skip: true. */
@@ -166,7 +173,7 @@ export type Block =
        * ask whether the steps of `question` work (`await attempt(...)`, `await verify(...)`), a
        * no going on quietly (try) or as a soft failure (verify). The steps in `body` run on yes.
        */
-      form?: 'try' | 'verify';
+      form?: AskForm['form'];
       title?: string;
       question?: Block[];
     })
@@ -445,15 +452,15 @@ function parseBody(inner: string): { body: Block[]; tail: string } {
 }
 
 const ASKED = new RegExp(
-  String.raw`^\s*await\s+(attempt|verify)\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{([\s\S]*)\}\s*\)\s*$`,
+  String.raw`^\s*await\s+(${ASK_FORMS.map((f) => f.helper).join('|')})\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{([\s\S]*)\}\s*\)\s*$`,
 );
 
 /** A condition that is a try or a verify around steps: its form, title and steps (the question). */
-function askedBy(cond: string): { form?: 'try' | 'verify'; title?: string; question?: Block[] } {
+function askedBy(cond: string): { form?: AskForm['form']; title?: string; question?: Block[] } {
   const m = ASKED.exec(cond);
   if (!m) return {};
   return {
-    form: m[1] === 'attempt' ? 'try' : 'verify',
+    form: ASK_FORMS.find((f) => f.helper === m[1])?.form,
     title: unquote(m[2]),
     question: parseBody(m[3]).body,
   };
@@ -479,7 +486,7 @@ const RE = {
   ),
   closeCall: /^\}\s*(?:,\s*\{\s*(box\s*:\s*true)?\s*,?\s*(skip\s*:\s*true)?\s*\}\s*)?\)\s*;?\s*$/,
   log: new RegExp(
-    String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+(log|ensure|verify)\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
+    String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+(${['log', ...LOG_HELPERS].join('|')})\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
   ),
   closeLog: /^\}\s*(?:,\s*(\{[\s\S]*\})\s*)?\)\s*;?\s*$/,
   closeTest: /^\}\s*\)\s*;?\s*$/,
@@ -556,12 +563,16 @@ function cellOf(n: { type: string; value?: unknown; name?: string } | null): unk
 }
 
 const TABLE_CALL =
-  /^await\s+pb\(\s*'save "\{\{table\}\}" as "((?:[^"\\]|\\.)*)"(?: to the (test|run|parent step))?'\s*,\s*\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
+  /^await\s+pb\(\s*'save "\{\{table\}\}"(?: ([^"']+))? as "((?:[^"\\]|\\.)*)"'\s*,\s*\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
 
-/** await pb('save "{{table}}" as "users"', { with: { table: table([...]) } }): the table block. */
+/**
+ * await pb('save "{{table}}" to the test as "users"', { with: { table: table([...]) } }): the table
+ * block. The place, when one is written, is one of the grammar's (`savePlaces`), where the grammar
+ * reads it: after what is saved, before its name.
+ */
 function tableCall(code: string): Extract<Block, { kind: 'table' }> | undefined {
   const m = TABLE_CALL.exec(code);
-  if (!m) return undefined;
+  if (!m || (m[1] !== undefined && !savePlaces().includes(m[1]))) return undefined;
   const open = m[0].length - 1;
   const close = matchBracket(code, open);
   if (close < 0 || !/^\)\s*,?\s*\}\s*,?\s*\}\s*\)\s*;?\s*$/.test(code.slice(close))) return undefined;
@@ -585,8 +596,8 @@ function tableCall(code: string): Extract<Block, { kind: 'table' }> | undefined 
     }
     return {
       kind: 'table',
-      saveAs: m[1].replace(/\\(.)/g, '$1'),
-      ...(m[2] ? { saveTo: m[2] as 'test' } : {}),
+      saveAs: m[2].replace(/\\(.)/g, '$1'),
+      ...(m[1] ? { saveTo: m[1] } : {}),
       ...(header ? { header } : {}),
       rows,
     };
@@ -880,29 +891,21 @@ function repeatSlot(
       continue;
     }
     if (
-      [
-        'times',
-        'while',
-        'until',
-        'check',
-        'counter',
-        'profile',
-        'forEveryRow',
-        'forEvery',
-        'forAny',
-        'context',
-      ].includes(m[1])
+      REPEAT_SLOTS.some((x) => x.option === m[1]) ||
+      ['check', 'counter', 'profile', 'context'].includes(m[1])
     )
       out[m[1]] = m[2];
     else extra.push(`${m[1]}: ${m[2]}`);
   }
   if (out.context && out.context !== 'true' && out.context !== 'false') return undefined;
-  const kinds = ['times', 'while', 'until', 'forEveryRow', 'forEvery', 'forAny'].filter((k) => k in out);
+  // One slot: the option of repeat() that holds it says which.
+  const kinds = REPEAT_SLOTS.filter((x) => x.option in out);
   if (kinds.length !== 1) return undefined;
+  const [slot] = kinds;
   let table: BlockTable | undefined;
-  if (kinds[0] === 'forEveryRow' && /^table\(/.test(out.forEveryRow))
+  if ('over' in slot && slot.over === 'rows' && /^table\(/.test(out[slot.option]))
     try {
-      table = tableOf(parseExpression(out.forEveryRow) as unknown as Lit);
+      table = tableOf(parseExpression(out[slot.option]) as unknown as Lit);
     } catch {
       return undefined;
     }
@@ -918,17 +921,10 @@ function repeatSlot(
   return {
     ...(settings ? { settings } : {}),
     ...(table ? { table } : {}),
-    slot:
-      kinds[0] === 'forEveryRow'
-        ? 'rows'
-        : kinds[0] === 'forEvery'
-          ? 'every'
-          : kinds[0] === 'forAny'
-            ? 'any'
-            : (kinds[0] as 'times'),
+    slot: slot.slot,
     ...(out.context === 'true' ? { context: true } : {}),
     ...(out.skip === 'true' ? { skip: true } : {}),
-    value: table ? '' : out[kinds[0]],
+    value: table ? '' : out[slot.option],
     ...(out.check?.includes('bottom') ? { bottom: true } : {}),
     ...(out.counter ? { counter: out.counter.slice(1, -1) } : {}),
     ...(extra.length ? { extra: extra.join(', ') } : {}),
@@ -1493,8 +1489,8 @@ function emitBlock(b: Block, depth: number): string {
     case 'table': {
       const cell = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
       const grid = b.rows.map((r) => `${ind}    [${r.map(cell).join(', ')}],`).join('\n');
-      const to = b.saveTo ? ` to the ${b.saveTo}` : '';
-      const sentence = quote(`save "{{table}}" as "${b.saveAs.replace(/["\\]/g, '\\$&')}"${to}`);
+      const to = b.saveTo ? ` ${b.saveTo}` : '';
+      const sentence = quote(`save "{{table}}"${to} as "${b.saveAs.replace(/["\\]/g, '\\$&')}"`);
       return `${nl}await pb(${sentence}, {${nl}  with: {${nl}    table: table(${nl}  [\n${grid}\n${ind}  ]${b.header === 'side' ? ", { header: 'side' }" : ''}),${nl}  },${nl}});`;
     }
     case 'call':
@@ -1524,12 +1520,14 @@ function emitBlock(b: Block, depth: number): string {
       // Steps held for when it is done or fails live in the options: written afresh.
       const held = !!(b.doneSteps || b.failedSteps);
       const fnOf = (list: Block[]) => `async () => {${emitBody(list, depth + 1)}\n${ind}}`;
+      // A type a helper of the library makes is written as that helper's call.
+      const byHelper = LOG_HELPERS.includes(b.type ?? '');
       const head =
         keepFrame && !held
           ? c.head
-          : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.type === 'ensure' || b.type === 'verify' ? b.type : 'log'}(${quote(b.message)}, async () => {`;
+          : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${byHelper ? b.type : 'log'}(${quote(b.message)}, async () => {`;
       const o = [
-        b.type && b.type !== 'ensure' && b.type !== 'verify' ? `type: ${quote(b.type)}` : '',
+        b.type && !byHelper ? `type: ${quote(b.type)}` : '',
         b.doneSteps ? `done: ${fnOf(b.doneSteps)}` : b.done ? `done: ${quote(b.done)}` : '',
         b.failedSteps ? `failed: ${fnOf(b.failedSteps)}` : b.failed ? `failed: ${quote(b.failed)}` : '',
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
@@ -1571,12 +1569,13 @@ function emitBlock(b: Block, depth: number): string {
         b.settings && Object.keys(b.settings).length ? `profile: ${toLiteral(b.settings)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
+      // The slot is written under its option of repeat(); a slot over items may hand the item on as the context.
+      const held = REPEAT_SLOTS.find((x) => x.slot === b.slot)!;
+      const over = 'over' in held ? held.over : undefined;
       const first =
-        b.slot === 'rows'
-          ? `forEveryRow: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
-          : b.slot === 'every' || b.slot === 'any'
-            ? `${b.slot === 'every' ? 'forEvery' : 'forAny'}: ${b.value}${b.context ? ', context: true' : ''}`
-            : `${b.slot}: ${b.value}`;
+        over === 'rows'
+          ? `${held.option}: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
+          : `${held.option}: ${b.value}${over === 'items' && b.context ? ', context: true' : ''}`;
       const slot = b.slot === 'times' && !opts.length ? b.value : `{ ${[first, ...opts].join(', ')} }`;
       const head = keepFrame
         ? c.head
@@ -1634,7 +1633,7 @@ function emitBlock(b: Block, depth: number): string {
       // A try or verify asks its question with steps: the condition is written from them.
       const cond =
         b.form && b.question
-          ? `await ${b.form === 'try' ? 'attempt' : 'verify'}(${quote(b.title ?? '')}, async () => {${emitBody(b.question, depth + 1)}\n${ind}})`
+          ? `await ${ASK_FORMS.find((f) => f.form === b.form)?.helper}(${quote(b.title ?? '')}, async () => {${emitBody(b.question, depth + 1)}\n${ind}})`
           : b.cond;
       const head = keepFrame ? c.head : `${nl}if (${cond}) {`;
       if (!b.else) return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;

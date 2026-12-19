@@ -51,6 +51,10 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
       conds: [w.getFieldValue('COND_0'), w.getFieldValue('COND_1')],
       steps: [w.getFieldValue('STEP_0'), w.getFieldValue('STEP_1')],
       span: [w.getFieldValue('N_1'), w.getFieldValue('UNIT_1')],
+      units: w
+        .getField('UNIT_1')
+        .getOptions(false)
+        .map((o: string[]) => o[0]),
       fields: { n0: vis('N_0'), sig0: vis('SIG_0'), n1: vis('N_1'), unit1: vis('UNIT_1') },
       inside: w.getInputTargetBlock('BODY')?.type,
       collapsed: '',
@@ -66,6 +70,8 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
     conds: ['page load', 'step time'],
     steps: ['log "loaded"', 'fail the test with "too slow"'],
     span: [30, '1000'],
+    // The units are the grammar's units of time (the schema's timeUnits), shortest first.
+    units: ['milliseconds', 'seconds', 'minutes', 'hours', 'days'],
     fields: { n0: false, sig0: false, n1: true, unit1: true },
     inside: 'pb_line',
     collapsed: '2 triggers',

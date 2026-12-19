@@ -102,6 +102,36 @@ test('lines of phrase blocks: fold and open in place, the joint, the C and its e
     false,
   );
 
+  // The word of a part, and the menu that clips a new part on, offer the grammar's filter words (its
+  // claim verbs in their filter form, its relations) and no word of their own.
+  const partWords = await page.evaluate((js) => {
+    const b = new Function('ws', `return ${js}`)((window as any).pbWorkspace);
+    const field = b.getField('FW0');
+    (window as any).Blockly.ContextMenuRegistry.registry.getItem('sb_q_filter').callback({ block: b });
+    const menu = [...document.querySelectorAll('.sb-menu button')].map((x) => x.textContent);
+    document.querySelector('.sb-menu')?.remove();
+    return {
+      now: field.getValue(),
+      field: field
+        .getOptions(false)
+        .map((o: string[]) => o[1].trim())
+        .filter((w: string) => !w.startsWith('\u0000')),
+      menu,
+    };
+  }, folded);
+  assert.equal(partWords.now, ' in ');
+  const schema = await page.evaluate(() => (window as any).pbSchema);
+  const filters = [
+    ...schema.grammar.claimverb.map((w: string) => schema.forms[w].filter),
+    ...schema.grammar.relation,
+  ] as string[];
+  assert.deepEqual([...partWords.field].sort(), [...filters].sort());
+  // What the grammar reads at this place comes first, the rest under "not here".
+  assert.deepEqual([...partWords.menu].sort(), filters.map((w) => `${w} …`).sort());
+  assert.deepEqual(partWords.menu.slice(0, 3), ['containing …', 'overlapping …', 'with …']);
+  for (const w of ['with', 'containing', 'in', 'near']) assert.ok(filters.includes(w), w);
+  assert.ok(!filters.includes('without'));
+
   // The "+ else" at the foot of the C adds an else line beneath it.
   const ghost = await page.evaluate((js) => {
     const b = new Function('ws', `return ${js}`)((window as any).pbWorkspace);

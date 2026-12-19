@@ -99,12 +99,14 @@ window.pbSentence = (() => {
     const seen = new Set();
     return all.filter(([w]) => !seen.has(w.trim()) && seen.add(w.trim()));
   }
-  const relationWords = () => [...words('relation'), ...words('claimverb').filter((w) => w === 'with')];
-  const filterWords = () => {
-    const out = new Set(['with', 'without', 'containing']);
-    for (const w of relationWords()) out.add(w);
-    return [...out].map((w) => ` ${w} `);
-  };
+  /**
+   * The words that clip a part onto a thing (`the Row with a Cell`, `the Row in the Table`): the
+   * grammar's claim verbs in their filter form (the schema's forms), then its relations.
+   */
+  const filterWords = () =>
+    [...words('claimverb').map((w) => schema().forms?.[w]?.filter ?? w), ...words('relation')].map(
+      (w) => ` ${w} `,
+    );
   // The grammar's own words: its articles and quantifiers, and its position words after the first
   // few counted ones (an ordinal is any number written as one).
   const DETS = () => [...new Set([...words('article'), ...words('quantifier')])];
