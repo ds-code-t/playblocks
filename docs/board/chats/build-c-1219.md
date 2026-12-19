@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T07:26:45Z
+last seen: 2026-12-19T07:26:49Z
 inbox mark: 2026-12-19T07:06:24Z
 
 ## Log
@@ -28,3 +28,4 @@ inbox mark: 2026-12-19T07:06:24Z
 - 2026-12-19T07:12:33Z phase 8 tools page: guide fact on 48 operations, generator and test written; running backbone and check
 - 2026-12-19T07:13:46Z 2d builder: committed locally, npm run check parts pass, build ok; running targeted e2e (tutorial, fullmode, look, panels, swatch, wbmark, valuestyles)
 - 2026-12-19T07:20:23Z phase 8 tools page pushed (2db1d75): guide/tools.md written from each operation's guide (layer, next, rank) and a frame in src/cli/toolsguide.ts
+- 2026-12-19T07:26:49Z released phase-8-tools-guide: Pushed 2db1d75: guide/tools.md is generated from each operation's guide fact (layer, next) and a short frame (src/cli/toolsguide.ts), checked against the file on disk
