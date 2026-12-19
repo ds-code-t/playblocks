@@ -313,22 +313,6 @@
     const s = typeof v === 'string' ? v : JSON.stringify(v);
     return s === undefined ? 'unset' : s.length > 40 ? `${s.slice(0, 39)}…` : s;
   };
-  /** The block a kind's words make in a step, for the leaf's colour: none for the run's own kinds. */
-  const BLOCK_OF = {
-    verb: 'sb_do',
-    adverb: 'sb_do',
-    type: 'sb_query',
-    icon: 'sb_query',
-    position: 'sb_query',
-    valuetype: 'sb_value',
-    unit: 'sb_value',
-    quantifier: 'sb_query',
-    state: 'sb_check',
-    claimverb: 'sb_check',
-    measure: 'sb_check',
-    relation: 'sb_within',
-    condition: 'sb_if',
-  };
   const colours = new Map();
   const shapes = new Map();
   /** A block type's colour and shape, read once from a block made off screen. */
@@ -507,9 +491,11 @@
     const why = refused.get(`${n.defKind}:${n.name}`);
     const greyed = (n.runWide && S.at !== ROOT) || !!why;
     const on = S.sel.has(n.pointer);
-    const c = S.tab === 'blocks' ? colourOf(BLOCK_OF[n.defKind]) : '';
+    // The block its kind's words make in a step (the kind says which): its colour.
+    const block = kindOf(n.defKind)?.block;
+    const c = S.tab === 'blocks' ? colourOf(block) : '';
     // A word is a part of a step: drawn as the part it makes, plugging in from its left.
-    const shape = c ? shapeOf(BLOCK_OF[n.defKind]) : '';
+    const shape = c ? shapeOf(block) : '';
     const vid = `v:${n.pointer}`;
     const openV = !!q() || S.open.has(vid);
     const forms = [

@@ -263,6 +263,7 @@ export function wordKind(k: WordKind): KindDef {
     about: k.about,
     ...(k.example ? { example: k.example } : {}),
     ...(named?.group !== '' && k.layer !== 'structure' ? { group: named?.group ?? 'More' } : {}),
+    ...(named?.block ? { block: named.block } : {}),
     step: 'word',
     layer: k.layer,
     parts: WORD_PARTS,
@@ -322,6 +323,7 @@ const TYPE_KIND: Partial<KindDef> = {
   said: 'element type',
   tab: 'words',
   group: 'Things',
+  block: 'sb_query',
   about: 'An element type: a kind of thing on the screen, found in a context.',
   section: 'types',
   // A type is kept in a selector file, which holds each name once by itself.
@@ -367,6 +369,7 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   said: 'value type',
   tab: 'words',
   group: 'Things',
+  block: 'sb_value',
   about: 'A value type: a kind of value, written as a literal, read and compared.',
   // A value type is kept in the value types file, which holds each name once by itself.
   once: undefined,
@@ -387,6 +390,7 @@ const STATE_KIND: Partial<KindDef> = {
   label: 'States',
   tab: 'words',
   group: 'Checks',
+  block: 'sb_check',
   about: 'A state: something that is or is not true of a thing or a value now.',
   page: 'value-types.md',
 };

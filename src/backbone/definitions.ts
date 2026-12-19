@@ -2873,23 +2873,31 @@ const TAGS: Definitions['tags'] = {
   },
 };
 
+interface KindLabel {
+  label: string;
+  option?: string;
+  group?: string;
+  block?: string;
+}
+
 /**
  * Each word kind's name for people (a heading over its words in the Workbench), and for a kind of
  * option a phrase may take, the word naming that option in the phrase's menu (how, saving …), and
- * the Blocks tab group its words are listed in (More when it names none: a new kind needs nothing).
+ * the Blocks tab group its words are listed in (More when it names none: a new kind needs nothing),
+ * and the block its words make in a step, in whose colour and shape the Workbench draws them.
  * The kinds that are definitions too (element types, value types, states) are named by the
  * registry's kinds; every other kind outside the structure layer has one here (the test checks).
  */
-export const KIND_LABELS: Record<string, { label: string; option?: string; group?: string }> = {
-  verb: { label: 'Actions', group: 'Actions' },
-  claimverb: { label: 'Comparisons', group: 'Checks' },
-  condition: { label: 'Conditions', group: 'Conditions, groups and flows' },
-  relation: { label: 'Context words', group: 'Context' },
-  position: { label: 'Positions', group: 'Context' },
-  adverb: { label: 'Adverbs', option: 'how' },
-  unit: { label: 'Units' },
-  quantifier: { label: 'How many' },
-  measure: { label: 'Measures' },
+export const KIND_LABELS: Record<string, KindLabel> = {
+  verb: { label: 'Actions', group: 'Actions', block: 'sb_do' },
+  claimverb: { label: 'Comparisons', group: 'Checks', block: 'sb_check' },
+  condition: { label: 'Conditions', group: 'Conditions, groups and flows', block: 'sb_if' },
+  relation: { label: 'Context words', group: 'Context', block: 'sb_within' },
+  position: { label: 'Positions', group: 'Context', block: 'sb_query' },
+  adverb: { label: 'Adverbs', option: 'how', block: 'sb_do' },
+  unit: { label: 'Units', block: 'sb_value' },
+  quantifier: { label: 'How many', block: 'sb_query' },
+  measure: { label: 'Measures', block: 'sb_check' },
   order: { label: 'Orders' },
   saveoption: { label: 'Save options', option: 'saving' },
   runoption: { label: 'Run options', option: 'running' },
