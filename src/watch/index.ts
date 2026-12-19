@@ -10,6 +10,7 @@ export {
   type WatchRow,
 } from './watch.ts';
 export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
+export { IsolatedWorld, type WorldAt } from './world.ts';
 export {
   diffDigest,
   digestNames,

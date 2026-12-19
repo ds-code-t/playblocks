@@ -8,3 +8,7 @@ One event stream per page (Phase 51), shaped for agents: every row is one flat J
 - A ring (5000 rows) and an optional NDJSON spill file rotated once at 8 MB.
 - `read({ since, kinds, match, level, limit, fields, human })` and `wait(query, ms)` (a long poll that returns as soon as a matching row arrives).
 - `diagnose(rows, failure)`: a short plain-lines summary for an agent (page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the person's last input, the last steps).
+
+## The isolated world (`IsolatedWorld`)
+
+A script of PlayBlocks' own in a Chrome tab runs in a script world made through DevTools: it sees the page's elements, and the page's scripts cannot see it, its names or its listeners. It runs in every frame, a frame from another site included (a DevTools session of its own), and in each new document before the page's scripts. Messages go up through a binding only that world has and come down by evaluating in its context. The Workbench's recorder in child frames uses it; `npm run check:boundaries` refuses another module making a world by hand.

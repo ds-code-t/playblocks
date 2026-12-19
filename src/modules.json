@@ -162,7 +162,8 @@
       "lexicon",
       "describe",
       "paths",
-      "backbone"
+      "backbone",
+      "watch"
     ]
   },
   "settings": {
@@ -219,7 +220,11 @@
   },
   "watch": {
     "side": "library",
-    "deps": ["driver"]
+    "deps": ["driver"],
+    "shared": {
+      "about": "Every script of PlayBlocks' own that runs unseen in a Chrome tab is put there by `IsolatedWorld`: a script world made through DevTools, in every frame and each new document, with a binding only that world has. The watch stream of a page lives here too.",
+      "copies": ["Page.createIsolatedWorld", "Runtime.addBinding"]
+    }
   },
   "remote": {
     "side": "library",

@@ -24,6 +24,14 @@ Every operation (`defineOp`: its parameters, tags and reply envelope) and every 
 
 Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `missingPlaywright`, `noteTrialCall`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Written`.
 
+## `watch` (`src/watch/index.ts`)
+
+Every script of PlayBlocks' own that runs unseen in a Chrome tab is put there by `IsolatedWorld`: a script world made through DevTools, in every frame and each new document, with a binding only that world has. The watch stream of a page lives here too.
+
+Public names: `BODY_CAP_DENSE`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
+
+Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
+
 ## `win-helper` (`src/win-helper/index.ts`)
 
 Every call into Windows: the Windows helper program, one request per line (`helperOnce` for a single answer, the driver's backend for a session). Nothing starts PowerShell, cmd or a script host.
