@@ -192,7 +192,7 @@ function stateOf(info: TestInfo | undefined): TestState {
 }
 
 /** A dialog's standing answer from a "page blocked" trigger (triggers.ts sets it). */
-export type BlockedAnswer = (d: {
+type BlockedAnswer = (d: {
   type: string;
   message: string;
 }) => { action: 'accept' | 'dismiss'; text?: string } | undefined;

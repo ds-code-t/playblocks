@@ -21,7 +21,7 @@ import {
 } from '../remote/index.ts';
 import { desktopReport } from './desktopscan.ts';
 import { readMaster } from './master.ts';
-import { machineList, runId } from './remote.ts';
+import { machineList } from './remote.ts';
 import { checkSettings, type MachineSetting, runSettings, writeMasterSettings } from './settings.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -69,7 +69,7 @@ async function look(name: string, cwd: string) {
   }
 }
 
-export const machinesList = defineOp({
+const machinesList = defineOp({
   name: 'machines.list',
   summary:
     "The machines list with each machine's state: reachable, PlayBlocks version, slots and queue, the desktop lease, paused (centrally or on the machine), benched, and failure stats (tests, failures, machine problems)",
@@ -100,7 +100,7 @@ export const machinesList = defineOp({
  * when the machine's own configuration allows it, through every guard of the connection, logged and
  * announced on the machine, ended by its time limit; `--stop` ends the share.
  */
-export const machinesScreen = defineOp({
+const machinesScreen = defineOp({
   name: 'machines.screen',
   summary:
     "A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked)",
@@ -142,7 +142,7 @@ export const machinesScreen = defineOp({
   },
 });
 
-export const machinesAdd = defineOp({
+const machinesAdd = defineOp({
   name: 'machines.add',
   summary:
     "Add or change a machine in the list (the master block's machines setting): name, address, port, tags, min, relay, fingerprint, proxy, notes",
@@ -177,7 +177,7 @@ export const machinesAdd = defineOp({
   },
 });
 
-export const machinesRemove = defineOp({
+const machinesRemove = defineOp({
   name: 'machines.remove',
   summary: 'Remove a machine from the list',
   tags: WRITE,
@@ -233,7 +233,7 @@ const CONTROL: [op: 'pause' | 'resume' | 'bench' | 'unbench', summary: string][]
   ['unbench', 'Put a benched machine back into rotation (its problem streak starts again)'],
 ];
 
-export const controlOps: OpDef[] = CONTROL.map(([op, summary]) =>
+const controlOps: OpDef[] = CONTROL.map(([op, summary]) =>
   defineOp({
     name: `machines.${op}`,
     summary,
@@ -244,7 +244,7 @@ export const controlOps: OpDef[] = CONTROL.map(([op, summary]) =>
   }),
 );
 
-export const machinesPick = defineOp({
+const machinesPick = defineOp({
   name: 'machines.pick',
   summary:
     'Which machine a requirement ("Windows 11 with Edge", "tag:finance", a name) would get now, and why the others would not',
@@ -336,7 +336,7 @@ function repoOf(cwd: string): string {
   throw new PbError('E_INPUT', 'which repository? give --repo owner/repo');
 }
 
-export const machinesRun = defineOp({
+const machinesRun = defineOp({
   name: 'machines.run',
   summary:
     "Whole-run mode: the machine checks out a branch or commit of this repository (cloned once, then only updated), installs it and runs its tests there, as the test user; this computer holds the run map and gets each test's records as it ends. The machine must allow it (machine.serve --whole-run)",
@@ -388,7 +388,7 @@ export const machinesRun = defineOp({
   },
 });
 
-export const desktopScanOp = defineOp({
+const desktopScanOp = defineOp({
   name: 'desktop.scan',
   summary:
     "Which tests control a desktop (their own steps open or use an app, or a flow they call does) and so take the machine's desktop lease when they start; warns where a called flow may touch a desktop app and the scan cannot tell",
@@ -410,5 +410,3 @@ export const machinesOps: OpDef[] = [
   machinesRun,
   desktopScanOp,
 ];
-
-export { runId };

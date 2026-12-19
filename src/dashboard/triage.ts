@@ -43,7 +43,7 @@ function specOf(results: string, r: RunRecord): string | undefined {
   return existsSync(f) ? readFileSync(f, 'utf8') : undefined;
 }
 
-export interface Triage {
+interface Triage {
   test: string;
   file: string;
   verdict: 'environment' | 'the test changed' | 'the app or its data' | 'passing' | 'unclear';
@@ -52,7 +52,7 @@ export interface Triage {
 }
 
 /** Triage one test, found by its title or by the text of its error. */
-export function triage(cwd: string, target: string): Triage {
+function triage(cwd: string, target: string): Triage {
   const results = resultsDir(cwd);
   const all = listRecords(results);
   if (!all.length)
@@ -222,7 +222,7 @@ export const triageOp = defineOp({
 });
 
 /** The lines that differ between two versions of a test: removed (-) and added (+), at most 8. */
-export function changedLines(before: string, after: string): string[] {
+function changedLines(before: string, after: string): string[] {
   const a = before.split('\n').map((l) => l.trim());
   const b = after.split('\n').map((l) => l.trim());
   const inB = new Set(b);

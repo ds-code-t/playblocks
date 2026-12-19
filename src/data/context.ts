@@ -227,7 +227,7 @@ export function setSoftHooks(count: () => number, add: (why: string) => void): v
   softEnd = add;
 }
 
-export interface StepMeta {
+interface StepMeta {
   title: string;
   name?: string;
   id?: string;
@@ -247,7 +247,7 @@ export function onStepMeta(fn: (m: StepMeta) => void): void {
 const OWN = dirname(dirname(import.meta.filename));
 
 /** Where the test code called into PlayBlocks: the first stack frame outside PlayBlocks. */
-export function callerLocation(): { file: string; line: number; column: number } | undefined {
+function callerLocation(): { file: string; line: number; column: number } | undefined {
   for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
     const m = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?$/.exec(l.trim());
     if (!m || m[1].startsWith('node:')) continue;
@@ -455,7 +455,7 @@ export interface FlowParent {
  * asIfNested (off by default, tucked away): everything passes, saved values included, exactly as if
  * the flow were a block nested in the caller.
  */
-export interface FlowCallOptions {
+interface FlowCallOptions {
   bringSettings?: boolean;
   asIfNested?: boolean;
   /**

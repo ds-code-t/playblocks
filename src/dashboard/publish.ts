@@ -18,7 +18,7 @@ import { PbError } from '../registry/index.ts';
 import { applyToData, LEDGER_LOCAL, readRequests, readRetention } from './admin.ts';
 import { buildSite, type SiteOptions } from './site.ts';
 
-export interface PublishTarget {
+interface PublishTarget {
   kind: 'folder' | 'pages';
   /** The folder, or owner/repo. */
   where: string;
@@ -34,7 +34,7 @@ export function parseTarget(to: string): PublishTarget {
   return { kind: m[1] as PublishTarget['kind'], where: m[2] };
 }
 
-export interface PublishResult {
+interface PublishResult {
   target: string;
   files: number;
   /** Launches this publish added or updated, and how many the target holds now. */
@@ -68,7 +68,7 @@ export async function repoIsPublic(
   }
 }
 
-export const PUBLIC_WARNING =
+const PUBLIC_WARNING =
   'the repository is public: anyone can read the published dashboard (run records, screenshots, the ledger)';
 
 function git(cwd: string, args: string[], token?: string): string {
@@ -88,7 +88,7 @@ function count(dir: string): number {
   return n;
 }
 
-export interface PublishOptions {
+interface PublishOptions {
   cwd?: string;
   /** The environment variable with the GitHub token (default GITHUB_TOKEN, then PLAYBLOCKS_PUBLISH_TOKEN). */
   tokenVar?: string;

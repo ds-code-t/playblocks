@@ -15,13 +15,13 @@ import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../describe/index.ts';
 import { relativePosix } from '../paths/index.ts';
 
-export const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
+const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
 const FN = 'upgradeCheck';
 const INTRO =
   "// The upgrade check's baseline (G133): what the project last checked the built-in definitions\n// against, one fingerprint each. Written by `playblocks upgrade check`; plain values only.\n";
 
 /** A definition's key: `type:<name>` for the catalog, `builtin:<profile>:<type>` for a built-in profile's. */
-export type DefinitionPrints = Record<string, string>;
+type DefinitionPrints = Record<string, string>;
 
 const print = (v: unknown) =>
   createHash('sha256')
@@ -41,7 +41,7 @@ export function currentPrints(): DefinitionPrints {
   return out;
 }
 
-export interface UpgradeBaseline {
+interface UpgradeBaseline {
   version: string;
   checkedAt: string;
   definitions: DefinitionPrints;
@@ -58,7 +58,7 @@ export function writeBaseline(cwd: string, b: UpgradeBaseline): string {
   return file;
 }
 
-export interface DefinitionChange {
+interface DefinitionChange {
   key: string;
   change: 'changed' | 'added' | 'removed';
   /** The type's name as steps write it. */
@@ -121,7 +121,7 @@ function namesType(text: string, type: string): boolean {
 }
 
 /** Tests that use what changed: a changed type named in them, or a changed built-in profile included. */
-export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: string; uses: string[] }[] {
+function testsUsing(cwd: string, changes: DefinitionChange[]): { file: string; uses: string[] }[] {
   const profilesWith = new Set<string>();
   const pdir = join(cwd, 'profiles');
   if (existsSync(pdir))
@@ -156,7 +156,7 @@ export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: st
   return out;
 }
 
-export interface UpgradeReport {
+interface UpgradeReport {
   /** The version the project last checked against, and the one installed now. */
   from?: string;
   to: string;

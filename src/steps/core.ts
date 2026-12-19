@@ -9,7 +9,7 @@
 // two ways. What words mean (`meanings`) loads into the lexicon, scoped to the profile that gives
 // it. A set that does not pass is not used, and the error says which file. Built once for each set,
 // and again when the set changes.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type Compiled,
@@ -204,7 +204,7 @@ export function withBlockGrammar<T>(layers: ProjectDefinitions[], fn: () => T): 
 }
 
 /** The words the blocks around this point change: each block's unnamed profile's grammar, outermost first. */
-export function blockGrammar(): ProjectDefinitions[] {
+function blockGrammar(): ProjectDefinitions[] {
   if (readingWith) return readingWith;
   try {
     return (currentSettings().grammar ?? []) as ProjectDefinitions[];
@@ -318,18 +318,6 @@ export function stepEngine(
   // The writer writes each word the way the grammar in force does.
   forms = wordFormsOf(e.compiled);
   return e;
-}
-
-/** The project's grammar file, when it has one (for the commands and the Workbench). */
-export function grammarFileOf(cwd: string = process.cwd()): string | undefined {
-  const file = join(cwd, GRAMMAR_FILE);
-  return existsSync(file) ? file : undefined;
-}
-
-/** The project's definitions as JSON text, for tools that show them. */
-export function grammarText(cwd: string = process.cwd()): string | undefined {
-  const f = grammarFileOf(cwd);
-  return f ? readFileSync(f, 'utf8') : undefined;
 }
 
 /** The grammar in force for a chain of profiles: the shipped definitions, the project's and each profile's words, merged and proved. */

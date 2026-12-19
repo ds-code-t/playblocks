@@ -21,7 +21,7 @@ import { build, ENGINE_VERSION, type Engine, read } from './engine.ts';
 import { EXAMPLES, type Example, REFUSED } from './examples.ts';
 import type { Definitions } from './language.ts';
 
-export const PROOF_FILE = join(import.meta.dirname, 'proof.json');
+const PROOF_FILE = join(import.meta.dirname, 'proof.json');
 
 export interface Counts {
   kinds: number;
@@ -126,7 +126,7 @@ export function countsOf(engine: Engine): Counts {
   };
 }
 
-export interface ProveOptions {
+interface ProveOptions {
   mode?: 'lalr' | 'lr1';
   /** Build and check even when the stored proof has the same hash. */
   force?: boolean;

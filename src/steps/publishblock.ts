@@ -7,7 +7,7 @@ import { recordEvent } from '../records/index.ts';
 import { currentSettings, type PublishSetting } from './settings.ts';
 
 /** A publish setting as a target and its token's variable, or nothing when it is off. */
-export function publishTarget(v: PublishSetting | undefined): { to: string; token?: string } | undefined {
+function publishTarget(v: PublishSetting | undefined): { to: string; token?: string } | undefined {
   if (!v || v === 'off') return undefined;
   if (typeof v === 'string') return { to: v.trim() };
   return { to: v.to.trim(), ...(v.token ? { token: v.token } : {}) };

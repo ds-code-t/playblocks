@@ -12,7 +12,7 @@
 // This is the core: plain data and lookups, no pages and no files (principle 21).
 import type { Category } from './categories.ts';
 
-export interface TreeNode {
+interface TreeNode {
   /** Its parent in the tree (none for global). */
   parent?: string;
   label: string;
@@ -99,7 +99,7 @@ export function chainOf(name: string): string[] {
 }
 
 /** Where a step runs. */
-export type RunPlace = { kind: 'browser'; browser?: string } | { kind: 'desktop'; os?: string };
+type RunPlace = { kind: 'browser'; browser?: string } | { kind: 'desktop'; os?: string };
 
 /** The branch in force for a place: global, browser, chromium; or global, desktop, windows. */
 export function branchFor(at: RunPlace): string[] {

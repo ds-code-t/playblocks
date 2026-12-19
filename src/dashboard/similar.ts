@@ -12,9 +12,9 @@ import { matchesInImage } from '../search-core/index.ts';
 import { updateIndex } from './indexer.ts';
 
 /** How far apart two perceptual hashes may be (of 64 bits) and still look alike. */
-export const LOOKS_ALIKE = 10;
+const LOOKS_ALIKE = 10;
 /** How close two colour fingerprints must be to count as the same colours (app or theme). */
-export const SAME_COLOURS = 0.8;
+const SAME_COLOURS = 0.8;
 
 interface PicRow {
   run: string;
@@ -32,7 +32,7 @@ interface PicRow {
 const ptr = (r: { test_id: string }) => `r${r.test_id.slice(0, 4)}`;
 
 /** The pictures like a given one: alike by hash, and by colours only. */
-export function likePictures(all: PicRow[], target: PicRow): { alike: PicRow[]; colours: PicRow[] } {
+function likePictures(all: PicRow[], target: PicRow): { alike: PicRow[]; colours: PicRow[] } {
   const alike: PicRow[] = [];
   const colours: PicRow[] = [];
   for (const p of all) {

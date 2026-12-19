@@ -47,7 +47,7 @@ export interface LedgerEntry {
   interrupted?: boolean;
 }
 
-export interface LedgerQuery {
+interface LedgerQuery {
   key?: string;
   /** Only entries since this long ago ("1h", "30m", "2d") or this ISO time. */
   since?: string;
@@ -144,7 +144,7 @@ function readJsonl(file: string): LedgerEntry[] {
 }
 
 /** Every entry this machine knows: its runs, the run going on, and what publishing brought back. */
-export function ledgerAll(root = process.cwd()): LedgerEntry[] {
+function ledgerAll(root = process.cwd()): LedgerEntry[] {
   const seen = new Set<string>();
   const out: LedgerEntry[] = [];
   for (const part of ['runs', 'open', 'shared']) {
@@ -217,17 +217,6 @@ export function closeLedgerFile(root: string, launch: string, interrupted = fals
 export async function closeRunLedger(root: string, _launchDir: string): Promise<void> {
   const launch = process.env.PLAYBLOCKS_LAUNCH_ID;
   if (launch) closeLedgerFile(root, launch);
-}
-
-/** Lines for an outage timeline: each key's entries over time, oldest first. */
-export function ledgerTimeline(entries: LedgerEntry[]): { key: string; at: string[] }[] {
-  const by = new Map<string, string[]>();
-  for (const e of entries) {
-    const l = by.get(e.key) ?? [];
-    l.push(e.at);
-    by.set(e.key, l);
-  }
-  return [...by].map(([key, at]) => ({ key, at: at.sort() }));
 }
 
 const recorded = new WeakSet<object>();

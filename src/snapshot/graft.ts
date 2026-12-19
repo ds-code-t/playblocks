@@ -9,7 +9,7 @@ import { ATTR, type SnapshotFile } from './model.ts';
 
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
-export interface GraftPlace {
+interface GraftPlace {
   /** The desktop node that shows the web content (a Document or a pane); none: the window itself. */
   host?: string;
   /** Where the page's (0, 0) is in the window, and the window pixels per page pixel. */

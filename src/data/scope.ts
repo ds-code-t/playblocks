@@ -33,7 +33,7 @@ export interface ValueMeta {
 
 let metaSeq = 0;
 /** A fresh fixed id for a value map entry. */
-export function nextValueId(): string {
+function nextValueId(): string {
   return `v${++metaSeq}`;
 }
 

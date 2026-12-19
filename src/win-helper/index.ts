@@ -58,7 +58,7 @@ export function helperSpawnOptions(): SpawnOptionsWithoutStdio {
 }
 
 /** A one-shot run, replaceable in tests: the program, one request line, its reply line. */
-export type OnceRunner = (
+type OnceRunner = (
   file: string,
   line: string,
   timeoutMs: number,

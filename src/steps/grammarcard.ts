@@ -27,7 +27,7 @@ const READ = {
 const BIG = new Set(['type', 'valuetype']);
 
 /** The version code of the grammar in force: changes when any word, template or profile word does. */
-export function grammarVersion(cwd: string, chain = profileChain()): string {
+function grammarVersion(cwd: string, chain = profileChain()): string {
   const d = stepDefinitions(cwd, chain);
   return createHash('sha256')
     .update(JSON.stringify([d.templates, d.words]))
@@ -35,7 +35,7 @@ export function grammarVersion(cwd: string, chain = profileChain()): string {
     .slice(0, 12);
 }
 
-export const grammarCard = defineOp({
+const grammarCard = defineOp({
   name: 'grammar.card',
   summary:
     'The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes',
@@ -120,7 +120,7 @@ const STOP = new Set([
   'when',
 ]);
 
-export const grammarSuggest = defineOp({
+const grammarSuggest = defineOp({
   name: 'grammar.suggest',
   summary:
     'Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked from the registry of definitions: each word\'s key, its forms and aliases, and what it is (its explanation), each with its example; a writing aid that never reads a step',
@@ -183,7 +183,7 @@ export const grammarSuggest = defineOp({
   },
 });
 
-export const grammarWords = defineOp({
+const grammarWords = defineOp({
   name: 'grammar.words',
   summary:
     'Every definition of the program, from the one registry: words, templates, word kinds, element types, value types, states, settings, signals, triggers, services, secret fields and operations, each with what it is, an example and where it is defined (PlayBlocks, the project, a profile) or removed. Everything defined anywhere, or with --here what is in force for a profile. The one place to ask what exists',
@@ -253,7 +253,7 @@ export const grammarWords = defineOp({
   },
 });
 
-export const grammarExplain = defineOp({
+const grammarExplain = defineOp({
   name: 'grammar.explain',
   summary:
     "Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step",

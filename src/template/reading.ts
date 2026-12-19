@@ -83,7 +83,7 @@ export function nameForQuery(name: string): string {
  * Turn a path into the JSONata that reads it: every bare name backticked when it needs it,
  * filters and groups kept as written. users.order-items[0].(a - b) -> users.`order-items`[0].(a - b)
  */
-export function pathToQuery(src: string): string {
+function pathToQuery(src: string): string {
   const s = src.trim();
   let out = '';
   let i = 0;
@@ -172,7 +172,7 @@ export function toQuery(src: string): string {
 }
 
 /** The false words (batch 17's merged rule): exactly one of these, once cleaned, is false. */
-export const FALSE_WORDS = ['false', 'no', 'null', 'nil', 'undefined', 'none', 'off', 'nan'];
+const FALSE_WORDS = ['false', 'no', 'null', 'nil', 'undefined', 'none', 'off', 'nan'];
 
 const PAIRS: Record<string, string> = { '"': '"', "'": "'", '`': '`', '(': ')', '[': ']', '{': '}' };
 
@@ -195,7 +195,7 @@ function wholePair(t: string): boolean {
  * backticks, parentheses, brackets and braces peeled off both ends, any number of them, only true
  * pairs (`(no` keeps its bracket), then lowercased.
  */
-export function truthText(v: string): string {
+function truthText(v: string): string {
   let t = v.trim();
   while (wholePair(t)) t = t.slice(1, -1).trim();
   return t.toLowerCase();

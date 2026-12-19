@@ -32,7 +32,7 @@ export function defineCall(def: CallDefinition): CallDefinition {
   return def;
 }
 
-export function callsDir(cwd = process.cwd()): string {
+function callsDir(cwd = process.cwd()): string {
   return resolvePath(cwd, process.env.PLAYBLOCKS_CALLS_DIR ?? 'calls');
 }
 
@@ -177,7 +177,7 @@ export function resolveRequest(
 }
 
 const SECRET_HEADERS = /^(authorization|cookie|set-cookie|x-api-key|proxy-authorization)$/i;
-export const BODY_LIMIT = 8 * 1024;
+const BODY_LIMIT = 8 * 1024;
 
 function maskHeaders(h?: Record<string, string>): Record<string, string> | undefined {
   if (!h) return h;
@@ -219,7 +219,7 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
   }
 }
 
-export interface CallOptions extends AdapterOptions {
+interface CallOptions extends AdapterOptions {
   cwd?: string;
   /** Unfilled templates in the request: an error (default) or sent as written. */
   unresolved?: UnresolvedMode | 'allow';

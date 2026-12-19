@@ -19,14 +19,14 @@ import {
 } from './same.ts';
 import type { Snapshot } from './snapshot.ts';
 
-export type Strategy =
+type Strategy =
   | { kind: 'attr'; css: string }
   | { kind: 'role'; role: string; name: string; section?: string }
   | { kind: 'native'; path: string }
   | { kind: 'visual'; tag: string; text: string; box?: Box; hash?: string }
   | { kind: 'structure'; path: string };
 
-export interface Fingerprint {
+interface Fingerprint {
   tag: string;
   role: string;
   name: string;
@@ -68,7 +68,7 @@ export interface Identity {
 }
 
 /** How a replay found the element: which link of the identity chain found it. */
-export interface ReplayResult {
+interface ReplayResult {
   ref: string;
   by: 'live' | 'key' | 'text' | 'query';
   /** The entry of the trusted list that decided. */
@@ -226,7 +226,7 @@ function similar(a: string, b: string): number {
 }
 
 /** How close a node comes to the element a fingerprint describes (higher is closer): for failure messages only. */
-export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
+function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   let s = 0;
   if (n.role === f.role) s += 1.5;
   if (n.tag === f.tag) s += 0.5;

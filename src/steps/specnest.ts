@@ -6,7 +6,7 @@ import { unsureTypeForms } from '../describe/index.ts';
 import { checkItReach, handsDownSubject, type StepNode } from './itreach.ts';
 
 /** One pb() call in a file: its sentence, line, where its arguments span, and the calls inside it. */
-export interface SpecStep extends StepNode {
+interface SpecStep extends StepNode {
   line: number;
   start: number;
   end: number;

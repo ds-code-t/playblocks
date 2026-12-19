@@ -1,49 +1,15 @@
 // Remote machines: the machine server, the initiator's client, the relay, the queue
 // with slots and the desktop lease, the machines list with benching and load balancing, and the
 // machine installer.
-export { checkAllowEntry, ipAllowed, isLoopback } from './allow.ts';
-export { fingerprintOf, type MachineCert, sameFingerprint, selfSignedCert } from './cert.ts';
+export { ipAllowed } from './allow.ts';
+export { fingerprintOf, sameFingerprint, selfSignedCert } from './cert.ts';
+export { holderWords, MachineClient, type MachineEntry, type MachineProblem } from './client.ts';
+export { type HostFacts, hostFacts, quickFacts } from './facts.ts';
+export { checkGithubToken, forgetGithubAnswers } from './github.ts';
+export { MachineQueue } from './queue.ts';
+export { machineStateDir, startMachineServer } from './server.ts';
 export {
-  type ClientOptions,
-  type Connected,
-  holderWords,
-  MachineClient,
-  type MachineEntry,
-  type MachineProblem,
-  RemoteUiaBackend,
-  waitGranted,
-} from './client.ts';
-export { type HostFacts, hostFacts, mainIp, quickFacts, type Screen } from './facts.ts';
-export { checkGithubToken, forgetGithubAnswers, type GithubAnswer, type GithubRule } from './github.ts';
-export {
-  DEFAULT_LEASE_MS,
-  gridBusy,
-  type Holder,
-  type Lease,
-  MachineQueue,
-  type QueueAnswer,
-  type Ticket,
-  type TicketKind,
-} from './queue.ts';
-export { DEFAULT_RELAY_PORT, dialRelay, relayedSocket, type RunningRelay, startRelay } from './relay.ts';
-export {
-  type Control,
-  DEFAULT_MACHINE_PORT,
-  DESKTOP_CALLS,
-  MACHINE_COMMANDS,
-  type MachineServerOptions,
-  machineStateDir,
-  type RunningMachineServer,
-  setLocalPause,
-  startMachineServer,
-} from './server.ts';
-export {
-  BENCH_DEFAULTS,
-  type BenchSetting,
   type Candidate,
-  type MachineLook,
-  type MachineRecord,
-  type MachinesState,
   machinesStateFile,
   meets,
   noteProblem,
@@ -56,12 +22,6 @@ export {
   updateMachinesState,
   withFileLock,
 } from './machines.ts';
-export { playblocksVersion, playwrightVersion, versionMismatch } from './version.ts';
-export {
-  type InstallDeps,
-  type InstallOptions,
-  type InstallPlan,
-  installMachine,
-  serveArgs,
-} from './install.ts';
+export { playblocksVersion, versionMismatch } from './version.ts';
+export { type InstallDeps, installMachine } from './install.ts';
 export { ops } from './ops.ts';

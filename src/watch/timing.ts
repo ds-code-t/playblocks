@@ -1,6 +1,6 @@
 // The timing fields of a finished request, as milliseconds. Missing spans are left out.
 
-export interface TimingLike {
+interface TimingLike {
   domainLookupStart: number;
   domainLookupEnd: number;
   connectStart: number;

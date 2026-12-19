@@ -25,8 +25,8 @@ import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { rootOf } from './runsetup.ts';
 import { launchNameOf, type ReportPortalSetting, runSettings } from './settings.ts';
 
-export const RP_AGENT = '@reportportal/agent-js-playwright';
-export const RP_KEY_SECRET = 'reportPortalApiKey';
+const RP_AGENT = '@reportportal/agent-js-playwright';
+const RP_KEY_SECRET = 'reportPortalApiKey';
 
 /** What the agent is given, or why the block is off for this run. */
 export function agentConfig(

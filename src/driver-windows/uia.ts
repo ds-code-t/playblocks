@@ -140,7 +140,7 @@ const MSAA_TYPES: Record<number, string> = {
 };
 
 /** The type to read a node as: its own, or for a bare Pane, what MSAA or its window class says. */
-export function effectiveType(
+function effectiveType(
   n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole' | 'name'>,
 ): string {
   // A Custom element names its kind in its own type word: a grid's "row" and "cell" (Casita

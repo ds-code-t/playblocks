@@ -20,14 +20,14 @@ export function scriptVersion(steps: Pick<DiffStep, 'key' | 'hash' | 'def'>[]): 
 }
 
 /** file and line of a `file:line:hash` key. A key with no line stays whole. */
-export function stepPlace(key: string): { file: string; line: string } {
+function stepPlace(key: string): { file: string; line: string } {
   const parts = key.split(':');
   if (parts.length >= 3 && /^\d+$/.test(parts[parts.length - 2] ?? ''))
     return { file: parts.slice(0, -2).join(':'), line: parts[parts.length - 2] ?? '' };
   return { file: key, line: '' };
 }
 
-export interface Aligned {
+interface Aligned {
   /** Indexes into the two lists, in order. */
   matched: { a: number; b: number }[];
   onlyA: number[];
@@ -35,7 +35,7 @@ export interface Aligned {
 }
 
 /** Longest common subsequence on the step key. */
-export function align(a: { key: string }[], b: { key: string }[]): Aligned {
+function align(a: { key: string }[], b: { key: string }[]): Aligned {
   const n = a.length;
   const m = b.length;
   const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
@@ -69,7 +69,7 @@ export function durationApart(a: number, b: number, margin = 50): boolean {
   return gap > margin && gap > 0.5 * Math.min(a, b);
 }
 
-export interface Divergence {
+interface Divergence {
   versionA: string;
   versionB: string;
   otherDefinition: boolean;

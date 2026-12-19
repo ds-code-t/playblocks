@@ -1,7 +1,7 @@
 // The search tools: find (tier 1), narrow (tier 2), exact (tier 3), and
 // the analysis on demand. Thin layers over core.ts; every reply is lines with pointers, its size and
 // the exact next call (reply rules shared with the log tools).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   builtinIcon,
@@ -12,7 +12,7 @@ import {
   shotFile,
   VISUAL_DEFAULTS,
 } from '../records/index.ts';
-import { listLaunches, listRecords, reply, resultsDir, runOf } from '../record-tools/index.ts';
+import { listLaunches, reply, resultsDir, runOf } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { learnStructure, query, type Snapshot } from '../snapshot/index.ts';
 import { everything, itemsIn, pictureImage, ptrOf, scopeOf, snapshotFiles, snapshotOf } from './adapters.ts';
@@ -20,7 +20,7 @@ import { type Box, cropImg, hitLines, matcherOf, matchesInImage, searchText } fr
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
-export const findOp = defineOp({
+const findOp = defineOp({
   name: 'search.find',
   summary:
     'Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer',
@@ -55,7 +55,7 @@ export const findOp = defineOp({
   },
 });
 
-export const narrowOp = defineOp({
+const narrowOp = defineOp({
   name: 'search.narrow',
   summary:
     'Search inside one pointer: a test (r1a2b), a step (r1a2b/st9), an entry and what is inside it (r1a2b/e12), a span (r1a2b/e10..e40), a time range (r1a2b/t1000..5000), a snapshot or a node (snap:<key>/n12), a picture region (img:<id>@x,y,w,h)',
@@ -138,7 +138,7 @@ function fieldFilter(q: string): (e: import('../records/index.ts').Entry) => boo
     });
 }
 
-export const exactOp = defineOp({
+const exactOp = defineOp({
   name: 'search.exact',
   summary:
     'The source\'s own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>)',
@@ -242,7 +242,7 @@ function findPicture(results: string, id: string): string {
   throw new PbError('E_NOT_FOUND', `no picture img:${id}`);
 }
 
-export const analyzeRunOp = defineOp({
+const analyzeRunOp = defineOp({
   name: 'analyze.run',
   summary:
     'The analysis after a test (classic, no neural net): template changes by the three rules (new template, count above the baseline, unseen pair), slow steps, failure group, visual changes; information, never an alert',
@@ -268,7 +268,7 @@ export const analyzeRunOp = defineOp({
   },
 });
 
-export const analyzeStructureOp = defineOp({
+const analyzeStructureOp = defineOp({
   name: 'analyze.structure',
   summary:
     "Across earlier snapshots of an app: its repeating structures (groups, items, sections) and which attributes are stable or not, from the profile builder's structure code; information only",
@@ -302,5 +302,3 @@ export const analyzeStructureOp = defineOp({
 });
 
 export const ops: OpDef[] = [findOp, narrowOp, exactOp, analyzeRunOp, analyzeStructureOp];
-
-export { listRecords, readdirSync };

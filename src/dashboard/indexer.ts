@@ -17,7 +17,7 @@ import { listLaunches, listRecords } from '../record-tools/index.ts';
 
 export const SCHEMA_VERSION = '8';
 
-export const SCHEMA = `
+const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
   passed INTEGER, failed INTEGER, skipped INTEGER, flaky INTEGER, rerun_of TEXT, source TEXT,
   node_v TEXT, playwright_v TEXT, playblocks_v TEXT, name TEXT, initiator TEXT, user TEXT, interrupted INTEGER);
@@ -475,7 +475,7 @@ export const RUN_TABLES = ['steps', 'logs', 'targets', 'pictures', 'styles', 'co
 export const LIGHT_ERROR_LINES = 3;
 
 /** The folder of the runs' own files beside a light index. */
-export const RUN_FILES_DIR = 'details';
+const RUN_FILES_DIR = 'details';
 /** Where a run's own file sits beside a light index: `details/<run id>.db`. */
 export function runFile(indexFile: string, run: string): string {
   const parts = run.split('/');

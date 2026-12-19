@@ -11,7 +11,7 @@ import { currentSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 
 /** How long an unchanged capture is reused (ms). */
-export const CAPTURE_REUSE_MS = 750;
+const CAPTURE_REUSE_MS = 750;
 
 interface Kept {
   key: string;

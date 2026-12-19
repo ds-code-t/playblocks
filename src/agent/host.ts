@@ -11,16 +11,11 @@ import {
   forgetHost,
   forward,
   type HostInfo,
-  type HostProbe,
   hostFile,
-  hostRunning,
   hostSpawnOptions,
   type InvokeRequest,
   probeHost,
   readHost,
-  type StopOptions,
-  type StopReason,
-  type StopResult,
   stopHost,
   writeHost,
 } from './client.ts';
@@ -59,14 +54,14 @@ export function pageRefusal(op: string): Envelope {
   };
 }
 
-export interface Mount {
+interface Mount {
   prefix: string;
   handle(req: IncomingMessage, res: Res, url: URL): boolean | Promise<boolean>;
   close?(): void;
 }
 
 /** The token from the x-pb-token header, a ?t= parameter, or the pb_t cookie that ?t= sets. */
-export function tokenOf(req: IncomingMessage, url: URL): string | undefined {
+function tokenOf(req: IncomingMessage, url: URL): string | undefined {
   const h = req.headers['x-pb-token'];
   if (typeof h === 'string') return h;
   const q = url.searchParams.get('t');
@@ -353,16 +348,11 @@ export {
   forgetHost,
   forward,
   type HostInfo,
-  type HostProbe,
   hostFile,
-  hostRunning,
   hostSpawnOptions,
   type InvokeRequest,
   probeHost,
   readHost,
-  type StopOptions,
-  type StopReason,
-  type StopResult,
   stopHost,
   writeHost,
 };

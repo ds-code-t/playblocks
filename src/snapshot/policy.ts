@@ -13,9 +13,9 @@ export type Field = 'role' | 'name' | 'text' | 'value' | 'box' | 'states';
  * longest: the longest text wins (a source that cut it loses to one that did not).
  * escalate: as choose, and a disagreement also asks for a deeper source (pixels, OCR).
  */
-export type Rule = 'choose' | 'coalesce' | 'longest' | 'escalate';
+type Rule = 'choose' | 'coalesce' | 'longest' | 'escalate';
 
-export interface FieldPolicy {
+interface FieldPolicy {
   rule: Rule;
   /** Source precedence, strongest first. Sources not listed come after, in the order given. */
   order: string[];
@@ -23,7 +23,7 @@ export interface FieldPolicy {
 
 const TREE = ['dom', 'devtools-closed', 'domsnapshot', 'uia', 'ax-mac', 'atspi'];
 
-export const POLICY: Record<Field, FieldPolicy> = {
+const POLICY: Record<Field, FieldPolicy> = {
   // An author's override first; then the structure; a role refined from the window class beats a
   // generic one (that refinement runs as a classifier before the merge); pixels and OCR last.
   role: {
@@ -42,7 +42,7 @@ export interface Candidate<T = unknown> {
   value: T | undefined;
 }
 
-export interface Resolved<T = unknown> {
+interface Resolved<T = unknown> {
   value: T | undefined;
   from?: string;
   /** Every source's value, kept when sources disagree. */
@@ -55,7 +55,7 @@ export interface Resolved<T = unknown> {
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 
 /** Values that count as the same: equal JSON, or text equal after spaces and case. */
-export function sameValue(a: unknown, b: unknown): boolean {
+function sameValue(a: unknown, b: unknown): boolean {
   if (typeof a === 'string' && typeof b === 'string')
     return a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
   if (Array.isArray(a) && Array.isArray(b))

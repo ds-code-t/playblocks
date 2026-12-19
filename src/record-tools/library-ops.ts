@@ -26,7 +26,7 @@ async function withLibrary<T>(ctx: OpContext, fn: (lib: Library) => T): Promise<
   }
 }
 
-export const libraryLog = defineOp({
+const libraryLog = defineOp({
   name: 'library.log',
   summary: 'The project library history: launches, runs, and edits (newest first)',
   tags: READ,
@@ -43,7 +43,7 @@ export const libraryLog = defineOp({
     })),
 });
 
-export const libraryDiff = defineOp({
+const libraryDiff = defineOp({
   name: 'library.diff',
   summary: 'What a launch changed against its Git commit (the uncommitted changes it ran with)',
   tags: READ,
@@ -57,7 +57,7 @@ export const libraryDiff = defineOp({
     ),
 });
 
-export const libraryRestore = defineOp({
+const libraryRestore = defineOp({
   name: 'library.restore',
   summary: 'Write the project files as a launch (or a branch) ran them into a folder',
   tags: WRITE,
@@ -77,7 +77,7 @@ export const libraryRestore = defineOp({
     }),
 });
 
-export const libraryBranch = defineOp({
+const libraryBranch = defineOp({
   name: 'library.branch',
   summary: 'Start a branch at a launch, for edits made from one of its runs',
   tags: WRITE,
@@ -89,7 +89,7 @@ export const libraryBranch = defineOp({
     withLibrary(ctx, (lib) => ({ branch: branchFrom(lib, i.launch, i.name) })),
 });
 
-export const libraryExport = defineOp({
+const libraryExport = defineOp({
   name: 'library.export',
   summary: 'Pack the project library and the files kept beside it into one portable zip',
   tags: WRITE,

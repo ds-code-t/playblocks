@@ -28,7 +28,7 @@ import {
 import type { UiaNode } from './uia.ts';
 
 /** A word read by OCR: its text, its line, and its box in screen pixels. */
-export interface OcrWord {
+interface OcrWord {
   text: string;
   line: string;
   rect: [number, number, number, number];
@@ -114,7 +114,7 @@ export type HelperSpawn = (
 ) => ChildProcessWithoutNullStreams;
 
 /** Per-command time limits in ms: long enough for a slow app, short enough not to hang a session. */
-export function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number {
+function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number {
   if (cmd === 'attach' || cmd === 'tree') return 120_000;
   if (cmd === 'ocr' || cmd === 'ocrfile') return 60_000;
   if (cmd === 'text' || cmd === 'paste') return 30_000 + 200 * String(args.text ?? '').length;

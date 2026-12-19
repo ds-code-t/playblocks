@@ -19,7 +19,7 @@ export interface Production {
   id: string;
 }
 
-export interface Conflict {
+interface Conflict {
   kind: 'shift-reduce' | 'reduce-reduce';
   /** The terminal on which two actions are possible. */
   on: string;
@@ -47,7 +47,7 @@ export interface Tables {
   first: Map<string, Set<string>>;
 }
 
-export const END = '$end';
+const END = '$end';
 const START = "$start'";
 
 const MAX_RHS = 64;
@@ -540,7 +540,7 @@ export interface Node {
   children: (Node | Token)[];
 }
 
-export type ParseResult =
+type ParseResult =
   | { ok: true; tree: Node }
   | { ok: false; at: number; got: Token | undefined; expected: string[] };
 

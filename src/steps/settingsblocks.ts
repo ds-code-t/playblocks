@@ -14,7 +14,7 @@ import { PbError } from '../registry/index.ts';
 import { addSecret } from '../template/index.ts';
 import { currentSettings, onCheckServices } from './settings.ts';
 
-export interface SettingsField {
+interface SettingsField {
   type: 'text' | 'number' | 'boolean' | string[];
   help?: string;
   default?: unknown;
@@ -23,7 +23,7 @@ export interface SettingsField {
   env?: string;
 }
 
-export interface SettingsBlockDef {
+interface SettingsBlockDef {
   key: string;
   name: string;
   help?: string;
@@ -37,7 +37,7 @@ export interface SettingsBlockDef {
 }
 
 /** The ReportPortal block, as a definition like any other. */
-export const REPORTPORTAL_BLOCK: SettingsBlockDef = {
+const REPORTPORTAL_BLOCK: SettingsBlockDef = {
   key: 'reportPortal',
   name: 'ReportPortal',
   builtIn: true,

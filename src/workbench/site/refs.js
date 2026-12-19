@@ -3,7 +3,8 @@
    level of escaping per pass and show as a new name (P7). Each reference is unescaped, then
    de-duplicated on its plain text. */
 (() => {
-  const REF = /\{\{\s*([^}|]+?)\s*(?:\|[^}]*)?\}\}/g;
+  // A reference as the template module reads one: no space just inside a brace, on one line.
+  const REF = /\{\{(?!\s)([^{}\r\n]*?[^{}\s])\}\}/g;
   /** Undo JSON string escaping, however many levels deep. */
   function unescapeAll(s) {
     let prev;

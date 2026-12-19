@@ -3,7 +3,7 @@
 // writes [redacted], the recorder writes {{secret:value}}. In-page code cannot import, so the
 // capture and the overlay carry this same function's text; src/driver/secret.test.ts checks they
 // match it exactly.
-export interface FieldLike {
+interface FieldLike {
   nodeType?: number;
   id?: string;
   getAttribute(name: string): string | null;

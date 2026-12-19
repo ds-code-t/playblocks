@@ -1413,7 +1413,7 @@
         if (sc.plurals?.[c]) types.push(cap(sc.plurals[c]));
       }
       vocab = W.vocabulary({
-        words: [...(sc.spellings || []), ...(sc.states || [])],
+        words: sc.spellings || [],
         verbs: (sc.verbs || []).flatMap((v) => [v.verb, ...(v.words || [])]),
         types: [...types, 'Element', 'Elements', ...KEYS],
         actors: (sc.actors || []).map((a) => a.name ?? a),

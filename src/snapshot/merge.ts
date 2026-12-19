@@ -27,7 +27,7 @@ export interface SourceRecord {
   box?: Box;
 }
 
-export interface MergeResult {
+interface MergeResult {
   file: SnapshotFile;
   matched: number;
   added: number;

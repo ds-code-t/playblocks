@@ -3,25 +3,25 @@
 // heavy dependencies are imported inside handlers).
 import { type OpDef, Registry } from '../registry/index.ts';
 
-type Loader = () => Promise<{ ops: OpDef[] }>;
+type Loader = () => Promise<OpDef[]>;
 
 export const MODULE_LOADERS: Record<string, Loader> = {
-  cli: () => import('./ops.ts'),
-  config: () => import('../config/index.ts'),
-  template: () => import('../template/index.ts'),
-  'record-tools': () => import('../record-tools/index.ts'),
-  calls: () => import('../calls/index.ts'),
-  describe: () => import('../describe/index.ts'),
-  snapshot: () => import('../snapshot/index.ts'),
-  agent: () => import('../agent/index.ts'),
-  mcp: () => import('../mcp/index.ts'),
-  dashboard: () => import('../dashboard/index.ts'),
-  workbench: () => import('../workbench/index.ts'),
-  steps: () => import('../steps/index.ts'),
-  sandbox: () => import('../sandbox/index.ts'),
-  search: () => import('../search/index.ts'),
-  remote: () => import('../remote/index.ts'),
-  backbone: () => import('../backbone/index.ts'),
+  cli: async () => (await import('./ops.ts')).ops,
+  config: async () => (await import('../config/index.ts')).ops,
+  template: async () => (await import('../template/index.ts')).ops,
+  'record-tools': async () => (await import('../record-tools/index.ts')).ops,
+  calls: async () => (await import('../calls/index.ts')).ops,
+  describe: async () => (await import('../describe/index.ts')).ops,
+  snapshot: async () => (await import('../snapshot/index.ts')).ops,
+  agent: async () => (await import('../agent/index.ts')).ops,
+  mcp: async () => (await import('../mcp/index.ts')).ops,
+  dashboard: async () => (await import('../dashboard/index.ts')).ops,
+  workbench: async () => (await import('../workbench/index.ts')).ops,
+  steps: async () => (await import('../steps/index.ts')).ops,
+  sandbox: async () => (await import('../sandbox/index.ts')).ops,
+  search: async () => (await import('../search/index.ts')).ops,
+  remote: async () => (await import('../remote/index.ts')).ops,
+  backbone: async () => (await import('../backbone/index.ts')).ops,
 };
 
 /** First op-name segment -> owning module. */
@@ -166,6 +166,6 @@ export async function loadRegistry(opWords?: string[]): Promise<Registry> {
   const keys = owner
     ? [...new Set(['cli', ...(Array.isArray(owner) ? owner : [owner])])]
     : Object.keys(MODULE_LOADERS);
-  for (const k of keys) reg.add(...(await MODULE_LOADERS[k]()).ops);
+  for (const k of keys) reg.add(...(await MODULE_LOADERS[k]()));
   return reg;
 }

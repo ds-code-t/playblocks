@@ -87,7 +87,7 @@ export interface SameFacts {
 }
 
 /** Which candidate is the element, and by which link of the chain; or several; or none. */
-export type SameAnswer =
+type SameAnswer =
   | { at: number; by: 'live' | 'key' | 'text' | 'query'; via?: string; note?: string }
   | { several: number[] }
   | { none: true };
@@ -168,7 +168,7 @@ export interface GroupKey {
 }
 
 /** The keys of an element's member, taken when it is picked. */
-export interface KeysTaken {
+interface KeysTaken {
   /** Its place inside its member. */
   at: string;
   /** Its member's kind: the member's tag, and for an element in no member, `|` and its role. */
@@ -186,7 +186,7 @@ export interface KeysTaken {
 }
 
 /** What the key book needs: the member and container selectors, the trusted list, and the limits. */
-export interface BookConfig {
+interface BookConfig {
   member: string;
   container: string;
   order: string[];

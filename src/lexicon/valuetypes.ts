@@ -144,7 +144,7 @@ export function useBlanks(f: () => string[]): void {
 }
 
 /** Whether a value is blank: nothing, or one of the blank writings (case not counted, spaces trimmed). */
-export function isBlank(v: unknown): boolean {
+function isBlank(v: unknown): boolean {
   if (v === undefined || v === null) return true;
   if (typeof v !== 'string') return false;
   const t = v.trim().toLowerCase();
@@ -171,11 +171,11 @@ export function unreadable(v: unknown, name: string, msg?: string, cause?: strin
 }
 
 /** Where a failure that only a locale would settle points. */
-export const NO_LOCALE =
+const NO_LOCALE =
   "this may be because the project has no locale: choose one in the Locale list at the top of the project profile in the Workbench (or include one in profiles/default/profile.ts: includes: ['builtin:us'])";
 
 /** Whether a value that cannot be read as a type would be read under some locale. */
-export function readsWithALocale(v: unknown, name: string): boolean {
+function readsWithALocale(v: unknown, name: string): boolean {
   const now = localeNow;
   if (now().decimalMark || now().dateOrder) return false;
   try {
@@ -478,7 +478,7 @@ function zipIn(state: string): string {
  * only where the locale gives the decimal mark. A group of thousands is three digits. Undefined
  * when the text is not a number written that way.
  */
-export function readNumeral(text: string, mark = localeNow().decimalMark): number | undefined {
+function readNumeral(text: string, mark = localeNow().decimalMark): number | undefined {
   const m = /^([+-]?)([\d.,]*\d[\d.,]*|[.,]\d+)([eE][+-]?\d+)?$/.exec(text.trim());
   if (!m) return undefined;
   const body = m[2];
@@ -743,7 +743,7 @@ const stateCode = (s: string) => {
 let zipCities: Map<number, string> | undefined;
 let prefixCities: Map<number, Set<string>> | undefined;
 /** A place name as compared: case, dots and apostrophes aside, St, Ft and Mt spelt out. */
-export function placeKey(name: string): string {
+function placeKey(name: string): string {
   return name
     .toLowerCase()
     .replace(/[.'’]/g, '')
@@ -773,7 +773,7 @@ function cities(): Map<number, string> {
   return zipCities;
 }
 /** The place a US ZIP code belongs to (GeoNames), or undefined when the list does not have it. */
-export function zipCity(zip: string): string | undefined {
+function zipCity(zip: string): string | undefined {
   const m = /^(\d{5})(?:-\d{4})?$/.exec(zip.trim());
   return m ? cities().get(Number(m[1])) : undefined;
 }
@@ -782,7 +782,7 @@ export function zipCity(zip: string): string | undefined {
  * same first three digits (the same mail area: a neighbourhood's own name is often accepted there).
  * A code the list does not have fits any city.
  */
-export function cityFitsZip(city: string, zip: string): boolean {
+function cityFitsZip(city: string, zip: string): boolean {
   const own = zipCity(zip);
   if (own === undefined) return true;
   const key = placeKey(city);

@@ -33,7 +33,7 @@ const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], ef
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
 
 /** One row of the tree. */
-export interface DefNode {
+interface DefNode {
   name: string;
   /** Its stable pointer, without the "defs:" prefix: project/Pega/type/Dropdown. */
   pointer: string;
@@ -68,7 +68,7 @@ export interface DefNode {
   /** A word tag: whether the step menus offer the words carrying it. */
   menus?: boolean;
 }
-export type Mark = 'locked' | 'inherited' | 'own' | 'overrides' | 'removed';
+type Mark = 'locked' | 'inherited' | 'own' | 'overrides' | 'removed';
 
 const SHIPPED = 'PlayBlocks';
 const PROJECT = 'project';
@@ -175,7 +175,7 @@ async function inForce(ctx: OpContext, profile: string): Promise<Words> {
 }
 
 /** The mark of one entry in force in a profile. */
-export function markOf(e: DefEntry, profile: string): Mark {
+function markOf(e: DefEntry, profile: string): Mark {
   if (profile === SHIPPED) return 'locked';
   const inner = e.where[0];
   if (inner?.from === labelOf(profile)) return e.where.length > 1 ? 'overrides' : 'own';
@@ -371,7 +371,7 @@ const parse = (at?: string) =>
     .split('/')
     .filter(Boolean);
 
-export const defsTree = defineOp({
+const defsTree = defineOp({
   name: 'defs.tree',
   summary:
     'The profile editor, one level at a time: the profiles (PlayBlocks, the project, each folder nested), the kinds in force with counts, then each entry with its file and mark (locked, inherited, own, overrides, removed); a setting with its value, the layers that set it and whether it is run-wide',
@@ -403,7 +403,7 @@ export const defsTree = defineOp({
   },
 });
 
-export const defsUsage = defineOp({
+const defsUsage = defineOp({
   name: 'defs.usage',
   summary:
     'What changing an entry where it is defined would reach: the project and the profiles where that definition is the one in force, and the tests that run under them (at least)',
@@ -546,7 +546,7 @@ function routeOf(
   return undefined;
 }
 
-export const defsAdd = defineOp({
+const defsAdd = defineOp({
   name: 'defs.add',
   summary:
     "Add a definition to the project or a profile, written to the file that holds its kind there: words, templates and word kinds to the grammar file (profile.grammar), element types to the selector file (categories.set), value types to the value types file (valuetypes.save), settings and signals to the settings block (settings.set), services and secret fields to the profile's own services and secretFields, triggers as whenever lines in the profile's body. Each goes through the operation that owns the file, with that operation's checks (a word that would make a line read two ways is refused)",
@@ -630,7 +630,7 @@ export const defsAdd = defineOp({
  * registry (an element type from its selector file, a setting with its value) and written through
  * defs.add, with that operation's checks.
  */
-export const defsCopy = defineOp({
+const defsCopy = defineOp({
   name: 'defs.copy',
   summary:
     'Copy an entry into the project or a profile as its own (a built-in one overridden there, or one copied across from another profile): the definition as it is in force where it is now, written through defs.add; no link back to where it came from',
@@ -705,7 +705,7 @@ export const defsCopy = defineOp({
   },
 });
 
-export const defsChange = defineOp({
+const defsChange = defineOp({
   name: 'defs.change',
   summary:
     'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Words, types, templates and word kinds go through the profile\'s grammar (with what rests on them); map kinds (signals, whenever rows, verb ways, shortcuts, programs, icons, services) are written "off"; list kinds (causes, secret fields) get an entry replacing them; a setting gets PlayBlocks\' own value. Operations are never switched off',
@@ -839,7 +839,7 @@ async function defaultsNow(ctx: OpContext): Promise<Record<string, unknown>> {
     if (k !== 'channel') out[`playwright:use.${k}`] = v;
   return out;
 }
-export const defaultsChanges = defineOp({
+const defaultsChanges = defineOp({
   name: 'defs.changed',
   summary:
     'After a PlayBlocks upgrade, which of its own values (settings, Playwright defaults) changed since this project last saw them, then and now; --seen takes them as seen',

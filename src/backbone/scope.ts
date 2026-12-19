@@ -8,7 +8,7 @@
 //   - a line that ends with a colon hands what is in force at that point down to the lines under it.
 import type { Reading, ReadingNode } from './engine.ts';
 
-export interface OpenerScope {
+interface OpenerScope {
   opener: ReadingNode;
   /** How far it reaches: its sentence (a comma after it) or the line and the lines under it (a colon). */
   reach: 'sentence' | 'line';
@@ -31,12 +31,12 @@ export interface Under {
   modes: { mode: string; name?: string }[];
 }
 
-export interface StepScope extends Under {
+interface StepScope extends Under {
   at: number;
   step: ReadingNode;
 }
 
-export interface LineScope {
+interface LineScope {
   steps: StepScope[];
   /** For a line that ends with a colon: what the lines under it stand under. */
   down?: Under & { step?: ReadingNode };

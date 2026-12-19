@@ -15,7 +15,7 @@ import {
 } from '../watch/index.ts';
 import type { SessionManager } from './sessions.ts';
 
-export { diffDigest, hashText, type NamedHash, type StateDigest };
+export { diffDigest, type StateDigest };
 
 function sessionsOf(ctx: OpContext): SessionManager {
   const m = ctx.services.sessions as SessionManager | undefined;
@@ -153,10 +153,7 @@ async function pageDigest(page: Page): Promise<PageDigest> {
   });
 }
 
-export async function digestPage(
-  page: Page,
-  cookies: { name: string; value: string }[],
-): Promise<StateDigest> {
+async function digestPage(page: Page, cookies: { name: string; value: string }[]): Promise<StateDigest> {
   const inner = await pageDigest(page);
   return {
     ...inner,

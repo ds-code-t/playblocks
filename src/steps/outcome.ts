@@ -172,7 +172,7 @@ import type { IfItFails } from './modes.ts';
 
 export type { IfItFails };
 
-export interface Guarded<T> {
+interface Guarded<T> {
   ok: boolean;
   value?: T;
   error?: { message: string; code?: string };

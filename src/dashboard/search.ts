@@ -2,7 +2,7 @@
 // globalThis.PbSearch, in the browser and here alike.
 import './site/search.js';
 
-export interface SearchParts {
+interface SearchParts {
   set: Record<string, string>;
   not: Record<string, string>;
   text: string;
@@ -18,6 +18,5 @@ interface PbSearch {
 }
 
 export const search = (globalThis as unknown as { PbSearch: PbSearch }).PbSearch;
-export const SEARCH_KEYS = Object.keys(search.KEYS);
 export const parseSearch = (q: string): SearchParts => search.parseSearch(q);
 export const searchWhere: PbSearch['where'] = (s, now) => search.where(s, now);

@@ -10,17 +10,12 @@ export {
   catalogVersion,
   categoryList,
   type Holds,
-  packsInForce,
   setPackTypes,
   setProfileTypes,
   variantName,
-  type Route,
   ROUTES,
   typeDefinition,
   type Variant,
-  variantNames,
-  type WordSlot,
-  WORD_SLOTS,
   hasProjectCategory,
   categoryNames,
   categorySource,
@@ -36,9 +31,7 @@ export {
   narrowCategory,
   checkTypeName,
   checkCategories,
-  refFind,
   registerCategory,
-  type SlotKind,
   slotOf,
   type Variants,
   variantFind,
@@ -47,77 +40,25 @@ export {
   unregisterCategory,
   nearPixels,
   typeTags,
-  NEAR_PIXELS,
-  RELATION_SLOTS,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
-export {
-  ICON_MEANINGS,
-  ICON_PREFIXES,
-  type IconMeaning,
-  iconNamesOf,
-  meaningsOfName,
-  setProfileIconNames,
-} from './icons.ts';
+export { ICON_MEANINGS, iconNamesOf, meaningsOfName, setProfileIconNames } from './icons.ts';
 export { ops } from './ops.ts';
 export {
   clashMessage,
   type IncludeRef,
   includeName,
-  type ProfileClash,
   type ProfileFolder,
-  type ProfileType,
   type ResolvedProfile,
   readInclude,
   resolveProfile,
 } from './profiles.ts';
-export {
-  countMarkers,
-  PACKS,
-  type PackMarker,
-  packsOn,
-  type PlatformPack,
-  SEVERITY_SHAPES,
-} from './packs.ts';
+export { countMarkers, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
-export {
-  type Description,
-  formatDescription,
-  parseDescription,
-  quote,
-  type Relation,
-  STATES,
-  type Token,
-  tokenize,
-} from './parse.ts';
-export {
-  hasLineBreak,
-  type MatchHow,
-  type MatchMode,
-  namePattern,
-  normalizeText,
-  textMatches,
-} from './match.ts';
-export {
-  ACTION_ROLES,
-  ACTIONABLE,
-  NEW_STATE_NAMES,
-  NEW_STATES,
-  STATE_SLOTS,
-  type StateDef,
-  stateDef,
-} from './states.ts';
-export {
-  type Choice,
-  chooseAgain,
-  lineUp,
-  REFIND_MARGIN,
-  REFIND_MIN,
-  sameSignature,
-  scoreSignature,
-  type Signature,
-  similarText,
-} from './refind.ts';
+export { type Description, formatDescription, parseDescription, quote } from './parse.ts';
+export { hasLineBreak, type MatchMode, namePattern, normalizeText, textMatches } from './match.ts';
+export { ACTION_ROLES, ACTIONABLE, NEW_STATES, STATE_SLOTS, stateDef } from './states.ts';
+export { chooseAgain, type Signature } from './refind.ts';
 export {
   activeBranch,
   branchFor,
@@ -127,21 +68,9 @@ export {
   GLOBAL_PREFIXES,
   onActiveBranch,
   profileTree,
-  type RunPlace,
   setActiveBranch,
   setTreeNode,
-  type TreeNode,
   treeList,
   treeValue,
 } from './tree.ts';
-export {
-  MOUSE_PATHS,
-  SEVERITIES,
-  TYPE_KEYS,
-  TYPE_META,
-  TYPE_PARTS,
-  type TypePart,
-  WAIT_FOR,
-  WHERE,
-  WORD_MATCHES,
-} from './typeparts.ts';
+export { TYPE_KEYS, TYPE_META, TYPE_PARTS } from './typeparts.ts';

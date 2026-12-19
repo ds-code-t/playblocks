@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-export interface PruneOptions {
+interface PruneOptions {
   days?: number;
   /** Bytes, or text such as "2GB", "500 MB". */
   size?: number | string;

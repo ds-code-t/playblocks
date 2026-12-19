@@ -26,13 +26,13 @@ export function categoryOf(d: Description, holds?: Holds): Category | undefined 
 }
 
 /** States whose built-in meaning is visibility: they keep their own code unless a type's slot says. */
-export const SHOWN_STATES = new Set(['visible', 'displayed', 'invisible', 'hidden', 'present']);
+const SHOWN_STATES = new Set(['visible', 'displayed', 'invisible', 'hidden', 'present']);
 
 /**
  * A slot's value as a page tree: `builtin:<state>` names a built-in meaning (Option's displayed is
  * `builtin:pickable`), a query is a query, anything else a CSS selector (as type states were).
  */
-export function slotTree(value: string): PageTree | undefined {
+function slotTree(value: string): PageTree | undefined {
   const v = value.trim();
   const b = /^builtin:(\S+)$/.exec(v);
   if (b) return { op: 'operand', o: { k: 'state', s: b[1] } };
@@ -43,7 +43,7 @@ export function slotTree(value: string): PageTree | undefined {
 const builtinTree = (st: string): PageTree => ({ op: 'operand', o: { k: 'state', s: st } });
 
 /** What the run log says about where a state's meaning came from (only when not built in). */
-export interface SlotNote {
+interface SlotNote {
   state: string;
   from: string;
 }
@@ -97,20 +97,4 @@ export function stateTree(
 /** A locator chained on `loc` keeping only the elements the tree holds for (a "self" filter). */
 export function keep(loc: Locator, tree: PageTree): Locator {
   return loc.locator(`pb=${JSON.stringify({ ...tree, self: true })}`);
-}
-
-/**
- * The variant an element matched first ("depending on"), by its find rule; undefined when the
- * type has no variants or the element matches none.
- */
-export async function matchedVariant(el: Locator, type: string, holds?: Holds): Promise<string | undefined> {
-  for (const v of variantsOf(type, holds)) {
-    const t = pageTreeOf(v.find);
-    if (!t) continue;
-    const n = await keep(el.first(), t)
-      .count()
-      .catch(() => 0);
-    if (n > 0) return v.name;
-  }
-  return undefined;
 }

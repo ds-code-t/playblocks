@@ -26,7 +26,7 @@ const same = (a: PathPart[], b: PathPart[]) =>
   a.length === b.length && a.every((x, i) => String(x) === String(b[i]));
 
 /** Which format a text is in, from its first character. */
-export function formatOf(text: string): TextFormat {
+function formatOf(text: string): TextFormat {
   const t = text.trimStart();
   if (t.startsWith('<')) return 'xml';
   if (t.startsWith('{') || t.startsWith('[')) return 'json';
@@ -68,7 +68,7 @@ interface JSpan {
 }
 
 /** A JSON reader that keeps where each value sits. */
-export function jsonSpans(text: string): JSpan[] {
+function jsonSpans(text: string): JSpan[] {
   const spans: JSpan[] = [];
   let i = 0;
   const ws = () => {
@@ -235,7 +235,7 @@ function patchYaml(text: string, parts: PathPart[], c: TextChange): string {
 // ---------------------------------------------------------------- XML
 
 /** An XML node that remembers where it sits. Ranges are [start, end) offsets in the text. */
-export interface XmlNode {
+interface XmlNode {
   kind: 'element' | 'text' | 'comment' | 'cdata' | 'pi' | 'declaration' | 'doctype';
   name?: string;
   /** For elements: each attribute's value and where that value sits (inside the quotes). */
@@ -264,7 +264,7 @@ const esc = (s: string, attr = false) =>
 const local = (n: string) => n.slice(n.indexOf(':') + 1);
 
 /** Read XML keeping every piece and where it sits: comments, CDATA, PIs, the declaration, the doctype. */
-export function parseXmlWithRanges(xml: string): XmlNode {
+function parseXmlWithRanges(xml: string): XmlNode {
   const root: XmlNode = {
     kind: 'element',
     name: '#document',
@@ -379,7 +379,7 @@ const add = (out: Record<string, unknown>, k: string, v: unknown) => {
 };
 
 /** The XML as a tree: elements by local name, `@attr`, `#text`, and the special nodes. */
-export function xmlValue(n: XmlNode): unknown {
+function xmlValue(n: XmlNode): unknown {
   const out: Record<string, unknown> = {};
   for (const a of n.attrs ?? []) if (!a.name.startsWith('xmlns')) out[`@${local(a.name)}`] = a.value;
   const kids = n.children ?? [];

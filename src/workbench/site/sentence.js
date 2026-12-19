@@ -88,11 +88,14 @@ window.pbSentence = (() => {
   // ---- the words a menu offers, from the grammar in force ----
   /** How two phrases may be joined: the grammar's marks and joiners (the schema's phraseJoins). */
   const JOINS = () => window.pbSchema?.phraseJoins ?? [', then '];
-  /** Claims a check can make, each with whether it compares with a value. */
+  /**
+   * Claims a check can make, each with whether it compares with a value: the grammar's states, `is`
+   * with a value, and its comparing words as the schema serves them (their form after one thing).
+   */
   function claims() {
-    const states = (schema().states || []).slice(0, 24).map((s) => [` is ${s}`, false]);
-    const ops = (schema().ops || []).flatMap((o) => (o.words || []).map((w) => [` ${w} `, true]));
-    const all = [...states, [' is ', true], ...ops, [' exists', false], [' does not exist', false]];
+    const states = words('state').map((s) => [` is ${s}`, false]);
+    const compare = (schema().claims || []).map((c) => [c.takes ? ` ${c.claim} ` : ` ${c.claim}`, c.takes]);
+    const all = [...states, [' is ', true], ...compare];
     const seen = new Set();
     return all.filter(([w]) => !seen.has(w.trim()) && seen.add(w.trim()));
   }

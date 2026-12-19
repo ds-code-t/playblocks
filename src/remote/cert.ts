@@ -53,7 +53,7 @@ function ipBytes(ip: string): Buffer {
   return Buffer.from(groups.flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 0xff]));
 }
 
-export interface MachineCert {
+interface MachineCert {
   cert: string;
   key: string;
   /** SHA-256 of the certificate, as colon-separated upper-case hex (what Node shows). */

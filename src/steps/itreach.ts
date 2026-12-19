@@ -52,7 +52,7 @@ export function handsDownSubject(line: string, engine: Engine = stepEngine()): b
 }
 
 /** The `it` (or `them`) of a line with nothing named before it in the line, if there is one. */
-export function bareIt(line: string, engine: Engine = stepEngine()): string | undefined {
+function bareIt(line: string, engine: Engine = stepEngine()): string | undefined {
   const r = reading(line, engine);
   if (r === undefined) return undefined;
   const m = marks(r);

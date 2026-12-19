@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 export type TicketKind = 'slot' | 'exclusive' | 'desktop';
 
-export interface Holder {
+interface Holder {
   run: string;
   user: string;
   /** The initiator's name (the computer that started the run). */
@@ -23,7 +23,7 @@ export interface Holder {
   test?: string;
 }
 
-export interface Ticket extends Holder {
+interface Ticket extends Holder {
   id: string;
   kind: TicketKind;
   priority: number;
@@ -37,7 +37,7 @@ export interface Ticket extends Holder {
   force?: boolean;
 }
 
-export interface Lease extends Holder {
+interface Lease extends Holder {
   machine: string;
   takenAt: number;
   refreshedAt: number;
@@ -60,7 +60,7 @@ export interface QueueAnswer {
   tookFrom?: Holder;
 }
 
-export interface QueueOptions {
+interface QueueOptions {
   machine: string;
   slots: number;
   stateDir?: string;

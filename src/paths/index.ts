@@ -16,16 +16,7 @@ import { posix, relative, win32 } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { osOf, pathKind, pathProblem, type TargetOs, toPosix } from './kinds.ts';
 
-export {
-  osOf,
-  type PathKind,
-  pathKind,
-  pathProblem,
-  type TargetOs,
-  toPosix,
-  windowsArg,
-  windowsCommandLine,
-} from './kinds.ts';
+export { osOf, pathKind, pathProblem, type TargetOs, toPosix, windowsCommandLine } from './kinds.ts';
 
 /** This computer's OS. */
 export const LOCAL_OS: TargetOs = osOf(process.platform);

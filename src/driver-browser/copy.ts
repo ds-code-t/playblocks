@@ -8,7 +8,7 @@
 import type { Browser, CDPSession, Page } from '@playwright/test';
 import { isSecretField, isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
 
-export interface CopyOptions {
+interface CopyOptions {
   /** Stop expanding the tree after this many ms; the rest is marked as cut (default 3000). */
   budgetMs?: number;
   /** A container with more children than this is copied as plain markup, not walked (default 500). */
@@ -21,7 +21,7 @@ export interface CopyOptions {
   secretFields?: SecretFieldDef[] | false;
 }
 
-export interface CopyResult {
+interface CopyResult {
   html?: string;
   ms: number;
   frames: number;

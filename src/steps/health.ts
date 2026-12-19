@@ -19,7 +19,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import type { HealthItem } from './settings.ts';
 
-export type Moment = 'start' | 'launch' | 'end' | 'before';
+type Moment = 'start' | 'launch' | 'end' | 'before';
 
 export interface HealthResult {
   name: string;
@@ -33,7 +33,7 @@ export interface HealthResult {
 }
 
 /** What a check is given: the settings in force and where the project is. */
-export interface HealthContext {
+interface HealthContext {
   root: string;
   network: NetworkSettings;
   env?: NodeJS.ProcessEnv;

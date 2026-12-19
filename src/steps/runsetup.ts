@@ -12,7 +12,7 @@ import { launchNameOf, runSettings } from './settings.ts';
 import { recoverInterrupted } from './runrecover.ts';
 import { prepareRunForMachines } from './remote.ts';
 
-export const RUN_PREPARED = 'PLAYBLOCKS_RUN_PREPARED';
+const RUN_PREPARED = 'PLAYBLOCKS_RUN_PREPARED';
 
 /** The project's folder: what PlayBlocks' reporter was given, else the config file's folder. */
 export function rootOf(config: FullConfig): string {

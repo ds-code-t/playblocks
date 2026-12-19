@@ -30,10 +30,6 @@ export function setOverrides(list: Override[]): void {
   overrides.push(...list);
 }
 
-export function currentOverrides(): readonly Override[] {
-  return overrides;
-}
-
 /**
  * The definitions layer: the composite records only what sources
  * report, so overrides are never written into its facts. This returns the same capture with the
@@ -48,7 +44,7 @@ export function applyOverrides(file: SnapshotFile, list: readonly Override[] = o
 }
 
 /** The markup a Snapshot reads: the facts with the definitions layer laid on (the facts unchanged). */
-export function layeredHtml(file: SnapshotFile): string {
+function layeredHtml(file: SnapshotFile): string {
   const apply = file.layer?.overrides ?? [];
   const raw: SnapshotFile = { ...file, layer: undefined };
   if (!apply.length) return file.html;

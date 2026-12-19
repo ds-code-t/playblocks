@@ -27,7 +27,7 @@ export function guideChapters(): string[] {
 }
 
 /** The operations chapter: every operation of this installed version, from the registry. */
-export async function operationsChapter(): Promise<string> {
+async function operationsChapter(): Promise<string> {
   const reg = await loadRegistry();
   const lines = [
     '# Every operation',
@@ -61,7 +61,7 @@ export async function guidePage(chapter?: string): Promise<string> {
 }
 
 /** The pointer a consumer project keeps in its AGENTS.md and CLAUDE.md (never a copy of the guide). */
-export const POINTER = `## PlayBlocks
+const POINTER = `## PlayBlocks
 
 This project tests its app with PlayBlocks (Playwright tests whose steps are plain sentences, plus the Workbench, a separate tool). Before working on tests, read \`node_modules/playblocks/guide/README.md\` (or run \`npx playblocks agents guide\`): it matches the installed version and names the first tool and the chapter for each task. To isolate a failure, keep one session open and rerun one sentence with \`npx playblocks step "<sentence>"\` (\`--mode full\` for full access). \`session start --window "<title>"\` does not close that window when the session stops. The PlayBlocks MCP server is in \`.mcp.json\` (\`npx playblocks mcp\`). Nothing saved in a test may need the Workbench to run.
 `;
@@ -72,7 +72,7 @@ const OLD_START =
 const END = '<!-- playblocks:end -->';
 
 /** Put the pointer in a Markdown file, between markers, replacing an older PlayBlocks section. */
-export function writePointer(file: string): { file: string; updated: boolean } {
+function writePointer(file: string): { file: string; updated: boolean } {
   const block = `${START}\n${POINTER}${END}\n`;
   const was = existsSync(file) ? readFileSync(file, 'utf8') : '';
   let at = was.indexOf(START);

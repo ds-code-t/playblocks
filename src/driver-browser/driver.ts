@@ -36,7 +36,7 @@ import {
 useParser(parseMarkup);
 
 /** The snapshot's base: which reader built the tree, and why. */
-export interface BaseChoice {
+interface BaseChoice {
   base: 'domsnapshot' | 'walker';
   why: string;
   /** DOM nodes on the page, as DevTools counts them (when it was asked). */
@@ -46,7 +46,7 @@ export interface BaseChoice {
 const REFS = 'playblocks.refs';
 
 /** Turn a captured frame document into markup that can sit inside its <iframe> element. */
-export function frameMarkup(html: string): string {
+function frameMarkup(html: string): string {
   return html
     .replace(/^<html\b/, '<pb-frame')
     .replace(/<\/html>$/, '</pb-frame>')
@@ -838,7 +838,7 @@ export function browserKey(chord: string): string {
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** DOM nodes over which a page counts as huge: the walker reads it (viewport first) instead. */
-export const HUGE_NODES = 30_000;
+const HUGE_NODES = 30_000;
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

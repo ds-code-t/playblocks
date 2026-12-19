@@ -113,12 +113,12 @@ export function crop(img: Image, x: number, y: number, w: number, h: number): Im
 }
 
 /** Grey values (alpha composited on white), resized with area averaging to w x h. */
-export function grey(img: Image, w = img.width, h = img.height): Float64Array {
+function grey(img: Image, w = img.width, h = img.height): Float64Array {
   return channel(img, -1, w, h);
 }
 
 /** One channel (0 red, 1 green, 2 blue; -1 grey), alpha composited on white, resized to w x h. */
-export function channel(img: Image, ch: number, w = img.width, h = img.height): Float64Array {
+function channel(img: Image, ch: number, w = img.width, h = img.height): Float64Array {
   const out = new Float64Array(w * h);
   const sx = img.width / w;
   const sy = img.height / h;
@@ -242,16 +242,6 @@ export function spread(img: Image): number {
   let sq = 0;
   for (const v of g) sq += (v - mean) * (v - mean);
   return Math.sqrt(sq / g.length);
-}
-
-/**
- * Do the pixels agree with what the tree says is there? "blank" when a node
- * that claims text or a name shows one flat colour (nothing drawn: a locked desktop, a window not
- * painted yet), "agree" otherwise. Text against text needs OCR, a plugin.
- */
-export function pixelsAgree(img: Image, claimsText: boolean): { verdict: 'agree' | 'blank'; spread: number } {
-  const s = Math.round(spread(img) * 10) / 10;
-  return { verdict: claimsText && s < 2 ? 'blank' : 'agree', spread: s };
 }
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {

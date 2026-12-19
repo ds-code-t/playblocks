@@ -49,7 +49,7 @@ export function durationMs(text: unknown): number {
 }
 
 /** A time from ISO text, epoch ms, or a word. */
-export function timeOf(v: unknown): Date {
+function timeOf(v: unknown): Date {
   if (v === undefined || v === null || v === '' || v === 'now') return new Date();
   if (v instanceof Date) return v;
   if (typeof v === 'number') return new Date(v);
@@ -73,7 +73,7 @@ export function timeOf(v: unknown): Date {
 }
 
 /** time plus a duration; months and years move the calendar ("1 month" from Jan 31 is the end of February). */
-export function addTime(t: unknown, what: unknown): string {
+function addTime(t: unknown, what: unknown): string {
   const d = new Date(timeOf(t));
   let text = String(what);
   for (const m of text.matchAll(/([+-]?\d+)\s*(months?|years?|mo|y)\b/gi)) {
@@ -126,7 +126,7 @@ function partsIn(d: Date, zone = 'UTC') {
  * hh, h, a, mm, ss, SSS, XXX (offset), and 'quoted text'. "iso" gives ISO text with the
  * zone's offset; "epoch" gives milliseconds.
  */
-export function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | number {
+function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | number {
   const d = timeOf(t);
   if (pattern === 'epoch') return d.getTime();
   const p = partsIn(d, zone);
@@ -158,7 +158,7 @@ export function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | 
 }
 
 /** Milliseconds as words: 9000000 -> "2 hours 30 minutes". */
-export function humanDuration(ms: unknown): string {
+function humanDuration(ms: unknown): string {
   let n = Math.abs(Number(ms));
   const out: string[] = [];
   for (const [u, f] of [
@@ -179,7 +179,7 @@ const isWeekend = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** True on a weekday that is not one of the holidays (a list of yyyy-mm-dd dates). */
-export function isBusinessDay(t: unknown, holidays: unknown = []): boolean {
+function isBusinessDay(t: unknown, holidays: unknown = []): boolean {
   const d = timeOf(t);
   const off = new Set(
     (Array.isArray(holidays) ? holidays : [holidays]).filter(Boolean).map((h) => ymd(timeOf(h))),
@@ -188,7 +188,7 @@ export function isBusinessDay(t: unknown, holidays: unknown = []): boolean {
 }
 
 /** n business days later (or earlier, for a negative n), skipping weekends and holidays. */
-export function addBusinessDays(t: unknown, n: unknown, holidays: unknown = []): string {
+function addBusinessDays(t: unknown, n: unknown, holidays: unknown = []): string {
   const d = new Date(timeOf(t));
   let left = Math.trunc(Number(n));
   const step = left < 0 ? -1 : 1;
@@ -200,19 +200,19 @@ export function addBusinessDays(t: unknown, n: unknown, holidays: unknown = []):
 }
 
 /** The next business day on or after a time. */
-export function businessDayOnOrAfter(t: unknown, holidays: unknown = []): string {
+function businessDayOnOrAfter(t: unknown, holidays: unknown = []): string {
   const d = new Date(timeOf(t));
   while (!isBusinessDay(d, holidays)) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString();
 }
 
 /** Milliseconds from a to b. */
-export function timeBetween(a: unknown, b: unknown): number {
+function timeBetween(a: unknown, b: unknown): number {
   return timeOf(b).getTime() - timeOf(a).getTime();
 }
 
 /** True when two times are within a margin of each other ("5 minutes"). */
-export function withinTime(a: unknown, b: unknown, margin: unknown): boolean {
+function withinTime(a: unknown, b: unknown, margin: unknown): boolean {
   return Math.abs(timeBetween(a, b)) <= durationMs(margin);
 }
 

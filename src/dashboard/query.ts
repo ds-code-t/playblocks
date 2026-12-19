@@ -30,7 +30,7 @@ export async function openIndex(ctx: OpContext): Promise<Db> {
 const iso = (ms: unknown) =>
   typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
 
-export { parseSearch, SEARCH_KEYS } from './search.ts';
+export { parseSearch } from './search.ts';
 
 export const queryOp = defineOp({
   name: 'dashboard.query',

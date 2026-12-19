@@ -14,17 +14,15 @@ import {
 } from '../data/index.ts';
 import { formatExpr, parseExpr, resolve } from './index.ts';
 
-test('the expression grammar: values, lists, objects, functions, pipes, escapes', () => {
+test('the expression grammar: values, lists, objects, functions, escapes', () => {
   const round = (s: string) => formatExpr(parseExpr(s));
-  assert.equal(round('orderId | all'), 'orderId | all');
   assert.equal(round('firstNonEmpty(user.name, "Guest")'), 'firstNonEmpty(user.name, "Guest")');
   assert.equal(round('run,data:users.admin.name'), 'run,data:users.admin.name');
   assert.equal(round('[1, "two", true, null, {a: 1}]'), '[1, "two", true, null, {a: 1}]');
-  assert.equal(round('orderId | default("none")'), 'orderId | default("none")');
   assert.equal(round('a\\|b'), 'a\\|b', 'an escaped pipe stays in the key');
   assert.equal(round('"say \\"hi\\""'), '"say \\"hi\\""');
   assert.deepEqual(parseExpr('\'say "hi"\''), { t: 'lit', v: 'say "hi"' });
-  assert.throws(() => parseExpr('a |'), /a function name/);
+  assert.throws(() => parseExpr('a | all'), /unexpected|\|/);
   assert.throws(() => parseExpr('"open'), /closing/);
   assert.throws(() => parseExpr('a\\'), /after the backslash/);
   assert.throws(() => parseExpr('nope,file:x'), /known layers/);

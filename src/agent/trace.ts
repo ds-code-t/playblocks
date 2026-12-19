@@ -2,14 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
-export interface TraceEvent {
+interface TraceEvent {
   name?: string;
   dur?: number;
   args?: { url?: string; data?: { url?: string } };
 }
 
 /** Events from a trace file Chrome wrote (an array, or an object with traceEvents). */
-export function traceEvents(json: unknown): TraceEvent[] {
+function traceEvents(json: unknown): TraceEvent[] {
   if (Array.isArray(json)) return json as TraceEvent[];
   const events = (json as { traceEvents?: TraceEvent[] } | null)?.traceEvents;
   return events ?? [];

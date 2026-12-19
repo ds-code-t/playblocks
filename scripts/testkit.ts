@@ -26,7 +26,7 @@ import { readHost, stopHost } from '../src/agent/client.ts';
 export const REPO = resolve(import.meta.dirname, '..');
 
 /** Anything with node:test's `after`, such as the test context `t`. */
-export interface Cleanup {
+interface Cleanup {
   after(fn: () => unknown): void;
 }
 
@@ -121,7 +121,7 @@ function leftHostPid(dir: string): number | undefined {
  * folder. A host that does not answer is ended. An in-process Workbench (this test's own pid) is
  * the test's to stop. `scripts/check-leaks.ts` catches any host this does not.
  */
-export async function stopLeftHost(dir: string): Promise<void> {
+async function stopLeftHost(dir: string): Promise<void> {
   const pid = leftHostPid(dir);
   if (!pid) return;
   try {

@@ -16,7 +16,7 @@ import { workbenchLaunch } from './launch.ts';
 import { runTests } from './runner.ts';
 import { runSuite, suiteDefinition, suiteGrep, suiteNames } from './suite.ts';
 
-export const configShow = defineOp({
+const configShow = defineOp({
   name: 'config.show',
   summary: 'Show the merged configuration and where each value came from',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -27,7 +27,7 @@ export const configShow = defineOp({
   },
 });
 
-export const testRun = defineOp({
+const testRun = defineOp({
   name: 'test',
   summary: 'Run Playwright tests with the PlayBlocks defaults merged with the project config',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -145,7 +145,7 @@ export function suggestWorkers(m: { cores: number; freeGb: number; load: number 
   return Math.max(1, Math.min(byCores, byMemory));
 }
 
-export const machineOp = defineOp({
+const machineOp = defineOp({
   name: 'machine',
   summary:
     'This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given)',
@@ -167,7 +167,7 @@ export const machineOp = defineOp({
   },
 });
 
-export const suiteRun = defineOp({
+const suiteRun = defineOp({
   name: 'suite.run',
   summary: 'Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -183,7 +183,7 @@ export const suiteRun = defineOp({
   },
 });
 
-export const suiteShow = defineOp({
+const suiteShow = defineOp({
   name: 'suite.show',
   summary: 'Show what a suite picks and the filter it runs with',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -194,7 +194,7 @@ export const suiteShow = defineOp({
   },
 });
 
-export const suiteList = defineOp({
+const suiteList = defineOp({
   name: 'suite.list',
   summary: 'The suites in the data tree (data/suites/)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -205,7 +205,7 @@ export const suiteList = defineOp({
 });
 
 /** What a Playwright project sets, for the Workbench's panel. */
-export const projectsList = defineOp({
+const projectsList = defineOp({
   name: 'projects.list',
   summary:
     "The project's Playwright projects (profiles) and what each sets: browser, base URL, screen, device traits, workers, PlayBlocks settings. Run them with test --project a,b",
@@ -310,7 +310,7 @@ const PW_FROM: Record<string, { tag: string; mark: 'own' | 'inherited' | 'locked
 /** What PlayBlocks needs to run at all (its reporter, its run start and end, what it never reads as tests). */
 const PW_NEEDED = new Set(['reporter', 'globalSetup', 'globalTeardown', 'testIgnore']);
 
-export const pwconfigOptions = defineOp({
+const pwconfigOptions = defineOp({
   name: 'pwconfig.options',
   summary:
     "Every option the installed Playwright supports: plain name, value, where it comes from (your file, default, needed to run, Playwright's default), its description, whether it is General",
@@ -354,7 +354,7 @@ export const pwconfigOptions = defineOp({
   },
 });
 
-export const pwconfigReset = defineOp({
+const pwconfigReset = defineOp({
   name: 'pwconfig.reset',
   summary:
     "Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again",

@@ -7,7 +7,7 @@ import { type Hub, PAGE_DEFAULT_OPS, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' } as const;
 
-export const hostServe = defineOp({
+const hostServe = defineOp({
   name: 'host.serve',
   summary: 'Run the local session host in this terminal (the CLI starts one on demand)',
   tags,
@@ -19,7 +19,7 @@ export const hostServe = defineOp({
   },
 });
 
-export const hostStop = defineOp({
+const hostStop = defineOp({
   name: 'host.stop',
   summary: 'Stop the local session host and its sessions',
   tags,
@@ -37,7 +37,7 @@ const pageTags = {
   effect: 'write',
 } as const;
 
-export const pagePublish = defineOp({
+const pagePublish = defineOp({
   name: 'page.publish',
   summary:
     'Serve a one-off page for the person (a form, a comparison, a report) from the hub; it can only call registry ops. Returns its link',
@@ -76,7 +76,7 @@ export const pagePublish = defineOp({
   },
 });
 
-export const pageRemove = defineOp({
+const pageRemove = defineOp({
   name: 'page.remove',
   summary: 'Stop serving a generated page (all pages go when the hub stops)',
   tags: pageTags,

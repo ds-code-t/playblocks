@@ -2,12 +2,10 @@
 // knowledge of snapshots, logs or screens. Reusable on its own; adapters live with the sources.
 export {
   type Box,
-  context,
   cropImg,
   findInImage,
   matchesInImage,
   flat,
-  type Hit,
   hitLines,
   type Img,
   matcherOf,

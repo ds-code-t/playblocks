@@ -32,7 +32,7 @@ import { parseSpec, stepsInScope } from '../src/workbench/spec.ts';
 const posix = (p: string): string => p.split(sep).join('/');
 
 /** Every file of the repository Git knows (tracked, or new and not ignored), as POSIX paths. */
-export function repoFiles(root: string): string[] {
+function repoFiles(root: string): string[] {
   return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
     encoding: 'utf8',
@@ -91,7 +91,7 @@ export function missingFiles(root: string, files: string[] = repoFiles(root)): s
 // ---------- 2. history words ----------
 
 /** The docs written by hand: the generated reference pages and the board's chat log are not. */
-export function handWrittenDocs(files: string[]): string[] {
+function handWrittenDocs(files: string[]): string[] {
   return files.filter(
     (f) =>
       f.endsWith('.md') &&
@@ -106,7 +106,7 @@ export function handWrittenDocs(files: string[]): string[] {
 }
 
 /** Words that keep a dead idea alive in a doc. */
-export const HISTORY_WORDS =
+const HISTORY_WORDS =
   /\b(legacy|older (?:reader|wording|forms?)|retired|deprecated|formerly|no longer|used to be|migrated|migrates)\b/i;
 
 /** Lines of the hand-written docs that hold a history word. */
@@ -126,7 +126,7 @@ export function historyWords(root: string, files: string[] = repoFiles(root)): s
 // ---------- 3. step sentences ----------
 
 /** A step sentence as a file writes it. */
-export interface StepSentence {
+interface StepSentence {
   file: string;
   line: number;
   sentence: string;
@@ -234,7 +234,7 @@ function literal(n: Node): unknown {
 }
 
 /** What a project file defines that the grammar in force reads with: its steps and its element types. */
-export interface ProjectWords {
+interface ProjectWords {
   /** `defineStep(pattern, …)`: the pattern. */
   steps: (string | RegExp)[];
   /** `registerCategory(name, definition)`: written as literals. */
@@ -299,7 +299,7 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
 }
 
 /** The step sentences of a Markdown page: the `pb('…')` and `pb.test('…')` calls in its code. */
-export function sentencesInMarkdown(file: string, text: string): StepSentence[] {
+function sentencesInMarkdown(file: string, text: string): StepSentence[] {
   const out: StepSentence[] = [];
   text.split('\n').forEach((l, i) => {
     for (const m of l.matchAll(/\bpb(\.test)?\(\s*(['"])((?:\\.|(?!\2).)*)\2/g)) {
@@ -315,7 +315,7 @@ export function sentencesInMarkdown(file: string, text: string): StepSentence[] 
 }
 
 /** The step sentences of a YAML file: an app's login steps and its check. */
-export function sentencesInYaml(file: string, text: string): StepSentence[] {
+function sentencesInYaml(file: string, text: string): StepSentence[] {
   const out: StepSentence[] = [];
   let doc: unknown;
   try {

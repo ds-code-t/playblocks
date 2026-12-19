@@ -38,7 +38,7 @@ export interface Signature {
   trusted?: string;
 }
 
-export interface Choice {
+interface Choice {
   /** Index into the candidates, when one was taken. */
   pick?: number;
   /** exact: the only exact match; scored: clear winner; count: lookalikes, the count settles it; gone; ambiguous. */
@@ -49,8 +49,8 @@ export interface Choice {
 }
 
 /** Lowest score that counts as the element, and the lead the best needs over the runner-up. */
-export const REFIND_MIN = 3;
-export const REFIND_MARGIN = 1.5;
+const REFIND_MIN = 3;
+const REFIND_MARGIN = 1.5;
 
 const FIELDS: (keyof Signature)[] = [
   'id',
@@ -130,12 +130,12 @@ export function lineUp(before: string[], pos: number, after: string[]): number |
 }
 
 /** Same on every clue (the place among the matches aside). */
-export function sameSignature(a: Signature, b: Signature): boolean {
+function sameSignature(a: Signature, b: Signature): boolean {
   return FIELDS.every((f) => (a[f] ?? '') === (b[f] ?? ''));
 }
 
 /** Word overlap of two texts, 0 to 1: the share of the shorter one's words found in the other. */
-export function similarText(a: string, b: string): number {
+function similarText(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
   const wa = new Set(a.toLowerCase().split(/\W+/).filter(Boolean));
@@ -151,7 +151,7 @@ export function similarText(a: string, b: string): number {
  * something: an id held by several candidates (duplicate ids) or by none of them (generated ids
  * that changed with the redraw) is no clue either way.
  */
-export function scoreSignature(want: Signature, c: Signature, now: Signature[]): number {
+function scoreSignature(want: Signature, c: Signature, now: Signature[]): number {
   let s = 0;
   if (want.id) {
     const holders = now.filter((x) => x.id === want.id).length;

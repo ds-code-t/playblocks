@@ -9,9 +9,9 @@
 import { applyBox, compose, IDENTITY, invert, type Transform } from './frame.ts';
 import type { Box, SnapshotFile } from './model.ts';
 
-export type SpaceKind = 'screen' | 'window' | 'viewport' | 'frame' | 'web';
+type SpaceKind = 'screen' | 'window' | 'viewport' | 'frame' | 'web';
 
-export interface Space {
+interface Space {
   id: string;
   kind: SpaceKind;
   parent?: string;
@@ -62,7 +62,7 @@ export function spaceOfRef(spaces: Space[], ref: string): Space {
 }
 
 /** The transform from a space to the top of the tree. */
-export function toTop(spaces: Space[], id: string): Transform {
+function toTop(spaces: Space[], id: string): Transform {
   let t = IDENTITY;
   const seen = new Set<string>();
   for (

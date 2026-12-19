@@ -38,7 +38,7 @@ import {
 } from '../search-core/index.ts';
 
 /** One searchable line of a source, with its pointer. */
-export interface Line {
+interface Line {
   ptr: string;
   /** Which source: log, deep, screen, snapshot, ocr. */
   src: string;
@@ -68,18 +68,8 @@ function jsonl<T>(file: string): T[] {
     });
 }
 
-/** OCR seam: an engine registered by a driver or a plugin; results cached by picture hash. */
-type Ocr = (png: Uint8Array) => Promise<{ text: string; box?: [number, number, number, number] }[]>;
-let ocrEngine: Ocr | undefined;
-export function registerOcr(fn: Ocr | undefined): void {
-  ocrEngine = fn;
-}
-export function hasOcr(): boolean {
-  return !!ocrEngine;
-}
-
 /** The OCR words of a kept picture, from the cache (filled after a run, or by search.exact). */
-export function ocrCached(
+function ocrCached(
   cwd: string,
   img: string,
 ): { text: string; box?: [number, number, number, number] }[] | undefined {
@@ -87,23 +77,8 @@ export function ocrCached(
   return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined;
 }
 
-export async function ocrPicture(
-  cwd: string,
-  img: string,
-  file: string,
-): Promise<{ text: string; box?: [number, number, number, number] }[] | undefined> {
-  const hit = ocrCached(cwd, img);
-  if (hit) return hit;
-  if (!ocrEngine) return undefined;
-  const words = await ocrEngine(readFileSync(file));
-  const { mkdirSync, writeFileSync } = await import('node:fs');
-  mkdirSync(join(cwd, '.playblocks', 'ocr'), { recursive: true });
-  writeFileSync(join(cwd, '.playblocks', 'ocr', `${img}.json`), JSON.stringify(words));
-  return words;
-}
-
 /** Lines of one test attempt: its log, deep log (when kept), what was on screen, OCR of its pictures. */
-export function runLines(cwd: string, results: string, r: RunRecord): Line[] {
+function runLines(cwd: string, results: string, r: RunRecord): Line[] {
   const d = join(results, r.id);
   const p = ptrOf(r);
   const out: Line[] = [];
@@ -192,7 +167,7 @@ export function snapshotOf(file: string): Snapshot {
 }
 
 /** What a pointer names, for narrowing. */
-export interface Scope {
+interface Scope {
   kind: 'run' | 'entry' | 'span' | 'step' | 'time' | 'deep' | 'snapshot' | 'node' | 'picture';
   run?: RunRecord;
   from?: number;
@@ -275,11 +250,7 @@ const badPtr = (p: string) =>
   });
 
 /** A run as a sequence (the generic input for timelines and ranges). */
-export function runSequence(
-  cwd: string,
-  results: string,
-  r: RunRecord,
-): (SeqItem & { st?: number; src: string })[] {
+function runSequence(cwd: string, results: string, r: RunRecord): (SeqItem & { st?: number; src: string })[] {
   return runLines(cwd, results, r).map((l) => ({
     ptr: l.ptr,
     t: l.t ?? 0,
@@ -292,7 +263,7 @@ export function runSequence(
 }
 
 /** A composite snapshot as a tree (the generic input): role, name, own text and naming attributes. */
-export function snapshotTree(key: string, snap: Snapshot): TreeNode {
+function snapshotTree(key: string, snap: Snapshot): TreeNode {
   const nodes = new Map<SNode, TreeNode>();
   let root: TreeNode | undefined;
   for (const n of snap.nodes) {

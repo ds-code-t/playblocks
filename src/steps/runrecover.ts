@@ -10,7 +10,7 @@ import { closeLedgerFile, LEDGER_DIR } from './ledger.ts';
 import { runSettings } from './settings.ts';
 
 /** Whether a process is still running (on this machine). */
-export function alive(pid: number | undefined): boolean {
+function alive(pid: number | undefined): boolean {
   if (!pid) return false;
   try {
     process.kill(pid, 0);

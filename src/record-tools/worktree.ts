@@ -20,7 +20,7 @@ import { git } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 
 /** Prefix of the temporary folder that holds one rerun worktree (`<tmp>/pb-rerun-XXXXXX/repo`). */
-export const RERUN_PREFIX = 'pb-rerun-';
+const RERUN_PREFIX = 'pb-rerun-';
 const WORKTREE_NAME = 'repo';
 
 /** A new rerun worktree location. The `pb-rerun-*` folder is created; the worktree folder is not. */
@@ -42,7 +42,7 @@ export function isLink(p: string): boolean {
 }
 
 /** Remove a symlink or junction itself. Never touches what it points to. */
-export function removeLink(p: string): void {
+function removeLink(p: string): void {
   if (!isLink(p)) throw new PbError('E_STATE', `${p} is not a link`);
   try {
     unlinkSync(p);
@@ -111,7 +111,7 @@ function removeEmptyParent(wt: string): boolean {
   }
 }
 
-export interface WorktreeRemoval {
+interface WorktreeRemoval {
   worktree: string;
   /** The worktree folder is gone and unregistered. */
   removed: boolean;

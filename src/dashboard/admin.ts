@@ -13,18 +13,18 @@ import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 
 export const RETENTION_FILE = 'pb_settings/retention.json';
-export const DELETIONS_DIR = 'pb_settings/deletions';
+const DELETIONS_DIR = 'pb_settings/deletions';
 /** Where the ledger's files live locally (steps/ledger.ts writes them). */
 export const LEDGER_LOCAL = '.playblocks/ledger';
 
-export interface StoreRetention {
+interface StoreRetention {
   /** Entries older than this many days go. */
   days?: number;
   /** Past this size ("2GB", "500MB" or bytes), the oldest go first. */
   size?: number | string;
 }
 
-export interface Retention {
+interface Retention {
   dashboard: StoreRetention;
   ledger: StoreRetention;
 }
@@ -55,7 +55,7 @@ export function readRetention(root: string): Retention {
   };
 }
 
-export function bytesOf(size: number | string | undefined): number {
+function bytesOf(size: number | string | undefined): number {
   if (size === undefined) return Number.POSITIVE_INFINITY;
   if (typeof size === 'number') return size;
   const m = /^(\d+(?:\.\d+)?)\s*(KB|MB|GB|B)?$/i.exec(size.trim());
@@ -66,7 +66,7 @@ export function bytesOf(size: number | string | undefined): number {
   return Number(m[1]) * ({ b: 1, kb: 1e3, mb: 1e6, gb: 1e9 }[(m[2] ?? 'b').toLowerCase() as 'b'] ?? 1);
 }
 
-export interface LedgerLine {
+interface LedgerLine {
   id: string;
   key: string;
   text: string;
@@ -94,7 +94,7 @@ function readLines(f: string): LedgerLine[] {
 }
 
 /** Every ledger entry in a folder of run files (one .jsonl per run). */
-export function readLedgerDir(dir: string): LedgerLine[] {
+function readLedgerDir(dir: string): LedgerLine[] {
   if (!existsSync(dir)) return [];
   const seen = new Set<string>();
   const out: LedgerLine[] = [];
@@ -143,7 +143,7 @@ export function pruneLedger(dir: string, r: StoreRetention, now = Date.now()): n
 }
 
 /** A request to delete, as the admin page writes it and a workflow applies it. */
-export interface DeletionRequest {
+interface DeletionRequest {
   /** Who asked and why (shown in the pull request). */
   by?: string;
   reason?: string;

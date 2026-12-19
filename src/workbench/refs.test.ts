@@ -31,6 +31,14 @@ test('references are read from strings, unescaped and listed once (P7)', () => {
   );
 });
 
+test('a reference is what the template module reads as one: no space just inside a brace', () => {
+  const { referencesOf } = load();
+  const model = {
+    blocks: [{ kind: 'step', sentence: 'enter "{{price * 2}}" and "{{ price }}" and "{{a}} {{b}}"' }],
+  };
+  assert.deepEqual([...referencesOf(model)], ['price * 2', 'a', 'b']);
+});
+
 test('a short name drops the folders and the spec suffix', () => {
   const { shortName } = load();
   assert.equal(

@@ -6,14 +6,14 @@
 // The e2e test src/steps/pega.e2e.ts runs the same cases.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
 import { BrowserDriver } from '../src/driver-browser/index.ts';
 import { identityOf, replay, type SNode, Snapshot } from '../src/snapshot/index.ts';
 import { runSentence } from '../src/steps/index.ts';
 
-export interface CaseRow {
+interface CaseRow {
   id: string;
   kind: 'find again' | 'every' | 'cover';
   /** What happened: right, or what went wrong. */
@@ -228,4 +228,3 @@ if (import.meta.main) {
     served.close();
   }
 }
-export { join };

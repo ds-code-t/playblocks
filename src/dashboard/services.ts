@@ -22,7 +22,7 @@ import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts'
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 /** The address part a service is known by: scheme, host and port. */
-export function originOf(u: string | undefined): string | undefined {
+function originOf(u: string | undefined): string | undefined {
   if (!u) return undefined;
   try {
     const url = new URL(u);
@@ -41,7 +41,7 @@ interface Seen {
 }
 
 /** Servers the tests talked to, from the watch rows in the newest run records. */
-export function seenServers(results: string, max = 300): Map<string, Seen> {
+function seenServers(results: string, max = 300): Map<string, Seen> {
   const out = new Map<string, Seen>();
   for (const r of listRecords(results).slice(0, max)) {
     const w = r.attachments?.find((a) => a.name === 'watch.ndjson' && a.file);
@@ -67,7 +67,7 @@ export function seenServers(results: string, max = 300): Map<string, Seen> {
   return out;
 }
 
-export interface Proposal extends Service {
+interface Proposal extends Service {
   listed: boolean;
   /** How many tests talked to it in the newest runs. */
   tests: number;
@@ -75,7 +75,7 @@ export interface Proposal extends Service {
 }
 
 /** Entries for the services list: from the service calls and from the servers seen in runs. */
-export function harvestServices(cwd: string): Proposal[] {
+function harvestServices(cwd: string): Proposal[] {
   const listed = readServices(cwd);
   const listedOrigins = new Map(listed.map((s) => [originOf(s.address) ?? s.address ?? s.name, s.name]));
   const byOrigin = new Map<string, Proposal>();
@@ -128,7 +128,7 @@ export function harvestServices(cwd: string): Proposal[] {
 }
 
 /** Add entries to data/services.yaml, keeping what is there (and its comments). */
-export function addServices(cwd: string, add: Service[]): string[] {
+function addServices(cwd: string, add: Service[]): string[] {
   const file = join(cwd, SERVICES_FILE);
   mkdirSync(dirname(file), { recursive: true });
   const doc = existsSync(file)
@@ -151,7 +151,7 @@ export function addServices(cwd: string, add: Service[]): string[] {
   return names;
 }
 
-export interface ServiceStatus extends Service {
+interface ServiceStatus extends Service {
   /** The newest health results, newest first. */
   history: { at: string; status: string; ms?: number; run: string; test: string }[];
   lastPassed?: string;
@@ -161,7 +161,7 @@ export interface ServiceStatus extends Service {
 }
 
 /** What the Services page shows: every listed service with its results, and servers seen but not listed. */
-export function servicesStatus(
+function servicesStatus(
   cwd: string,
   results = resultsDir(cwd),
 ): {
@@ -219,14 +219,14 @@ export function writeServicesJson(results: string, outDir: string): void {
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;
 
-export const servicesListOp = defineOp({
+const servicesListOp = defineOp({
   name: 'services.list',
   summary: `The services the tests depend on (${SERVICES_FILE}), with their health history, the tests that use each, and servers seen in runs but not listed`,
   tags: READ,
   run: (_i, ctx) => servicesStatus(ctx.cwd),
 });
 
-export const servicesHarvestOp = defineOp({
+const servicesHarvestOp = defineOp({
   name: 'services.harvest',
   summary: `Propose entries for ${SERVICES_FILE} from the service calls and from every server the tests talked to; --write adds the ones not listed yet`,
   tags: WRITE,
@@ -248,7 +248,7 @@ export const servicesHarvestOp = defineOp({
   },
 });
 
-export const servicesCheckOp = defineOp({
+const servicesCheckOp = defineOp({
   name: 'services.check',
   summary:
     "Check services now (their address and their read-only calls), without a test run: the Services page's Rerun",
@@ -271,7 +271,7 @@ export const servicesCheckOp = defineOp({
   },
 });
 
-export const servicesInitOp = defineOp({
+const servicesInitOp = defineOp({
   name: 'services.init',
   summary: `Start the standard service health test: tests/health.spec.ts, and ${SERVICES_FILE} from the harvest when it is missing`,
   tags: WRITE,

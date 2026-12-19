@@ -7,7 +7,7 @@
 import type { Snapshot } from './snapshot.ts';
 import type { SNode } from './model.ts';
 
-export type MarkerKind = 'error' | 'warning' | 'info';
+type MarkerKind = 'error' | 'warning' | 'info';
 
 export const MARKER_CSS: Record<MarkerKind, string> = {
   error:
@@ -72,7 +72,7 @@ export function markersIn(
 }
 
 /** A marker belongs to the control nearest before it (or, with none before, the one after). */
-export function ownedBy(m: Element, el: Element, ctrls: Element[]): boolean {
+function ownedBy(m: Element, el: Element, ctrls: Element[]): boolean {
   const FOLLOWING = 4;
   const before = ctrls.filter((c) => c.compareDocumentPosition(m) & FOLLOWING);
   const near = before.length

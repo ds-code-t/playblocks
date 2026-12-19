@@ -13,7 +13,7 @@ export interface HubEvent {
   [k: string]: unknown;
 }
 
-export interface WaitOptions {
+interface WaitOptions {
   timeout: number;
   /** Only these topics (default: all). */
   topics?: string[];
@@ -29,7 +29,7 @@ export interface WaitOptions {
  * (by default answering the person's questions and chat messages) and only the event topics it
  * declared (by default the person's topic and its own), never the Workbench's state.
  */
-export interface PageEntry {
+interface PageEntry {
   html: string;
   token: string;
   ops: string[];

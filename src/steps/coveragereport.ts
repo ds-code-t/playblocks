@@ -152,7 +152,7 @@ const RESULT: Record<string, string> = {
   'not present': 'not present',
 };
 
-export interface CoverageReport {
+interface CoverageReport {
   dir: string;
   files: string[];
   removed: string[];

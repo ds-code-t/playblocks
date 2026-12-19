@@ -46,7 +46,7 @@ import { playblocksVersion } from '../remote/index.ts';
 // ---------- the run and the initiator ----------
 
 /** The run every connection of this launch shares (the lease never waits on its own run). */
-export function runId(): string {
+function runId(): string {
   return process.env.PLAYBLOCKS_LAUNCH_ID ?? process.env.PLAYBLOCKS_RUN_ID ?? `pid-${process.ppid}`;
 }
 
@@ -65,7 +65,7 @@ function runDir(): string {
 }
 
 /** This computer, the initiator, in the shared shape (name, OS, IP, screens, scaling, session). */
-export function initiatorFacts(): HostFacts {
+function initiatorFacts(): HostFacts {
   const shared = process.env.PLAYBLOCKS_INITIATOR_FACTS;
   if (shared)
     try {
@@ -75,7 +75,7 @@ export function initiatorFacts(): HostFacts {
 }
 
 /** Work out the initiator's facts once, in the main process, so every worker sees the same. */
-export async function freezeInitiator(): Promise<void> {
+async function freezeInitiator(): Promise<void> {
   if (process.env.PLAYBLOCKS_INITIATOR_FACTS) return;
   const f = await hostFacts({
     name: process.env.PLAYBLOCKS_INITIATOR_NAME ?? process.env.PLAYBLOCKS_INITIATOR ?? hostname(),
@@ -152,7 +152,7 @@ function problemHandler(name: string) {
 }
 
 /** The client for a machine (connected once per worker). */
-export function clientFor(entry: MachineEntry): Promise<MachineClient> {
+function clientFor(entry: MachineEntry): Promise<MachineClient> {
   let p = clients.get(entry.name);
   if (!p) {
     const local = !!process.env.PLAYBLOCKS_MACHINE_LOCAL && entry.address === '127.0.0.1';
@@ -218,7 +218,7 @@ async function candidate(entry: MachineEntry): Promise<Candidate> {
  * The machine for `runOn` (a name or a requirement): load balanced over the list, each machine
  * first getting its minimum share in this run. Undefined for "here" or unset.
  */
-export async function chooseMachine(runOn: string | undefined): Promise<MachineEntry | undefined> {
+async function chooseMachine(runOn: string | undefined): Promise<MachineEntry | undefined> {
   const local = localEntry();
   if (local) return local;
   if (!runOn || /^(here|local|initiator)$/i.test(runOn.trim())) return undefined;
@@ -255,10 +255,7 @@ export async function chooseMachine(runOn: string | undefined): Promise<MachineE
 // ---------- the run's machines ($MACHINES) ----------
 
 /** Note a machine this run uses (one small file per worker and machine; $MACHINES joins them). */
-export function noteMachineInUse(
-  c: MachineClient,
-  what: { test?: string; browser?: string; app?: string },
-): void {
+function noteMachineInUse(c: MachineClient, what: { test?: string; browser?: string; app?: string }): void {
   try {
     const dir = runDir();
     mkdirSync(dir, { recursive: true });
@@ -276,7 +273,7 @@ export function noteMachineInUse(
 }
 
 /** Every machine in use across the run, read-only. */
-export function machinesInUse(): Record<string, unknown>[] {
+function machinesInUse(): Record<string, unknown>[] {
   const out = new Map<
     string,
     Record<string, unknown> & { tests: string[]; browsers: string[]; apps: string[] }
@@ -358,7 +355,7 @@ const holds = new WeakMap<TestInfo, Map<string, TestHold>>();
 const reservedBy = new WeakMap<TestInfo, boolean>();
 
 /** The test's priority: its annotation ({ type: 'priority' }), else the setting in force. */
-export function priorityOf(info: TestInfo): number {
+function priorityOf(info: TestInfo): number {
   const a = info.annotations.find((x) => x.type === 'priority');
   const n = a ? Number(a.description) : Number.NaN;
   return Number.isFinite(n) ? n : (currentSettings().priority ?? 0);
@@ -549,8 +546,6 @@ export async function remoteDesktopDriver(
 // ---------- names: $INITIATOR, $MACHINE, $MACHINES ----------
 
 defineBuiltIn('MACHINES', 'live', () => machinesInUse());
-
-export { withFileLock };
 
 // The built-in "machines" health check: every listed machine answers, with the same PlayBlocks.
 registerHealthCheck('machines', async () => {

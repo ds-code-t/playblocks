@@ -75,13 +75,8 @@ export function defineBuiltIn(
   define(name, { kind, fn, builtIn: true, cache: opts.cache });
 }
 
-/** The reserved names, with their kind: for the Workbench's styling and suggestions. */
-export function reservedNames(): { name: string; kind: 'constant' | 'live'; builtIn: boolean }[] {
-  return [...table].map(([name, r]) => ({ name, kind: r.kind, builtIn: !!r.builtIn }));
-}
-
 /** The reserved names an expression or a sentence reads. */
-export function reservedIn(text: string): string[] {
+function reservedIn(text: string): string[] {
   const out = new Set<string>();
   for (const m of text.matchAll(/\$([A-Z][A-Z0-9_]*)\b/g)) if (table.has(m[1])) out.add(m[1]);
   return [...out];
@@ -126,20 +121,12 @@ export function staleReserved(names?: string[]): void {
   for (const [n, r] of table) if (r.kind === 'live' && (!names || names.includes(n))) r.at = 0;
 }
 
-/** Forget the values worked out (tests; a new run). */
-export function resetReserved(): void {
-  for (const r of table.values()) {
-    r.known = false;
-    r.value = undefined;
-  }
-}
-
 // ---------- $INITIATOR ----------
 
 const SECRET = /pass|secret|token|key|auth|cred|cookie|session|private/i;
 
 /** The facts of the machine and the run, worked out once. */
-export function systemFacts(): Record<string, unknown> {
+function systemFacts(): Record<string, unknown> {
   // Workers take the main process's copy, so every worker sees the same values.
   // (The environment's variables are read in each worker: they are the same, and too big to pass.)
   const vars: Record<string, string> = {};
@@ -193,7 +180,7 @@ export function freezeSystem(): void {
  * $INITIATOR always had (user, host, cpus, memoryGb, node, vars, run). Screens and the session are
  * worked out once in the run's main process (PLAYBLOCKS_INITIATOR_FACTS).
  */
-export function initiatorValue(): Record<string, unknown> {
+function initiatorValue(): Record<string, unknown> {
   const base = systemFacts() as Record<string, unknown> & {
     os: Record<string, unknown>;
     host: string;

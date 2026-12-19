@@ -24,13 +24,12 @@ Phase 0, what is left:
 
 - The table block writes its save place with the grammar's save words, in the grammar's order (`save "{{table}}" to the test as "users"`).
 - The tag check works on the reading, not through the runner's verb, so `dismiss` gets its hint.
-- The dead tables go: `SAVE_TARGETS`, `SYMBOLS`, `CHECK_STATES`, `OPS`, the refused words in `VERBS`; the claim menu reads the grammar's states; the spell check's own word list goes.
-- The dead reference code goes: `splitPipes` and `parseFilter` in `src/template/parse.ts`, the pipe branch in `src/template/expr.ts`, and the pattern of `src/workbench/site/refs.js` that reads a pipe and spaces inside the braces.
+- The spell check goes (held call 7).
 - The guide's three refused fragments (`guide/writing.md`), the notes `was`, `why` and `ask` in `src/backbone/examples.ts`, and the marker `OLD_START` in `src/cli/agentguide.ts`.
 - The outside reader: a document's labels listed once (`labelsOf`, `src/driver-browser/domsnap.ts`); a text area's typed value from the reply; the focused element by selector; the 30,000-node cut (`HUGE_NODES`) and the route to the reader in the page go; quiet diagnosis keeps the composite; every shot without the caret style; refs handed to the page only while an overlay is open; the explanation of `completeCopy` says what the code keeps.
 - The 25 files named after a build are renamed for what they hold, or deleted when nothing they hold exists.
 - The open bug `src/workbench/switchpill.e2e.ts`.
-- Four guards, each in the commit of the removal it guards (Dan, 2026-12-18 18:20): the leftover check refuses build labels in file names and comments and reads the board's folder (with the 25 files); a check fails on an export nothing imports (with the dead tables and the pipe code); every example in a hand-written page is read by the grammar, fragments too, each as the piece it is (with the guide's fragments); a page script holds no literal list of the grammar's words (with the claim menu and the spell check).
+- Three guards, each in the commit of the removal it guards (Dan, 2026-12-18 18:20): the leftover check refuses build labels in file names and comments and reads the board's folder (with the 25 files); every example in a hand-written page is read by the grammar, fragments too, each as the piece it is (with the guide's fragments); a page script holds no literal list of the grammar's words (with the claim menu and the spell check).
 
 ## Next: build what Dan locked on 2026-12-17 afternoon
 

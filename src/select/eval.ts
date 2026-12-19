@@ -5,7 +5,7 @@ import { PbError } from '../registry/index.ts';
 import { formatQuery, type Node, parseQuery } from './parse.ts';
 
 /** Cost classes, cheapest first. Inside an AND, cheaper operands run first. */
-export const COSTS = ['index', 'dom', 'style', 'box', 'pixels', 'ocr'] as const;
+const COSTS = ['index', 'dom', 'style', 'box', 'pixels', 'ocr'] as const;
 export type Cost = (typeof COSTS)[number];
 
 export interface Backend<N> {
@@ -30,7 +30,7 @@ export interface Backend<N> {
   ): { nodes: N[]; reasons?: Map<N, string>; engine?: string; scores?: Map<N, number> };
 }
 
-export interface Stage {
+interface Stage {
   /** The part of the query, as text. */
   part: string;
   op: Node['op'];
@@ -44,7 +44,7 @@ export interface Stage {
   scores?: { node: string; score: number }[];
 }
 
-export interface Result<N> {
+interface Result<N> {
   nodes: N[];
   query: string;
   /** The grouping the parser read, with every parenthesis written. */
@@ -53,7 +53,7 @@ export interface Result<N> {
   warnings: string[];
 }
 
-export interface SelectOptions {
+interface SelectOptions {
   /** Warn when NOT under OR adds more than this many nodes (default 50). */
   wideLimit?: number;
 }

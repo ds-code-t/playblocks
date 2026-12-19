@@ -50,7 +50,7 @@ function mapCall(r: NonNullable<ReturnType<typeof remoteMap>>, body: Record<stri
 
 let remoteCache: { at: number; data: RunStoreData } | undefined;
 
-export interface RunStoreData {
+interface RunStoreData {
   values: Record<string, unknown>;
   history: Record<string, unknown[]>;
   marks?: Record<string, Mark>;

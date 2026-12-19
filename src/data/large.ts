@@ -14,20 +14,20 @@ import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 
 /** What is kept in place of a large value. */
-export interface LargeRef {
+interface LargeRef {
   /** The fingerprint of its content (SHA-256), which is also its file's name. */
   $large: string;
   bytes: number;
   kind: 'text' | 'json' | 'binary';
 }
 
-export const LARGE_DEFAULT_BYTES = 1024 * 1024;
+const LARGE_DEFAULT_BYTES = 1024 * 1024;
 let limit: () => number | undefined = () => undefined;
 /** The size over which text and parsed data go to a file (set from the settings; 1 MB unless set). */
 export function useLargeLimit(fn: () => number | undefined): void {
   limit = fn;
 }
-export function largeLimit(): number {
+function largeLimit(): number {
   const env = Number(process.env.PLAYBLOCKS_LARGE_VALUE_BYTES);
   return limit() ?? (Number.isFinite(env) && env > 0 ? env : LARGE_DEFAULT_BYTES);
 }

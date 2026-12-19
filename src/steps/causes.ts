@@ -19,7 +19,7 @@
 // from automated checks, not an investigation.
 import type { Flag } from '../records/index.ts';
 
-export interface CauseEntry {
+interface CauseEntry {
   /** A built-in entry's name, by which a project entry may replace it. */
   id?: string;
   when: string;
@@ -32,7 +32,7 @@ export interface CauseEntry {
 }
 
 /** One possible cause for a failure, in the order it is shown. */
-export interface CauseLine {
+interface CauseLine {
   cause: string;
   /** Defined by the project (shown first, marked and coloured as the project's). */
   project: boolean;

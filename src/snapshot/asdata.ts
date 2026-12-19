@@ -5,7 +5,7 @@
 import type { SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 
-export interface ElementData {
+interface ElementData {
   ref: string;
   role: string;
   name: string;
@@ -23,7 +23,7 @@ export interface ElementData {
   [state: string]: unknown;
 }
 
-export interface SnapshotData {
+interface SnapshotData {
   kind: 'browser' | 'desktop';
   url?: string;
   title?: string;

@@ -80,7 +80,7 @@ type PgPool = {
   end(): Promise<void>;
 };
 
-export const postgresAdapter: Adapter = {
+const postgresAdapter: Adapter = {
   protocol: 'postgres',
   effect: sqlEffect,
   async send(req) {
@@ -107,7 +107,7 @@ type MyPool = {
   end(): Promise<void>;
 };
 
-export const mysqlAdapter: Adapter = {
+const mysqlAdapter: Adapter = {
   protocol: 'mysql',
   effect: sqlEffect,
   async send(req) {
@@ -133,7 +133,7 @@ type MsRequest = {
 };
 type MsPool = { connect(): Promise<MsPool>; request(): MsRequest; close(): Promise<void> };
 
-export const mssqlAdapter: Adapter = {
+const mssqlAdapter: Adapter = {
   protocol: 'mssql',
   effect: sqlEffect,
   async send(req) {
@@ -174,7 +174,7 @@ function oracleConfig(endpoint: string): { user: string; password: string; conne
   };
 }
 
-export const oracleAdapter: Adapter = {
+const oracleAdapter: Adapter = {
   protocol: 'oracle',
   effect: sqlEffect,
   async send(req) {
@@ -213,7 +213,7 @@ export const oracleAdapter: Adapter = {
 };
 
 /** A MongoDB call: endpoint is the URL; body says what to do. */
-export interface MongoBody {
+interface MongoBody {
   db?: string;
   collection: string;
   op:
@@ -242,7 +242,7 @@ type MongoClient = {
 };
 const MONGO_READ = new Set(['find', 'findOne', 'count', 'aggregate']);
 
-export const mongoAdapter: Adapter = {
+const mongoAdapter: Adapter = {
   protocol: 'mongodb',
   effect: (r) => (MONGO_READ.has((r.body as MongoBody | undefined)?.op ?? '') ? 'read' : 'write'),
   async send(req) {

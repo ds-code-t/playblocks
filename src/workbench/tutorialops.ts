@@ -17,14 +17,14 @@ const TAGS: OpTags = {
 };
 const READ: OpTags = { ...TAGS, effect: 'read' };
 
-export type TutorialStep = {
+type TutorialStep = {
   title: string;
   text: string;
   target?: string;
   scratch?: boolean;
   until?: Record<string, string>;
 };
-export type Tutorial = { id: string; kind: string; title: string; block?: string; steps: TutorialStep[] };
+type Tutorial = { id: string; kind: string; title: string; block?: string; steps: TutorialStep[] };
 
 /** The shipped tutorials, read by the server as the page reads them (site/tutorials.js with the block catalog). */
 export function tutorials(): Tutorial[] {
@@ -37,7 +37,7 @@ export function tutorials(): Tutorial[] {
 }
 
 /** The shipped examples gallery, read as the page reads it (site/gallery.js). */
-export function galleryExamples(): {
+function galleryExamples(): {
   id: string;
   blocks: string[];
   title: string;
@@ -49,7 +49,7 @@ export function galleryExamples(): {
   return JSON.parse(JSON.stringify(box.globalThis.pbGallery!.all()));
 }
 
-export const galleryList = defineOp({
+const galleryList = defineOp({
   name: 'gallery.list',
   summary:
     'The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one',
@@ -58,7 +58,7 @@ export const galleryList = defineOp({
   run: (i: { block?: string }) => galleryExamples().filter((e) => !i.block || e.blocks.includes(i.block)),
 });
 
-export const galleryOpen = defineOp({
+const galleryOpen = defineOp({
   name: 'gallery.open',
   summary:
     "Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run",
@@ -79,7 +79,7 @@ export const galleryOpen = defineOp({
   },
 });
 
-export const tutorialList = defineOp({
+const tutorialList = defineOp({
   name: 'tutorial.list',
   summary:
     'The built-in Workbench tutorials (one walks through the Workbench and builds a click step; one per block kind): id, title, steps. They ship with PlayBlocks; no op writes one',
@@ -101,7 +101,7 @@ export const tutorialList = defineOp({
   },
 });
 
-export const tutorialStart = defineOp({
+const tutorialStart = defineOp({
   name: 'tutorial.start',
   summary:
     'Start a tutorial in the Workbench window for the person (tutorial.list names them; "workbench" is the first one). It goes one step at a time and waits for the person',
@@ -123,7 +123,7 @@ export const tutorialStart = defineOp({
   },
 });
 
-export const tutorialState = defineOp({
+const tutorialState = defineOp({
   name: 'tutorial.state',
   summary:
     'The running tutorial and its step, whether it waits for the person, and the progress kept in the browser',
@@ -133,7 +133,7 @@ export const tutorialState = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial' }),
 });
 
-export const tutorialNext = defineOp({
+const tutorialNext = defineOp({
   name: 'tutorial.next',
   summary: "The running tutorial's next step; refused while the step waits for the person to do it",
   tags: TAGS,
@@ -142,7 +142,7 @@ export const tutorialNext = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', next: true }),
 });
 
-export const tutorialBack = defineOp({
+const tutorialBack = defineOp({
   name: 'tutorial.back',
   summary: "The running tutorial's previous step",
   tags: TAGS,
@@ -151,7 +151,7 @@ export const tutorialBack = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', back: true }),
 });
 
-export const tutorialStop = defineOp({
+const tutorialStop = defineOp({
   name: 'tutorial.stop',
   summary: 'Stop the running tutorial (its progress stays in the browser)',
   tags: TAGS,
@@ -160,7 +160,7 @@ export const tutorialStop = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'tutorial', stop: true }),
 });
 
-export const scratchOpen = defineOp({
+const scratchOpen = defineOp({
   name: 'scratch.open',
   summary:
     'Open the scratch area in the Workbench: a canvas to try blocks on, never saved into the project (kept in the browser until cleared); --close closes it',
@@ -171,7 +171,7 @@ export const scratchOpen = defineOp({
     collabOf(ctx).gui(i.close ? { action: 'scratch', close: true } : { action: 'scratch', open: true }),
 });
 
-export const scratchState = defineOp({
+const scratchState = defineOp({
   name: 'scratch.state',
   summary: 'What is on the scratch area: whether it is open, its block kinds and its sentence steps',
   tags: READ,
@@ -180,7 +180,7 @@ export const scratchState = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).gui({ action: 'scratch' }),
 });
 
-export const scratchClear = defineOp({
+const scratchClear = defineOp({
   name: 'scratch.clear',
   summary: 'Take everything off the scratch area (it only ever lived in the browser)',
   tags: TAGS,

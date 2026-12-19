@@ -21,7 +21,7 @@ import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from './s
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
 /** The setting, read as one shape. */
-export function diagnosisOf(v: DiagnosisLevel | DiagnosisSetting | undefined): {
+function diagnosisOf(v: DiagnosisLevel | DiagnosisSetting | undefined): {
   level: DiagnosisLevel;
   screen: boolean;
   window: number;
@@ -354,7 +354,7 @@ interface PerfEntry {
 }
 
 /** A few lines on slow work in the window: the slowest frames with their scripts, shifts, slow interactions. */
-export function slowWork(entries: PerfEntry[], since: number): string[] {
+function slowWork(entries: PerfEntry[], since: number): string[] {
   const recent = entries.filter((e) => e.at >= since);
   const out: string[] = [];
   const frames = recent.filter((e) => e.kind === 'frame').sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0));

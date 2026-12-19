@@ -16,12 +16,12 @@ const ROOT = join(import.meta.dirname, 'fixtures');
 export const PLATFORMS_DIR = join(ROOT, 'platforms');
 export const EVERYDAY_DIR = join(ROOT, 'everyday');
 
-export interface PageStep {
+interface PageStep {
   key: string;
   step: string;
   check?: boolean;
 }
-export type Outcome = 'right' | 'wrong' | 'failed';
+type Outcome = 'right' | 'wrong' | 'failed';
 export interface PageResult {
   page: string;
   steps: { key: string; step: string; outcome: Outcome; why?: string }[];

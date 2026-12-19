@@ -4,7 +4,7 @@
 // filters and checks ("the checked Checkbox", "ensure ... is not inert"). An element type can say
 // how one of its states is detected (Category.states: a CSS selector), inherited like the rest.
 
-export interface StateDef {
+interface StateDef {
   name: string;
   /** The opposite state's name. */
   opposite?: string;

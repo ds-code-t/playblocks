@@ -4,7 +4,7 @@
 // the records (`playblocks index rebuild`). Searching the logs themselves is a scan of the plain
 // files: no full-text index in the first build (Grok's session B, 2026-12-06: a byte scan answered
 // in under a millisecond, and FTS5's word tokens missed "error" inside "TimeoutError").
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { Entry } from './entries.ts';
@@ -158,14 +158,6 @@ export function readLog(runDir: string): Entry[] {
     .split('\n')
     .filter((l) => l.trim())
     .map((l) => JSON.parse(l) as Entry);
-}
-
-/** Every run folder of a launch (those with a record.json). */
-export function runDirs(launchDir: string): string[] {
-  if (!existsSync(launchDir)) return [];
-  return readdirSync(launchDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(launchDir, d.name, 'record.json')))
-    .map((d) => join(launchDir, d.name));
 }
 
 export function openHistory(root: string): History {

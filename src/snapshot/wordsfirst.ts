@@ -93,7 +93,7 @@ export interface WordsEnv {
   pseudo?: (el: Element) => { before: string; after: string; name: string };
 }
 
-export interface WordsResult {
+interface WordsResult {
   found: Element[];
   /** One line per answer: how it was reached. */
   route: string[];
@@ -1354,32 +1354,6 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
   return undefined;
 }
 
-/** A hash of an SVG's normalised shapes: the same icon wherever it is reused. */
-export function svgFingerprint(svg: Element): string {
-  const norm = (s: string | null) =>
-    (s ?? '')
-      .replace(/\s+/g, ' ')
-      .replace(/(\d+\.\d{2})\d+/g, '$1')
-      .trim();
-  const parts = [...svg.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')].map((p) => {
-    const t = p.tagName.toLowerCase();
-    const v =
-      t === 'path'
-        ? p.getAttribute('d')
-        : ['cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points', 'rx', 'ry']
-            .map((a) => p.getAttribute(a) ?? '')
-            .join(',');
-    return `${t}:${norm(v)}`;
-  });
-  let h = 2166136261;
-  const s = parts.join('|');
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
-
 /**
  * Attribute values cleaned into words: split at camelCase humps, -, _,., / and digits;
  * leading platform prefixes and noise words dropped; href and src by their last path part.
@@ -1420,7 +1394,7 @@ export const NAME_NOISE = ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'co
 // ---------- building a query (Node side) ----------
 
 /** A CSS selector holding every element that can have one of these roles (a superset). */
-export function typeSelector(roles: string[], css?: string): string {
+function typeSelector(roles: string[], css?: string): string {
   if (!roles.length) return css ?? '*';
   const parts = new Set<string>();
   for (const r of roles) {
@@ -1442,7 +1416,7 @@ export function typeSelector(roles: string[], css?: string): string {
   return [...parts].join(', ');
 }
 
-export interface WordsOptions {
+interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };

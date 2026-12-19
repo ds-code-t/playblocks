@@ -17,7 +17,7 @@ export const ATTACHMENT_LIMIT = 5_000_000;
 
 const FLOATING = join(dirname(import.meta.filename), 'site', 'vendor', 'floating.js');
 
-export interface Message {
+interface Message {
   id: string;
   from: 'agent' | 'person';
   text: string;
@@ -31,7 +31,7 @@ export interface Message {
   anchor?: string;
 }
 
-export interface Question {
+interface Question {
   id: string;
   text: string;
   choices?: string[];
@@ -103,7 +103,7 @@ export const pageKey = (u: string): string => {
 };
 
 /** An element the person picked into the palette, kept for later steps. */
-export interface PaletteItem {
+interface PaletteItem {
   id: string;
   /** The element as a step says it: the "Save" Button (when the grammar can say it). */
   phrase?: string;
@@ -150,7 +150,7 @@ export const CATALOG: { kind: PlacementKind | string; options: string; use: stri
   { kind: 'demo', options: 'demo steps[{action,target,text}]', use: 'perform actions visibly' },
 ];
 
-export interface RecordedStep {
+interface RecordedStep {
   sentence?: string;
   code: string;
 }

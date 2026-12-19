@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export interface ModuleInfo {
+interface ModuleInfo {
   side: 'library' | 'workbench';
   deps: string[];
   /** Extra public files besides index.ts: light entry points that skip the module's heavy imports. */

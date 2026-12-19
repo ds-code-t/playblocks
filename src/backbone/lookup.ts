@@ -5,7 +5,7 @@ import { type Compiled, compile, type Filling, type FormRow } from './compile.ts
 import { DEFINITIONS } from './definitions.ts';
 import { type Definitions, distance, parsePattern, type TemplateDef } from './language.ts';
 
-export interface TemplateInfo {
+interface TemplateInfo {
   id: string;
   family?: string;
   makes: string;
@@ -20,7 +20,7 @@ export interface TemplateInfo {
   notes?: string[];
 }
 
-export interface WordHit {
+interface WordHit {
   is: 'word';
   /** The form asked for. */
   text: string;
@@ -76,7 +76,7 @@ export type Hit =
   | { is: 'lexeme'; name: string; what: string; example: string }
   | { is: 'joiner class'; name: string; what: string; begins: string[] };
 
-export interface Answer {
+interface Answer {
   query: string;
   hits: Hit[];
   /** When nothing matches: the closest things that exist. */
@@ -142,7 +142,7 @@ function info(t: TemplateDef): TemplateInfo {
   };
 }
 
-export interface Index {
+interface Index {
   defs: Definitions;
   compiled: Compiled;
 }

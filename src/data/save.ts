@@ -16,7 +16,7 @@ import { PbError } from '../registry/index.ts';
 import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
 
-export type SaveHow = 'append' | 'overwrite' | 'insert';
+type SaveHow = 'append' | 'overwrite' | 'insert';
 export type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
 
 export interface SaveOptions {
@@ -29,7 +29,7 @@ export interface SaveOptions {
   mark?: Mark;
 }
 
-export type WhenFull = 'roll' | 'ignore' | 'error';
+type WhenFull = 'roll' | 'ignore' | 'error';
 
 export interface Mark {
   single?: boolean;
@@ -117,7 +117,7 @@ export function markName(scope: Scope, path: string, mark: Mark, where = scope.n
 }
 
 /** The marks on a path and on the names above it (a constant covers everything under it). */
-export function marksOf(scope: Scope, path: string): MarkEntry[] {
+function marksOf(scope: Scope, path: string): MarkEntry[] {
   const parts = parsePath(path).map(String);
   const out: MarkEntry[] = [];
   for (let s: Scope | undefined = scope; s; s = s.parent) {

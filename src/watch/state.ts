@@ -9,11 +9,11 @@ export interface NamedHash {
 }
 
 /** What a person sees of the page: its address, title and text, and each field's shown value. */
-export const SHOWN_KINDS = ['page', 'fields'] as const;
+const SHOWN_KINDS = ['page', 'fields'] as const;
 /** What the page stored, which only full access reads. */
 export const STORED_KINDS = ['cookies', 'local', 'session', 'idb', 'caches', 'workers'] as const;
-export const DIGEST_KINDS = [...SHOWN_KINDS, ...STORED_KINDS] as const;
-export type DigestKind = (typeof DIGEST_KINDS)[number];
+const DIGEST_KINDS = [...SHOWN_KINDS, ...STORED_KINDS] as const;
+type DigestKind = (typeof DIGEST_KINDS)[number];
 
 /**
  * A digest holds the kinds it read: in human mode only the shown kinds, in full mode all of them.
@@ -56,7 +56,7 @@ export function diffDigest(
 }
 
 /** Playwright's `storageState()` shape, the part read here. */
-export interface StorageStateLike {
+interface StorageStateLike {
   cookies: { name: string; value: string; domain: string; path?: string }[];
   origins: { origin: string; localStorage: { name: string; value: string }[] }[];
 }

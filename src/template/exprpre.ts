@@ -17,7 +17,7 @@
 // The trace keeps the expression before and after each pass.
 import { PbError } from '../registry/index.ts';
 
-export interface PrepareHooks {
+interface PrepareHooks {
   /** The text a bare `{{raw}}` splices in. */
   bare(raw: string): string;
   /** The text a reference inside a quoted string becomes (already escaped for that quote). */
@@ -124,7 +124,7 @@ export function prepareReferences(src: string, hooks: PrepareHooks): string {
 }
 
 /** What is unpaired in a piece of expression text, or undefined when it is self-contained. */
-export function unpaired(text: string): string | undefined {
+function unpaired(text: string): string | undefined {
   const stack: string[] = [];
   const pairs: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
   for (let i = 0; i < text.length; i++) {

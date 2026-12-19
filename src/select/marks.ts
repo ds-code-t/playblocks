@@ -15,7 +15,7 @@ const GLYPH: Record<string, string[]> = {
   '9': ['111', '101', '111', '001', '111'],
 };
 
-export interface MarkBox {
+interface MarkBox {
   x: number;
   y: number;
   w: number;

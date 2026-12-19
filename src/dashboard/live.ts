@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 
 /** Where received live events are kept. */
-export const liveFile = (resultsDir: string): string => join(resultsDir, '.live', 'events.jsonl');
+const liveFile = (resultsDir: string): string => join(resultsDir, '.live', 'events.jsonl');
 /** A request larger than this is refused. */
 const MAX_BODY = 5 * 1024 * 1024;
 /** The events file is started afresh past this size (the older one kept as events.1.jsonl). */

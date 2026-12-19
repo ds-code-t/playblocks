@@ -3,7 +3,7 @@ import { defineOp, type OpDef, type Registry } from '../registry/index.ts';
 import { startWorkbench } from './server.ts';
 import { closeAppWindows, openWindow } from './window.ts';
 
-export const workbenchOp = defineOp({
+const workbenchOp = defineOp({
   name: 'workbench',
   summary: 'Start the Workbench GUI in a browser tab (also the session host for CLI calls)',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },

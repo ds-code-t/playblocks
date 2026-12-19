@@ -16,12 +16,7 @@ import { PbError } from '../registry/index.ts';
 
 import { type TaggedSpan, taggedSpans } from './reference.ts';
 
-export { type TaggedSpan, taggedSpans };
-
-/** True when the string holds at least one tagged span. */
-export function hasTagged(v: unknown): boolean {
-  return typeof v === 'string' && v.includes('[~') && taggedSpans(v).length > 0;
-}
+export { taggedSpans };
 
 /** Wrap text in a tag, with a fence long enough that nothing inside can close it. */
 export function wrapTag(tag: string, text: string): string {
@@ -152,7 +147,7 @@ function maskedText(key: string): string {
 // ---------- tag definitions ----------
 
 /** What a tag does when an action uses the value, and how a log shows it. */
-export interface TagDefinition {
+interface TagDefinition {
   /** The text an action uses. */
   use(text: string): string;
   /** How a log shows the span (the whole span, wrapper included). */
@@ -162,13 +157,9 @@ export interface TagDefinition {
 const tags = new Map<string, TagDefinition>();
 
 /** Define a tag (projects may add their own; every word is definable, principle 22). */
-export function defineTag(name: string, def: TagDefinition): void {
+function defineTag(name: string, def: TagDefinition): void {
   if (!/^[A-Za-z][\w-]*$/.test(name)) throw new PbError('E_INPUT', `bad tag "${name}"`);
   tags.set(name, def);
-}
-
-export function tagNames(): string[] {
-  return [...tags.keys()];
 }
 
 defineTag('raw', { use: (t) => t, display: (s, w) => w.slice(s.start, s.end) });

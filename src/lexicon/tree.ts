@@ -149,7 +149,7 @@ export interface OfWrapper {
   inside: Operand;
 }
 
-export interface ItRef {
+interface ItRef {
   kind: 'it';
   word: 'it' | 'them';
 }

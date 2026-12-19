@@ -14,9 +14,9 @@ import { parseSentence, PHRASES, SETTINGS_DEFAULTS, type StepAction } from '../s
 import { loadRegistry } from './catalog.ts';
 import { relativePosix } from '../paths/index.ts';
 
-export type Place = 'consumer' | 'workbench' | 'other';
+type Place = 'consumer' | 'workbench' | 'other';
 
-export interface CoverageRow {
+interface CoverageRow {
   kind: 'phrase' | 'op' | 'setting';
   /** The phrase form's signature, the op's name, the setting's key. */
   name: string;

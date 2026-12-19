@@ -36,7 +36,7 @@ onNamedFallback((why) => {
 const TRUSTED = ['id', 'data-testid', 'data-test-id', 'data-test', 'data-qa', 'data-key', 'data-id', 'name'];
 
 /** A trusted key: the element's own trusted attribute, and its nearest container's. */
-export interface TrustedKey {
+interface TrustedKey {
   /** `attr=value` of the element itself, if it has one. */
   own?: string;
   /** `attr=value` of the nearest ancestor with a trusted key (plain wrappers skipped). */
@@ -47,7 +47,7 @@ export interface TrustedKey {
 }
 
 /** Read a snapshot of one element's values (only that element) and its trusted key. */
-export async function readElement(loc: Locator): Promise<{ snapshot: ElementSnapshot; key: TrustedKey }> {
+async function readElement(loc: Locator): Promise<{ snapshot: ElementSnapshot; key: TrustedKey }> {
   return loc.evaluate((el: Element, trusted: string[]) => {
     const h = el as HTMLInputElement;
     const sel = el as HTMLSelectElement;
@@ -127,7 +127,7 @@ const cssAttr = (kv: string) => {
 };
 
 /** A locator for an element by its trusted key alone, or undefined when it has none. */
-export function keyLocator(root: Page | Locator, key: TrustedKey): Locator | undefined {
+function keyLocator(root: Page | Locator, key: TrustedKey): Locator | undefined {
   if (!key.own) return undefined;
   const own = `${key.tag}${cssAttr(key.own)}`;
   return root.locator(key.anchor ? `${cssAttr(key.anchor)} ${own}` : own);

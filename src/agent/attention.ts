@@ -13,7 +13,7 @@ import type { WatchRow } from '../watch/index.ts';
  * the DevTools issue code (`Cookie`, `Cors`, `MixedContent`) and failed requests the network
  * error (`ERR_CERT_AUTHORITY_INVALID`), so no rule searches free text.
  */
-export interface FlagCondition {
+interface FlagCondition {
   kind: string;
   sub?: string;
   code?: string;
@@ -22,7 +22,7 @@ export interface FlagCondition {
 }
 
 /** One attention definition: a shipped default a project can override, remove or add to. */
-export interface FlagRule {
+interface FlagRule {
   id: string;
   /** Shipped on, except the dense rules. */
   on: boolean;
@@ -30,7 +30,7 @@ export interface FlagRule {
   reason: string;
 }
 
-export interface AttentionFlag {
+interface AttentionFlag {
   ptr: string;
   reason: string;
   code: string;
@@ -39,7 +39,7 @@ export interface AttentionFlag {
 /** The project's own attention definitions, read from `attention.json` at the project's root. */
 export const ATTENTION_FILE = 'attention.json';
 
-export interface AttentionDefinitions {
+interface AttentionDefinitions {
   /** A shipped id overrides the fields it names; a new id adds a rule (`when` and `reason`). */
   rules?: (Partial<FlagRule> & { id: string })[];
   /** Shipped ids the project takes out. */
@@ -164,7 +164,7 @@ export function checkRules(rules: FlagRule[]): string[] {
   return problems;
 }
 
-export interface MergedRules {
+interface MergedRules {
   rules: FlagRule[];
   problems: string[];
 }
@@ -227,7 +227,7 @@ function meets(when: FlagCondition, row: WatchRow): boolean {
 }
 
 /** The narrowest rule that is on and that the row meets (the checked set makes it unique). */
-export function ruleFor(rules: FlagRule[], row: WatchRow): FlagRule | undefined {
+function ruleFor(rules: FlagRule[], row: WatchRow): FlagRule | undefined {
   let best: FlagRule | undefined;
   for (const r of rules) {
     if (!r.on || !meets(r.when, row)) continue;

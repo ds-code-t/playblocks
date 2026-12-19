@@ -174,7 +174,7 @@ function annotateSteps(model: SpecModel): void {
 }
 
 /** A step's slot forms, parsed only (nothing resolves): what the slot holds and its category. */
-export function stepSlots(
+function stepSlots(
   sentence: string,
 ): { form: 'slot' | 'declared'; raw: string; category?: string; written: string; text: string }[] {
   try {
@@ -198,7 +198,7 @@ export function stepSlots(
 }
 
 /** A slot keeps its single quotes when the step is written again from the blocks. */
-export function keepSlotQuotes(sentence: string, slots: { written: string; text: string }[]): string {
+function keepSlotQuotes(sentence: string, slots: { written: string; text: string }[]): string {
   let out = sentence;
   for (const sl of slots) {
     if (out.includes(sl.written)) continue;
@@ -294,7 +294,7 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
 }
 
 /** Compare names with their numbers as numbers: "2-a" before "10-a". */
-export function naturalCompare(a: string, b: string): number {
+function naturalCompare(a: string, b: string): number {
   return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
@@ -317,7 +317,7 @@ function safePath(cwd: string, file: string): string {
   return p;
 }
 
-export const specList = defineOp({
+const specList = defineOp({
   name: 'spec.list',
   summary: 'List spec files in the project',
   tags: SPEC_READ,
@@ -388,7 +388,7 @@ export const sentenceRead = defineOp({
  * tag its type does not carry; for an action phrase, the element types that do not carry its verb's
  * tag. The tree greys them with the reason.
  */
-export const sentenceFits = defineOp({
+const sentenceFits = defineOp({
   name: 'sentence.fits',
   summary:
     "For a thing, the verbs it does not take (a verb needs a tag its type does not carry); for an action phrase, the element types that do not carry its verb's tag",
@@ -408,7 +408,7 @@ export const sentenceFits = defineOp({
   },
 });
 
-export const specOpen = defineOp({
+const specOpen = defineOp({
   name: 'spec.open',
   summary: 'Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks)',
   example: 'npx playblocks spec.open tests/checkout.spec.ts --outline',
@@ -512,7 +512,7 @@ export const specNew = defineOp({
   },
 });
 
-export const specSave = defineOp({
+const specSave = defineOp({
   name: 'spec.save',
   summary: 'Save blocks back to the spec file (unchanged blocks keep their exact text)',
   tags: SPEC_WRITE,
@@ -604,7 +604,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
   return out.sort((a, b) => a.line - b.line);
 }
 
-export const checkOp = defineOp({
+const checkOp = defineOp({
   name: 'check',
   summary:
     'Check every spec: pb() sentences the grammar does not read (custom steps), and {{ }} templates with bad syntax or unknown functions',
@@ -632,7 +632,7 @@ function newStepId(taken: string): string {
   }
 }
 
-export const bookmarkOp = defineOp({
+const bookmarkOp = defineOp({
   name: 'bookmark',
   summary:
     'Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept',
@@ -680,7 +680,7 @@ export const bookmarkOp = defineOp({
 });
 
 /** A pb() call starting between from and to: where its sentence ends and its options object, if any. */
-export function findPbCall(
+function findPbCall(
   text: string,
   from: number,
   to: number,
@@ -717,7 +717,7 @@ export function findPbCall(
   return undefined;
 }
 
-export const runsLog = defineOp({
+const runsLog = defineOp({
   name: 'runs.log',
   summary:
     'The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going',
@@ -864,7 +864,7 @@ export const runsLog = defineOp({
   },
 });
 
-export const runsAttachment = defineOp({
+const runsAttachment = defineOp({
   name: 'runs.attachment',
   summary: 'A screenshot kept with a run record, as a data URL (for the replay bar)',
   tags: SPEC_READ,
@@ -887,7 +887,7 @@ export const runsAttachment = defineOp({
  * The flipbook block's data: a run's timeline, frame by frame,
  * with the marks (changes, what appeared, input) and the pointer, for the Workbench player.
  */
-export const runsFlip = defineOp({
+const runsFlip = defineOp({
   name: 'runs.flip',
   summary: "A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path",
   tags: SPEC_READ,
@@ -911,7 +911,7 @@ export const runsFlip = defineOp({
 // It replaces the personal preferences file (.playblocks/prefs.json): the person's own choices are
 // the launch block's Workbench layer, kept while the Workbench runs and never saved to a file.
 
-export const launchShow = defineOp({
+const launchShow = defineOp({
   name: 'launch.show',
   summary:
     "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, environment, Workbench) and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
@@ -932,7 +932,7 @@ export const launchShow = defineOp({
   },
 });
 
-export const launchSet = defineOp({
+const launchSet = defineOp({
   name: 'launch.set',
   summary:
     "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
@@ -1092,7 +1092,7 @@ const BUILT_IN_RESERVED = [
   },
 ];
 
-export const reservedList = defineOp({
+const reservedList = defineOp({
   name: 'reserved.list',
   summary:
     "The reserved objects: PlayBlocks' own ($INITIATOR, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it",
@@ -1152,7 +1152,7 @@ function specFrozenDir(cwd: string, file: string): string {
   );
 }
 
-export const frozenSteps = defineOp({
+const frozenSteps = defineOp({
   name: 'frozen.steps',
   summary:
     'The frozen page of each page step of each test in a spec, as the last run saved them (picture mode)',
@@ -1183,7 +1183,7 @@ function runFrozenFile(cwd: string, launch: string, dir: string, file: string): 
   return p;
 }
 
-export const frozenPage = defineOp({
+const frozenPage = defineOp({
   name: 'frozen.page',
   summary:
     "One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check)",
@@ -1223,7 +1223,7 @@ export const frozenPage = defineOp({
   },
 });
 
-export const frozenAccept = defineOp({
+const frozenAccept = defineOp({
   name: 'frozen.accept',
   summary: "Accept the page a run saw as the check's new saved page (after a frozen-page check failed)",
   tags: SPEC_WRITE,
@@ -1338,7 +1338,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
   return { nodes: [...nodes.values()], edges };
 }
 
-export const flowsMap = defineOp({
+const flowsMap = defineOp({
   name: 'flows.map',
   summary: 'The project as a graph of tests, flows and run steps, with a Mermaid version for docs',
   tags: SPEC_READ,
@@ -1371,7 +1371,7 @@ export const flowsMap = defineOp({
  * Flows that run as tests: write the spec file that imports every flows
  * file and calls flowTests(). It lives in tests/ when the project has that folder, else at the root.
  */
-export const flowsTests = defineOp({
+const flowsTests = defineOp({
   name: 'flows.tests',
   summary: 'Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts)',
   tags: SPEC_WRITE,
@@ -1387,7 +1387,7 @@ export const flowsTests = defineOp({
 });
 
 /** The fixed values in some steps, each with a suggested input name ("Make into…", Dan 2026-12-03). */
-export const makeValues = defineOp({
+const makeValues = defineOp({
   name: 'make.values',
   summary: 'The fixed values some steps type or pick, each with a suggested input name',
   tags: SPEC_READ,
@@ -1396,7 +1396,7 @@ export const makeValues = defineOp({
 });
 
 /** Make steps into a flow or a test, or a seen request into a service call. */
-export const makeInto = defineOp({
+const makeInto = defineOp({
   name: 'make.into',
   summary:
     'Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call',
@@ -1423,7 +1423,7 @@ export const makeInto = defineOp({
 });
 
 /** The fetch and XHR requests the latest run saw (from its watch rows), newest run first. */
-export const makeRequests = defineOp({
+const makeRequests = defineOp({
   name: 'make.requests',
   summary: "The fetch and XHR requests the latest run saw, from its tests' watch rows",
   tags: SPEC_READ,
@@ -1456,7 +1456,7 @@ export const makeRequests = defineOp({
 });
 
 /** Where a Workbench run is paused at a breakpoint, or null. */
-export const pauseState = defineOp({
+const pauseState = defineOp({
   name: 'pause.state',
   summary: 'Where the running test is paused at a breakpoint, or null',
   tags: SPEC_READ,
@@ -1477,7 +1477,7 @@ export const pauseState = defineOp({
  * about 4:10 PM, locked 4:44 PM: pause and stop act on the whole run). Pause stops before the next
  * step as a breakpoint does (pause.resume goes on); stop ends the test before its next step.
  */
-export const pauseRequest = defineOp({
+const pauseRequest = defineOp({
   name: 'pause.request',
   summary: 'Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside',
   tags: SPEC_WRITE,
@@ -1492,7 +1492,7 @@ export const pauseRequest = defineOp({
 });
 
 /** The execution trail of a Workbench run: the step running now and the two before it. */
-export const runTrail = defineOp({
+const runTrail = defineOp({
   name: 'trail.state',
   summary:
     'The step a Workbench run is on now and the two before it (the execution trail), and whether it is paused',
@@ -1568,7 +1568,7 @@ export const pauseValues = defineOp({
   },
 });
 
-export const specEmit = defineOp({
+const specEmit = defineOp({
   name: 'spec.emit',
   summary: 'Turn blocks into spec text without saving',
   tags: SPEC_READ,
@@ -1579,7 +1579,7 @@ export const specEmit = defineOp({
   },
 });
 
-export const specParse = defineOp({
+const specParse = defineOp({
   name: 'spec.parse',
   summary: 'Turn spec text into blocks',
   tags: SPEC_READ,
@@ -1618,7 +1618,7 @@ async function sessionWithOverlay(
   return { s, c, m };
 }
 
-export const overlayInject = defineOp({
+const overlayInject = defineOp({
   name: 'overlay.inject',
   summary: 'Inject the in-page editor overlay (chat, steps, pointing, recording) into the session page',
   tags: { ...SPEC_WRITE, input: ['control'] },
@@ -1631,7 +1631,7 @@ export const overlayInject = defineOp({
   },
 });
 
-export const chatSend = defineOp({
+const chatSend = defineOp({
   name: 'chat.send',
   summary: 'Send the person a chat message (in the page, or the Workbench chat window)',
   tags: COLLAB,
@@ -1663,7 +1663,7 @@ export const chatSend = defineOp({
   },
 });
 
-export const chatOpen = defineOp({
+const chatOpen = defineOp({
   name: 'chat.open',
   summary:
     'Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows',
@@ -1687,7 +1687,7 @@ export const chatOpen = defineOp({
   },
 });
 
-export const paletteList = defineOp({
+const paletteList = defineOp({
   name: 'palette.list',
   summary: 'The elements picked into the palette: each as a step phrase, its role, name and attributes',
   tags: COLLAB_READ,
@@ -1730,7 +1730,7 @@ async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
  * and what the person does on the mirror passed to the page itself (the real page, in its own
  * browser, headless or not). A pick puts the element at that point on the palette.
  */
-export const wbMirror = defineOp({
+const wbMirror = defineOp({
   name: 'wb.mirror',
   summary:
     "The session page mirrored in the Workbench: frame (a picture now), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette)",
@@ -1826,7 +1826,7 @@ export const wbMirror = defineOp({
   },
 });
 
-export const paletteAdd = defineOp({
+const paletteAdd = defineOp({
   name: 'palette.add',
   summary: 'Add an element to the palette (the person sees it in the chat panel)',
   tags: COLLAB,
@@ -1839,7 +1839,7 @@ export const paletteAdd = defineOp({
   },
 });
 
-export const paletteClear = defineOp({
+const paletteClear = defineOp({
   name: 'palette.clear',
   summary: 'Remove one element from the palette, or all of them',
   tags: COLLAB,
@@ -1855,7 +1855,7 @@ export const paletteClear = defineOp({
 // Each op asks the open Workbench window to change what it shows and waits until it has; the
 // person sees every change. wb.report and wb.done are how the window answers.
 
-export const wbOpen = defineOp({
+const wbOpen = defineOp({
   name: 'wb.open',
   summary:
     'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:project/Pega/type/Dropdown opens it in Blockly, as a click on its row does)',
@@ -1873,7 +1873,7 @@ export const wbOpen = defineOp({
     collabOf(ctx).gui({ action: 'open', file: i.file, ...(i.test ? { test: i.test } : {}) }),
 });
 
-export const wbView = defineOp({
+const wbView = defineOp({
   name: 'wb.view',
   summary:
     'Switch the Workbench view: blocks, code, or the log view (templates or resolved values) of a run (--run <launch id>, default the latest)',
@@ -1887,7 +1887,7 @@ export const wbView = defineOp({
     collabOf(ctx).gui({ action: 'view', mode: i.mode, ...(i.run ? { run: i.run } : {}) }),
 });
 
-export const wbSelect = defineOp({
+const wbSelect = defineOp({
   name: 'wb.select',
   summary:
     'The shared block selection (W10): select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent"',
@@ -1933,7 +1933,7 @@ export const wbSelect = defineOp({
   },
 });
 
-export const wbHighlight = defineOp({
+const wbHighlight = defineOp({
   name: 'wb.highlight',
   summary:
     'Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away',
@@ -1953,7 +1953,7 @@ export const wbHighlight = defineOp({
     }),
 });
 
-export const wbMenu = defineOp({
+const wbMenu = defineOp({
   name: 'wb.menu',
   summary:
     'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
@@ -1969,7 +1969,7 @@ export const wbMenu = defineOp({
   },
 });
 
-export const wbDialog = defineOp({
+const wbDialog = defineOp({
   name: 'wb.dialog',
   summary:
     'Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs',
@@ -1979,7 +1979,7 @@ export const wbDialog = defineOp({
   run: (i: { close: string }, ctx) => collabOf(ctx).gui({ action: 'dialog', close: i.close }),
 });
 
-export const wbAdd = defineOp({
+const wbAdd = defineOp({
   name: 'wb.add',
   summary:
     'Add a whole block to the open canvas by its kind (wb.blocks lists them): after the selected step, else at the end of the root block; a value goes in a free slot of the selected block',
@@ -1996,7 +1996,7 @@ export const wbAdd = defineOp({
   },
 });
 
-export const wbDashboard = defineOp({
+const wbDashboard = defineOp({
   name: 'wb.dashboard',
   summary:
     'Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline',
@@ -2024,7 +2024,7 @@ export const wbDashboard = defineOp({
   },
 });
 
-export const wbQuery = defineOp({
+const wbQuery = defineOp({
   name: 'wb.query',
   summary: 'Open the query builder in the Workbench with a query, its counts checked on the session',
   tags: COLLAB,
@@ -2035,7 +2035,7 @@ export const wbQuery = defineOp({
 
 // ---- the window's own arrangement (GUI plan W1 to W3): view-only, no side effect beyond the window ----
 
-export const wbLayout = defineOp({
+const wbLayout = defineOp({
   name: 'wb.layout',
   summary:
     'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector: the Profile panel on the right, chat), the Explorer mode, theme, density, and the Workbench preferences (most tabs open, the view a test opens in); --reset first restores the panels',
@@ -2092,7 +2092,7 @@ export const wbLayout = defineOp({
   },
 });
 
-export const wbCommand = defineOp({
+const wbCommand = defineOp({
   name: 'wb.command',
   summary:
     'The Workbench command registry (every menu item, shortcut and palette entry, each with the op behind it); with a name, run that command in the window',
@@ -2105,7 +2105,7 @@ export const wbCommand = defineOp({
     collabOf(ctx).gui({ action: 'command', ...(i.command ? { command: i.command } : {}) }),
 });
 
-export const wbExplorer = defineOp({
+const wbExplorer = defineOp({
   name: 'wb.explorer',
   summary:
     "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… shows that profile, kind or entry in the Inspector's profile editor)",
@@ -2130,7 +2130,7 @@ export const wbExplorer = defineOp({
     }),
 });
 
-export const wbSearch = defineOp({
+const wbSearch = defineOp({
   name: 'wb.search',
   summary:
     'Drive the search box: the query and the scopes it covers (tests, flows, data, definitions, files); returns the hits it shows',
@@ -2152,7 +2152,7 @@ export const wbSearch = defineOp({
     }),
 });
 
-export const wbTab = defineOp({
+const wbTab = defineOp({
   name: 'wb.tab',
   summary:
     'The canvas tabs: list them (file, dirty), switch to one, or close one; a tab with unsaved edits is never closed by an agent',
@@ -2170,7 +2170,7 @@ export const wbTab = defineOp({
     }),
 });
 
-export const wbState = defineOp({
+const wbState = defineOp({
   name: 'wb.state',
   summary:
     'What the Workbench window shows now: the file, the view, the root block and the blocks parked beside it, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
@@ -2193,7 +2193,7 @@ export const wbState = defineOp({
 });
 
 /** The style dictionary (src/workbench/site/styles.js), read by the server as the page reads it. */
-export function styleDictionary(): {
+function styleDictionary(): {
   pills: Record<string, { label: string; help: string }>;
   blocks: Record<string, { label: string; look: string; help: string }>;
 } {
@@ -2215,7 +2215,7 @@ export function blockCatalog(): {
   return box.globalThis.pbBlockCatalog!;
 }
 
-export const wbBlocks = defineOp({
+const wbBlocks = defineOp({
   name: 'wb.blocks',
   summary:
     'The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them',
@@ -2268,7 +2268,7 @@ export const wbBlocks = defineOp({
   },
 });
 
-export const wbStyles = defineOp({
+const wbStyles = defineOp({
   name: 'wb.styles',
   summary:
     'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills); the block info shows the same entries',
@@ -2291,7 +2291,7 @@ export const wbStyles = defineOp({
   },
 });
 
-export const wbReport = defineOp({
+const wbReport = defineOp({
   name: 'wb.report',
   summary: 'The Workbench window reports what it shows (used by the window itself)',
   tags: COLLAB,
@@ -2312,7 +2312,7 @@ export const wbReport = defineOp({
   },
 });
 
-export const wbDone = defineOp({
+const wbDone = defineOp({
   name: 'wb.done',
   summary: 'The Workbench window finished an action (used by the window itself)',
   tags: COLLAB,
@@ -2329,7 +2329,7 @@ export const wbDone = defineOp({
   },
 });
 
-export const chatDock = defineOp({
+const chatDock = defineOp({
   name: 'chat.dock',
   summary: 'Put a popped-out chat back into the page: the panel returns and the chat window closes',
   tags: COLLAB,
@@ -2341,7 +2341,7 @@ export const chatDock = defineOp({
   },
 });
 
-export const chatWait = defineOp({
+const chatWait = defineOp({
   name: 'chat.wait',
   summary: "Wait for the person's next reply (other operations keep working meanwhile)",
   tags: COLLAB_READ,
@@ -2355,7 +2355,7 @@ export const chatWait = defineOp({
   },
 });
 
-export const chatRead = defineOp({
+const chatRead = defineOp({
   name: 'chat.read',
   summary: 'Chat history with read receipts (--unread for person messages not yet seen by the agent)',
   tags: COLLAB_READ,
@@ -2368,7 +2368,7 @@ export const chatRead = defineOp({
   },
 });
 
-export const ask = defineOp({
+const ask = defineOp({
   name: 'ask',
   summary:
     'Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait',
@@ -2414,7 +2414,7 @@ export const ask = defineOp({
   },
 });
 
-export const eventsWait = defineOp({
+const eventsWait = defineOp({
   name: 'events.wait',
   summary:
     'Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all)',
@@ -2453,7 +2453,7 @@ export const eventsWait = defineOp({
   },
 });
 
-export const guideCatalog = defineOp({
+const guideCatalog = defineOp({
   name: 'guide.catalog',
   summary: 'Every page tool with its options',
   tags: COLLAB_READ,
@@ -2515,7 +2515,7 @@ interface Miss {
   msg: string;
 }
 
-export const guidePlace = defineOp({
+const guidePlace = defineOp({
   name: 'guide.place',
   summary:
     'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch) on a page or, with a wb: target, in the Workbench window; reports visibility, overlaps, and missing targets',
@@ -2561,7 +2561,7 @@ export const guidePlace = defineOp({
  * `near` …) is a labelled border, outermost first; the element it picks is lit; the claim, when the
  * query is checked, is a label on it, last.
  */
-export const queryView = defineOp({
+const queryView = defineOp({
   name: 'query.view',
   summary:
     'Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported',
@@ -2599,7 +2599,7 @@ export const queryView = defineOp({
   },
 });
 
-export const guideClear = defineOp({
+const guideClear = defineOp({
   name: 'guide.clear',
   summary: 'Remove every placement',
   tags: COLLAB,
@@ -2636,7 +2636,7 @@ export const guideMode = defineOp({
   },
 });
 
-export const guideList = defineOp({
+const guideList = defineOp({
   name: 'guide.list',
   summary:
     'List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page, away: true one made on another page',
@@ -2755,7 +2755,7 @@ async function runWalk(
   return done;
 }
 
-export const walkthrough = defineOp({
+const walkthrough = defineOp({
   name: 'guide.walkthrough',
   summary:
     'Guide the person one step at a time (spotlight, badge, comment); each step ends when they do its action. Returns an id at once; guide.step and guide.done arrive as events (--wait to hold)',
@@ -2784,7 +2784,7 @@ export const walkthrough = defineOp({
   },
 });
 
-export const point = defineOp({
+const point = defineOp({
   name: 'point',
   summary: 'Ask the person to click an element; returns its ref, role, name, and identity',
   tags: COLLAB,
@@ -2813,7 +2813,7 @@ export const point = defineOp({
   },
 });
 
-export const demo = defineOp({
+const demo = defineOp({
   name: 'demo',
   summary: 'Demonstrate actions visibly, step by step (highlight, label, then act)',
   tags: { ...COLLAB, input: ['human', 'control'] },
@@ -2889,7 +2889,7 @@ export const demo = defineOp({
   },
 });
 
-export const controlTake = defineOp({
+const controlTake = defineOp({
   name: 'control.take',
   summary: 'Take input control (agent or person); the other watches until it is handed back',
   tags: COLLAB,
@@ -2907,7 +2907,7 @@ export const controlTake = defineOp({
   },
 });
 
-export const controlRelease = defineOp({
+const controlRelease = defineOp({
   name: 'control.release',
   summary: 'Hand input control back (nobody claims it)',
   tags: COLLAB,
@@ -2920,7 +2920,7 @@ export const controlRelease = defineOp({
   },
 });
 
-export const controlStatus = defineOp({
+const controlStatus = defineOp({
   name: 'control.status',
   summary: 'Who drives input now',
   tags: COLLAB_READ,
@@ -2928,7 +2928,7 @@ export const controlStatus = defineOp({
   run: (_i, ctx) => ({ control: collabOf(ctx).control || 'nobody' }),
 });
 
-export const recordStart = defineOp({
+const recordStart = defineOp({
   name: 'record.start',
   summary:
     "Record the person's actions as reusable step sentences (or Playwright code when no sentence fits)",
@@ -2943,7 +2943,7 @@ export const recordStart = defineOp({
   },
 });
 
-export const recordStop = defineOp({
+const recordStop = defineOp({
   name: 'record.stop',
   summary:
     'Stop recording and return the recorded steps, including what the page sends late (it is flushed first)',
@@ -2964,7 +2964,7 @@ const GUI_ONLY: OpTags = {
   effect: 'write',
 };
 
-export const chatShare = defineOp({
+const chatShare = defineOp({
   name: 'chat.share',
   summary: 'The person shares a picture of a window or the screen with the agent (chat window)',
   tags: GUI_ONLY,
@@ -2986,7 +2986,7 @@ export const chatShare = defineOp({
   },
 });
 
-export const chatPerson = defineOp({
+const chatPerson = defineOp({
   name: 'chat.person',
   summary: 'The person sends a chat message (Workbench GUI and chat window)',
   tags: GUI_ONLY,
@@ -2997,7 +2997,7 @@ export const chatPerson = defineOp({
   },
 });
 
-export const chatAnswer = defineOp({
+const chatAnswer = defineOp({
   name: 'chat.answer',
   summary: 'The person answers a question card',
   tags: GUI_ONLY,
@@ -3009,7 +3009,7 @@ export const chatAnswer = defineOp({
   },
 });
 
-export const chatMarkRead = defineOp({
+const chatMarkRead = defineOp({
   name: 'chat.seen',
   summary: 'The person has seen these messages (read receipts)',
   tags: GUI_ONLY,
@@ -3021,7 +3021,7 @@ export const chatMarkRead = defineOp({
   },
 });
 
-export const questionsOpen = defineOp({
+const questionsOpen = defineOp({
   name: 'chat.questions',
   summary: 'Open question cards waiting for the person',
   tags: { ...GUI_ONLY, effect: 'read' },
@@ -3035,7 +3035,7 @@ export const questionsOpen = defineOp({
     })),
 });
 
-export const recorded = defineOp({
+const recorded = defineOp({
   name: 'record.list',
   summary: 'Steps recorded so far',
   tags: COLLAB_READ,
@@ -3043,7 +3043,7 @@ export const recorded = defineOp({
   run: (_i, ctx) => collabOf(ctx).recorded,
 });
 
-export const blocksList = defineOp({
+const blocksList = defineOp({
   name: 'blocks.list',
   summary:
     "The project's own steps, functions, flows and exported functions, with parameters and help, read from source (never run)",
@@ -3051,7 +3051,7 @@ export const blocksList = defineOp({
   run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
 });
 
-export const blocksWrite = defineOp({
+const blocksWrite = defineOp({
   name: 'blocks.write',
   summary:
     'The builder: write a new step (defineStep with typed slots) or function (defineFunction with typed parameters) into the blocks folder',
@@ -3065,7 +3065,7 @@ export const blocksWrite = defineOp({
   },
 });
 
-export const codeDefinition = defineOp({
+const codeDefinition = defineOp({
   name: 'code.definition',
   summary: "A project step's or function's real TypeScript, by name or sentence, to open in the code editor",
   tags: SPEC_READ,
@@ -3076,7 +3076,7 @@ export const codeDefinition = defineOp({
   },
 });
 
-export const codeSave = defineOp({
+const codeSave = defineOp({
   name: 'code.save',
   summary:
     "Save a project source file edited in the Workbench (the project's own code only; never PlayBlocks' built-in steps)",
@@ -3103,7 +3103,7 @@ export const codeSave = defineOp({
  * references to other types) and the types that build on it, for the Workbench's second dropdown
  * beside a chosen type, and whether a plural form is a guess (batch 20: shown greyed and unsure).
  */
-export const typesFamily = defineOp({
+const typesFamily = defineOp({
   name: 'types.family',
   summary:
     'Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess',
@@ -3170,7 +3170,7 @@ function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<strin
  * is written into the type's definition with `formsConfirmed: true`; a built-in type gets the
  * project's own copy, as any edit does.
  */
-export const typesConfirm = defineOp({
+const typesConfirm = defineOp({
   name: 'types.confirm',
   summary: "Confirm (or correct) an element type's plural, a guess until then; stored in its definition",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },

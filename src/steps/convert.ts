@@ -11,7 +11,7 @@ const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { FUNCTION_HELP, registerFunction } from '../template/index.ts';
 
 /** Data as XML: keys are elements, "@name" keys attributes, "#text" text, lists repeat the element. */
-export function dataToXml(v: unknown, root?: unknown): string {
+function dataToXml(v: unknown, root?: unknown): string {
   const el = (name: string, x: unknown): string => {
     if (Array.isArray(x)) return x.map((i) => el(name, i)).join('');
     if (x === null || x === undefined) return `<${name}/>`;
@@ -41,7 +41,7 @@ export function dataToXml(v: unknown, root?: unknown): string {
 const plain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 
 /** b merged into a, field by field and all the way down; lists are joined (a's items, then b's). */
-export function deepMerge(a: unknown, b: unknown): unknown {
+function deepMerge(a: unknown, b: unknown): unknown {
   if (plain(a) && plain(b)) {
     const out: Record<string, unknown> = { ...a };
     for (const [k, v] of Object.entries(b)) out[k] = k in out ? deepMerge(out[k], v) : v;

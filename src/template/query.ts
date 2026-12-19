@@ -47,7 +47,7 @@ const lib = (): Jsonata => (jsonata ??= createRequire(import.meta.filename)('jso
 const compiled = new Map<string, ReturnType<Jsonata>>();
 
 /** A function usable inside {{ }} as $name(...). */
-export interface QueryFunction {
+interface QueryFunction {
   fn: (...args: unknown[]) => unknown;
   /** JSONata signature, e.g. "<s:s>". */
   sig?: string;
@@ -99,16 +99,6 @@ export const COMPILED_MAX = 500;
 /** How many compiled expressions are held now (for tests and health). */
 export function compiledCount(): number {
   return compiled.size;
-}
-
-/** Check a query's syntax without running it (the Workbench marks the pill red). */
-export function querySyntaxError(src: string): string | undefined {
-  try {
-    compileQuery(src);
-    return undefined;
-  } catch (e) {
-    return (e as Error).message;
-  }
 }
 
 /**

@@ -2,12 +2,12 @@
 // registry before flags are parsed, so boolean flags never swallow a value.
 import { PbError, type Params } from '../registry/index.ts';
 
-export interface RawArgs {
+interface RawArgs {
   words: string[];
   flags: Map<string, string | true>;
 }
 
-export const GLOBAL_FLAGS = [
+const GLOBAL_FLAGS = [
   'mode',
   'surface',
   'verbose',

@@ -34,7 +34,7 @@ export interface ProfileFolder {
 }
 
 /** A type in force through a profile, with where it came from. */
-export interface ProfileType {
+interface ProfileType {
   name: string;
   def: Partial<Category>;
   /** The chain of folders it came through: ["Claims", "Pega"], or ["Claims", "builtin:pega"]. */
@@ -43,7 +43,7 @@ export interface ProfileType {
 }
 
 /** Two includes defining one type, unsettled. */
-export interface ProfileClash {
+interface ProfileClash {
   /** The profile whose settings block must settle it. */
   profile: string;
   type: string;

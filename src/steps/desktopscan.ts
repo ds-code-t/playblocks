@@ -90,7 +90,7 @@ function sourceFiles(root: string, depth = 0): string[] {
   return out;
 }
 
-export interface ProjectScan {
+interface ProjectScan {
   root: string;
   files: Map<string, FileScan>;
   byName: Map<string, Part>;
@@ -155,7 +155,7 @@ export function partNeeds(scan: ProjectScan, part: Part): { needs: boolean; may:
 }
 
 /** What the scan says of one test (by its file and title). */
-export function testNeeds(file: string, title: string, root?: string): { needs: boolean; may: string[] } {
+function testNeeds(file: string, title: string, root?: string): { needs: boolean; may: string[] } {
   const scan = scanProject(root ?? process.cwd());
   let fs = scan.files.get(resolve(file));
   if (!fs) {

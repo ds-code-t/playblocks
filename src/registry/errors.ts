@@ -20,7 +20,7 @@ export const ERROR_CODES = {
   E_VERSION: { retry: false, msg: 'versions differ' },
 } as const;
 
-export type ErrorCode = keyof typeof ERROR_CODES;
+type ErrorCode = keyof typeof ERROR_CODES;
 
 export interface ErrorInfo {
   code: ErrorCode;

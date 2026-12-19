@@ -151,7 +151,7 @@ export function longText(text: string, opts: LongTextOptions = {}): string | Buf
 }
 
 /** Text as bytes in a code page (iconv-lite), refusing characters it cannot hold. */
-export function codePage(t: string, encoding: string): Buffer {
+function codePage(t: string, encoding: string): Buffer {
   if (!iconv.encodingExists(encoding))
     throw new PbError('E_INPUT', `unknown encoding "${encoding}"`, {
       possibleCause:

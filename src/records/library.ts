@@ -17,7 +17,7 @@ function git(cwd: string, args: string[]): string {
 }
 
 /** Files larger than this stay beside the library, referenced by hash. */
-export const INLINE_LIMIT = 100 * 1024;
+const INLINE_LIMIT = 100 * 1024;
 /** Project files larger than this are not snapshotted. */
 const FILE_LIMIT = 2 * 1024 * 1024;
 
@@ -90,7 +90,7 @@ function isDoltFile(db: Db): boolean {
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 
 /** The project's files as Git sees them (tracked and untracked, ignored ones skipped). */
-export function projectFiles(root: string): string[] {
+function projectFiles(root: string): string[] {
   try {
     return (
       git(root, ['ls-files', '-co', '--exclude-standard', '-z'])
@@ -353,5 +353,3 @@ export function history(lib: Library): { commit: string; message: string; date: 
     }[]
   ).map((r) => ({ commit: r.commit_hash, message: r.message, date: r.date }));
 }
-
-export { head as libraryHead };

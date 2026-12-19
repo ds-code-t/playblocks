@@ -8,7 +8,7 @@ import type { RevealAction, SNode } from './model.ts';
 import { INTERACTIVE } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 
-export interface OutlineOptions {
+interface OutlineOptions {
   mode?: 'human' | 'full';
   /** Each line ends with `fp:<12 hex>` (default true). `false` leaves them off (opt-in). */
   fp?: boolean;

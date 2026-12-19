@@ -13,7 +13,7 @@ import { severityOf, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
 
-export interface BackendOptions {
+interface BackendOptions {
   mode?: 'human' | 'full';
   level?: Level;
   /** The screenshot taken with the snapshot (viewport coordinates), for picture operands. */
@@ -35,9 +35,9 @@ export interface BackendOptions {
 }
 
 /** image=icons/save.png@0.8 (threshold optional). */
-export const IMAGE_RE = /^image=(.+?)(?:@(0?\.\d+|1(?:\.0+)?))?$/i;
+const IMAGE_RE = /^image=(.+?)(?:@(0?\.\d+|1(?:\.0+)?))?$/i;
 /** paint~#d32f2f<10>40% (colour, optional distance, optional share; defaults 10 and 30%). */
-export const PAINT_RE = /^paint~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?(?:>(\d+(?:\.\d+)?)%)?$/i;
+const PAINT_RE = /^paint~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?(?:>(\d+(?:\.\d+)?)%)?$/i;
 
 /** XPath 3 syntax the homemade XPath 1 subset does not read: functions, operators, expressions. */
 export const XPATH3_RE =

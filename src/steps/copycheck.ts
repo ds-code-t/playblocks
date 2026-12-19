@@ -8,16 +8,16 @@ import { openCopy } from '../driver-browser/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 
 /** Past this share of differing pixels, the copy is unreliable for positions and pictures. */
-export const COPY_CHECK_THRESHOLD = 0.1;
+const COPY_CHECK_THRESHOLD = 0.1;
 
-export interface CopyCheck {
+interface CopyCheck {
   /** Share of the viewport's pixels that differ between the live page and the copy (0..1). */
   differs: number;
   reliable: boolean;
 }
 
 /** Share of pixels that differ by more than a little in any channel (every 2nd pixel each way). */
-export function differingShare(a: Image, b: Image): number {
+function differingShare(a: Image, b: Image): number {
   const w = Math.min(a.width, b.width);
   const h = Math.min(a.height, b.height);
   if (!w || !h) return 1;

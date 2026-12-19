@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
 
-export type Reach = 'page' | 'window' | 'screen';
+type Reach = 'page' | 'window' | 'screen';
 
 type Grabber = { screenshot(rect: [number, number, number, number]): Promise<Buffer> };
 let grabber: Grabber | null | undefined;
@@ -33,10 +33,7 @@ async function platformGrabber(): Promise<Grabber | null> {
 }
 
 /** The rectangle a reach covers, in screen pixels, or undefined when there is no desktop. */
-export async function reachRect(
-  page: Page,
-  reach: Reach,
-): Promise<[number, number, number, number] | undefined> {
+async function reachRect(page: Page, reach: Reach): Promise<[number, number, number, number] | undefined> {
   if (reach === 'page') return undefined;
   const headless = (page.context().browser() as { _options?: { headless?: boolean } } | null)?._options
     ?.headless;

@@ -21,7 +21,7 @@ import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 import { freezePage, likeness, type PageItem } from './frozen.ts';
 
-export const CLIPS_DIR = 'clips';
+const CLIPS_DIR = 'clips';
 
 export interface Clip {
   name: string;
@@ -44,9 +44,9 @@ const slug = (n: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 60) || 'clip';
 
-export const clipDir = (name: string, cwd = process.cwd()) => join(cwd, CLIPS_DIR, slug(name));
+const clipDir = (name: string, cwd = process.cwd()) => join(cwd, CLIPS_DIR, slug(name));
 
-export function readClip(name: string, cwd = process.cwd()): Clip {
+function readClip(name: string, cwd = process.cwd()): Clip {
   const f = join(clipDir(name, cwd), 'clip.json');
   if (!existsSync(f))
     throw new PbError('E_NOT_FOUND', `no clip "${name}" (${f})`, {
@@ -61,10 +61,7 @@ function resultsDir(cwd: string): string {
 }
 
 /** A run's folder by its pointer (r + 4 characters of the test id, newest first) or record id. */
-export function findRun(
-  cwd: string,
-  ref: string,
-): { dir: string; launch: string; record: Record<string, any> } {
+function findRun(cwd: string, ref: string): { dir: string; launch: string; record: Record<string, any> } {
   const res = resultsDir(cwd);
   const found: { dir: string; launch: string; record: Record<string, any>; at: number }[] = [];
   for (const l of existsSync(res) ? readdirSync(res) : []) {
@@ -177,7 +174,7 @@ export function clipScore(
   return { score, structure, picture, missing: l?.missing ?? [], added: l?.added ?? [] };
 }
 
-export interface CheckClipOptions extends Omit<LogOptions, 'type'> {
+interface CheckClipOptions extends Omit<LogOptions, 'type'> {
   closeness?: number;
 }
 

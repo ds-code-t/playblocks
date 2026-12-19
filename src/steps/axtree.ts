@@ -13,7 +13,7 @@ interface AxNode {
   backendDOMNodeId?: number;
 }
 
-export interface AxTreeFile {
+interface AxTreeFile {
   v: 1;
   nodes: { id: string; role: string; name?: string; parent?: string; dom?: number }[];
   ignored: number;

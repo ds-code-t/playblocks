@@ -76,7 +76,7 @@ function shippedFile(w: WordDef): string {
 }
 
 /** Every profile folder by its name, nested ones as Pega/Claims. */
-export function profileFolders(cwd: string): string[] {
+function profileFolders(cwd: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, at: string[]) => {
     let names: string[];
@@ -141,7 +141,7 @@ const wordEntry = (w: WordDef): Omit<DefEntry, 'where'> => ({
 });
 
 /** A reserved word with no meaning in force: the grammar keeps its place, and nothing offers it. */
-export function unmeant(w: WordDef): boolean {
+function unmeant(w: WordDef): boolean {
   return !!w.tags?.includes('reserved') && !definitionOf('coupling', w.key);
 }
 
@@ -409,7 +409,7 @@ function otherKinds(cwd: string, book: Book, ops: OpDef[]): void {
 
 // ---------- everything ----------
 
-export interface DefQuery {
+interface DefQuery {
   /** The operations to list (the caller's registry); none: no operation entries. */
   ops?: OpDef[];
 }
@@ -530,7 +530,7 @@ export function definitionsHere(cwd: string, profile: string | undefined, q: Def
 }
 
 /** One entry in force for a profile: its innermost definition and every layer of the chain that defines it. */
-export interface InForce {
+interface InForce {
   entry: DefEntry;
   /** The innermost definition in force. */
   inner: DefinedAt;
@@ -547,7 +547,7 @@ export function definitionsInForce(cwd: string, profile: string | undefined, q: 
 }
 
 /** The same, over entries already gathered with definitionsAnywhere (one gathering for many profiles). */
-export function inForceOf(cwd: string, profile: string | undefined, anywhere: DefEntry[]): InForce[] {
+function inForceOf(cwd: string, profile: string | undefined, anywhere: DefEntry[]): InForce[] {
   const chain = profile && profile !== 'default' ? chainTo(profile) : ['default'];
   const d = stepDefinitions(cwd, chain);
   const inGrammar = new Set(

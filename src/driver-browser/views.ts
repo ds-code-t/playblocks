@@ -13,7 +13,7 @@ import { query, Snapshot } from '../snapshot/index.ts';
 import { openCopy } from './copy.ts';
 import { BrowserDriver } from './driver.ts';
 
-export interface SizeView {
+interface SizeView {
   size: string;
   /** The element's level at this size, or "absent" when nothing matches. */
   level: string;
@@ -21,7 +21,7 @@ export interface SizeView {
 }
 
 /** Window sizes tried by default: a wide desktop, a laptop, a tablet and a phone. */
-export const VIEW_SIZES = [
+const VIEW_SIZES = [
   { width: 1280, height: 800 },
   { width: 1024, height: 768 },
   { width: 768, height: 1024 },

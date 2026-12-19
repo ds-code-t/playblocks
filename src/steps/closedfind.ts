@@ -94,7 +94,7 @@ interface CanvasSpot {
 }
 
 /** A stand-in Locator for text drawn on a canvas: read it, and act where it is drawn. */
-export function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
+function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
   const one = () => {
     const s = spots[0];
     if (!s) throw new PbError('E_NOT_FOUND', 'the text on the canvas is gone');
@@ -167,7 +167,7 @@ export function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
 }
 
 /** A stand-in Locator over element handles (closed roots). */
-export function handleLocator(page: Page, handles: ElementHandle<Element>[]): Locator {
+function handleLocator(page: Page, handles: ElementHandle<Element>[]): Locator {
   const one = () => {
     const h = handles[0];
     if (!h) throw new PbError('E_NOT_FOUND', 'the element inside the closed shadow root is gone');

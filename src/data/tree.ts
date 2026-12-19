@@ -35,15 +35,9 @@ export const KIND_FOLDERS: Record<string, string> = {
   category: 'categories',
 };
 
-export const DATA_ROOT_ENV = 'PLAYBLOCKS_DATA_ROOT';
+const DATA_ROOT_ENV = 'PLAYBLOCKS_DATA_ROOT';
 
 let rootOverride: string | undefined;
-
-/** Set the data root (from the config); a relative path is from the project folder. */
-export function setDataRoot(dir: string | undefined): void {
-  rootOverride = dir;
-  trees.clear();
-}
 
 /** Where the data tree starts: the configured root, else data/ when it exists, else the project. */
 export function dataRoot(cwd: string = process.cwd()): string {
@@ -284,7 +278,7 @@ export function dataFile(path: string, cwd: string = process.cwd()): unknown {
 }
 
 /** One name clash in the tree: two entries of one parent folder that read as the same name. */
-export interface NameClash {
+interface NameClash {
   folder: string;
   names: string[];
   /** The name both read as (no extension, case, spaces and punctuation ignored). */

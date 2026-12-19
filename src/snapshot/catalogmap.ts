@@ -17,9 +17,9 @@ import type { SNode } from './model.ts';
 import { query } from './query.ts';
 import type { Snapshot } from './snapshot.ts';
 
-export type MapStatus = 'default' | 'overridden' | 'not present' | 'unsure';
+type MapStatus = 'default' | 'overridden' | 'not present' | 'unsure';
 
-export interface TypeMapping {
+interface TypeMapping {
   type: string;
   status: MapStatus;
   /** Where the definition in force comes from (built-in, project, profile, built-in profile). */
@@ -34,7 +34,7 @@ export interface TypeMapping {
   agree?: { both: number; onlyBuiltIn: number; onlyOverride: number };
 }
 
-export interface ProposedType {
+interface ProposedType {
   /** A generic name from the class words ("Status pill"). */
   name: string;
   /** The nearest built-in it is built on. */

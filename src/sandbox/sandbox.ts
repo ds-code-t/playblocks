@@ -20,7 +20,7 @@ import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { runTests, type TestOptions, type TestSummary } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 
-export interface SandboxMeta {
+interface SandboxMeta {
   name: string;
   owner?: string;
   createdAt: string;
@@ -63,7 +63,7 @@ function rel(cwd: string, path: string): string {
   return r;
 }
 
-export function readMeta(cwd: string, name: string): SandboxMeta {
+function readMeta(cwd: string, name: string): SandboxMeta {
   checkName(name);
   const f = join(dirOf(cwd, name), 'meta.json');
   if (!existsSync(f))
@@ -156,7 +156,7 @@ export function readSandboxFile(cwd: string, name: string, path: string): string
   return existsSync(p) ? readFileSync(p, 'utf8') : undefined;
 }
 
-export interface SandboxChange {
+interface SandboxChange {
   path: string;
   change: 'add' | 'update' | 'delete';
   /** The project changed this file since the sandbox did (a conflict on promote). */

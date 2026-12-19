@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { hostname, networkInterfaces, platform, release, userInfo } from 'node:os';
 import { helperOnce } from '../win-helper/index.ts';
 
-export interface Screen {
+interface Screen {
   width: number;
   height: number;
   x: number;
@@ -33,7 +33,7 @@ const run = (cmd: string, args: string[], ms = 5000): Promise<string> =>
   });
 
 /** The first non-internal IPv4 address (127.0.0.1 when there is none). */
-export function mainIp(): string {
+function mainIp(): string {
   return (
     Object.values(networkInterfaces())
       .flat()

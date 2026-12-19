@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { npmCliFor } from './install.ts';
 
-export interface WholeRunOptions {
+interface WholeRunOptions {
   /** The server's state folder: checkouts/ and runs/ live in it. */
   stateDir: string;
   /** The server's own port, for the tests' loopback calls. */
@@ -36,9 +36,9 @@ export interface WholeRunOptions {
   keepDays?: number;
 }
 
-export type RunStateName = 'preparing' | 'running' | 'passed' | 'failed' | 'error';
+type RunStateName = 'preparing' | 'running' | 'passed' | 'failed' | 'error';
 
-export interface RunState {
+interface RunState {
   run: string;
   repo: string;
   ref: string;

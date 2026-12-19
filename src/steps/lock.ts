@@ -142,7 +142,7 @@ function sweepPools(): void {
   }
 }
 
-export interface Held {
+interface Held {
   /** When this holder entered the pool (the moment the gap is kept from). */
   readonly enteredAt: number;
   release(): void;

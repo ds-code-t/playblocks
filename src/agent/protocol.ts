@@ -7,14 +7,14 @@ import { PbError } from '../registry/index.ts';
 
 const require = createRequire(import.meta.url);
 
-export interface ProtocolField {
+interface ProtocolField {
   name: string;
   type: string;
   optional?: boolean;
   description?: string;
 }
 
-export interface ProtocolMethod {
+interface ProtocolMethod {
   id: string;
   domain: string;
   name: string;
@@ -24,7 +24,7 @@ export interface ProtocolMethod {
   returns: ProtocolField[];
 }
 
-export interface ProtocolDomain {
+interface ProtocolDomain {
   domain: string;
   description: string;
   experimental: boolean;

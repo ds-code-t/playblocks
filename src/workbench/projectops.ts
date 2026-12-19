@@ -29,7 +29,7 @@ const SKIP = new Set([
   '.cache',
 ]);
 
-export interface FileNode {
+interface FileNode {
   name: string;
   path: string;
   kind: 'folder' | 'test' | 'flow' | 'call' | 'data' | 'types' | 'profile' | 'code' | 'other';
@@ -52,7 +52,7 @@ function kindOf(rel: string, name: string, defines: ('test' | 'flow')[]): FileNo
 }
 
 /** The project's folders and files, as one nested tree (folders first, then files, by name). */
-export function projectTree(root: string, dir = root, depth = 0): FileNode[] {
+function projectTree(root: string, dir = root, depth = 0): FileNode[] {
   if (depth > 12) return [];
   let names: string[];
   try {
@@ -124,7 +124,7 @@ export const projectFile = defineOp({
   },
 });
 
-export const projectFileSave = defineOp({
+const projectFileSave = defineOp({
   name: 'project.save',
   summary: 'Write one project file that is not code (data, text, .cmd); YAML, JSON and XML must still read',
   tags: WRITE,
@@ -205,7 +205,7 @@ function xmlValue(el: El): unknown {
   return out;
 }
 /** What an XML file holds, as the data editor's tree shows it. */
-export function xmlData(text: string): unknown {
+function xmlData(text: string): unknown {
   const root = xmlRoot(text);
   return { [root.tagName]: xmlValue(root) };
 }
@@ -428,7 +428,7 @@ export const dataEdit = defineOp({
 const VALUE_CODE_PARTS = ['check', 'read', 'write', 'diff', 'distance', 'generate', 'parts'];
 
 /** The file a project's own value types are written to (a selectors file, read with the types). */
-export const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
+const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 
 export const valueTypesList = defineOp({
   name: 'valuetypes.list',
@@ -697,7 +697,7 @@ export const valueTypesRemove = defineOp({
 });
 
 /** One hit of the project search: what it is, where, and the line or key path it matched. */
-export interface SearchHit {
+interface SearchHit {
   kind: 'file' | 'test' | 'flow' | 'data';
   /** The project file. */
   file: string;
@@ -727,7 +727,7 @@ function dataHits(v: unknown, path: string[], file: string, has: (s: string) => 
 }
 
 /** The one search across the project (GUI plan W3): file names, test and flow titles, data keys and values. */
-export function searchProject(root: string, query: string, kinds?: string[], limit = 50): SearchHit[] {
+function searchProject(root: string, query: string, kinds?: string[], limit = 50): SearchHit[] {
   const q = query.toLowerCase().trim();
   if (!q) return [];
   const has = (s: string) => s.toLowerCase().includes(q);
@@ -776,7 +776,7 @@ export function searchProject(root: string, query: string, kinds?: string[], lim
     .slice(0, limit);
 }
 
-export const projectSearch = defineOp({
+const projectSearch = defineOp({
   name: 'project.search',
   summary:
     'Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is',
@@ -805,7 +805,7 @@ export const projectSearch = defineOp({
  * installed (node_modules/playblocks); without it every test file's `import … from 'playblocks'`
  * fails before PlayBlocks can say why.
  */
-export const projectReady = defineOp({
+const projectReady = defineOp({
   name: 'project.ready',
   summary:
     'Whether the project can run its tests: PlayBlocks installed where its package.json names it (node_modules/playblocks), and what to do when it is not',
@@ -828,7 +828,7 @@ export const projectReady = defineOp({
 });
 
 /** A new file or folder of the project (New file…, New folder…, a new data file). */
-export const projectNew = defineOp({
+const projectNew = defineOp({
   name: 'project.new',
   summary: 'A new file (--text, or empty) or --folder in the project',
   example: 'npx playblocks project.new data/users/carol.yaml --text "{}"',

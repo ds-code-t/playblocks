@@ -52,7 +52,7 @@ export function inputSchema(params: Params = {}): Record<string, unknown> {
  * operations, `ops <operation>` its parameters, and `op` runs it. PLAYBLOCKS_MCP_TOOLS=all lists
  * every operation as its own tool.
  */
-export const CORE_TOOLS = new Set([
+const CORE_TOOLS = new Set([
   'session.start',
   'session.stop',
   'snap',
@@ -108,7 +108,7 @@ export function toolList(
 
 const READ_OPTS = ['fields', 'where', 'limit', 'next', 'budget'] as const;
 
-export interface McpOptions {
+interface McpOptions {
   registry: Registry;
   human?: boolean;
   /** An agent playing the person: human-mode tools, and its input counts as the person's. */
@@ -142,7 +142,7 @@ const stringsOf = (v: unknown): string[] | undefined => {
 };
 
 /** What an agent reads first: how to work, in the fewest words that get it right. */
-export const MCP_INSTRUCTIONS = [
+const MCP_INSTRUCTIONS = [
   'PlayBlocks: Playwright tests written as plain sentences (pb("click the \\"Save\\" Button")), with a Workbench for people.',
   'Core tools (listed): session_start a URL or app, snap for an outline with refs (n12) and fingerprints (fp:...), find and act on a ref or a description like the "Save" Button, step runs a whole sentence on the live session (--diff adds what changed), snap_diff shows what changed, dialog answers a page dialog, batch runs several calls in one, session_stop ends.',
   'Everything else is one lookup away, in groups (below): call ops <group> to list that group\'s operations, ops <operation> for its parameters, then op {"name": "...", "input": {...}} to run it. Look up before guessing a name. New here? op agents.guide gives the first page.',

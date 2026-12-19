@@ -20,7 +20,7 @@ const untilStopped = () =>
     process.once('SIGTERM', () => r());
   });
 
-export const machineServe = defineOp({
+const machineServe = defineOp({
   name: 'machine.serve',
   summary:
     "Run this machine's PlayBlocks server: driver commands only, over TLS, for addresses on the allowlist whose GitHub token belongs to the organisation or team; browsers through Playwright's own server behind it. Runs until stopped",
@@ -160,7 +160,7 @@ function localStatus(dir: string, port: number): Promise<unknown> {
   });
 }
 
-export const machineStatus = defineOp({
+const machineStatus = defineOp({
   name: 'machine.status',
   summary:
     "This machine's server: running or not, its certificate fingerprint (for the machines list), slots, the desktop lease, the queue, pause and bench",
@@ -178,7 +178,7 @@ export const machineStatus = defineOp({
   },
 });
 
-export const machinePause = defineOp({
+const machinePause = defineOp({
   name: 'machine.pause',
   summary: 'Pause this machine locally: it stays reachable and takes no new tests',
   tags,
@@ -191,7 +191,7 @@ export const machinePause = defineOp({
   },
 });
 
-export const machineResume = defineOp({
+const machineResume = defineOp({
   name: 'machine.resume',
   summary: 'Resume this machine after a local pause',
   tags,
@@ -201,7 +201,7 @@ export const machineResume = defineOp({
   },
 });
 
-export const machineLog = defineOp({
+const machineLog = defineOp({
   name: 'machine.log',
   summary:
     "The machine server's log of who sent what (newest last): connections, refusals, commands (typed text masked), tunnels, the queue",
@@ -229,7 +229,7 @@ export const machineLog = defineOp({
   },
 });
 
-export const machineRelay = defineOp({
+const machineRelay = defineOp({
   name: 'machine.relay',
   summary:
     'Run a relay for machines that may not open a port: they dial out to it, initiators ask it for a machine by name; it only joins the two encrypted streams. Runs until stopped',
@@ -248,7 +248,7 @@ export const machineRelay = defineOp({
   },
 });
 
-export const machineInstall = defineOp({
+const machineInstall = defineOp({
   name: 'machine.install',
   summary:
     "Set this machine up (run it on the machine, as the test user): install PlayBlocks for the machine server; --autostart also starts the server at each logon in this user's session. No script, no shell, no administrator rights; --plan only says what it would do",

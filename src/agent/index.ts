@@ -8,29 +8,20 @@ import { phase70Ops } from './phase70.ts';
 
 export {
   createHost,
-  ensureHost,
   forgetHost,
   forward,
-  type HostInfo,
   hostFile,
-  type HubAddress,
   hubMounts,
   type InvokeRequest,
-  type Mount,
   keepHubAlive,
   probeHost,
   readHost,
-  type StopReason,
-  type StopResult,
-  serveHost,
   stopHost,
-  tokenOf,
   writeHost,
 } from './host.ts';
-export { Hub, type HubEvent, type WaitOptions } from './hub.ts';
+export { Hub, type HubEvent } from './hub.ts';
 export { locate, revealNode, sessionsOf } from './ops.ts';
 export { attachAttention } from './attention.ts';
 export { matchesView, viewSentence } from './views.ts';
-export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
-export { runOnDriver } from './drivestep.ts';
+export { type Session, SessionManager } from './sessions.ts';
 export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...phase70Ops, ...certOps, stepOp, dialogOp];

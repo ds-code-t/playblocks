@@ -11,7 +11,7 @@ import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
 import { buildSite, recordsSignature, sendFile } from './site.ts';
 
-export interface DashboardMountOptions {
+interface DashboardMountOptions {
   resultsDir: string;
   /** Where the site and index.db are written (default: .playblocks/dashboard under cwd). */
   outDir: string;
@@ -24,7 +24,7 @@ export interface DashboardMountOptions {
 }
 
 /** Playwright's own trace viewer, on this machine, without waiting for it. */
-export function showTrace(file: string): void {
+function showTrace(file: string): void {
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   spawn(process.execPath, [cli, 'show-trace', file], { detached: true, stdio: 'ignore' }).unref();
 }

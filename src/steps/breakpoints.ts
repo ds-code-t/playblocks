@@ -12,13 +12,13 @@ import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 
 /** A breakpoint: a step's sentence, in one test (or any test). */
-export interface Breakpoint {
+interface Breakpoint {
   sentence: string;
   test?: string;
 }
 
-export const pausedFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'paused.json');
-export const resumeFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'resume.json');
+const pausedFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'paused.json');
+const resumeFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'resume.json');
 
 let parsed: { raw: string; list: Breakpoint[] } | undefined;
 function breakpoints(): Breakpoint[] {
@@ -116,7 +116,7 @@ export async function maybePause(
 // .playblocks/) and is never written in a test file, so a plain run never sees it.
 
 /** Which steps a Workbench run plays: `from` a step on, or `only` the selected steps, in order. */
-export interface RunScope {
+interface RunScope {
   from?: string;
   only?: string[];
 }
@@ -157,7 +157,7 @@ export function scopeVerdict(sentence: string): 'run' | 'lead' | 'skip' | 'end' 
 }
 
 /** Where a scoped run notes each step it played, so `test` can say when none did. */
-export const scopeRanFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'scope-ran.log');
+const scopeRanFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'scope-ran.log');
 function ranInScope(sentence: string): 'run' {
   try {
     mkdirSync(join(process.cwd(), '.playblocks'), { recursive: true });
@@ -167,8 +167,8 @@ function ranInScope(sentence: string): 'run' {
 }
 
 const workbenchRun = () => process.env.PLAYBLOCKS_RUN_KIND === 'workbench';
-export const pauseRequestFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'pause-request.json');
-export const trailFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'trail.json');
+const pauseRequestFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'pause-request.json');
+const trailFile = (cwd = process.cwd()) => join(cwd, '.playblocks', 'trail.json');
 
 /** A pause or a stop asked from outside, between steps (no breakpoint needed). */
 export function takeRequest(cwd = process.cwd()): 'pause' | 'stop' | undefined {

@@ -3,8 +3,7 @@
 // runs on; the built-in shortcuts (Select all, Copy, Paste …) are made from that block, so opening
 // one shows exactly which keys it presses, and a project makes its own the same way.
 
-export type System = 'mac' | 'windows' | 'linux';
-export const SYSTEMS: readonly System[] = ['mac', 'windows', 'linux'];
+type System = 'mac' | 'windows' | 'linux';
 
 /** The keys for each system; `otherwise` covers the systems not named. */
 export type KeysBySystem = Partial<Record<System | 'otherwise', string>>;
@@ -15,11 +14,11 @@ export function currentSystem(platform: string = process.platform): System {
 }
 
 /** The keys for one system from a key block; undefined when it has none for that system. */
-export function keysFor(block: KeysBySystem, system: System = currentSystem()): string | undefined {
+function keysFor(block: KeysBySystem, system: System = currentSystem()): string | undefined {
   return block[system] ?? block.otherwise;
 }
 
-export interface Shortcut {
+interface Shortcut {
   name: string;
   keys: KeysBySystem;
   builtIn: boolean;

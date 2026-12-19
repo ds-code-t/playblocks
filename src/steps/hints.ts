@@ -18,7 +18,7 @@ import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { missingTag, valueTagMissing, verbWord } from './tags.ts';
 
-export interface Hint {
+interface Hint {
   /** The kind, for turning a kind off. */
   id: string;
   /** Which step (index in the list given) it concerns. */
@@ -30,14 +30,14 @@ export interface Hint {
   shade?: 'this' | 'nested';
 }
 
-export interface HintRule {
+interface HintRule {
   id: string;
   /** What it is about, in a few words (for the list of kinds). */
   about: string;
   check(steps: StepInfo[], i: number): Omit<Hint, 'id' | 'step'> | undefined;
 }
 
-export interface StepInfo {
+interface StepInfo {
   sentence: string;
   actions: StepAction[];
   /** Why the sentence does not read, when it does not. */
@@ -47,7 +47,7 @@ export interface StepInfo {
 const rules = new Map<string, HintRule>();
 
 /** Add a hint rule (later ones: other syntax, steps, configurations). */
-export function defineHint(rule: HintRule): void {
+function defineHint(rule: HintRule): void {
   rules.set(rule.id, rule);
 }
 

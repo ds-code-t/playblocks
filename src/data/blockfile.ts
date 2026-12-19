@@ -62,7 +62,7 @@ const PLAIN =
   'the header is read without running it, so it may hold only plain values (text, numbers, true or false, lists and maps)';
 
 /** A plain value written in a header: literals, lists and maps of them. */
-export function literal(n: Node, file: string): unknown {
+function literal(n: Node, file: string): unknown {
   switch (n.type) {
     case 'ObjectExpression': {
       const out: Record<string, unknown> = {};

@@ -37,7 +37,7 @@ export function normalizeText(v: unknown, mode: MatchMode = 'normal', lines = fa
   return mode === 'ignore-case' ? n.toLowerCase() : n;
 }
 
-export type MatchHow = 'is' | 'contains' | 'starts' | 'ends';
+type MatchHow = 'is' | 'contains' | 'starts' | 'ends';
 
 /** Whether `actual` matches `expected` in a mode; line breaks follow the expected text. */
 export function textMatches(

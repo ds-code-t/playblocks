@@ -4,7 +4,7 @@ import { readSample, counterDelta, type StepCounters, watchTimeline } from '../w
 import { sessionCdp } from './cdpsession.ts';
 import type { Session } from './sessions.ts';
 
-export { counterDelta, readSample, type StepCounters, watchTimeline };
+export { counterDelta };
 
 /** Start before a step and finish after it. The session stays the owner of the DevTools session. */
 export async function captureStepCounters(s: Session): Promise<{ finish: () => Promise<StepCounters> }> {

@@ -63,7 +63,7 @@ export function stepValues(sentences: string[]): StepValue[] {
 }
 
 /** The sentences with the chosen values replaced by {{name}}. */
-export function withInputs(sentences: string[], inputs: StepValue[]): string[] {
+function withInputs(sentences: string[], inputs: StepValue[]): string[] {
   return sentences.map((s, step) => {
     const mine = inputs.filter((i) => i.step === step);
     if (!mine.length) return s;

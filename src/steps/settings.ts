@@ -42,7 +42,7 @@ import {
 import { DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
-export type FocusRule = 'never' | 'text' | 'any';
+type FocusRule = 'never' | 'text' | 'any';
 
 export interface Settings {
   /** The normal joiner's pause after a page interaction, in ms. */
@@ -324,13 +324,13 @@ export interface MachineSetting {
   off?: boolean;
 }
 
-export interface DesktopLeaseSetting {
+interface DesktopLeaseSetting {
   expires: number;
   maxWait: number;
   mode: 'auto' | 'force' | 'ignore';
 }
 
-export const DESKTOP_LEASE_DEFAULTS: DesktopLeaseSetting = {
+const DESKTOP_LEASE_DEFAULTS: DesktopLeaseSetting = {
   expires: 3_600_000,
   maxWait: 600_000,
   mode: 'auto',
@@ -340,7 +340,7 @@ export const DESKTOP_LEASE_DEFAULTS: DesktopLeaseSetting = {
  * Diagnosis levels: live (anything, on the running page), copy (the complete offline copy and the
  * composite, read without changing anything), quiet (only what can be read from outside the page).
  */
-export interface Intrusiveness {
+interface Intrusiveness {
   hardFailure: 'live' | 'copy' | 'quiet';
   softFailure: 'copy' | 'quiet';
   agents: 'any' | 'quiet';
@@ -348,7 +348,7 @@ export interface Intrusiveness {
   never: boolean;
 }
 
-export const INTRUSIVENESS_DEFAULTS: Intrusiveness = {
+const INTRUSIVENESS_DEFAULTS: Intrusiveness = {
   hardFailure: 'live',
   softFailure: 'copy',
   agents: 'any',
@@ -356,7 +356,7 @@ export const INTRUSIVENESS_DEFAULTS: Intrusiveness = {
 };
 
 /** One switch per kind of reveal (the snapshot's reveal actions). */
-export interface RevealPermissions {
+interface RevealPermissions {
   scroll: boolean;
   expand: boolean;
   open: boolean;
@@ -396,7 +396,7 @@ export interface AuditSetting {
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
 /** The four moments a hook can run at. */
-export const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
+const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
 export type HookMoment = (typeof HOOK_MOMENTS)[number];
 
 /** One hook item: a built-in action (do), or a sentence to run (step, or run "<flow>"). */
@@ -436,7 +436,7 @@ export interface HealthItem {
 }
 
 /** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
-export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
+type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
 /** Hooks as a block sets them: also inherit: false to start a moment empty. */
 export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
 
@@ -1076,7 +1076,7 @@ export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string
 }
 
 /** Warn once per process about each unknown PLAYBLOCKS_ variable. */
-export function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
+function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
   for (const u of unknownEnv(env)) {
     if (warnedEnv.has(u.name)) continue;
     warnedEnv.add(u.name);
@@ -1088,7 +1088,7 @@ export function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 }
 
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
-export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
+function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
   // Workbench runs log deep, kept only on failure (the suggestion taken).
   const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { logDepth: 'deep' } : {};
@@ -1158,7 +1158,7 @@ function refuseGrammar(p: Record<string, unknown>, where: string, file: string):
  * The settings of the locale profiles a profile includes (`includes: ['builtin:au']`; Dan,
  * 2026-12-18): what differs in a country or a region, under the profile's own settings.
  */
-export function localeOf(header: Record<string, unknown>): SettingsPatch | undefined {
+function localeOf(header: Record<string, unknown>): SettingsPatch | undefined {
   const { parts } = splitProfile(header);
   const inc = Array.isArray(parts.includes) ? parts.includes : [];
   let out: Record<string, unknown> | undefined;
@@ -1577,7 +1577,7 @@ function checkHealth(v: unknown, where: string): void {
 }
 
 /** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
-export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
+function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
   if (!p) return into;
   const out: Hooks = { ...into };
   for (const m of HOOK_MOMENTS) {
@@ -1774,17 +1774,12 @@ function putOnScope(scope: Scope, patch: SettingsPatch): void {
 
 const setListeners: ((scope: Scope, patch: SettingsPatch) => void)[] = [];
 
-/** Be told when a scope sets settings (the publish block watches for its block's end). */
-export function onSettingsSet(fn: (scope: Scope, patch: SettingsPatch) => void): void {
-  setListeners.push(fn);
-}
-
 /**
  * A block's own profile: an unnamed profile (a map of settings) or a named one switched on (its
  * name). Checked here: a block's unnamed profile holds settings only, and a named profile is switched
  * on by its name, never by a key.
  */
-export function blockProfile(p: string | Record<string, unknown>, where = 'a step'): SettingsPatch {
+function blockProfile(p: string | Record<string, unknown>, where = 'a step'): SettingsPatch {
   if (typeof p === 'string') {
     if (!p.trim()) throw new PbError('E_INPUT', `${where}: a profile's name is not empty`);
     return { profile: p.trim() };
@@ -1870,7 +1865,7 @@ function namedProfileLocale(root: string, name: string): SettingsPatch | undefin
   return b ? localeOf(b.header) : undefined;
 }
 
-export function namedProfileSettings(root: string, name: string): SettingsPatch {
+function namedProfileSettings(root: string, name: string): SettingsPatch {
   const rel = `profiles/${name}/profile.ts`;
   const b = readBlockFile(join(root, 'profiles', ...name.split('/'), 'profile.ts'), 'profile', rel);
   if (!b) return {};
@@ -2127,7 +2122,7 @@ export interface ReportPortalSetting {
 }
 
 /** The parts of the ReportPortal block that can come one at a time from the environment. */
-export const RP_ENV_KEYS = [
+const RP_ENV_KEYS = [
   'endpoint',
   'project',
   'apiKeySecret',
@@ -2374,7 +2369,7 @@ export const SETTING_ROWS: [string, string, string | string[], string?][] = [
 ];
 
 /** The choices a setting takes, from its row (undefined: not a choice). */
-export function settingChoices(key: string): string[] | undefined {
+function settingChoices(key: string): string[] | undefined {
   const k = SETTING_ROWS.find((r) => r[0] === key)?.[2];
   return Array.isArray(k) ? k : undefined;
 }

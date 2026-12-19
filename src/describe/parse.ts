@@ -8,7 +8,7 @@ import type { MatchMode } from './match.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryWord, customCategory, getCategory } from './categories.ts';
 
-export type Relation =
+type Relation =
   | 'in'
   | 'near'
   | 'after'
@@ -88,7 +88,7 @@ export interface Description {
   variant?: string;
 }
 
-export const STATES: string[] = [
+const STATES: string[] = [
   'checked',
   'unchecked',
   'disabled',
@@ -152,12 +152,12 @@ const REL_WORDS: Record<string, Relation> = {
   preceding: 'before',
 };
 
-export interface Token {
+interface Token {
   text: string;
   quoted: boolean;
 }
 
-export function tokenize(src: string): Token[] {
+function tokenize(src: string): Token[] {
   const out: Token[] = [];
   // A name or a text is in double quotes (curly ones too); how it is compared is said by an adverb.
   const re = /"((?:\\.|[^"\\])*)"|“([^”]*)”|(\S+)/g;

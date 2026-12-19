@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ALLOWED = new Set([
+const ALLOWED = new Set([
   'MIT',
   'MIT-0',
   'Apache-2.0',
@@ -23,7 +23,7 @@ export const ALLOWED = new Set([
  * axe-core is Lighthouse's accessibility checker (Dan, 2026-12-03: bundle Lighthouse with the
  * Workbench); it is used unchanged, and MPL-2.0 only asks that changes to its own files are shared.
  */
-export const EXCEPTIONS: Record<string, string> = {
+const EXCEPTIONS: Record<string, string> = {
   'axe-core': 'MPL-2.0',
 };
 
@@ -32,7 +32,7 @@ export const EXCEPTIONS: Record<string, string> = {
  * pre-SPDX `licenses` array, so package-lock.json records nothing. Checked against the file
  * in node_modules (parse-cache-control is BSD-3-Clause; lighthouse 12.8.2 pulls it in).
  */
-export const LOCKFILE_OMITS: Record<string, string> = {
+const LOCKFILE_OMITS: Record<string, string> = {
   'parse-cache-control': 'BSD-3-Clause',
 };
 

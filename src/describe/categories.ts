@@ -47,12 +47,12 @@ export const ROUTES = [
 export type Route = (typeof ROUTES)[number];
 
 /** The relations a type can read its own way, and the values each takes. */
-export const RELATION_SLOTS = ['in', 'near'] as const;
-export type RelationSlot = (typeof RELATION_SLOTS)[number];
+const RELATION_SLOTS = ['in', 'near'] as const;
+type RelationSlot = (typeof RELATION_SLOTS)[number];
 
 /** The comparison words a type can route itself (item 18's first form). */
-export const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
-export type WordSlot = (typeof WORD_SLOTS)[number];
+const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
+type WordSlot = (typeof WORD_SLOTS)[number];
 
 /** One way a type matches: a reference to a built-in definition, or a query of its own. */
 export interface Variant {
@@ -611,7 +611,7 @@ export function typeSources(name: string): { from: string; def: Category }[] {
 const refStack: string[] = [];
 
 /** The find rule a reference names: a type's whole query, or one variant's find rule. */
-export function refFind(ref: string, holds?: Holds): string | undefined {
+function refFind(ref: string, holds?: Holds): string | undefined {
   const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
   const segs = ref
     .split('/')
@@ -709,7 +709,7 @@ export function narrowCategory(name: string, variant: string, holds?: Holds): Ca
 }
 
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
-export type SlotKind = 'states' | 'words' | 'of' | 'relations';
+type SlotKind = 'states' | 'words' | 'of' | 'relations';
 
 /**
  * One layered slot lookup: the matched variant, then the type, then the default
@@ -777,7 +777,7 @@ export function typeTags(type: string | undefined, variant?: string): string[] {
 }
 
 /** How close `near` counts when nothing says otherwise: pixels between the centres. */
-export const NEAR_PIXELS = 300;
+const NEAR_PIXELS = 300;
 
 /** How close `near` counts for the thing placed (the word's owner): its type's relations part, else 300. */
 export function nearPixels(type?: string, variant?: string): number {
@@ -859,13 +859,6 @@ export function customCategory(name: string): Category | undefined {
     aliases: [],
     pack: `Custom * (${name})`,
   };
-}
-
-/** The variant of a type that an element matched first ("depending on"): by name. */
-export function variantNames(name: string): string[] {
-  const hit = names().get(key(name));
-  const c = hit ? rawOf(hit.own) : undefined;
-  return (c?.variants ?? []).map((v, i) => variantName(v, i));
 }
 
 /** Whether a typed type name is a plural ("Buttons"), and the singular and plural it stands for. */

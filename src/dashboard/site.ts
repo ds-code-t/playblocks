@@ -188,7 +188,7 @@ export function recordsSignature(resultsDir: string): string {
     .join('|');
 }
 
-export interface ServeOptions {
+interface ServeOptions {
   resultsDir: string;
   outDir: string;
   port?: number;

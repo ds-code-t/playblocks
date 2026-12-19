@@ -15,13 +15,13 @@ export const HEAP_CAP = 48 * 1024 * 1024;
 const TOP = 8;
 const NOTE = 'the snapshot is larger than 48 MB, so it was not summarised';
 
-export interface ClassRow {
+interface ClassRow {
   name: string;
   self: number;
   count: number;
 }
 
-export interface GrowthRow {
+interface GrowthRow {
   name: string;
   before: number;
   after: number;
@@ -29,7 +29,7 @@ export interface GrowthRow {
   count: number;
 }
 
-export interface HeapReport {
+interface HeapReport {
   bytes: number;
   classes: ClassRow[];
   detached: number;
@@ -37,7 +37,7 @@ export interface HeapReport {
   note?: string;
 }
 
-export interface LogRow {
+interface LogRow {
   at: number;
   type: string;
   text: string;
@@ -371,7 +371,7 @@ export async function armDenseExceptions(s: Session): Promise<void> {
 }
 
 /** Form problems Chrome finds (labels, autocomplete, duplicate ids), as short lines. */
-export async function formIssues(s: Session): Promise<string[]> {
+async function formIssues(s: Session): Promise<string[]> {
   if (!s.page) throw new PbError('E_UNSUPPORTED', 'audit.forms works on browser sessions');
   const client = await cdpOf(s);
   let res: { formIssues?: { code?: string; details?: Record<string, unknown> }[] };

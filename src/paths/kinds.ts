@@ -19,7 +19,7 @@ export function toPosix(p: string): string {
 }
 
 /** What kind of path a person wrote. */
-export type PathKind = 'windows' | 'unc' | 'posix' | 'home' | 'relative';
+type PathKind = 'windows' | 'unc' | 'posix' | 'home' | 'relative';
 
 /** The kind of a written path: a Windows drive path, a network share, a POSIX absolute path, ~/, or relative. */
 export function pathKind(p: string): PathKind {
@@ -54,7 +54,7 @@ export function pathProblem(p: string, os: TargetOs): string | undefined {
 }
 
 /** One argument for a Windows command line: quoted when it holds a space, a tab or a quote (Microsoft's rule). */
-export function windowsArg(s: string): string {
+function windowsArg(s: string): string {
   if (s && !/[\s"]/.test(s)) return s;
   return `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
 }

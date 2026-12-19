@@ -81,7 +81,7 @@ export interface ErrorRecord {
  * How a test used an entity. read, write and mention are the business-entity uses; created,
  * reused, modified and closed are the tracked map's roles, said outright by a step.
  */
-export type EntityUse = 'read' | 'write' | 'mention' | 'created' | 'reused' | 'modified' | 'closed';
+type EntityUse = 'read' | 'write' | 'mention' | 'created' | 'reused' | 'modified' | 'closed';
 
 export interface EntityRecord {
   kind: string;

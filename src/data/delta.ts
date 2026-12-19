@@ -28,7 +28,7 @@ export interface DeltaChange {
   to?: string;
 }
 
-export interface DeltaBase {
+interface DeltaBase {
   /** The original's file, from the project folder. */
   file?: string;
   /** Its last Git commit when the delta was made (none when it was never committed). */
@@ -127,7 +127,7 @@ export function applyChanges(
 }
 
 /** A named piece of changes, from data/deltas/<name>.(yaml|yml|json). */
-export function namedChanges(name: string, cwd = process.cwd()): DeltaChange[] {
+function namedChanges(name: string, cwd = process.cwd()): DeltaChange[] {
   const dir = join(dataRoot(cwd), 'deltas');
   for (const ext of ['.yaml', '.yml', '.json']) {
     const f = join(dir, `${name}${ext}`);
@@ -147,7 +147,7 @@ export function changesOf(d: Delta, cwd = process.cwd()): DeltaChange[] {
 }
 
 /** The file a reference reads from, when it is one file (users.alice -> data/users/alice.yaml). */
-export function fileOfRef(ref: string, cwd = process.cwd()): string | undefined {
+function fileOfRef(ref: string, cwd = process.cwd()): string | undefined {
   const r = ref.trim();
   if (r.startsWith('file:')) {
     const f = resolvePath(dataRoot(cwd), r.slice(5).split('#')[0]!);
@@ -183,7 +183,7 @@ const git = (cwd: string, args: string[]) => {
 };
 
 /** What a delta is built on right now: the original's file, its last commit and its hash. */
-export function baseOf(ref: string, cwd = process.cwd()): DeltaBase {
+function baseOf(ref: string, cwd = process.cwd()): DeltaBase {
   const file = fileOfRef(ref, cwd);
   if (!file) return { at: new Date().toISOString() };
   const dir = dirname(file);

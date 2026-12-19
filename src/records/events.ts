@@ -12,7 +12,7 @@ import { liveTargetNow, sendLive } from './live.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
-export type PbEvent =
+type PbEvent =
   | { type: 'entity'; kind: string; id: string; attrs?: Record<string, unknown> }
   | { type: 'log'; msg: string; level?: 'info' | 'warn' | 'error' }
   | { type: 'error'; msg: string; scope: ErrorScope }
@@ -24,7 +24,7 @@ export type PbEvent =
 /** An event as stored: any fields, plus time and step path. */
 export type StampedEvent = { type: string; at: number; step: string; [k: string]: any };
 
-export const EVENTS_DIR = '.playblocks-events';
+const EVENTS_DIR = '.playblocks-events';
 
 export function eventsFile(outputDir: string, testId: string, retry: number): string {
   return join(outputDir, EVENTS_DIR, `${testId}-${retry}.jsonl`);
@@ -79,7 +79,7 @@ export function recordEvent(event: PbEvent): boolean {
 }
 
 /** Values kept in records are cut at 2,000 characters, with their full size noted. */
-export function cutValue(v: unknown, limit = 2000): unknown {
+function cutValue(v: unknown, limit = 2000): unknown {
   const text = typeof v === 'string' ? v : JSON.stringify(v);
   if (text === undefined || text.length <= limit) return v;
   return { cut: true, size: text.length, head: text.slice(0, limit) };
@@ -169,11 +169,6 @@ export function shortHash(text: string): string {
 /** A step's stable key: its file, line, and sentence hash. */
 export function stepId(file: string, line: number, title: string): string {
   return `${file}:${line}:${shortHash(title)}`;
-}
-
-/** Add a log line to the run record. */
-export function log(msg: string, level: 'info' | 'warn' | 'error' = 'info'): void {
-  recordEvent({ type: 'log', msg, level });
 }
 
 /** Record an error with an explicit scope (it does not fail the test). */

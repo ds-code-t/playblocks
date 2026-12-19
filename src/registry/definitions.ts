@@ -27,7 +27,7 @@ export interface DefEntry {
   group?: string;
 }
 
-export interface DefKind {
+interface DefKind {
   id: string;
   about: string;
   /** Its name for people, as a heading over its entries (Element types, Whenever rows …). */
@@ -206,7 +206,7 @@ export function kindId(name: string): string {
  * An operation's example: the one it gives, or its call shape from its parameters (the positional
  * and required ones, each as its name).
  */
-export function opExample(op: Pick<OpDef, 'name' | 'params' | 'example'>): string {
+function opExample(op: Pick<OpDef, 'name' | 'params' | 'example'>): string {
   if (op.example) return op.example;
   const parts = [`npx playblocks ${op.name}`];
   const params = Object.entries(op.params ?? {});

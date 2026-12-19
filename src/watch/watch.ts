@@ -13,7 +13,7 @@ import type { Page, Request } from '@playwright/test';
 import { mappedFrame } from './sourcemap.ts';
 import { netTimings } from './timing.ts';
 
-export type WatchKind =
+type WatchKind =
   | 'console'
   | 'error'
   | 'net'
@@ -49,7 +49,7 @@ export interface WatchInput {
   [field: string]: unknown;
 }
 
-export interface WatchOptions {
+interface WatchOptions {
   /** Rows kept in memory (default 5000). */
   ring?: number;
   /** Spill every row to this NDJSON file (rotated once at maxKb). */
@@ -74,12 +74,12 @@ export interface WatchOptions {
 }
 
 /** Bytes of a response body kept unless the session asks for the dense cap. */
-export const BODY_CAP = 256 * 1024;
+const BODY_CAP = 256 * 1024;
 /** Bytes of a response body kept when the session is started dense. */
 export const BODY_CAP_DENSE = 4 * 1024 * 1024;
 
 /** A response body kept on the computer. The text is redacted and capped. The reply never includes it. */
-export interface NetBody {
+interface NetBody {
   id: string;
   hash?: string;
   /** The response body size in bytes, before the cap. */
@@ -100,7 +100,7 @@ export interface NetBody {
 }
 
 /** How much of a WebSocket or EventSource frame is kept. The shipped default is 200 characters. */
-export function frameBytes(override?: number): number {
+function frameBytes(override?: number): number {
   return override && override > 0 ? Math.floor(override) : 200;
 }
 
@@ -342,7 +342,7 @@ function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
 }
 
 /** A page dialog (alert, confirm, prompt, beforeunload) that is open and not yet answered. */
-export interface OpenDialog {
+interface OpenDialog {
   type: string;
   message: string;
   seq: number;
@@ -931,7 +931,7 @@ export class Watch {
   }
 }
 
-export interface WatchQuery {
+interface WatchQuery {
   since?: number;
   kinds?: string[];
   /** Text anywhere in the row, or re:<regular expression>. */

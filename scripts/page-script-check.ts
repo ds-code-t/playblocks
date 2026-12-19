@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 
 /** One page script found in a source file: its raw text and the text the page receives. */
-export interface PageScript {
+interface PageScript {
   file: string;
   line: number;
   raw: string;

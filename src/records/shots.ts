@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePng } from '../select/index.ts';
 
-export const GRID_W = 64;
-export const GRID_H = 36;
+const GRID_W = 64;
+const GRID_H = 36;
 
 export interface Pic {
   width: number;
@@ -174,7 +174,7 @@ export function hamming(a: string, b: string): number {
   return d;
 }
 
-export interface Change {
+interface Change {
   /** Share of the screen changed after noise and ignored areas, 0 to 1. */
   chg: number;
   /** Up to 4 boxes [x, y, w, h] in the picture's pixels. */
@@ -186,7 +186,7 @@ export interface Change {
   ignored: number;
 }
 
-export interface RegionDiff {
+interface RegionDiff {
   /** Share of the compared area that changed, 0 to 1. */
   changed: number;
   boxes: [number, number, number, number][];
@@ -224,7 +224,7 @@ export function regionDiff(a: Pic, b: Pic, box?: [number, number, number, number
 }
 
 /** Cells covered by a box in a w by h picture. */
-export function cellsOf(box: [number, number, number, number], w: number, h: number): number[] {
+function cellsOf(box: [number, number, number, number], w: number, h: number): number[] {
   const out: number[] = [];
   const x0 = Math.max(0, Math.floor((box[0] * GRID_W) / w));
   const y0 = Math.max(0, Math.floor((box[1] * GRID_H) / h));
@@ -312,7 +312,7 @@ export function compareGrids(
  * areas between two consecutive pictures, again and again at the same place, while the rest of the
  * screen holds still (a clock, a caret, a spinner). Reported, never hidden.
  */
-export function learnVolatile(changes: Change[], v: VisualSettings = VISUAL_DEFAULTS): Set<number> {
+function learnVolatile(changes: Change[], v: VisualSettings = VISUAL_DEFAULTS): Set<number> {
   const counts = new Map<number, number>();
   for (const c of changes) {
     if (c.chg === 0 || c.chg > 0.05) continue;
@@ -369,7 +369,7 @@ export const pct = (x: number | undefined): string =>
   !x || x <= 0 ? '0%' : x < 0.001 ? 'under 0.1%' : `${Math.round(x * 1000) / 10}%`;
 
 /** The share of pixels that differ at all, and the box round them (pictures of one size). */
-export function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, number, number] } {
+function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, number, number] } {
   if (a.width !== b.width || a.height !== b.height) return { share: 1 };
   let n = 0;
   let x0 = b.width;

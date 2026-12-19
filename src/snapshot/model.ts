@@ -65,7 +65,7 @@ export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 
  * to the viewport (page) or in window pixels (desktop); this says how that space sits in the
  * world, so pictures, frames and screens map onto it without guessing.
  */
-export interface FrameOfReference {
+interface FrameOfReference {
   /** The page's scroll at capture (CSS pixels); 0,0 on the desktop. */
   scroll: { x: number; y: number };
   /** Device pixels per box unit: the device pixel ratio (page) or monitor scale (desktop), when known. */

@@ -58,7 +58,7 @@ interface TestAudits {
 const tests = new WeakMap<TestInfo, TestAudits>();
 
 /** The audit setting as one shape: off, or the categories and the end snapshot. */
-export function auditOf(v: unknown): { on: boolean; cats: Cat[]; snapshot: boolean } {
+function auditOf(v: unknown): { on: boolean; cats: Cat[]; snapshot: boolean } {
   if (v === 'on') return { on: true, cats: [...AUDIT_CATEGORIES], snapshot: true };
   if (v && typeof v === 'object') {
     const a = v as AuditSetting;

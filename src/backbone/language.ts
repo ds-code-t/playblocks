@@ -30,9 +30,9 @@
 // COUNTOF `3 of`, ORDINAL 2nd, PICK #2, MEMBER .name, TYPE (a capitalised type name). Marks are
 // fixed words: ','.
 
-export type Layer = 'structure' | 'grammar' | 'vocabulary';
+type Layer = 'structure' | 'grammar' | 'vocabulary';
 
-export interface RoleDef {
+interface RoleDef {
   id: string;
   what: string;
   /**
@@ -305,11 +305,11 @@ export function sForm(w: string): string {
   if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ies`;
   return `${w}s`;
 }
-export function ingForm(w: string): string {
+function ingForm(w: string): string {
   if (/[^aeiou]e$/.test(w) && w.length > 2) return `${w.slice(0, -1)}ing`;
   return `${doubled(w)}ing`;
 }
-export function pastForm(w: string): string {
+function pastForm(w: string): string {
   if (IRREGULAR_PAST[w]) return IRREGULAR_PAST[w];
   if (w.endsWith('e')) return `${w}d`;
   if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ied`;

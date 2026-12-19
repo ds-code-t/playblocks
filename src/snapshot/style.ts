@@ -21,7 +21,7 @@ const ROLES = [
 
 const q = (c?: [number, number, number]) => (c ? c.map((v) => v >> 5).join('') : '-');
 
-export interface StyleFingerprint {
+interface StyleFingerprint {
   /** 12 hex characters. */
   fp: string;
   /** Per role, its commonest foreground/background pair (8 levels a channel). */

@@ -23,7 +23,7 @@ export function runKind(): 'workbench' | 'plain' {
     : 'plain';
 }
 
-export interface HookKind {
+interface HookKind {
   where: 'everywhere' | 'workbench';
   effect: 'passive' | 'active';
   summary: string;
@@ -116,7 +116,7 @@ const current = new AsyncLocalStorage<HookInfo>();
 defineBuiltIn('HOOK', 'live', () => current.getStore() ?? null, { cache: 0 });
 
 /** True while a hook runs: a hook's own steps trigger no hooks. */
-export function inHook(): boolean {
+function inHook(): boolean {
   return current.getStore() !== undefined;
 }
 
@@ -146,7 +146,7 @@ function noteOnce(ti: TestInfo | undefined, key: string, ev: Parameters<typeof r
 }
 
 /** The items in force for a moment: before hooks in the order set, after hooks the other way round. */
-export function hookItems(moment: HookMoment): [string, HookItem][] {
+function hookItems(moment: HookMoment): [string, HookItem][] {
   const items = rowsInForce(currentSettings()).hooks[moment] ?? {};
   const list = Object.entries(items).filter((e): e is [string, HookItem] => e[1] !== 'off');
   return moment.startsWith('after') ? list.reverse() : list;

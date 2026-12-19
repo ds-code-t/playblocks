@@ -5,7 +5,7 @@ import { PbError } from '../registry/index.ts';
 let parser: { parse(text: string): unknown } | undefined;
 
 /** Strip the indentation every non-empty line shares, so YAML can be indented with the code. */
-export function dedent(text: string): string {
+function dedent(text: string): string {
   const lines = text
     .replace(/^\n/, '')
     .replace(/\n\s*$/, '')

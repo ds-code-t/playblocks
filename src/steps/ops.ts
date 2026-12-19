@@ -33,7 +33,14 @@ import { parseSentence, phraseTable, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, stepDefinitions, stepEngine, wordFormsOf } from './core.ts';
 import { definitionsHere } from './defs.ts';
-import { DEFINITIONS, KIND_LABELS, TEMPLATES, WORDS, wordsOffMenus } from '../backbone/index.ts';
+import {
+  DEFINITIONS,
+  KIND_LABELS,
+  read as readLine,
+  TEMPLATES,
+  WORDS,
+  wordsOffMenus,
+} from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
@@ -60,7 +67,7 @@ import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { grammarCardOps } from './grammarcard.ts';
 import { relativePosix } from '../paths/index.ts';
 
-export const parseOp = defineOp({
+const parseOp = defineOp({
   name: 'parse',
   summary: 'Show the plan of a reusable step sentence (phrases and actions)',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -93,7 +100,7 @@ export const parseOp = defineOp({
  * element's text, one of its attributes, or a value of its own); never the internal `exact`,
  * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
  */
-export function readableActions(actions: unknown): unknown {
+function readableActions(actions: unknown): unknown {
   const walk = (x: unknown): unknown => {
     if (Array.isArray(x)) return x.map(walk);
     if (!x || typeof x !== 'object') return x;
@@ -128,14 +135,14 @@ export function readableActions(actions: unknown): unknown {
   return walk(actions);
 }
 
-export const phrasesOp = defineOp({
+const phrasesOp = defineOp({
   name: 'phrases',
   summary: 'Every sentence form the step grammar reads, with an example of each (plus project sentences)',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: () => phraseTable(),
 });
 
-export const hintsOp = defineOp({
+const hintsOp = defineOp({
   name: 'hints',
   summary:
     'Hints for steps in order (a repeat with no count check before it, a plain plural ...): each with a message and, when there is one, a fix',
@@ -153,10 +160,10 @@ export const hintsOp = defineOp({
   },
 });
 
-export const schemaOp = defineOp({
+const schemaOp = defineOp({
   name: 'phrases.schema',
   summary:
-    'The step grammar as data (verbs, slots, states, comparisons, save targets, actors, categories), for building blocks',
+    'The step grammar as data (verbs, slots, the words by kind, the claims a check can make, actors, categories), for building blocks',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
@@ -192,6 +199,8 @@ export const schemaOp = defineOp({
           )
           .map((e) => [e.key, e.about]),
       ),
+      // The claims a check can make with a comparing word, and whether a value follows each.
+      claims: claimWords(ctx.cwd),
       // How each comparison and relation word is written as a filter and as a claim: the writer's.
       forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
       // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
@@ -294,7 +303,34 @@ function grammarWords(cwd: string): Record<string, string[]> {
   return out;
 }
 
-export const settingsShowOp = defineOp({
+/**
+ * The claims a check can make with a comparing word, asked of the grammar in force: each claim verb
+ * and order word in the form it takes after one thing, kept when the reader reads it as a claim, with
+ * whether a value follows it; a claim that stands alone also in its negated form.
+ */
+function claimWords(cwd: string): { claim: string; takes: boolean }[] {
+  const engine = stepEngine(cwd);
+  const forms = wordFormsOf(engine.compiled);
+  const off = wordsOffMenus(stepDefinitions(cwd));
+  // Said of a thing or of a value: a claim is one the reader reads after either.
+  const reads = (claim: string) =>
+    ['the Element', '"1"'].some((subject) => readLine(engine, `ensure ${subject} ${claim}`).ok);
+  const out: { claim: string; takes: boolean }[] = [];
+  for (const w of engine.defs.words) {
+    if ((w.kind !== 'claimverb' && w.kind !== 'order') || off.has(w.key)) continue;
+    const f = forms.get(w.key);
+    const claim = f?.one ?? w.key;
+    if (reads(`${claim} "2"`)) out.push({ claim, takes: true });
+    else if (reads(claim)) {
+      out.push({ claim, takes: false });
+      const negated = `does not ${f?.many ?? w.key}`;
+      if (reads(negated)) out.push({ claim: negated, takes: false });
+    }
+  }
+  return out;
+}
+
+const settingsShowOp = defineOp({
   name: 'settings.show',
   summary:
     "PlayBlocks' default settings, the master block's (the root profile, the project's settings for everything: profiles/default/profile.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel)",
@@ -329,7 +365,7 @@ export const settingsShowOp = defineOp({
   }),
 });
 
-export const settingsNetworkOp = defineOp({
+const settingsNetworkOp = defineOp({
   name: 'settings.network',
   summary:
     'The network doctor: which proxy and certificates are used and where they came from, certificates expiring soon, machine-wide variables that quietly override the project, and (with --reach) whether the proxy and each target answer',
@@ -351,7 +387,7 @@ export const settingsNetworkOp = defineOp({
   },
 });
 
-export const profileLearnOp = defineOp({
+const profileLearnOp = defineOp({
   name: 'profile.learn',
   summary:
     "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before",
@@ -500,7 +536,7 @@ export const profileLocaleOp = defineOp({
 });
 
 // The effective view of a profile.
-export const profileEffectiveOp = defineOp({
+const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   summary:
     "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional)",
@@ -530,7 +566,7 @@ export const profileEffectiveOp = defineOp({
  * PlayBlocks' own, copied into a new profile folder with where it came from kept as a note. The new
  * profile then reads alone: it needs none of the profiles it was resolved from.
  */
-export const profileExportOp = defineOp({
+const profileExportOp = defineOp({
   name: 'profile.export',
   summary: "A profile's resolved view as a standalone profile (profiles/<to>/), each entry's origin noted",
   example: 'npx playblocks profile.export Pega/Claims --to Claims-standalone',
@@ -685,7 +721,7 @@ export const profileExportOp = defineOp({
   },
 });
 
-export const profileNewOp = defineOp({
+const profileNewOp = defineOp({
   name: 'profile.new',
   summary:
     'Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega)',
@@ -715,7 +751,7 @@ function readProfileGrammar(file: string): Record<string, unknown> {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
 }
 
-export const profileGrammarOp = defineOp({
+const profileGrammarOp = defineOp({
   name: 'profile.grammar',
   summary:
     "A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
@@ -844,7 +880,7 @@ export const profileGrammarOp = defineOp({
   },
 });
 
-export const profileEntryOp = defineOp({
+const profileEntryOp = defineOp({
   name: 'profile.entry',
   summary:
     "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry). To switch one off: defs.change <entry> --action off",
@@ -1067,7 +1103,7 @@ function withSetting(
   return out;
 }
 
-export const profileRowsOp = defineOp({
+const profileRowsOp = defineOp({
   name: 'profile.rows',
   summary:
     "The whenever lines a profile's body holds (default: the root profile): its standalone rows, which reach wherever the profile is in force, each as the grammar reads it",
@@ -1090,7 +1126,7 @@ export const profileRowsOp = defineOp({
   },
 });
 
-export const settingsSetOp = defineOp({
+const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the settings of a settings block: the master block's (${MASTER_FILE}, its header; its body is kept) or, with --profile, a profile's (profiles/<name>/profile.ts; how the profile is made is kept). The whole map, as the panel shows it; or one setting with --key and --value, keeping the rest`,
   example: 'npx playblocks settings.set --key dialogWait --value 5000 --profile Pega',
@@ -1200,7 +1236,7 @@ function editCategoriesFile(
   resetCatalog();
 }
 
-export const categoriesListOp = defineOp({
+const categoriesListOp = defineOp({
   name: 'categories.list',
   summary: 'Every element category with its query, where it looks (here or anywhere) and where it comes from',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -1561,7 +1597,7 @@ export const categoriesResetOp = defineOp({
   },
 });
 
-export const screenPicture = defineOp({
+const screenPicture = defineOp({
   name: 'screen.picture',
   summary:
     "A screen block's picture (as a data URL, scaled by the browser) and the elements its steps act on",
@@ -1580,7 +1616,7 @@ export const screenPicture = defineOp({
 });
 
 /** Make a clip from a run: steps from..to kept as plain data in clips/<name>/. */
-export const clipMakeOp = defineOp({
+const clipMakeOp = defineOp({
   name: 'clip.make',
   summary:
     'Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>"',
@@ -1600,7 +1636,7 @@ export const clipMakeOp = defineOp({
   },
 });
 
-export const clipListOp = defineOp({
+const clipListOp = defineOp({
   name: 'clip.list',
   summary: "The project's clips (clips/<name>/clip.json)",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -1649,7 +1685,7 @@ export const ops: OpDef[] = [
  * they are, with no running: calls (by app folder when they sit in one), apps and their flows, every
  * other file that defines a flow (wherever it is), and every test. Each item has the reference a run step takes ("path > name").
  */
-export const runTargetsOp = defineOp({
+const runTargetsOp = defineOp({
   name: 'targets',
   summary:
     'What a run step can run, read from the folders without running anything: calls, apps and their flows, flows, tests; each with the reference to write in run "..."',

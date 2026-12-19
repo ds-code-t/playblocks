@@ -16,7 +16,7 @@ const TAGS: OpTags = {
   effect: 'read',
 };
 
-export const wbSnap = defineOp({
+const wbSnap = defineOp({
   name: 'wb.snap',
   summary:
     'The Workbench window as the person sees it, in tagged parts (blocks, pills, rows, tabs, menus, chat, dialogs, focus and caret). For when it matters exactly what the person sees (confusion between you and them), for debugging PlayBlocks, or when the person asks; not for routine reads (wb.state). --since <counter> answers "same" in a few bytes when nothing changed',

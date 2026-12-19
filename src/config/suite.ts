@@ -25,7 +25,7 @@ import { toPosix } from '../paths/index.ts';
  * by its title, with its own "if it fails", an optional condition read against the suite map, and
  * starting values.
  */
-export interface SuiteRunStep {
+interface SuiteRunStep {
   test: string;
   ifItFails?: 'stop' | 'soft' | 'ignore';
   /** Run only when this holds (a value or reference, read by the false-values rule). */
@@ -34,7 +34,7 @@ export interface SuiteRunStep {
   with?: Record<string, unknown>;
 }
 
-export interface SuiteDefinition {
+interface SuiteDefinition {
   tests?: string[];
   tags?: string[];
   folders?: string[];
@@ -47,7 +47,7 @@ export interface SuiteDefinition {
 }
 
 /** The suite map: each test's status and saved values, and live tallies. */
-export interface SuiteMap {
+interface SuiteMap {
   suite: string;
   tests: Record<string, { status: string; saved?: Record<string, unknown> }>;
   ran: number;
@@ -56,7 +56,7 @@ export interface SuiteMap {
   skipped: number;
 }
 
-export const SUITE_MAP_ENV = 'PLAYBLOCKS_SUITE_MAP';
+const SUITE_MAP_ENV = 'PLAYBLOCKS_SUITE_MAP';
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -152,7 +152,7 @@ export function runSuite(
 }
 
 /** The suite map file for this run. */
-export function readSuiteMap(file: string): SuiteMap {
+function readSuiteMap(file: string): SuiteMap {
   return JSON.parse(readFileSync(file, 'utf8')) as SuiteMap;
 }
 

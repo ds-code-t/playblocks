@@ -114,7 +114,7 @@ export function contrastRatio(a: [number, number, number], b: [number, number, n
   return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
 }
 
-export function intersect(a: Box, b: Box): Box | undefined {
+function intersect(a: Box, b: Box): Box | undefined {
   const x = Math.max(a.x, b.x);
   const y = Math.max(a.y, b.y);
   const r = Math.min(a.x + a.w, b.x + b.w);

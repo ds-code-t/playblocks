@@ -8,7 +8,7 @@ import { freezeSystem } from '../template/index.ts';
 import { defaultConfig, envConfig, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
 
-export const CONFIG_NAMES = [
+const CONFIG_NAMES = [
   'playwright.config.ts',
   'playwright.config.mts',
   'playwright.config.js',
@@ -23,12 +23,12 @@ export function findProjectConfig(cwd: string): string | undefined {
 }
 
 /** The project's own settings, even when it already wrapped them in defineConfig. */
-export function rawProject(cfg: unknown): Plain {
+function rawProject(cfg: unknown): Plain {
   if (!cfg || typeof cfg !== 'object') return {};
   return ((cfg as Record<symbol, Plain>)[RAW] ?? cfg) as Plain;
 }
 
-export function layers(project: Plain, projectSource = 'project'): Layer[] {
+function layers(project: Plain, projectSource = 'project'): Layer[] {
   return [
     { source: 'default', values: defaultConfig() },
     { source: 'env', values: envConfig() },
@@ -53,7 +53,7 @@ export function defineConfig<T extends object>(project: T = {} as T): T {
  * PlayBlocks' run start and end run beside a project's own global setup and teardown (Playwright
  * takes a list): ours first at the start, last at the end.
  */
-export function withRunHooks(merged: Plain, project: Plain): void {
+function withRunHooks(merged: Plain, project: Plain): void {
   const list = (v: unknown) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   const ownSetup = list(project.globalSetup).filter((x) => x !== RUN_SETUP);
   const ownTeardown = list(project.globalTeardown).filter((x) => x !== RUN_TEARDOWN);
@@ -61,7 +61,7 @@ export function withRunHooks(merged: Plain, project: Plain): void {
   merged.globalTeardown = ownTeardown.length ? [...ownTeardown, RUN_TEARDOWN] : RUN_TEARDOWN;
 }
 
-export interface BuildOptions {
+interface BuildOptions {
   /** Folder that relative paths in the project config are relative to. */
   rootDir: string;
   /** Extra JSON report written for the CLI summary. */

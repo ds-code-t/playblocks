@@ -18,9 +18,9 @@ import { scan } from './parse.ts';
 import { emitFill, type ResolveOptions, resolveReference, takeHoles } from './resolve.ts';
 import { templateNote } from './tagged.ts';
 
-export type TemplateForm = 'bare' | 'string' | 'slot' | 'declared';
+type TemplateForm = 'bare' | 'string' | 'slot' | 'declared';
 
-export type FormPart =
+type FormPart =
   | { kind: 'text'; text: string }
   | {
       kind: 'ref';
@@ -123,7 +123,7 @@ function dropClosingQuotes(parts: FormPart[]): FormPart[] {
 }
 
 /** What one form gave when it was filled. */
-export interface FormFill {
+interface FormFill {
   /** The value (for slots and strings), or undefined when nothing was found. */
   value: unknown;
   /** Nothing exists under the name at all (unresolved: batch 14's warning and flag). */
@@ -147,7 +147,7 @@ export function registerSlotCategory(category: string, check: (v: unknown) => bo
 const emptyValue = (v: unknown) => v === '' || v === null || (Array.isArray(v) && !v.length);
 
 /** Fill one form now (lazily: only when the piece using it runs). */
-export function fillForm(part: Extract<FormPart, { kind: 'ref' }>, opts: ResolveOptions = {}): FormFill {
+function fillForm(part: Extract<FormPart, { kind: 'ref' }>, opts: ResolveOptions = {}): FormFill {
   const { value: v, missing } = resolveReference(part.raw, opts);
   const empty = !missing && emptyValue(v);
   if (part.form === 'string') {
@@ -226,7 +226,7 @@ export function fillTemplateForms(src: string, opts: ResolveOptions = {}): strin
 }
 
 /** A template value the grammar holds and resolves only when the piece using it runs. */
-export interface LazyValue {
+interface LazyValue {
   /** The form as written. */
   readonly written: string;
   readonly form: TemplateForm;

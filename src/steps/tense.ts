@@ -40,7 +40,7 @@ export interface ChangeEntry {
  * one-time codes ...) are never kept: their entries say "[redacted]"; so are those of a field
  * PlayBlocks typed a known secret into (it says so through the reader), the past ones included.
  */
-export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
+function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
   // Labels found from the labels' side: Chromium's element.labels walks the whole document the
   // first time it is read for each element, 20 s for 20,000 buttons.
   const labelsOf = (e: Element): HTMLLabelElement[] => {
@@ -311,19 +311,4 @@ export function noteBlockStart(test: object | undefined): void {
 export function lastBlockStart(test: object | undefined): number {
   const l = (test && starts.get(test)) || [];
   return l.at(-2) ?? l.at(-1) ?? Date.now();
-}
-
-/** "in the last 5 seconds" -> ms. */
-export function windowMs(n: number, unit: string): number {
-  const u = unit.toLowerCase();
-  return (
-    n *
-    (u.startsWith('ms') || u.startsWith('milli')
-      ? 1
-      : u.startsWith('min')
-        ? 60_000
-        : u.startsWith('h')
-          ? 3_600_000
-          : 1000)
-  );
 }

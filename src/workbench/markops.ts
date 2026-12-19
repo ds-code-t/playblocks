@@ -13,9 +13,9 @@ const TAGS: OpTags = {
   on: ['cli', 'mcp', 'gui'],
   effect: 'write',
 };
-export const MARK_STYLES = ['highlight', 'point', 'warn', 'done'] as const;
+const MARK_STYLES = ['highlight', 'point', 'warn', 'done'] as const;
 
-export const wbMark = defineOp({
+const wbMark = defineOp({
   name: 'wb.mark',
   summary:
     'Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test',
@@ -50,7 +50,7 @@ export const wbMark = defineOp({
   },
 });
 
-export const wbUnmark = defineOp({
+const wbUnmark = defineOp({
   name: 'wb.unmark',
   summary: 'Remove a mark by its id, or every mark with --all (the component is left as it was)',
   tags: TAGS,

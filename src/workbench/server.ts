@@ -14,7 +14,7 @@ import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
 import { lexiconModule, PAGE_MODULES } from './libserve.ts';
 
-export const SITE = join(dirname(import.meta.filename), 'site');
+const SITE = join(dirname(import.meta.filename), 'site');
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -27,7 +27,7 @@ const TYPES: Record<string, string> = {
   '.cur': 'image/x-icon',
 };
 
-export interface WorkbenchOptions {
+interface WorkbenchOptions {
   cwd: string;
   registry: Registry;
   port?: number;

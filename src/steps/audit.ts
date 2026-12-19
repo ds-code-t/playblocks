@@ -25,10 +25,10 @@ function freePort(): Promise<number> {
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
 /** Asked for by name. Absent from older Lighthouse builds, which say so instead of guessing. */
-export const AUDIT_OPT_IN = ['agentic-browsing'] as const;
+const AUDIT_OPT_IN = ['agentic-browsing'] as const;
 
-export const AUDIT_MODES = ['navigation', 'snapshot', 'timespan'] as const;
-export type AuditMode = (typeof AUDIT_MODES)[number];
+const AUDIT_MODES = ['navigation', 'snapshot', 'timespan'] as const;
+type AuditMode = (typeof AUDIT_MODES)[number];
 
 const NAV_PROTOCOLS = new Set(['http:', 'https:', 'chrome:', 'chrome-extension:']);
 
@@ -57,12 +57,12 @@ export function auditModeFor(url: string, requested?: string): AuditMode {
   return asked as AuditMode;
 }
 
-export interface AuditNode {
+interface AuditNode {
   selector: string;
   snippet?: string;
 }
 
-export interface AuditSummary {
+interface AuditSummary {
   url: string;
   mode: AuditMode;
   /** Scores from 0 to 100, per category. */
@@ -96,7 +96,7 @@ interface LhResult {
 }
 
 /** How many flagged nodes one failing audit keeps. The shipped default is 5. */
-export function flaggedCap(override?: number): number {
+function flaggedCap(override?: number): number {
   return override && override > 0 ? Math.floor(override) : 5;
 }
 

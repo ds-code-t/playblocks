@@ -22,7 +22,7 @@ type Prop = {
 };
 
 /** "375x812" (or "375 x 812", "375,812"): a screen size with two parts. */
-export function screenSize(v: string): { width: number; height: number } {
+function screenSize(v: string): { width: number; height: number } {
   const m = /^\s*(\d+)\s*[x×,]\s*(\d+)\s*$/i.exec(v);
   if (!m) throw new PbError('E_INPUT', `a screen size is width x height, like "375x812"; got "${v}"`);
   return { width: Number(m[1]), height: Number(m[2]) };
@@ -147,7 +147,7 @@ export async function setBrowserProp(s: Session, name: string, value: string): P
 
 // ---------- storage ----------
 
-export type Store = 'cookie' | 'local' | 'session';
+type Store = 'cookie' | 'local' | 'session';
 
 async function site(page: Page, url?: string): Promise<string> {
   const u = url ?? page.url();

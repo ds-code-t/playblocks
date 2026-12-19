@@ -4,7 +4,7 @@
 import { PbError } from '../registry/index.ts';
 import { catalogEntry, fileValue } from './catalog.ts';
 
-export const OVERRIDE_ENV = 'PLAYBLOCKS_OVERRIDE';
+const OVERRIDE_ENV = 'PLAYBLOCKS_OVERRIDE';
 
 let overrides: Map<string, unknown> | undefined;
 

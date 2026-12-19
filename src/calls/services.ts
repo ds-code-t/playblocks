@@ -46,7 +46,7 @@ export function setProfileServices(map: Record<string, Omit<Service, 'name'>>): 
   profileServices = Object.entries(map).map(([name, s]) => ({ name, ...(s ?? {}) }));
 }
 
-export interface CheckResult {
+interface CheckResult {
   name: string;
   ok: boolean;
   ms: number;

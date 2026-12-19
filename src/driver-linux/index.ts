@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { HelperBackend, type HelperSpec } from '../driver-windows/index.ts';
 import { type AtspiNode, atspiToUia } from './atspi.ts';
 
-export { type AtspiNode, atspiToUia } from './atspi.ts';
+export { atspiToUia } from './atspi.ts';
 
 let python: string | undefined;
 

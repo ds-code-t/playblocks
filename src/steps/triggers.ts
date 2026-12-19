@@ -19,7 +19,7 @@ import { currentScope, type Scope } from '../data/index.ts';
 import { effectiveSignals, recordEvent, textMatcher } from '../records/index.ts';
 import type { HookItem } from './settings.ts';
 
-export const TRIGGER_ON = [
+const TRIGGER_ON = [
   'url change',
   'page load',
   'page change',
@@ -33,7 +33,7 @@ export const TRIGGER_ON = [
   // page answers nothing until then. Its step is the answer: accept, dismiss or answer "…" to the Dialog.
   'page blocked',
 ] as const;
-export type TriggerOn = (typeof TRIGGER_ON)[number];
+type TriggerOn = (typeof TRIGGER_ON)[number];
 
 export interface TriggerItem extends HookItem {
   on: TriggerOn;
@@ -160,7 +160,7 @@ export function watchLoads(page: Page | undefined): void {
 }
 
 /** A trigger in force, with the scope its whenever block put it on. */
-export type Placed = { name: string; item: TriggerItem; at?: Scope };
+type Placed = { name: string; item: TriggerItem; at?: Scope };
 
 /** The triggers in force here, with the scope each was put on. */
 export function triggersHere(effective: Triggers, definedAt: Record<string, Scope | undefined>): Placed[] {
@@ -170,7 +170,7 @@ export function triggersHere(effective: Triggers, definedAt: Record<string, Scop
   return out;
 }
 
-export interface TriggerKit {
+interface TriggerKit {
   ti?: TestInfo;
   page?: Page;
   /** Run a trigger's action (its sentence, flow or built-in item) as a step titled "trigger: name". */

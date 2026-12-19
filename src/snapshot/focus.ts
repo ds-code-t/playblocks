@@ -13,7 +13,7 @@ import { ATTR, type Box, type SnapshotFile } from './model.ts';
 import { parseBox, type Snapshot } from './snapshot.ts';
 
 /** The link from a focused composite to its parent. */
-export interface FocusLink {
+interface FocusLink {
   /** The element it focuses on (a ref of the parent), when it was made for one. */
   ref?: string;
   /** Its bounding box within the parent composite (the parent's frame of reference). */

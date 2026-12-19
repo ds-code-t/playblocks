@@ -24,7 +24,7 @@ const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, 
  * `ops <operation>` one operation with its parameters, and `ops --all` everything. Every
  * operation belongs to a group (a test checks it), matched by the start of its name.
  */
-export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
+const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'page',
     summary: 'Look at and act on the open page or app: snap, find, act, wait, reveal, a dialog, views',
@@ -200,7 +200,7 @@ export function groupOf(op: string): string | undefined {
   return OP_GROUPS.find((g) => g.ops.includes(first))?.group;
 }
 
-export const opsList = defineOp({
+const opsList = defineOp({
   name: 'ops',
   summary: 'The operations: a short index of groups; a group, an operation (with its parameters), or --all',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'] }),
@@ -252,7 +252,7 @@ export const opsList = defineOp({
   },
 });
 
-export const runOp = defineOp({
+const runOp = defineOp({
   name: 'run',
   summary: 'Run an operation by name with JSON input',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'], effect: 'write' }),
@@ -279,7 +279,7 @@ export const runOp = defineOp({
 });
 
 /** How many entries one batch call accepts (the cap; a longer list is refused). */
-export const BATCH_MAX = 32;
+const BATCH_MAX = 32;
 
 export const batch = defineOp({
   name: 'batch',
@@ -372,7 +372,7 @@ export const batch = defineOp({
   },
 });
 
-export const SUPPORTED_PLAYWRIGHT = { min: [1, 50], below: [2, 0] } as const;
+const SUPPORTED_PLAYWRIGHT = { min: [1, 50], below: [2, 0] } as const;
 
 export function playwrightInRange(version: string): boolean {
   const [maj, min] = version.split('.').map(Number);
@@ -391,7 +391,7 @@ function findPlaywright(cwd: string): { version: string; dir: string } | null {
   return null;
 }
 
-export const doctor = defineOp({
+const doctor = defineOp({
   name: 'doctor',
   summary: 'Check Node, Playwright, browsers and the working directory',
   tags: tags(),

@@ -12,14 +12,14 @@ import { PbError } from '../registry/index.ts';
 
 type Node = { type: string; start: number; end: number; [k: string]: unknown };
 
-export const PW_CONFIG_FILES = [
+const PW_CONFIG_FILES = [
   'playwright.config.ts',
   'playwright.config.mts',
   'playwright.config.js',
   'playwright.config.mjs',
 ];
 
-export interface PwValue {
+interface PwValue {
   /** Dotted path: workers, use.headless, use.baseURL. */
   path: string;
   /** The value when it is a plain literal; otherwise undefined and `code` holds the text. */
@@ -29,7 +29,7 @@ export interface PwValue {
   simple: boolean;
 }
 
-export function pwConfigFile(cwd: string): string | undefined {
+function pwConfigFile(cwd: string): string | undefined {
   for (const f of PW_CONFIG_FILES) if (existsSync(join(cwd, f))) return join(cwd, f);
   return undefined;
 }
@@ -201,7 +201,7 @@ export function removePwConfig(cwd: string, path: string): string {
 /** The groups Playwright's options are shown in: General (the ones most projects set) first. */
 export const PW_GROUPS = ['General', 'Run', 'Browser and page', 'Recording'] as const;
 
-export interface PwOption {
+interface PwOption {
   /** workers, use.video ... */
   path: string;
   /** Its plain name: "Headless (no browser window)", "Accept downloads". */
@@ -220,7 +220,7 @@ export interface PwOption {
  * Every other option's plain name is its key's last word, spelt out (acceptDownloads: "Accept
  * downloads").
  */
-export const PW_GENERAL: Record<string, string> = {
+const PW_GENERAL: Record<string, string> = {
   'use.browserName': 'Browser',
   'use.channel': 'Browser channel',
   'use.headless': 'Headless (no browser window)',
@@ -234,7 +234,7 @@ export const PW_GENERAL: Record<string, string> = {
   workers: 'Workers',
 };
 /** An option's plain name: General's own, else its key's last word spelt out. */
-export function pwLabel(path: string): string {
+function pwLabel(path: string): string {
   if (PW_GENERAL[path]) return PW_GENERAL[path];
   const w = (path.split('.').at(-1) ?? path)
     .replace(/([a-z])([A-Z])/g, '$1 $2')

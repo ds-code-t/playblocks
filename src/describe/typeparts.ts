@@ -9,7 +9,7 @@
 // blocks), map-query (a key and a query per block), map-choice, choice, number, fixed (present or
 // not), flag (true when present), verb (a verb and its lines). on: type, variant or both.
 
-export interface TypePart {
+interface TypePart {
   id: string;
   label: string;
   kind:
@@ -49,7 +49,7 @@ export const WAIT_FOR = ['appears', 'gone'] as const;
 /** What a type may stand for. */
 export const SEVERITIES = ['error', 'warning', 'info', 'success'] as const;
 /** How quoted words find an element of a type. */
-export const WORD_MATCHES = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
+const WORD_MATCHES = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
 
 export const TYPE_PARTS: TypePart[] = [
   { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'type' },

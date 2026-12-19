@@ -21,7 +21,7 @@ import {
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;
 
-export const listOp = defineOp({
+const listOp = defineOp({
   name: 'records.list',
   summary: 'List run records, newest first',
   example: 'npx playblocks records.list --launch l7',
@@ -30,7 +30,7 @@ export const listOp = defineOp({
   run: (i: { launch?: string }, ctx) => listRecords(resultsDir(ctx.cwd), i.launch).map(brief),
 });
 
-export const launchesOp = defineOp({
+const launchesOp = defineOp({
   name: 'records.launches',
   summary: 'List launches with counts and commit',
   tags: READ,
@@ -47,7 +47,7 @@ export const launchesOp = defineOp({
 });
 
 /** The DevTools trace engine's findings for a saved performance trace (loaded only when asked). */
-export async function perfFindings(file: string): Promise<string[]> {
+async function perfFindings(file: string): Promise<string[]> {
   const text = gunzipSync(readFileSync(file)).toString('utf8');
   const json = JSON.parse(text) as { traceEvents?: unknown[] } | unknown[];
   const events = (Array.isArray(json) ? json : (json.traceEvents ?? [])) as {
@@ -108,7 +108,7 @@ export async function perfFindings(file: string): Promise<string[]> {
  * diagnosis.md and its failure recording's files; --perf adds the DevTools trace engine's
  * findings from the saved performance trace.
  */
-export const openOp = defineOp({
+const openOp = defineOp({
   name: 'records.open',
   summary:
     'Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report',
@@ -155,7 +155,7 @@ export const openOp = defineOp({
   },
 });
 
-export const entitiesOp = defineOp({
+const entitiesOp = defineOp({
   name: 'records.entities',
   summary: 'Find entity usages across records',
   tags: READ,
@@ -176,7 +176,7 @@ export const entitiesOp = defineOp({
   },
 });
 
-export const errorsOp = defineOp({
+const errorsOp = defineOp({
   name: 'records.errors',
   summary: 'Find errors across records',
   tags: READ,
@@ -210,7 +210,7 @@ function withNote(e: unknown, note: string): unknown {
   return new PbError('E_INTERNAL', (e as Error)?.message ?? String(e), { possibleCause: note, cause: e });
 }
 
-export const rerunOp = defineOp({
+const rerunOp = defineOp({
   name: 'records.rerun',
   summary: 'Rerun the test of a record at its commit with its uncommitted changes',
   tags: WRITE,
@@ -290,7 +290,7 @@ export const rerunOp = defineOp({
   },
 });
 
-export const rerunCleanupOp = defineOp({
+const rerunCleanupOp = defineOp({
   name: 'records.rerun-cleanup',
   summary:
     'Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target)',
@@ -312,7 +312,7 @@ export const rerunCleanupOp = defineOp({
   },
 });
 
-export const pinOp = defineOp({
+const pinOp = defineOp({
   name: 'records.pin',
   summary: 'Pin a launch so pruning old records never removes it (--off unpins it)',
   tags: WRITE,
@@ -328,7 +328,7 @@ export const pinOp = defineOp({
   },
 });
 
-export const cleanOp = defineOp({
+const cleanOp = defineOp({
   name: 'records.clean',
   summary:
     "Clean up old local run records now, by the root profile's run-wide cleanUp setting (profiles/default/profile.ts, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept",
@@ -345,7 +345,7 @@ export const cleanOp = defineOp({
   },
 });
 
-export const branchOp = defineOp({
+const branchOp = defineOp({
   name: 'records.branch',
   summary: 'Write the spec as it ran into a new spec file linked to the record',
   tags: WRITE,
@@ -392,7 +392,7 @@ export function shotsReferenced(files: ZipEntry[]): string[] {
   return [...out].sort();
 }
 
-export const exportOp = defineOp({
+const exportOp = defineOp({
   name: 'records.export',
   summary: 'Export a record or a whole launch as one zip',
   tags: WRITE,

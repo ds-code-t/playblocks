@@ -17,17 +17,14 @@ export {
   flowParent,
   onFlowFail,
   onFlowStart,
-  getRunScope,
   getTestScope,
   getWorkerScope,
   runInScope,
   useMasterScope,
-  type FlowCallOptions,
   RUN_DATA_ENV,
   resetScopes,
   onStepMeta,
   onScopeEnd,
-  type StepMeta,
   type StepOptions,
   step,
   withScope,
@@ -35,71 +32,52 @@ export {
 export { type DataFixtures, expect, test } from './fixture.ts';
 export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
-export { isMissing, type PathPart, parsePath, pathHead, selectPath, walk } from './path.ts';
-export { onSave, Scope, type ScopeKind, useFromMask, useSaveSeal, type ValueMeta } from './scope.ts';
+export { isMissing, parsePath, pathHead, selectPath, walk } from './path.ts';
+export { onSave, Scope, useFromMask, useSaveSeal, type ValueMeta } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,
   catalogEntry,
   catalogKeys,
-  type Entry,
-  type EntryKind,
   entryValue,
   fileValue,
   IGNORED,
-  ignoreInCatalog,
   resetCatalog,
 } from './catalog.ts';
 export {
-  filesValue,
   finishedStep,
-  finishedSteps,
   finishStep,
   onStepRecord,
-  OVERRIDE_ENV,
   overrideValues,
   resetLayers,
   setOverride,
 } from './layers.ts';
 export {
-  DATA_ROOT_ENV,
   dataFile,
   dataRoot,
   KIND_FOLDERS,
-  readDataFile,
   registerFileShape,
   resetTree,
-  setDataRoot,
   strictRoot,
-  treeEntry,
   treeNames,
   treeValue,
   canonicalTreeNames,
   checkTreeNames,
-  type NameClash,
   selectTreePath,
   treeNameClashes,
   treeNameKey,
 } from './tree.ts';
 export {
   fitsRule,
-  type Mark,
-  markName,
-  marksOf,
   onSecretValue,
   onSkip,
   type Rule,
-  type SaveHow,
-  type SaveOptions,
   saveValue,
   linkedEntries,
-  useWriter,
-  type WhenFull,
   writeMatches,
 } from './save.ts';
-export { type RunStoreData, readRunStore, runStoreFile, saveToRun, updateRunStore } from './runstore.ts';
+export { readRunStore, runStoreFile, saveToRun, updateRunStore } from './runstore.ts';
 export {
-  codePage,
   type LongTextOptions,
   longText,
   type TableOptions,
@@ -111,32 +89,19 @@ export {
 export {
   adaptDelta,
   applyChanges,
-  baseOf,
   changesOf,
   type Delta,
-  type DeltaBase,
   type DeltaChange,
   deltaStatus,
-  fileOfRef,
   isDelta,
   makeDelta,
-  namedChanges,
   originalAt,
 } from './delta.ts';
-export {
-  formatOf,
-  parseXmlWithRanges,
-  patchText,
-  readTree,
-  type TextChange,
-  type TextFormat,
-  xmlValue,
-} from './patchtext.ts';
+export { patchText, readTree, type TextChange, type TextFormat } from './patchtext.ts';
 // Settings blocks saved as TypeScript block files: a catalog map, and the files profiles read.
 export {
   blockCall,
   catalogMap,
-  literal,
   readBlockFile,
   type SettingsBlock,
   sourceOf,
@@ -147,27 +112,17 @@ export {
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
   cache,
-  type CacheOptions,
   endDefinitionAttempt,
-  type Definition,
   type DefinitionContext,
   type DefinitionFn,
-  type DefinitionKeys,
-  type DefinitionUse,
-  definitionKeys,
-  definitionNames,
   defineValue,
-  findDefinition,
   generate,
   globalDefinition,
-  type GuidOptions,
   markLoop,
-  nearestLoop,
   onDefinitionUse,
   scopeDefinition,
   setLoopPass,
   settleDefinition,
-  settleDefinitions,
   holdDefinitions,
   templateRootNames,
   undefineValue,
@@ -176,16 +131,12 @@ export {
 } from './definitions.ts';
 // Named and saved elements.
 export {
-  type DefaultValueRule,
   defaultValueFor,
   type ElementSnapshot,
-  type FallbackMode,
   findNamed,
   isNamedRef,
   NamedElement,
-  type NamedFinders,
   type NamedFound,
-  type NamedRef,
   nameElement,
   namedElement,
   onNamedFallback,
@@ -193,22 +144,10 @@ export {
   useNamedFallback,
   useTypeDefaultValue,
 } from './named.ts';
-export {
-  isLargeRef,
-  keepLarge,
-  LARGE_DEFAULT_BYTES,
-  type LargeRef,
-  largeDir,
-  largeLimit,
-  openAll,
-  openLarge,
-  resetLargeOpened,
-  useLargeLimit,
-} from './large.ts';
+export { openAll } from './large.ts';
 export {
   HEAP_VALVE_DEFAULT,
   heapUse,
-  type Moved,
   onHeapRelief,
   relieveHeap,
   resetHeapValve,

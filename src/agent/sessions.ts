@@ -12,13 +12,13 @@ import { Snapshot } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './phase70.ts';
 
-export interface LogEntry {
+interface LogEntry {
   at: number;
   type: string;
   text: string;
 }
 
-export interface NetEntry {
+interface NetEntry {
   at: number;
   method: string;
   url: string;
@@ -87,7 +87,7 @@ export interface Session {
   startedAt: string;
 }
 
-export interface StartOptions {
+interface StartOptions {
   url?: string;
   headed?: boolean;
   channel?: string;

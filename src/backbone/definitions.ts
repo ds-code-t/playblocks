@@ -2765,7 +2765,7 @@ export const WORDS: WordDef[] = [
 
 // ---------- the fixed words and marks: what each does (for lookup; the templates hold the rules) ----------
 
-export const MARKS: [string, string][] = [
+const MARKS: [string, string][] = [
   [
     ',',
     'Ends the piece before it: after an opener or a condition, between steps, and before `else`. Right before `and` or `or` it belongs to the joiner.',

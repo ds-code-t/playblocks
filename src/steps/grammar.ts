@@ -6,13 +6,7 @@
 // writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
 // blocks can only offer what the parser reads.
 import { BROWSER_PROPS } from './browserprops.ts';
-import {
-  type Description,
-  formatDescription,
-  NEW_STATE_NAMES,
-  quote,
-  customTagOf,
-} from '../describe/index.ts';
+import { type Description, formatDescription, quote, customTagOf } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
@@ -27,7 +21,7 @@ import {
   writeLoopHead,
 } from '../lexicon/index.ts';
 
-export type Verb =
+type Verb =
   | 'whenever'
   | 'navigate'
   | 'back'
@@ -95,9 +89,9 @@ export type Target = Description | { it: true };
  * at patterns.<name> in the data tree), a property wherever it is nested, or what a JSONata query
  * finds. Each result list is saved under its own name unless the step names a key.
  */
-export type GetItem = { match: string; pattern?: string } | { property: string } | { query: string };
+type GetItem = { match: string; pattern?: string } | { property: string } | { query: string };
 
-export interface GetSpec {
+interface GetSpec {
   /** What to collect; empty when the step collects elements themselves (frozen copies). */
   items: GetItem[];
   /** Where from: a value (text or data), or elements found on the page; none means "it". */
@@ -121,8 +115,6 @@ export type CheckOp =
 
 import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
 
-export { WHENEVER_ON, type WheneverOn };
-
 /** A span of time in a whenever line: the largest whole unit (2 seconds, 1 minute, 250 milliseconds). */
 function writeSpan(ms: number): string {
   const units: [number, string][] = [
@@ -138,7 +130,7 @@ function writeSpan(ms: number): string {
 }
 
 /** A whenever row written as its line: the condition, a comma, its step, then its options. */
-export function writeWhenever(r: Omit<WheneverRow, 'name'>): string {
+function writeWhenever(r: Omit<WheneverRow, 'name'>): string {
   const ms = r.ms ?? 0;
   const cond: Record<WheneverRow['on'], string> = {
     ...(Object.fromEntries(WHENEVER_ON.map((x) => [x.on, x.words])) as Record<WheneverRow['on'], string>),
@@ -302,7 +294,7 @@ export interface StepAction {
    */
   onlyIf?: string;
   /** Where a save goes: step (default), parent, test, run, override. */
-  saveTo?: 'step' | 'parent' | 'test' | 'run' | 'override';
+  saveTo?: 'step' | 'parent' | 'test' | 'run';
   direction?: 'up' | 'down' | 'left' | 'right';
   amount?: number;
   /** press ... N times */
@@ -564,7 +556,7 @@ export function withFailureSlot(typed: string, written: string): string {
 
 // ---------- the schema ----------
 
-export type SlotType =
+type SlotType =
   | 'element'
   | 'text'
   | 'url'
@@ -576,7 +568,7 @@ export type SlotType =
   | 'name'
   | 'app';
 
-export interface VerbSig {
+interface VerbSig {
   verb: Verb;
   /** Accepted words; the first is canonical. */
   words: string[];
@@ -656,28 +648,28 @@ export const VERBS: VerbSig[] = [
   { verb: 'forward', words: ['go forward'], slots: [], drivers: ['browser'], example: 'go forward' },
   {
     verb: 'reload',
-    words: ['reload the page', 'reload', 'refresh the page'],
+    words: ['reload the page'],
     slots: [],
     drivers: ['browser'],
     example: 'reload the page',
   },
   {
     verb: 'click',
-    words: ['click', 'click on'],
+    words: ['click'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'click the "Save" Button',
   },
   {
     verb: 'dblclick',
-    words: ['double click', 'double-click'],
+    words: ['double-click'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'double click the "Row 1" Cell',
   },
   {
     verb: 'rightclick',
-    words: ['right click', 'right-click'],
+    words: ['right-click'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'right click the "File" Link',
@@ -781,7 +773,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'wait',
-    words: ['wait for', 'wait up to'],
+    words: ['wait for'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'wait for the "Saved" Text',
@@ -837,7 +829,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'browser',
-    words: ["set the browser's", "save the browser's", "clear the browser's"],
+    words: ["save the browser's", "clear the browser's"],
     slots: [{ slot: 'text', name: 'prop' }, { joiner: 'to' }, { slot: 'text', name: 'value' }],
     drivers: ['browser'],
     example: 'set the browser\'s "Screen size" to "375x812"',
@@ -872,59 +864,19 @@ export const VERBS: VerbSig[] = [
   },
 ];
 
-/** States a check can test with "is" / "is not". */
-export const CHECK_STATES = [
-  'visible',
-  // Item 19: displayed is present and visible, so "not displayed" holds when the element
-  // is missing or hidden; invisible needs it present (stricter than Playwright's hidden).
-  'displayed',
-  'invisible',
-  'hidden',
-  'enabled',
-  'disabled',
-  'checked',
-  'unchecked',
-  'focused',
-  'expanded',
-  'collapsed',
-  'required',
-  'selected',
-  'editable',
-  // read-only stays; readonly is dropped.
-  'read-only',
-  'empty',
-  'on',
-  'off',
-  'in error',
-  'not required',
-  ...NEW_STATE_NAMES,
-];
-
-/** Operators by their words (canonical first). */
-export const OPS: { op: CheckOp; words: string[] }[] = [
-  // One spelling each (held 2026-12-12: second spellings dropped with no hint; a pattern is compared
-  // by is, contains, starts with, ends with, so matches is not a comparison word).
-  { op: 'equals', words: ['equals'] },
-  { op: 'gte', words: ['is at least'] },
-  { op: 'lte', words: ['is at most'] },
-  { op: 'gt', words: ['is greater than'] },
-  { op: 'lt', words: ['is less than'] },
-  { op: 'longer', words: ['is longer than'] },
-  { op: 'shorter', words: ['is shorter than'] },
-  { op: 'contains', words: ['contains'] },
-  { op: 'starts', words: ['starts with'] },
-  { op: 'ends', words: ['ends with'] },
-  { op: 'is', words: ['is'] },
-];
-
-/** Where a save can go (data-model decision 5). */
-export const SAVE_TARGETS = {
-  step: 'the step',
-  parent: 'the parent step',
-  test: 'the test',
-  run: 'the run',
-  override: 'the override',
-} as const;
+/** The comparing words and the runner's code for each. */
+export const OP_OF_WORD: Record<string, CheckOp> = {
+  equals: 'equals',
+  contains: 'contains',
+  'starts with': 'starts',
+  'ends with': 'ends',
+  'greater than': 'gt',
+  'at least': 'gte',
+  'less than': 'lt',
+  'at most': 'lte',
+  'longer than': 'longer',
+  'shorter than': 'shorter',
+};
 
 // ---------- actors ----------
 
@@ -941,7 +893,7 @@ export function registerActorName(name: string, key: string = name.toLowerCase()
   actors.set(n.toLowerCase(), key);
 }
 
-export function actorNames(): { name: string; key: string }[] {
+function actorNames(): { name: string; key: string }[] {
   return [...actors].map(([n, key]) => ({ name: n.replace(/\b\w/g, (c) => c.toUpperCase()), key }));
 }
 
@@ -952,7 +904,7 @@ export function actorKey(name: string): string | undefined {
 }
 
 /** Third-person form of a verb phrase: click -> clicks, press -> presses, go back -> goes back. */
-export function agree(words: string): string {
+function agree(words: string): string {
   const parts = words.split(' ');
   const i = parts[0] === 'double' || parts[0] === 'right' ? 1 : 0;
   const w = parts[i];
@@ -970,30 +922,11 @@ const VERB_WORDS = new Set(
   VERBS.flatMap((v) => v.words.map((w) => w.split(' ')[0].toLowerCase())).concat([
     'end',
     'fail',
-    'double',
-    'right',
-    'reload',
-    'refresh',
     'go',
     'upload',
     'track',
   ]),
 );
-
-/**
- * The grammar's own symbols, in one place: the parser, the writer, the Workbench blocks and
- * the docs read them from here (also served by phrases.schema).
- */
-export const SYMBOLS = {
-  /** Ends a phrase where two could run together: `click the "A" Button _ click the "B" Link`. */
-  separator: ' _ ',
-  /** Quotes around values (also “ ”). */
-  quotes: ['"', "'", '“'],
-  /** Templates inside values: {{key}}, {{file:key}}, {{$fn(key)}}. */
-  template: ['{{', '}}'],
-  /** Names an actor: `User Alice clicks ...`; a plain `User` is the test's own. */
-  actor: 'User',
-} as const;
 
 /**
  * The subject keyword: "User Alice clicks..." names an actor, the way a quoted
@@ -1003,7 +936,7 @@ export const SYMBOLS = {
  * Without the keyword a capitalized first word is never taken for an actor, so it stays free for
  * elements, lists and project sentences.
  */
-export const ACTOR_KEYWORD = SYMBOLS.actor;
+export const ACTOR_KEYWORD = 'User';
 
 /** A desktop app by name (its window's title or its program), or the desktop itself (taskbar, Start). */
 export interface AppRef {
@@ -1024,7 +957,7 @@ export function unknownUser(words: string): PbError {
 
 // ---------- custom sentences ----------
 
-export interface CustomStep {
+interface CustomStep {
   name: string;
   pattern: RegExp;
   override?: boolean;
@@ -1089,7 +1022,7 @@ const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
  * Button, the "B" Button)" or "any of (...)". The action or check applies to every item (all) or
  * passes when one item does (any); nothing is guessed from commas outside the parentheses.
  */
-export interface ListTarget {
+interface ListTarget {
   /** all of, any of, none of (none of is new); each item keeps its own quantity. */
   quantifier: 'all' | 'any' | 'none';
   items: Target[];
@@ -1193,7 +1126,12 @@ const V = (x?: string) => {
   }
   return `"${out}"`;
 };
-const OPW = (op?: CheckOp) => OPS.find((o) => o.op === (op ?? 'is'))!.words[0];
+/** The words the writer puts for a comparison code (`is` in front of the order words). */
+const OPW = (op?: CheckOp): string => {
+  const word = Object.keys(OP_OF_WORD).find((w) => OP_OF_WORD[w] === op);
+  if (!word) return 'is';
+  return /than$|^at (least|most)$/.test(word) ? `is ${word}` : word;
+};
 
 function secs(ms: number): string {
   if (ms % 60_000 === 0 && ms >= 60_000) return `${ms / 60_000} ${ms === 60_000 ? 'minute' : 'minutes'}`;
@@ -1449,7 +1387,7 @@ export function writeAction(a: StepAction): string {
         return a.passkey === 'add'
           ? 'add a passkey device to the browser'
           : a.passkey === 'save'
-            ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo === 'parent' ? 'parent step' : a.saveTo}` : ''}`
+            ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`
             : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
@@ -1470,7 +1408,7 @@ export function writeAction(a: StepAction): string {
         if (a.browserOp === 'clear')
           return `clear the browser's ${a.store === 'cookie' ? 'cookies' : a.store === 'local' ? 'local storage' : 'session storage'}`;
         if (a.browserOp === 'save')
-          return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : ''}`;
+          return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
         return `set the browser's ${V(a.prop)}${store}${site} to ${V(a.value)}`;
       }
       case 'end':
@@ -1615,7 +1553,7 @@ export function writeAction(a: StepAction): string {
             : a.target
               ? T(a.target)
               : V(a.value);
-        const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
+        const to = a.saveTo ? ` to the ${a.saveTo}` : '';
         const h = a.saveHow;
         if (h?.mode === 'insert') return `insert ${V(a.value)} into ${V(a.saveAs)}${to}`;
         if (h?.mode === 'overwrite') return `overwrite ${V(a.saveAs)} with ${V(a.value)}${to}`;
@@ -1654,7 +1592,7 @@ export function writeAction(a: StepAction): string {
         const what = items.length ? items.join(', ') : T(g.from?.target);
         const from =
           items.length && g.from ? ` from ${g.from.target ? T(g.from.target) : V(g.from.value)}` : '';
-        const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
+        const to = a.saveTo ? ` to the ${a.saveTo}` : '';
         return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
       }
       case 'custom':
@@ -2026,10 +1964,6 @@ export function schema() {
       openOnly: !!p.openOnly,
       help: p.help,
     })),
-    states: CHECK_STATES,
-    ops: OPS,
-    saveTargets: SAVE_TARGETS,
-    symbols: SYMBOLS,
     actors: actorNames(),
     phrases: phraseTable(),
   };

@@ -67,7 +67,7 @@ export const PROJECT_PARTS = [
   'tagged',
 ];
 
-export interface Merged {
+interface Merged {
   defs: Definitions;
   /** What the project asked for that it may not do. */
   problems: Problem[];
@@ -253,7 +253,7 @@ export function readProject(file: string): ProjectDefinitions {
   return data;
 }
 
-export type Loaded = { ok: true; engine: Engine } | { ok: false; problems: Problem[] };
+type Loaded = { ok: true; engine: Engine } | { ok: false; problems: Problem[] };
 
 /** The engine for the shipped definitions and a project's: only when every check passes. */
 export function loadProject(base: Definitions, project: ProjectDefinitions): Loaded {
@@ -268,7 +268,7 @@ export function proofFileOf(file: string): string {
   return `${file.replace(/\.json$/i, '')}.proof.json`;
 }
 
-export interface ProjectProof {
+interface ProjectProof {
   ok: boolean;
   hash: string;
   from: 'stored' | 'run';
@@ -285,7 +285,7 @@ export interface ProjectProof {
   changed: ExampleProblem[];
 }
 
-export interface ProjectProofOptions {
+interface ProjectProofOptions {
   /** Where the proof is kept. */
   file?: string;
   /** Keep the passing proof. */

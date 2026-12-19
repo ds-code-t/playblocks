@@ -10,7 +10,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net';
 import { PbError } from '../registry/index.ts';
 
 /** Read one line ending in \n; the bytes after it go back into the socket. */
-export function readLine(sock: Socket, max = 1024, ms = 15_000): Promise<string> {
+function readLine(sock: Socket, max = 1024, ms = 15_000): Promise<string> {
   return new Promise((done, fail) => {
     let buf = Buffer.alloc(0);
     const t = setTimeout(() => finish(new PbError('E_TIMEOUT', 'no answer in time')), ms);
@@ -55,7 +55,7 @@ export function splitAddress(a: string, defPort: number): { host: string; port: 
 
 export const DEFAULT_RELAY_PORT = 4461;
 
-export interface RunningRelay {
+interface RunningRelay {
   port: number;
   /** Idle machine connections per name. */
   idle(): Record<string, number>;

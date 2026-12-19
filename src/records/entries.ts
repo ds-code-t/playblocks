@@ -112,7 +112,7 @@ const FRAMEWORK = /node_modules|node:internal|\(node:|[\\/]playblocks[\\/](dist|
  * Fold a stack: the first frame in the project's own code, then how many tool frames follow, then
  * the throw site when it differs. Sentry's in-app rule, applied to tests.
  */
-export function foldStack(stack: string): { head: string; folded: string; inApp?: string } {
+function foldStack(stack: string): { head: string; folded: string; inApp?: string } {
   const lines = stack.split('\n');
   const head = clip(lines[0] ?? '', 200);
   const frames = lines.filter((l) => /^\s+at /.test(l)).map((l) => l.trim());
@@ -141,7 +141,7 @@ export function foldStack(stack: string): { head: string; folded: string; inApp?
  * A failure's signature (research 6.3): the error's template, plus the first frame in the
  * project's code (file and function, no line numbers), plus the step's phrase template.
  */
-export function signatureOf(message: string, stack = '', phrase = ''): string {
+function signatureOf(message: string, stack = '', phrase = ''): string {
   const first = (message.split('\n')[0] ?? '').replace(/^(\w*Error):\s*/, '$1: ');
   const site =
     foldStack(stack)
@@ -152,7 +152,7 @@ export function signatureOf(message: string, stack = '', phrase = ''): string {
 }
 
 /** Group consecutive entries with the same template under the same parent into one (n, last). */
-export function fold(entries: Entry[]): Entry[] {
+function fold(entries: Entry[]): Entry[] {
   const out: Entry[] = [];
   for (const e of entries) {
     const prev = out.at(-1);
@@ -177,7 +177,7 @@ export function fold(entries: Entry[]): Entry[] {
   return out;
 }
 
-export interface BuildInput {
+interface BuildInput {
   title: string;
   status: string;
   startedAt: number;

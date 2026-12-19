@@ -124,7 +124,7 @@ function duration(ms: number): string {
 }
 
 /** A step that has no wording in the grammar: said, so that the Workbench can show it. */
-export class NoWording extends PbError {
+class NoWording extends PbError {
   constructor(what: string, why: string) {
     super('E_UNSUPPORTED', `"${what}" has no wording in the grammar: ${why}`);
   }
@@ -897,9 +897,3 @@ export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: Ste
   if (actions[actions.length - 1]?.endsColon && !out.trimEnd().endsWith(':')) out += ':';
   return out;
 }
-
-/** Whether an error is the writer saying it cannot write a step. */
-export const noWording = (e: unknown): e is NoWording => e instanceof NoWording;
-
-/** For the tests: a description written as the grammar writes it. */
-export const writeThing = (d: Description): string => writeTarget(d);

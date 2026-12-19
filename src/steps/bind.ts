@@ -25,7 +25,7 @@ import {
   writeOperand,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { Phrase, Plan, StepAction, WheneverRow } from './grammar.ts';
+import { OP_OF_WORD, type Phrase, type Plan, type StepAction, type WheneverRow } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
 
 // ---------- the reading tree ----------
@@ -64,7 +64,7 @@ function cannot(n: N | undefined, line: string, what: string, cause?: string): P
 // ---------- values ----------
 
 /** A written value (a token of the line) as the evaluator's value. */
-export function litValue(tok: string): Value {
+function litValue(tok: string): Value {
   if (tok.startsWith('"'))
     return { kind: 'value', quote: 'double', text: tok.slice(1, -1).replace(/\\(["\\])/g, '$1') };
   if (tok.startsWith('[~')) return { kind: 'value', quote: 'double', text: tok };
@@ -77,7 +77,7 @@ export function litValue(tok: string): Value {
 }
 
 /** A written value as the runner's text slot holds it: quotes off, references kept as written. */
-export function textOf(tok: string): string {
+function textOf(tok: string): string {
   const v = litValue(tok);
   if (v.quote === 'template') return tok;
   if (v.quote === 'regex') return tok;
@@ -145,7 +145,7 @@ function pickOf(p: string): { pick?: number; position?: Position } {
 }
 
 /** What the binder knows while it reads one line. */
-export interface BindCtx {
+interface BindCtx {
   line: string;
   engine: Engine;
 }
@@ -287,7 +287,7 @@ function filtersOfClaim(cl: Claim, at: N, c: BindCtx): Filter[] {
 }
 
 /** A noun or a value as the evaluator's operand. */
-export function operand(r: Reading, c: BindCtx): Operand {
+function operand(r: Reading, c: BindCtx): Operand {
   if (typeof r === 'string') return litValue(r);
   switch (idOf(r)) {
     case 'noun.thing':
@@ -720,7 +720,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
 }
 
 /** A simple thing as the runner's description, for the steps the runner runs on its own. */
-export function describeThing(o: Operand): Description | undefined {
+function describeThing(o: Operand): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
@@ -1118,7 +1118,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       obj?.kind === 'list' &&
       (obj.by === 'and' || obj.by === 'or') &&
       obj.items.every((x) => x.kind === 'value' && !x.modifier) &&
-      OPS[word] !== undefined
+      OP_OF_WORD[word] !== undefined
     ) {
       const values = obj.items.map((x) => valueText(x));
       return {
@@ -1140,7 +1140,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     b.claim.kind === 'couple' &&
     b.claim.object.kind === 'value' &&
     b.claim.object.quote !== 'kind' &&
-    OPS[b.claim.word] !== undefined
+    OP_OF_WORD[b.claim.word] !== undefined
   ) {
     const mode = heldValueCompare(subject, b.claim);
     if (mode !== undefined)
@@ -1237,21 +1237,9 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   return out;
 }
 
-const OPS: Record<string, StepAction['op']> = {
-  equals: 'equals',
-  contains: 'contains',
-  'starts with': 'starts',
-  'ends with': 'ends',
-  'greater than': 'gt',
-  'at least': 'gte',
-  'less than': 'lt',
-  'at most': 'lte',
-  'longer than': 'longer',
-  'shorter than': 'shorter',
-};
 function opOf(cl: Extract<Claim, { kind: 'couple' }>): StepAction['op'] {
   if (cl.is) return 'is';
-  return OPS[cl.word] ?? 'equals';
+  return OP_OF_WORD[cl.word] ?? 'equals';
 }
 function valueText(o: Operand): string {
   if (o.kind !== 'value') throw new PbError('E_INPUT', 'a value is compared with a value');
@@ -1288,7 +1276,7 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
 // ---------- verbs: one binder per verb key, replaceable ----------
 
 /** What a verb's binder is given: the action reading, and the slots already read. */
-export interface VerbInput {
+interface VerbInput {
   /** The action node (action.do, action.put …). */
   node: N;
   /** The verb's key. */
@@ -1301,18 +1289,13 @@ export interface VerbInput {
   ctx: BindCtx;
 }
 
-export type VerbBinder = (v: VerbInput) => StepAction;
+type VerbBinder = (v: VerbInput) => StepAction;
 
 const binders = new Map<string, VerbBinder>();
 
 /** Give a verb its behaviour (a project may replace a shipped one: principle 22). */
 export function defineBinder(word: string, b: VerbBinder): void {
   binders.set(word, b);
-}
-
-/** The verbs that have a binder. */
-export function boundVerbs(): string[] {
-  return [...binders.keys()].sort();
 }
 
 const el = (r: Reading | undefined, c: BindCtx) => (r === undefined ? {} : element(operand(r, c)));
@@ -1348,7 +1331,7 @@ function offset(r: Reading | undefined, v: VerbInput): { x: number; y: number } 
 }
 
 /** `'Mac: Meta+A; Windows, Linux: Control+A'`: keys for each system, read by its shape. */
-export function keysBySystemOf(t: string): KeysBySystem | undefined {
+function keysBySystemOf(t: string): KeysBySystem | undefined {
   if (!/^[^:;]+:\s*[^;]+(;\s*[^:;]+:\s*[^;]+)*$/.test(t) || !/\b(mac|windows|linux|otherwise)\b/i.test(t))
     return undefined;
   const out: KeysBySystem = {};

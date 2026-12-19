@@ -61,7 +61,7 @@ import { toPosix } from '../paths/index.ts';
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 export const PROFILES_DIR = 'profiles';
-export const PROFILE_FILE = 'profile.ts';
+const PROFILE_FILE = 'profile.ts';
 /** A profile folder's settings block file, or undefined. */
 function blockFileIn(dir: string): string | undefined {
   return existsSync(join(dir, PROFILE_FILE)) ? join(dir, PROFILE_FILE) : undefined;
@@ -224,14 +224,14 @@ export function profileVersionNotes(): string[] {
 let fromDefault: string[] = [];
 
 /** The project's default profile: the folder always loaded first. */
-export const DEFAULT_PROFILE = 'default';
+const DEFAULT_PROFILE = 'default';
 
 /**
  * Everything looked up by name that a profile holds besides its types: the
  * sections of its settings block. Merged along the chain (the default profile, then the profile in
  * force and the ones nested in it); the later wins.
  */
-export interface ProfileSections {
+interface ProfileSections {
   // In each map, the value "off" switches off the entry of that name (a later profile may give it again).
   /** Action words: a verb done the profile's way for every element (a step sentence, or run <key>). */
   verbs: Record<string, string>;
@@ -449,7 +449,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
  * A copy is the profile's own definition, written beside the others and stamped `copied`. A profile
  * switches an entry off in its grammar (a type) or with "off" in its section (a verb way, a shortcut …).
  */
-export interface ProfileEntry {
+interface ProfileEntry {
   from?: string;
   when?: string;
 }
@@ -501,7 +501,7 @@ function conditionsOf(cwd: string, name: string): string {
 type TypeEntry = { name: string; def: Partial<Category>; from: string };
 
 /** What the chain of profiles puts in force, layer by layer (also what the effective view shows). */
-export interface FoldedProfile {
+interface FoldedProfile {
   /** The project's default profile's types (registered as the project's own). */
   defaultTypes: TypeEntry[];
   /** The loaded and nested profiles' types, folded. */
@@ -525,7 +525,7 @@ export interface FoldedProfile {
  * Fold the chain (the project's default profile, then each loaded and nested profile): each layer's
  * own values over the ones before, then its entries (deleted, re-pointed, conditional).
  */
-export function foldProfiles(cwd: string, chain: string[]): FoldedProfile {
+function foldProfiles(cwd: string, chain: string[]): FoldedProfile {
   const out: FoldedProfile = {
     defaultTypes: [],
     types: new Map(),
@@ -793,7 +793,7 @@ export function includeInProfile(
 // ---- The locale: a locale profile the profile includes, or none ----
 
 /** The locale profiles PlayBlocks ships (us, ca, uk, au, eu). */
-export const LOCALES = Object.keys(PACKS).filter((k) => PACKS[k].locale);
+const LOCALES = Object.keys(PACKS).filter((k) => PACKS[k].locale);
 
 /**
  * A profile's locale: the locale profile it includes, or none. Given a locale, it is set: written
@@ -828,7 +828,7 @@ export function profileLocale(
 // ---- Trust in attributes: an ordinary setting on the profile's block ----
 
 /** Which attributes the app's profile trusts or distrusts ("ids change on every build"). */
-export interface ProfileTrust {
+interface ProfileTrust {
   trust: string[];
   distrust: string[];
 }
@@ -866,7 +866,7 @@ export function trustedKeys(base: string[]): string[] {
 }
 
 /** Set by ensureProfile (kept here so the trust lists follow the profile in force). */
-export function setTrustInForce(t: ProfileTrust): void {
+function setTrustInForce(t: ProfileTrust): void {
   trustNow = t;
 }
 
@@ -937,7 +937,7 @@ export function warnIfDistrusted(what: string): void {
 }
 
 /** The profile builder's catalog map, a block: profiles/<App>/catalog-map.ts. */
-export const CATALOG_MAP_FILE = 'catalog-map.ts';
+const CATALOG_MAP_FILE = 'catalog-map.ts';
 /** A profile's catalog map file, or undefined. */
 export function catalogMapFile(cwd: string, name: string): string | undefined {
   const dir = dirOf(cwd, name) ?? join(cwd, PROFILES_DIR, name);
@@ -967,7 +967,7 @@ export function writeCatalogMap(cwd: string, name: string, map: Record<string, u
 }
 
 /** One row of a profile's effective view. */
-export interface EffectiveEntry {
+interface EffectiveEntry {
   section: 'types' | 'verbs' | 'shortcuts' | 'programs' | 'icons' | 'services' | 'causes' | 'secretFields';
   key: string;
   /** The value in force, as its blocks: the actual definition, never a pointer. */

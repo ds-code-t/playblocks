@@ -19,15 +19,15 @@ import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } f
 import { snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { select, tokenize as tokenizeQuery } from '../select/index.ts';
 
-export type QueryMode = 'human' | 'full';
+type QueryMode = 'human' | 'full';
 
-export interface QueryOptions {
+interface QueryOptions {
   mode?: QueryMode;
   /** Only nodes at this level. */
   level?: Level;
 }
 
-export interface Match {
+interface Match {
   ref: string;
   role: string;
   name: string;
@@ -598,7 +598,7 @@ function caseOnly(q: string, close: string[]): string | undefined {
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->
  * "Archive"), for the error's fix.
  */
-export function closeNames(snap: Snapshot, q: string): string[] {
+function closeNames(snap: Snapshot, q: string): string[] {
   const m = /"([^"]+)"/.exec(q);
   if (!m) return [];
   const want = m[1].toLowerCase();

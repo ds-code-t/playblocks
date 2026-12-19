@@ -16,7 +16,7 @@ type N = { type: string; start: number; end: number; loc?: { start: { line: numb
   unknown
 >;
 
-export interface Definition {
+interface Definition {
   kind: 'step' | 'function' | 'flow' | 'code';
   /** The function's name, or a step's sentence. */
   name: string;

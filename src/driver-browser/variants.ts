@@ -6,7 +6,7 @@ import type { CDPSession, Page } from '@playwright/test';
 import { RECIPES, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './driver.ts';
 
-export interface Variant {
+interface Variant {
   /** A short name: "width < 768", "prefers-color-scheme: dark", "print". */
   name: string;
   viewport?: { width: number; height: number };
@@ -15,7 +15,7 @@ export interface Variant {
   touch?: boolean;
 }
 
-export interface PageVariants {
+interface PageVariants {
   /** Every media condition the page's style sheets use, as written. */
   conditions: string[];
   /** The variants those conditions call for (each edge of a width, each feature value). */
@@ -53,7 +53,7 @@ export async function pageVariants(page: Page): Promise<PageVariants> {
 }
 
 /** The variants a list of media conditions calls for (pure: tested on its own). */
-export function variantsOf(conditions: string[], base: { width: number; height: number }): Variant[] {
+function variantsOf(conditions: string[], base: { width: number; height: number }): Variant[] {
   const out = new Map<string, Variant>();
   const add = (v: Variant) => out.set(v.name, v);
   for (const c of conditions) {
@@ -97,7 +97,7 @@ export function variantsOf(conditions: string[], base: { width: number; height: 
 }
 
 /** Apply a variant to the page (emulation only); returns how to undo it. */
-export async function applyVariant(page: Page, v: Variant): Promise<() => Promise<void>> {
+async function applyVariant(page: Page, v: Variant): Promise<() => Promise<void>> {
   const before = page.viewportSize();
   const cdp = await page.context().newCDPSession(page);
   if (v.viewport) await page.setViewportSize(v.viewport);

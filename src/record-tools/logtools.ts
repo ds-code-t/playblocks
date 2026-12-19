@@ -138,7 +138,7 @@ function runsIn(results: string, scope: { run?: string; test?: string; launch?: 
   );
 }
 
-export const runsSummary = defineOp({
+const runsSummary = defineOp({
   name: 'runs.summary',
   summary:
     'Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls',
@@ -266,7 +266,7 @@ export const logFind = defineOp({
   },
 });
 
-export const logGet = defineOp({
+const logGet = defineOp({
   name: 'log.get',
   summary:
     "Full entries by pointer (r1a2b/e212), with entries around them; stacks folded to the project's own frames",
@@ -305,7 +305,7 @@ export const logGet = defineOp({
   },
 });
 
-export const logTree = defineOp({
+const logTree = defineOp({
   name: 'log.tree',
   summary:
     'A test, step or block as a tree: one line per child with status, time and counts; expand one level at a time',
@@ -345,7 +345,7 @@ export const logTree = defineOp({
   },
 });
 
-export const logDeep = defineOp({
+const logDeep = defineOp({
   name: 'log.deep',
   summary: 'Deep entries (logDepth: deep) of a test, or under one entry: finding, waiting, hooks, triggers',
   tags,
@@ -377,7 +377,7 @@ export const logDeep = defineOp({
   },
 });
 
-export const logPatterns = defineOp({
+const logPatterns = defineOp({
   name: 'log.patterns',
   summary:
     "The log's repeated shapes (templates) in a test or launch, by count, with one example each; new: only those the last passes never had",
@@ -414,7 +414,7 @@ export const logPatterns = defineOp({
   },
 });
 
-export const logFiles = defineOp({
+const logFiles = defineOp({
   name: 'log.files',
   summary: "A test's files and their sizes, for reading them directly when really needed",
   tags,
@@ -459,7 +459,7 @@ function scanRuns(
   return out;
 }
 
-export const findText = defineOp({
+const findText = defineOp({
   name: 'search.text',
   summary:
     'Search logs (and what was on screen) by words, "exact case", \'any case\' or /regex/: pointer rows with the match',
@@ -501,7 +501,7 @@ function snippet(text: string, m: string): string {
   return text.slice(Math.max(0, k - 40), k + m.length + 40);
 }
 
-export const findFirst = defineOp({
+const findFirst = defineOp({
   name: 'search.first',
   summary:
     'Where a text first appeared in a test: in the log, the network and console, and on screen, in time order',
@@ -532,7 +532,7 @@ export const findFirst = defineOp({
   },
 });
 
-export const findAcross = defineOp({
+const findAcross = defineOp({
   name: 'search.across',
   summary:
     'The same failure, template or text across tests and runs: grouped by test with counts, first and last seen',
@@ -602,7 +602,7 @@ function minhash(text: string): number[] {
   return out;
 }
 
-export const findSimilar = defineOp({
+const findSimilar = defineOp({
   name: 'search.similar',
   summary:
     'Entries like one (an error, say): the same template first, then near matches by MinHash, marked same or similar',
@@ -734,7 +734,7 @@ function templateText(_es: Entry[], e: Entry): string {
   return e.msg.replace(/\b\d+\b/g, '<n>').replace(/"[^"]*"/g, '"*"');
 }
 
-export const failuresGroups = defineOp({
+const failuresGroups = defineOp({
   name: 'failures.groups',
   summary:
     'Failures of a launch grouped by signature (the same failure in many tests), with counts, first seen and machines',
@@ -786,7 +786,7 @@ function flipOf(results: string, r: RunRecord): FlipFrame[] {
   return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')).frames as FlipFrame[]) : [];
 }
 
-export const shotsTimeline = defineOp({
+const shotsTimeline = defineOp({
   name: 'shots.timeline',
   summary:
     "A test's pictures step by step: the share of the screen each step changed, steps that look the same folded, areas ignored as volatile",
@@ -827,7 +827,7 @@ export const shotsTimeline = defineOp({
   },
 });
 
-export const shotsAt = defineOp({
+const shotsAt = defineOp({
   name: 'shots.at',
   summary:
     'What was on screen at a step (or a time): the picture as a pointer, what changed, and the text a person saw there',
@@ -866,7 +866,7 @@ export const shotsAt = defineOp({
   },
 });
 
-export const shotsFind = defineOp({
+const shotsFind = defineOp({
   name: 'shots.find',
   summary:
     'The first step whose screen showed a text (from the pages kept before element actions and the failure copy)',
@@ -905,7 +905,7 @@ function picOf(results: string, ref: string, cwd: string): { file: string; launc
   });
 }
 
-export const shotsDiff = defineOp({
+const shotsDiff = defineOp({
   name: 'shots.diff',
   summary: 'How two pictures differ: the share changed and up to 4 boxes (no image)',
   tags,
@@ -934,7 +934,7 @@ export const shotsDiff = defineOp({
   },
 });
 
-export const shotsText = defineOp({
+const shotsText = defineOp({
   name: 'shots.text',
   summary:
     'Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given',
@@ -994,7 +994,7 @@ export const shotsText = defineOp({
   },
 });
 
-export const shotsGet = defineOp({
+const shotsGet = defineOp({
   name: 'shots.get',
   summary: 'A picture: its metadata (default), or the file to open, only when its meaning matters',
   tags,
@@ -1012,7 +1012,7 @@ export const shotsGet = defineOp({
   },
 });
 
-export const indexRebuild = defineOp({
+const indexRebuild = defineOp({
   name: 'index.rebuild',
   summary:
     'Rebuild the history (baselines across launches) from the run records; the files themselves are the source',
@@ -1062,7 +1062,7 @@ function hitsOf(results: string, r: RunRecord): Hit[] {
   return jsonl<Hit>(join(dirOf(results, r), 'signals.jsonl'));
 }
 
-export const signalsFirst = defineOp({
+const signalsFirst = defineOp({
   name: 'signals.first',
   summary:
     'For a failed test: where each signal first appeared, and whether it was still there at the failure',
@@ -1086,7 +1086,7 @@ export const signalsFirst = defineOp({
   },
 });
 
-export const signalsList = defineOp({
+const signalsList = defineOp({
   name: 'signals.list',
   summary: 'Signal hits across a launch (or since a time), counted, with pointers; by signal or machine',
   tags,
@@ -1118,7 +1118,7 @@ export const signalsList = defineOp({
   },
 });
 
-export const signalsRegistry = defineOp({
+const signalsRegistry = defineOp({
   name: 'signals.registry',
   summary:
     "The signals in force (PlayBlocks' own and the project's, from the master block), each with what it means",
@@ -1156,7 +1156,7 @@ function projectSignals(cwd: string): Record<string, SignalDef | 'off'> | undefi
   }
 }
 
-export const signalsScan = defineOp({
+const signalsScan = defineOp({
   name: 'signals.scan',
   summary:
     'Scan a test or a whole launch for signals now (passed tests too): writes the hits, never changes a test',
@@ -1189,7 +1189,7 @@ export const signalsScan = defineOp({
   },
 });
 
-export const signalsTry = defineOp({
+const signalsTry = defineOp({
   name: 'signals.try',
   summary: 'Dry run of a signal definition on a run or launch: what it would hit (for writing new signals)',
   tags,
@@ -1224,7 +1224,7 @@ export const signalsTry = defineOp({
   },
 });
 
-export const visualCompare = defineOp({
+const visualCompare = defineOp({
   name: 'visual.compare',
   summary:
     "A test's step pictures against its last pass: steps that look different, and steps whose change pattern differs (information only)",
@@ -1307,7 +1307,7 @@ export function cutLog(
   return { kept, cut, anchors: anchors.size };
 }
 
-export const logCut = defineOp({
+const logCut = defineOp({
   name: 'log.cut',
   summary:
     "Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut",

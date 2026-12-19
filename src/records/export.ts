@@ -54,7 +54,7 @@ function objectHeaders(h: Record<string, string>): { name: string; value: string
   return Object.entries(h).map(([name, value]) => ({ name, value }));
 }
 
-export interface OtelStep {
+interface OtelStep {
   title: string;
   ms: number;
   ok: boolean;
@@ -65,7 +65,7 @@ export interface OtelStep {
   tool?: string;
 }
 
-export interface OtelLog {
+interface OtelLog {
   ms: number;
   msg: string;
   /** 1-based step index, when the entry belongs to a step. */
@@ -157,7 +157,7 @@ export function otelOf(
 }
 
 /** One log entry as the Perfetto trace reads it: when (ms from the run's start), how long, what. */
-export interface TraceEntry {
+interface TraceEntry {
   id: number;
   t: number;
   ms?: number;

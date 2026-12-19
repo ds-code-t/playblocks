@@ -41,7 +41,7 @@ export interface Problem {
   subjects: string[];
 }
 
-export interface ProdMeta {
+interface ProdMeta {
   /** How the reading is built from the production's parts. */
   shape: 'plain' | 'pass' | 'seq' | 'list' | 'class' | 'word';
   /** The template it came from. */
@@ -58,7 +58,7 @@ export interface ProdMeta {
   said?: Record<string, string>;
 }
 
-export interface LexEntry {
+interface LexEntry {
   term: string;
   info?: { key: string; kind: string; role: string; plural?: boolean };
   joiner?: boolean;

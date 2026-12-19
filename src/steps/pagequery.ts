@@ -39,7 +39,7 @@ import {
 type Root = Page | Locator | FrameLocator;
 
 /** In-page operand forms (JSON, sent to the pb= engine). */
-export type PageOperand =
+type PageOperand =
   | { k: 'css'; v: string }
   | { k: 'xpath'; v: string }
   | { k: 'text'; v: string; exact: boolean }
@@ -105,7 +105,7 @@ function expand(n: Node, seen: string[] = []): Node {
 }
 
 /** Turn one operand into its in-page form; descriptions must be simple (category, text, states). */
-export function pageOperand(src: string, human = true): PageOperand {
+function pageOperand(src: string, human = true): PageOperand {
   const s = src.trim();
   const kind = operandKind(s);
   const shape = (example: string): never => {
@@ -204,7 +204,7 @@ function toPageTree(n: Node): PageTree {
 // ---------- the in-page engine ----------
 
 /** Source of the pb= engine, built from the same role and colour code the snapshot uses. */
-export function engineSource(): string {
+function engineSource(): string {
   const fn = (f: (...a: never[]) => unknown) => f.toString();
   return `(() => {
   const INPUT_ROLES = ${JSON.stringify(INPUT_ROLES)};
@@ -706,7 +706,7 @@ export function registerEngine(): Promise<void> {
 // ---------- compiling ----------
 
 /** Build a native locator for a description without ordinals or relations (sync). */
-export type DescribeFn = (root: Root, d: Description) => Locator;
+type DescribeFn = (root: Root, d: Description) => Locator;
 
 /**
  * Compile a query to a locator under root. Native parts become locators; NOT and colour run

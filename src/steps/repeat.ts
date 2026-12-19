@@ -15,7 +15,7 @@ import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from './
 import { currentScope, markLoop, setLoopPass, useRow } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
-export type RepeatCondition = string | (() => unknown | Promise<unknown>);
+type RepeatCondition = string | (() => unknown | Promise<unknown>);
 
 export interface RepeatOptions {
   /** How many passes: a number, or a reference that gives one ("{{rows.count}}"). */

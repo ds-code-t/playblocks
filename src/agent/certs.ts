@@ -11,10 +11,10 @@ import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
 /** Where trusted certificates are kept, in the project's working folder. */
-export const CERT_DIR = join('.playblocks', 'certs');
+const CERT_DIR = join('.playblocks', 'certs');
 
 /** One certificate of a chain, as people read it. */
-export interface CertInfo {
+interface CertInfo {
   subject: string;
   issuer: string;
   validFrom: string;
@@ -50,7 +50,7 @@ function pemCerts(text: string): string[] {
 }
 
 /** The machine's proxy and certificate settings as Node sees them, and the project's trusted ones. */
-export function certSettings(cwd: string): Record<string, unknown> {
+function certSettings(cwd: string): Record<string, unknown> {
   const extra = process.env.NODE_EXTRA_CA_CERTS;
   let extraCount: number | string | undefined;
   if (extra)
@@ -203,7 +203,7 @@ function readTrusted(cwd: string): Trusted[] {
 }
 
 /** Record a certificate as trusted by the person and rewrite the bundle Node can load. */
-export function trustCertificate(cwd: string, t: Omit<Trusted, 'at'>): { bundle: string; count: number } {
+function trustCertificate(cwd: string, t: Omit<Trusted, 'at'>): { bundle: string; count: number } {
   const dir = join(cwd, CERT_DIR);
   mkdirSync(dir, { recursive: true });
   const list = readTrusted(cwd).filter((x) => x.fingerprint !== t.fingerprint);
@@ -214,7 +214,7 @@ export function trustCertificate(cwd: string, t: Omit<Trusted, 'at'>): { bundle:
   return { bundle: join(CERT_DIR, 'bundle.pem'), count: list.length };
 }
 
-export const certSettingsOp = defineOp({
+const certSettingsOp = defineOp({
   name: 'net.certs',
   summary:
     "The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only",
@@ -223,7 +223,7 @@ export const certSettingsOp = defineOp({
   run: (_i: Record<string, never>, ctx) => certSettings(ctx.cwd),
 });
 
-export const certChainOp = defineOp({
+const certChainOp = defineOp({
   name: 'net.chain',
   summary:
     'Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment',
@@ -243,7 +243,7 @@ export const certChainOp = defineOp({
     }),
 });
 
-export const certTrustOp = defineOp({
+const certTrustOp = defineOp({
   name: 'net.trust',
   summary:
     "Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS",

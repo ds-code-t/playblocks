@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export interface GitInfo {
+interface GitInfo {
   root: string;
   commit: string;
   branch: string;

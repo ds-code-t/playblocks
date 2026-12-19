@@ -4,8 +4,8 @@
 // not independent evidence (Chromium's accessibility tree is computed from the DOM; OCR reads the
 // pixels), so cross-checks ask `independent(a, b)` first.
 
-export type CostClass = 'cheap' | 'medium' | 'heavy';
-export type Surface = 'browser' | 'desktop';
+type CostClass = 'cheap' | 'medium' | 'heavy';
+type Surface = 'browser' | 'desktop';
 
 /**
  * What a source can tell (K3, the source contract): structure and meaning, geometry, the facts
@@ -29,10 +29,10 @@ export type Fact =
   | 'closed-shadow';
 
 /** How far a source reaches into the app (principle 19): from outside, an isolated script, the page's own world. */
-export type Tier = 'out' | 'iso' | 'page' | 'any';
+type Tier = 'out' | 'iso' | 'page' | 'any';
 const TIERS: Tier[] = ['out', 'iso', 'page', 'any'];
 
-export interface SourceInfo {
+interface SourceInfo {
   name: string;
   surfaces: Surface[];
   cost: CostClass;
@@ -99,16 +99,12 @@ export function registerSource(info: SourceInfo): void {
   REGISTRY.set(info.name, info);
 }
 
-export function sourceInfo(name: string): SourceInfo | undefined {
-  return REGISTRY.get(name);
-}
-
 export function sources(): SourceInfo[] {
   return [...REGISTRY.values()];
 }
 
 /** Every source `name` is computed from, directly or not. */
-export function ancestry(name: string, seen = new Set<string>()): Set<string> {
+function ancestry(name: string, seen = new Set<string>()): Set<string> {
   for (const d of REGISTRY.get(name)?.derivedFrom ?? [])
     if (!seen.has(d)) {
       seen.add(d);

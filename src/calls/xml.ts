@@ -17,7 +17,7 @@ const decode = (s: string) =>
   });
 const local = (n: string) => n.slice(n.indexOf(':') + 1);
 
-export function parseXmlTree(xml: string): XNode {
+function parseXmlTree(xml: string): XNode {
   const root: XNode = { name: '#root', attrs: {}, children: [] };
   const stack: XNode[] = [root];
   let i = 0;

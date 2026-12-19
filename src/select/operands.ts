@@ -4,7 +4,7 @@
 // (through phrases.schema) all read this table; each engine reads an operand's value its own way.
 import type { Cost } from './eval.ts';
 
-export interface OperandKind {
+interface OperandKind {
   /** Its id: what the engines and the blocks call it. */
   kind: string;
   /** Its plain name, for people. */

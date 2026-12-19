@@ -83,7 +83,7 @@ async function send(cdp: CDPSession, method: string, params?: Record<string, unk
   }
 }
 
-export const netGet = defineOp({
+const netGet = defineOp({
   name: 'net.get',
   summary:
     'One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer',
@@ -121,7 +121,7 @@ export const netGet = defineOp({
   },
 });
 
-export const netSearch = defineOp({
+const netSearch = defineOp({
   name: 'net.search',
   summary: 'Which stored response contains this text. A pointer and a few words, not the body',
   tags: READ,
@@ -185,7 +185,7 @@ async function readTrace(cdp: CDPSession): Promise<string> {
   return text;
 }
 
-export const perfTrace = defineOp({
+const perfTrace = defineOp({
   name: 'perf.trace',
   summary: 'Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON',
   tags: WRITE,
@@ -232,7 +232,7 @@ export const perfTrace = defineOp({
   },
 });
 
-export const perfInsights = defineOp({
+const perfInsights = defineOp({
   name: 'perf.insights',
   summary:
     'The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file',
@@ -256,7 +256,7 @@ export const perfInsights = defineOp({
   },
 });
 
-export const emulate = defineOp({
+const emulate = defineOp({
   name: 'emulate',
   summary:
     'Set how the page is seen: colour scheme, motion, contrast, viewport, network, locale and the rest. The reply lists what this call replaced. --reset restores the defaults',
@@ -493,7 +493,7 @@ async function nodeIdOf(
   return { cdp, nodeId: found.nodeId };
 }
 
-export const styles = defineOp({
+const styles = defineOp({
   name: 'styles',
   summary:
     'The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB',
@@ -526,7 +526,7 @@ export const styles = defineOp({
   },
 });
 
-export const listeners = defineOp({
+const listeners = defineOp({
   name: 'listeners',
   summary: 'The event listeners on one element: the event, the script and the line. The page is not paused',
   tags: READ,
@@ -564,7 +564,7 @@ interface AxNode {
   ignored?: boolean;
 }
 
-export const axQuery = defineOp({
+const axQuery = defineOp({
   name: 'ax.query',
   summary:
     "Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules",

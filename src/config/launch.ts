@@ -21,7 +21,7 @@ const layers = new Map<string, WorkbenchLaunch>();
  * The Workbench layer's own defaults: Workbench runs update the
  * local dashboard. The person can switch it off for their runs like any other choice.
  */
-export const WORKBENCH_DEFAULTS: Record<string, unknown> = { localDashboard: true };
+const WORKBENCH_DEFAULTS: Record<string, unknown> = { localDashboard: true };
 
 export function workbenchLaunch(cwd: string): WorkbenchLaunch {
   const v = layers.get(cwd) ?? {};

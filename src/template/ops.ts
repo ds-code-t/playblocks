@@ -102,7 +102,7 @@ function sourceFiles(root: string): string[] {
   return out;
 }
 
-export const resolveOp = defineOp({
+const resolveOp = defineOp({
   name: 'resolve',
   summary: 'Resolve a {{...}} template (secrets masked)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -117,7 +117,7 @@ export const resolveOp = defineOp({
   },
 });
 
-export const keysList = defineOp({
+const keysList = defineOp({
   name: 'keys.list',
   summary:
     'Every key in the project: data files, calls, flows, and selectors, with their files (clashes shown)',
@@ -125,7 +125,7 @@ export const keysList = defineOp({
   run: (_i, ctx) => catalogKeys(ctx.cwd),
 });
 
-export const keysShow = defineOp({
+const keysShow = defineOp({
   name: 'keys.show',
   summary: 'The value of a data key from the files layer',
   example: 'npx playblocks keys.show users.ada',
@@ -160,7 +160,7 @@ export const keysShow = defineOp({
   },
 });
 
-export const keysWhere = defineOp({
+const keysWhere = defineOp({
   name: 'keys.where',
   summary: 'Where a key is defined and where specs and data use it',
   tags: READ,
@@ -180,7 +180,7 @@ export const keysWhere = defineOp({
   },
 });
 
-export const keysExplain = defineOp({
+const keysExplain = defineOp({
   name: 'keys.explain',
   summary: 'Resolve a {{...}} template and name the layer that answered each reference',
   tags: { ...READ, input: ['control'], view: ['full'] },
@@ -200,7 +200,7 @@ export const keysExplain = defineOp({
 let capture: ((e: { ref: string; layers: string[] }) => void) | undefined;
 onResolve((e) => capture?.(e));
 
-export const keysWrite = defineOp({
+const keysWrite = defineOp({
   name: 'keys.write',
   summary:
     "Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched",
@@ -521,7 +521,7 @@ export const keysRename = defineOp({
 });
 
 /** The pre-push hook `data.names --install` writes (a POSIX shell script; Git for Windows runs it too). */
-export const PRE_PUSH_HOOK = `#!/bin/sh
+const PRE_PUSH_HOOK = `#!/bin/sh
 # PlayBlocks: names in one folder of the data tree must not clash (2026-12-06).
 npx --no-install playblocks data.names || {
   echo "PlayBlocks: rename the clashing names above before pushing (or push with --no-verify)." >&2
@@ -529,7 +529,7 @@ npx --no-install playblocks data.names || {
 }
 `;
 
-export const dataNames = defineOp({
+const dataNames = defineOp({
   name: 'data.names',
   summary:
     'Check the data tree for names that clash in one folder ignoring extension, case, spaces and punctuation (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook',

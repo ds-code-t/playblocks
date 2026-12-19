@@ -13,7 +13,7 @@ export interface PageNode {
   h: ElementHandle;
 }
 
-export interface PageDeps {
+interface PageDeps {
   page: Page;
   /** The scope the query is found in (a context phrase, a loop member); the page when none. */
   root?: Locator;
@@ -30,7 +30,7 @@ export interface PageDeps {
  * the evaluator reaches it. A slot left unfilled, or a reference that finds
  * nothing, gives no value; text with several references is filled as before.
  */
-export function lexValue(v: Value): unknown {
+function lexValue(v: Value): unknown {
   // A string holding a reference ("{{orders}}"): the string form, resolved when reached.
   if (v.quote === 'double' && v.text.includes('{{')) {
     try {
@@ -336,5 +336,3 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
   };
 }
-
-export type { Page };

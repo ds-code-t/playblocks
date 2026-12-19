@@ -17,7 +17,7 @@ import { uiaToMarkup } from '../src/driver-windows/index.ts';
 import { identityOf, query, replay, Snapshot, type SnapshotFile } from '../src/snapshot/index.ts';
 
 const root = resolve(import.meta.dirname, '..');
-export const CORPUS = join(root, 'src/snapshot/corpus');
+const CORPUS = join(root, 'src/snapshot/corpus');
 export const BASELINE = join(root, 'docs/regression/composite-baseline.json');
 
 interface Query {
@@ -35,7 +35,7 @@ export interface Counts {
   wrong: number;
   missed: number;
 }
-export interface CaseMetrics {
+interface CaseMetrics {
   name: string;
   real: boolean;
   nodes: number;
@@ -49,7 +49,7 @@ export interface CaseMetrics {
 const MUTATIONS = ['renamed', 'shifted', 'ids-gone', 'renamed+shifted', 'removed'] as const;
 
 /** The canonical snapshot for a corpus file, with how long converting it took. */
-export function loadCase(c: Case): { file: SnapshotFile; ms: number; real: boolean } {
+function loadCase(c: Case): { file: SnapshotFile; ms: number; real: boolean } {
   const raw = JSON.parse(readFileSync(join(CORPUS, c.file), 'utf8'));
   const t = performance.now();
   let file: SnapshotFile;
@@ -103,7 +103,7 @@ function mutate(html: string, index: number, kind: (typeof MUTATIONS)[number]): 
   return doc.documentElement.outerHTML;
 }
 
-export function runCase(c: Case): CaseMetrics {
+function runCase(c: Case): CaseMetrics {
   const { file, ms, real } = loadCase(c);
   const snap = new Snapshot(file);
   const m: CaseMetrics = {
@@ -179,7 +179,7 @@ export function runCorpus(): CaseMetrics[] {
   return cases.map(runCase);
 }
 
-export function totals(ms: CaseMetrics[]): { queries: Counts; refind: Counts } {
+function totals(ms: CaseMetrics[]): { queries: Counts; refind: Counts } {
   const add = (a: Counts, b: Counts) => ({
     right: a.right + b.right,
     wrong: a.wrong + b.wrong,

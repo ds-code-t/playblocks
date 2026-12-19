@@ -18,7 +18,7 @@ export function useLiveTarget(fn: () => LiveTarget | undefined): void {
 }
 
 /** What one live event carries besides the event: which test, where. */
-export interface LiveEntry {
+interface LiveEntry {
   from: string;
   test: string;
   file?: string;

@@ -45,7 +45,7 @@ const READ = {
   effect: 'read',
 } as const;
 
-export const queryOp = defineOp({
+const queryOp = defineOp({
   name: 'snapshot.query',
   summary: 'Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description)',
   tags: READ,
@@ -59,7 +59,7 @@ export const queryOp = defineOp({
   },
 });
 
-export const selectOp = defineOp({
+const selectOp = defineOp({
   name: 'select',
   summary:
     'Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation',
@@ -87,7 +87,7 @@ export const selectOp = defineOp({
   },
 });
 
-export const selectParse = defineOp({
+const selectParse = defineOp({
   name: 'select.parse',
   summary: 'Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks',
   tags: READ,
@@ -95,7 +95,7 @@ export const selectParse = defineOp({
   run: (i: { q: string }) => ({ tree: parseQuery(i.q), parsed: grouping(parseQuery(i.q)) }),
 });
 
-export const selectFormat = defineOp({
+const selectFormat = defineOp({
   name: 'select.format',
   summary: 'Write a query tree back as text, with parentheses only where they are needed',
   tags: READ,
@@ -107,7 +107,7 @@ export const selectFormat = defineOp({
   },
 });
 
-export const outlineOp = defineOp({
+const outlineOp = defineOp({
   name: 'snapshot.outline',
   summary: 'Compact outline of a saved snapshot',
   tags: READ,
@@ -130,7 +130,7 @@ export const outlineOp = defineOp({
   },
 });
 
-export const atOp = defineOp({
+const atOp = defineOp({
   name: 'snapshot.at',
   summary: 'What is at a point of a saved snapshot: the nodes there, top-most first',
   tags: READ,
@@ -149,7 +149,7 @@ export const atOp = defineOp({
   },
 });
 
-export const nodeOp = defineOp({
+const nodeOp = defineOp({
   name: 'snapshot.node',
   summary: 'Details of one node: role, name, level, reveal, label, identity',
   tags: READ,
@@ -167,7 +167,7 @@ export const nodeOp = defineOp({
   },
 });
 
-export const replayOp = defineOp({
+const replayOp = defineOp({
   name: 'snapshot.replay',
   summary: 'Find a node of one snapshot in another (reports the strategy that matched)',
   tags: READ,
@@ -182,7 +182,7 @@ export const replayOp = defineOp({
   },
 });
 
-export const evidenceOp = defineOp({
+const evidenceOp = defineOp({
   name: 'snapshot.evidence',
   summary:
     "One node's evidence: every source's claim, the facts behind its level, and what could not be checked",
@@ -196,7 +196,7 @@ export const evidenceOp = defineOp({
   },
 });
 
-export const viewerOp = defineOp({
+const viewerOp = defineOp({
   name: 'snapshot.viewer',
   summary:
     'Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)',

@@ -9,7 +9,7 @@ import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
 import { blockedBy, dialogLine, type Session, type SessionManager } from './sessions.ts';
 
-export interface StepReceipt {
+interface StepReceipt {
   ref?: string;
   box?: string;
   changed: boolean;
@@ -232,16 +232,6 @@ async function answerArmed(s: Session): Promise<string | undefined> {
   return `${arm.action === 'accept' ? 'accepted' : 'dismissed'} ${open.type} ${JSON.stringify(open.message)}`;
 }
 
-/** Run one sentence on a session through its driver (the Library's runner). Returns saved values. */
-export function runOnDriver(
-  m: SessionManager,
-  s: Session,
-  sentence: string,
-  opts: { mode?: 'human' | 'full'; timeout?: number } = {},
-): Promise<{ done: string[]; saved: Record<string, string> }> {
-  return runOnHost(sessionHost(m, s), sentence, opts);
-}
-
 export const stepOp = defineOp({
   name: 'step',
   summary:
@@ -347,7 +337,7 @@ export const stepOp = defineOp({
 });
 
 /** The counter change as one token: `nodes+12,listeners+1,heap+40k flag=nodes+listeners`. */
-export function shortCounters(c: Record<string, unknown>): string {
+function shortCounters(c: Record<string, unknown>): string {
   const keys: [string, string][] = [
     ['nodes', 'nodes'],
     ['listeners', 'listeners'],

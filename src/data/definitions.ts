@@ -18,7 +18,7 @@ import { currentScope, getTestScope } from './context.ts';
 import type { Scope } from './scope.ts';
 
 /** Where a definition is being used: identities, not names, so two passes never look alike. */
-export interface DefinitionKeys {
+interface DefinitionKeys {
   /** The scope the name is read from (the step using it). */
   step: number;
   /** The nearest loop's scope, if any. */
@@ -51,7 +51,7 @@ export interface DefinitionContext {
 export type DefinitionFn = (ctx: DefinitionContext) => unknown;
 
 /** A definition: its function and what it remembers between uses. */
-export interface Definition {
+interface Definition {
   name: string;
   fn: DefinitionFn;
   /** Async definitions (a subflow) are worked out by settleDefinitions before a template reads them. */
@@ -94,7 +94,7 @@ export function setLoopPass(scope: Scope, pass: number): void {
   else loops.set(scope, { pass });
 }
 /** The nearest loop around a scope, with its pass. */
-export function nearestLoop(from: Scope = currentScope()): { scope: Scope; pass: number } | undefined {
+function nearestLoop(from: Scope = currentScope()): { scope: Scope; pass: number } | undefined {
   for (let s: Scope | undefined = from; s; s = s.parent) {
     const l = loops.get(s);
     if (l) return { scope: s, pass: l.pass };
@@ -103,7 +103,7 @@ export function nearestLoop(from: Scope = currentScope()): { scope: Scope; pass:
 }
 
 /** The keys of where a name is being used now. */
-export function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
+function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
   const loop = nearestLoop(from);
   let test: Scope | undefined;
   for (let s: Scope | undefined = from; s; s = s.parent) if (s.kind === 'test') test = s;
@@ -118,7 +118,7 @@ export function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
 const KEEP = Symbol('keep');
 
 /** What one use of a definition gave, and whether it was the last value (cached) or a new one. */
-export interface DefinitionUse {
+interface DefinitionUse {
   value: unknown;
   cached: boolean;
 }
@@ -283,29 +283,12 @@ export function globalDefinition(name: string): Definition | undefined {
 }
 
 /** The definition a name reads from here: the nearest step's own definitions, else the project's. */
-export function findDefinition(name: string, from: Scope = currentScope()): Definition | undefined {
+function findDefinition(name: string, from: Scope = currentScope()): Definition | undefined {
   for (let s: Scope | undefined = from; s; s = s.parent) {
     const d = scopeDefs.get(s)?.get(name);
     if (d) return d;
   }
   return globalDefs.get(name);
-}
-
-/** Every definition name visible from here (steps' own definitions inside out, then the project's). */
-export function definitionNames(from: Scope = currentScope()): string[] {
-  const out = new Set<string>();
-  for (let s: Scope | undefined = from; s; s = s.parent)
-    for (const k of scopeDefs.get(s)?.keys() ?? []) out.add(k);
-  for (const k of globalDefs.keys()) out.add(k);
-  return [...out];
-}
-
-/** Settle every async definition among these names, so a template can read them now. */
-export async function settleDefinitions(names: string[], from: Scope = currentScope()): Promise<void> {
-  for (const n of names) {
-    const d = findDefinition(n, from);
-    if (d?.async && !d.settled?.length) await settleDefinition(d, from);
-  }
 }
 
 /**
@@ -352,7 +335,7 @@ const span = (v: number | string): number => {
   return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[(m[2] ?? 'ms') as 'ms'];
 };
 
-export interface CacheOptions {
+interface CacheOptions {
   /** Make a new one once the last is older than this (ms, or "30s", "5m", "1h"). */
   maxAge?: number | string;
 }
@@ -407,7 +390,7 @@ export const cache = {
 
 // ---------- generators ----------
 
-export interface GuidOptions {
+interface GuidOptions {
   /** Digits in it (default true). */
   digits?: boolean;
   /** Letters in it (default true; a-f when digits are on too, as a GUID has). */

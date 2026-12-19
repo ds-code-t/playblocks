@@ -16,7 +16,7 @@ export interface GithubRule {
   cacheMinutes?: number;
 }
 
-export interface GithubAnswer {
+interface GithubAnswer {
   ok: boolean;
   login?: string;
   /** Why not, in a sentence (for the initiator and the server's log). */

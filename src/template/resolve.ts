@@ -77,7 +77,7 @@ export interface ResolveOptions {
 }
 
 /** A source returns the value for a key, or undefined when it has none. */
-export type Source = (key: string, opts: ResolveOptions) => unknown;
+type Source = (key: string, opts: ResolveOptions) => unknown;
 
 const sources = new Map<string, Source>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
@@ -113,7 +113,7 @@ export function onSecret(fn: (value: string) => void): void {
  * scope: one saved for a test is dropped when that test ends, one for the run stays. Each entry
  * says whether it is also blanked in screenshots and whether it is masked in any case.
  */
-export interface MaskEntry {
+interface MaskEntry {
   id: string;
   value: string;
   /** Blanked on the page for the instant of each screenshot (on by default). */
@@ -134,7 +134,7 @@ export function useMaskShort(fn: () => boolean): void {
   maskShort = fn;
 }
 
-export interface MaskOptions {
+interface MaskOptions {
   /** Masked only by a [~mask: …~] tag: unmasking takes it out of the map again. */
   fromTag?: boolean;
   screens?: boolean;
@@ -325,7 +325,7 @@ const resolving: string[] = [];
  * quotes is text, a template too; a one-property object {"$VALUE": "{{order.total}}"} keeps the
  * result's own type, and $TEXT, $NUMBER and $BOOLEAN convert to that type (or fail clearly).
  */
-export function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'): unknown {
+function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'): unknown {
   if (typeof v === 'string') {
     if (!v.includes('{{')) return v;
     const r = resolve(v, o);
@@ -396,7 +396,7 @@ interface Found {
   keys?: string[];
 }
 
-export interface ResolveEvent {
+interface ResolveEvent {
   /** The reference as written (inside {{ }}). */
   ref: string;
   /** Layer or source that answered each key read by it. */
@@ -1285,7 +1285,7 @@ export function emitFill(e: FillEvent): void {
 }
 
 /** A template before and after filling, with the order its references resolved in. */
-export interface FillEvent {
+interface FillEvent {
   before: string;
   after: unknown;
   order: string[];

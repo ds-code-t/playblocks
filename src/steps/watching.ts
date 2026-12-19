@@ -15,7 +15,7 @@ const watches = new WeakMap<TestInfo, Watch>();
 const off = () => process.env.PLAYBLOCKS_WATCH === '0';
 
 /** The test's watch (made on first use). */
-export function testWatch(ti: TestInfo | undefined): Watch | undefined {
+function testWatch(ti: TestInfo | undefined): Watch | undefined {
   if (!ti || off()) return undefined;
   let w = watches.get(ti);
   if (!w) {

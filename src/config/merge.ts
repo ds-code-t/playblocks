@@ -1,7 +1,7 @@
 // Deep merge and flattening with per-value sources.
 export type Plain = Record<string, unknown>;
 
-export function isPlain(v: unknown): v is Plain {
+function isPlain(v: unknown): v is Plain {
   return !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 }
 
@@ -17,7 +17,7 @@ export function deepMerge<T extends Plain>(a: T, b: Plain | undefined): T {
 }
 
 /** Flatten to dotted keys. Arrays are leaves. */
-export function flatten(obj: Plain, prefix = '', out: Record<string, unknown> = {}): Record<string, unknown> {
+function flatten(obj: Plain, prefix = '', out: Record<string, unknown> = {}): Record<string, unknown> {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (isPlain(v) && Object.keys(v).length) flatten(v, key, out);

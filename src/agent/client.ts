@@ -4,7 +4,6 @@
 import { type SpawnOptions, spawn } from 'node:child_process';
 import {
   closeSync,
-  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -46,12 +45,12 @@ export interface InvokeRequest {
   };
 }
 
-export interface ForwardOptions {
+interface ForwardOptions {
   signal?: AbortSignal;
   onProgress?: (note: { progress: number; total?: number; message?: string }) => void;
 }
 
-export type HostProbe =
+type HostProbe =
   /** Our host: it accepted the token and reports the recorded pid. */
   | 'ours'
   /** Nothing listens there (connection refused): the host is gone. */
@@ -199,7 +198,7 @@ export function forgetHost(cwd: string, h: HostInfo): void {
   if (cur && cur.pid === h.pid && cur.port === h.port) rmSync(hostFile(cwd), { force: true });
 }
 
-export interface StopOptions {
+interface StopOptions {
   /** Folder whose host.json describes the host (default: the host's own cwd). */
   cwd?: string;
   /** How long to wait for the process to exit. */
@@ -212,7 +211,7 @@ export interface StopOptions {
   kill?: (pid: number, signal?: NodeJS.Signals | 0) => unknown;
 }
 
-export interface StopResult {
+interface StopResult {
   stopped: number;
   /** The host stopped its sessions and exited on request. */
   graceful: boolean;
@@ -227,7 +226,7 @@ export interface StopResult {
  * answers but not as this host, such as a wrong-token 403 or another pid (`other-process`), or the
  * process exited between proving its identity and the signal (`exited`).
  */
-export type StopReason = 'not-listening' | 'other-process' | 'exited';
+type StopReason = 'not-listening' | 'other-process' | 'exited';
 
 /**
  * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
@@ -423,8 +422,4 @@ export function forward(h: HostInfo, req: InvokeRequest, extra?: ForwardOptions)
     r.on('error', fail);
     r.end(body);
   });
-}
-
-export function hostRunning(cwd: string): boolean {
-  return existsSync(hostFile(cwd));
 }

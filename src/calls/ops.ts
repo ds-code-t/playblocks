@@ -2,7 +2,7 @@ import { defineOp, type OpDef } from '../registry/index.ts';
 import { maskDeep } from '../template/index.ts';
 import { call, definitionEffect, listDefinitions, protocolOf } from './call.ts';
 
-export const listOp = defineOp({
+const listOp = defineOp({
   name: 'calls.list',
   summary: 'List service call definitions with protocol and effect',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -16,7 +16,7 @@ export const listOp = defineOp({
     })),
 });
 
-export const callOp = defineOp({
+const callOp = defineOp({
   name: 'call',
   summary: 'Run a named service call (REST, SOAP, database)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },

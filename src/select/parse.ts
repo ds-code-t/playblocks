@@ -182,6 +182,3 @@ export function formatQuery(n: Node, parent = 0): string {
       return wrap(`${formatQuery(n.scope, 1)} >> ${formatQuery(n.inner, 2)}`, 1);
   }
 }
-
-/** True when the tree is a single operand (no operators). */
-export const isSimple = (n: Node) => n.op === 'operand';

@@ -11,7 +11,7 @@ import { PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
 import type { SlotDef } from './run.ts';
 
-export interface FunctionDef {
+interface FunctionDef {
   help?: string;
   /** The parameters in order, each with a type and help (the Workbench builds argument pills). */
   params?: ({ name: string } & SlotDef)[];

@@ -1,8 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { TestInfo } from '@playwright/test';
+import type {
+  PlaywrightTestArgs,
+  PlaywrightTestOptions,
+  PlaywrightWorkerArgs,
+  PlaywrightWorkerOptions,
+  TestInfo,
+  TestType,
+} from '@playwright/test';
 import {
+  type DataFixtures,
   data,
   expect,
   getTestScope,
@@ -43,7 +51,7 @@ import {
 } from './triggers.ts';
 import { answerBlockedPages } from './blocked.ts';
 
-export interface StepFixtures {
+interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
   _pbActors: undefined;
   /** "human" (default) or "full"; set per project in playwright.config.ts: use: { playblocksMode: 'full' }. */
@@ -131,7 +139,11 @@ async function noteNetwork(): Promise<void> {
   }
 }
 
-export const test = dataTest.extend<StepFixtures>({
+/** PlayBlocks' `test`: Playwright's, with the data fixtures and the steps' own. */
+export const test: TestType<
+  PlaywrightTestArgs & PlaywrightTestOptions & DataFixtures & StepFixtures,
+  PlaywrightWorkerArgs & PlaywrightWorkerOptions
+> = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
   // Remote mode: with runOn in force when the worker starts, its browsers run on the
   // chosen machine, through a tunnel to the Playwright server behind its machine server.
@@ -298,7 +310,7 @@ import { recordChanges } from './tense.ts';
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
 
 /** What a row test receives (Playwright needs the fixtures named, so these are the usual ones). */
-export interface RowFixtures {
+interface RowFixtures {
   page: Page;
   context: BrowserContext;
   browser: Browser;

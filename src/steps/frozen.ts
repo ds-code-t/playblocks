@@ -26,7 +26,7 @@ export function frozenDir(cwd = process.cwd()): string {
 }
 
 /** Where shared assets live. */
-export const assetsDir = (cwd = process.cwd()) => join(frozenDir(cwd), 'assets');
+const assetsDir = (cwd = process.cwd()) => join(frozenDir(cwd), 'assets');
 
 /** One control or piece of key text, in page order: what a page means, for comparisons. */
 export interface PageItem {
@@ -34,7 +34,7 @@ export interface PageItem {
   name: string;
 }
 
-export interface FrozenPage {
+interface FrozenPage {
   /** The page's HTML; assets are pb-asset:<sha>.<ext> references. */
   html: string;
   title: string;
@@ -66,7 +66,7 @@ const EXT: Record<string, string> = {
 };
 
 /** Store bytes once, by their content; gives the asset's file name. */
-export function storeAsset(bytes: Buffer, type: string, cwd = process.cwd()): string {
+function storeAsset(bytes: Buffer, type: string, cwd = process.cwd()): string {
   const sha = createHash('sha256').update(bytes).digest('hex').slice(0, 24);
   const ext = EXT[type.split(';')[0].trim()] ?? 'bin';
   const name = `${sha}.${ext}`;
@@ -484,7 +484,7 @@ const slug = (n: string) =>
     .slice(0, 60);
 
 /** Where a test's frozen pages live: frozen/<spec file>/<test>/. */
-export function testFrozenDir(ti: TestInfo, cwd = process.cwd()): string {
+function testFrozenDir(ti: TestInfo, cwd = process.cwd()): string {
   const spec = relativePosix(cwd, ti.file).replace(/\.[cm]?[jt]s$/, '');
   return join(frozenDir(cwd), spec, slug(ti.titlePath.slice(1).join(' > ') || ti.title));
 }
@@ -588,7 +588,7 @@ export async function freezeForStep(
 
 // ---------- the check ----------
 
-export interface CheckPageOptions extends Omit<LogOptions, 'type'> {
+interface CheckPageOptions extends Omit<LogOptions, 'type'> {
   /** How alike the page must be, by meaning (0 to 1; default 0.7). */
   closeness?: number;
 }

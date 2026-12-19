@@ -15,9 +15,9 @@ import type * as YAMLTypes from 'yaml';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
-export const APPS_DIR = 'apps';
+const APPS_DIR = 'apps';
 
-export interface AppFolder {
+interface AppFolder {
   name: string;
   dir: string;
   dataFiles: string[];
@@ -68,7 +68,7 @@ function readData(files: string[]): Record<string, unknown> {
 }
 
 /** Load an app folder: its typed values and its flows (each flow file imported once). */
-export async function loadApp(name: string, cwd = process.cwd()): Promise<LoadedApp | undefined> {
+async function loadApp(name: string, cwd = process.cwd()): Promise<LoadedApp | undefined> {
   const had = apps.get(key(name));
   if (had) return had;
   const folder = appFolders(cwd).find((a) => key(a.name) === key(name));

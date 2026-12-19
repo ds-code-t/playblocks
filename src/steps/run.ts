@@ -383,7 +383,7 @@ onFlowStart((input, scope, opts) => {
   if (opts.profile) useProfile(scope, opts.profile as string | SettingsPatch);
 });
 
-export function currentPage(): Page | undefined {
+function currentPage(): Page | undefined {
   // A flow given a page on purpose uses it.
   const fp = flowPage() as Page | undefined;
   if (fp) return fp;
@@ -409,15 +409,13 @@ function nameMatcher(
 }
 
 /** Where elements are looked for: a page, an element, or the inside of a frame. */
-export type Root = Page | Locator | FrameLocator;
+type Root = Page | Locator | FrameLocator;
 
-/** PlayBlocks' own layer (the Workbench overlay) is never a step's target. */
-export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
 /**
  * The same, as a filter chained on a locator (loc.locator(NOT_OVERLAY)): it tests each candidate
  * instead of matching the whole document and intersecting.
  */
-export const NOT_OVERLAY = `pb=${JSON.stringify({ op: 'operand', o: { k: 'css', v: '*' }, self: true })}`;
+const NOT_OVERLAY = `pb=${JSON.stringify({ op: 'operand', o: { k: 'css', v: '*' }, self: true })}`;
 
 /** Roles that hold other things and are named by a heading or label near them, not by ink of their own. */
 const CONTAINER_ROLES = new Set([
@@ -1213,7 +1211,7 @@ async function compositeReveal(first: Locator): Promise<void> {
  * Which filter emptied a set ("3 Links start with "A", none of them is displayed"): the
  * description applied one filter at a time on the composite, counting after each.
  */
-export function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): string | undefined {
+function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): string | undefined {
   if (!t.category && t.text === undefined) return undefined;
   const count = (d: Description) => {
     try {
@@ -1384,7 +1382,7 @@ async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Lo
  * setting "reveal" allows expanding (off by default); otherwise a step whose
  * element sits in a closed section fails and names the control that opens it.
  */
-export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
+async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const first = loc.first();
   // One look at the element: there, drawn, and not pushed off the page's start. One call instead
   // of three: on a big page each call costs a pass, and a trace snapshot.
@@ -1579,12 +1577,12 @@ function useEachRoot(ctx: RunCtx): void {
  * description, trusted key and snapshot, with .live and .query). The default saves the member as it
  * was found; the data builder replaces it with its own store.
  */
-export type NamedElementStore = (
+type NamedElementStore = (
   name: string,
   item: unknown,
   found: { what: string; loc?: Locator },
 ) => void | Promise<void>;
-let namedStore: NamedElementStore = async (name, item, found) => {
+const namedStore: NamedElementStore = async (name, item, found) => {
   // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
   if (found.loc) {
     const type =
@@ -1600,9 +1598,6 @@ let namedStore: NamedElementStore = async (name, item, found) => {
   }
   data.set(name, item);
 };
-export function setNamedElementStore(fn: NamedElementStore): void {
-  namedStore = fn;
-}
 
 /** A target that is only a named element's reference: {{order}}, {{order.live}}, {{order.query}}. */
 function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | undefined {
@@ -1647,7 +1642,7 @@ export function eachScoped<T>(page: Page, loc: Locator, fn: () => T): T {
   return eachRoot.run({ page, loc }, fn);
 }
 
-export interface EachOptions {
+interface EachOptions {
   /**
    * every: at least one item, else the step fails; any (the default): none is fine; count: the set
    * itself starts with a count or `the only`, which says how many there must be (quantity.ts).
@@ -1776,7 +1771,7 @@ function heldAt(pins: (Locator | undefined)[]): (k: number) => Promise<Locator |
  * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
  * by name, and an element's queries search inside it. Gives back how many passes ran.
  */
-export async function forEachItem(
+async function forEachItem(
   what: string | unknown[] | LexOperand,
   o: EachOptions,
   body: (item: unknown, loop: number) => unknown | Promise<unknown>,
@@ -1815,7 +1810,7 @@ export async function forEachItem(
 
 // ---------- running ----------
 
-export interface RunCtx {
+interface RunCtx {
   page: Page;
   /** The last phrase of the line was skipped by an inline if that did not hold. */
   skippedLast?: boolean;
@@ -2055,7 +2050,7 @@ function deepOn(): boolean {
   }
 }
 
-export function deepEntry(kind: string, msg: string, d?: unknown): void {
+function deepEntry(kind: string, msg: string, d?: unknown): void {
   try {
     if (currentSettings().logDepth === 'normal') return;
   } catch {
@@ -2217,7 +2212,7 @@ export interface SlotDef {
   values?: string[];
 }
 
-export interface StepDef {
+interface StepDef {
   help?: string;
   slots?: Record<string, SlotDef>;
   override?: boolean;
@@ -2275,45 +2270,6 @@ export function defineStep(
   if (typeof pattern === 'string') STEP_DEFS.set(name, { sentence: pattern, ...def });
 }
 
-/** Normalize key names a person types (enter -> Enter, ctrl+a -> Control+a). */
-export function keyName(k: string): string {
-  const names: Record<string, string> = {
-    enter: 'Enter',
-    return: 'Enter',
-    tab: 'Tab',
-    escape: 'Escape',
-    esc: 'Escape',
-    space: 'Space',
-    backspace: 'Backspace',
-    delete: 'Delete',
-    del: 'Delete',
-    up: 'ArrowUp',
-    down: 'ArrowDown',
-    left: 'ArrowLeft',
-    right: 'ArrowRight',
-    arrowup: 'ArrowUp',
-    arrowdown: 'ArrowDown',
-    arrowleft: 'ArrowLeft',
-    arrowright: 'ArrowRight',
-    home: 'Home',
-    end: 'End',
-    pageup: 'PageUp',
-    pagedown: 'PageDown',
-    ctrl: 'Control',
-    control: 'Control',
-    shift: 'Shift',
-    alt: 'Alt',
-    meta: 'Meta',
-    cmd: 'Meta',
-    command: 'Meta',
-    controlormeta: 'ControlOrMeta',
-    insert: 'Insert',
-  };
-  return k
-    .split('+')
-    .map((p) => names[p.toLowerCase()] ?? (/^f\d+$/i.test(p) ? p.toUpperCase() : p))
-    .join('+');
-}
 /** A waiter started before the phrase that triggers it (a download, a response). */
 const armed = new WeakMap<StepAction, Promise<() => Promise<unknown>>>();
 
@@ -2742,7 +2698,7 @@ async function runKeys(page: Page, expr: string): Promise<void> {
  * Text as a compare mode sees it: one set of modes everywhere (describe/match.ts).
  * `lines`: the expected text has a line break, so line breaks count.
  */
-export function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {
+function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {
   return normalizeText(v, mode ?? 'normal', lines);
 }
 
@@ -3235,7 +3191,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
 
 /** The words of the visible markers attached to an element: linked by aria-errormessage or
  * aria-describedby, or placed next to it (siblings and the field's container, up to two levels). */
-export async function markersOf(
+async function markersOf(
   loc: Locator,
   kind: 'error' | 'warning' | 'info',
 ): Promise<{ words: string[]; invalid: boolean }> {
@@ -3409,11 +3365,6 @@ function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
     case 'run':
       // Saves to the run go to the run store (saveIt); this is only reached for marks.
       return c.find('worker') ?? c.find('test') ?? c;
-    case 'override':
-      throw new PbError('E_UNSUPPORTED', 'saving to the override layer is not supported yet', {
-        possibleCause:
-          'this may be because the override layer cannot be saved to yet (the run and the test can)',
-      });
   }
 }
 
@@ -5358,7 +5309,7 @@ let shotN = 0;
  * never one of the step pictures, never compared step to step, taken whether or not step pictures
  * are on. Masked values are blanked for the instant, as in every PlayBlocks picture.
  */
-export async function attachPartScreenshot(
+async function attachPartScreenshot(
   page: Page | undefined,
   name: string,
   loc: Locator,
@@ -7715,7 +7666,7 @@ export async function pb(
  * Why a step failed, as a fixed code: not-found, not-visible,
  * not-enabled, covered, timed-out, check-failed, or error.
  */
-export function errorKind(e: unknown): string {
+function errorKind(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   // The presence check: nothing is called that.
   if (e instanceof PbError && e.code === 'E_NOT_FOUND') return 'not-found';

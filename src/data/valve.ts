@@ -18,7 +18,7 @@ export function useHeapValve(fn: () => number | 'off' | undefined): void {
   setting = fn;
 }
 
-export interface Moved {
+interface Moved {
   key: string;
   scope: string;
   bytes: number;

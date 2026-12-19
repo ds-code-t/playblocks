@@ -96,7 +96,7 @@ export interface WindowInfo {
 }
 
 /** A recorded call, for tests. */
-export interface InputCall {
+interface InputCall {
   fn: string;
   args: unknown[];
 }

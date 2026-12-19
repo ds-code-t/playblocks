@@ -277,7 +277,7 @@ function bracketPairs(src: string): Map<number, number> | undefined {
   return pairs;
 }
 
-export function matchBracket(src: string, i: number): number {
+function matchBracket(src: string, i: number): number {
   const p = bracketPairs(src)?.get(i);
   if (p !== undefined) return p;
   const open = src[i];
@@ -634,7 +634,7 @@ function fromLiteral(n: Lit): unknown {
 }
 
 /** Data written as a code literal, the way a person would: { phrasePause: 200, focus: { normal: 'never' } }. */
-export function toLiteral(v: unknown): string {
+function toLiteral(v: unknown): string {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'string') return quote(v);
   if (typeof v !== 'object') return String(v);
@@ -694,7 +694,7 @@ function settingsIn(opts: string | undefined): Record<string, unknown> | undefin
 }
 
 /** A block's table, as the table editor keeps it: rows of cells and where the names are. */
-export interface BlockTable {
+interface BlockTable {
   rows: unknown[][];
   header?: 'side';
 }
@@ -719,7 +719,7 @@ function tableOf(n: Lit): BlockTable {
 }
 
 /** A block's table as code: table([...]) on one line per row. */
-export function tableCode(t: BlockTable): string {
+function tableCode(t: BlockTable): string {
   const cell = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
   return `table([${t.rows.map((r) => `[${r.map(cell).join(', ')}]`).join(', ')}]${t.header === 'side' ? ", { header: 'side' }" : ''})`;
 }
@@ -959,7 +959,7 @@ function splitTopLevel(src: string): string[] {
   return out;
 }
 
-export function parseStatement(stmt: string): Block {
+function parseStatement(stmt: string): Block {
   const { code } = lead(stmt);
   let m: RegExpExecArray | null;
   const tryBody = (head: RegExpExecArray, closeRe: RegExp) => {
@@ -1450,7 +1450,7 @@ function atDepth(raw: string, ind: string): string {
   );
 }
 
-export function emitBlock(b: Block, depth: number): string {
+function emitBlock(b: Block, depth: number): string {
   const ind = '  '.repeat(depth);
   const own = b.raw !== undefined && sigOf(b) === b.sig;
   const isContainer = 'body' in b;
@@ -1745,7 +1745,7 @@ export function blockLabel(b: Block): string {
 }
 
 /** A step of a spec in document order, with the grammar the blocks around it give (outermost first). */
-export interface StepInScope {
+interface StepInScope {
   sentence: string;
   grammar: Record<string, unknown>[];
 }

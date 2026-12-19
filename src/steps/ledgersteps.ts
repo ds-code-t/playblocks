@@ -4,7 +4,7 @@
 import { onFlowFail } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { ledgerQuery, ledgerWrite, recordIfFails, spanMs } from './ledger.ts';
+import { ledgerQuery, ledgerWrite, spanMs } from './ledger.ts';
 import { defineStep } from './run.ts';
 
 const marked = new WeakSet<object>();
@@ -71,5 +71,3 @@ defineStep(
       );
   },
 );
-
-export { recordIfFails };

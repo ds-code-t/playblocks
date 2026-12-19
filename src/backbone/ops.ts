@@ -127,7 +127,7 @@ function projectProof(file: string, ctx: OpContext, opts: { force?: boolean; wri
   };
 }
 
-export const grammarKeep = defineOp({
+const grammarKeep = defineOp({
   name: 'grammar.keep',
   summary:
     "Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes",
@@ -136,7 +136,7 @@ export const grammarKeep = defineOp({
   run: (i: { definitions: string }, ctx) => projectProof(i.definitions, ctx, { force: true, write: true }),
 });
 
-export const grammarProve = defineOp({
+const grammarProve = defineOp({
   name: 'grammar.prove',
   summary:
     'Prove the grammar backbone: build the parser from the templates and words and report every conflict, naming the words or templates that collide; answers from the proof kept in Git when no definition changed',
@@ -170,7 +170,7 @@ export const grammarProve = defineOp({
   },
 });
 
-export const grammarLookup = defineOp({
+const grammarLookup = defineOp({
   name: 'grammar.lookup',
   summary:
     'Look up any word, form, alias, fixed word, mark, template, family, kind or slot of the grammar backbone: what it is, its forms, and the templates it fills',
@@ -199,7 +199,7 @@ export const grammarLookup = defineOp({
   },
 });
 
-export const grammarRead = defineOp({
+const grammarRead = defineOp({
   name: 'grammar.read',
   summary:
     'Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read',
@@ -232,7 +232,7 @@ export const grammarRead = defineOp({
   },
 });
 
-export const grammarTemplates = defineOp({
+const grammarTemplates = defineOp({
   name: 'grammar.templates',
   summary:
     'List the templates of the grammar backbone, all or those that make one thing or are filled by one kind',
@@ -265,7 +265,7 @@ export const grammarTemplates = defineOp({
   },
 });
 
-export const grammarTags = defineOp({
+const grammarTags = defineOp({
   name: 'grammar.tags',
   summary:
     'List the tag library in force: each tag, what it means and the words carrying it (a profile adds tags in its grammar.json under tags, and gives them to words under tagged)',

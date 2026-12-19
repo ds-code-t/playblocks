@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
+import { unusedExports } from './check-exports.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
 import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
 
@@ -27,6 +28,18 @@ test('boundary CLI exits non-zero on a violation', () => {
     join(fx, 'boundary-bad'),
   ]);
   assert.equal(r.status, 1);
+});
+
+test('export check: an export no other file imports is reported; an index, a lazy import and a type count', () => {
+  const found = unusedExports(join(fx, 'exports')).map(
+    (u) => `${u.file}: ${u.name}${u.usedInFile ? ' (used in its file)' : ''}`,
+  );
+  assert.deepEqual(found, [
+    'src/a/a.ts: handedToNobody',
+    'src/a/a.ts: usedHere (used in its file)',
+    'src/a/a.ts: dead',
+    'src/a/index.ts: handedToNobody',
+  ]);
 });
 
 test('license expressions', () => {

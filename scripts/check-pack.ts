@@ -92,7 +92,7 @@ export function unitTestsNeedingTheBuild(dir: string, out: string[] = []): strin
   return out;
 }
 
-export function checkPack(): string[] {
+function checkPack(): string[] {
   const problems: string[] = [];
   for (const top of ['src', 'scripts'])
     for (const file of unitTestsNeedingTheBuild(join(REPO, top)))

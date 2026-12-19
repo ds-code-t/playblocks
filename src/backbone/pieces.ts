@@ -12,7 +12,7 @@ export type Piece =
   | { t: 'query'; q: QueryPiece };
 
 /** A query: its head (`the 2nd "Save" Button`) and the parts clipped onto it (`with the "x" Text`). */
-export type QueryPiece = {
+type QueryPiece = {
   /** The head as written. */
   head: string;
   /** The head's words, when the head is only these (an article, a position, a name, a type). */
@@ -26,19 +26,19 @@ export type QueryPiece = {
 };
 
 /** What a phrase does, for its block's look. */
-export type PhraseKind = 'do' | 'check' | 'if' | 'else' | 'within' | 'other';
+type PhraseKind = 'do' | 'check' | 'if' | 'else' | 'within' | 'other';
 
 /**
  * How a phrase is drawn, from the grammar alone: `quiet` when its verb carries the `quiet` tag (it
  * does not work the page), `loop` when a word in it carries the `repeats` tag (or it is a `whenever`
  * line, whose fixed word carries no tags).
  */
-export type PhraseLook = { quiet?: true; loop?: true };
+type PhraseLook = { quiet?: true; loop?: true };
 
-export type PhrasePiece = { kind: PhraseKind; pieces: Piece[]; look?: PhraseLook };
+type PhrasePiece = { kind: PhraseKind; pieces: Piece[]; look?: PhraseLook };
 
 /** A line: its phrases, the text between each pair, and what stands before and after them. */
-export type LinePieces = {
+type LinePieces = {
   lead: string;
   phrases: PhrasePiece[];
   joins: string[];
@@ -225,7 +225,7 @@ function queryOf(line: string, n: N): QueryPiece {
 }
 
 /** The text of a piece, exactly as it stands in the line. */
-export function textOf(p: Piece): string {
+function textOf(p: Piece): string {
   if (p.t !== 'query') return p.text;
   const q = p.q;
   return q.head + q.filters.map((f) => f.word + textOf(f.obj) + f.rest).join('');

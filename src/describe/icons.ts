@@ -11,7 +11,7 @@
 // `utility:threedots_vertical` all clean to words; see `cleanName`). A name matches when its
 // cleaned words equal one of these, with the library prefix dropped.
 
-export interface IconMeaning {
+interface IconMeaning {
   /** Characters drawn as the icon. */
   glyphs: string[];
   /** Cleaned names (words joined by single spaces) used by the common libraries. */
@@ -315,7 +315,7 @@ export const ICON_MEANINGS: Record<string, IconMeaning> = {
 };
 
 /** Prefixes that name an icon library or set, dropped before comparing (`fa-`, `bi-`, `mdi-`, `pi-`). */
-export const ICON_PREFIXES = [
+const ICON_PREFIXES = [
   'fa',
   'fas',
   'far',

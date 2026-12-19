@@ -16,7 +16,7 @@ import { PbError } from '../registry/index.ts';
 import { readSystemProxy, type SystemProxy, systemProxyFor } from './sysproxy.ts';
 
 /** One proxy: a URL (http://host:port) and the hosts that skip it. */
-export interface ProxyEntry {
+interface ProxyEntry {
   url?: string;
   noProxy?: string[];
   username?: string;
@@ -25,7 +25,7 @@ export interface ProxyEntry {
 }
 
 /** One certificate: a PEM file, or something inside one (subject, fingerprint) to find it by. */
-export interface CertEntry {
+interface CertEntry {
   file?: string;
   subject?: string;
   fingerprint?: string;
@@ -53,7 +53,7 @@ export const NETWORK_DEFAULTS: NetworkSettings = {
 };
 
 /** A proxy URL fit for a log: any user name and password inside it are left out. */
-export function safeUrl(url: string): string {
+function safeUrl(url: string): string {
   try {
     const u = new URL(url);
     if (!u.username && !u.password) return url;
@@ -66,7 +66,7 @@ export function safeUrl(url: string): string {
 }
 
 /** The proxy in this process's standard variables (the "environment" entry). */
-export function environmentProxy(env: NodeJS.ProcessEnv = process.env): ProxyEntry | undefined {
+function environmentProxy(env: NodeJS.ProcessEnv = process.env): ProxyEntry | undefined {
   const url = env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy;
   if (!url) return undefined;
   const no = env.NO_PROXY ?? env.no_proxy;
@@ -132,9 +132,7 @@ export function chooseProxy(
 }
 
 /** A PEM file's certificates, each with its subject and fingerprint. */
-export function certsIn(
-  file: string,
-): { subject: string; fingerprint: string; validTo: Date; pem: string }[] {
+function certsIn(file: string): { subject: string; fingerprint: string; validTo: Date; pem: string }[] {
   const text = readFileSync(file, 'utf8');
   const pems = text.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
   return pems.map((pem) => {
@@ -144,7 +142,7 @@ export function certsIn(
 }
 
 /** Where a project keeps its PEM files to be found by subject or fingerprint. */
-export const CERTS_DIR = 'certs';
+const CERTS_DIR = 'certs';
 
 /** The certificate file chosen by name (or the map's default), found by file, subject or fingerprint. */
 export function chooseCertificate(

@@ -11,11 +11,11 @@ import type { SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 
 /** The default ranking of identifying attributes, strongest first (adjustable per app). */
-export const ATTR_RANK = ['data-testid', 'data-test', 'data-qa', 'automationid', 'id', 'name', 'aria-label'];
+const ATTR_RANK = ['data-testid', 'data-test', 'data-qa', 'automationid', 'id', 'name', 'aria-label'];
 
-export type Reliability = 'strong' | 'weak' | 'unsafe';
+type Reliability = 'strong' | 'weak' | 'unsafe';
 
-export interface AttributeFinding {
+interface AttributeFinding {
   key: string;
   /** Elements carrying it, over every snapshot. */
   elements: number;
@@ -29,7 +29,7 @@ export interface AttributeFinding {
   why: string;
 }
 
-export interface GroupFinding {
+interface GroupFinding {
   /** Where the repeating container sits (a structural path). */
   container: string;
   /** What each item looks like (tag and role). */
@@ -38,12 +38,12 @@ export interface GroupFinding {
   items: number;
 }
 
-export interface SectionFinding {
+interface SectionFinding {
   label: string;
   tag: string;
 }
 
-export interface StructureFindings {
+interface StructureFindings {
   environments: string[];
   attributes: AttributeFinding[];
   groups: GroupFinding[];

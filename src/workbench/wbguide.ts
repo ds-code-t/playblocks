@@ -10,7 +10,7 @@
 import { PbError } from '../registry/index.ts';
 import { CATALOG, type Collab } from './collab.ts';
 
-export interface WbPlaceInput {
+interface WbPlaceInput {
   kind: string;
   target?: string;
   text?: string;
@@ -60,7 +60,7 @@ export function splitPlacements<T extends WbPlaceInput>(list: T[]): { wb: T[]; p
 // How many placements the window holds, so guide.clear and guide.list ask it only when it has some.
 const held = new WeakMap<Collab, number>();
 
-export interface WbPlaced {
+interface WbPlaced {
   id: string;
   kind: string;
   target?: string;

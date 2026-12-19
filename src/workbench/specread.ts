@@ -25,7 +25,7 @@ const READ = {
 } as const;
 
 /** One block as the tree shows it. */
-export interface TreeRow {
+interface TreeRow {
   /** Its pointer in the file: child indexes from the top, `2/0/3`; an else branch adds `e` (`3/e0`). */
   at: string;
   kind: Block['kind'];
@@ -47,7 +47,7 @@ const clip = (s: string, n = 90) => {
   return one.length > n ? `${one.slice(0, n - 1)}…` : one;
 };
 
-export function labelOf(b: Block): string {
+function labelOf(b: Block): string {
   switch (b.kind) {
     case 'step':
       return b.sentence;
@@ -154,7 +154,7 @@ function placeLines(src: string, blocks: Block[]): Map<Block, number> {
 }
 
 /** Read a spec and find a block by pointer, with the blocks that enclose it, outermost first. */
-export function specAt(
+function specAt(
   cwd: string,
   file: string,
   at = '',
@@ -204,7 +204,7 @@ function rowOf(rel: string, lines: Map<Block, number>, at: string, b: Block): Tr
   };
 }
 
-export const specTree = defineOp({
+const specTree = defineOp({
   name: 'spec.tree',
   summary:
     'A test or flow file as its blocks, one level at a time (like log.tree): each block with its pointer, kind, short label, line and, for a step, the run log key (file:line:hash); --at opens one block, --find lists every block whose label holds the text',
@@ -284,7 +284,7 @@ interface ScopeRow {
   from: string;
 }
 
-export const specScope = defineOp({
+const specScope = defineOp({
   name: 'spec.scope',
   summary:
     'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the given lines fused to it (those just above it); --run adds what the last run resolved there, each value with its layer',

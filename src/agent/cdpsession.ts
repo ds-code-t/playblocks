@@ -19,7 +19,7 @@ export async function sessionCdp(s: Session): Promise<CDPSession> {
   return client;
 }
 
-export function unknownMethod(method: string): PbError {
+function unknownMethod(method: string): PbError {
   return new PbError('E_INPUT', `no DevTools method "${method}"`, {
     possibleCause: 'the name may be misspelt (cdp.describe lists a method and its parameters)',
     candidates: protocolCandidates(method),
@@ -37,7 +37,7 @@ export async function sendCdp(s: Session, method: string, params: Record<string,
 }
 
 /** A short row for one DevTools event. The whole payload is not kept. */
-export function cdpRow(event: string, params: unknown): WatchInput {
+function cdpRow(event: string, params: unknown): WatchInput {
   const p = params && typeof params === 'object' ? (params as Record<string, unknown>) : {};
   const request = p.request as { url?: string } | undefined;
   const response = p.response as { url?: string } | undefined;

@@ -125,7 +125,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
 
 // ---------- step 1: written text to words ----------
 
-export type LexResult = { ok: true; tokens: Token[] } | { ok: false; at: number; message: string };
+type LexResult = { ok: true; tokens: Token[] } | { ok: false; at: number; message: string };
 
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
@@ -509,7 +509,7 @@ export function show(r: Reading | Reading[] | string | number): string {
   return parts.length ? `${r.is}(${parts.join(' ')})` : r.is;
 }
 
-export type ReadResult =
+type ReadResult =
   | { ok: true; reading: Reading; needsBefore?: string[] }
   | {
       ok: false;

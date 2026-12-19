@@ -25,7 +25,7 @@ export interface TrialCall {
 }
 
 /** The active trial's folder in this project, if a trial is running. */
-export function activeTrial(cwd: string): string | undefined {
+function activeTrial(cwd: string): string | undefined {
   const f = join(cwd, '.playblocks', 'trial', 'active.json');
   if (!existsSync(f)) return undefined;
   try {

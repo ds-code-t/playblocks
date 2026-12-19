@@ -9,31 +9,8 @@ import { markOps } from './markops.ts';
 import { specReadOps } from './specread.ts';
 import { startOps } from './startop.ts';
 
-export {
-  CATALOG,
-  Collab,
-  describeAction,
-  type Message,
-  type Placement,
-  type RecordedStep,
-} from './collab.ts';
-export { collabOf } from './ops.ts';
-export { installOverlay } from './overlay.ts';
-export { SITE, startWorkbench, type Workbench, type WorkbenchOptions } from './server.ts';
-export {
-  type Block,
-  blockLabel,
-  emitBlock,
-  emitSpec,
-  importedFlows,
-  matchBracket,
-  parkedLines,
-  parseSpec,
-  parseStatement,
-  quote,
-  type SpecModel,
-  splitStatements,
-} from './spec.ts';
+export { startWorkbench } from './server.ts';
+export { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './spec.ts';
 export const ops = [
   ...wbOps,
   ...startOps,

@@ -22,7 +22,7 @@ const READ = {
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
 const name = { type: 'string', required: true, pos: 0, desc: 'the sandbox' } as const;
 
-export const sandboxCreate = defineOp({
+const sandboxCreate = defineOp({
   name: 'sandbox.create',
   summary:
     'Make a sandbox: a throw-away branch of the project files inside .playblocks/sandboxes/ (owner, time to live)',
@@ -36,14 +36,14 @@ export const sandboxCreate = defineOp({
     createSandbox(ctx.cwd, i.name, { owner: i.owner, ttlHours: i.ttl }),
 });
 
-export const sandboxList = defineOp({
+const sandboxList = defineOp({
   name: 'sandbox.list',
   summary: 'The sandboxes, with their owner, age, changes and whether they have expired',
   tags: READ,
   run: (_i, ctx) => listSandboxes(ctx.cwd).map(({ base: _b, ...s }) => s),
 });
 
-export const sandboxWrite = defineOp({
+const sandboxWrite = defineOp({
   name: 'sandbox.write',
   summary:
     "Put a file's new text into a sandbox (the project's own file is untouched); --from copies a file's text",
@@ -59,7 +59,7 @@ export const sandboxWrite = defineOp({
   }),
 });
 
-export const sandboxRead = defineOp({
+const sandboxRead = defineOp({
   name: 'sandbox.read',
   summary: 'A file as the sandbox sees it (its own copy, or the project file)',
   tags: READ,
@@ -69,7 +69,7 @@ export const sandboxRead = defineOp({
   }),
 });
 
-export const sandboxDelete = defineOp({
+const sandboxDelete = defineOp({
   name: 'sandbox.delete',
   summary: 'Delete a file in a sandbox only (a tombstone)',
   tags: WRITE,
@@ -77,7 +77,7 @@ export const sandboxDelete = defineOp({
   run: (i: { name: string; path: string }, ctx) => ({ path: deleteSandboxFile(ctx.cwd, i.name, i.path) }),
 });
 
-export const sandboxDiff = defineOp({
+const sandboxDiff = defineOp({
   name: 'sandbox.diff',
   summary:
     'What a sandbox changes (add, update, delete), and which files the project changed since (conflicts)',
@@ -86,7 +86,7 @@ export const sandboxDiff = defineOp({
   run: (i: { name: string }, ctx) => diffSandbox(ctx.cwd, i.name),
 });
 
-export const sandboxRun = defineOp({
+const sandboxRun = defineOp({
   name: 'sandbox.run',
   summary:
     "Run tests on the project with a sandbox's changes applied; the records join the project's results",
@@ -100,7 +100,7 @@ export const sandboxRun = defineOp({
     runSandbox(ctx.cwd, i.name, { files: i.files, grep: i.grep }),
 });
 
-export const sandboxPromote = defineOp({
+const sandboxPromote = defineOp({
   name: 'sandbox.promote',
   summary:
     "Copy a sandbox's changes into the project (refuses files the project changed since, unless --force)",
@@ -109,7 +109,7 @@ export const sandboxPromote = defineOp({
   run: (i: { name: string; force?: boolean }, ctx) => promoteSandbox(ctx.cwd, i.name, { force: i.force }),
 });
 
-export const sandboxDrop = defineOp({
+const sandboxDrop = defineOp({
   name: 'sandbox.drop',
   summary: 'Delete a sandbox and everything in it',
   tags: WRITE,
@@ -120,7 +120,7 @@ export const sandboxDrop = defineOp({
   },
 });
 
-export const sandboxClean = defineOp({
+const sandboxClean = defineOp({
   name: 'sandbox.clean',
   summary: 'Drop every expired sandbox',
   tags: WRITE,

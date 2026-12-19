@@ -31,7 +31,7 @@ import {
 } from './signals.ts';
 import { relativePosix } from '../paths/index.ts';
 
-export interface EvidenceInput {
+interface EvidenceInput {
   launchDir: string;
   runDir: string;
   runId: string;
@@ -55,7 +55,7 @@ export interface EvidenceInput {
   watchFile?: string;
 }
 
-export interface Summary {
+interface Summary {
   status: string;
   line: string;
   first?: {
@@ -72,7 +72,7 @@ export interface Summary {
   more: string[];
 }
 
-export interface EvidenceOutput {
+interface EvidenceOutput {
   summary: Summary;
   files: Record<string, unknown>;
   /** The text form of the summary (console and runs.summary --lines). */
@@ -539,7 +539,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
 }
 
 /** Template patterns that follow each other in the log ("a -> b"), each once. */
-export function pairsOf(entries: Entry[], tpl: Templates): string[] {
+function pairsOf(entries: Entry[], tpl: Templates): string[] {
   const out = new Set<string>();
   let prev: string | undefined;
   for (const e of entries) {
@@ -557,7 +557,7 @@ function patternOfId(tpl: Templates, id: string): string | undefined {
 }
 
 /** The text form: a passed test is one line, a failed one about six, every line ends in pointers. */
-export function summaryLines(
+function summaryLines(
   inp: { test: { title: string }; ms: number; ptr: string },
   s: Summary,
   entries: Entry[],

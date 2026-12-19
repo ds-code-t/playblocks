@@ -18,8 +18,8 @@ import {
 import { join, relative } from 'node:path';
 import { defineOp, type OpDef, PbError, type TrialCall } from '../registry/index.ts';
 
-export const SCRIPTS = ['role-play', 'every-tool', 'real-work', 'efficiency'] as const;
-export type TrialScript = (typeof SCRIPTS)[number];
+const SCRIPTS = ['role-play', 'every-tool', 'real-work', 'efficiency'] as const;
+type TrialScript = (typeof SCRIPTS)[number];
 
 /** Calls that are reading about PlayBlocks rather than doing something with it. */
 const ORIENTING =
@@ -27,7 +27,7 @@ const ORIENTING =
 /** A reply longer than this is wordy; a call slower than this is slow. */
 export const BUDGETS = { wordyChars: 12_000, slowMs: 3_000 };
 
-export interface TrialAnswers {
+interface TrialAnswers {
   /** Did the agent remember earlier sessions? */
   cold: boolean;
   /** What was missing or unclear in the guide and the replies. */
@@ -46,7 +46,7 @@ export interface TrialAnswers {
   notes?: string;
 }
 
-export interface TrialReport {
+interface TrialReport {
   version: 1;
   trial: {
     id: string;
@@ -112,7 +112,7 @@ export const EFFICIENCY_TASKS: { id: string; ask: string; right: RegExp }[] = [
   },
 ];
 
-export const EFFICIENCY_DEMO: Record<string, string> = {
+const EFFICIENCY_DEMO: Record<string, string> = {
   'package.json': '{ "type": "module" }\n',
   'playwright.config.ts':
     "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -359,7 +359,7 @@ function trialsDir(cwd: string): string {
 }
 
 /** The trial folders, newest last. */
-export function listTrials(cwd: string): string[] {
+function listTrials(cwd: string): string[] {
   const d = trialsDir(cwd);
   if (!existsSync(d)) return [];
   return readdirSync(d, { withFileTypes: true })
@@ -373,7 +373,7 @@ function readMeta(dir: string): TrialReport['trial'] {
 }
 
 /** Work out and write a trial's report (JSON and page) from its log and the agent's answers. */
-export function writeReport(dir: string): TrialReport {
+function writeReport(dir: string): TrialReport {
   const meta = readMeta(dir);
   const answersFile = join(dir, 'answers.json');
   const words = existsSync(answersFile)
@@ -406,7 +406,7 @@ export function trialReports(cwd: string): (TrialReport & { dir: string })[] {
     .map((d) => ({ ...(JSON.parse(readFileSync(join(d, 'report.json'), 'utf8')) as TrialReport), dir: d }));
 }
 
-export const KIT = `# PlayBlocks field trials
+const KIT = `# PlayBlocks field trials
 
 You are an AI agent trying PlayBlocks in this project the way its users will, and reporting what
 you found. Start from nothing but the pointer in AGENTS.md (or CLAUDE.md): do not read PlayBlocks'
@@ -443,7 +443,7 @@ Write a new test with sentences, run it, break it on purpose, read the failure a
 failing test with the \`triage\` chapter; look at the results on the dashboard.
 `;
 
-export const SCHEMA = {
+const SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'PlayBlocks trial answers',
   type: 'object',
@@ -471,7 +471,7 @@ export const SCHEMA = {
 
 const TRIAL_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'write' } as const;
 
-export const trialInit = defineOp({
+const trialInit = defineOp({
   name: 'trial.init',
   summary: 'Write the field-trial kit into the project (trials/README.md and the answers schema)',
   tags: TRIAL_TAGS,
@@ -487,7 +487,7 @@ export const trialInit = defineOp({
   },
 });
 
-export const trialStart = defineOp({
+const trialStart = defineOp({
   name: 'trial.start',
   summary: 'Start a field trial: from now on every CLI and MCP call in this project is timed and logged',
   tags: TRIAL_TAGS,
@@ -529,7 +529,7 @@ export const trialStart = defineOp({
   },
 });
 
-export const trialAnswer = defineOp({
+const trialAnswer = defineOp({
   name: 'trial.answer',
   summary:
     "An efficiency trial's answer to one task (the task's id, then the answer); scored when the trial stops",
@@ -558,7 +558,7 @@ function currentOrLatest(cwd: string): string {
   return last;
 }
 
-export const trialReport = defineOp({
+const trialReport = defineOp({
   name: 'trial.report',
   summary:
     "The agent's own words for the running (or latest) trial: missing, unclear, shorter, wished-for tools, cold start",
@@ -577,7 +577,7 @@ export const trialReport = defineOp({
   },
 });
 
-export const trialStop = defineOp({
+const trialStop = defineOp({
   name: 'trial.stop',
   summary: 'Stop the running trial and write its report (report.json and report.html) from the call log',
   tags: TRIAL_TAGS,
@@ -606,7 +606,7 @@ export const trialStop = defineOp({
   },
 });
 
-export const trialList = defineOp({
+const trialList = defineOp({
   name: 'trial.list',
   summary: 'The trials in this project, oldest first, with their main measures',
   tags: { ...TRIAL_TAGS, effect: 'read' },

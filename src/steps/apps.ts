@@ -102,7 +102,7 @@ export const BUILT_IN_PROGRAMS: Record<string, Record<string, string>> = {
   },
 };
 
-export interface DesktopTarget {
+interface DesktopTarget {
   app?: string;
   window?: string;
   pid?: number;

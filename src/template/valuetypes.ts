@@ -41,11 +41,8 @@ export function asKey(v: unknown): KeyName {
 }
 
 /** The value types handled here. */
-export const DATA_VALUE_TYPES = ['raw', 'mask', 'key'] as const;
-export type DataValueType = (typeof DATA_VALUE_TYPES)[number];
-
-export const isDataValueType = (t: string): t is DataValueType =>
-  (DATA_VALUE_TYPES as readonly string[]).includes(t);
+const DATA_VALUE_TYPES = ['raw', 'mask', 'key'] as const;
+type DataValueType = (typeof DATA_VALUE_TYPES)[number];
 
 /**
  * Read a value as one of the data value types: `raw` wraps it so nothing inside ever resolves, `mask`

@@ -283,7 +283,7 @@ export function scanText(
 }
 
 /** The share of a picture in its most common colour (coarse: 32 levels per channel). */
-export function blankShare(p: Pic): number {
+function blankShare(p: Pic): number {
   const counts = new Map<number, number>();
   let n = 0;
   for (let i = 0; i < p.data.length; i += 4 * 7) {
@@ -363,31 +363,11 @@ function greyScaled(
   return out;
 }
 
-export function ncc(a: Float64Array, b: Float64Array): number {
-  let ma = 0;
-  let mb = 0;
-  for (let i = 0; i < a.length; i++) {
-    ma += a[i];
-    mb += b[i];
-  }
-  ma /= a.length;
-  mb /= b.length;
-  let num = 0;
-  let da = 0;
-  let db = 0;
-  for (let i = 0; i < a.length; i++) {
-    num += (a[i] - ma) * (b[i] - mb);
-    da += (a[i] - ma) ** 2;
-    db += (b[i] - mb) ** 2;
-  }
-  return da && db ? num / Math.sqrt(da * db) : 0;
-}
-
 /**
  * Find a template in a picture (a patch, usually): normalized correlation at the template's own
  * size over a stride of a quarter of it. Returns the best place when it is at least the likeness.
  */
-export function findTemplate(
+function findTemplate(
   p: Pic,
   t: Pic,
   likeness = 0.8,

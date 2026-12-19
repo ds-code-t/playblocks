@@ -9,7 +9,7 @@ import { resultsDir } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
-export interface WindowRow {
+interface WindowRow {
   t: number;
   kind: string;
   ptr: string;
@@ -29,7 +29,7 @@ const KIND_OF: Record<string, string> = {
   signal: 'signals',
 };
 
-export interface SignalRow {
+interface SignalRow {
   t: number;
   ptr: string;
   text: string;

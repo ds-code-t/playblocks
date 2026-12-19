@@ -2,7 +2,7 @@
 // It knows nothing about sessions or run records. Callers hand it the two texts.
 
 /** One outline line that appeared, changed, vanished or moved. */
-export interface OutlineChange {
+interface OutlineChange {
   kind: 'added' | 'changed' | 'removed' | 'moved';
   /** The ref in the later outline, or the earlier ref when the line only vanished. */
   ref?: string;
@@ -14,7 +14,7 @@ export interface OutlineChange {
   fromRef?: string;
 }
 
-export interface OutlineDiff {
+interface OutlineDiff {
   added: OutlineChange[];
   changed: OutlineChange[];
   removed: OutlineChange[];
@@ -36,7 +36,7 @@ interface Row {
 const REF = /^(?:w\d+)?(?:f\d+)*n\d+$/;
 
 /** Read one outline line. A section heading or a truncation note has no ref. */
-export function parseOutlineLine(raw: string): Row {
+function parseOutlineLine(raw: string): Row {
   if (raw.startsWith('# ') || raw.startsWith('…')) return { raw };
   const ref = raw.split(' ')[0] ?? '';
   if (!REF.test(ref)) return { raw };

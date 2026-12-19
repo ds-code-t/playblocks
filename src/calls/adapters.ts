@@ -19,10 +19,6 @@ export function getAdapter(protocol: string): Adapter {
   return a;
 }
 
-export function listAdapters(): string[] {
-  return [...adapters.keys()];
-}
-
 function cookieHeader(c?: Record<string, string>): Record<string, string> {
   if (!c || !Object.keys(c).length) return {};
   return {
@@ -33,7 +29,7 @@ function cookieHeader(c?: Record<string, string>): Record<string, string> {
 }
 
 /** The proxy and extra certificates service calls use (set by the steps module from the settings). */
-export interface CallNetwork {
+interface CallNetwork {
   proxy?: { server: string; bypass?: string; username?: string; password?: string };
   /** A PEM file whose certificates calls trust on top of the machine's own. */
   caFile?: string;
@@ -114,7 +110,7 @@ const parseAuto = (text: string, type: string): unknown => {
   return text;
 };
 
-export const httpAdapter: Adapter = {
+const httpAdapter: Adapter = {
   protocol: 'http',
   effect: (r) => (/^(GET|HEAD|OPTIONS)$/i.test(r.method ?? 'GET') ? 'read' : 'write'),
   send: (req, opts) => httpSend(req, opts, parseAuto),
@@ -122,12 +118,12 @@ export const httpAdapter: Adapter = {
 
 const SOAP_NS = 'http://schemas.xmlsoap.org/soap/envelope/';
 
-export function soapEnvelope(body: string): string {
+function soapEnvelope(body: string): string {
   if (/<(\w+:)?Envelope[\s>]/.test(body)) return body;
   return `<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="${SOAP_NS}"><soap:Body>${body}</soap:Body></soap:Envelope>`;
 }
 
-export const soapAdapter: Adapter = {
+const soapAdapter: Adapter = {
   protocol: 'soap',
   effect: (r) =>
     /^(get|find|list|search|query|read)/i.test(r.action?.split('/').pop() ?? '') ? 'read' : 'write',
@@ -173,7 +169,7 @@ export function closeDatabases(): void {
 
 const READ_SQL = /^\s*(select|with|pragma|explain|values)\b/i;
 
-export const sqliteAdapter: Adapter = {
+const sqliteAdapter: Adapter = {
   protocol: 'sqlite',
   effect: (r) => (READ_SQL.test(r.sql ?? '') ? 'read' : 'write'),
   async send(req) {

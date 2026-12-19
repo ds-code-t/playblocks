@@ -3,18 +3,16 @@ import { RecordedUiaBackend, type UiaBackend } from './backend.ts';
 import { WinHelperBackend } from './winbackend.ts';
 
 export {
-  type InputCall,
   type MouseButton,
-  type OverlayShape,
   RecordedUiaBackend,
   type UiaBackend,
   type WindowInfo,
   type WindowTarget,
 } from './backend.ts';
-export { graphemes, WindowsDriver, WindowsDriver as DesktopDriver } from './driver.ts';
+export { graphemes, WindowsDriver } from './driver.ts';
 export { HelperBackend, type HelperSpec } from './helper.ts';
-export { overlaySpec, sendKeysChord, sendKeysText, WinHelperBackend } from './winbackend.ts';
-export { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
+export { sendKeysChord, sendKeysText, WinHelperBackend } from './winbackend.ts';
+export { type UiaNode, uiaToMarkup } from './uia.ts';
 
 /** The backend to use: a recorded fixture when PLAYBLOCKS_UIA_FIXTURE is set, else the Windows helper. */
 export function defaultBackend(env = process.env): UiaBackend {

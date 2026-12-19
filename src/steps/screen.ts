@@ -16,7 +16,7 @@ import { PbError } from '../registry/index.ts';
 import { decodePng, ssim } from '../select/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
-export type ScreenLook = 'elements' | 'layout' | 'looks' | 'none';
+type ScreenLook = 'elements' | 'layout' | 'looks' | 'none';
 
 export interface ScreenOptions extends Omit<LogOptions, 'type'> {
   /** What the picture checks (default elements). */
@@ -27,7 +27,7 @@ export interface ScreenOptions extends Omit<LogOptions, 'type'> {
   likeness?: number;
 }
 
-export interface ScreenElement {
+interface ScreenElement {
   tag: string;
   id?: string;
   text?: string;

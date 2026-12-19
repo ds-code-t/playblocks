@@ -1,5 +1,5 @@
 // The reference forms a source prefix takes (env:, secret:, file:, key:, config:). Everything else
-// inside {{ }} is JSONata, read by reading.ts and resolve.ts; pipes are gone.
+// inside {{ }} is JSONata, read by reading.ts and resolve.ts.
 //
 //   {{users.admin.name}}                      a key, looked up through the layers
 //   {{data:users.admin.name}}  {{run,data:x}} pinned to one layer, or a custom list of layers
@@ -14,7 +14,7 @@ export type Expr =
   | { t: 'lit'; v: unknown }
   | { t: 'list'; items: Expr[] }
   | { t: 'obj'; entries: [string, Expr][] }
-  | { t: 'call'; name: string; args: Expr[]; piped?: boolean }
+  | { t: 'call'; name: string; args: Expr[] }
   | { t: 'ref'; layers?: string[]; source?: string; key: string; path: (string | number)[] };
 
 /** Layers a reference can be pinned to. */
@@ -97,7 +97,7 @@ function primary(r: Reader): Expr {
   if (r.eat('[')) {
     const items: Expr[] = [];
     if (!r.eat(']')) {
-      do items.push(pipe(r));
+      do items.push(primary(r));
       while (r.eat(','));
       if (!r.eat(']')) r.fail('"]"');
     }
@@ -111,7 +111,7 @@ function primary(r: Reader): Expr {
         const k = r.peek() === '"' || r.peek() === "'" ? quoted(r) : name(r);
         if (!k) r.fail('a field name');
         if (!r.eat(':')) r.fail('":"');
-        entries.push([k, pipe(r)]);
+        entries.push([k, primary(r)]);
       } while (r.eat(','));
       if (!r.eat('}')) r.fail('"}"');
     }
@@ -127,7 +127,7 @@ function primary(r: Reader): Expr {
     r.i++;
     const args: Expr[] = [];
     if (!r.eat(')')) {
-      do args.push(pipe(r));
+      do args.push(primary(r));
       while (r.eat(','));
       if (!r.eat(')')) r.fail('")"');
     }
@@ -148,7 +148,7 @@ function primary(r: Reader): Expr {
     r.i += pre[0].length;
   }
   if (source) {
-    // A source key runs to the end of the reference or the next unescaped pipe or comma.
+    // A source key runs to the end of the reference or the next unescaped comma.
     let key = '';
     while (r.i < r.s.length && !/[|,)\]}]/.test(r.peek())) {
       // file: keys are paths, where a backslash is a Windows folder separator.
@@ -187,32 +187,10 @@ function primary(r: Reader): Expr {
   return { t: 'ref', ...(layers ? { layers } : {}), key, path };
 }
 
-function pipe(r: Reader): Expr {
-  let left = primary(r);
-  for (;;) {
-    r.ws();
-    if (r.peek() !== '|') break;
-    r.i++;
-    r.ws();
-    const fn = name(r);
-    if (!/^[a-zA-Z_]\w*$/.test(fn)) r.fail('a function name after "|"');
-    const args: Expr[] = [left];
-    if (r.eat('(')) {
-      if (!r.eat(')')) {
-        do args.push(pipe(r));
-        while (r.eat(','));
-        if (!r.eat(')')) r.fail('")"');
-      }
-    }
-    left = { t: 'call', name: fn, args, piped: true };
-  }
-  return left;
-}
-
 /** Parse the inside of {{ }}. */
 export function parseExpr(src: string): Expr {
   const r = new Reader(src.trim());
-  const e = pipe(r);
+  const e = primary(r);
   r.ws();
   if (r.i < r.s.length) r.fail('the end, or "|" and a function');
   return e;
@@ -229,13 +207,8 @@ export function formatExpr(e: Expr): string {
       return `[${e.items.map(formatExpr).join(', ')}]`;
     case 'obj':
       return `{${e.entries.map(([k, v]) => `${/^[\w-]+$/.test(k) ? k : q(k)}: ${formatExpr(v)}`).join(', ')}}`;
-    case 'call': {
-      const [first, ...rest] = e.args;
-      // A call written as a pipe is written back as one: {{orderId | all}}.
-      if (first && e.piped)
-        return `${formatExpr(first)} | ${e.name}${rest.length ? `(${rest.map(formatExpr).join(', ')})` : ''}`;
+    case 'call':
       return `${e.name}(${e.args.map(formatExpr).join(', ')})`;
-    }
     case 'ref': {
       if (e.source) return `${e.source}:${e.key}`;
       const pre = e.layers ? `${e.layers.join(',')}:` : '';
@@ -246,22 +219,3 @@ export function formatExpr(e: Expr): string {
     }
   }
 }
-
-/** Functions written as a pipe when their first argument is a reference. */
-export const PIPED = new Set([
-  'all',
-  'first',
-  'last',
-  'lastNonEmpty',
-  'firstNonEmpty',
-  'firstNumber',
-  'default',
-  'json',
-  'text',
-  'number',
-  'upper',
-  'lower',
-  'trim',
-  'mask',
-  'count',
-]);

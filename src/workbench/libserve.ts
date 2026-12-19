@@ -21,7 +21,7 @@ export const PAGE_MODULES: Record<string, string> = {
 };
 
 /** The stand-in for `../registry/index.ts`: the lexicon only needs PbError from it. */
-export const REGISTRY_SHIM = `export class PbError extends Error {
+const REGISTRY_SHIM = `export class PbError extends Error {
   constructor(code, msg, opts = {}) {
     super(msg ?? code, { cause: opts.cause });
     this.name = 'PbError';

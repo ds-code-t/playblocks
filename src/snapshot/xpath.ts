@@ -178,7 +178,7 @@ class Parser {
   }
 }
 
-export function parseXPath(src: string): Expr {
+function parseXPath(src: string): Expr {
   const p = new Parser(tokenize(src));
   const e = p.union();
   if (p.i < p.toks.length) throw new PbError('E_INPUT', `XPath: unexpected "${p.peek()?.v ?? p.peek()?.t}"`);

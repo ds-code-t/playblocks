@@ -10,7 +10,7 @@ import { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 import type { Category } from './categories.ts';
 
 /** One marker: a CSS selector to count, or a class, id or tag prefix to count. */
-export interface PackMarker {
+interface PackMarker {
   name: string;
   /**
    * A marker other sites use too (batch 11, G145: Dynamics' `data-id` is on every MUI grid row,
@@ -24,7 +24,7 @@ export interface PackMarker {
   tagPrefix?: string;
 }
 
-export interface PlatformPack {
+interface PlatformPack {
   label: string;
   markers: PackMarker[];
   /** How many different markers must be seen (default 2). */

@@ -23,16 +23,16 @@ import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import type { MachineEntry, MachineProblem } from './client.ts';
 
-export interface BenchSetting {
+interface BenchSetting {
   /** Machine problems in a row that bench a machine (default 3; 0 never benches). */
   after: number;
   /** Plain timeouts count only when this many different tests timed out in a row there (default 2). */
   timeoutsAcross: number;
 }
 
-export const BENCH_DEFAULTS: BenchSetting = { after: 3, timeoutsAcross: 2 };
+const BENCH_DEFAULTS: BenchSetting = { after: 3, timeoutsAcross: 2 };
 
-export interface MachineRecord {
+interface MachineRecord {
   /** Problems in a row (a test that ran there without one resets it). */
   streak: { at: number; kind: MachineProblem; detail: string; test?: string }[];
   /** Plain timeouts waiting to count (they count when repeated across tests). */
@@ -48,7 +48,7 @@ export interface MachineRecord {
   };
 }
 
-export interface MachinesState {
+interface MachinesState {
   machines: Record<string, MachineRecord>;
 }
 
@@ -195,7 +195,7 @@ export function setCentralPause(
 // ---------- requirements ----------
 
 /** What a requirement is matched against: the machine's facts as it reported them. */
-export interface MachineLook {
+interface MachineLook {
   name: string;
   os?: { name?: string; label?: string; version?: string };
   browsers?: string[];

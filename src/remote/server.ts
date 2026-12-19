@@ -46,7 +46,7 @@ import { toPosix } from '../paths/index.ts';
 export const DEFAULT_MACHINE_PORT = 4460;
 
 /** The backend methods a client may call: the lowest layer, nothing else. */
-export const DESKTOP_CALLS = [
+const DESKTOP_CALLS = [
   'tree',
   'click',
   'move',
@@ -67,10 +67,10 @@ export const DESKTOP_CALLS = [
   'windowInfo',
   'windowShot',
 ] as const;
-export type DesktopCall = (typeof DESKTOP_CALLS)[number];
+type DesktopCall = (typeof DESKTOP_CALLS)[number];
 
 /** Every command the server takes (driver commands, the queue, status and control). */
-export const MACHINE_COMMANDS = [
+const MACHINE_COMMANDS = [
   'facts',
   'browsers',
   'desktop.attach',
@@ -102,7 +102,7 @@ const ENV_ALLOWED =
 /** Text that must not reach the log as it is (typed text, pasted text, values set). */
 const MASKED_CALLS = new Set(['type', 'paste', 'setValue']);
 
-export interface MachineServerOptions {
+interface MachineServerOptions {
   /** The machine's name (default: PLAYBLOCKS_MACHINE_NAME, else the host name). */
   name?: string;
   /** The port (default 4460; 0 picks a free one). */
@@ -197,12 +197,12 @@ interface MapWaiter {
   done: (r: { ok: boolean; result?: unknown; error?: string }) => void;
 }
 
-export interface Control {
+interface Control {
   paused?: { by: string; at: number; reason: string; where: 'central' | 'local' };
   benched?: { by: string; at: number; reason: string };
 }
 
-export interface RunningMachineServer {
+interface RunningMachineServer {
   name: string;
   port: number;
   fingerprint: string;

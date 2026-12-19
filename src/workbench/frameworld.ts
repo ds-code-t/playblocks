@@ -10,7 +10,7 @@
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import { installOverlay } from './overlay.ts';
 
-export const WORLD = 'playblocks-recorder';
+const WORLD = 'playblocks-recorder';
 const BINDING = '__pbIso';
 
 /** Where a message from a frame's world came from: its session, context and frame. */

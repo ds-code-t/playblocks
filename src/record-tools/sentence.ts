@@ -64,7 +64,7 @@ export function entryInCategory(e: { k: string; src?: string }, tokens: string[]
 }
 
 /** The element a step sentence names, taken from the reading, not from the words as text. */
-export function thingOf(node: Reading): { name?: string; type?: string } | undefined {
+function thingOf(node: Reading): { name?: string; type?: string } | undefined {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return;
   if (typeof node.is === 'string' && node.is.endsWith('thing')) {
     const name = typeof node.name === 'string' ? node.name.replace(/^"|"$/g, '') : undefined;

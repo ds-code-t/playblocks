@@ -45,12 +45,6 @@ export function missingTag(verb: string, type: string, variant?: string): string
   return need && !typeTags(type, variant).includes(need) ? need : undefined;
 }
 
-/** The tags named that the library in force does not have. */
-export function unknownTags(tags: readonly string[] | undefined, cwd?: string): string[] {
-  const library = tagLibrary(cwd);
-  return (tags ?? []).filter((t) => !library[t]);
-}
-
 /** A verb done a tag's way: the first of the type's tags (in its order) whose tag has a way for it. */
 export function tagWay(
   verb: string,

@@ -53,7 +53,7 @@ type HttpAnswer = {
 
 export type MachineProblem = 'connect' | 'browser' | 'hung' | 'timeout';
 
-export interface ClientOptions {
+interface ClientOptions {
   /** The GitHub token (default GITHUB_TOKEN or PLAYBLOCKS_GITHUB_TOKEN). */
   token?: string;
   /** The run's id (every connection of one run shares it: the lease does not wait on itself). */
@@ -75,7 +75,7 @@ export interface ClientOptions {
   onWarn?: (msg: string) => void;
 }
 
-export interface Connected {
+interface Connected {
   session: string;
   machine: HostFacts & { tags: string[]; slots: number };
   playblocks: string;
@@ -393,7 +393,7 @@ export class MachineClient {
 }
 
 /** Poll a queue answer until granted; past the limit, fail naming the holder. */
-export async function waitGranted(
+async function waitGranted(
   first: QueueAnswer,
   o: { maxWaitMs?: number; onWait?: (a: QueueAnswer) => void },
   wait: (ticket: string, ms: number) => Promise<QueueAnswer>,
@@ -516,7 +516,7 @@ const OPTIONAL_CALLS = [
  * the canonical tree, human view, finding and scoring) runs here on top of it, exactly as on a
  * local backend; only the raw calls cross.
  */
-export class RemoteUiaBackend implements UiaBackend {
+class RemoteUiaBackend implements UiaBackend {
   name = 'remote';
   readonly client: MachineClient;
   readonly o: { env?: Record<string, string>; graft?: boolean };

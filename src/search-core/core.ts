@@ -57,7 +57,7 @@ export interface TextItem {
 }
 
 /** A hit: the pointer, what kind it is, a few words of context, and how many times in a row. */
-export interface Hit {
+interface Hit {
   ptr: string;
   kind: string;
   ctx: string;
@@ -65,7 +65,7 @@ export interface Hit {
 }
 
 /** A few words either side of a match, from the flat view. */
-export function context(text: string, got: string, words = 4): string {
+function context(text: string, got: string, words = 4): string {
   const f = flat(text);
   const g = flat(got);
   const k = Math.max(0, f.indexOf(g));

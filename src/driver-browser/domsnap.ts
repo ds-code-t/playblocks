@@ -74,12 +74,12 @@ interface DsDoc {
   contentWidth?: number;
   contentHeight?: number;
 }
-export interface DsReply {
+interface DsReply {
   documents: DsDoc[];
   strings: string[];
 }
 
-export interface DomSnapOptions {
+interface DomSnapOptions {
   /** Hit tests per capture; past this, elements in view are marked as not hit-tested. */
   maxHits: number;
   /** Include what sits in closed shadow roots (the recipe's closedRoots). */

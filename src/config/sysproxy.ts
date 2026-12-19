@@ -27,7 +27,7 @@ export interface SystemProxy {
  * The proxy settings as Windows keeps them, read by the Windows helper: the user's Internet
  * Options (on or off, a server, its bypass list, an automatic proxy script) and WinHTTP's own.
  */
-export interface WindowsProxy {
+interface WindowsProxy {
   enabled: boolean;
   server?: string;
   override?: string;
@@ -135,11 +135,6 @@ export function readSystemProxy(
   }
   if (own) cached = out;
   return out;
-}
-
-/** Forget what was read (tests; a long-running Workbench after the person changed the settings). */
-export function forgetSystemProxy(): void {
-  cached = undefined;
 }
 
 /** Load the automatic proxy script, so the system entry can answer per address. Never throws. */

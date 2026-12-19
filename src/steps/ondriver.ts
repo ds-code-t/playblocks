@@ -81,7 +81,7 @@ export interface DriverState {
   prev?: string;
 }
 
-export interface DriverRunOptions {
+interface DriverRunOptions {
   mode?: 'human' | 'full';
   /** ms for waits and checks. */
   timeout?: number;
@@ -128,7 +128,7 @@ const KEYS: Record<string, string> = {
 };
 
 /** Key names a person types (enter, ctrl+a) in the driver's spelling. */
-export function driverKey(k: string): string {
+function driverKey(k: string): string {
   return k
     .split('+')
     .map((p) => KEYS[p.trim().toLowerCase()] ?? p.trim())
@@ -169,7 +169,7 @@ export function compareValues(
 
 /** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
 /** Every node a query with a picture operand (image=, paint~) matches, scored on the window's picture. */
-export async function pictureMatches(
+async function pictureMatches(
   h: DriverHost,
   snap: Snapshot,
   q: string,
@@ -187,7 +187,7 @@ export async function pictureMatches(
  * the picture part was never scored and 7 buttons matched). The ordinal of a picture query is
  * kept apart: it picks among the matches.
  */
-export function targetQuery(
+function targetQuery(
   t: Exclude<Target, { it: true }>,
   readingOrder = false,
 ): { q: string; ordinal?: number } {
@@ -225,7 +225,7 @@ export function targetQuery(
  * from the top, each left to right), never in the order of the app's tree, which follows how the
  * program added its controls. A page keeps its own order.
  */
-export function inReadingOrder(h: DriverHost, snap: Snapshot, nodes: SNode[]): SNode[] {
+function inReadingOrder(h: DriverHost, snap: Snapshot, nodes: SNode[]): SNode[] {
   return h.kind === 'desktop' && nodes.length > 1 ? snap.readingOrder(nodes) : nodes;
 }
 

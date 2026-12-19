@@ -30,7 +30,7 @@ export const buildOp = defineOp({
   },
 });
 
-export const publishOp = defineOp({
+const publishOp = defineOp({
   name: 'dashboard.publish',
   summary:
     'Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path',
@@ -80,7 +80,7 @@ export const publishOp = defineOp({
   },
 });
 
-export const openOp = defineOp({
+const openOp = defineOp({
   name: 'dashboard',
   summary:
     'The live dashboard, served by the local hub (the session host or the Workbench); returns its link',
@@ -96,7 +96,7 @@ export const openOp = defineOp({
   },
 });
 
-export const serveOp = defineOp({
+const serveOp = defineOp({
   name: 'dashboard.serve',
   summary:
     'Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records; with --live, an always-on server that takes live events from tests',

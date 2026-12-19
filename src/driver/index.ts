@@ -10,7 +10,6 @@ export {
   type WaitCondition,
 } from './types.ts';
 export {
-  type FieldLike,
   isSecretField,
   isSecretFieldBy,
   SECRET_FIELD_DEFAULTS,
@@ -21,12 +20,8 @@ export {
   currentSystem,
   defineShortcut,
   type KeysBySystem,
-  keysFor,
   resolveKeys,
   setProfileShortcuts,
-  type Shortcut,
   shortcut,
   shortcutList,
-  type System,
-  SYSTEMS,
 } from './shortcuts.ts';

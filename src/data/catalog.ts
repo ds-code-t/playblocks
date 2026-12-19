@@ -11,9 +11,9 @@ import { toPosix } from '../paths/index.ts';
 
 /** Paths are shown with / on every OS. */
 
-export type EntryKind = 'data' | 'call' | 'flow' | 'selectors';
+type EntryKind = 'data' | 'call' | 'flow' | 'selectors';
 
-export interface Entry {
+interface Entry {
   key: string;
   kind: EntryKind;
   file: string;
@@ -48,12 +48,6 @@ export const IGNORED = new Set([
 ]);
 
 const extra: string[] = [];
-
-/** Add names (files or folders) the catalog skips, for example from the config. */
-export function ignoreInCatalog(...names: string[]): void {
-  extra.push(...names);
-  catalogs.clear();
-}
 
 const catalogs = new Map<string, Map<string, Entry>>();
 const scannedAt = new Map<string, number>();

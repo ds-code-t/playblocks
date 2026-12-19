@@ -3,7 +3,7 @@
 // package (MIT, Copyright (c) 2021 Blake Knight; https://github.com/blakek/us-zips, version
 // 2022.9.1): only the codes are kept. Dan, 2026-12-12 02:56: "the US Census" table for addresses.
 // Regenerate with scripts/zipbits.mjs when the list changes.
-export const US_ZIP_COUNT = 33791;
+
 export const US_ZIP_BITS =
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' +
   'AAAAThzDiXDCNFlpdK11hAv8qY89giTgutaFDAQAEEAAAQwAAAAAACCsa/tAAOCzZwvJCgCuP1D8/wFk0/SvP/OHP8AAAwCB' +

@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
 import { type Params, validate } from './schema.ts';
 
-export type Tier = 'human' | 'control';
-export type View = 'human' | 'full';
-export type Availability = 'library' | 'cli' | 'mcp' | 'gui';
-export type Effect = 'read' | 'write';
-export type Mode = 'human' | 'full';
+type Tier = 'human' | 'control';
+type View = 'human' | 'full';
+type Availability = 'library' | 'cli' | 'mcp' | 'gui';
+type Effect = 'read' | 'write';
+type Mode = 'human' | 'full';
 
 export interface OpTags {
   /** How it acts. List both when the op has a mode setting. */
@@ -98,7 +98,7 @@ export const SURFACES = {
   library: surface('library', 'full', 'library'),
 } as const;
 
-export function allows(s: Surface, op: OpDef): boolean {
+function allows(s: Surface, op: OpDef): boolean {
   if (!op.tags.on.includes(s.on)) return false;
   return s.mode === 'full' || isHumanOp(op);
 }
@@ -177,7 +177,7 @@ export interface Envelope {
   err?: ErrorInfo;
 }
 
-export interface ReadOptions {
+interface ReadOptions {
   fields?: string[];
   where?: string;
   limit?: number;
@@ -209,7 +209,7 @@ function getPath(obj: unknown, path: string): unknown {
   return cur;
 }
 
-export function applyWhere(items: unknown[], where: string): unknown[] {
+function applyWhere(items: unknown[], where: string): unknown[] {
   const conds = where
     .split(',')
     .map((c) => c.trim())
@@ -233,7 +233,7 @@ export function applyWhere(items: unknown[], where: string): unknown[] {
   );
 }
 
-export function pickFields(item: unknown, fields: string[]): unknown {
+function pickFields(item: unknown, fields: string[]): unknown {
   if (!item || typeof item !== 'object') return item;
   const out: Record<string, unknown> = {};
   for (const f of fields) {

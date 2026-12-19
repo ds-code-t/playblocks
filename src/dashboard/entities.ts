@@ -13,7 +13,7 @@ type Db = { prepare(sql: string): { all(...p: unknown[]): Row[] } };
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
 /** Every entity, the most often failing first: runs that used it, failed runs, tests, last seen. */
-export function entityList(db: Db, kind?: string, max = 100): Row[] {
+function entityList(db: Db, kind?: string, max = 100): Row[] {
   return db
     .prepare(
       `SELECT e.kind AS kind, e.entity_id AS id, count(DISTINCT e.run) AS runs,
@@ -30,7 +30,7 @@ export function entityList(db: Db, kind?: string, max = 100): Row[] {
 }
 
 /** One entity and everything linked to it. */
-export function entityLinks(db: Db, kind: string | undefined, id: string): Row {
+function entityLinks(db: Db, kind: string | undefined, id: string): Row {
   const where = kind ? 'kind = ? AND entity_id = ?' : 'entity_id = ?';
   const args = kind ? [kind, id] : [id];
   const runIds = `SELECT DISTINCT run FROM entities WHERE ${where}`;

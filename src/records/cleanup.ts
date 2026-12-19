@@ -23,16 +23,16 @@ import { KEEP_RUNS_DAYS, KEEP_RUNS_SIZE, parseSize, pruneOnce, pruneRecords } fr
 
 /** The root profile, which holds the run-wide cleanUp setting. */
 export const ROOT_PROFILE_FILE = 'profiles/default/profile.ts';
-export const CLEAN_TRIGGERS = ['run', 'workbench', 'dashboard', 'ledger'] as const;
-export type CleanTrigger = (typeof CLEAN_TRIGGERS)[number];
+const CLEAN_TRIGGERS = ['run', 'workbench', 'dashboard', 'ledger'] as const;
+type CleanTrigger = (typeof CLEAN_TRIGGERS)[number];
 
-export interface CleanUpRules {
+interface CleanUpRules {
   days: number;
   size: number | string;
   on: CleanTrigger[];
 }
 
-export interface CleanUpSetting {
+interface CleanUpSetting {
   cleanUp: CleanUpRules;
   /** Where the rules came from: the root profile, or defaults. */
   from: 'root profile' | 'defaults';

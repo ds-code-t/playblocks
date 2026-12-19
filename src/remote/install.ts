@@ -14,7 +14,7 @@ import { helperOnce } from '../win-helper/index.ts';
 import { DEFAULT_MACHINE_PORT } from './server.ts';
 import { windowsCommandLine } from '../paths/index.ts';
 
-export interface InstallOptions {
+interface InstallOptions {
   /** The machine's name (default: its host name at install time). */
   name?: string;
   /** The PlayBlocks version both sides use (the server refuses another). */
@@ -38,7 +38,7 @@ export interface InstallOptions {
 }
 
 /** What the installer does on this machine, step by step. */
-export interface InstallPlan {
+interface InstallPlan {
   /** Where PlayBlocks is installed for the machine server. */
   dir: string;
   /** The command the server runs with: node, the PlayBlocks command, machine.serve and its flags. */
@@ -89,7 +89,7 @@ export const realInstallDeps = (): InstallDeps => ({
 });
 
 /** The machine server's flags. */
-export function serveArgs(o: InstallOptions): string[] {
+function serveArgs(o: InstallOptions): string[] {
   if (!o.allow.length) throw new PbError('E_INPUT', 'the installer needs --allow (addresses or subnets)');
   const a = [
     'machine.serve',

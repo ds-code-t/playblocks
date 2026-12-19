@@ -20,7 +20,7 @@ export type ElementSnapshot = Record<string, unknown> & {
 };
 
 /** A reference to a named element through one of its live properties (for a step's target). */
-export interface NamedRef {
+interface NamedRef {
   $named: string;
   via: 'live' | 'query';
 }
@@ -29,7 +29,7 @@ export const isNamedRef = (v: unknown): v is NamedRef =>
   !!v && typeof v === 'object' && typeof (v as NamedRef).$named === 'string' && 'via' in v;
 
 /** How a type gives its default value: the snapshot part, or a function of the snapshot. */
-export type DefaultValueRule = string | ((snap: ElementSnapshot) => unknown);
+type DefaultValueRule = string | ((snap: ElementSnapshot) => unknown);
 
 const defaults = new Map<string, DefaultValueRule>();
 const typeKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -138,7 +138,7 @@ export function namedElement(name: string, from: Scope = currentScope()): NamedE
 }
 
 /** What happens when `.live` or `.query` falls back to the other: a warning (default), an error, or quietly. */
-export type FallbackMode = 'warn' | 'error' | 'silent';
+type FallbackMode = 'warn' | 'error' | 'silent';
 let fallbackMode: () => FallbackMode = () => 'warn';
 /** Set by the steps module from the block settings (`namedFallback`). */
 export function useNamedFallback(fn: () => FallbackMode): void {
@@ -146,7 +146,7 @@ export function useNamedFallback(fn: () => FallbackMode): void {
 }
 
 /** How each live property finds an element (the steps module gives the page's ways). */
-export interface NamedFinders<T> {
+interface NamedFinders<T> {
   byKey(el: NamedElement): Promise<T | undefined>;
   byDescription(el: NamedElement): Promise<T | undefined>;
 }

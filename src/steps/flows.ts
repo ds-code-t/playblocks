@@ -96,7 +96,7 @@ export function isPathRef(ref: string): boolean {
 const isSpec = (file: string) => /\.(spec|test)\.[cm]?[jt]s$/.test(file);
 
 /** What a path names: a flow (run in the calling test) or a test (run separately). */
-export type PathTarget =
+type PathTarget =
   | { kind: 'flow'; flow: Flow<unknown> }
   | { kind: 'test'; file: string; title: string }
   /** A service call kept as data (calls are ordinary things the run block runs). */

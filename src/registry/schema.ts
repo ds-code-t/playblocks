@@ -2,7 +2,7 @@
 // describe parameters to agents, without a schema library.
 import { PbError } from './errors.ts';
 
-export type ParamType = 'string' | 'number' | 'boolean' | 'json' | 'strings';
+type ParamType = 'string' | 'number' | 'boolean' | 'json' | 'strings';
 
 export interface ParamSpec {
   type: ParamType;

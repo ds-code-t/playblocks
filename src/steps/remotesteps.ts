@@ -38,7 +38,7 @@ function isSet(key: string): boolean {
 }
 
 /** Wait until a value is set (another test, another worker, another machine may set it). */
-export async function waitUntilSet(key: string, ms?: number): Promise<void> {
+async function waitUntilSet(key: string, ms?: number): Promise<void> {
   const limit = ms ?? currentSettings().waitTime ?? 30_000;
   const start = Date.now();
   while (!isSet(key)) {

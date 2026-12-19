@@ -6,7 +6,7 @@
 import type { Evidence } from '../snapshot/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 
-export interface Investigation {
+interface Investigation {
   needed: true;
   /** What the failure said, first line. */
   failure: string;
@@ -22,7 +22,7 @@ export interface Investigation {
  * Known causes, each a pattern in the failure message and what it means: the pattern entries of
  * the possible-cause registry, worded tentatively.
  */
-export const KNOWN_CAUSES: { cause: string; re: RegExp }[] = BUILTIN_CAUSES.filter((c) =>
+const KNOWN_CAUSES: { cause: string; re: RegExp }[] = BUILTIN_CAUSES.filter((c) =>
   c.when.startsWith('/'),
 ).map((c) => {
   const m = /^\/(.+)\/([a-z]*)$/s.exec(c.when) as RegExpExecArray;

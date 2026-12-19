@@ -4,7 +4,7 @@
 // longer word must be a key name (Enter, Tab, Escape, ArrowDown, F5, ...), any case.
 import { PbError } from '../registry/index.ts';
 
-export type KeyOp = { press: string } | { down: string } | { up: string };
+type KeyOp = { press: string } | { down: string } | { up: string };
 
 const NAMES: Record<string, string> = {
   enter: 'Enter',
@@ -51,12 +51,10 @@ const NAMES: Record<string, string> = {
   contextmenu: 'ContextMenu',
 };
 
-export const KEY_NAMES = [...new Set(Object.values(NAMES))]
-  .filter((k) => k !== ' ')
-  .concat(['Space', 'F1-F24']);
+const KEY_NAMES = [...new Set(Object.values(NAMES))].filter((k) => k !== ' ').concat(['Space', 'F1-F24']);
 
 /** One key as Playwright names it, or an error naming the known keys. */
-export function keyOf(word: string): string {
+function keyOf(word: string): string {
   if ([...word].length === 1) return word;
   const n = NAMES[word.toLowerCase()];
   if (n) return n;
