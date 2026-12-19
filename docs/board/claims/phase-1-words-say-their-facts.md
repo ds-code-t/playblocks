@@ -1,0 +1,3 @@
+chat: build-a-1219
+since: 2026-12-19T05:12:57Z
+touches: src/backbone (needs on every word, states and comparing words onto tags, opposites, end states), src/lexicon (state as a meaning, the value types' root), src/describe (states.ts, the state lists of parse.ts, typeparts.ts accepts, categories.ts tags and the data flag, catalog tags), src/steps/tags.ts, hints.ts, predicate.ts, lexrun.ts, the state switch and OUTCOME_STATE in run.ts, the state switch in pagequery.ts, sentence.fits; the role lists of states in src/snapshot/roles.ts and outline.ts (asked of lane B on the board); background builder in its own worktree
