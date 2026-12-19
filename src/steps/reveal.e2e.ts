@@ -39,7 +39,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('reveal kinds: off by default, logged each time when on, a failure says it tried (G125)', async (t) => {
+test('reveal kinds: off by default, logged each time when on, a failure says it tried', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",

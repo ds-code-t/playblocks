@@ -26,7 +26,7 @@ const read = (n: string) => folders[n.toLowerCase()];
 const packs = (n: string) =>
   n === 'pega' ? { section: { css: '.layout' }, field: { css: '.pack-field' } } : undefined;
 
-test('profiles: own definitions win, includes resolve, a clash is named until settled (item 10, G116)', () => {
+test('profiles: own definitions win, includes resolve, a clash is named until settled', () => {
   // Pega's own Field wins over the pack's; Claims includes Pega and Common, which both define Field.
   const r = resolveProfile('Claims', read, packs, '1.0.0');
   assert.deepEqual(

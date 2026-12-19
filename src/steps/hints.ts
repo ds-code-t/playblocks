@@ -88,7 +88,7 @@ defineHint({
   },
 });
 
-// A loop over every item on an empty set fails by default (batches 21 and 25: `every` needs at least
+// A loop over every item on an empty set fails by default (`every` needs at least
 // one; the emptyEvery setting can lower it). The hint says so and offers the count check that makes
 // the minimum explicit; `any` is the form that allows none.
 defineHint({

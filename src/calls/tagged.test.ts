@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveRequest } from './index.ts';
 
-test('G164: a request leaves with [~raw: …~] as written and [~mask: …~] as its secret', () => {
+test('a request leaves with [~raw: …~] as written and [~mask: …~] as its secret', () => {
   const req = resolveRequest(
     { url: 'http://x/[~raw: {{id}}~]', body: { pw: '[~mask: Q-77-z~]' } } as never,
     {},

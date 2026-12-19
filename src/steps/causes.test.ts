@@ -5,7 +5,7 @@ import { BUILTIN_CAUSES, causeLine, entryMatches, possibleCauses } from './cause
 
 const flag = (condition: string, detail: string) => ({ condition, detail });
 
-test('G135: entries match by pattern, text, code and condition', () => {
+test('entries match by pattern, text, code and condition', () => {
   const f = { message: 'Timeout: the VPN gateway refused', code: 'E_TIMEOUT' };
   assert.equal(entryMatches({ when: '/vpn/i', cause: 'c' }, f, []), true);
   assert.equal(entryMatches({ when: 'vpn gateway', cause: 'c' }, f, []), true);
@@ -16,7 +16,7 @@ test('G135: entries match by pattern, text, code and condition', () => {
   assert.ok(Array.isArray(hits) && hits.length === 1);
 });
 
-test("G135: the project's lines come first and are marked; built-in ones are still listed", () => {
+test("the project's lines come first and are marked; built-in ones are still listed", () => {
   const lines = possibleCauses(
     { message: 'element is covered by another element' },
     [],
@@ -30,7 +30,7 @@ test("G135: the project's lines come first and are marked; built-in ones are sti
   assert.ok(lines.some((l) => !l.project && /covering/.test(l.cause)));
 });
 
-test('G135: a project entry replaces a built-in one by its id, or drops it with off', () => {
+test('a project entry replaces a built-in one by its id, or drops it with off', () => {
   const msg = { message: 'element is covered' };
   const replaced = possibleCauses(
     msg,
@@ -45,7 +45,7 @@ test('G135: a project entry replaces a built-in one by its id, or drops it with 
   assert.equal(dropped.length, 0);
 });
 
-test('G135: pattern entries stay out when the error has its own cause; conditions never do', () => {
+test('pattern entries stay out when the error has its own cause; conditions never do', () => {
   const lines = possibleCauses({ message: 'the "Pay" Button is covered', own: 'a dialog may be open' }, [
     flag('unfilled', 'the value typed at step "type {{id}}" still held {{id}}'),
   ]);
@@ -55,14 +55,14 @@ test('G135: pattern entries stay out when the error has its own cause; condition
   );
 });
 
-test('G160: a pinned built-in profile of another version is a possible cause of a later failure', () => {
+test('a pinned built-in profile of another version is a possible cause of a later failure', () => {
   const lines = possibleCauses({ message: 'not found' }, [
     flag('profile-version', 'the built-in profile "pega" is pinned to 0.9.0; PlayBlocks 1.0.0 is installed'),
   ]);
   assert.match(causeLine(lines[0]), /^Possible cause: the built-in profile "pega" is pinned to 0\.9\.0/);
 });
 
-test('G134: every built-in cause reads as a tentative cause, never an order', () => {
+test('every built-in cause reads as a tentative cause, never an order', () => {
   for (const c of BUILTIN_CAUSES) {
     if (c.cause === '{detail}') continue;
     assert.match(c.cause, /\bmay\b|\bmight\b|\bcould\b/, c.cause);
@@ -70,7 +70,7 @@ test('G134: every built-in cause reads as a tentative cause, never an order', ()
   }
 });
 
-test("G134: every PlayBlocks error's possible cause in the source is worded tentatively", async () => {
+test("every PlayBlocks error's possible cause in the source is worded tentatively", async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const root = join(import.meta.dirname, '..');

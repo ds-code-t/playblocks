@@ -46,7 +46,7 @@ test('marks: single replaces, a constant never changes, ignored rules skip and s
   assert.deepEqual(skipped, ['totals:n/a:numbers']);
 });
 
-test('saving rules (Dan, 2026-12-03): rules throw, keep N rolls, ignores or errors, secrets are told', () => {
+test('saving rules: rules throw, keep N rolls, ignores or errors, secrets are told', () => {
   const s = new Scope('test', 't');
   saveValue(s, 'name', 'Ada', { mark: { rules: ['non-blank'] } });
   assert.throws(() => saveValue(s, 'name', '  '), /non-blank values only/);
@@ -112,7 +112,7 @@ test('the run store is shared through a file and keeps the saving rules', (t) =>
   assert.equal(s.get('ids'), 'c', 'any scope reads the run store');
 });
 
-test('keys are trimmed when saved (batch 9, D5 8)', () => {
+test('keys are trimmed when saved', () => {
   const s = new Scope('test', 't');
   saveValue(s, '  total ', 5);
   s.set(' city', 'Lima');

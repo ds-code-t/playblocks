@@ -596,7 +596,7 @@ window.pbBlocks = (() => {
   // ---- calls to the project's own functions (new call 2) ----
   // A plain block titled with the function name; its parameters, read from the definition's
   // source, are argument pills. A function the Workbench can't find keeps one arguments field.
-  // ---- the screen block (Phase 53): steps written against a picture of the page ----
+  // ---- the screen block: steps written against a picture of the page ----
   // Its face is the page's picture (screens/<name>/screen.png); the steps inside are ordinary
   // steps. "look" picks what the picture checks: the elements, also their places, or also the looks.
   /**
@@ -952,7 +952,7 @@ window.pbBlocks = (() => {
   // The master block: E-shaped. Its top slot holds
   // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
   // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
-  // ---- a definition as blocks (GUI plan W7, Dan 2026-12-14 2:16 PM; every part, 2026-12-16) ----
+  // ---- a definition as blocks, every part ----
   // An element type is one block: its name on top, then one block per part it has (what it is, its
   // names, how it is found, each state, each comparison word, how a relation reads for it, each verb
   // done its way, what it takes …), then its variants nested inside, each collapsed to one line. A
@@ -2462,7 +2462,7 @@ window.pbBlocks = (() => {
     };
   }
 
-  // ---- data pills (data-model decisions 11 and 15) ----
+  // ---- data pills ----
   // Compact by default and read like the text; colour says the type. Clicking opens the pill
   // editor (type, layers, how it comes back, and the data it points to).
   const PILL_COLORS = {
@@ -2608,7 +2608,7 @@ window.pbBlocks = (() => {
   /** The template text of a slot block (a pill or a wrapper around one). */
   const textOf = (b) => pillTextOf(b);
 
-  // ---- query blocks (query-language decision 8) ----
+  // ---- query blocks ----
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
   // parentheses are typed), NOT, and "inside" stages. The blocks write the same text query.
   const Q_COLOR = 200;

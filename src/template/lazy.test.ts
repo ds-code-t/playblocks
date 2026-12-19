@@ -23,7 +23,7 @@ import {
   wrapTag,
 } from './index.ts';
 
-test('G162: a root name is looked up only when the expression reaches it', () => {
+test('a root name is looked up only when the expression reaches it', () => {
   let looked = 0;
   registerName('pbLazyProbe', () => {
     looked++;
@@ -42,7 +42,7 @@ test('G162: a root name is looked up only when the expression reaches it', () =>
   assert.equal(looked, 2);
 });
 
-test("G166: a sealed '{{x}}' operand resolves only when JSONata reaches it, as one value", () => {
+test("a sealed '{{x}}' operand resolves only when JSONata reaches it, as one value", () => {
   let looked = 0;
   registerName('pbSealProbe', () => {
     looked++;
@@ -62,7 +62,7 @@ test("G166: a sealed '{{x}}' operand resolves only when JSONata reaches it, as o
   assert.ok(notes.includes('unresolved'));
 });
 
-test('G166: a bare {{x}} in an expression is spliced as text; the splice must be self-contained', () => {
+test('a bare {{x}} in an expression is spliced as text; the splice must be self-contained', () => {
   assert.equal(resolve('{{(2 {{op}} 3)}}', { values: { op: '*' } }), 6);
   assert.equal(resolve('{{(a {{cmp}} b)}}', { values: { cmp: '<', a: 1, b: 2 } }), true);
   assert.throws(() => resolve('{{(1 + {{bad}})}}', { values: { bad: '(2' } }), /does not close/);
@@ -70,7 +70,7 @@ test('G166: a bare {{x}} in an expression is spliced as text; the splice must be
   assert.equal(resolve('{{("Hi " & "{{who}}")}}', { values: { who: 'A "B"' } }), 'Hi A "B"');
 });
 
-test('G166: && || and ?? are rewritten on tokens, never inside quoted text', () => {
+test('&& || and ?? are rewritten on tokens, never inside quoted text', () => {
   assert.equal(rewriteOperators('(a && b || c)'), '(a and b or c)');
   assert.equal(rewriteOperators('("x && y" & z)'), '("x && y" & z)');
   assert.equal(rewriteOperators('(a ?? 0)'), '($default(a, 0))');
@@ -89,7 +89,7 @@ test('G166: && || and ?? are rewritten on tokens, never inside quoted text', () 
   assert.equal(resolve("{{('{{z}}' ?? 7)}}", { values: { z: false } }), false);
 });
 
-test('G166: ?? evaluates its left side once ($default, never $exists(x) ? x : 0)', () => {
+test('?? evaluates its left side once ($default, never $exists(x) ? x : 0)', () => {
   let n = 0;
   registerName('pbOnceProbe', () => {
     n++;
@@ -99,7 +99,7 @@ test('G166: ?? evaluates its left side once ($default, never $exists(x) ? x : 0)
   assert.equal(n, 1);
 });
 
-test('G166: every resolution is traced in order, expressions before and after preparing', () => {
+test('every resolution is traced in order, expressions before and after preparing', () => {
   const events: { ref: string; order?: number; expression?: unknown }[] = [];
   onResolve((e) => events.push(e));
   const fills: { before: string; after: unknown; order: string[] }[] = [];
@@ -113,7 +113,7 @@ test('G166: every resolution is traced in order, expressions before and after pr
   assert.deepEqual(last.order, ['(a ?? 1)', "('{{b}}' & c)", 'b']);
 });
 
-test('G163: a value saved during the run that holds a reference resolves it when read', async () => {
+test('a value saved during the run that holds a reference resolves it when read', async () => {
   await withScope('test', 'pb-g163', async () => {
     data.set('greeting', 'Hi {{who}}');
     data.set('who', 'Ada');
@@ -145,7 +145,7 @@ test('G163: a value saved during the run that holds a reference resolves it when
   });
 });
 
-test('G164: tagged literals: fence-length closing, nothing inside resolves, the wrapper kept', () => {
+test('tagged literals: fence-length closing, nothing inside resolves, the wrapper kept', () => {
   assert.deepEqual(
     taggedSpans('a [~raw: {{x}}~] b').map((s) => [s.tag, s.text]),
     [['raw', '{{x}}']],
@@ -168,7 +168,7 @@ test('G164: tagged literals: fence-length closing, nothing inside resolves, the 
   assert.equal(displayTagged('[~raw: {{x}}~]'), '[~raw: {{x}}~]');
 });
 
-test('G164: a masked span keeps only its key; logs never show the text; actions get it', () => {
+test('a masked span keeps only its key; logs never show the text; actions get it', () => {
   const v = resolve('pw [~mask: Hunter-77~]') as string;
   assert.match(v, /^pw \[~mask: pbm-[a-z0-9]+-[a-f0-9]{8}~\]$/);
   assert.ok(!v.includes('Hunter-77'));
@@ -179,7 +179,7 @@ test('G164: a masked span keeps only its key; logs never show the text; actions 
   assert.equal(displayTagged('[~mask: abc~]'), '[~mask: ******~]');
 });
 
-test('G165: raw and mask as value types, with their reverses resolve and unmask', () => {
+test('raw and mask as value types, with their reverses resolve and unmask', () => {
   assert.equal(asRaw('{{x}}'), '[~raw: {{x}}~]');
   assert.equal(asRaw('[~raw: y~]'), '[~raw: y~]');
   assert.equal(resolveRaw('[~raw: {{x}}~]!', { values: { x: 'go' } }), 'go!');
@@ -194,7 +194,7 @@ test('G165: raw and mask as value types, with their reverses resolve and unmask'
   assert.equal(maskText('S3cret-pw'), 'S3cret-pw');
 });
 
-test('G166: truthiness, the batch 17 algorithm merged with the false-values rule', () => {
+test('truthiness: what counts as false, and the false-values rule', () => {
   const falsy = [
     '',
     '  ',
@@ -225,7 +225,7 @@ test('G166: truthiness, the batch 17 algorithm merged with the false-values rule
   assert.equal(truthy(1), true);
 });
 
-test('G164: a save keeps only the mask key', async () => {
+test('a save keeps only the mask key', async () => {
   await withScope('test', 'pb-g164-save', async () => {
     data.set('pw', 'is [~mask: Zebra-991~]');
     const stored = String(data.get('pw'));

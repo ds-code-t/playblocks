@@ -184,7 +184,7 @@ export function tagFits(i: { thing?: string; phrase?: string }): {
 }
 
 /**
- * A value compared by a word needing a tag its value does not carry (Dan, 2026-12-18): plain
+ * A value compared by a word needing a tag its value does not carry: plain
  * `greater than` on text, which has no order. Known where the value is written out (a literal); a
  * bare reference is checked when it runs. Names the adverbs that supply the tag.
  */

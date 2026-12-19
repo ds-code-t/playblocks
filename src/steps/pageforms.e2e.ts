@@ -37,7 +37,7 @@ test('an async given entry (a subflow) is worked out before the phrase that read
   assert.equal(calls, 1);
 });
 
-test('row 11: Close Button counts a whole x class on a real button; close <element> clicks its Close Button; Dismiss Button is its own type', async (t) => {
+test('Close Button counts a whole x class on a real button; close <element> clicks its Close Button; Dismiss Button is its own type', async (t) => {
   const { browser, page } = await open(`
     <div role="dialog" aria-label="Orders" id="d1"><p>Orders</p><button class="btn x" onclick="this.closest('[role=dialog]').remove()"></button></div>
     <div role="dialog" aria-label="Tools" id="d2"><span class="x"></span><a class="x-tool">t</a></div>
@@ -53,7 +53,7 @@ test('row 11: Close Button counts a whole x class on a real button; close <eleme
   assert.equal(await page.locator('#dis').textContent(), 'gone');
 });
 
-test('row 9: an unknown type name goes through Custom *: tried as a custom tag, noted under the hood', async (t) => {
+test('an unknown type name goes through Custom *: tried as a custom tag, noted under the hood', async (t) => {
   const { browser, page } = await open(`
     <order-card id="o1">Big order <button>Open</button></order-card>
     <order-card id="o2">Small order</order-card>
@@ -68,7 +68,7 @@ test('row 9: an unknown type name goes through Custom *: tried as a custom tag, 
   );
 });
 
-test('row 3: comparison modifiers on a page: loosely per comparison, the comparison setting, a profile override of verify noted', async (t) => {
+test('comparison modifiers on a page: loosely per comparison, the comparison setting, a profile override of verify noted', async (t) => {
   const { browser, page } = await open('<table><tr><td>Order DONE</td></tr></table>');
   t.after(() => browser.close());
   const { setSettings } = await import('./settings.ts');
@@ -86,7 +86,7 @@ test('row 3: comparison modifiers on a page: loosely per comparison, the compari
   await ok('ensure the Cell containing "order done"');
 });
 
-test('G167: of means what the whole defines: the Label tied to a Textbox, the Column Header above a Cell, else in', async (t) => {
+test('of means what the whole defines: the Label tied to a Textbox, the Column Header above a Cell, else in', async (t) => {
   const { browser, page } = await open(`
     <label>Other label</label>
     <label for="e">E-mail address</label><input id="e">
@@ -103,7 +103,7 @@ test('G167: of means what the whole defines: the Label tied to a Textbox, the Co
   await assert.rejects(ok('ensure the Label in the "E-mail address" Textbox exists'));
 });
 
-test('G177: drag with locked-grammar queries on both sides; one quantified slot', async (t) => {
+test('drag with locked-grammar queries on both sides; one quantified slot', async (t) => {
   const { browser, page } = await open(`
     <style>.card{width:80px;height:30px;margin:4px;background:#ddd}.panel{width:200px;height:80px;margin:8px;border:1px solid}</style>
     <div class="card" role="listitem">Card A</div><div class="card" role="listitem">Card B</div><div class="card" role="listitem">Card C</div>
@@ -137,7 +137,7 @@ test('G177: drag with locked-grammar queries on both sides; one quantified slot'
   assert.equal(await page.locator('#log').textContent(), 'Card A>P1;');
 });
 
-test('row 16: Data Table, Data Row and Data Cell in steps, beside the page', async (t) => {
+test('Data Table, Data Row and Data Cell in steps, beside the page', async (t) => {
   const { browser, page } = await open('<p>Orders</p>');
   t.after(() => browser.close());
   const { data } = await import('../data/index.ts');
@@ -153,7 +153,7 @@ test('row 16: Data Table, Data Row and Data Cell in steps, beside the page', asy
   await assert.rejects(ok('click the Data Row #1 in {{orders}}'), /a value cannot be acted on/);
 });
 
-test('row 8: content is definable per type (a Textbox its value, a project type an attribute)', async (t) => {
+test('content is definable per type (a Textbox its value, a project type an attribute)', async (t) => {
   const { browser, page } = await open(
     '<label>Name <input value="Ada"></label><img class="logo" alt="Acme logo" src="data:,">',
   );

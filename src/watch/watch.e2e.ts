@@ -59,7 +59,7 @@ test('a watched page reports what happened, as rows an agent can filter', async 
   await page.close();
 });
 
-test('a one-time code typed by the person is redacted in the change row (R8-4)', async () => {
+test('a one-time code typed by the person is redacted in the change row', async () => {
   const page = await browser.newPage();
   await page.goto('data:text/html,<p>start</p>');
   const w = new Watch();

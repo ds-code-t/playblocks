@@ -10,7 +10,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
-import { armDenseExceptions } from './phase70.ts';
+import { armDenseExceptions } from './livepage.ts';
 
 interface LogEntry {
   at: number;

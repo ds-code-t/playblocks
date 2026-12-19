@@ -314,7 +314,7 @@ test('a comment next to the right edge flips to stay on screen (Floating UI)', a
   }
 });
 
-test("the agent's wait for a text is not satisfied by the panel's chat or a label (R8-5)", async (t) => {
+test("the agent's wait for a text is not satisfied by the panel's chat or a label", async (t) => {
   const url = await serve(t, `<button id="b">Go</button><p id="out">idle</p>`);
   const { page } = await overlayPage(url);
   try {

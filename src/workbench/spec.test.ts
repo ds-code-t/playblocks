@@ -294,7 +294,7 @@ function id<T extends { a: number }>(x: T): T {
   assert.equal(out.replace('"Send"', '"Save"'), src);
 });
 
-test('repeat blocks: a number or a while / until slot, at the top or the bottom (Dan, 2026-12-03)', () => {
+test('repeat blocks: a number or a while / until slot, at the top or the bottom', () => {
   const src = `import { test, pb, repeat } from 'playblocks';
 
 test('r', async () => {
@@ -383,7 +383,7 @@ test('s', async () => {
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);
 });
 
-test('tables on blocks: steps, log blocks and repeat for every row (Dan, 2026-12-03)', () => {
+test('tables on blocks: steps, log blocks and repeat for every row', () => {
   const src = `import { test, pb, log, repeat, table } from 'playblocks';
 
 test('t', async () => {
@@ -474,7 +474,7 @@ test('the table block writes its save place where the grammar reads it, for ever
   }
 });
 
-test('screen blocks round-trip (Phase 53)', () => {
+test('screen blocks round-trip', () => {
   const src = `import { test, pb, screen } from 'playblocks';
 
 test('s', async () => {
@@ -492,7 +492,7 @@ test('s', async () => {
   assert.match(emitSpec(m), /\}, \{ look: 'looks' \}\);/);
 });
 
-test('a flow call run in the background round-trips (Phase 47 in the Workbench)', () => {
+test('a flow call run in the background round-trips', () => {
   const src = `import { test, flow, inBackground } from 'playblocks';
 
 const upload = flow('Upload', async ({ file }) => {});
@@ -510,7 +510,7 @@ test('b', async () => {
   assert.match(emitSpec(m), /\n {2}await upload\(\{ file: 'a\.txt' \}\);/);
 });
 
-test('disabling groups and log blocks (Phase 60, G13): skip: true reads and writes back', () => {
+test('disabling groups and log blocks: skip: true reads and writes back', () => {
   const src = `import { test, pb, log, step } from 'playblocks';
 
 test('t', async ({ page }) => {
@@ -538,7 +538,7 @@ test('t', async ({ page }) => {
   assert.doesNotMatch(out, /skip: true/);
 });
 
-test('the one condition block: try and verify ask with steps, and round-trip (Dan, 2026-12-05)', () => {
+test('the one condition block: try and verify ask with steps, and round-trip', () => {
   const src = `import { test, pb, verify, attempt } from 'playblocks';
 test('t', async () => {
   if (await verify('the form is ready', async () => {

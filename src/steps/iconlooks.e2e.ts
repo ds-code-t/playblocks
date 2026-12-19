@@ -21,7 +21,7 @@ const hit = async (page: import('@playwright/test').Page, s: string) => {
   return page.evaluate(() => [...document.querySelectorAll('[data-hit]')].map((e) => e.id).join(','));
 };
 
-test('G132: reference pictures from all eight permissive libraries, each matched as a last resort', async (t) => {
+test('reference pictures from all eight permissive libraries, each matched as a last resort', async (t) => {
   const libs = new Set(Object.values(ICON_REFS).flatMap((r) => r.map(([l]) => l)));
   assert.deepEqual([...libs].sort(), [
     'bootstrap',
@@ -84,7 +84,7 @@ for (const which of ['chromium', 'firefox'] as const)
     if (which === 'chromium') assert.equal(await hit(page, 'click the 2nd Close Button'), 'c2');
   });
 
-test('G141, G144: a drawn glyph tells severity; colour decides it only once something else says it is a status message', async (t) => {
+test('a drawn glyph tells severity; colour decides it only once something else says it is a status message', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();

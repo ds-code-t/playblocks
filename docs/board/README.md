@@ -5,12 +5,12 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
 ## Words
 
 - **Claim**: a chat's hold on a piece of work (an open item, a build area, a set of files). Only one chat holds a claim at a time.
-- **Hold** and **lock** are Dan's words for decisions: "hold" means recorded, not yet approved; "lock" means Dan approved it. They are recorded in `docs/design.md` and the plan, never on the board. A claim is not a lock.
+- **Hold** and **lock** are Dan's words for decisions: "hold" means recorded, not yet approved; "lock" means Dan approved it. They are recorded in `docs/plan.md` and `docs/open-items.md`, never on the board. A claim is not a lock.
 
 ## 1. Start (every chat, every time)
 
 1. **Access.** Check you can read and push `ds-code-t/playblocks`: attach the repo with push access (in a Claude Code session: `add_repo` with `access: "push"`), clone or pull it, and run `git push --dry-run origin HEAD:main`. If you have no shell, no Git, or no push access, tell Dan at once in one line, ask him to start the chat where it has them (or grant them), and until then work read-only: plan and discuss, change nothing.
-2. **Read** `AGENTS.md`, this file, `docs/open-items.md`, `docs/design.md` and `docs/plan.md` from the latest `main`.
+2. **Read** `AGENTS.md`, this file, `docs/plan.md`, `docs/principles.md` and `docs/open-items.md` from the latest `main`.
 3. **Name the chat** with a short role and the date, for example `planning-1206`, `build-remote-1206`, `followup-1207`. Dan may give it. Then:
    `node scripts/board.mjs start <chat> "<what this chat is for>"`
    It lists the active chats, the claims and your messages. Read what the other active chats are doing (`docs/board/chats/`).
@@ -20,7 +20,7 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
 - **Claim before you change anything** (code or docs beyond the board):
   `node scripts/board.mjs claim <chat> <item> "<files or areas it touches>"`
   Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else.
-- **Decisions with Dan** go where they always go (`docs/design.md`, `docs/plan.md`, `docs/open-items.md`, the judgment-call files), in small commits of their own, rebased on the latest `main` before pushing. On a conflict keep both sides' intent; never drop or revert another chat's lines or commits.
+- **Decisions with Dan** go where they always go (`docs/plan.md`, `docs/open-items.md`, with the reasons behind the design in `docs/principles.md`), in small commits of their own, rebased on the latest `main` before pushing. On a conflict keep both sides' intent; never drop or revert another chat's lines or commits.
 - **Planning chats change documents only.** Code belongs to the chat that claimed it.
 - **Heartbeat:** every command updates your chat's "last seen". During long work, at least every 30 minutes: `node scripts/board.mjs note <chat> "<one line of progress>"`.
 - **Before each push of real work,** run `node scripts/board.mjs status <chat>` and read any new messages.

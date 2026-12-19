@@ -56,7 +56,7 @@ test('diagnose summarises errors, failed requests, console problems and the last
   assert.match(d, /click button "Pay"/);
 });
 
-test("the agent's own input is left out of a read unless asked for (Dan, 2026-12-14 2:10 PM)", () => {
+test("the agent's own input is left out of a read unless asked for", () => {
   const w = new Watch();
   w.push({ kind: 'input', sub: 'click', target: 'button "OK"', by: 'agent' });
   w.push({ kind: 'input', sub: 'click', target: 'button "Pay"', person: true });

@@ -154,7 +154,7 @@ test('an async definition (a subflow) is worked out when reached, nothing runs t
   });
 });
 
-test('round 2: an async definition held for a phrase is read synchronously, once made', async () => {
+test('an async definition held for a phrase is read synchronously, once made', async () => {
   const { holdDefinitions, templateRootNames } = await import('./index.ts');
   assert.deepEqual(templateRootNames('type {{order.id}} and {{ $x + total }} "{{a}}" {{"lit"}}'), [
     'order',

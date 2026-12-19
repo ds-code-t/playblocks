@@ -81,7 +81,7 @@ const comment = (page: Page, text: string) =>
     text,
   );
 
-test('each hand-off between the person and the agent lands quickly (Dan, 2026-12-03: responsiveness)', async (t) => {
+test('each hand-off between the person and the agent lands quickly', async (t) => {
   const t00 = Date.now();
   const { agent, page } = await setup(t);
   const laps: Record<string, number> = {};

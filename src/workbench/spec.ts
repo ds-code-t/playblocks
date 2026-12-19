@@ -132,7 +132,7 @@ export type Block =
       saveAs?: string;
     })
   | (Container & {
-      /** A screen block (Phase 53): steps written against a picture of the page (screens/<name>/). */
+      /** A screen block: steps written against a picture of the page (screens/<name>/). */
       kind: 'screen';
       name: string;
       /** What the picture checks: elements (default), layout, looks, none. */
@@ -682,7 +682,7 @@ function objectProps(
   return out;
 }
 
-/** skip: true in a step's options (Dan, 2026-12-03, locked: disabled, kept in the code). */
+/** skip: true in a step's options (disabled, kept in the code). */
 function skipIn(opts: string | undefined): boolean {
   const s = opts ? objectProps(opts)?.get('skip') : undefined;
   try {

@@ -952,7 +952,7 @@ const auditForms = defineOp({
   },
 });
 
-export const phase70Ops: OpDef[] = [
+export const livePageOps: OpDef[] = [
   netResend,
   auditForms,
   netMock,

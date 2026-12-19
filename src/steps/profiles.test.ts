@@ -16,7 +16,7 @@ import { ensureProfile, type LearnedLike } from './profiles.ts';
 /** A block file's header (profile.ts, catalog-map.ts). */
 const header = (file: string, fn: string) => readBlockFile(file, fn)?.header as Record<string, never>;
 
-test('profile.list, profile.show, profile.settle and profile.include; ensureProfile (G116)', async (t) => {
+test('profile.list, profile.show, profile.settle and profile.include; ensureProfile', async (t) => {
   assert.deepEqual(
     [profileListOp.name, profileShowOp.name, profileSettleOp.name, profileIncludeOp.name],
     ['profile.list', 'profile.show', 'profile.settle', 'profile.include'],
@@ -117,7 +117,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   assert.equal(copied.field.copied.from, 'Pega');
 });
 
-test('profile.map: the catalog mapped onto an app, overrides with evidence, proposed types, rerun (G118)', async (t) => {
+test('profile.map: the catalog mapped onto an app, overrides with evidence, proposed types, rerun', async (t) => {
   const { profileMapOp } = await import('./ops.ts');
   assert.equal(profileMapOp.name, 'profile.map');
   const cwd = tempDir(t, 'pb-map-');
@@ -166,7 +166,7 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
   assert.deepEqual(third.changes, ['button: overridden, 1 elements -> overridden, 2 elements']);
 });
 
-test('trust in attributes on the profile block: learned, kept where the person put it (G119)', async (t) => {
+test('trust in attributes on the profile block: learned, kept where the person put it', async (t) => {
   const { profileTrust, writeLearned, trustedKeys } = await import('./profiles.ts');
   const cwd = tempDir(t, 'pb-trust-');
   t.after(() => ensureProfile('', cwd));
@@ -202,7 +202,7 @@ test('trust in attributes on the profile block: learned, kept where the person p
   assert.deepEqual(trustedKeys(['data-qa', 'name']), ['data-testid', 'id', 'name']);
 });
 
-test('everything named lives in a profile: the default profile first, nested profiles, sections (G142)', async (t) => {
+test('everything named lives in a profile: the default profile first, nested profiles, sections', async (t) => {
   const { profileChain, profileSections, loadProfileBlocks } = await import('./profiles.ts');
   const { shortcut } = await import('../driver/index.ts');
   const { meaningsOfName } = await import('../describe/index.ts');
@@ -324,7 +324,7 @@ test('the effective view of a profile: inherited with their source; copy, condit
   assert.ok(getCategory('Checkbox'));
 });
 
-test('G160: a pinned built-in profile of another version tags the test once and is a possible cause; G135: a profile block holds project causes', async (t) => {
+test('a pinned built-in profile of another version tags the test once and is a possible cause; a profile block holds project causes', async (t) => {
   const { clearLooseFlags, flagsNow } = await import('../records/index.ts');
   const { possibleCauses } = await import('./causes.ts');
   const { profileSections, profileVersionNotes, effectiveProfile } = await import('./profiles.ts');

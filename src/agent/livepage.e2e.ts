@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { clearRoutes, installRoute } from './phase70.ts';
+import { clearRoutes, installRoute } from './livepage.ts';
 import { SessionManager } from './sessions.ts';
 
 const APP = `function boom() {
@@ -55,7 +55,7 @@ test('net.mock, a step route, eval --pure, a logpoint and a heap summary', {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
   const url = `http://127.0.0.1:${port}/`;
-  const cwd = tempDir(t, 'pb-phase70-e2e-');
+  const cwd = tempDir(t, 'pb-livepage-e2e-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   t.after(async () => {
     await cli('session', 'stop', '--all').catch(() => {});
@@ -123,7 +123,7 @@ test('a Playwright page.route beside net.mock still answers, and net.clear leave
   const server = createServer(serve);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const m = new SessionManager(tempDir(t, 'pb-phase70-route-'));
+  const m = new SessionManager(tempDir(t, 'pb-livepage-route-'));
   t.after(async () => {
     await m.stopAll().catch(() => {});
     server.close();
@@ -145,7 +145,7 @@ test('dense mode records locals at a throw and the next click still runs', {
   const server = createServer(serve);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const cwd = tempDir(t, 'pb-phase70-dense-');
+  const cwd = tempDir(t, 'pb-livepage-dense-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   t.after(async () => {
     await cli('session', 'stop', '--all').catch(() => {});
@@ -182,7 +182,7 @@ test('dense items: net.resend, audit.forms and emulate --sensor on a live page',
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const cwd = tempDir(t, 'pb-phase70-items-');
+  const cwd = tempDir(t, 'pb-livepage-items-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   t.after(async () => {
     await cli('session', 'stop', '--all').catch(() => {});

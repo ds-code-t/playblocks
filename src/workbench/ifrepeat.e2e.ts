@@ -109,7 +109,7 @@ test('the repeat block and the if block default', async (t) => {
   assert.match(out, /\{ table: table\(\[\["name"\], \["Ada"\], \["Bo"\]\]\) \}\);/);
 });
 
-test('the one condition block: if, try and verify in one block with a dropdown (Dan, 2026-12-05)', async (t) => {
+test('the one condition block: if, try and verify in one block with a dropdown', async (t) => {
   const spec = `import { test, pb, attempt } from 'playblocks';
 
 test('c', async ({ page }) => {

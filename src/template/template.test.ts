@@ -162,7 +162,7 @@ test("the mask map: fixed ids, walked down, a test's own values leave with it, s
   }
 });
 
-test('unfilled templates are noted from the parse, never from braces inside a value (2026-12-05)', async () => {
+test('unfilled templates are noted from the parse, never from braces inside a value', async () => {
   const { takeHoles, resolveDeep } = await import('./index.ts');
   r('Hi {{name}}, from {{city}}', { values: { city: 'Rome' } });
   assert.deepEqual(takeHoles(), ['{{name}}']);

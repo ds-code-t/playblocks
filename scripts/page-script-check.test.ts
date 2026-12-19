@@ -28,7 +28,7 @@ test('every page script written as a template string: no escape lost or doubled,
   assert.deepEqual(scripts.flatMap(checkPageScript), []);
 });
 
-test('the check catches the B10-3 slip: \\s written once in a template string', () => {
+test('the check catches the slip: \\s written once in a template string', () => {
   const src =
     'const S = `(() => { const ids = (document.x || "").split(/\\s+/); window.y = 1; return ids; ' +
     'x'.repeat(200) +

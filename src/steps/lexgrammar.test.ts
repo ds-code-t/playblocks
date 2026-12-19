@@ -6,17 +6,17 @@ import { writeLine } from './write.ts';
 
 const round = (s: string, want = s) => assert.equal(writeLine(parseSentence(s).actions), want);
 
-test('no and not with actions do nothing, marked for the report (batch 28)', () => {
+test('no and not with actions do nothing, marked for the report', () => {
   assert.equal(parseSentence('click no Button').actions[0].noAction, 'no');
   assert.throws(() => parseSentence('do' + ' not click the "Save" Button'));
 });
 
-test('one quantified slot per step (batch 28)', () => {
+test('one quantified slot per step', () => {
   assert.throws(() => parseSentence('drag every Card to every Region'), /quantifier in two slots/);
   parseSentence('drag every Card to the "Archive" Region');
 });
 
-test('hints: spelling, and it under a subjectless header (batch 20)', async () => {
+test('hints: spelling, and it under a subjectless header', async () => {
   const { hintsFor } = await import('./hints.ts');
   const h = hintsFor(['click the "Go" Button', 'click the "Go" Chekbox', 'repeat 3 times:', 'click it']);
   const ids = h.map((x) => `${x.id}@${x.step}`);
@@ -28,7 +28,7 @@ test('hints: spelling, and it under a subjectless header (batch 20)', async () =
   assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
 });
 
-test('save "x" mask as "k": the type word right after the value (held 2026-12-12 02:38)', () => {
+test('save "x" mask as "k": the type word right after the value', () => {
   const a = parseSentence('save "secret" mask as "token"').actions[0];
   assert.equal(a.saveType, 'mask');
   assert.equal(a.saveAs, 'token');

@@ -286,7 +286,7 @@ test('two CLI calls at once start one hub, host.json is private and whole, and a
   assert.ok(existsSync(hostFile(cwd)));
 });
 
-test('a client that goes away cancels its call: the op sees its signal aborted (round 5)', async (t) => {
+test('a client that goes away cancels its call: the op sees its signal aborted', async (t) => {
   let aborted = false;
   let started: () => void = () => {};
   const began = new Promise<void>((r) => {
@@ -323,7 +323,7 @@ test('a client that goes away cancels its call: the op sees its signal aborted (
   assert.ok(aborted, 'the op was cancelled when its client went away');
 });
 
-test("a generated page's refused op has the same envelope as every other refusal (R8-15)", async () => {
+test("a generated page's refused op has the same envelope as every other refusal", async () => {
   const { pageRefusal } = await import('./host.ts');
   const { invoke, Registry, SURFACES } = await import('../registry/index.ts');
   const env = pageRefusal('eval');

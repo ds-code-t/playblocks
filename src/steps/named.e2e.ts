@@ -16,7 +16,7 @@ async function launch(): Promise<Browser> {
   return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 }
 
-test('G170: naming elements, default values, .live and .query with the namedFallback setting', async (t) => {
+test('naming elements, default values, .live and .query with the namedFallback setting', async (t) => {
   const browser = await launch();
   t.after(async () => {
     clearLooseFlags();

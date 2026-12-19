@@ -86,7 +86,7 @@ const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>)
 
 /**
  * Each step with whether `it` may reach its parent: a step nested under a step that ends with a
- * colon and has a subject (batch 26: `for every Row as "r":`, `in the Dialog:`).
+ * colon and has a subject (`for every Row as "r":`, `in the Dialog:`).
  */
 const eachStepReach = (
   bs: Blocks,
@@ -164,7 +164,7 @@ function annotateSteps(model: SpecModel): void {
       if (hood.length) b.hood = hood.join('; ');
       const shown = groupShown(p.actions);
       if (shown.lines.length) b.phrase.shown = shown;
-      // Slots and declared slots ('{{x}}', 'Category: {{x}}', batch 17): the parser reads their
+      // Slots and declared slots ('{{x}}', 'Category: {{x}}'): the parser reads their
       // text, the blocks draw them as placeholder pills and write their quotes back.
       const slots = stepSlots(b.sentence);
       if (slots.length) b.phrase.slots = slots;
@@ -308,8 +308,8 @@ export function isInside(root: string, p: string): boolean {
 function safePath(cwd: string, file: string): string {
   const p = resolve(cwd, file);
   if (!isInside(cwd, p)) throw new PbError('E_INPUT', 'file must be inside the project');
-  // PlayBlocks' own files, its shipped definitions included, are never edited from a project (Dan,
-  // 2026-12-14 5:36 PM, locked): copy a definition into a project profile to override it.
+  // PlayBlocks' own files, its shipped definitions included, are never edited from a project:
+  // copy a definition into a project profile to override it.
   if (relative(resolve(cwd), p).split(sep).includes('node_modules'))
     throw new PbError('E_INPUT', `${file} is an installed package's file, not the project's`, {
       possibleCause:
@@ -386,7 +386,7 @@ export const sentenceRead = defineOp({
 });
 
 /**
- * What fits a selected block by tags, both ways (Dan, 2026-12-18): for a thing, the verbs whose
+ * What fits a selected block by tags, both ways: for a thing, the verbs whose
  * tag its type does not carry; for an action phrase, the element types that do not carry its verb's
  * tag. The tree greys them with the reason.
  */
@@ -626,7 +626,7 @@ const checkOp = defineOp({
   },
 });
 
-/** A short random ID, checked unique against the given text (decision 7: s + 5 characters). */
+/** A short random ID, checked unique against the given text (s + 5 characters). */
 function newStepId(taken: string): string {
   for (;;) {
     const id = `s${Math.random().toString(36).slice(2, 7)}`;
@@ -650,7 +650,7 @@ const bookmarkOp = defineOp({
     const lines = text.split('\n');
     const l = lines[i.line - 1];
     if (l === undefined) throw new PbError('E_INPUT', `${i.file} has no line ${i.line}`);
-    // The call may run over several lines (Phase 60, G15): the sentence, its options object (nested
+    // The call may run over several lines: the sentence, its options object (nested
     // braces and strings included) and steps nested under it after that.
     const lineStart = lines.slice(0, i.line - 1).join('\n').length + (i.line > 1 ? 1 : 0);
     const call = findPbCall(text, lineStart, lineStart + l.length);
@@ -1250,7 +1250,7 @@ interface MapNode {
   file?: string;
 }
 
-/** The project as a graph: tests and flows, and which flows each one runs (decision 19). */
+/** The project as a graph: tests and flows, and which flows each one runs. */
 function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: string; how: string }[] } {
   const nodes = new Map<string, MapNode>();
   const edges: { from: string; to: string; how: string }[] = [];
@@ -1388,7 +1388,7 @@ const flowsTests = defineOp({
   },
 });
 
-/** The fixed values in some steps, each with a suggested input name ("Make into…", Dan 2026-12-03). */
+/** The fixed values in some steps, each with a suggested input name ("Make into…"). */
 const makeValues = defineOp({
   name: 'make.values',
   summary: 'The fixed values some steps type or pick, each with a suggested input name',
@@ -1475,8 +1475,8 @@ const pauseState = defineOp({
 });
 
 /**
- * Pause or stop a running Workbench test between steps, no breakpoint needed (Dan, voice, 2026-12-14
- * about 4:10 PM, locked 4:44 PM: pause and stop act on the whole run). Pause stops before the next
+ * Pause or stop a running Workbench test between steps, no breakpoint needed (pause and stop act on
+ * the whole run). Pause stops before the next
  * step as a breakpoint does (pause.resume goes on); stop ends the test before its next step.
  */
 const pauseRequest = defineOp({
@@ -1857,7 +1857,7 @@ const paletteClear = defineOp({
   },
 });
 
-// ---- the Workbench as a GUI the agent drives while it talks with the person (Phase 38) ----
+// ---- the Workbench as a GUI the agent drives while it talks with the person ----
 // Each op asks the open Workbench window to change what it shows and waits until it has; the
 // person sees every change. wb.report and wb.done are how the window answers.
 
@@ -3107,7 +3107,7 @@ const codeSave = defineOp({
 /**
  * The element types as a family: each type with the types it builds on (its
  * references to other types) and the types that build on it, for the Workbench's second dropdown
- * beside a chosen type, and whether a plural form is a guess (batch 20: shown greyed and unsure).
+ * beside a chosen type, and whether a plural form is a guess (shown greyed and unsure).
  */
 const typesFamily = defineOp({
   name: 'types.family',
@@ -3172,7 +3172,7 @@ function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<strin
 }
 
 /**
- * Confirm a type's guessed plural (batch 20: a guess is marked unsure until confirmed): the plural
+ * Confirm a type's guessed plural (a guess is marked unsure until confirmed): the plural
  * is written into the type's definition with `formsConfirmed: true`; a built-in type gets the
  * project's own copy, as any edit does.
  */

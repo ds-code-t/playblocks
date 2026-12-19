@@ -1,4 +1,4 @@
-// A run locked to the most passive level never reads a page from inside it (Dan, 2026-12-17): where
+// A run locked to the most passive level never reads a page from inside it: where
 // the capture would need the in-page reader, it is refused, saying why. A page's size never sends
 // it to the in-page reader.
 import assert from 'node:assert/strict';

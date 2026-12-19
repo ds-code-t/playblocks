@@ -98,7 +98,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   assert.equal(await page.isHidden('#run-headless'), true);
 });
 
-test('a clash between two parents is flagged in the profile editor, and settled there (G116)', async (t) => {
+test('a clash between two parents is flagged in the profile editor, and settled there', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,

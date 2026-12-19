@@ -38,7 +38,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('a profile that distrusts ids: fallbacks logged for review, a distrusted attribute warned (G119)', async (t) => {
+test('a profile that distrusts ids: fallbacks logged for review, a distrusted attribute warned', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",

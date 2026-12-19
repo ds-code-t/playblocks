@@ -33,7 +33,7 @@ function desktop(t: import('node:test').TestContext, withOverlay = true) {
   return { c, s, drawn };
 }
 
-test('G154: a desktop session guides through the chat window by default; nothing is drawn', async (t) => {
+test('a desktop session guides through the chat window by default; nothing is drawn', async (t) => {
   const { c, s, drawn } = desktop(t);
   assert.equal(c.desktopMode(s), 'chat window');
   await c.place(s, [{ id: 'p1', kind: 'highlight', ref: 'n3' }], true);
@@ -42,7 +42,7 @@ test('G154: a desktop session guides through the chat window by default; nothing
   for (const q of c.questions.values()) clearTimeout(q.timer);
 });
 
-test('G154: with the overlay chosen, placements and open questions are drawn over the app, and redrawn', async (t) => {
+test('with the overlay chosen, placements and open questions are drawn over the app, and redrawn', async (t) => {
   const { c, s, drawn } = desktop(t);
   await c.setDesktopMode(s, 'overlay');
   assert.equal(c.desktopMode(s), 'overlay');
@@ -74,14 +74,14 @@ test('G154: with the overlay chosen, placements and open questions are drawn ove
   assert.deepEqual(drawn.at(-1), []);
 });
 
-test('G154: a driver without an overlay (Mac, Linux) cannot choose it; a browser session has its page overlay', async (t) => {
+test('a driver without an overlay (Mac, Linux) cannot choose it; a browser session has its page overlay', async (t) => {
   const { c, s } = desktop(t, false);
   await assert.rejects(c.setDesktopMode(s, 'overlay'), /draws no overlay/);
   const page = { ...s, id: 's2', kind: 'browser', page: {} } as unknown as Session;
   await assert.rejects(c.setDesktopMode(page, 'overlay'), /browser session/);
 });
 
-test('G154: the desktopGuide setting is inherited (here from the environment layer); guide.mode chooses per session', async (t) => {
+test('the desktopGuide setting is inherited (here from the environment layer); guide.mode chooses per session', async (t) => {
   const { checkSettings } = await import('../steps/index.ts');
   const { guideMode } = await import('./ops.ts');
   assert.deepEqual(checkSettings({ desktopGuide: 'overlay' }, 'the master block'), {

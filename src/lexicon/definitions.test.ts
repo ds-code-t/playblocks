@@ -140,7 +140,7 @@ test('row 7: the most specific definition wins: variant, type, profile, global',
   }
 });
 
-test('row 3: as written switches off the clean-up of spacing, per comparison or as the run default (held 2026-12-12 02:14)', async () => {
+test('row 3: as written switches off the clean-up of spacing, per comparison or as the run default', async () => {
   const all = [{ type: 'Cell', text: 'Order  DONE' }];
   assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE'), true);
   assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE', { modifier: 'precisely' }), false);

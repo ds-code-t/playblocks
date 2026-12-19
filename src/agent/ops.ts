@@ -919,7 +919,7 @@ const evalOp = defineOp({
           'intrusiveness.agents may be quiet here (or intrusiveness.never on), so only snapshot and evidence read the page',
       });
     if (i.pure) {
-      const { pureEval } = await import('./phase70.ts');
+      const { pureEval } = await import('./livepage.ts');
       return { value: await pureEval(s, i.js) };
     }
     // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is

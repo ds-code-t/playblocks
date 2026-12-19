@@ -2,7 +2,8 @@
 //
 // 1. No file points to a file that does not exist: a path written from a top folder of the repository
 //    (`docs/plan.md`, `src/steps/run.ts`) and a relative Markdown link both name a file that is there.
-// 2. The hand-written docs (AGENTS.md, README.md, docs/, guide/, the module and example READMEs)
+// 2. The hand-written docs (AGENTS.md, README.md, docs/ with the board's README, guide/, the module
+//    and example READMEs)
 //    describe the present: none holds a history word.
 // 3. Every step sentence in examples/, guide/ and the hand-written docs is read by the grammar in
 //    force for it: each example project's own (its grammar.json and profiles, the grammar the blocks
@@ -37,6 +38,8 @@
 //    - A hole. `...` or `…` stands for one piece that is not written. A piece with holes reads when
 //      it reads with each hole filled by the grammar's own shortest example of one of its kinds
 //      (`Row` for a thing, `"Save"` for a value, `scroll` for a step, `exists` for a claim, …).
+// 5. A source file's name, a comment and a test's name carry no build's label (a number in the
+//    name; a date, a build's number or a decision id in the words): `scripts/leftover-labels.ts`.
 //
 // Usage: node scripts/check-leftovers.ts [root]. Exits non-zero and lists each problem.
 import { execFileSync } from 'node:child_process';
@@ -58,6 +61,7 @@ import {
 } from '../src/steps/index.ts';
 import { registerCategory } from '../src/describe/index.ts';
 import { parseSpec, stepsInScope } from '../src/workbench/spec.ts';
+import { labelledComments, labelledNames } from './leftover-labels.ts';
 
 const posix = (p: string): string => p.split(sep).join('/');
 
@@ -73,9 +77,11 @@ function repoFiles(root: string): string[] {
     .filter((f) => f && existsSync(join(root, f)));
 }
 
-/** Folders whose files are not ours to check: the board's chat log, vendored and built code. */
+/** Folders whose files are not ours to check: the board's chat logs and messages, vendored and built code. */
 const NOT_OURS = (f: string): boolean =>
-  f.startsWith('docs/board/') ||
+  f.startsWith('docs/board/chats/') ||
+  f.startsWith('docs/board/messages/') ||
+  f.startsWith('docs/board/claims/') ||
   f.includes('/vendor/') ||
   f.startsWith('dist/') ||
   f.includes('node_modules/');
@@ -770,6 +776,8 @@ export async function checkLeftovers(
     rules: [
       { rule: 'a file points to a file that does not exist', problems: missingFiles(root, files) },
       { rule: 'a hand-written doc holds a history word', problems: historyWords(root, files) },
+      { rule: "a source file's name carries a build's label", problems: labelledNames(files) },
+      { rule: "a comment or a test's name carries a build's label", problems: labelledComments(root, files) },
       {
         rule: 'a step sentence in examples/, guide/ or a hand-written doc is not read by the grammar in force for it',
         problems: read.sentences,

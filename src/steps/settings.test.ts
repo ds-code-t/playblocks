@@ -271,7 +271,7 @@ test('masking settings: maskScreenshots on by default; maskShortValues masks sho
   });
 });
 
-test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one (R12-9)', async () => {
+test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one', async () => {
   const { unknownEnv } = await import('./settings.ts');
   assert.deepEqual(
     unknownEnv({

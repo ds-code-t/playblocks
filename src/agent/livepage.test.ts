@@ -9,10 +9,10 @@ import {
   HEAP_CAP,
   installRoute,
   logpointCondition,
-  phase70Ops,
+  livePageOps,
   ruleNote,
   summariseHeap,
-} from './phase70.ts';
+} from './livepage.ts';
 
 const HEAP = {
   snapshot: {
@@ -75,7 +75,7 @@ test('mem.diff names the classes that grew', () => {
 });
 
 test('mem.diff the operation compares two class lists', async () => {
-  const diff = phase70Ops.find((o) => o.name === 'mem.diff');
+  const diff = livePageOps.find((o) => o.name === 'mem.diff');
   assert.ok(diff);
   const reg = new Registry();
   reg.add(diff);
@@ -88,7 +88,7 @@ test('mem.diff the operation compares two class lists', async () => {
 });
 
 test('net.mock, net.block, net.throttle, net.rules and net.clear own only their handlers', async () => {
-  const names = phase70Ops.map((o) => o.name);
+  const names = livePageOps.map((o) => o.name);
   for (const name of ['net.mock', 'net.block', 'net.throttle', 'net.rules', 'net.clear'])
     assert.ok(names.includes(name), name);
   const handlers: ((route: {
@@ -134,7 +134,7 @@ test('net.mock, net.block, net.throttle, net.rules and net.clear own only their 
 });
 
 test('logpoint.list and logpoint.drop are operations, and a late pageerror keeps the locals', () => {
-  const names = phase70Ops.map((o) => o.name);
+  const names = livePageOps.map((o) => o.name);
   for (const name of ['logpoint.set', 'logpoint.list', 'logpoint.drop', 'mem.snapshot', 'mem.counters'])
     assert.ok(names.includes(name), name);
   const s = {

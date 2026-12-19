@@ -28,7 +28,7 @@ test('a failure names what was expected, what was there, a close name, and the s
   assert.match(t, /at tests\/a\.spec\.ts:7/);
 });
 
-test('Playwright exiting without a report says why, with a fix for a missing package (R8-16)', async () => {
+test('Playwright exiting without a report says why, with a fix for a missing package', async () => {
   const { noReport } = await import('./runner.ts');
   const out = [
     'node:internal/modules/package_json_reader:255',
@@ -45,7 +45,7 @@ test('Playwright exiting without a report says why, with a fix for a missing pac
   assert.match(noReport(2, 'Error: boom\nmore').possibleCause ?? '', /npx playwright test/);
 });
 
-test('a report whose tests could not load is a configuration error, not "0 failed, 0 passed" (R9-9)', async () => {
+test('a report whose tests could not load is a configuration error, not "0 failed, 0 passed"', async () => {
   const { loadError } = await import('./runner.ts');
   const noTests = { stats: { expected: 0, unexpected: 0, flaky: 0, skipped: 0 } };
   // Playwright's own report when a spec imports a package that is not installed.
@@ -85,7 +85,7 @@ test('a report whose tests could not load is a configuration error, not "0 faile
   assert.equal(loadError({ stats: { expected: 3, unexpected: 1 }, errors: [] }, 1), undefined);
 });
 
-test('a missing @playwright/test at CLI start is E_CONFIG with the install line (R9-9)', async () => {
+test('a missing @playwright/test at CLI start is E_CONFIG with the install line', async () => {
   const { toErrorInfo } = await import('../registry/index.ts');
   const e = Object.assign(
     new Error(
@@ -105,7 +105,7 @@ test('a missing @playwright/test at CLI start is E_CONFIG with the install line 
   assert.equal(toErrorInfo(other).code, 'E_INTERNAL');
 });
 
-test('a web server that did not start says what it printed; a missing spec file is named (R10-3)', async () => {
+test('a web server that did not start says what it printed; a missing spec file is named', async () => {
   const { loadError } = await import('./runner.ts');
   const noTests = { stats: { expected: 0, unexpected: 0 } };
   const out = [
@@ -133,7 +133,7 @@ test('a web server that did not start says what it printed; a missing spec file 
   assert.match(gone!.message, /No tests found \(not found: tests\/nothing-here\.spec\.ts\)/);
 });
 
-test('runTiming splits a run into start, first test, setup, tests and after (round 10, R10-4)', () => {
+test('runTiming splits a run into start, first test, setup, tests and after', () => {
   const at = (ms: number) => new Date(1_000_000 + ms).toISOString();
   const report = {
     stats: { startTime: at(1500) },
@@ -185,7 +185,7 @@ test('runTiming splits a run into start, first test, setup, tests and after (rou
   assert.deepEqual(runTiming({}, 0, 42), { totalMs: 42 });
 });
 
-test("a failure's Possible cause: line stays in the CLI's text, as Did you mean does (CS 60; Casita retest, round 3)", () => {
+test("a failure's Possible cause: line stays in the CLI's text, as Did you mean does", () => {
   const message =
     'PbError: the element is not shown yet: a person would first click the "Two" Tab\nPossible cause: the test does not click the "Two" Tab first, and the setting reveal keeps steps from doing it on their own (reveal: { select: true } would allow it)';
   assert.match(

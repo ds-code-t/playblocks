@@ -4,7 +4,7 @@ import type { OpContext } from '../registry/index.ts';
 import { nodeFp, Snapshot } from '../snapshot/index.ts';
 import { sessionLean, snap } from './ops.ts';
 
-test('snap views by query and lean defaults (Dan, voice, 2026-12-14 11:32)', async () => {
+test('snap views by query and lean defaults', async () => {
   const page = new Snapshot({
     v: 1,
     kind: 'browser',

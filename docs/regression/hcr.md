@@ -517,7 +517,7 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 - Steps: P selects one step (only "Play from here" shows), plays from it; selects two of three steps and plays the selection; during a slow run presses Pause, Continue, Stop. A: `trail.state`, `test --only`, `pause.request`.
 - Pass: the steps before the playhead and after the selection do not run; the run reports passed; the current step is drawn strongest and the two before it dimmer; A's reads agree.
 
-**PB-HCR-79 The project overview (P)** — `src/workbench/overview.e2e.ts`, `ui2026.e2e.ts`
+**PB-HCR-79 The project overview (P)** — `src/workbench/overview.e2e.ts`, `masterblock.e2e.ts`
 - Steps: P opens a test, then View ▸ Project overview.
 - Pass: the test opens on its own, with no master block around it; the overview is a tab of its own with PlayBlocks' defaults above the master block, Playwright's options in its top slot and one line per test inside it; the Profile tab shows Playwright's options; the test file is never written with any of it.
 
@@ -643,12 +643,12 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | Placements follow scroll, resize, re-render; lost target reported | covered by `src/workbench/overlay.e2e.ts`: "placements follow scroll, resize, and re-render, stay still otherwise, and report a lost target" and "a placement finds its element again after a re-render, and is marked lost when it is gone" |
 | The overlay over a modal dialog and on strict CSP pages | covered by `src/workbench/overlay.e2e.ts`: "the panel works over an open modal dialog and goes back when it closes" and "the overlay works on a page with a strict CSP and Trusted Types" |
 | Typing in the panel does not reach the page | covered by `src/workbench/overlay.e2e.ts`: "typing in the panel does not trigger page shortcuts" |
-| The overlay comes back after a reload or navigation, with chat and placements | covered by `src/workbench/round8.e2e.ts`: open questions come back after a reload and a navigation; a comment and a label are drawn only on their page and found again on returning (R8-9); one panel in the top frame only (R8-3) |
+| The overlay comes back after a reload or navigation, with chat and placements | covered by `src/workbench/overlaypanel.e2e.ts`: open questions come back after a reload and a navigation; a comment and a label are drawn only on their page and found again on returning (R8-9); one panel in the top frame only (R8-3) |
 | Own UI is not recorded (panel clicks, chat typing during recording) | covered by `scripts/hcr-run.ts` (PB-HCR-75): the person types in the composer and sends while recording; only the page steps are recorded |
 | The agent's own input is not taken for the person's | covered by `src/workbench/channel.e2e.ts`: the agent's own input is not recorded and does not advance a walkthrough |
 | A JavaScript dialog does not hang the session or the overlay | covered by `scripts/hcr-run.ts` (PB-HCR-35): `snap` names the dialog, `chat send` answers at once (it hung for 20 s before 2026-12-14 evening), `dialog accept` closes it and the panel catches up; and `src/agent/dialog.test.ts` |
 | The browser closes under a session (the person closes it, or it crashes) | covered by `scripts/hcr-run.ts` (PB-HCR-40): `snap` fails at once with "the page of session s1 was closed" and `session list` marks it `closed`; and `src/agent/dialog.test.ts` |
-| A second `record start` returns only the new steps | covered by `src/workbench/round8.e2e.ts`: the agent records, then the person starts again with the panel's Record button: the old steps are gone, and a click inside an iframe is recorded (R8-12) |
+| A second `record start` returns only the new steps | covered by `src/workbench/overlaypanel.e2e.ts`: the agent records, then the person starts again with the panel's Record button: the old steps are gone, and a click inside an iframe is recorded (R8-12) |
 | Shadow roots, frames, masked passwords, act by ref | covered by `src/driver-browser/driver.e2e.ts`: "capture flattens shadow roots, stitches frames, masks passwords, and acts by ref" |
 | One process for CLI, MCP, Workbench, and dashboard | covered by `src/dashboard/onehub.e2e.ts`: "the CLI, MCP, the Workbench, and the dashboard share one process" and "an MCP server with no hub running becomes the hub, and CLI calls use it" |
 | Generated pages reach only registry ops | covered by `src/workbench/browserui.e2e.ts`: "a generated page reaches registry ops and the stream, and nothing else" |
@@ -660,11 +660,11 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | App windows use installed Chrome or Edge | covered by `src/workbench/window.test.ts`: "app windows use the installed Chrome or Edge with --app and their own profile" |
 | Desktop ops on a recorded Notepad tree | covered by `src/driver-windows/windows.test.ts`: "the same agent operations work on a desktop session (recorded Notepad)" and the other driver tests (offline, recorded trees); the live PowerShell backend is **not covered** by any automated test: W01 to W03 stand in until a Windows CI test can drive Notepad |
 | A desktop `pb()` or `step` sentence | covered by `src/workbench/browserui.e2e.ts`: "step sentences run through the driver (the way desktop steps run)" (browser driver); live Windows is W02 |
-| The panel is dragged, resized, popped out and back; nothing on it reaches the page; it answers quickly | covered by `src/workbench/panel36.e2e.ts` (headless: the Picture-in-Picture path runs where the browser has it, else the chat-window path); HCR-41 to 44 check them headed |
-| Magnifier, palette, pretend cursor, "Do it for me" | covered by `src/workbench/tools37.e2e.ts`; HCR-45 to 48 check them with a person's eyes |
-| The agent drives the Workbench and the dashboard | covered by `src/workbench/gui38.e2e.ts`; HCR-49 to 52 |
+| The panel is dragged, resized, popped out and back; nothing on it reaches the page; it answers quickly | covered by `src/workbench/chatpanel.e2e.ts` (headless: the Picture-in-Picture path runs where the browser has it, else the chat-window path); HCR-41 to 44 check them headed |
+| Magnifier, palette, pretend cursor, "Do it for me" | covered by `src/workbench/pointingtools.e2e.ts`; HCR-45 to 48 check them with a person's eyes |
+| The agent drives the Workbench and the dashboard | covered by `src/workbench/agentwindow.e2e.ts`; HCR-49 to 52 |
 | The consumer project as the regression (every control, service calls, nesting, parallel workers) | covered by `src/config/consumer.e2e.ts` (runs the whole project); HCR-53 |
 | CLI reply time while other clients run | covered by `scripts/hcr-run.ts` (PB-HCR-76): 20 forwarded `chat send` calls while 10 `snap` calls run, each under 1.5 s (median 27 to 48 ms on the 2-core Linux workspace) |
 
 Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
-| One test per work area; play, selection and the trail; the master block; the pill magnifier; given lines; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `steps34.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |
+| One test per work area; play, selection and the trail; the master block; the pill magnifier; given lines; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `stepblocks.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |

@@ -12,7 +12,7 @@ async function launch(): Promise<Browser> {
   return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 }
 
-test('G136: a label wrapped round a dropdown names it by its own words, not the options', async () => {
+test('a label wrapped round a dropdown names it by its own words, not the options', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -32,7 +32,7 @@ test('G136: a label wrapped round a dropdown names it by its own words, not the 
   }
 });
 
-test('G139: "x" in a class name is no close sign; the drawn glyph and icon names still are', async () => {
+test('"x" in a class name is no close sign; the drawn glyph and icon names still are', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -52,7 +52,7 @@ test('G139: "x" in a class name is no close sign; the drawn glyph and icon names
   }
 });
 
-test('G137: Selection, Dropdown selection, and an Option is displayed when a person could pick it', async () => {
+test('Selection, Dropdown selection, and an Option is displayed when a person could pick it', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -79,7 +79,7 @@ test('G137: Selection, Dropdown selection, and an Option is displayed when a per
   }
 });
 
-test('G138, G147: named variants, lowercase_Type in steps, sub-definitions never named', async () => {
+test('named variants, lowercase_Type in steps, sub-definitions never named', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -119,7 +119,7 @@ test('G138, G147: named variants, lowercase_Type in steps, sub-definitions never
   }
 });
 
-test('G140: each state gives the same answer as a filter and as a check', async () => {
+test('each state gives the same answer as a filter and as a check', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -167,7 +167,7 @@ test('G140: each state gives the same answer as a filter and as a check', async 
   }
 });
 
-test('G129, G145, G146: Main Area, look everywhere, built-in profiles per frame', async () => {
+test('Main Area, look everywhere, built-in profiles per frame', async () => {
   const browser = await launch();
   const { ensurePacks, packsNow, profilesPerFrame } = await import('./packs.ts');
   const { profile } = await import('./settings.ts');

@@ -4,7 +4,7 @@ import { devtoolsOps } from './devtools.ts';
 import { dialogOp, stepOp } from './drivestep.ts';
 import { hostOps } from './hostops.ts';
 import { ops as agentOps } from './ops.ts';
-import { phase70Ops } from './phase70.ts';
+import { livePageOps } from './livepage.ts';
 
 export {
   createHost,
@@ -24,4 +24,4 @@ export { locate, revealNode, sessionsOf } from './ops.ts';
 export { attachAttention } from './attention.ts';
 export { matchesView, viewSentence } from './views.ts';
 export { type Session, SessionManager } from './sessions.ts';
-export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...phase70Ops, ...certOps, stepOp, dialogOp];
+export const ops = [...agentOps, ...hostOps, ...devtoolsOps, ...livePageOps, ...certOps, stepOp, dialogOp];

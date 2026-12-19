@@ -35,7 +35,7 @@ test('schemas and tool lists', async () => {
   assert.ok(!full.includes('host_serve'));
 });
 
-test('the human tool list has what ask needs, and a tool outside the tier says so (R8-14)', async () => {
+test('the human tool list has what ask needs, and a tool outside the tier says so', async () => {
   const { PassThrough } = await import('node:stream');
   const { serveMcp } = await import('./index.ts');
   const reg = await loadRegistry();

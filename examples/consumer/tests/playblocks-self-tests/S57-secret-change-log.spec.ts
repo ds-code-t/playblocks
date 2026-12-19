@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 
-test('a secret field keeps no past values, and the log is not on the page (R12-1)', async ({ page }) => {
+test('a secret field keeps no past values, and the log is not on the page', async ({ page }) => {
   await pb('navigate to the "Kitchen" Page');
   expect(page.url()).toContain('kitchen');
   await pb('enter "hunter2-r12" into the "Password" Textbox');
@@ -81,7 +81,7 @@ const THIEF = () => {
   setInterval(tryAll, 50);
 };
 
-test('a known secret typed into a plain field is not kept, and a page script cannot get the log (R13-2, R14-1)', async ({ page }) => {
+test('a known secret typed into a plain field is not kept, and a page script cannot get the log', async ({ page }) => {
   await page.addInitScript(THIEF);
   await pb('navigate to the "Kitchen" Page');
   expect(await page.evaluate(() => Array.isArray((window as unknown as { __stolen?: unknown }).__stolen))).toBe(true);

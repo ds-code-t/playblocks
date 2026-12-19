@@ -47,7 +47,7 @@ async function workbench(t: { after(fn: () => void | Promise<void>): void }, url
   return { ok, page };
 }
 
-test('fields named by their label, labelledby or title are secret: recording and snapshot (R10-1)', async (t) => {
+test('fields named by their label, labelledby or title are secret: recording and snapshot', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base}/login`);
   await ok('record', 'start');
@@ -68,7 +68,7 @@ test('fields named by their label, labelledby or title are secret: recording and
   assert.ok(snap.includes('v-plain'), 'the plain field keeps its value');
 });
 
-test('a placement is drawn after pushState and a reload, and back with a new query (R10-2)', async (t) => {
+test('a placement is drawn after pushState and a reload, and back with a new query', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base}/login`);
   await ok(

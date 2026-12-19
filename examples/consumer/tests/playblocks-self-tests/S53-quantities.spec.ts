@@ -32,7 +32,7 @@ test('actions on several elements: any does nothing when there is none; a plural
   await expect(pb('click Checkboxes', { timeout: 500 })).rejects.toThrow(/means more than one; 1 found/);
 });
 
-test('every and all need at least one element, in checks and actions (2026-12-05)', async () => {
+test('every and all need at least one element, in checks and actions', async () => {
   // A page that has none (or has not drawn them yet) never passes "every".
   await expect(pb('ensure every Missing Button is visible', { timeout: 500 })).rejects.toThrow(
     /was found, and every needs at least one/,

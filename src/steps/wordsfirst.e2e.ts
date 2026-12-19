@@ -212,7 +212,7 @@ test('in every Row, the rest of the sentence runs once in each', async (t) => {
   assert.deepEqual(await page.locator('button').allTextContents(), ['done', 'done']);
 });
 
-test('profiles: a profile in force by the setting, its type branching by the matched variant (G116)', async (t) => {
+test('profiles: a profile in force by the setting, its type branching by the matched variant', async (t) => {
   const { mkdirSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(join(tmpdir(), 'pb-prof-e2e-'));

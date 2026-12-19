@@ -50,7 +50,7 @@ test('capture flattens shadow roots, stitches frames, masks passwords, and acts 
   }
 });
 
-test('a page with classic scrollbars reveals a far element by scrolling, not by growing the window (R8-2)', async () => {
+test('a page with classic scrollbars reveals a far element by scrolling, not by growing the window', async () => {
   const ch = detectBrowsers()[0];
   // Headless Chrome hides scrollbars; showing them gives the classic ones a headed window has.
   const browser = await chromium.launch({

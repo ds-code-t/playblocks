@@ -61,7 +61,7 @@ const o = (page: Page, sel: string) => page.locator(`[data-pb-overlay] ${sel}`);
 const fromHost = (page: Page, msg: Record<string, unknown>) =>
   page.evaluate((m) => (window as any).__pbFromHost(m), msg);
 
-test('one panel, in the top frame only, after reloads and navigation (R8-3)', async (t) => {
+test('one panel, in the top frame only, after reloads and navigation', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -90,7 +90,7 @@ test('one panel, in the top frame only, after reloads and navigation (R8-3)', as
   }
 });
 
-test('while the agent drives, text that arrives without keys is held back too (R8-6)', async (t) => {
+test('while the agent drives, text that arrives without keys is held back too', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -115,7 +115,7 @@ test('while the agent drives, text that arrives without keys is held back too (R
   }
 });
 
-test('chat dock brings the panel back from a Picture-in-Picture window (R8-10)', async (t) => {
+test('chat dock brings the panel back from a Picture-in-Picture window', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -139,7 +139,7 @@ test('chat dock brings the panel back from a Picture-in-Picture window (R8-10)',
   }
 });
 
-test('a comment lets clicks through and says what it covers; shadow and frame targets (R8-11, R8-13)', async (t) => {
+test('a comment lets clicks through and says what it covers; shadow and frame targets', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -220,7 +220,7 @@ test('an open panel dragged far off screen comes back whole (R8-19b)', async (t)
   }
 });
 
-test('a closed panel keeps its bar on screen when the window gets smaller (R11-5)', async (t) => {
+test('a closed panel keeps its bar on screen when the window gets smaller', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -245,7 +245,7 @@ test('a closed panel keeps its bar on screen when the window gets smaller (R11-5
   }
 });
 
-test('questions and placements across reloads and pages; recording from the panel and in frames (R8-9, R8-12)', async (t) => {
+test('questions and placements across reloads and pages; recording from the panel and in frames', async (t) => {
   const url = await serve(t);
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), overlay: 'open' });

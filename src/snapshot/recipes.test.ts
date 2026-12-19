@@ -14,7 +14,7 @@ test('composite recipes: a name, or a name with parts changed (K5)', () => {
   assert.throws(() => recipeOf('huge'), /no composite recipe "huge"/);
 });
 
-test('recipes choose their sources through the picker; slow pages step down (Dan, 2026-12-06 00:22)', async () => {
+test('recipes choose their sources through the picker; slow pages step down', async () => {
   const { sourcesFor, RECIPES } = await import('./recipes.ts');
   const step = sourcesFor(RECIPES.step, { surface: 'browser', engine: 'chromium', tier: 'page' });
   assert.ok(step.use.includes('dom'));

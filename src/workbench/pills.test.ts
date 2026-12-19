@@ -138,7 +138,7 @@ test('tree paths backtick awkward names; list pills split items', () => {
   assert.deepEqual(P.listItems('["a", "b,c", 3]'), ['"a"', '"b,c"', '3']);
 });
 
-test('a true-or-false pill carries its own rule (Dan, 2026-12-03)', () => {
+test('a true-or-false pill carries its own rule', () => {
   for (const [t, truth] of [
     ['{{$truthy(loggedIn)}}', 'truthy'],
     ['{{$hasValue($default(note, "x"))}}', 'hasValue'],
@@ -155,7 +155,7 @@ test('a true-or-false pill carries its own rule (Dan, 2026-12-03)', () => {
   assert.equal(resolve('{{$hasNoValue(" ")}}', { values: {} }), true);
 });
 
-test('"as JSON text" is the outermost wrapper of a pill (Dan, 2026-12-03)', () => {
+test('"as JSON text" is the outermost wrapper of a pill', () => {
   const t = '{{$jsonText($default(order, "x"))}}';
   const p = P.parse(t);
   assert.equal(p.asJson, true);
@@ -213,14 +213,14 @@ test('the value-style dictionary: where a value comes from and whether it can ch
     assert.ok(S.STYLES[id]?.help, id);
 });
 
-test('only a real template is a pill: whitespace just inside a brace or a line break is plain text (batch 9)', () => {
+test('only a real template is a pill: whitespace just inside a brace or a line break is plain text', () => {
   assert.equal(P.parse('{{price}}').kind, 'ref');
   assert.equal(P.parse('{{price * 2}}').kind !== 'plain' && P.parse('{{price * 2}}').kind !== 'mixed', true);
   for (const t of ['{{ price }}', '{{price }}', '{{ price}}', '{{pri\nce}}'])
     assert.notEqual(P.parse(t).kind, 'ref', t);
 });
 
-test('G164: tagged literals show as pills labelled with their tag; a mask never shows its text', () => {
+test('tagged literals show as pills labelled with their tag; a mask never shows its text', () => {
   const L = (globalThis as unknown as { pbPills: { look(t: string): { family: string; label: string } } })
     .pbPills;
   assert.deepEqual([L.look('[~raw: {{x}}~]').family, L.look('[~raw: {{x}}~]').label], ['raw', 'raw: {{x}}']);

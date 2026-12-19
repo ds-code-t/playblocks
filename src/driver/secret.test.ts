@@ -104,7 +104,7 @@ const NAMED: [Record<string, string>, string | undefined, string | undefined, bo
   [{ name: 'pin_code' }, undefined, undefined, true],
 ];
 
-test('secret fields are named by their label, labelledby and title too, not by false friends (R10-1)', () => {
+test('secret fields are named by their label, labelledby and title too, not by false friends', () => {
   for (const [attrs, label, by, want] of NAMED)
     assert.equal(
       isSecretField(field(attrs, '', { label, by })),
@@ -153,7 +153,7 @@ test('R11: words of one source never run into the next; aria-labelledby inside a
   assert.equal(isSecretField(f({ 'aria-labelledby': 'l1' }, root)), true);
 });
 
-test('secret-looking fields by definitions (G120): the built-ins referenced, removed, replaced or added to', async () => {
+test('secret-looking fields by definitions: the built-ins referenced, removed, replaced or added to', async () => {
   const { isSecretFieldBy, SECRET_FIELD_DEFAULTS } = await import('./secret.ts');
   const f = (a: Record<string, string>) => ({
     nodeType: 1,

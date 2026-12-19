@@ -412,7 +412,7 @@ test('XPath engine choice ignores words inside string literals', async () => {
   assert.equal(xpathEngine("//a[matches(@href, 'x')]")?.engine, 'xpath3');
 });
 
-test('scrolling never needs a negative range: a page a scrollbar narrower than the window (R8-2)', async () => {
+test('scrolling never needs a negative range: a page a scrollbar narrower than the window', async () => {
   const { scrollDelta } = await import('./snapshot.ts');
   // 1265 px of page in a 1280 px window: the sideways range is 0, not -15, and nothing moves.
   assert.equal(
@@ -455,7 +455,7 @@ test('an element in no row is found again inside its group, the box around it fo
   assert.ok(replay(gone, after));
 });
 
-test('G131: the focus mode: a mini composite of an element or region, linked to its parent, refs kept', async (t) => {
+test('the focus mode: a mini composite of an element or region, linked to its parent, refs kept', async (t) => {
   const { focusOf } = await import('./index.ts');
   const { focusOp } = await import('./ops.ts');
   assert.equal(focusOp.name, 'snapshot.focus');

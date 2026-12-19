@@ -83,7 +83,7 @@ async function overlayPage(
 const fromHost = (page: Page, msg: Record<string, unknown>) =>
   page.evaluate((m) => (window as any).__pbFromHost(m), msg);
 
-test('the recorder keeps a numeric zip code and hides a one-time code, by whole words (R9-1)', async (t) => {
+test('the recorder keeps a numeric zip code and hides a one-time code, by whole words', async (t) => {
   const base = await serve(t);
   const { page, sent } = await overlayPage(`${base}/form`);
   try {
@@ -125,7 +125,7 @@ async function workbench(t: { after(fn: () => void | Promise<void>): void }, url
 const frameText = (page: Page, frame: string, sel: string) =>
   page.frameLocator(`#${frame}`).locator(sel).textContent();
 
-test('the shield holds the person back inside frames, same origin and another (R9-2)', async (t) => {
+test('the shield holds the person back inside frames, same origin and another', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base.replace('localhost', '127.0.0.1')}/framed`);
   for (const f of ['same', 'cross']) await page.frameLocator(`#${f}`).locator('#b').waitFor();
@@ -155,7 +155,7 @@ test('the shield holds the person back inside frames, same origin and another (R
   }
 });
 
-test('the shield takes back what an input method composes (R9-2)', async (t) => {
+test('the shield takes back what an input method composes', async (t) => {
   const base = await serve(t);
   const { page } = await overlayPage(`${base}/form`);
   try {
@@ -178,7 +178,7 @@ test('the shield takes back what an input method composes (R9-2)', async (t) => 
   }
 });
 
-test('recording in frames: the agent left out, keys kept, names as clicked (R9-3, R9-7, R9-8)', async (t) => {
+test('recording in frames: the agent left out, keys kept, names as clicked', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base.replace('localhost', '127.0.0.1')}/framed`);
   for (const f of ['same', 'cross']) await page.frameLocator(`#${f}`).locator('#b').waitFor();
@@ -205,7 +205,7 @@ test('recording in frames: the agent left out, keys kept, names as clicked (R9-3
   assert.ok(steps.includes('click the "Same save" Button'), `the name as clicked, in a frame: ${text}`);
 });
 
-test('a person editing the field the agent typed in is recorded (R9-8)', async (t) => {
+test('a person editing the field the agent typed in is recorded', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base.replace('localhost', '127.0.0.1')}/framed`);
   await ok('record', 'start');
@@ -219,7 +219,7 @@ test('a person editing the field the agent typed in is recorded (R9-8)', async (
   assert.ok(steps.includes('enter "agent and me" into the "Search" Textbox'), JSON.stringify(steps));
 });
 
-test('placements stay through pushState and a new query, and leave on a new page (R9-4)', async (t) => {
+test('placements stay through pushState and a new query, and leave on a new page', async (t) => {
   const base = await serve(t);
   const { ok, page } = await workbench(t, `${base.replace('localhost', '127.0.0.1')}/framed`);
   await ok(
@@ -250,7 +250,7 @@ test('placements stay through pushState and a new query, and leave on a new page
   assert.equal(list[0].away, true, JSON.stringify(list));
 });
 
-test('comment covers are measured where Floating UI puts the card (R9-5)', async (t) => {
+test('comment covers are measured where Floating UI puts the card', async (t) => {
   const base = await serve(t, {
     '/edge': `<!doctype html><title>Edge</title>
       <button id="corner" style="position:absolute;left:0;top:0;width:260px;height:120px">Corner</button>
@@ -281,7 +281,7 @@ test('comment covers are measured where Floating UI puts the card (R9-5)', async
   }
 });
 
-test('an open panel comes back on screen after a reload and after a drag (R9-6)', async (t) => {
+test('an open panel comes back on screen after a reload and after a drag', async (t) => {
   const base = await serve(t);
   const { page } = await overlayPage(`${base}/form`);
   const inside = async () => {

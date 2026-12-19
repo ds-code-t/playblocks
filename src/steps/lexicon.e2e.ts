@@ -148,7 +148,7 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   assert.equal(await logOf(page), 'Save;Save;Save;Save;');
 });
 
-test('the how-many words on a page (held 2026-12-11): some, counts, the only, a counted loop', async (t) => {
+test('the how-many words on a page: some, counts, the only, a counted loop', async (t) => {
   const { browser, page } = await open();
   t.after(() => browser.close());
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });
@@ -240,7 +240,7 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   assert.equal(await logOf(page), 'Add;Save;Add;Save;Add;Save;');
 });
 
-test('the failure-mode slot on a page (held 2026-12-11 09:44): verify and try before a step, if verified, if able to', async (t) => {
+test('the failure-mode slot on a page: verify and try before a step, if verified, if able to', async (t) => {
   const { browser, page } = await open();
   t.after(() => browser.close());
   const run = (s: string) => runSentence(page, s, { timeout: 300 });
@@ -291,7 +291,7 @@ const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
 <section aria-label="Empty box"><div></div></section>
 <table aria-label="Facts"><tr><th>Weight</th><td>3 kg</td></tr><tr><th>Colour</th><td>Red</td></tr></table>`;
 
-test('what a comparison word reads on a page (held 2026-12-11 17:35): what the element holds', async (t) => {
+test('what a comparison word reads on a page: what the element holds', async (t) => {
   const { browser, page } = await open();
   t.after(() => browser.close());
   await page.setContent(HOLDS);
@@ -387,7 +387,7 @@ test('what a comparison word reads on a page (held 2026-12-11 17:35): what the e
   await ok('ensure the Cell containing "Plum" is visible');
 });
 
-test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is named, parentheses name the whole', async (t) => {
+test('as after anything on a page: the nearest thing is named, parentheses name the whole', async (t) => {
   const { browser, page } = await open();
   t.after(() => browser.close());
   await page.setContent(`<table>
@@ -421,7 +421,7 @@ test('as after anything on a page (held 2026-12-11 09:36): the nearest thing is 
   assert.equal(namedElement('x'), undefined);
 });
 
-test('as written on a page (held 2026-12-12 02:14): no clean-up of spacing', async (t) => {
+test('as written on a page: no clean-up of spacing', async (t) => {
   const { browser, page } = await open();
   t.after(() => browser.close());
   await page.setContent('<label>Note <input value="a  b"></label>');

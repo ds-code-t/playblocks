@@ -15,7 +15,7 @@ import {
   stepsFor,
 } from '../../scripts/platform-coverage.ts';
 
-test('G149: the shared element list on the grid zoo, the design-system page and the canvas app', async (t) => {
+test('the shared element list on the grid zoo, the design-system page and the canvas app', async (t) => {
   const browser = await launchChrome();
   t.after(() => browser.close());
   const steps = stepsFor(PLATFORMS_DIR, 'grid-zoo');
@@ -52,7 +52,7 @@ const EVERYDAY_MISSES: Record<string, string[]> = {
   teamchat: ['click the "2 replies" Button', 'click the "Send" Button'],
 };
 
-test('G150: every everyday kind of page, with its known misses only', async (t) => {
+test('every everyday kind of page, with its known misses only', async (t) => {
   const browser = await launchChrome();
   t.after(() => browser.close());
   for (const p of pagesIn(EVERYDAY_DIR)) {

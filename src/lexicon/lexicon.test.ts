@@ -341,7 +341,7 @@ describe('quantifiers: the worked table', () => {
     );
     assert.equal((await find(page, filtered('exactly', 2, ['terms', 'error', 'failed']))).length, 0);
   });
-  test('is: with a value, is the (the same element), is a as a filter (held 2026-12-11 10:06, 10:49)', async () => {
+  test('is: with a value, is the (the same element), is a as a filter', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -379,7 +379,7 @@ describe('quantifiers: the worked table', () => {
     assert.deepEqual(await find(page, 'Row that is not a Cell'), ['Open', 'Closed']);
     assert.deepEqual(await find(page, 'Cell that is a Row'), []);
   });
-  test('where the identifier is the long form of the text in front of a type (locked 2026-12-12 01:45)', async () => {
+  test('where the identifier is the long form of the text in front of a type', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -413,7 +413,7 @@ describe('quantifiers: the worked table', () => {
     );
     assert.equal((await check(page, 'the 2nd Textbox is not the "Name" Textbox')).pass, true);
   });
-  test('is asserts a value, a state, or the type of its owner; a comparison word takes a kind of value (Dan, 2026-12-11 22:06, 22:09)', async () => {
+  test('is asserts a value, a state, or the type of its owner; a comparison word takes a kind of value', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -465,7 +465,7 @@ describe('quantifiers: the worked table', () => {
     assert.equal(holdsKind('contains', 'wait 5 seconds then retry', 'duration'), true);
     assert.throws(() => isOfValueType('x', 'label'), /cannot be asked/);
   });
-  test('a unit after a number: the units of a duration are its variants (held 2026-12-11 09:30)', async () => {
+  test('a unit after a number: the units of a duration are its variants', async () => {
     const page = tree({
       type: 'Page',
       kids: [
@@ -559,7 +559,7 @@ describe('quantifiers inside a chain', () => {
   test('Row with no Cells checked: zero checked, empty rows too', async () => {
     assert.deepEqual(await find(page, rowWith('no', true)), ['e f', 'empty']);
   });
-  test('counts are taken after the filters (batch 26)', async () => {
+  test('counts are taken after the filters', async () => {
     assert.deepEqual(await find(page, 'every Row with exactly 1 checked Cell'), ['c d']);
     assert.deepEqual(await find(page, 'every Row with exactly 2 Cells and with no unchecked Cell'), ['a b']);
     assert.deepEqual(await find(page, 'every Row with at least 1 checked Cell'), ['a b', 'c d']);
@@ -578,13 +578,13 @@ describe('positions', () => {
     type: 'Page',
     kids: [row('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16')],
   });
-  test('ordinals filter first, then pick; #n picks first (batch 19)', async () => {
+  test('ordinals filter first, then pick; #n picks first', async () => {
     const page = tree({ type: 'Page', kids: [row('A1', 'x', 'A2'), row('y', 'A3')] });
     assert.deepEqual(await find(page, 'the 2nd Cell containing "A"'), ['A2']);
     assert.deepEqual(await find(page, 'Cell #2 containing "A"'), []);
     assert.equal((await check(page, 'Cell #2 contains "A"')).pass, false);
   });
-  test('ranges, from last, and reversed ranges (batch 18)', async () => {
+  test('ranges, from last, and reversed ranges', async () => {
     assert.deepEqual(await find(cells, 'the 1st to 3rd Cells'), ['1', '2', '3']);
     assert.deepEqual(await find(cells, 'the 2nd from last Cell'), ['15']);
     assert.deepEqual(await find(cells, 'the 3rd to 1st Cells'), ['3', '2', '1']);
@@ -595,7 +595,7 @@ describe('positions', () => {
     );
     assert.equal(warned.length, 1);
   });
-  test('every Nth, from either end, counting restarting in a range (batch 27)', async () => {
+  test('every Nth, from either end, counting restarting in a range', async () => {
     assert.deepEqual(await find(cells, 'every 2nd Cell'), ['2', '4', '6', '8', '10', '12', '14', '16']);
     assert.deepEqual(everyNth([1, 2, 3, 4, 5, 6], { n: 2, fromEnd: true }), [5, 3, 1]);
     assert.deepEqual(await find(cells, 'every 2nd Cell in the 3rd to last Cells'), [
@@ -609,7 +609,7 @@ describe('positions', () => {
     ]);
     assert.deepEqual(await find(cells, 'every 4th Cell in the 5th to last Cells'), ['8', '12', '16']);
   });
-  test('an ordinal inside a quantifier works per member (batch 26)', async () => {
+  test('an ordinal inside a quantifier works per member', async () => {
     const page = tree({ type: 'Page', kids: [row('a', 'b'), row('c', 'd'), row('e')] });
     assert.deepEqual(await find(page, 'the 2nd Cell in any Row'), ['b', 'd']);
     assert.deepEqual(await find(page, 'the 2nd Cell in the Rows'), ['b']);
@@ -627,7 +627,7 @@ describe('values, value types and relations', () => {
       row('5', '7'),
     ],
   });
-  test('after, between (batch 27)', async () => {
+  test('after, between', async () => {
     assert.deepEqual(await find(page, 'every Paragraph after the "Shipping" Heading'), ['p2']);
     assert.deepEqual(
       await find(page, 'every Paragraph between the "Billing" Heading and the "Shipping" Heading'),
@@ -664,7 +664,7 @@ describe('values, value types and relations', () => {
 
 // ---------- sentences ----------
 
-describe('loops, waits and limits (batch 28)', () => {
+describe('loops, waits and limits', () => {
   test('one quantified slot per step', () => {
     const q = (s: string) => parseQuery(s, P).query as Operand;
     assert.throws(() => checkQuantifiedSlots([q('every Card'), q('every Panel')], 'drag'), /two slots/);

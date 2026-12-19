@@ -1,5 +1,4 @@
-// The core of reading a step (Dan, 2026-12-13 17:18: "Integrate the project fully with the grammar
-// engine and template approach at its core"). A line is read by the grammar backbone, which alone
+// The core of reading a step. A line is read by the grammar backbone, which alone
 // says what may be written and what it means structurally; this file binds the one reading to the
 // runner's plan. Nothing here reads text: every decision is made on the reading tree.
 //

@@ -23,7 +23,7 @@ test("a live step's error is the reason, without Playwright's call log", () => {
   );
 });
 
-test('a page is its origin and path: query and hash changes are the same page (R10-2)', async () => {
+test('a page is its origin and path: query and hash changes are the same page', async () => {
   const { pageKey } = await import('./collab.ts');
   const a = 'http://127.0.0.1:8765/r10.html';
   for (const u of [`${a}?tab=3`, `${a}#x`, `${a}?x=1#y`]) assert.equal(pageKey(u), pageKey(a), u);

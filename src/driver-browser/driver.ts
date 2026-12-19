@@ -741,8 +741,8 @@ export class BrowserDriver implements Driver {
   async wait(c: WaitCondition, timeoutMs = this.timeout): Promise<void> {
     if ('ms' in c) return this.page.waitForTimeout(c.ms);
     if ('load' in c) return this.page.waitForLoadState(c.load, { timeout: timeoutMs });
-    // The page's own text: PlayBlocks' panel, labels and chat never satisfy a wait (round 8, R8-5;
-    // the same rule steps use).
+    // The page's own text: PlayBlocks' panel, labels and chat never satisfy a wait (the same rule
+    // steps use).
     await this.page
       .getByText(c.text)
       .and(this.page.locator(':not([data-pb-overlay], [data-pb-overlay] *)'))

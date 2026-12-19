@@ -36,7 +36,7 @@ test('check: it under a subjectless header is a save-time error at its line', as
   );
 });
 
-test('check: a guessed plural or word form is unsure until confirmed (G169)', async (t) => {
+test('check: a guessed plural or word form is unsure until confirmed', async (t) => {
   const cwd = tempDir(t, 'pb-forms-');
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
   writeFileSync(

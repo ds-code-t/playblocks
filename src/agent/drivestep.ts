@@ -322,7 +322,7 @@ export const stepOp = defineOp({
       if (!result.receipt) return diffLines.length ? [body, ...diffLines] : body;
       const r = result.receipt;
       // Loaded here so this file and the route table do not import each other at startup.
-      const routes = s.page && !blocked ? (await import('./phase70.ts')).ruleNote(s.page) : '';
+      const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
       const parts = [
         `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`,
         ...(routes ? [`routes=${routes}`] : []),

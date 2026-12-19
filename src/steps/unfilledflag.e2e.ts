@@ -12,7 +12,7 @@ async function launch(): Promise<Browser> {
   return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 }
 
-test('G158: a typed value still holding {{...}} goes on, is flagged, and a later failure names it', async (t) => {
+test('a typed value still holding {{...}} goes on, is flagged, and a later failure names it', async (t) => {
   const browser = await launch();
   t.after(async () => {
     clearLooseFlags();
@@ -35,7 +35,7 @@ test('G158: a typed value still holding {{...}} goes on, is flagged, and a later
   );
 });
 
-test('G148: hover-only content is not displayed until hovered; aiming at it fails with "appears on hover"', async (t) => {
+test('hover-only content is not displayed until hovered; aiming at it fails with "appears on hover"', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();

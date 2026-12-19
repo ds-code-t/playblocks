@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';
 
-test('row 15: the op profile.tree shows the built-in profile tree and a branch', async () => {
+test('the op profile.tree shows the built-in profile tree and a branch', async () => {
   const { profileTreeOp } = await import('./ops.ts');
   const r = (await profileTreeOp.run({ at: 'windows' }, { cwd: process.cwd() } as never)) as {
     branch: string[];
@@ -21,7 +21,7 @@ test('row 15: the op profile.tree shows the built-in profile tree and a branch',
   );
 });
 
-test('G177: drag reads locked-grammar queries on both sides and writes them back', async () => {
+test('drag reads locked-grammar queries on both sides and writes them back', async () => {
   const { writeLine } = await import('./write.ts');
   const p = parseSentence('drag the 2nd Item to the Region #2');
   assert.equal(p.actions[0].verb, 'drag');
@@ -32,7 +32,7 @@ test('G177: drag reads locked-grammar queries on both sides and writes them back
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });
 
-test('round 2 findings 1 to 5: colon headers, count agreement, bare templates, Custom * in the lexicon', async () => {
+test('colon headers, count agreement, bare templates, Custom * in the lexicon', async () => {
   const { writeLine } = await import('./write.ts');
   const round = (s: string) => writeLine(parseSentence(s).actions);
   assert.equal(round('for every Row as "r":'), 'for every Row as "r":');
@@ -44,7 +44,7 @@ test('round 2 findings 1 to 5: colon headers, count agreement, bare templates, C
   assert.equal(c.lex?.check?.subject.kind === 'thing' && c.lex.check.subject.type, 'Order Card');
 });
 
-test('row 15: a project profile under a node of the tree is in force only on that branch', async (t) => {
+test('a project profile under a node of the tree is in force only on that branch', async (t) => {
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tempDir } = await import('../../scripts/testkit.ts');

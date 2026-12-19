@@ -47,7 +47,7 @@ const EVERYDAY = [
   'wiki',
 ];
 
-test('G149: the sixteen platform pages, one shared element and state list', () => {
+test('the sixteen platform pages, one shared element and state list', () => {
   assert.deepEqual(pagesIn(PLATFORMS_DIR), PLATFORMS);
   const steps = stepsFor(PLATFORMS_DIR, 'case-work');
   assert.equal(steps.length, 14);
@@ -65,12 +65,12 @@ test('G149: the sixteen platform pages, one shared element and state list', () =
   }
 });
 
-test('G150: the eighteen everyday kinds of page, each with its own steps', () => {
+test('the eighteen everyday kinds of page, each with its own steps', () => {
   assert.deepEqual(pagesIn(EVERYDAY_DIR), EVERYDAY);
   for (const p of EVERYDAY) assert.ok(stepsFor(EVERYDAY_DIR, p).length >= 2, p);
 });
 
-test('G149, G150: written from scratch: no logos, no external resources, no product names on the pages', () => {
+test('written from scratch: no logos, no external resources, no product names on the pages', () => {
   const brands =
     /\b(pega|salesforce|servicenow|wordpress|microsoft|dynamics|sap|workday|oracle|shopify|polaris|atlassian|jira|odoo|drupal|sencha|google|gmail|outlook|facebook|reddit|twitter|youtube|notion|slack|chatgpt|wikipedia|craigslist|amazon|paypal|stripe)\b/i;
   for (const [dir, list] of [

@@ -34,10 +34,10 @@ Results:
 - Observed: `record.stop` returns one step, `enter "ada@x.iobobcy@x.io@x.io" into the "Email" Textbox`. The agent made that input before the recording started, and the value is not what the field ever held (it held "cy@x.io").
 - Expected: an empty list. A recording holds only what the person does between `record.start` and `record.stop`, never the agent's own input, and never text typed before the start.
 
-### B3 (medium). `src/agent/phase68.e2e.ts:164-166` expects `E_INPUT` from `screenshot.diff` with no pictures named
+### B3 (medium). `src/agent/pagetools.e2e.ts:164-166` expects `E_INPUT` from `screenshot.diff` with no pictures named
 
-- Where: `src/agent/phase68.e2e.ts:164-166`. The behaviour is in `guide/tools.md:26` and was added by commit `d7d8c71e` (2026-12-14 11:21 MST, "screenshot.diff default").
-- Steps: `node --test src/agent/phase68.e2e.ts`, which takes a plain `screenshot`, then calls `screenshot.diff` with no arguments.
+- Where: `src/agent/pagetools.e2e.ts:164-166`. The behaviour is in `guide/tools.md:26` and was added by commit `d7d8c71e` (2026-12-14 11:21 MST, "screenshot.diff default").
+- Steps: `node --test src/agent/pagetools.e2e.ts`, which takes a plain `screenshot`, then calls `screenshot.diff` with no arguments.
 - Observed: the call succeeds (it compares the screen now with the last screenshot), so `assert.equal(both.ok, false)` fails. It fails every time, alone or with other files.
 - Expected: the test matches the documented feature. The default was added after this test was written, and the test was not changed with its feature.
 
@@ -55,9 +55,9 @@ Results:
 - Observed: 650 ms wall time, against about 100 ms for forwarded calls (`help step` 717 ms, `grammar.read` 775 ms and `wb.blocks` 779 ms also load the registry).
 - Expected: `guide/tools.md:75` says that with a session host running, `ops` is answered by the host without loading every module.
 
-### B6 (low, watch). `src/workbench/steps34.e2e.ts:179` times out under load
+### B6 (low, watch). `src/workbench/stepblocks.e2e.ts:179` times out under load
 
-- Where: `src/workbench/steps34.e2e.ts:179` (the wait for Ctrl+Z to take back the pill magnifier's whole visit).
+- Where: `src/workbench/stepblocks.e2e.ts:179` (the wait for Ctrl+Z to take back the pill magnifier's whole visit).
 - Observed: `page.waitForFunction: Timeout 30000ms exceeded` with 4 files at once; it passes alone (1 of 1).
 - Expected: stable at the concurrency in `docs/regression/windows-chrome.md` (8). This is checked again in the full Windows and Chrome run before any fix is asked for.
 
@@ -112,7 +112,7 @@ Test executables: `PbConfirmApp.exe` was built once into `%LOCALAPPDATA%\playblo
 
 ### B9 (medium). E2e tests leave session hosts running and temp folders behind on Windows
 
-- Where: `scripts/testkit.ts:107` reported "stopped a Workbench host left running" for 14 folders in one run: `src/agent/agent.e2e.ts`, every test in `src/agent/attention.e2e.ts` (lines 65, 90, 113, 133, 145), `src/agent/phase67.e2e.ts`, `src/agent/phase68.e2e.ts:72` and `:215`, `src/agent/phase70.e2e.ts:57`, `:147` and `:184`, `src/agent/snapdiff.e2e.ts:16` and `src/mcp/persist.e2e.ts:18`.
+- Where: `scripts/testkit.ts:107` reported "stopped a Workbench host left running" for 14 folders in one run: `src/agent/agent.e2e.ts`, every test in `src/agent/attention.e2e.ts` (lines 65, 90, 113, 133, 145), `src/agent/statedigest.e2e.ts`, `src/agent/pagetools.e2e.ts:72` and `:215`, `src/agent/livepage.e2e.ts:57`, `:147` and `:184`, `src/agent/snapdiff.e2e.ts:16` and `src/mcp/persist.e2e.ts:18`.
 - Observed: after each run, two `host serve` processes per `phase68` run (folders `pb-p68a-*` and `pb-p68b-*`) were still running, after testkit said it had stopped them. Seven such hosts from today's runs were found and stopped with `host.stop`. The folders of every file above are left in `%TEMP%` after each run. `scripts/e2e-windows-chrome.mjs` does not run `scripts/check-leaks.ts` (`npm run test:e2e` does), so the Windows run does not report it.
 - Expected: each e2e test stops what it started and its folders are removed when it ends (the working rules in `AGENTS.md`), and the Windows run catches a leak as `test:e2e` does.
 
@@ -149,7 +149,7 @@ Second full run, test clone at `9bb71d1d`, after `npm ci` and `npm run build`:
 
 ### B6 and B11 (medium). Two pill magnifier tests fail intermittently, also when run alone
 
-- Where: `src/workbench/steps34.e2e.ts:179` (B6: the wait for one Ctrl+Z to take back the magnifier's whole visit times out after 30 s) and the `pills` e2e test (line 92) (B11: `locator.uncheck` on `#pill-layers li[data-layer="override"] input` reports "Clicking the checkbox did not change its state").
+- Where: `src/workbench/stepblocks.e2e.ts:179` (B6: the wait for one Ctrl+Z to take back the magnifier's whole visit times out after 30 s) and the `pills` e2e test (line 92) (B11: `locator.uncheck` on `#pill-layers li[data-layer="override"] input` reports "Clicking the checkbox did not change its state").
 - Observed: `steps34` failed at concurrency 4 (part 1) and 8 (second full run) and passed in the first full run. Run alone, both failed once (11:25 MST) and then passed (11:26 MST).
 - Expected: both pass every time. A person's Ctrl+Z after Esc always takes the visit back, and a click on the layer checkbox always changes it.
 
@@ -161,7 +161,7 @@ Claude fix session `fix-1215c` ran from 11:27 to about 11:45 MST. Each commit wa
 |---|---|---|---|
 | B10 | `cedf6cd3` (11:30) | `SERVICES_FILE` is `data/services.yaml` as written; file access joins it onto the project folder (`src/calls/services.ts`, `src/dashboard/services.ts`) | `npm run backbone` leaves `git status` clean on Windows; `npm run check` passes |
 | B11 | `22515a52` (11:42) | the magnifier's layer rows are keyed by layer, so the clicked box stays its layer's box (`src/workbench/site/app.js`) | `pills.e2e.ts` passed 3 runs of 3 |
-| B6 | `46cb0f99` (11:42) | undo runs after Blockly flushes its event queue, and a pill visit is one undo group. `steps34` gains a check that two changes in one visit are both taken back; `pills` awaits the undo's promise | `steps34.e2e.ts` passed 3 runs of 3, run alongside `pills` |
+| B6 | `46cb0f99` (11:42) | undo runs after Blockly flushes its event queue, and a pill visit is one undo group. `steps34` gains a check that two changes in one visit are both taken back; `pills` awaits the undo's promise | `stepblocks.e2e.ts` passed 3 runs of 3, run alongside `pills` |
 
 Also passed: `npm run typecheck`; `npm run backbone` (proof unchanged, hash `f5d3d6a61cc1`); and `npm run check` once at the end (leftover check clean, unit tests passed).
 

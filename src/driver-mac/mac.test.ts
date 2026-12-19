@@ -127,7 +127,7 @@ test('the helper presses the real Control key for Control and Command for Meta (
   assert.doesNotMatch(jxa, /maccontrol/i);
 });
 
-test('Mac: a button with only an identifier is named from it, in words (real Calculator, 2026-12-05)', () => {
+test('Mac: a button with only an identifier is named from it, in words (the real Calculator)', () => {
   const ui = axToUia({
     id: '0',
     role: 'AXWindow',

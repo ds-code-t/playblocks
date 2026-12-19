@@ -355,7 +355,7 @@ test('typing counts whole characters: emoji-dense text arrives exactly, and chun
   assert.ok(b.typed.every((t) => graphemes(t).length <= 256));
 });
 
-test('round 6: broken halves of an emoji in the field are removed, with the character before them', async () => {
+test('broken halves of an emoji in the field are removed, with the character before them', async () => {
   const b = new FlakyField(states('notepad.uia.json'));
   const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
   const snap = new Snapshot(await d.snapshot());
@@ -581,7 +581,7 @@ test('the desktop helper: stopping leaves an attached window open and ends even 
   assert.ok(launched.helpers[0].requests.some((q) => q.cmd === 'close'));
 });
 
-test('round 6: stopping a dead session still closes the window it launched (by its process)', async () => {
+test('stopping a dead session still closes the window it launched (by its process)', async () => {
   const closed: number[] = [];
   const helpers: FakeHelper[] = [];
   const b = new WinHelperBackend({
@@ -661,7 +661,7 @@ test('the helper: JSON depth covers the tree depth, and input is refused without
   }
 });
 
-test('WinForms controls reported as UIA Panes are typed from their window class (R14-5)', () => {
+test('WinForms controls reported as UIA Panes are typed from their window class', () => {
   const cls = (k: string) => `WindowsForms10.${k}.app.0.34f5582_r7_ad1`;
   const pane = (name: string, k: string, id: string, rect: [number, number, number, number], extra = {}) => ({
     type: 'Pane',
@@ -758,7 +758,7 @@ test('helper cuts reach the snapshot as cut marks (C3)', () => {
   assert.match(outline(snap, { mode: 'full' }), /"Rows" cut:children/);
 });
 
-test('MSAA roles type bare Windows Forms panes (Casita PC, R16-1)', () => {
+test('MSAA roles type bare Windows Forms panes', () => {
   const cls = 'WindowsForms10.BUTTON.app.0.34f5582_r7_ad1';
   const c = uiaToMarkup({
     type: 'Window',
@@ -864,7 +864,7 @@ test('a Windows Forms grid: Custom rows and cells read as rows and cells named b
   assert.equal(query(snap, 'the "Coffee" Cell in the Row containing "2"').length, 1);
 });
 
-test('mouse paths on the desktop: horizontally first moves along the row, then down (Dan, 2026-12-05)', async () => {
+test('mouse paths on the desktop: horizontally first moves along the row, then down', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
   const file = queryOne(snap, 'the "File" Menu item').ref;
@@ -883,7 +883,7 @@ test('mouse paths on the desktop: horizontally first moves along the row, then d
   assert.equal(v[0][1], v[1][1]);
 });
 
-test('mouse paths on the desktop follow the page rule: straight by default, a drag takes the named corner (batch 12, G151)', async () => {
+test('mouse paths on the desktop follow the page rule: straight by default, a drag takes the named corner', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
   const file = queryOne(snap, 'the "File" Menu item').ref;
@@ -912,7 +912,7 @@ test('mouse paths on the desktop follow the page rule: straight by default, a dr
 
 // The overlay over a desktop app. The window itself is drawn by the helper on Windows (attended); here
 // the driver's boxes, the helper's request and the script's window flags.
-test('G154: the overlay lines items up with elements, measured from the window; no ref goes to the corner', async () => {
+test('the overlay lines items up with elements, measured from the window; no ref goes to the corner', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
   const close = queryOne(snap, 'the "Close" Button');
@@ -935,7 +935,7 @@ test('G154: the overlay lines items up with elements, measured from the window; 
   assert.deepEqual(b.overlays.at(-1), []);
 });
 
-test('G154: the helper gets the shapes as tab-separated lines; an empty list closes the overlay', async () => {
+test('the helper gets the shapes as tab-separated lines; an empty list closes the overlay', async () => {
   assert.equal(
     overlaySpec([
       { kind: 'label', box: [10.4, 20, 30, 40], text: 'a\tb\nc' },
@@ -951,7 +951,7 @@ test('G154: the helper gets the shapes as tab-separated lines; an empty list clo
   assert.deepEqual(sent, ['highlight\t1\t2\t3\t4\t', '']);
 });
 
-test('G154: the overlay window lets clicks through, stays on top, never takes the focus and follows the app', () => {
+test('the overlay window lets clicks through, stays on top, never takes the focus and follows the app', () => {
   const part = SOURCE.slice(SOURCE.indexOf('class OverlayForm'), SOURCE.indexOf('static class Overlay {'));
   // WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
   assert.match(part, /cp\.ExStyle \|= 0x80000 \| 0x20 \| 0x8 \| 0x8000000 \| 0x80/);
@@ -977,7 +977,7 @@ test('G154: the overlay window lets clicks through, stays on top, never takes th
   );
 });
 
-test('G154: the Mac and Linux helpers draw no overlay: the driver says so', async () => {
+test('the Mac and Linux helpers draw no overlay: the driver says so', async () => {
   const { HelperBackend } = await import('./helper.ts');
   const hb = Object.create(HelperBackend.prototype) as import('./backend.ts').UiaBackend;
   const d = new WindowsDriver(hb, { window: 'x' });

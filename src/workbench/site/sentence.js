@@ -1,4 +1,4 @@
-/* Sentence blocks (Dan, 2026-12-15): a step is a line of phrases, each phrase a block that can stand
+/* Sentence blocks: a step is a line of phrases, each phrase a block that can stand
    anywhere in the line, and every thing it acts on or checks is one query object with its parts
    clipped on. The server cuts each line by the grammar's one reading (`sentence.read`, the
    backbone's `readPieces`); joining the blocks' text gives the line back exactly, so an untouched

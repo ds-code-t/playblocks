@@ -104,7 +104,7 @@ test('ops is a short index of groups; a group lists its operations; every operat
   assert.ok((one.items as { op: string; params?: object }[]).find((o) => o.op === 'find')?.params);
 });
 
-test('the dashboard tools print no SQLite notice (field trial 2026-12-04)', (t) => {
+test('the dashboard tools print no SQLite notice', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'pb-cli-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const r = spawnSync(
@@ -153,7 +153,7 @@ test('a switch followed by a number is an error, not part of the text', () => {
   assert.equal(parseArgs(['x', '--wait'], p).flags.get('wait'), true);
 });
 
-test('--lines prints the envelope as key=value lines (Phase 51)', async () => {
+test('--lines prints the envelope as key=value lines', async () => {
   const { asLines } = await import('./main.ts');
   const out = asLines({
     ok: true,
@@ -164,7 +164,7 @@ test('--lines prints the envelope as key=value lines (Phase 51)', async () => {
   assert.equal(out, 'ok=true op=watch ms=3\nseq=1 kind=console text="hello world"\nnext=1');
 });
 
-test('a list param takes the words after the positional ones (R8-17: sandbox run NAME FILE)', () => {
+test('a list param takes the words after the positional ones (sandbox run NAME FILE)', () => {
   const p = {
     name: { type: 'string', required: true, pos: 0 },
     files: { type: 'strings', rest: true },
@@ -187,7 +187,7 @@ test('a list param takes the words after the positional ones (R8-17: sandbox run
   assert.equal(toInput({ q: { type: 'string', pos: 0 } }, ['click', 'it'], none).q, 'click it');
 });
 
-test('no word is dropped when positionals come as flags or the list comes both ways (R9-10)', () => {
+test('no word is dropped when positionals come as flags or the list comes both ways', () => {
   const p = {
     name: { type: 'string', required: true, pos: 0 },
     files: { type: 'strings', rest: true },
@@ -215,7 +215,7 @@ test('no word is dropped when positionals come as flags or the list comes both w
   assert.deepEqual(toInput(one, ['extra'], new Map([['q', 'given']])), { q: 'given', arg0: 'extra' });
 });
 
-test('the command without @playwright/test prints E_CONFIG with the install line, not a stack (R9-9)', () => {
+test('the command without @playwright/test prints E_CONFIG with the install line, not a stack', () => {
   // A loader hook that makes @playwright/test (and Playwright itself) unresolvable, as in a project
   // that never installed it.
   const hook = `data:text/javascript,${encodeURIComponent(`

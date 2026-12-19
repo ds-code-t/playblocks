@@ -181,7 +181,7 @@ Dan, 2026-12-17 21:45: a cleanup of all such leftovers. "Refused" means the gram
 
 | Form | Who still reads or writes it | Where it goes |
 | --- | --- | --- |
-| The joined variant (`searchable_Dropdown`) | the grammar's own engine (`src/backbone/engine.ts:243`), `src/steps/bind.ts:750`, `src/steps/lexrun.ts:104`, the describe reader and writer (`src/describe/parse.ts:309` and `:432`), the upgrade check's pattern (`src/steps/upgrade.ts:120`); comments in `src/describe/categories.ts` and `src/snapshot/wordsfirst.ts`; tests in `src/steps/core.test.ts`, `src/steps/batch10.e2e.ts` and `src/steps/upgrade.test.ts` | deleted in all six places; it still reads and binds today, the engine included |
+| The joined variant (`searchable_Dropdown`) | the grammar's own engine (`src/backbone/engine.ts:243`), `src/steps/bind.ts:750`, `src/steps/lexrun.ts:104`, the describe reader and writer (`src/describe/parse.ts:309` and `:432`), the upgrade check's pattern (`src/steps/upgrade.ts:120`); comments in `src/describe/categories.ts` and `src/snapshot/wordsfirst.ts`; tests in `src/steps/core.test.ts`, `src/steps/pagetypes.e2e.ts` and `src/steps/upgrade.test.ts` | deleted in all six places; it still reads and binds today, the engine included |
 | `second` … `tenth` (refused) | the describe reader (`ORDINAL_WORDS`) | with the fold: `2nd` |
 | `all Buttons`, `exactly 2 Buttons` in an action (refused) | the describe reader; `everyNotAll` in the writer undoes the first | with the fold |
 | `inside`, `within`, `next to`, `under`, `following`, `preceding` (refused) | the describe reader (`REL_WORDS`); the writer's patterns name `under` | with the fold |

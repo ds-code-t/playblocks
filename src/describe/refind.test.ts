@@ -54,7 +54,7 @@ test('identical lookalikes: only the count settles it', () => {
   assert.equal(chooseAgain(want, [sig({ tag: 'A', text: 'Other' })]).how, 'gone');
 });
 
-test('rows: a stable key and the neighbour line-up keep a renamed row (item 13, batch 5)', async () => {
+test('rows: a stable key and the neighbour line-up keep a renamed row', async () => {
   const { chooseAgain, lineUp } = await import('./refind.ts');
   // Anchors in place, only this row changed: the same row, renamed.
   assert.equal(lineUp(['Ann', 'Bob', 'Cy', 'Di'], 1, ['Ann', 'Robert', 'Cy', 'Di']), 1);

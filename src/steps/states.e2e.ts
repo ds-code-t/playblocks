@@ -76,7 +76,7 @@ test('full mode ranks what a person sees first; numbering follows the ranking (D
   }
 });
 
-test('human mode names only what a person sees (Dan, 2026-12-06 01:22)', async () => {
+test('human mode names only what a person sees', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -112,7 +112,7 @@ test('human mode names only what a person sees (Dan, 2026-12-06 01:22)', async (
   }
 });
 
-test('visible means a person can see and read it: the 4 px and contrast floors as settings, the same in both modes (batch 8, G124)', async (t) => {
+test('visible means a person can see and read it: the 4 px and contrast floors as settings, the same in both modes', async (t) => {
   const { profile } = await import('./settings.ts');
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({

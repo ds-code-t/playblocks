@@ -76,7 +76,7 @@ export async function pageCapture(
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
   const { applyOverrides, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
-  // The recipe in force. A page over budget is not captured lighter (batch 8, CS 45: no light
+  // The recipe in force. A page over budget is not captured lighter (there is no light
   // version); on a giant page steps find words first on the page.
   const recipe = recipeOf(currentSettings().composite);
   // Steps choose their sources together with the recipe.
@@ -135,8 +135,8 @@ const foundSlow = new WeakSet<Page>();
 const heldSaid = new WeakSet<object>();
 
 /**
- * Say once per page that its finds are held (Grok's Casita retest, round 3: a find under the step
- * budget but over the hold threshold held its element with no line in the log). Separate from the
+ * Say once per page that its finds are held (a find under the step budget
+ * but over the hold threshold holds its element, and the log has to say so). Separate from the
  * over-budget line, which only says the page went over the budget.
  */
 export function noteFindsHeld(page: object, ms: number, log: (msg: string) => void = logInfo): boolean {

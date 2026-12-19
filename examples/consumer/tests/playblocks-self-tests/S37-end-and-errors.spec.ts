@@ -53,7 +53,7 @@ test.fail('verify around steps records a soft failure and goes on', async ({ pag
   await pb('ensure the "OK" Button is visible');
 });
 
-test('the one condition block: try asks with steps, a no goes on quietly (Dan, 2026-12-05)', async ({ page }) => {
+test('the one condition block: try asks with steps, a no goes on quietly', async ({ page }) => {
   await page.setContent('<button>OK</button>');
   let ran = '';
   if (await attempt('close the popup', () => pb('click the "Nope" Button', { profile: { waitTime: 300 } }))) {

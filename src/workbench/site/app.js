@@ -947,7 +947,7 @@
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', esc, true);
       window.pbPillOpen = null;
-      // Focus goes back to the canvas, so Ctrl+Z reaches it at once (Grok r2, steps34.e2e.ts:179).
+      // Focus goes back to the canvas, so Ctrl+Z reaches it at once.
       try {
         Blockly.getFocusManager?.().focusTree(ws);
       } catch {
@@ -978,7 +978,7 @@
     $('#pill-kind')?.focus();
   }
   /**
-   * The data a key points to (decision 51): always opens locked. Unlocking warns that every test
+   * The data a key points to: always opens locked. Unlocking warns that every test
    * using it is affected, then edits the original in place; or make a copy (sandboxed until the
    * step is saved). A copy cannot keep an explicit $key (keys are unique): remove it (the default)
    * or give it a new key, red until unique. "Rename everywhere" lists every place first.
@@ -1605,7 +1605,7 @@
     return b;
   }
   window.pbOpenPicker = openPicker;
-  // One menu for adding to a block (Dan, 2026-12-12 03:21: "one context menu … not left or right"):
+  // One menu for adding to a block:
   // a step after it, a phrase after any of its rows, and the pieces each row takes.
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_add_after',
@@ -1941,7 +1941,7 @@
   const openGroups = new Set();
   // What an audit covers: the audit module's categories, from the schema.
   const AUDIT_CATS_ = () => window.pbSchema?.auditCategories ?? [];
-  // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
+  // Hooks: before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
   const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
   function setPath(o, k, v) {
@@ -2123,7 +2123,7 @@
         )}${auditSection()}${wheneverSection()}`,
         $('#settings-body'),
       );
-    // The audit toggle's submenu (Phase 58): which categories, and the snapshot at the block's end.
+    // The audit toggle's submenu: which categories, and the snapshot at the block's end.
     function auditSection() {
       const a = own.audit;
       if (a === undefined || a === 'off') return '';
@@ -2338,7 +2338,7 @@
     exportBlockView,
     1.1,
   );
-  // The audit toggle (Phase 58): one click on any block; its submenu is in Settings….
+  // The audit toggle: one click on any block; its submenu is in Settings….
   menu(
     'pb_audit',
     'Audit this block (on / off)',
@@ -2612,7 +2612,7 @@
     };
   }
   menu('pb_flow_sets', 'Sets of defaults…', ['pb_flow'], (b) => editSets(b), 2);
-  // The mark on a value typed into a step (masking, 2026-12-04): the pill's value goes in the mask
+  // The mark on a value typed into a step (masking): the pill's value goes in the mask
   // map, so it shows as ****** in logs and is blanked in screenshots; the step uses it as usual.
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_pill_mask',
@@ -4302,7 +4302,7 @@
   }
 
   /**
-   * The project overview (Dan, 2026-12-16): the root profile as the master block (PlayBlocks'
+   * The project overview: the root profile as the master block (PlayBlocks'
    * settings for every test and flow, Playwright's config in its slot), PlayBlocks' defaults above
    * it, and every test file inside it, one line each. A map you open on purpose: an open test shows
    * only itself. The master block's fields write the root profile (profiles/default/profile.ts) and
@@ -4477,7 +4477,7 @@
   window.pbOpenMaster = openMaster;
   window.pbOpenProfiles = openProfiles;
 
-  // ---- the map of tests and flows: an indented tree in a tab (Dan, 2026-12-16) ----
+  // ---- the map of tests and flows: an indented tree in a tab ----
   // Each test with the flows it runs under it, and the flows those run under them; flows nothing
   // runs listed at the bottom. What the last run of the open file ran is marked. A click opens it.
   const flowMap = {
@@ -4574,7 +4574,7 @@
   );
   window.pbFlowMap = flowMap;
 
-  // ---- the log view (data-model decision 16): the last run shown on the spec's own blocks ----
+  // ---- the log view: the last run shown on the spec's own blocks ----
   const logView = {
     mode: 'off', // off, template, resolved
     data: undefined,
@@ -5479,7 +5479,7 @@
   }
   window.pbUsePalette = usePaletteItem;
 
-  // ---- the agent drives this window (wb.* ops, Phase 38): every change is one the person sees ----
+  // ---- the agent drives this window (wb.* ops): every change is one the person sees ----
   let dashQuery = null;
   const viewNow = () =>
     !$('#code-view').hidden
@@ -5497,8 +5497,8 @@
       .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
       .join(' ');
   };
-  // The shared selection (W10; Dan t222u: Ctrl+click toggles, Shift+click a range; the picked blocks
-  // of 2026-12-04 are this one selection now). selection.js keeps it apart from Blockly's focus.
+  // The shared selection (Ctrl+click toggles, Shift+click a range; the picked blocks are this one
+  // selection). selection.js keeps it apart from Blockly's focus.
   const canvasSel = window.pbSelection.attach(ws, 'canvas');
   /** The style dictionary's block styles a block shows now (agents read the same ids). */
   const stylesOf = (b) => {
@@ -5719,7 +5719,7 @@
       );
     const last = bs.at(-1);
     // Blockly's own selection follows the last block too, so what the details panel and wb.state show
-    // as the selected step is the one the agent picked (gui38: it stayed null after W10).
+    // as the selected step is the one the agent picked.
     if (ed.ws === ws && !e.clear) Blockly.common?.setSelected?.(last);
     ed.ws.centerOnBlock(last.id);
     for (const b of bs) flash(b);

@@ -161,7 +161,7 @@ test('an XML body escapes each inserted value', () => {
   assert.equal(j.body, 'A & <B>');
 });
 
-test('a request with unfilled templates is flagged by default, fails on error, sent as written on off (batch 14, G158)', async () => {
+test('a request with unfilled templates is flagged by default, fails on error, sent as written on off', async () => {
   const { flagsNow, clearLooseFlags } = await import('../records/index.ts');
   clearLooseFlags();
   const req = { endpoint: 'http://x/{{id}}', body: { note: 'for {{who}}' } };

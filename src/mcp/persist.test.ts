@@ -132,7 +132,7 @@ test('subscriptions/listen sends only opted-in events', async () => {
   await done;
 });
 
-test('a 2026-07-28 listen acknowledges the filter and completes when the stream ends', async () => {
+test('a listen in the newest protocol version acknowledges the filter and completes when the stream ends', async () => {
   const hub = new Hub();
   const reg = new Registry();
   const { input, output, lines } = pair();

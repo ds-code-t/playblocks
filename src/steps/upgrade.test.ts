@@ -7,7 +7,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { upgradeCheckOp } from './ops.ts';
 import { currentPrints, definitionChanges, readBaseline, upgradeCheck, writeBaseline } from './upgrade.ts';
 
-test('G133: the first check records the baseline; a later one lists what changed and the tests that use it', async (t) => {
+test('the first check records the baseline; a later one lists what changed and the tests that use it', async (t) => {
   assert.equal(upgradeCheckOp.name, 'upgrade.check');
   assert.ok(upgradeCheckOp.tags.on.includes('mcp') && upgradeCheckOp.tags.on.includes('cli'));
   const cwd = tempDir(t, 'pb-upgrade-');
@@ -49,7 +49,7 @@ test('G133: the first check records the baseline; a later one lists what changed
   assert.equal(readBaseline(cwd)?.version, r.to);
 });
 
-test('G133: a failed rerun keeps the baseline, so the next check lists the same changes', async (t) => {
+test('a failed rerun keeps the baseline, so the next check lists the same changes', async (t) => {
   const cwd = tempDir(t, 'pb-upgrade2-');
   mkdirSync(join(cwd, 'tests'), { recursive: true });
   writeFileSync(join(cwd, 'tests/a.spec.ts'), 'pb(\'click the "Go" Button\')');

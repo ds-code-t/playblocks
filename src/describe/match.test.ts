@@ -4,7 +4,7 @@ import { parseDescription } from './index.ts';
 import { formatDescription } from './parse.ts';
 import { namePattern, normalizeText, textMatches } from './match.ts';
 
-test('one set of match modes: normal, any case, exact, letters (Dan, 2026-12-03)', () => {
+test('one set of match modes: normal, any case, exact, letters', () => {
   assert.ok(textMatches('  Pay\tnow  please ', 'Pay now please'));
   assert.ok(!textMatches('pay now', 'Pay now'));
   assert.ok(textMatches('PAY  NOW', 'pay now', 'ignore-case'));

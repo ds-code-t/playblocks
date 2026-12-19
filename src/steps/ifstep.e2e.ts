@@ -32,7 +32,7 @@ test('if <step> reads the step result; if able to <step> catches its failure', a
   assert.equal(resolve('{{e}}'), 'no');
 });
 
-test('enter with no target: the context gives it, else the Active Element (held 2026-12-12 02:43)', async (t) => {
+test('enter with no target: the context gives it, else the Active Element', async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

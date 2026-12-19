@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sensorOf } from './devtools.ts';
-import { asyncFrames } from './phase70.ts';
+import { asyncFrames } from './livepage.ts';
 
 test('async frames behind an exception: nearest hop first, capped', () => {
   const trace = {

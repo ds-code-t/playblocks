@@ -21,7 +21,7 @@ test('a dropdown has the options', async ({ page }) => {
   ).rejects.toThrow(/does not have the options/);
 });
 
-test('there is no audit step: audits are a setting on blocks (Phase 58)', async ({ page }) => {
+test('there is no audit step: audits are a setting on blocks', async ({ page }) => {
   await page.setContent('<p>x</p>');
   await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/cannot read "audit the page/);
 });
