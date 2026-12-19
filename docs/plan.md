@@ -1,6 +1,6 @@
 # The plan: the program is the design
 
-Locked by Dan, 2026-12-14 evening to 2026-12-15. Every phase of this plan is built; the goal below stands for all work that follows. What is open is in `docs/open-items.md`; the reasons behind the design are in `docs/principles.md`.
+The goal below stands for all work. What is open is in `docs/open-items.md`; the reasons behind the design are in `docs/principles.md`.
 
 ## The goal
 
@@ -8,30 +8,33 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Being built: phase 0, then the rest of the roadmap (Dan, 2026-12-18 17:57 to 19:00)
+## Next: the roadmap in three lanes, then the one runner (Dan, 2026-12-18 19:00 to 20:12)
 
-Dan locked phase 0 of `docs/review/2026-12-18-build-roadmap.md` and, at 19:00, gave the go: build it as the build chat recommends, then the roadmap's other phases in the order the chat finds best, with every judgment call listed in `docs/open-items.md` for review. With that go:
+Phase 0 of `docs/review/2026-12-18-build-roadmap.md` is built. Dan's go covers the rest of that roadmap: each lane below is built by a build chat of its own, the three at the same time, and they meet at the one runner. No chat stops to check in: where a call is Dan's, the chat takes his held answer (`docs/review/2026-12-18-held-calls.md`; the last section of that page says which roadmap call each answers), else the call the roadmap recommends, and lists it in `docs/open-items.md` for review.
 
-- The four guards are built in full, each in the commit of the removal it guards.
-- Held call 7 is locked for phase 0: the spell check goes whole, not only its word list.
-- `AGENTS.md` and the board's README are corrected where phase 0 makes them untrue.
-- Every removal gets a second pass by a chat that did not build it (held call 57): `docs/open-items.md` lists what that chat runs.
-- The joined variant form and the describe reader (held calls 54 and 56) go in phase 3b, with the guard that only the grammar exports a reader; the pipe code and the build labels (55 and 83) go in phase 0.
+Only the roadmap's phases are built. What the held list adds beyond them (the value types' tree and members, saving and flows, custom steps, users and profiles as definitions, the roots: held calls 13 to 20, 26 to 51 and 84 to 90) stays held until Dan locks it. A phase is fitted to the held list where the two touch, as phase 0 was, and never further.
 
-The order after phase 0 is the roadmap's: 1, 3a and 3b, 2a, 4, 5, 6, 7, the rest of 2, 8, with the guards as placed there. The held list (`docs/review/2026-12-18-held-calls.md`) and its checks (`docs/review/2026-12-18-held-checks.md`) are fitted to each phase as it is built.
+Every lane works the same way:
 
-Phase 0, what is left:
+- One pattern per step: add the missing fact to the master, switch every reader to it, delete the copies in the same commits. A removal that leaves something working "for now" is not done.
+- Each removal carries its guard in the same commit: the roadmap's table "Where the guards go" says which. A guard is structure where that is cheap (a type, a module boundary, one way to register) and a check where structure would box people in; it never names an old form.
+- Each removal is added to the list "Second pass" in `docs/open-items.md`, for a chat that did not build it to prove by running the program.
+- A lane keeps to its own files until the junction; anything it needs in another lane's files is asked for on the board.
+- When a chat's context grows long it stops at the end of a step, with everything pushed and this page current, and hands Dan a prompt for the chat that continues.
 
-- The table block writes its save place with the grammar's save words, in the grammar's order (`save "{{table}}" to the test as "users"`).
-- The tag check works on the reading, not through the runner's verb, so `dismiss` gets its hint.
-- The spell check goes (held call 7).
-- The guide's three refused fragments (`guide/writing.md`), the notes `was`, `why` and `ask` in `src/backbone/examples.ts`, and the marker `OLD_START` in `src/cli/agentguide.ts`.
-- The outside reader: a document's labels listed once (`labelsOf`, `src/driver-browser/domsnap.ts`); a text area's typed value from the reply; the focused element by selector; the 30,000-node cut (`HUGE_NODES`) and the route to the reader in the page go; quiet diagnosis keeps the composite; every shot without the caret style; refs handed to the page only while an overlay is open; the explanation of `completeCopy` says what the code keeps.
-- The 25 files named after a build are renamed for what they hold, or deleted when nothing they hold exists.
-- The open bug `src/workbench/switchpill.e2e.ts`.
-- Three guards, each in the commit of the removal it guards (Dan, 2026-12-18 18:20): the leftover check refuses build labels in file names and comments and reads the board's folder (with the 25 files); every example in a hand-written page is read by the grammar, fragments too, each as the piece it is (with the guide's fragments); a page script holds no literal list of the grammar's words (with the claim menu and the spell check).
+| Lane | Phases, in order | Files it owns |
+| --- | --- | --- |
+| A, the grammar | 1, 3a, 3b, 3c, 3d, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
+| B, the capture | 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has built 2a | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
+| C, the tables | 2a first, then 2b, 2c, 2d, then 8 | the settings, the spec reader, the definitions operations, the Workbench's tables, the guide |
 
-## Next: build what Dan locked on 2026-12-17 afternoon
+Lane A's 3b is the clean-up Dan stressed (held calls 54 and 56): the joined variant form and the describe module's reader are deleted everywhere in one step, nothing kept, with the guard that only the grammar module may export a reader of a sentence or a thing, and the test that every way in (a step, `find`, a query, the dashboard's search, the menus) gives one reading. `docs/review/2026-12-18-held-checks.md` lists the ten files that read or write the joined form and the 16 forms only the describe reader takes: each becomes grammar or goes.
+
+After the lanes: phase 6, the one runner, by a chat of its own once lane A has finished 3b and lane B has finished 5. It starts by writing the design as a page in `docs/review` (what a verb's definition holds, the adapters' surface, the order of 6a to 6c, what each step deletes), posts it on the board, and builds it; Dan reads the page when he is back and may redirect. Phase 7 (views as components) follows phase 5 and may run beside phase 6.
+
+What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs" and "Locked, to build".
+
+## Phase 3a and 3b in detail: what Dan locked on 2026-12-17 afternoon
 
 In `docs/open-items.md` under "Locked by Dan, 2026-12-17 afternoon review": `defineStep` goes (then the describe reader's fold, `docs/review/2026-12-17-one-master-audit.md`).
 
@@ -39,11 +42,11 @@ Removing `defineStep` (Dan, 2026-12-17 18:48 and 18:51): delete `defineStep` and
 
 A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). The joined form (`the "Country" searchable_Dropdown`) is deleted from the describe reader and everywhere else it is read or written. It cannot come back once the grammar is the only reader: the describe reader is folded into it, so the joined form is simply not something PlayBlocks reads (written, it fails as an unknown type name, as any typo does), with no separate pattern check. A variant's name is a type name like any other, its parent named only in its definition, so the hard error for one name with two meanings covers it.
 
-## Next: the one-master pass (Dan, 2026-12-17 11:27, principle 25)
+## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 
-The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master, largest first: build them in that order, deleting each line when it is done.
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (2a, 3b, 3c, 3e, 6c); the lane that builds it deletes its line there.
 
-## Next: what waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
+## What waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 
 Everything in `docs/review/2026-12-17-open-gaps-research.md` with a clear answer is built; the judgment calls made on the way are in `docs/open-items.md`, for review. What is left is sorted in `docs/open-items.md` by what it waits on: Dan's decisions, the judgment calls to go over with him, the two research sessions below, or a Windows run; other browsers and other systems are tech debt.
 
