@@ -145,7 +145,7 @@ export interface Settings {
    * flag on the step, named by a later failure), error (the step fails), or off (sent as written;
    * `allow` is read as off).
    */
-  unresolved: 'error' | 'warn' | 'off' | 'allow';
+  unresolved: 'error' | 'warn' | 'off';
   /**
    * A named element's `.live` or `.query` that finds nothing falls back to the other: warn
    * (default: the step is flagged and the run log says so), error, or silent.

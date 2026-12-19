@@ -177,7 +177,7 @@ test('a request with unfilled templates is flagged by default, fails on error, s
   const ok = resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'off');
   assert.equal((ok as { endpoint: string }).endpoint, 'http://x/{{id}}');
   assert.equal(
-    resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'allow').endpoint,
+    resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'off').endpoint,
     'http://x/{{id}}',
   );
   assert.equal(flagsNow().length, 0);

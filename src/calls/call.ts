@@ -131,7 +131,7 @@ const xmlEscape = (t: string) =>
 export function resolveRequest(
   def: CallRequest,
   opts: ResolveOptions,
-  unresolved: UnresolvedMode | 'allow' = 'warn',
+  unresolved: UnresolvedMode = 'warn',
 ): CallRequest {
   const { sql, params, ...rest } = def as CallDefinition;
   const req = resolveDeep(
@@ -222,7 +222,7 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
 interface CallOptions extends AdapterOptions {
   cwd?: string;
   /** Unfilled templates in the request: an error (default) or sent as written. */
-  unresolved?: UnresolvedMode | 'allow';
+  unresolved?: UnresolvedMode;
   /** Refuse calls that write. */
   readOnly?: boolean;
 }

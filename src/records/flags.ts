@@ -82,17 +82,12 @@ export function clearLooseFlags(): void {
  * The `unresolved` setting: what a used value that still holds a `{{...}}`
  * reference does. `warn` (the default: a warning in the run log, the step flagged, and a later
  * failure names it), `error` (the step fails at once), or `off` (sent as written; a block that
- * means to send a reference turns it off for itself). `allow` is read as `off` (older blocks).
+ * means to send a reference turns it off for itself).
  */
 export type UnresolvedMode = 'error' | 'warn' | 'off';
 
 export function unresolvedMode(v: unknown): UnresolvedMode {
-  const t = String(v ?? '')
-    .trim()
-    .toLowerCase();
-  if (t === 'error' || t === 'fail') return 'error';
-  if (t === 'off' || t === 'allow' || t === 'false' || t === 'none') return 'off';
-  return 'warn';
+  return v === 'error' || v === 'off' ? v : 'warn';
 }
 
 /** The flag's words for an unfilled value: "the value <how> at step "..." still held {{x}}". */

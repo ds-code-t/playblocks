@@ -176,7 +176,7 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
   ).toBeTruthy();
   expect(r!.steps.some((s) => s.title === 'save the "$12.50" Text as "total"')).toBe(true);
   const greet = r!.steps.find((s) => s.title === 'greet "{{who}}"')!;
-  expect(greet.id).toMatch(/^tests\/28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);
+  expect(greet.id).toMatch(/^tests\/playblocks-self-tests\/S28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);
   expect(greet.def).toMatch(/^[0-9a-f]{12}$/);
   expect(r!.steps.every((s) => s.title === 'greet "{{who}}"' || !s.def)).toBe(true);
   expect(
