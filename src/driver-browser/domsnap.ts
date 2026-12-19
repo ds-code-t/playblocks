@@ -421,12 +421,29 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     }
     return m;
   });
+  // Each document's labels, listed once by the id they point at (`for`), in document order.
+  const labelsFor = docs.map((list) => {
+    const m = new Map<string, Nd[]>();
+    for (const n of list) {
+      const id = n.type === 1 && n.name === 'LABEL' ? attr(n, 'for') : null;
+      if (!id) continue;
+      const a = m.get(id);
+      if (a) a.push(n);
+      else m.set(id, [n]);
+    }
+    return m;
+  });
+  const labelled = new Map<Nd, Nd[]>();
+  /** A control's labels, in document order: those that point at its id, and those that wrap it. */
   const labelsOf = (n: Nd): Nd[] => {
-    const out: Nd[] = [];
+    let out = labelled.get(n);
+    if (out) return out;
     const id = attr(n, 'id');
-    for (const m of docs[n.doc])
-      if (m.type === 1 && m.name === 'LABEL' && ((id && attr(m, 'for') === id) || isAncestor(m, n)))
-        out.push(m);
+    out = id ? [...(labelsFor[n.doc].get(id) ?? [])] : [];
+    for (let p = n.parent; p; p = p.parent)
+      if (p.type === 1 && p.name === 'LABEL' && !out.includes(p)) out.push(p);
+    if (out.length > 1) out.sort((a, b) => a.i - b.i);
+    labelled.set(n, out);
     return out;
   };
   const isAncestor = (a: Nd, n: Nd) => {
