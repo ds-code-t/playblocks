@@ -24,14 +24,6 @@ Every operation (`defineOp`: its parameters, tags and reply envelope) and every 
 
 Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Written`.
 
-## `watch` (`src/watch/index.ts`)
-
-Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.
-
-Public names: `BODY_CAP_DENSE`, `ChangeEntry`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `feedMarksSource`, `feedOf`, `FeedStamp`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
-
-Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
-
 ## `spec-steps` (`src/spec-steps/index.ts`)
 
 Where the step sentences of a file are: every step call of a TypeScript or JavaScript text in the order written (`stepCalls`), each with its sentence, its line and place, its options, its nested steps and the grammar the blocks around it give; the step call a statement is (`stepCallAt`); a sentence asked as a claim (`asClaim`). The one place that knows the calls that hold a step sentence by name: a pattern or a syntax walk that finds them for itself is a copy.
@@ -39,6 +31,14 @@ Where the step sentences of a file are: every step call of a TypeScript or JavaS
 Public names: `asClaim`, `StepCall`, `stepCallAt`, `stepCalls`.
 
 Never by hand: `pb\(`, `pb\\(`, `pb(?:`, `=== 'pb'`.
+
+## `watch` (`src/watch/index.ts`)
+
+Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.
+
+Public names: `BODY_CAP_DENSE`, `ChangeEntry`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `feedMarksSource`, `feedOf`, `FeedStamp`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
+
+Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
 
 ## `win-helper` (`src/win-helper/index.ts`)
 
