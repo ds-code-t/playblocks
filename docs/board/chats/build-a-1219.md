@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T07:06:24Z
+last seen: 2026-12-19T07:06:30Z
 inbox mark: 2026-12-19T05:42:45Z
 
 ## Log
@@ -22,3 +22,4 @@ inbox mark: 2026-12-19T05:42:45Z
 - 2026-12-19T06:24:22Z released phase-3a-definestep-goes: defineStep, its registry, its six shipped sentences and the examples' own are deleted with every reader (1a91c2f, 312fa22); a step sentence reaches the runner only as the binder's plan of the backbone's reading, proved by src/cli/oneway.test.ts; the boundary rule lands with 3b
 - 2026-12-19T06:39:56Z phase 1: pushed aa077c4 (needs on every word kind, one fit function, the reader refuses a misfit; tags, Thing and data roots; accepts, the data flag and the pairing hint deleted). Next: the state table and state as a meaning
 - 2026-12-19T07:06:22Z released phase-3d-one-spec-sentence-reader: one reader of where a file's step sentences are, src/spec-steps, used by the Workbench's spec model, the runner, coverage, nesting, upgrade and leftover checks; guard in check:boundaries (07db78b and the three before it)
+- 2026-12-19T07:06:30Z claimed phase-3c-one-reference-reader
