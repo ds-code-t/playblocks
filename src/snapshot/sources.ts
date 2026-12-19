@@ -26,7 +26,13 @@ export type Fact =
   | 'colors'
   | 'pixels'
   | 'listeners'
-  | 'closed-shadow';
+  | 'closed-shadow'
+  /** Whether the page is as it was at an earlier moment. */
+  | 'changed'
+  /** What was on show between two moments: what appeared, changed or went away. */
+  | 'past'
+  /** The person's own input, as it happens. */
+  | 'input';
 
 /** How far a source reaches into the app (principle 19): from outside, an isolated script, the page's own world. */
 type Tier = 'out' | 'iso' | 'page' | 'any';
@@ -177,6 +183,33 @@ for (const s of [
     cost: 'cheap',
     derivedFrom: ['dom'],
     what: "DevTools' DOMSnapshot: structure, boxes and paint order in one call",
+  },
+  {
+    name: 'chrome-counters',
+    facts: ['changed'],
+    tier: 'out',
+    only: ['chromium'],
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "the change feed from outside: Chrome's layout and style counters, the scroll, the window size and the address, about 1 ms a read",
+  },
+  {
+    name: 'feed-observer',
+    facts: ['changed', 'past', 'input'],
+    tier: 'iso',
+    only: ['chromium'],
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "the change feed's one observer, an isolated script: what was on show between two moments, the person's trusted input, and every change of the document counted",
+  },
+  {
+    name: 'feed-observer-in-page',
+    facts: ['past', 'input'],
+    tier: 'page',
+    only: ['firefox', 'webkit'],
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "the change feed's observer run in the page, where a browser has no DevTools to keep it apart",
   },
   {
     name: 'uia',

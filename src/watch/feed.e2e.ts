@@ -1,0 +1,277 @@
+// The change feed, proved by running: a page that watches its own world runs a real test (enter a
+// text, click, check a text, and checks about the past) with the watch stream on, and finds nothing
+// of the feed: no name or symbol on its window, no mark on its root element, its own observer and
+// the browser's own functions as they were, and not one call into its world while the feed's
+// observer notes its changes and the person's input.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { chromium } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { detectBrowsers, runTests } from '../config/index.ts';
+import { feedOf } from './index.ts';
+
+/**
+ * The order desk. Its first script wraps the calls a script in its world would make to read it,
+ * keeps an observer of its own, and counts both; `__look()` says what its world holds.
+ */
+const DESK = `<!doctype html><html><head><title>Desk</title><script>
+(() => {
+  const calls = {};
+  const wrap = (owner, name) => {
+    const own = owner[name];
+    owner[name] = function (...a) { calls[name] = (calls[name] || 0) + 1; return own.apply(this, a); };
+  };
+  for (const name of ['getAttribute', 'hasAttribute', 'closest', 'matches', 'querySelectorAll', 'getBoundingClientRect', 'getClientRects', 'checkVisibility'])
+    wrap(Element.prototype, name);
+  wrap(Document.prototype, 'querySelectorAll');
+  wrap(Document.prototype, 'elementFromPoint');
+  wrap(window, 'getComputedStyle');
+  wrap(EventTarget.prototype, 'addEventListener');
+  wrap(EventTarget.prototype, 'dispatchEvent');
+  let records = 0;
+  new MutationObserver((l) => { records += l.length; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  const native = (f) => typeof f === 'function' && /\\[native code\\]/.test(Function.prototype.toString.call(f));
+  window.__calls = () => { const now = { ...calls }; for (const k of Object.keys(calls)) delete calls[k]; return now; };
+  window.__look = () => ({
+    names: Object.getOwnPropertyNames(window).sort(),
+    symbols: Object.getOwnPropertySymbols(window).map(String).sort(),
+    root: [...Object.getOwnPropertyNames(document.documentElement), ...Object.getOwnPropertySymbols(document.documentElement).map(String), ...document.documentElement.getAttributeNames()],
+    notNative: ['MutationObserver', 'PerformanceObserver', 'ResizeObserver', 'IntersectionObserver', 'Event', 'ProgressEvent', 'queueMicrotask', 'setTimeout']
+      .filter((n) => !native(window[n]))
+      .concat(['observe', 'disconnect', 'takeRecords'].filter((n) => !native(MutationObserver.prototype[n])))
+      .concat(['removeEventListener'].filter((n) => !native(EventTarget.prototype[n]))),
+    records,
+  });
+})();
+</script></head><body>
+<h1>Order desk</h1>
+<label>Name <input id="name"></label>
+<button id="save" onclick="save()">Save</button>
+<p id="hello"></p>
+<p id="note" aria-selected="false">quiet</p>
+<script>
+function save() {
+  document.getElementById('hello').textContent = 'Hello ' + document.getElementById('name').value;
+  const toast = document.createElement('p');
+  toast.textContent = 'Saved';
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 400);
+}
+// What the page does by itself while no step runs.
+function busy() {
+  const note = document.getElementById('note');
+  note.textContent = 'busy';
+  note.setAttribute('aria-selected', 'true');
+  const row = document.createElement('p');
+  row.textContent = 'A late row';
+  document.body.appendChild(row);
+}
+</script></body></html>`;
+
+const SPEC = `import { writeFileSync } from 'node:fs';
+import { pb, test } from 'playblocks';
+
+const DESK = ${JSON.stringify(DESK)};
+
+test('the desk', async ({ page, browser }) => {
+  await page.route('https://desk.test/', (r) => r.fulfill({ contentType: 'text/html', body: DESK }));
+  await page.goto('https://desk.test/');
+  await pb('enter "Ada" into the "Name" Textbox');
+  await pb('click the "Save" Button');
+  await pb('ensure the "Saved" Text was visible');
+  await pb('ensure the "Hello Ada" Text is visible');
+  // No step runs now: the page changes by itself and a person clicks and types. Whatever calls
+  // into the page's world from here on is an observer's.
+  const steps = await page.evaluate('__calls()');
+  await page.evaluate('setTimeout(busy, 50)');
+  await page.mouse.click(60, 60);
+  await page.locator('#name').focus();
+  await page.keyboard.type('Bo');
+  await page.waitForTimeout(700);
+  const idle = await page.evaluate('__calls()');
+  const look = await page.evaluate('__look()');
+  // The past is asked after the page changed by itself, too.
+  await pb('ensure the "A late row" Text was visible in the last 10 seconds');
+  // The same page in the same browser with nothing of PlayBlocks on it.
+  const plain = await (await browser.newContext()).newPage();
+  await plain.route('https://desk.test/', (r) => r.fulfill({ contentType: 'text/html', body: DESK }));
+  await plain.goto('https://desk.test/');
+  const twin = await plain.evaluate('__look()');
+  writeFileSync('seen.json', JSON.stringify({ steps, idle, look, twin }));
+});
+`;
+
+interface Look {
+  names: string[];
+  symbols: string[];
+  root: string[];
+  notNative: string[];
+  records: number;
+}
+
+test('a page that watches its own world sees nothing of the change feed', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'desk.spec.ts': SPEC,
+  });
+  await runTests(dir, {});
+  const seen = JSON.parse(readFileSync(join(dir, 'seen.json'), 'utf8')) as {
+    steps: Record<string, number>;
+    idle: Record<string, number>;
+    look: Look;
+    twin: Look;
+  };
+  const added = (now: string[], plain: string[]) => now.filter((n) => !plain.includes(n));
+  assert.deepEqual(added(seen.look.names, seen.twin.names), [], 'no name on the window');
+  // Canvas text is a script in the page by nature: its symbol is its own and not the feed's.
+  assert.deepEqual(
+    added(seen.look.symbols, seen.twin.symbols).filter((s) => s !== 'Symbol(playblocks.canvas)'),
+    [],
+    'no symbol on the window',
+  );
+  assert.deepEqual(seen.look.root, seen.twin.root, 'no mark on the root element');
+  assert.deepEqual(seen.look.notNative, [], "the browser's own observers and timers are untouched");
+  assert.ok(seen.look.records > 0, "the page's own observer still gets its records");
+  // While no step ran, the page changed and a person clicked and typed: not one call in its world.
+  assert.deepEqual(seen.idle, {}, 'no call into the page while the feed notes its changes');
+  // The watch stream got all of it, through the feed.
+  const results = readdirSync(join(dir, 'test-results'), { recursive: true }).map(String);
+  const rows = readFileSync(
+    join(dir, 'test-results', results.find((f) => f.endsWith('watch.ndjson'))!),
+    'utf8',
+  )
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { kind: string; sub?: string; target?: string; chars?: number });
+  const has = (what: string, pred: (r: (typeof rows)[number]) => boolean) => assert.ok(rows.some(pred), what);
+  has('the click on Save', (r) => r.kind === 'input' && r.sub === 'click' && /Save/.test(r.target ?? ''));
+  has('the typing, summarised', (r) => r.kind === 'input' && r.sub === 'type' && (r.chars ?? 0) >= 2);
+  has('a page change', (r) => r.kind === 'dom' && r.sub === 'mutation');
+  t.diagnostic(`calls into the page's world during the steps: ${JSON.stringify(seen.steps)}`);
+});
+
+test('the stamp tells every change from outside, and exactly with the observer', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const html = `<style>#menu ul { display: none } #menu:hover ul { display: block }</style>
+    <input id="a"><input id="c" type="checkbox"><p id="p" aria-selected="false">text</p>
+    <div id="menu">Menu<ul><li>Open</li></ul></div><div style="height:3000px"></div>`;
+  const changes: [string, (page: import('@playwright/test').Page) => Promise<unknown>, boolean][] = [
+    ['a text change', (p) => p.evaluate(() => (document.getElementById('p')!.textContent = 'new')), true],
+    ['a new node', (p) => p.evaluate(() => document.body.append(document.createElement('p'))), true],
+    ['typing', (p) => p.locator('#a').pressSequentially('ab'), true],
+    ['a tick', (p) => p.locator('#c').click(), true],
+    ['a menu opened by hover', (p) => p.locator('#menu').hover(), true],
+    [
+      'a value set by a script',
+      (p) => p.evaluate(() => ((document.getElementById('a') as HTMLInputElement).value = 'z')),
+      true,
+    ],
+    ['a scroll', (p) => p.mouse.wheel(0, 300), true],
+    ['a window resized', (p) => p.setViewportSize({ width: 900, height: 500 }), true],
+    ['the address', (p) => p.evaluate(() => (location.hash = 'there')), true],
+    // Nothing draws this attribute, so no counter of Chrome's moves: only the observer tells it.
+    [
+      'an attribute nothing draws',
+      (p) => p.evaluate(() => document.getElementById('p')!.setAttribute('aria-selected', 'true')),
+      false,
+    ],
+  ];
+  for (const observed of [false, true]) {
+    const page = await browser.newPage();
+    await page.route('https://desk.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    await page.goto('https://desk.test/');
+    const feed = feedOf(page);
+    if (observed) await feed.keep('log');
+    await page.waitForTimeout(200);
+    const still = await feed.stamp();
+    assert.ok(still, 'a stamp');
+    await page.waitForTimeout(200);
+    assert.deepEqual(await feed.stamp(), still, 'a page left alone keeps its stamp');
+    for (const [name, change, fromOutside] of changes) {
+      const before = await feed.stamp();
+      await change(page);
+      await page.waitForTimeout(150);
+      const after = await feed.stamp();
+      const told = before?.any !== after?.any;
+      assert.equal(
+        told,
+        observed || fromOutside,
+        `${name}, ${observed ? 'with the observer' : 'from outside'}`,
+      );
+    }
+    // A pointer that moved leaves the content as it was; a change of the document does not.
+    if (observed) {
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.mouse.move(5, 5);
+      const before = await feed.stamp();
+      await page.locator('#menu').hover();
+      await page.locator('#a').focus();
+      await page.waitForTimeout(150);
+      const moved = await feed.stamp();
+      assert.notEqual(moved?.any, before?.any);
+      assert.equal(moved?.content, before?.content);
+      await page.evaluate(() => document.body.append('more'));
+      assert.notEqual((await feed.stamp())?.content, before?.content);
+    }
+    // One read, timed.
+    const t0 = performance.now();
+    for (let i = 0; i < 50; i++) await feed.stamp();
+    t.diagnostic(
+      `one stamp ${observed ? 'with the observer' : 'from outside'}: ${((performance.now() - t0) / 50).toFixed(2)} ms`,
+    );
+    await page.close();
+  }
+});
+
+test('a document written in place keeps its feed: the log, the input and the stamp', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const feed = feedOf(page);
+  const rows: { kind: string; sub?: string }[] = [];
+  feed.onRow((r) => rows.push(r));
+  await feed.keep('log');
+  await feed.keep('input');
+  await page.goto('data:text/html,<p>first</p>');
+  const start = Date.now() - 1000;
+  await page.setContent('<button id="b">Go</button><input id="pin" autocomplete="one-time-code">');
+  await page.evaluate(() => {
+    const p = document.createElement('p');
+    p.textContent = 'Saved';
+    document.body.append(p);
+    setTimeout(() => p.remove(), 100);
+  });
+  await page.click('#b');
+  await page.locator('#pin').pressSequentially('4321');
+  await page.waitForTimeout(400);
+  const log = await feed.changes(start);
+  assert.ok(
+    log.some((e) => e.text === 'Saved' && e.kind === 'appear'),
+    JSON.stringify(log),
+  );
+  // A secret field's value is never kept.
+  assert.ok(!JSON.stringify(log).includes('4321'), JSON.stringify(log));
+  assert.ok(
+    log.some((e) => e.value === '[redacted]'),
+    JSON.stringify(log),
+  );
+  assert.ok(
+    rows.some((r) => r.kind === 'input' && r.sub === 'click'),
+    JSON.stringify(rows),
+  );
+  // A new document starts a log of its own, and the stamp tells the two apart.
+  const before = await feed.stamp();
+  await page.goto('data:text/html,<p>second</p>');
+  assert.notEqual((await feed.stamp())?.any, before?.any);
+  assert.ok((await feed.changes(start)).every((e) => e.text !== 'Saved'));
+});

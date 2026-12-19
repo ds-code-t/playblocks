@@ -26,9 +26,9 @@ Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind
 
 ## `watch` (`src/watch/index.ts`)
 
-Every script of PlayBlocks' own that runs unseen in a Chrome tab is put there by `IsolatedWorld`: a script world made through DevTools, in every frame and each new document, with a binding only that world has. The watch stream of a page lives here too.
+Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.
 
-Public names: `BODY_CAP_DENSE`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
+Public names: `BODY_CAP_DENSE`, `ChangeEntry`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `feedMarksSource`, `feedOf`, `FeedStamp`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
 
 Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
 

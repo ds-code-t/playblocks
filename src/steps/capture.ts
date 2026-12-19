@@ -1,14 +1,15 @@
 // One capture per page per moment.
 // Picture queries, the closed-root and canvas stand-ins and {{page: ...}} read the same composite
-// snapshot instead of each capturing the page again. A capture is reused while the page has not
-// changed: the same URL, scroll and viewport, and the same change count (a counter in the page
-// that DOM mutations, input, focus and canvas drawing bump), and for at most a short time, since
-// CSS animations and hover change what is on screen without any of these.
+// snapshot instead of each capturing the page again. A capture is reused while the page's change
+// feed says nothing changed (the same address, scroll and window size, and no change counted), and
+// for at most a short time, since an animation the compositor draws alone moves nothing the feed
+// counts.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { type FeedStamp, feedOf } from '../watch/index.ts';
 
 /** How long an unchanged capture is reused (ms). */
 const CAPTURE_REUSE_MS = 750;
@@ -28,37 +29,15 @@ export function newMoment(): void {
   moment++;
 }
 
-/** The page's change key: URL, scroll, viewport and change count (installs the counter once). */
-export async function changeKey(page: Page): Promise<string> {
-  return page
-    .evaluate(() => {
-      const w = window as any;
-      const k = Symbol.for('playblocks.changes');
-      if (!w[k]) {
-        // n: every change a person or the page makes; m: changes to the page's content only.
-        const c = { n: 0, m: 0 };
-        w[k] = c;
-        const bump = () => {
-          c.n++;
-        };
-        new MutationObserver(() => {
-          c.n++;
-          c.m++;
-        }).observe(document, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          characterData: true,
-        });
-        for (const t of ['input', 'change', 'focusin', 'focusout', 'toggle', 'transitionend', 'animationend'])
-          document.addEventListener(t, bump, true);
-        // A fresh counter knows nothing about what happened before it: start unmatched.
-        c.n = 1;
-      }
-      return `${location.href}|${w[k].n}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}|${w[k].m ?? ''}`;
-    })
-    .then((k) => `${moment}|${k}`)
-    .catch(() => `gone:${Date.now()}`);
+/** The page's stamp from its change feed: equal stamps, nothing changed between them. */
+export function pageStamp(page: Page): Promise<FeedStamp | undefined> {
+  return feedOf(page).stamp();
+}
+
+/** The key a capture is kept under: the phrase it was taken in and the page's stamp then. */
+async function captureKey(page: Page): Promise<string | undefined> {
+  const stamp = await pageStamp(page);
+  return stamp && `${moment}|${stamp.any}`;
 }
 
 /** Pages whose capture went over the recipe's budget (said once per page; no step-down). */
@@ -68,9 +47,9 @@ const overBudget = new WeakSet<Page>();
 export async function pageCapture(
   page: Page,
 ): Promise<{ file: SnapshotFile; driver: BrowserDriver; reused: boolean }> {
-  const key = await changeKey(page);
+  const key = await captureKey(page);
   const k = kept.get(page);
-  if (k && k.key === key && Date.now() - k.at <= CAPTURE_REUSE_MS && !key.startsWith('gone:')) {
+  if (k && key && k.key === key && Date.now() - k.at <= CAPTURE_REUSE_MS) {
     return { file: k.file, driver: k.driver, reused: true };
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
@@ -104,8 +83,10 @@ export async function pageCapture(
       msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms`,
     });
   }
-  // The capture itself may bump the counter (closed roots are handed over): key it after.
-  kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
+  // The capture itself may change the page (closed roots are handed over): key it after.
+  const after = await captureKey(page);
+  if (after) kept.set(page, { key: after, at: Date.now(), file, driver });
+  else kept.delete(page);
   return { file, driver, reused: false };
 }
 

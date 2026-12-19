@@ -118,3 +118,35 @@ test('the only control of its kind in its container is a key: Play becomes Pause
     (e: { code: string }) => e.code === 'E_STALE_REF',
   );
 });
+
+test('what the key book read is kept while its root keeps its mark, and read again after', async () => {
+  const s = page(table([row('Alice', 'Pending'), row('Bob', 'Pending')]));
+  const doc = s.nodes[0].el.ownerDocument as unknown as Document;
+  const bob = deleteIn(s, 'Bob').el as unknown as Element;
+  const cfg = {
+    member: MEMBER_SEL,
+    container: CONTAINER_SEL,
+    order: IDENTITY_KEYS,
+    groupMax: 3000,
+    spotMax: 60,
+  };
+  let mark = 1;
+  const book = keyBook(cfg, () => mark);
+  const name = (keys: string[]) => keys.some((k) => k.endsWith(`=${hash('Bob')}`));
+  assert.ok(name(book.take(bob).keys));
+  // Another row takes the name while the mark stands (the feed has not said so yet): the book
+  // answers from what it read, in a later task too.
+  doc.querySelector('td')!.textContent = 'Bob';
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok(name(book.take(bob).keys));
+  // The root's mark moves: the rows are read again, and a name two rows share is no key.
+  mark = 2;
+  assert.ok(!name(book.take(bob).keys));
+  // With no mark to ask, what was read lasts one task.
+  const alone = keyBook(cfg);
+  assert.ok(!name(alone.take(bob).keys));
+  doc.querySelector('td')!.textContent = 'Alice';
+  assert.ok(!name(alone.take(bob).keys), 'the same task: still what was read');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok(name(alone.take(bob).keys));
+});

@@ -257,8 +257,8 @@ export const test: TestType<
     usePage(page, info);
     watchLoads(page);
     // Canvas text is noted as it is drawn, so from before the first page loads; the change log is
-    // installed here too, before any script a test adds, so it captures the builtins it relies on
-    // while they are still the page's own.
+    // kept from here too (the change feed's observer, in a world of its own), so it covers the
+    // first page from its first moment.
     await recordCanvasText(page);
     await recordChanges(page);
     await watchPage(info, page);

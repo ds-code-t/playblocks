@@ -1,16 +1,19 @@
-// Watching the browser: one event stream per page for agents and run records.
+// Watching the browser: one event stream per page for agents and run records, the one change feed
+// of a page, and the isolated world a script of PlayBlocks' own runs in.
 export {
   BODY_CAP_DENSE,
   codeOf,
   diagnose,
   redactText,
-  setWatchMasker,
   Watch,
   type WatchInput,
   type WatchRow,
 } from './watch.ts';
-export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
+export { setWatchMasker } from './masker.ts';
+export { type FeedStamp, feedMarksSource, feedOf } from './feed.ts';
+export type { ChangeEntry } from './observer.ts';
 export { IsolatedWorld, type WorldAt } from './world.ts';
+export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
 export {
   diffDigest,
   digestNames,

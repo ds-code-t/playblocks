@@ -1,15 +1,16 @@
 // Watching the browser: one event stream per page, shaped for agents to read cheaply. Every row is
 // one flat JSON object: seq (the cursor), at, kind, sub, the kind's own fields, and the step that
 // was running. Kinds: console, error, net, ws, dialog, download, nav, popup, input (the person's
-// own trusted clicks, keys, typing, changes and submits, pushed at once through a page binding),
-// dom (summarised mutations), log (Chromium's violations and interventions), cdp (a subscribed
-// DevTools event), step.
+// own trusted clicks, keys, typing, changes and submits, at once from the change feed), dom
+// (summarised mutations, from the change feed too), log (Chromium's violations and interventions),
+// cdp (a subscribed DevTools event), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
 import { createHash } from 'node:crypto';
-import { isSecretField } from '../driver/index.ts';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
+import { feedOf } from './feed.ts';
+import { masked } from './masker.ts';
 import { mappedFrame } from './sourcemap.ts';
 import { netTimings } from './timing.ts';
 
@@ -57,7 +58,7 @@ interface WatchOptions {
   maxKb?: number;
   /** Kinds to keep (default all). */
   kinds?: WatchKind[];
-  /** Watch the person's input and DOM changes inside the page (default true). */
+  /** Watch the person's input and the page's changes, through the change feed (default true). */
   page?: boolean;
   /** Characters kept from each WebSocket or EventSource frame. */
   frameBytes?: number;
@@ -203,106 +204,6 @@ function headers(h: Record<string, string>, hit: Set<string>): Record<string, st
 
 const cap = (t: string) => (t.length > TEXT_CAP ? `${t.slice(0, TEXT_CAP)}…` : t);
 
-/** The in-page half: trusted input and mutation summaries, pushed to the binding at once. */
-const PAGE_SCRIPT = `(() => {
-  // Marked on the document's root: a rewritten document (document.open) gets the listeners again.
-  const root = document.documentElement;
-  if (!root || root.__pbWatch) return;
-  root.__pbWatch = true;
-  const send = (row) => { try { window.__pbWatchPush(JSON.stringify(row)); } catch {} };
-  const ours = (el) => el && el.closest && el.closest('[data-pb-overlay]');
-  const name = (el) => {
-    if (!el || el.nodeType !== 1) return '';
-    const label = el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute('placeholder') || el.getAttribute('name') || (el.textContent || '').trim();
-    const role = el.getAttribute('role') || el.tagName.toLowerCase();
-    return role + (label ? ' "' + String(label).trim().slice(0, 60) + '"' : '') + (el.id ? ' #' + el.id : '');
-  };
-  // The one rule for secret fields (src/driver/secret.ts, round 8, R8-4).
-  const secret = ${isSecretField.toString()};
-  for (const t of ['click', 'dblclick', 'contextmenu', 'change', 'submit', 'focusin']) {
-    addEventListener(t, (e) => {
-      if (!e.isTrusted || ours(e.target)) return;
-      const el = e.target;
-      const row = { kind: 'input', sub: t === 'focusin' ? 'focus' : t, target: name(el) };
-      if ('clientX' in e && t !== 'change' && t !== 'submit') { row.x = Math.round(e.clientX); row.y = Math.round(e.clientY); }
-      if (t === 'change' && 'value' in el) row.value = secret(el) ? '[redacted]' : String(el.value).slice(0, 200);
-      send(row);
-    }, true);
-  }
-  let typed = null;
-  addEventListener('keydown', (e) => {
-    if (!e.isTrusted || ours(e.target)) return;
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // Typing is summarised: one row when the person stops (or moves on).
-      if (!typed) typed = { target: e.target, n: 0 };
-      typed.n++;
-      clearTimeout(typed.timer);
-      typed.timer = setTimeout(() => { send({ kind: 'input', sub: 'type', target: name(typed.target), chars: typed.n }); typed = null; }, 400);
-      return;
-    }
-    const mods = ['Control', 'Shift', 'Alt', 'Meta'].filter((m) => e.getModifierState(m));
-    send({ kind: 'input', sub: 'key', key: [...mods, e.key].join('+'), target: name(e.target) });
-  }, true);
-  // The input track: the pointer's path with its times, as
-  // trusted input of any kind (PlayBlocks', plain Playwright's, a person's): moves sampled at most
-  // 20 a second and sent in batches, presses, releases and the wheel at once.
-  let path = [], pathTimer = null, lastMove = 0;
-  const flushPath = () => { pathTimer = null; const now = Date.now(); if (path.length) send({ kind: 'input', sub: 'path', pts: path.map(([pt, x, y]) => [now - pt, x, y]) }); path = []; };
-  addEventListener('pointermove', (e) => {
-    if (!e.isTrusted) return;
-    const t = Date.now();
-    if (t - lastMove < 50) return;
-    lastMove = t;
-    path.push([t, Math.round(e.clientX), Math.round(e.clientY)]);
-    if (!pathTimer) pathTimer = setTimeout(flushPath, 250);
-  }, true);
-  for (const t of ['pointerdown', 'pointerup']) addEventListener(t, (e) => {
-    if (!e.isTrusted || ours(e.target)) return;
-    flushPath();
-    send({ kind: 'input', sub: t === 'pointerdown' ? 'down' : 'up', x: Math.round(e.clientX), y: Math.round(e.clientY), button: e.button });
-  }, true);
-  addEventListener('wheel', (e) => {
-    if (!e.isTrusted) return;
-    send({ kind: 'input', sub: 'wheel', x: Math.round(e.clientX), y: Math.round(e.clientY), dx: Math.round(e.deltaX), dy: Math.round(e.deltaY) });
-  }, { capture: true, passive: true });
-  // Something notable appeared: a dialog, an alert, a toast, a menu, a tooltip,
-  // anything floating on top. The Node side takes its picture and composite at once.
-  const NOTABLE = new Set(['dialog', 'alertdialog', 'alert', 'status', 'tooltip', 'menu', 'listbox']);
-  const notable = (el) => {
-    if (!el || el.nodeType !== 1 || ours(el)) return false;
-    const role = el.getAttribute('role') || (el.tagName === 'DIALOG' ? 'dialog' : '');
-    if (NOTABLE.has(role) || el.getAttribute('aria-modal') === 'true' || el.hasAttribute('popover')) return true;
-    const cs = getComputedStyle(el);
-    if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
-    const z = Number(cs.zIndex);
-    const r = el.getBoundingClientRect();
-    return z >= 100 && r.width >= 40 && r.height >= 16 && cs.visibility !== 'hidden' && cs.display !== 'none';
-  };
-  let lastNotable = 0;
-  const appeared = (el) => {
-    const t = Date.now();
-    if (t - lastNotable < 300) return;
-    lastNotable = t;
-    send({ kind: 'dom', sub: 'appeared', role: el.getAttribute('role') || el.tagName.toLowerCase(), target: name(el) });
-  };
-  let added = 0, removed = 0, attrs = 0, where = new Set(), timer = null;
-  const flush = () => { timer = null; if (added || removed || attrs) send({ kind: 'dom', sub: 'mutation', added, removed, attrs, where: [...where].slice(0, 5) }); added = removed = attrs = 0; where = new Set(); };
-  const mo = new MutationObserver((list) => {
-    let checked = 0;
-    for (const m of list) {
-      const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      if (ours(el)) continue;
-      added += m.addedNodes.length; removed += m.removedNodes.length; if (m.type === 'attributes') attrs++;
-      // At most 20 added elements looked at per batch: a page that redraws a huge grid stays cheap.
-      for (const n of m.addedNodes) { if (n.nodeType !== 1 || checked++ > 20) continue; if (notable(n)) { appeared(n); break; } }
-      if (m.type === 'attributes' && (m.attributeName === 'open' || m.attributeName === 'hidden' || m.attributeName === 'class') && checked++ <= 20 && notable(el)) appeared(el);
-      if (el && where.size < 5) where.add(name(el).slice(0, 80));
-    }
-    if (!timer) timer = setTimeout(flush, 250);
-  });
-  mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-expanded', 'aria-busy', 'disabled', 'open'] });
-})();`;
-
 /** Listeners waiting for rows (long polls). */
 type Waiter = (row: WatchRow) => void;
 
@@ -311,15 +212,9 @@ type Waiter = (row: WatchRow) => void;
  * A fetch or XHR request's body, for agents and for "Make a service call":
  * at most 4 KB, and in JSON any field whose name looks secret is masked.
  */
-let masker: (text: string) => string = (s) => s;
-/** Mask known secrets (values saved under secret keys, secret sources) in what the watch keeps. */
-export function setWatchMasker(fn: (text: string) => string): void {
-  masker = fn;
-}
-
 function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
   if (!body) return {};
-  let out = masker(body);
+  let out = masked(body);
   try {
     const j = JSON.parse(body) as unknown;
     const mask = (v: unknown): unknown =>
@@ -537,7 +432,7 @@ export class Watch {
     });
   }
 
-  /** Watch a page: Playwright events, the in-page script, and Chromium's own log. */
+  /** Watch a page: Playwright events, the change feed, and Chromium's own log. */
   async attach(page: Page, o: { page?: boolean } = {}): Promise<void> {
     if (this.#pages.has(page)) return;
     this.#pages.add(page);
@@ -714,35 +609,25 @@ export class Watch {
     });
     page.on('close', () => this.push({ kind: 'nav', sub: 'closed' }));
     if (o.page !== false) {
-      // The person's own input and DOM changes, pushed the moment they happen.
-      await page
-        .exposeBinding('__pbWatchPush', (_src, json: string) => {
-          try {
-            const r = JSON.parse(json) as WatchInput & { pts?: [number, number, number][] };
-            // The page sends no times (nothing time-stamped ever passes through the page); the
-            // time is taken here, and a pointer path's points come as "ms before it was sent".
-            const now = Date.now();
-            if (Array.isArray(r.pts)) r.pts = r.pts.map(([ago, x, y]) => [now - ago, x, y]);
-            // The agent's own input is marked as the agent's, and its pointer path is not kept:
-            // only the person's input is `person: true`, with its path.
-            const agent = r.kind === 'input' && this.#byAgent(now);
-            if (agent && r.sub === 'path') return;
-            if (r.kind === 'input' || r.kind === 'dom')
-              this.push({
-                ...r,
-                ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
-                ...(r.kind === 'input' ? (agent ? { by: 'agent' } : { person: true }) : {}),
-              });
-          } catch {}
-        })
-        .catch(() => {});
-      await page
-        .addInitScript(`addEventListener('DOMContentLoaded', () => { ${PAGE_SCRIPT} }); ${PAGE_SCRIPT}`)
-        .catch(() => {});
-      await page.evaluate(PAGE_SCRIPT).catch(() => {});
-      // A document written in place (setContent, document.open) gets the listeners again.
-      page.on('load', () => void page.evaluate(PAGE_SCRIPT).catch(() => {}));
-      page.on('domcontentloaded', () => void page.evaluate(PAGE_SCRIPT).catch(() => {}));
+      // The person's own input and the page's changes, from the change feed the moment they happen.
+      const feed = feedOf(page);
+      feed.onRow((r) => {
+        // The tab sends no times (nothing time-stamped ever passes through it); the time is taken
+        // here, and a pointer path's points come as "ms before it was sent".
+        const now = Date.now();
+        const pts = r.pts as [number, number, number][] | undefined;
+        // The agent's own input is marked as the agent's, and its pointer path is not kept:
+        // only the person's input is `person: true`, with its path.
+        const agent = r.kind === 'input' && this.#byAgent(now);
+        if (agent && r.sub === 'path') return;
+        this.push({
+          ...r,
+          ...(Array.isArray(pts) ? { pts: pts.map(([ago, x, y]) => [now - ago, x, y]) } : {}),
+          ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
+          ...(r.kind === 'input' ? (agent ? { by: 'agent' } : { person: true }) : {}),
+        });
+      });
+      await feed.keep('input').catch(() => {});
     }
     // Chromium's own log: violations, interventions, deprecations.
     try {

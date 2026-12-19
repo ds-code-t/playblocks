@@ -22,7 +22,7 @@ test('a secret field keeps no past values, and the log is not on the page', asyn
         return false;
       }
     });
-    // PlayBlocks' reader sits under a symbol and gives nothing without its token.
+    // Nor is there a function under a symbol that hands it out.
     const bySymbol = Object.getOwnPropertySymbols(w).some((k) => {
       const v = w[k];
       return typeof v === 'function' && JSON.stringify((v as (t: string) => unknown)('guess')).includes('hunter2');
@@ -99,7 +99,7 @@ test('a known secret typed into a plain field is not kept, and a page script can
   const stolen = await page.evaluate(() => (window as unknown as { __stolen: string[] }).__stolen.join('|'));
   expect(stolen).not.toContain('s3cr3t-r13-value');
   // Nothing of the change log at all, not even its entries for plain fields (each carries a time,
-  // "t", and a kind); PlayBlocks' other page channels carry what happened, never a value.
+  // "t", and a kind): the log is kept where no page script can reach.
   expect(stolen).not.toContain('"t":');
   // (What a field holds at a moment is the page's own to read then; what is checked here is that the
   // history, which outlives the field's value, never reaches the page.)

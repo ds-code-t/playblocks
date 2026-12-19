@@ -2,8 +2,8 @@
 // when the test fails, that stretch is saved into its diagnosis. Off everywhere by default (setting
 // `diagnosis`, or PLAYBLOCKS_DIAGNOSIS for a whole run).
 //
-//   light: slow frames, layout shifts and slow interactions (an in-page observer, Long Animation
-//          Frames, Chrome 123+), and the accessibility view at the moment of failure.
+//   light: slow frames, layout shifts and slow interactions (the change feed's observer, Long
+//          Animation Frames, Chrome 123+), and the accessibility view at the moment of failure.
 //   full:  also the last seconds of the screen (Playwright's screencast frames) and Chrome's own
 //          performance trace, kept by Chrome in a ring buffer (CDP Tracing, recordContinuously).
 //
@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
+import { feedOf } from '../watch/index.ts';
 import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from '../settings/index.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
@@ -165,30 +166,6 @@ export async function noteFailingElement(
   }
 }
 
-/** In the page: a small ring of slow frames, layout shifts and slow interactions. */
-const OBSERVER = `(() => {
-  if (window.__pbPerf) return;
-  const ring = [];
-  const keep = (e) => { ring.push(e); if (ring.length > 200) ring.shift(); };
-  Object.defineProperty(window, '__pbPerf', { value: ring, enumerable: false });
-  const on = (type, fn, opts) => {
-    try { new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true, ...(opts || {}) }); } catch {}
-  };
-  on('long-animation-frame', (e) => keep({
-    kind: 'frame', at: Date.now() - (performance.now() - e.startTime), ms: Math.round(e.duration),
-    blocking: Math.round(e.blockingDuration || 0),
-    scripts: (e.scripts || []).slice(0, 3).map((s) => ({ src: s.sourceURL || s.name, fn: s.sourceFunctionName || '', ms: Math.round(s.duration), invoker: s.invoker || '' })),
-  }));
-  on('layout-shift', (e) => { if (e.hadRecentInput) return; keep({
-    kind: 'shift', at: Date.now() - (performance.now() - e.startTime), value: Math.round(e.value * 1000) / 1000,
-    sources: (e.sources || []).slice(0, 3).map((s) => (s.node && s.node.nodeType === 1 ? (s.node.tagName.toLowerCase() + (s.node.id ? '#' + s.node.id : '')) : '?')),
-  }); });
-  on('event', (e) => keep({
-    kind: 'interaction', at: Date.now() - (performance.now() - e.startTime), ms: Math.round(e.duration), name: e.name,
-    target: e.target && e.target.nodeType === 1 ? e.target.tagName.toLowerCase() + (e.target.id ? '#' + e.target.id : '') : '',
-  }), { durationThreshold: 104 });
-})()`;
-
 /** Chrome's own performance categories (as the Performance panel records), plus its filmstrip in full. */
 const CATEGORIES = [
   'devtools.timeline',
@@ -229,8 +206,8 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     pr = { frames: [] };
     rec.pages.set(page, pr);
   }
-  // The observers run in the page: never with "never intrusive" (the screen and trace are read
-  // from outside, so they stay).
+  // The slow frames come from the change feed's observer, a script in the tab: never with "never
+  // intrusive" (the screen and trace are read from outside, so they stay).
   if (!pr.observed && currentSettings().intrusiveness?.never) {
     pr.observed = true;
     rec.off.set('slow frames', 'off: diagnosis is never intrusive here (intrusiveness.never)');
@@ -238,8 +215,7 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
   if (!pr.observed) {
     pr.observed = true;
     try {
-      await page.addInitScript(OBSERVER);
-      await page.evaluate(OBSERVER);
+      await feedOf(page).keep('perf');
     } catch (e) {
       rec.off.set('slow frames', (e as Error).message.split('\n')[0]);
     }
@@ -431,7 +407,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
       }
       // Slow frames, layout shifts and slow interactions in the window.
       try {
-        const entries = (await page.evaluate('window.__pbPerf ? [...window.__pbPerf] : []')) as PerfEntry[];
+        const entries = (await feedOf(page).perf()) as PerfEntry[];
         const slow = slowWork(entries, since);
         const f = join(dir, `slow-work${tag}.json`);
         writeFileSync(

@@ -19,6 +19,7 @@ import { shot } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { fromFrozen, type SnapshotFile } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
+import type { FeedStamp } from '../watch/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 /** Where frozen pages live: frozen/ in the project (PLAYBLOCKS_FROZEN_DIR changes it). */
@@ -506,21 +507,9 @@ export interface StepIndex {
 }
 
 const counters = new WeakMap<TestInfo, number>();
-const lastFreeze = new WeakMap<Page, { key: string; f: FrozenPage; slow: boolean }>();
+const lastFreeze = new WeakMap<Page, { stamp: FeedStamp; f: FrozenPage; slow: boolean }>();
 /** A freeze slower than this (the step recipe's budget) is a slow page's. */
 const FREEZE_SLOW_MS = 800;
-/** The change key without the count of focus and input events: URL, content changes, scroll, size. */
-const contentOf = (k: string) => {
-  const [url, , scroll, size, m] = k.split('|');
-  return `${url}|${scroll}|${size}|${m}`;
-};
-
-/** The page's change key without the phrase counter (a freeze is the same page across phrases). */
-async function pageKey(page: Page): Promise<string | undefined> {
-  const { changeKey } = await import('./capture.ts');
-  const k = await changeKey(page);
-  return k.includes('gone:') ? undefined : k.slice(k.indexOf('|') + 1);
-}
 
 /**
  * Freeze the page an action is about to act on, for picture mode. Saved next to the test (updated
@@ -536,15 +525,16 @@ export async function freezeForStep(
 ): Promise<void> {
   const n = (counters.get(ti) ?? 0) + 1;
   counters.set(ti, n);
-  // Nothing changed on the page since its last freeze (same URL, scroll, size and no change seen
-  // by the page's change counter): the last frozen copy is the page now, so it is reused instead of
-  // reading every element again (on 20,000 rows each freeze costs seconds before every click).
-  // On a page where a freeze is slow (over the step budget), focus moving is not a reason to read
-  // every element again: only a change to the page's content, URL, scroll or size is.
-  const key = await pageKey(page);
+  // Nothing changed on the page since its last freeze (its change feed gives the same stamp): the
+  // last frozen copy is the page now, so it is reused instead of reading every element again (on
+  // 20,000 rows each freeze costs seconds before every click). On a page where a freeze is slow
+  // (over the step budget), focus moving is not a reason to read every element again: only a change
+  // to the page's content, address, scroll or size is.
+  const { pageStamp } = await import('./capture.ts');
+  const stamp = await pageStamp(page);
   const last = lastFreeze.get(page);
   const unchanged =
-    !!last && !!key && (last.slow ? contentOf(last.key) === contentOf(key) : last.key === key);
+    !!last && !!stamp && (last.slow ? last.stamp.content === stamp.content : last.stamp.any === stamp.any);
   let f: FrozenPage;
   if (unchanged && last) f = last.f;
   else {
@@ -554,7 +544,12 @@ export async function freezeForStep(
     } catch {
       return;
     }
-    if (key) lastFreeze.set(page, { key, f, slow: Date.now() - t0 > FREEZE_SLOW_MS });
+    // The freeze reads the page's boxes, which moves Chrome's counters: the stamp kept is the one
+    // after it, and only when the page's content stayed as it was while it was read.
+    const after = await pageStamp(page);
+    if (stamp && after && stamp.content === after.content)
+      lastFreeze.set(page, { stamp: after, f, slow: Date.now() - t0 > FREEZE_SLOW_MS });
+    else lastFreeze.delete(page);
   }
   const dir = testFrozenDir(ti, cwd);
   const idxFile = join(dir, 'index.json');

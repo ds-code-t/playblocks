@@ -18,6 +18,7 @@ import {
   sameOf,
 } from '../snapshot/index.ts';
 import { type Node, namedSelectors, operandKind, parseQuery } from '../select/index.ts';
+import { feedMarksSource } from '../watch/index.ts';
 import {
   COLOR_RE,
   deltaE,
@@ -228,20 +229,18 @@ function engineSource(): string {
   ${fn(wordsFirst)}
   ${fn(drawnPseudo)}
   ${fn(severityOf)}
-  // The places to look, cached until the document changes (a change counter kept by an observer in
-  // this isolated world; nothing is written into the page).
+  // Whether a document is as it was: asked of the page's change feed, whose observer is the only
+  // one a page carries (this engine watches nothing itself).
+  const marksOf = ${feedMarksSource()};
+  // The places to look, listed again when nodes came or went in the document.
   const ROOTS = new WeakMap();
   function rootsOf(doc) {
+    const mark = marksOf(doc).tree;
     let c = ROOTS.get(doc);
-    if (!c) {
-      c = { n: 0, at: -1, roots: [] };
-      ROOTS.set(doc, c);
-      try { new MutationObserver(() => { c.n++; }).observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] }); } catch {}
-    }
-    if (c.at !== c.n) {
+    if (!c || c.mark !== mark) {
       const roots = [doc];
       for (let i = 0; i < roots.length; i++) for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-      c.roots = roots; c.at = c.n;
+      ROOTS.set(doc, (c = { mark, roots }));
     }
     return c.roots;
   }
@@ -586,7 +585,12 @@ function engineSource(): string {
     groupMax: KEY_GROUP_MAX,
     spotMax: KEY_SPOTS_MAX,
   })};
-  const book = (${fn(keyBook)})(BOOK);
+  // A document's own tree is as it was while the feed's count stands; a shadow root's insides are
+  // read again in each task (a document's observer does not see into them).
+  const book = (${fn(keyBook)})(BOOK, (root) => {
+    const m = marksOf(root.nodeType === 9 ? root : root.ownerDocument || document);
+    return root.nodeType === 9 ? m.any : 't' + m.turn;
+  });
   let bookNow = JSON.stringify(BOOK);
   // The trusted list and limits a pin was taken under (the profile's, the settings').
   function useCfg(c) {

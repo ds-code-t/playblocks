@@ -22,7 +22,7 @@ const files = (d: string): string[] =>
 test('every page script written as a template string: no escape lost or doubled, every pattern runs on the samples', () => {
   const scripts = files(SRC).flatMap(pageScriptsIn);
   const found = new Set(scripts.map((s) => relative(SRC, s.file).replaceAll('\\', '/')));
-  for (const f of ['steps/pagequery.ts', 'steps/recording.ts', 'watch/watch.ts']) assert.ok(found.has(f), f);
+  for (const f of ['steps/pagequery.ts', 'steps/recording.ts']) assert.ok(found.has(f), f);
   const patterns = scripts.reduce((n, s) => n + regexLiterals(s.cooked).length, 0);
   assert.ok(patterns > 10, `only ${patterns} patterns found`);
   assert.deepEqual(scripts.flatMap(checkPageScript), []);
@@ -49,10 +49,16 @@ test('the check catches the slip: \\s written once in a template string', () => 
   );
 });
 
-test('the page functions sent as their own source (words-first, capture, the marker count): every pattern compiles and runs on the samples', async () => {
+test('the page functions sent as their own source (words-first, capture, the marker count, the change feed observer): every pattern compiles and runs on the samples', async () => {
   const { SAMPLES } = await import('./page-script-check.ts');
   let n = 0;
-  for (const f of ['snapshot/wordsfirst.ts', 'driver/capture.ts', 'describe/packs.ts', 'driver/secret.ts']) {
+  for (const f of [
+    'snapshot/wordsfirst.ts',
+    'driver/capture.ts',
+    'describe/packs.ts',
+    'driver/secret.ts',
+    'watch/observer.ts',
+  ]) {
     for (const r of regexLiterals(readFileSync(join(SRC, f), 'utf8'))) {
       n++;
       const re = new RegExp(r.source, r.flags);

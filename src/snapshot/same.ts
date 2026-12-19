@@ -197,9 +197,10 @@ interface BookConfig {
 /**
  * The key book: takes an element's keys when it is picked, and finds which member holds each key
  * now. Plain DOM, used over a snapshot's document and put into the page as it is (it imports
- * nothing).
+ * nothing). `markOf` says when a root is as it was (the same mark, nothing in it changed): the
+ * page's change feed gives it; the book itself watches nothing.
  */
-export function keyBook(start: BookConfig) {
+export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
   let cfg = start;
   // The entries that are attributes (`text` and `only` are not).
   const attrsOf = (order: string[]) => order.filter((e) => e !== 'text' && e !== 'only');
@@ -270,27 +271,28 @@ export function keyBook(start: BookConfig) {
         e.getAttribute('title'),
     );
   };
-  // What was read is kept while the page stays as it is (a loop takes every row's keys in one go):
-  // in the page, until anything in it changes; over a snapshot, for the one call.
-  let memo: Map<unknown, Map<string, unknown>> | null = null;
-  const watched = new Set<Node>();
-  const Watch = (globalThis as { MutationObserver?: typeof MutationObserver }).MutationObserver;
-  const watcher = Watch
-    ? new Watch(() => {
-        memo = null;
-      })
-    : null;
-  const remember = <T>(o: unknown, k: string, root: Node | null, make: () => T): T => {
-    if (!memo) {
-      memo = new Map();
-      if (!watcher) Promise.resolve().then(() => (memo = null));
+  // What was read is kept while its root stays as it is (a loop takes every row's keys in one go):
+  // while the root's mark is the same. Without a mark, it is kept for the one task.
+  let turn = 0;
+  let turning = false;
+  const thisTask = () => {
+    if (!turning) {
+      turning = true;
+      Promise.resolve().then(() => {
+        turning = false;
+        turn++;
+      });
     }
-    if (watcher && root && !watched.has(root)) {
-      watched.add(root);
-      watcher.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
-    }
-    let m = memo.get(o);
-    if (!m) memo.set(o, (m = new Map()));
+    return turn;
+  };
+  let memos = new WeakMap<object, { mark: unknown; read: Map<unknown, Map<string, unknown>> }>();
+  /** Read once per root and mark; with no root, what is read of a list lives as long as the list (itself read under a root). */
+  const remember = <T>(o: object, k: string, root: Node | null, make: () => T): T => {
+    const mark = root ? (markOf?.(root) ?? thisTask()) : undefined;
+    let memo = memos.get(root ?? o);
+    if (!memo || memo.mark !== mark) memos.set(root ?? o, (memo = { mark, read: new Map() }));
+    let m = memo.read.get(o);
+    if (!m) memo.read.set(o, (m = new Map()));
     if (!m.has(k)) m.set(k, make());
     return m.get(k) as T;
   };
@@ -416,7 +418,7 @@ export function keyBook(start: BookConfig) {
     use(next: BookConfig) {
       cfg = next;
       attrs = attrsOf(cfg.order);
-      memo = null;
+      memos = new WeakMap();
     },
     take(el: Element): KeysTaken {
       const { member, at, lone: isLone } = placeOf(el);

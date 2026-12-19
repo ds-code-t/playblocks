@@ -1,0 +1,562 @@
+// The one observer a page carries. It runs in the change feed's isolated world (src/watch/feed.ts
+// puts it there), so the page's own scripts find no name, no mark and no listener of it; where a
+// browser has no DevTools the same script runs in the page. It serves every part that needs what
+// cannot be read from outside:
+//   log    what appeared, changed or went away, for checks about the past (kept in this world,
+//          read when asked);
+//   input  the person's trusted clicks, keys, typing, changes and pointer path, and summarised
+//          page changes, sent up at once;
+//   perf   a small ring of slow frames, layout shifts and slow interactions (read when asked).
+// Whatever the parts, it counts every change of the document, so the feed's stamp and the selector
+// engine can ask whether the page is as it was.
+
+/** The parts of the observer a page may carry; a part costs nothing until something keeps it. */
+export interface FeedParts {
+  log?: boolean;
+  input?: boolean;
+  perf?: boolean;
+}
+
+/** One entry of the change log. */
+export interface ChangeEntry {
+  t: number;
+  kind: 'appear' | 'change' | 'hide';
+  text: string;
+  name: string;
+  role: string;
+  value?: string;
+}
+
+export interface ObserverConfig {
+  /** The name the observer answers under in its own world. */
+  name: string;
+  /** The function that takes a row up (a binding of this world). */
+  send: string;
+  /** The event another world asks the counts with, and the event that answers. */
+  ask: string;
+  answer: string;
+  parts: FeedParts;
+}
+
+/** What the observer answers to, in its world. */
+export interface ObserverApi {
+  use(parts: FeedParts): void;
+  /** Counts, scroll, window size and the document's start, as one text. */
+  at(): string;
+  /** The change log from a moment on, as JSON; each entry names its element by number (`el`). */
+  log(since: number): string;
+  /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
+  secret(els: number[]): void;
+  /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
+  perf(): string;
+}
+
+/**
+ * Runs in the tab (serialized: nothing outside its body is used). Values of secret fields (the one
+ * rule PlayBlocks uses everywhere: passwords, card numbers, one-time codes ...) are never kept:
+ * their entries say "[redacted]".
+ */
+export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boolean): void {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const had = g[cfg.name] as ObserverApi | undefined;
+  if (had) {
+    had.use(cfg.parts);
+    return;
+  }
+  const parts: FeedParts = {};
+  const send = (row: object) => {
+    try {
+      (g[cfg.send] as (text: string) => void)(JSON.stringify(row));
+    } catch {}
+  };
+  const ours = (el: Element | null) => !!el?.closest?.('[data-pb-overlay]');
+
+  // ---- every change of the document, counted ----
+  let any = 0;
+  let tree = 0;
+  // A document written in place (document.open) loses every listener: each is kept here and put
+  // back when the document's own children change.
+  const heard: [EventTarget, string, EventListener, AddEventListenerOptions][] = [];
+  const listen = () => {
+    for (const [target, type, fn, o] of heard) target.addEventListener(type, fn, o);
+  };
+  const hear = (
+    target: EventTarget,
+    type: string,
+    fn: (e: never) => void,
+    o: AddEventListenerOptions = {},
+  ) => {
+    heard.push([target, type, fn as EventListener, { capture: true, ...o }]);
+  };
+  // A document still being read is not noted node by node: what it holds is read once it is whole.
+  let ready = document.readyState !== 'loading';
+  const changed = (list: MutationRecord[]) => {
+    if (!list.length) return;
+    any++;
+    let kids = false;
+    let rewritten = false;
+    for (const m of list)
+      if (m.type === 'childList') {
+        kids = true;
+        if (m.target === document) rewritten = true;
+      }
+    if (kids) tree++;
+    if (rewritten) {
+      listen();
+      ready = document.readyState !== 'loading';
+    }
+    if (parts.log && ready) logChanges(list);
+    if (parts.input && ready) summarise(list);
+  };
+  const mo = new MutationObserver(changed);
+  mo.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  /** Changes made in this very task are counted before anything is answered. */
+  const upToDate = () => changed(mo.takeRecords());
+  // Another world (the selector engine's) asks with one event and is answered with another: both
+  // on the document, under names of this process's, which the page cannot know.
+  hear(document, cfg.ask, () => {
+    upToDate();
+    document.dispatchEvent(new ProgressEvent(cfg.answer, { loaded: any, total: tree }));
+  });
+
+  // ---- log: what appeared, changed or went away ----
+  // Labels found from the labels' side: Chromium's element.labels walks the whole document the
+  // first time it is read for each element.
+  const labelsOf = (e: Element): HTMLLabelElement[] => {
+    const r = e.getRootNode() as Document | ShadowRoot;
+    const all =
+      'getElementsByTagName' in r
+        ? (r as Document).getElementsByTagName('label')
+        : r.querySelectorAll('label');
+    const out: HTMLLabelElement[] = [];
+    for (const l of Array.from(all))
+      if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
+    return out;
+  };
+  type Kept = ChangeEntry & { el: number };
+  const log: Kept[] = [];
+  const elOf = new WeakMap<Kept, Element>();
+  const numbers = new WeakMap<Element, number>();
+  let lastNumber = 0;
+  const secretEls = new WeakSet<Element>();
+  const shown = new WeakMap<Element, string>();
+  let lastEl: Element | undefined;
+  const ROLE: Record<string, string> = {
+    BUTTON: 'button',
+    A: 'link',
+    INPUT: 'textbox',
+    TEXTAREA: 'textbox',
+    SELECT: 'combobox',
+    H1: 'heading',
+    H2: 'heading',
+    H3: 'heading',
+    H4: 'heading',
+    IMG: 'img',
+    DIALOG: 'dialog',
+  };
+  const visible = (el: Element) =>
+    (el as Element & { checkVisibility?: (o?: object) => boolean }).checkVisibility?.({
+      visibilityProperty: true,
+      opacityProperty: true,
+    }) ?? !!(el as HTMLElement).offsetParent;
+  const note = (el: Element) => {
+    if (!(el instanceof HTMLElement) || el.id === 'pb-layer') return;
+    // textContent, not innerText: no layout is forced for the log.
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const raw =
+      'value' in el && typeof (el as HTMLInputElement).value === 'string'
+        ? (el as HTMLInputElement).value
+        : undefined;
+    const value = raw !== undefined && raw !== '' && (secretEls.has(el) || isSecret(el)) ? '[redacted]' : raw;
+    const sig = `${text}|${value ?? ''}`;
+    const was = shown.get(el);
+    const now = visible(el);
+    let number = numbers.get(el);
+    if (!number) numbers.set(el, (number = ++lastNumber));
+    const entry = {
+      t: Date.now(),
+      el: number,
+      text,
+      name:
+        el.getAttribute('aria-label') ||
+        (el.getAttribute('aria-labelledby') || '')
+          .split(/\s+/)
+          .map(
+            (id) =>
+              ((el.getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id))
+                ?.textContent ?? '',
+          )
+          .join(' ')
+          .trim() ||
+        labelsOf(el)
+          .map((l) => l.innerText)
+          .join(' ')
+          .trim() ||
+        el.getAttribute('placeholder') ||
+        el.getAttribute('title') ||
+        el.getAttribute('alt') ||
+        '',
+      role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
+      ...(value !== undefined ? { value } : {}),
+    };
+    const add = (x: Kept) => {
+      elOf.set(x, el);
+      log[log.length] = x;
+    };
+    if (now && was === undefined) add({ ...entry, kind: 'appear' });
+    else if (now && was !== sig) {
+      // Typing changes a field once per key: typing on into the same field within a second is one
+      // entry (the latest), so a typed word is not twenty entries and the cap lasts. A value that
+      // does not carry on from the last one (cleared, set to something else) is its own entry.
+      const last = log[log.length - 1];
+      const typingOn =
+        last?.kind === 'change' &&
+        lastEl === el &&
+        entry.t - last.t < 1000 &&
+        last.value !== undefined &&
+        entry.value !== undefined &&
+        entry.value !== '[redacted]' &&
+        entry.value.startsWith(last.value) &&
+        entry.text === last.text;
+      if (typingOn) {
+        const x: Kept = { ...entry, kind: 'change' };
+        elOf.set(x, el);
+        log[log.length - 1] = x;
+      } else add({ ...entry, kind: 'change' });
+    } else if (!now && was !== undefined) add({ ...entry, kind: 'hide' });
+    if (now) shown.set(el, sig);
+    else shown.delete(el);
+    lastEl = el;
+    if (log.length > 2000) log.splice(0, log.length - 2000);
+  };
+  const sweep = (root: Element) => {
+    note(root);
+    const all = root.querySelectorAll('*');
+    for (let i = 0; i < all.length && i < 100; i++) note(all[i]);
+  };
+  let pending = new Set<Element>();
+  let queued = false;
+  const flush = () => {
+    queued = false;
+    // At most 200 changed elements per batch: the log stays cheap on big pages.
+    const els = [...pending].slice(0, 200);
+    pending = new Set();
+    for (const el of els) {
+      sweep(el);
+      // An element's text changed: its ancestors' text did too (a Text element around it).
+      for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p);
+    }
+  };
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(flush);
+  };
+  // The attributes that can show, hide or change what an element holds.
+  const LOGGED = new Set(['style', 'class', 'hidden', 'open', 'aria-hidden', 'value', 'disabled']);
+  const logChanges = (list: MutationRecord[]) => {
+    for (const m of list) {
+      if (m.type === 'attributes' && !LOGGED.has(m.attributeName ?? '')) continue;
+      const el = m.target.nodeType === 1 ? (m.target as Element) : m.target.parentElement;
+      if (el) pending.add(el);
+      for (const n of m.addedNodes) if (n.nodeType === 1) pending.add(n as Element);
+    }
+    if (pending.size) later();
+  };
+  hear(document, 'DOMContentLoaded', () => {
+    ready = true;
+    if (parts.log && document.body) sweep(document.body);
+  });
+  const startLog = () => {
+    if (ready && document.body) sweep(document.body);
+    hear(document, 'input', (e: Event) => {
+      if (e.target instanceof Element) pending.add(e.target);
+      later();
+    });
+  };
+
+  // ---- input: the person's trusted input and summarised page changes, sent up at once ----
+  const nameOf = (el: Element | null) => {
+    if (!el || el.nodeType !== 1) return '';
+    const labels = (el as HTMLInputElement).labels;
+    const label =
+      el.getAttribute('aria-label') ||
+      labels?.[0]?.textContent ||
+      el.getAttribute('placeholder') ||
+      el.getAttribute('name') ||
+      (el.textContent || '').trim();
+    const role = el.getAttribute('role') || el.tagName.toLowerCase();
+    return role + (label ? ` "${String(label).trim().slice(0, 60)}"` : '') + (el.id ? ` #${el.id}` : '');
+  };
+  // Something notable appeared: a dialog, an alert, a toast, a menu, a tooltip, anything floating
+  // on top. Its picture and composite are taken at once, from outside.
+  const NOTABLE = new Set(['dialog', 'alertdialog', 'alert', 'status', 'tooltip', 'menu', 'listbox']);
+  const notable = (el: Element | null): el is Element => {
+    if (!el || el.nodeType !== 1 || ours(el)) return false;
+    const role = el.getAttribute('role') || (el.tagName === 'DIALOG' ? 'dialog' : '');
+    if (NOTABLE.has(role) || el.getAttribute('aria-modal') === 'true' || el.hasAttribute('popover'))
+      return true;
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+    const r = el.getBoundingClientRect();
+    return (
+      Number(cs.zIndex) >= 100 &&
+      r.width >= 40 &&
+      r.height >= 16 &&
+      cs.visibility !== 'hidden' &&
+      cs.display !== 'none'
+    );
+  };
+  let lastNotable = 0;
+  const appeared = (el: Element) => {
+    const t = Date.now();
+    if (t - lastNotable < 300) return;
+    lastNotable = t;
+    send({
+      kind: 'dom',
+      sub: 'appeared',
+      role: el.getAttribute('role') || el.tagName.toLowerCase(),
+      target: nameOf(el),
+    });
+  };
+  let added = 0;
+  let removed = 0;
+  let attrs = 0;
+  let where = new Set<string>();
+  let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+  const sendSummary = () => {
+    summaryTimer = undefined;
+    if (added || removed || attrs)
+      send({ kind: 'dom', sub: 'mutation', added, removed, attrs, where: [...where].slice(0, 5) });
+    added = removed = attrs = 0;
+    where = new Set();
+  };
+  // The attributes a summary counts: the ones that change what a person can see or do.
+  const SUMMED = new Set(['class', 'hidden', 'aria-expanded', 'aria-busy', 'disabled', 'open']);
+  const summarise = (list: MutationRecord[]) => {
+    let checked = 0;
+    let counted = false;
+    for (const m of list) {
+      if (m.type === 'characterData') continue;
+      const attr = m.type === 'attributes' ? (m.attributeName ?? '') : '';
+      if (m.type === 'attributes' && !SUMMED.has(attr)) continue;
+      const el = m.target.nodeType === 1 ? (m.target as Element) : m.target.parentElement;
+      if (ours(el)) continue;
+      counted = true;
+      added += m.addedNodes.length;
+      removed += m.removedNodes.length;
+      if (attr) attrs++;
+      // At most 20 added elements looked at per batch: a page that redraws a huge grid stays cheap.
+      for (const n of m.addedNodes) {
+        if (n.nodeType !== 1 || checked++ > 20) continue;
+        if (notable(n as Element)) {
+          appeared(n as Element);
+          break;
+        }
+      }
+      if ((attr === 'open' || attr === 'hidden' || attr === 'class') && checked++ <= 20 && notable(el))
+        appeared(el);
+      if (el && where.size < 5) where.add(nameOf(el).slice(0, 80));
+    }
+    if (counted && !summaryTimer) summaryTimer = setTimeout(sendSummary, 250);
+  };
+  const startInput = () => {
+    for (const t of ['click', 'dblclick', 'contextmenu', 'change', 'submit', 'focusin'])
+      hear(window, t, (e: Event) => {
+        const el = e.target as Element;
+        if (!e.isTrusted || ours(el)) return;
+        const row: Record<string, unknown> = {
+          kind: 'input',
+          sub: t === 'focusin' ? 'focus' : t,
+          target: nameOf(el),
+        };
+        if ('clientX' in e && t !== 'change' && t !== 'submit') {
+          row.x = Math.round((e as MouseEvent).clientX);
+          row.y = Math.round((e as MouseEvent).clientY);
+        }
+        if (t === 'change' && 'value' in el)
+          row.value = isSecret(el) ? '[redacted]' : String((el as HTMLInputElement).value).slice(0, 200);
+        send(row);
+      });
+    let typed: { target: Element; n: number; timer?: ReturnType<typeof setTimeout> } | null = null;
+    hear(window, 'keydown', (e: KeyboardEvent) => {
+      if (!e.isTrusted || ours(e.target as Element)) return;
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Typing is summarised: one row when the person stops (or moves on).
+        if (!typed) typed = { target: e.target as Element, n: 0 };
+        const now = typed;
+        now.n++;
+        clearTimeout(now.timer);
+        now.timer = setTimeout(() => {
+          send({ kind: 'input', sub: 'type', target: nameOf(now.target), chars: now.n });
+          typed = null;
+        }, 400);
+        return;
+      }
+      const mods = ['Control', 'Shift', 'Alt', 'Meta'].filter((m) => e.getModifierState(m));
+      send({
+        kind: 'input',
+        sub: 'key',
+        key: [...mods, e.key].join('+'),
+        target: nameOf(e.target as Element),
+      });
+    });
+    // The input track: the pointer's path with its times, as trusted input of any kind
+    // (PlayBlocks', plain Playwright's, a person's): moves sampled at most 20 a second and sent in
+    // batches, presses, releases and the wheel at once. Points go up as "ms before they were
+    // sent": this world's clock is never trusted.
+    let path: [number, number, number][] = [];
+    let pathTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastMove = 0;
+    const sendPath = () => {
+      pathTimer = undefined;
+      const now = Date.now();
+      if (path.length) send({ kind: 'input', sub: 'path', pts: path.map(([pt, x, y]) => [now - pt, x, y]) });
+      path = [];
+    };
+    hear(window, 'pointermove', (e: PointerEvent) => {
+      if (!e.isTrusted) return;
+      const t = Date.now();
+      if (t - lastMove < 50) return;
+      lastMove = t;
+      path.push([t, Math.round(e.clientX), Math.round(e.clientY)]);
+      if (!pathTimer) pathTimer = setTimeout(sendPath, 250);
+    });
+    for (const t of ['pointerdown', 'pointerup'])
+      hear(window, t, (e: PointerEvent) => {
+        if (!e.isTrusted || ours(e.target as Element)) return;
+        sendPath();
+        send({
+          kind: 'input',
+          sub: t === 'pointerdown' ? 'down' : 'up',
+          x: Math.round(e.clientX),
+          y: Math.round(e.clientY),
+          button: e.button,
+        });
+      });
+    hear(
+      window,
+      'wheel',
+      (e: WheelEvent) => {
+        if (!e.isTrusted) return;
+        send({
+          kind: 'input',
+          sub: 'wheel',
+          x: Math.round(e.clientX),
+          y: Math.round(e.clientY),
+          dx: Math.round(e.deltaX),
+          dy: Math.round(e.deltaY),
+        });
+      },
+      { passive: true },
+    );
+  };
+
+  // ---- perf: slow frames, layout shifts and slow interactions ----
+  const ring: object[] = [];
+  const startPerf = () => {
+    const keep = (e: object) => {
+      ring.push(e);
+      if (ring.length > 200) ring.shift();
+    };
+    const at = (e: PerformanceEntry) => Date.now() - (performance.now() - e.startTime);
+    const tagOf = (n: Node | null | undefined) =>
+      n && n.nodeType === 1
+        ? (n as Element).tagName.toLowerCase() + ((n as Element).id ? `#${(n as Element).id}` : '')
+        : '';
+    const on = (type: string, fn: (e: never) => void, o: object = {}) => {
+      try {
+        new PerformanceObserver((l) => l.getEntries().forEach(fn as (e: PerformanceEntry) => void)).observe({
+          type,
+          buffered: true,
+          ...o,
+        });
+      } catch {}
+    };
+    interface Script {
+      sourceURL?: string;
+      name: string;
+      sourceFunctionName?: string;
+      duration: number;
+      invoker?: string;
+    }
+    on('long-animation-frame', (e: PerformanceEntry & { blockingDuration?: number; scripts?: Script[] }) =>
+      keep({
+        kind: 'frame',
+        at: at(e),
+        ms: Math.round(e.duration),
+        blocking: Math.round(e.blockingDuration || 0),
+        scripts: (e.scripts || []).slice(0, 3).map((s) => ({
+          src: s.sourceURL || s.name,
+          fn: s.sourceFunctionName || '',
+          ms: Math.round(s.duration),
+          invoker: s.invoker || '',
+        })),
+      }),
+    );
+    on(
+      'layout-shift',
+      (e: PerformanceEntry & { hadRecentInput: boolean; value: number; sources?: { node?: Node }[] }) => {
+        if (e.hadRecentInput) return;
+        keep({
+          kind: 'shift',
+          at: at(e),
+          value: Math.round(e.value * 1000) / 1000,
+          sources: (e.sources || []).slice(0, 3).map((s) => tagOf(s.node) || '?'),
+        });
+      },
+    );
+    on(
+      'event',
+      (e: PerformanceEntry & { target?: Node | null }) =>
+        keep({
+          kind: 'interaction',
+          at: at(e),
+          ms: Math.round(e.duration),
+          name: e.name,
+          target: tagOf(e.target),
+        }),
+      { durationThreshold: 104 },
+    );
+  };
+
+  const api: ObserverApi = {
+    use(want) {
+      if (want.log && !parts.log) {
+        parts.log = true;
+        startLog();
+      }
+      if (want.input && !parts.input) {
+        parts.input = true;
+        startInput();
+      }
+      if (want.perf && !parts.perf) {
+        parts.perf = true;
+        startPerf();
+      }
+      listen();
+    },
+    at() {
+      upToDate();
+      return `${any}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
+    },
+    log(since) {
+      upToDate();
+      if (queued) flush();
+      return JSON.stringify(log.filter((e) => e.t >= since));
+    },
+    secret(els) {
+      for (const e of log)
+        if (els.includes(e.el)) {
+          const el = elOf.get(e);
+          if (el) secretEls.add(el);
+          if (e.value !== undefined) e.value = '[redacted]';
+        }
+    },
+    perf() {
+      return JSON.stringify(ring);
+    },
+  };
+  Object.defineProperty(g, cfg.name, { value: api, enumerable: false });
+  api.use(cfg.parts);
+}
