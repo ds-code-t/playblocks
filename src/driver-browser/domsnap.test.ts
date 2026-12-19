@@ -137,7 +137,6 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
     topLayer: new Set(kept.top),
     focused: kept.focused,
     hoverRules: kept.hoverRules,
-    values: new Map(kept.values),
   });
   assert.equal(r.html, readFileSync(join(dir, 'reader.markup.html'), 'utf8'));
   // What the page is there for, each seen in the markup.

@@ -11,7 +11,6 @@ import { detectBrowsers } from '../src/config/index.ts';
 import {
   captureDomSnapshot,
   hoverRulesOf,
-  prereads,
   serializeDomSnapshot,
   topAndFocus,
   useParser,
@@ -31,21 +30,11 @@ try {
   const reply = await captureDomSnapshot(cdp);
   const { top, focused } = await topAndFocus(cdp);
   const hoverRules = await hoverRulesOf(cdp);
-  const values: [number, string][] = [];
-  for (const id of prereads(reply).textareas) {
-    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
-    const got = (await cdp.send('Runtime.callFunctionOn', {
-      objectId: object.objectId!,
-      returnByValue: true,
-      functionDeclaration: 'function () { return String(this.value).slice(0, 500); }',
-    })) as { result: { value?: string } };
-    if (typeof got.result.value === 'string') values.push([id, got.result.value]);
-  }
   // The page's address names this computer's folders: out, so the file says nothing about where it was made.
   reply.strings = reply.strings.map((s) => (s === address ? 'fixtures/reader.html' : s));
   writeFileSync(
     join(dir, 'reader.reply.json'),
-    `${JSON.stringify({ viewport, top: [...top], focused, hoverRules, values, reply })}\n`,
+    `${JSON.stringify({ viewport, top: [...top], focused, hoverRules, reply })}\n`,
   );
   if (process.argv.includes('--markup')) {
     useParser(parseMarkup);
@@ -56,7 +45,6 @@ try {
       topLayer: top,
       focused,
       hoverRules,
-      values: new Map(values),
     });
     writeFileSync(join(dir, 'reader.markup.html'), r.html);
   }

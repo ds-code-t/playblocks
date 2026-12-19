@@ -19,7 +19,7 @@ import {
   averagePng,
   hoverRulesOf,
   imageColourOf,
-  prereads,
+  imagesBehindText,
   serializeDomSnapshot,
   topAndFocus,
   useParser,
@@ -160,27 +160,11 @@ export class BrowserDriver implements Driver {
       const reply = await captureDomSnapshot(cdp);
       const { top, focused } = await topAndFocus(cdp);
       const hoverRules = await hoverRulesOf(cdp).catch(() => []);
-      const pre = prereads(reply);
-      // Textareas' live values (DOMSnapshot leaves them out), read through DevTools.
-      const values = new Map<number, string>();
-      for (const id of pre.textareas.slice(0, 200)) {
-        try {
-          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
-          const got = (await cdp.send('Runtime.callFunctionOn', {
-            objectId: object.objectId!,
-            returnByValue: true,
-            functionDeclaration: 'function () { return String(this.value).slice(0, 500); }',
-          })) as { result: { value?: string } };
-          if (typeof got.result.value === 'string') values.set(id, got.result.value);
-        } catch {
-          // Gone: the markup's text stands.
-        }
-      }
       // Background images behind text: the average colour of what DevTools paints there,
       // pictured from outside at 8 by 8, within a short budget. Off screen: not known.
       const imageBg = new Map<number, string>();
       const imgAt = performance.now();
-      for (const im of pre.images) {
+      for (const im of imagesBehindText(reply)) {
         if (performance.now() - imgAt > 300) break;
         const b = im.box;
         if (b.w < 1 || b.h < 1 || b.x + b.w <= 0 || b.y + b.h <= 0 || b.x >= vp.width || b.y >= vp.height) {
@@ -213,7 +197,6 @@ export class BrowserDriver implements Driver {
         topLayer: top,
         focused,
         hoverRules,
-        values,
         imageBg,
       });
       for (const [k, v] of r.backend) backend.set(k, v);

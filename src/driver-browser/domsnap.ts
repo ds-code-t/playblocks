@@ -52,6 +52,8 @@ interface DsDoc {
     nodeValue: number[];
     backendNodeId: number[];
     attributes: number[][];
+    /** A text area's value as it is now (typed text included). */
+    textValue?: RareStrings;
     inputValue?: RareStrings;
     inputChecked?: RareBools;
     optionSelected?: RareBools;
@@ -89,8 +91,6 @@ interface DomSnapOptions {
   /** Backend ids of the top-layer elements, and of the focused element, when known. */
   topLayer?: Set<number>;
   focused?: number;
-  /** Live values DOMSnapshot leaves out (a textarea's), by backend id. */
-  values?: Map<number, string>;
   /** Average colours of background images behind text, by backend id ("r,g,b"). */
   imageBg?: Map<number, string>;
   /** Selectors from the page's style sheets that show content on hover. */
@@ -213,6 +213,7 @@ interface Nd {
   scrollR?: number[];
   clientR?: number[];
   inputValue?: string;
+  textValue?: string;
   checked?: boolean;
   selected?: boolean;
   contentDoc?: number;
@@ -361,6 +362,9 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     });
     N.inputValue?.index.forEach((x, k) => {
       list[x].inputValue = str(N.inputValue!.value[k]);
+    });
+    N.textValue?.index.forEach((x, k) => {
+      list[x].textValue = str(N.textValue!.value[k]);
     });
     for (const x of N.inputChecked?.index ?? []) list[x].checked = true;
     for (const x of N.optionSelected?.index ?? []) list[x].selected = true;
@@ -859,9 +863,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
           parts.push(` data-pb-value="${escA(sel ? textOf(sel).replace(/\s+/g, ' ').trim() : '')}"`);
         } else {
           const v =
-            el.inputValue ??
-            opts.values?.get(el.backend) ??
-            (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
+            el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
           parts.push(` data-pb-value="${escA(secret(el) && v ? '******' : v.slice(0, 500))}"`);
         }
       }
@@ -934,23 +936,15 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
 }
 
 /**
- * What the reply leaves out and must be read beside it: textareas (DOMSnapshot gives no live value
- * for them) and elements with a background image and text inside (their image's colour is the
- * text's background), each with its box in the viewport.
+ * What the reply leaves out and is read beside it: the elements with a background image and text
+ * inside (their image's colour is the text's background), each with its box in the viewport.
  */
-export function prereads(reply: DsReply): {
-  textareas: number[];
-  images: { backend: number; box: Box; css: string }[];
-} {
-  const textareas: number[] = [];
+export function imagesBehindText(reply: DsReply): { backend: number; box: Box; css: string }[] {
   const images: { backend: number; box: Box; css: string }[] = [];
   const d = reply.documents[0];
-  if (!d) return { textareas, images };
+  if (!d) return images;
   const S = reply.strings;
   const N = d.nodes;
-  N.nodeName.forEach((nm, i) => {
-    if (S[nm] === 'TEXTAREA') textareas.push(N.backendNodeId[i]);
-  });
   const bgAt = STYLES.indexOf('background-image');
   const hasText = new Set<number>();
   N.nodeType.forEach((t, i) => {
@@ -968,7 +962,7 @@ export function prereads(reply: DsReply): {
       box: { x: b[0] - (d.scrollOffsetX ?? 0), y: b[1] - (d.scrollOffsetY ?? 0), w: b[2], h: b[3] },
     });
   });
-  return { textareas, images };
+  return images;
 }
 
 /**
