@@ -307,11 +307,11 @@ export interface PbOptions {
   timeout?: number;
   /** Report failures at the pb() call (default true). */
   box?: boolean;
-  /** A readable address for this step (data-model decisions 7, 8, 20). */
+  /** A readable address for this step. */
   name?: string;
   /** A permanent ID, added by playblocks step.bookmark ({{#s7f3k2.id}}). */
   id?: string;
-  /** Free labels for filtering (data-model decision 20). */
+  /** Free labels for filtering. */
   tags?: string[];
   /** The kind of step (plain by default; service for service calls). */
   kind?: string;
@@ -560,8 +560,8 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const byAttr = root.locator(
       `iframe[title="${v}" i], iframe[name="${v}" i], frame[title="${v}" i], frame[name="${v}" i]`,
     );
-    // Also by its tab or a heading (linked names) and its id or name cleaned into words (batch 5,
-    // G110 and G111): a frame's names are hidden names by nature, so human mode allows them.
+    // Also by its tab or a heading (linked names) and its id or name cleaned into words: a frame's
+    // names are hidden names by nature, so human mode allows them.
     const cat = getCategory(d.category!);
     const wq = cat
       ? wordsQueryFor(d, { ...cat, hiddenNames: true }, { human: mode === 'human', clean: nameLists() })
@@ -610,8 +610,8 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   if (cat?.query) {
     loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
     // The name a person sees: its label, its own text, a placeholder, alt text, or a title. A label
-    // wrapped round the control names it by the label's own words, never its options' text (G136:
-    // Playwright's label text of `<label>Size <select>…</select></label>` is "Size SMLG"), so the
+    // wrapped round the control names it by the label's own words, never its options' text
+    // (Playwright's label text of `<label>Size <select>…</select></label>` is "Size SMLG"), so the
     // engine's name (the wrapping label without the control) is asked too.
     if (name)
       loc = loc.and(
@@ -965,8 +965,8 @@ async function locateIn(
 ): Promise<Locator> {
   let root = root0;
   for (const c of d.context.filter((x) => x.rel === 'in' && x.target.group === undefined)) {
-    // A named element as the place to look in (`click the "OK" Button in {{d}}`; held 2026-12-11
-    // 09:36): that same element, found the way a named target is.
+    // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same
+    // element, found the way a named target is.
     const ref = namedTarget(c.target);
     if (ref) {
       const got = await findNamedLocator(ref, root0 as Page | Locator, async (desc) => {
@@ -1735,7 +1735,7 @@ async function lexItems(
   const found = q.count
     ? (await ev.targets({ ...q, quant: undefined })).items
     : await ev.set({ ...q, quant: undefined });
-  // Data elements (row 16) go through as their values: `for every Data Row in {{orders}}:`.
+  // Data elements go through as their values: `for every Data Row in {{orders}}:`.
   if (found.some((x) => 'node' in x && x.node instanceof DataNode))
     return {
       items: found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value)),
@@ -1875,10 +1875,9 @@ const text = (v?: string) => {
 
 /**
  * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
- * are a warning and a flag on the step by default, and a later failure names the step (batch 14,
- * G158, replacing G128's fail-at-use default); the block's `unresolved` setting makes them an error
- * (`error`) or sends them as written with no flag (`off`). Only templates from the step's own parse
- * count, never braces that came inside a value.
+ * are a warning and a flag on the step by default, and a later failure names the step; the block's
+ * `unresolved` setting makes them an error (`error`) or sends them as written with no flag (`off`).
+ * Only templates from the step's own parse count, never braces that came inside a value.
  */
 const textOut = (v?: string, how = 'used') => {
   const mode = unresolvedMode(currentSettings().unresolved);
@@ -1923,8 +1922,8 @@ const HELD = new WeakMap<Locator, Held>();
 
 /**
  * After a step on a held element, its keys are taken again where it is now: found by its identity
- * anywhere, else, after a drag, where it was dropped (Dan, 2026-12-18: a drag to another list, a
- * reorder, an edit). Nothing found, the next step on it fails as removed.
+ * anywhere, else, after a drag, where it was dropped (a drag to another list, a reorder, an edit).
+ * Nothing found, the next step on it fails as removed.
  */
 async function retakeHeld(loc: Locator, a: StepAction, ctx: RunCtx): Promise<void> {
   const held = HELD.get(loc);
@@ -1939,11 +1938,10 @@ async function retakeHeld(loc: Locator, a: StepAction, ctx: RunCtx): Promise<voi
 }
 
 /**
- * The element `it` means: the same element by the identity check (Dan, 2026-12-17 night review).
- * A pick by position (`the second Row`, the first of several) is never found by its query again: the
- * pin is waited on, and a step on it fails as removed when the pin never gives it back. A query that
- * named one thing and found one runs again alongside the pin; the two finding different elements
- * are several, and refused.
+ * The element `it` means: the same element by the identity check. A pick by position (`the second
+ * Row`, the first of several) is never found by its query again: the pin is waited on, and a step
+ * on it fails as removed when the pin never gives it back. A query that named one thing and found
+ * one runs again alongside the pin; the two finding different elements are several, and refused.
  */
 async function itOf(prev: Locator): Promise<Locator> {
   const held = HELD.get(prev);
@@ -1993,8 +1991,8 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   const loc = await lookAnywhere(t, ctx, mode, here, root, !ctx.root && !main && !mainAreaDefined());
   // One resolution counts the matches and, for a single element, holds it in the page's isolated
   // world. Where finding it was slow (a big page), the rest of the step uses the held element
-  // instead of finding it again for each check and the action (Grok's Casita retest, 2026-12-06:
-  // 22 s per click on 20,000 rows, the locator resolved seven times).
+  // instead of finding it again for each check and the action (found again each time, a click on
+  // 20,000 rows takes 22 s, the locator resolved seven times).
   const one = !isMany(t);
   const pinId = one && loc === here && typeof ctx.page?.context === 'function' ? `p${++pinSeq}` : undefined;
   const t0 = performance.now();
@@ -2019,8 +2017,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     HELD.set(pinned, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
     return pinned;
   }
-  // Frames: every type looks everywhere unless a Main Area is defined (batch 10, G129, replacing
-  // the 2026-12-03 rule that only Loading, dialogs, modals and pop-ups look anywhere).
+  // Frames: every type looks everywhere unless a Main Area is defined.
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
   if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
@@ -2030,8 +2027,8 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
       return isMany(t) ? closed : closed.first();
     }
   }
-  // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
-  // locked: as people speak; "the Last name Textbox" though another sits further down).
+  // With no position given, the first match in reading order (as people speak: "the Last name
+  // Textbox" though another sits further down).
   const out = isMany(t) || t.ordinal !== undefined ? loc : loc.first();
   if (pinId && n > 0) HELD.set(out, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
   return out;
@@ -2124,9 +2121,9 @@ async function lookAnywhere(
   searched: Root = ctx.root ?? ctx.page,
   everywhere = false,
 ): Promise<Locator> {
-  // Batch 10: with no Main Area and no context of its own, every type looks everywhere: the
-  // page first, then every frame (open shadow roots are searched everywhere); the first that has
-  // matches gives them, so with no position the first is taken.
+  // With no Main Area and no context of its own, every type looks everywhere: the page first, then
+  // every frame (open shadow roots are searched everywhere); the first that has matches gives them,
+  // so with no position the first is taken.
   if ((!everywhere && !looksAnywhere(t)) || typeof ctx.page.frames !== 'function') return here;
   if (await here.count().catch(() => 0)) return here;
   for (const r of lookRoots(ctx)) {
@@ -2857,8 +2854,8 @@ async function checkState(
         .poll(seen, { timeout, message: 'visible, but too faint or too small for a person to read' })
         .toBe(true);
     }
-    // hidden is there but not showing (held 2026-12-12 03:01 to 03:03; batch 5's hidden also passed
-    // when it was missing: that is `not visible` now). By default it agrees with invisible.
+    // hidden is there but not showing; a check that also passes when the element is missing is
+    // `not visible`. By default it agrees with invisible.
     case 'hidden':
     case 'invisible': {
       // Present but not shown: a missing element is not invisible, it is not present.
@@ -3063,8 +3060,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   );
   ctx.prev = loc;
   // A check about something it names needs that thing there: when nothing is found it fails saying
-  // so, never with the state of another element or a state turned round (the aria-label Checkbox
-  // bug, locked 2026-12-12 01:45). In human mode, a name only a screen reader hears names nothing.
+  // so, never with the state of another element or a state turned round. In human mode, a name
+  // only a screen reader hears names nothing.
   if (!PRESENCE_CHECKS.has(a.expect ?? '') && !isStandIn(loc)) await presentOrSay(loc, a, ctx, timeout);
   if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
   if (a.expect === 'attribute') {
@@ -3352,7 +3349,7 @@ function lastTopDot(p: string): number {
   return last;
 }
 
-/** The scope a save goes to (data-model decision 5). */
+/** The scope a save goes to. */
 function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
   const c = ctx.caller;
   switch (to ?? 'step') {
@@ -3841,10 +3838,10 @@ function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
 }
 
 /**
- * A phrase runs with the async definitions it names worked out first and held for it (2026-12-09
- * round 2: a `where` entry that is an async function, a subflow, works in steps): the runner's
- * resolves are synchronous, so each async definition among the names the phrase's templates read is
- * settled before the phrase and gives that one value for the whole phrase.
+ * A phrase runs with the async definitions it names worked out first and held for it (a `where`
+ * entry that is an async function, a subflow, works in steps): the runner's resolves are
+ * synchronous, so each async definition among the names the phrase's templates read is settled
+ * before the phrase and gives that one value for the whole phrase.
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const names = phraseStrings(a).flatMap(templateRootNames);
@@ -3928,7 +3925,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   const softBefore = outcome().soft;
   try {
     r = await run();
-    // After a step on an element, its keys are taken again where it is now (Dan, 2026-12-18).
+    // After a step on an element, its keys are taken again where it is now.
     if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
     // A check that failed softly: the test carries on, so the page is copied as it is now.
     if (a.verb === 'assert' && ctx.ti && outcome().soft > softBefore) {
@@ -4015,8 +4012,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element and pauses scripts briefly: live diagnosis only.
       if (ctx.acted && diagnosisMay('hard') === 'live') await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
-      // Nothing matched the description: name what is there with a close name (field trial,
-      // 2026-12-04: a misspelt "Archived" failed only as "toBeDisabled() failed").
+      // Nothing matched the description: name what is there with a close name (a misspelt
+      // "Archived" would otherwise fail only as "toBeDisabled() failed").
       await suggestNames(e as Error, a, ctx).catch(() => {});
       // Hooks after a failed phrase still run (a hook may want the failure); the phrase's own error wins.
       await runHooks(
@@ -4713,7 +4710,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * repeat N times / repeat until|while <claim> [or limits]. A named limit ends the loop
  * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
- * running out fails (the 2026-12-03 wait rule, extended to repeat).
+ * running out fails (the wait rule, applied to repeat).
  */
 async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: RunCtx): Promise<unknown> {
   const h = a.loop!;
@@ -4771,7 +4768,7 @@ function lexEvaluator(
     },
     it: () => ctx.prev,
   });
-  // Data elements (row 16) answer beside the page's: a query can mix them.
+  // Data elements answer beside the page's: a query can mix them.
   return new Evaluator(withData(adapter), {
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
     modifier: currentSettings().comparison ?? DEFAULT_MODIFIER,
@@ -5551,9 +5548,9 @@ async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
 }
 
 /**
- * get: collect matches, properties or query results from text, data or elements (Dan,
- * 2026-12-02, locked). Results come back as one flat list; each item's list is saved under its
- * own name (the match's name, the property's name) unless the step names a key.
+ * get: collect matches, properties or query results from text, data or elements. Results come back
+ * as one flat list; each item's list is saved under its own name (the match's name, the property's
+ * name) unless the step names a key.
  */
 async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[]> {
   const g = a.get!;
@@ -5727,9 +5724,9 @@ let verbDepth = 0;
 async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean; value?: unknown }> {
   const t = a.target;
   if (!t || 'it' in t || listOf(t) || ownWay.has(a) || !ctx.page || isMany(t)) return { done: false };
-  // Batch 11: a verb is looked up by name like everything else: the matched variant's, then
-  // the type's, then the profile's verbs section (a click done the profile's way for every element).
-  // A verb's own sentence does not look its verbs up again.
+  // A verb is looked up by name like everything else: the matched variant's, then the type's, then
+  // the profile's verbs section (a click done the profile's way for every element). A verb's own
+  // sentence does not look its verbs up again.
   if (verbDepth > 0) return { done: false };
   const cat = t.category ? getCategory(t.category) : undefined;
   // A verb switched off in the profiles ("off") is done the usual way again.
@@ -6236,7 +6233,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         "this may be because no browser was opened before this step: no 'open a new Browser', no navigate step, and no page fixture ({ page }) in the test",
     });
   // One definition block per type, its verbs branching by the variant that matched ("depending
-  // on", item 10, G116): the variant's own way for this verb, or the usual.
+  // on"): the variant's own way for this verb, or the usual.
   {
     const own = await dependingOn(a, ctx);
     if (own.done) return own.value;
@@ -6381,8 +6378,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return text(a.value ?? '');
     }
     case 'run': {
-      // Run and come back (data-model decision 18): a flow by name, or a named sentence. A flow
-      // gets an explicit map of named values; nothing else.
+      // Run and come back: a flow by name, or a named sentence. A flow gets an explicit map of
+      // named values; nothing else.
       const key = text(a.value);
       if (a.atEnd) {
         // Resolved now (the values as they are), run when the test ends.
@@ -7148,8 +7145,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (d.quantity === 'any') return n ? act(loc.first()) : undefined;
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
-    // every / all with nothing to act on is an error, as with "repeat for every" (2026-12-05
-    // judgment call: the same word means the same thing).
+    // every / all with nothing to act on is an error, as with "repeat for every" (the same word
+    // means the same thing).
     if (d.every && n === 0)
       throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
         possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
@@ -7420,8 +7417,8 @@ export async function pb(
     const fused = takeFused();
     if (fused) opts = { ...opts, defines: { ...fused, ...(opts.defines ?? {}) } };
   }
-  // A failure-mode word that only showed once the templates were filled (a raw phrase, held
-  // 2026-12-11 09:56: the dynamic step above, or bare templates filled by readStep) counts now.
+  // A failure-mode word that only shows once the templates are filled (a raw phrase: the dynamic
+  // step above, or bare templates filled by readStep) counts here.
   if (plan.ifItFails) {
     const late = failureSlot(plan.sentence);
     if (late) return pb(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then);
@@ -7692,11 +7689,11 @@ function errorKind(e: unknown): string {
 const namedStack = new AsyncLocalStorage<{ name?: string; children: string[] } | undefined>();
 
 /**
- * A named step that opts in to running once per run (Dan, 2026-12-02: reuse is an option on any
- * named step). The first test in the run runs it and keeps what it left: the browser's cookies
- * and storage, and the values it saved. Later tests (in any worker) restore those instead of
- * running it again, after the optional check passes. Workers take turns through a lock; the
- * reporter deletes kept results when a run starts, so nothing carries to the next run.
+ * A named step that opts in to running once per run (reuse is an option on any named step). The
+ * first test in the run runs it and keeps what it left: the browser's cookies and storage, and the
+ * values it saved. Later tests (in any worker) restore those instead of running it again, after the
+ * optional check passes. Workers take turns through a lock; the reporter deletes kept results when
+ * a run starts, so nothing carries to the next run.
  */
 async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promise<unknown> {
   const name = opts.name!;

@@ -56,7 +56,7 @@ function changeRecorder(o: { key: string; token: string }, isSecret: (el: Elemen
   };
   const w = window as unknown as Record<string, unknown>;
   // The builtins this relies on, taken while they are the page's own: this runs before the page's
-  // scripts (an init script added earlier, or an extension, could still run first: R14-2).
+  // scripts (an init script added earlier, or an extension, could still run first).
   const define = Object.defineProperty;
   const stringify = JSON.stringify;
   if (Object.hasOwn(w, o.key)) return;

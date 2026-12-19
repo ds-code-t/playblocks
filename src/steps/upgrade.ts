@@ -1,9 +1,8 @@
-// The upgrade check (principle 20; locked 2026-12-05, as its own command batch 10, G133; Dan, voice,
-// 2026-12-07 09:35). Opt-in, a tool for agents and the Workbench, never part of a plain test run:
-// after an upgrade it lists what changed in the built-in element types and built-in profiles since
-// the project last checked, finds the tests that use them, reruns only those, reruns each profile's
-// catalog map on its own snapshots (`profile map --again`), and reports. Nothing fails hard: what
-// changed is a warning to read, and the project's own copies never change.
+// The upgrade check (principle 20). Opt-in, a tool for agents and the Workbench, never part of a
+// plain test run: after an upgrade it lists what changed in the built-in element types and built-in
+// profiles since the project last checked, finds the tests that use them, reruns only those, reruns
+// each profile's catalog map on its own snapshots (`profile map --again`), and reports. Nothing
+// fails hard: what changed is a warning to read, and the project's own copies never change.
 //
 // What the project last checked against is kept in a settings block of its own,
 // `pb_settings/upgrade.ts` (`upgradeCheck({ version, checkedAt, definitions })`): one short

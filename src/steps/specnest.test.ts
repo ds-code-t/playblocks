@@ -1,4 +1,4 @@
-// G175: the `it` reach check over a spec file's real nesting.
+// The `it` reach check over a spec file's real nesting.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { itReachProblems, specSteps } from './specnest.ts';

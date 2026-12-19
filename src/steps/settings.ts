@@ -147,8 +147,8 @@ export interface Settings {
    */
   unresolved: 'error' | 'warn' | 'off' | 'allow';
   /**
-   * A named element's `.live` or `.query` that finds nothing falls back to the other (batch 21,
-   * G170): warn (default: the step is flagged and the run log says so), error, or silent.
+   * A named element's `.live` or `.query` that finds nothing falls back to the other: warn
+   * (default: the step is flagged and the run log says so), error, or silent.
    */
   namedFallback: 'warn' | 'error' | 'silent';
   /** The comparison where a comparison names none, by its adverb: numerically by default. */
@@ -188,8 +188,8 @@ export interface Settings {
    */
   names: { prefixes: string[]; noise: string[]; iconPictures: boolean };
   /**
-   * Built-in profiles (called packs until batch 11): switched on per frame by
-   * what the frame shows (auto), or pinned on or off by name: { pega: 'on', salesforce: 'off' }.
+   * Built-in profiles: switched on per frame by what the frame shows (auto), or pinned on or off
+   * by name: { pega: 'on', salesforce: 'off' }.
    */
   builtInProfiles: Record<string, 'auto' | 'on' | 'off'>;
   /**
@@ -1155,8 +1155,8 @@ function refuseGrammar(p: Record<string, unknown>, where: string, file: string):
 }
 
 /**
- * The settings of the locale profiles a profile includes (`includes: ['builtin:au']`; Dan,
- * 2026-12-18): what differs in a country or a region, under the profile's own settings.
+ * The settings of the locale profiles a profile includes (`includes: ['builtin:au']`): what differs
+ * in a country or a region, under the profile's own settings.
  */
 function localeOf(header: Record<string, unknown>): SettingsPatch | undefined {
   const { parts } = splitProfile(header);
@@ -2060,8 +2060,8 @@ export function triggersInForce(scope: Scope = currentScope()): {
 }
 
 /**
- * How far diagnosis may go for this kind of moment, from the intrusiveness settings (Dan, 2026-12-06
- * 00:22, locked): never turns everything quiet; a soft failure never goes live.
+ * How far diagnosis may go for this kind of moment, from the intrusiveness settings: never turns
+ * everything quiet; a soft failure never goes live.
  */
 export function diagnosisMay(
   kind: 'hard' | 'soft' | 'agent',
@@ -2278,7 +2278,7 @@ export const SETTING_ROWS: [string, string, string | string[], string?][] = [
   ['health.browsers.onFail', 'Browsers installed check: on failure', ['warn', 'stop'], 'Health checks'],
   ['health.versions.onFail', 'Versions check: on failure', ['warn', 'stop'], 'Health checks'],
   ['health.machines.onFail', 'Remote machines check: on failure', ['warn', 'stop'], 'Health checks'],
-  // Remote machines (design part 7, 2026-12-06); the machines list itself is the Machines page.
+  // Remote machines; the machines list itself is the Machines page.
   ['runOn', 'Run browsers and apps on (a machine, or "Windows 11 with Edge")', 'text', 'Remote machines'],
   ['desktop', "This block controls a machine's desktop (reserve it)", 'boolean', 'Remote machines'],
   ['priority', 'Priority among tests waiting for a machine (higher first)', 'decimal', 'Remote machines'],

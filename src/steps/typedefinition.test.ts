@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { main } from '../cli/index.ts';
 
-// Definitions as blocks (plan, 2026-12-16 23:52): the definition editor reads a type's whole stored
-// definition and writes it back whole, so no part it does not draw is lost; every verb line is read
-// by the grammar first; the relations and accepts parts are checked as the type loads.
+// Definitions as blocks: the definition editor reads a type's whole stored definition and writes it
+// back whole, so no part it does not draw is lost; every verb line is read by the grammar first;
+// the relations and accepts parts are checked as the type loads.
 const dir = mkdtempSync(join(tmpdir(), 'pb-typedef-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const run = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });

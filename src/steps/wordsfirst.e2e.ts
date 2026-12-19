@@ -90,8 +90,7 @@ for (const which of ['chromium', 'firefox'] as const) {
       await locate(page, parseDescription('the "Amount" Field in the Row containing "Bob"'))
     ).first();
     assert.equal(await field.textContent(), '7.50');
-    // With no Main Area defined a step looks everywhere, frames included (batch 10, G129, replacing
-    // the 2026-12-03 rule that only Loading, dialogs, modals and pop-ups looked into frames).
+    // With no Main Area defined a step looks everywhere, frames included.
     await runSentence(page, 'click the "Coupon" Textbox', { timeout: 1500 });
     // A virtual grid: what is not drawn is not there.
     await assert.rejects(runSentence(page, 'click the "Item 2500" Cell', { timeout: 800 }));
@@ -250,8 +249,8 @@ test('profiles: a profile in force by the setting, its type branching by the mat
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Blue</li>
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Red</li>
     </ul>`);
-  // Not in force: no Picker type. Since round 2 of 2026-12-09 an unknown name goes to
-  // Custom * (the <picker> tag), which finds nothing here, so the step fails by timing out.
+  // Not in force: no Picker type. An unknown name goes to Custom * (the <picker> tag), which finds
+  // nothing here, so the step fails by timing out.
   await assert.rejects(
     runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),
     /Picker|Timeout/,

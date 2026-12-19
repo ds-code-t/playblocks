@@ -513,10 +513,10 @@ let selectorsFrom: string | undefined;
 let selectorsSig: string | undefined;
 
 /**
- * Load named selectors and categories from *.selectors.yaml / .json files (query decision 6,
- * data-model decision 1). In checkout.selectors.yaml, "saveIcon: image=icons/save.png@0.8" is the
- * named selector @checkout.saveIcon; a "categories:" map registers categories by query, and a
- * "thresholds:" map gives image thresholds per selector.
+ * Load named selectors and categories from *.selectors.yaml / .json files. In
+ * checkout.selectors.yaml, "saveIcon: image=icons/save.png@0.8" is the named selector
+ * @checkout.saveIcon; a "categories:" map registers categories by query, and a "thresholds:" map
+ * gives image thresholds per selector.
  */
 const fileCategories = new Set<string>();
 
@@ -617,8 +617,8 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
   const { defineValueType } = await import('../lexicon/index.ts');
   const rel = relative(root, file).split(sep);
   const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
-  // One name, one meaning (Dan, 2026-12-17): a value type spelt like a word of another kind (a verb,
-  // a state …) in the grammar in force is refused, and nothing runs until it is renamed.
+  // One name, one meaning: a value type spelt like a word of another kind (a verb, a state …) in
+  // the grammar in force is refused, and nothing runs until it is renamed.
   const { stepDefinitions, stepEngine } = await import('./core.ts');
   const chain = profile && profile !== 'default' ? ['default', ...profile.split('/')] : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);

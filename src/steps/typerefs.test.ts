@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { main } from '../cli/index.ts';
 
-// Dan, 2026-12-14 2:16 PM: a type may use a variant's find rule (only the find rule, never the
-// rest), and the whole set is checked like the grammar: no loop, nothing missing, or nothing is written.
+// A type may use a variant's find rule (only the find rule, never the rest), and the whole set is
+// checked like the grammar: no loop, nothing missing, or nothing is written.
 const dir = mkdtempSync(join(tmpdir(), 'pb-typeref-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const run = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });

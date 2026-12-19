@@ -1,5 +1,5 @@
-// A tag may do a verb its own way (Dan, 2026-12-17 night review): on a thing carrying the tag, the
-// verb runs the tag's steps; a type's own way for the verb comes first.
+// A tag may do a verb its own way: on a thing carrying the tag, the verb runs the tag's steps; a
+// type's own way for the verb comes first.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';
