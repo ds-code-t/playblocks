@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T07:09:57Z
+last seen: 2026-12-19T07:12:33Z
 inbox mark: 2026-12-19T07:06:24Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-19T07:06:24Z
 - 2026-12-19T07:05:26Z 2d builder: blocks, styles, commands are kinds (src/workbench/tables.ts), served as tables.js; tutorials.json; colour roles in roles.css; guard in check-page-words; now tsc, docs, check, e2e
 - 2026-12-19T07:06:48Z claimed phase-2c-table-of-structures
 - 2026-12-19T07:09:57Z phase 8 tools page: designing the guide fact (layer, next, rank) on each operation; generator next
+- 2026-12-19T07:12:33Z phase 8 tools page: guide fact on 48 operations, generator and test written; running backbone and check
