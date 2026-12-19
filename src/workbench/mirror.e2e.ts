@@ -58,10 +58,28 @@ test('the page mirrored in Page and Record: its picture live, a click and typing
     });
     return { x: r.left + x * r.sx, y: r.top + y * r.sy };
   };
-  // A click on the picture of the button clicks the button on the page.
+  // While the page's screen stays as it is, no picture is asked for again and again: one call waits.
+  let asked = 0;
+  page.on('request', (r) => {
+    if (
+      r.method() === 'POST' &&
+      /"wb\.mirror"/.test(r.postData() ?? '') &&
+      /"frame"/.test(r.postData() ?? '')
+    )
+      asked++;
+  });
+  await page.waitForTimeout(1500);
+  assert.ok(asked <= 1, `a still page is not polled for pictures (${asked} calls in a second and a half)`);
+  // A click on the picture of the button clicks the button on the page, and the new picture comes.
+  const picture = () => page.evaluate(() => (document.querySelector('#mirror-img') as HTMLImageElement).src);
+  const before = await picture();
   const buy = await at(80, 40);
   await page.mouse.click(buy.x, buy.y);
   await target.waitForFunction(() => document.querySelector('#out')?.textContent === 'bought');
+  await page.waitForFunction(
+    (was) => (document.querySelector('#mirror-img') as HTMLImageElement).src !== was,
+    before,
+  );
   // A click on the field, then typing on the mirror, types into the page.
   const field = await at(100, 115);
   await page.mouse.click(field.x, field.y);

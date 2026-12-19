@@ -68,7 +68,10 @@ export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 
 interface FrameOfReference {
   /** The page's scroll at capture (CSS pixels); 0,0 on the desktop. */
   scroll: { x: number; y: number };
-  /** Device pixels per box unit: the device pixel ratio (page) or monitor scale (desktop), when known. */
+  /**
+   * The screen's pixels per box unit, when known: the monitor's scale. A page's is read from
+   * outside, so a pixel ratio the page is only given (an emulated one) does not show in it.
+   */
   scale?: number;
   /** Where the viewport or window sits on the screen, when known. */
   origin?: { x: number; y: number };

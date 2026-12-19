@@ -52,7 +52,7 @@ export async function checkCopy(
   const browser = page.context().browser();
   const size = page.viewportSize();
   if (!browser || !size || browser.browserType().name() !== 'chromium') return { html };
-  const live = decodePng(await shot(page, { scale: 'css', animations: 'allow' }));
+  const live = decodePng(await shot(page, { scale: 'css' }));
   let scroll = { x: 0, y: 0 };
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -66,7 +66,7 @@ export async function checkCopy(
   const opened = await openCopy(html, { browser, viewport: size });
   try {
     await opened.page.evaluate(([x, y]) => window.scrollTo(x, y), [scroll.x, scroll.y] as const);
-    const copy = decodePng(await shot(opened.page, { scale: 'css', animations: 'allow' }));
+    const copy = decodePng(await shot(opened.page, { scale: 'css' }));
     const differs = Math.round(differingShare(live, copy) * 1000) / 1000;
     const reliable = differs <= threshold;
     const mark = ` data-pb-check="${differs}"${reliable ? '' : ' data-pb-unreliable="positions pictures"'}`;

@@ -5115,33 +5115,43 @@
     async save() {},
   };
   /**
-   * The page in the Workbench: a live picture of the session's page (wb.mirror frame, a few a
-   * second while the tab shows), and what the person does on it passed to the page itself: a click,
-   * a double-click, the wheel, keys and typing. Pick puts the element under the pointer on Picked on
-   * the page. The page's own browser window stays; Show its window brings it to the front.
+   * The page in the Workbench: the session's page as its window shows it now (wb.mirror frame, which
+   * answers when the screen changes), and what the person does on it passed to the page itself: a
+   * click, a double-click, the wheel, keys and typing. Pick puts the element under the pointer on
+   * Picked on the page. The page's own browser window stays; Show its window brings it to the front.
    */
   const mirror = {
     on: false,
+    seq: 0,
     size: { width: 1, height: 1 },
     async loop() {
       while (this.on) {
         const t = Date.now();
         try {
           if ($('#mirror-on').checked && !$('#page-tool').hasAttribute('data-empty')) {
-            const [f] = await call('wb.mirror', { action: 'frame' });
-            this.size = { width: f.width, height: f.height };
-            $('#mirror-img').src = `data:image/jpeg;base64,${f.data}`;
-            $('#mirror').hidden = false;
-          } else $('#mirror').hidden = true;
+            const [f] = await call('wb.mirror', { action: 'frame', after: this.seq });
+            this.seq = f.seq;
+            if (f.data) {
+              this.size = { width: f.width, height: f.height };
+              $('#mirror-img').src = `data:image/jpeg;base64,${f.data}`;
+              $('#mirror').hidden = false;
+            }
+            continue;
+          }
+          this.seq = 0;
+          $('#mirror').hidden = true;
         } catch {
+          this.seq = 0;
           $('#mirror').hidden = true;
         }
+        // Off, no page, or a failed call: look again shortly.
         await new Promise((r) => setTimeout(r, Math.max(120, 300 - (Date.now() - t))));
       }
     },
     start() {
       if (this.on) return;
       this.on = true;
+      this.seq = 0;
       this.loop();
     },
     stop() {

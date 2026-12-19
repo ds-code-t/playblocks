@@ -637,10 +637,10 @@ export const SETTINGS = {
   },
   maskScreenshots: {
     about:
-      'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
+      "Paint over masked values (secret keys, $mask(...)) on every stored picture of a page (on by default); the page itself is never changed. While one shows, a window or screen picture (pictureReach) is the page's own. Canvas text cannot be found.",
     example: 'maskScreenshots: false',
     group: 'Masking and values',
-    value: flag({ label: 'Blank masked values in screenshots', default: true }),
+    value: flag({ label: 'Paint over masked values in pictures', default: true }),
   },
   maskShortValues: {
     about:

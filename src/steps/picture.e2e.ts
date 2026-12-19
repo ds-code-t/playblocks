@@ -22,7 +22,9 @@ test('paint~ finds the red button at device pixel ratio 2 while scrolled', async
     const loc = await locatePicture(page, 'role=button AND paint~#d32f2f>50%');
     assert.equal(await loc.textContent(), 'Delete');
     const file = await new BrowserDriver(page).snapshot();
-    assert.equal(file.frame?.scale, 2);
+    // The scale is the screen's: a picture from outside comes in the screen's pixels, whatever
+    // pixel ratio the page is given.
+    assert.equal(file.frame?.scale, 1);
     assert.equal(file.frame?.scroll.y, 250);
   } finally {
     await browser.close();

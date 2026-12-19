@@ -1,31 +1,11 @@
-// Every picture Playwright takes goes through `shot`, which leaves the text caret as it is, so no
-// picture writes a style into the page. The second test reads the source: a new `.screenshot(` call
-// that is not PlayBlocks' own fails it.
+// Every picture of a browser page comes from the one pixel source (shot.ts for a stored picture,
+// live.ts for the live one). These tests read the source: a `.screenshot(` call that is not
+// PlayBlocks' own, or a DevTools capture or screencast started anywhere else, fails them.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
-import { shot } from './index.ts';
-
-test("shot passes Playwright's options on and always leaves the caret as it is", async () => {
-  const seen: unknown[] = [];
-  const target = {
-    screenshot: async (o?: { caret?: 'hide' | 'initial'; fullPage?: boolean; scale?: 'css' | 'device' }) => {
-      seen.push(o);
-      return Buffer.from('png');
-    },
-  };
-  assert.equal((await shot(target, { fullPage: true, scale: 'css' })).toString(), 'png');
-  await shot(target);
-  // Whatever a caller hands in, the caret option is not theirs to set.
-  await shot(target, { caret: 'hide' } as object);
-  assert.deepEqual(seen, [
-    { fullPage: true, scale: 'css', caret: 'initial' },
-    { caret: 'initial' },
-    { caret: 'initial' },
-  ]);
-});
 
 /**
  * PlayBlocks' own `screenshot` methods, by the name their owner is held in: a driver (for a browser
@@ -107,7 +87,28 @@ test('no picture is taken past shot: every .screenshot( call is the helper or a 
   assert.deepEqual(
     stray,
     [],
-    'a picture of a page, a locator or an element is taken with shot (src/driver-browser/index.ts), which leaves the caret as it is',
+    'a picture of a page is taken with shot (src/driver-browser/index.ts): from outside, or the whole page with the caret left as it is',
+  );
+});
+
+test("DevTools' capture and its screencast are called by the pixel source alone", () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const owners: Record<string, string> = {
+    'Page.captureScreenshot': 'src/driver-browser/shot.ts',
+    'Page.startScreencast': 'src/driver-browser/live.ts',
+  };
+  const stray: string[] = [];
+  for (const p of [...sourceFiles(join(root, 'src')), ...sourceFiles(join(root, 'scripts'))]) {
+    const file = relative(root, p).split(sep).join('/');
+    if (/\.(test|e2e)\.ts$/.test(file)) continue;
+    const text = readFileSync(p, 'utf8');
+    for (const [call, owner] of Object.entries(owners))
+      if (file !== owner && text.includes(`'${call}'`)) stray.push(`${file}: ${call}`);
+  }
+  assert.deepEqual(
+    stray,
+    [],
+    'a picture of a page comes from shot or livePicture (src/driver-browser/index.ts)',
   );
 });
 

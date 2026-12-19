@@ -1,5 +1,4 @@
 // Playwright browser driver. Human-tier actions use real mouse and keyboard input.
-import { inflateSync } from 'node:zlib';
 import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import {
   type Action,
@@ -13,11 +12,13 @@ import {
 import { PbError } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { publishRefs, refOf } from './refs.ts';
+import { type Image, decodePng } from '../select/index.ts';
+import { outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import {
+  averageColour,
   captureDomSnapshot,
   type DomSnapResult,
-  averagePng,
   focusedNode,
   hoverRulesOf,
   imageColourOf,
@@ -44,6 +45,10 @@ interface BaseChoice {
 }
 
 const REFS = 'playblocks.refs';
+
+/** A picture as a data URL, by what its bytes are (a picture that was resized is a PNG). */
+const pictureUrl = (b: Buffer): string =>
+  `data:image/${b[0] === 0x89 ? 'png' : 'jpeg'};base64,${b.toString('base64')}`;
 
 /** Turn a captured frame document into markup that can sit inside its <iframe> element. */
 function frameMarkup(html: string): string {
@@ -130,40 +135,48 @@ export class BrowserDriver implements Driver {
     let named: Record<string, string> = {};
     let axMs = 0;
     let oopCount = 0;
+    let scale = 1;
     try {
-      const vp = page.viewportSize() ??
-        ((await main.evaluate(() => ({ width: innerWidth, height: innerHeight })).catch(() => undefined)) as
-          | { width: number; height: number }
-          | undefined) ?? { width: 1280, height: 720 };
       const reply = await captureDomSnapshot(cdp);
+      // The window in CSS pixels, and the screen's pixels for one of them: both from outside.
+      const px = await screenScale(cdp);
+      const root = reply.documents[0]?.layout;
+      const rootBox = root?.bounds[root.nodeIndex.indexOf(0)];
+      const vp = page.viewportSize() ??
+        (rootBox
+          ? { width: Math.round(rootBox[2] / px), height: Math.round(rootBox[3] / px) }
+          : undefined) ?? {
+          width: 1280,
+          height: 720,
+        };
+      scale = px;
       const top = await topLayerOf(cdp);
       const focused = await focusedNode(cdp, reply, recipe.closedRoots);
       const hoverRules = await hoverRulesOf(cdp).catch(() => []);
-      // Background images behind text: the average colour of what DevTools paints there,
-      // pictured from outside at 8 by 8, within a short budget. Off screen: not known.
+      // Background images behind text: the average colour of what DevTools paints there, from one
+      // picture of the window taken from outside, within a short budget. Off screen: not known.
       const imageBg = new Map<number, string>();
       const imgAt = performance.now();
+      let win: Image | undefined;
       for (const im of imagesBehindText(reply)) {
         if (performance.now() - imgAt > 300) break;
         const b = im.box;
-        if (b.w < 1 || b.h < 1 || b.x + b.w <= 0 || b.y + b.h <= 0 || b.x >= vp.width || b.y >= vp.height) {
-          const known = imageColourOf(im.css, inflateSync);
-          if (known) imageBg.set(im.backend, known);
-          continue;
-        }
         try {
-          const shot = (await cdp.send('Page.captureScreenshot', {
-            format: 'png',
-            clip: {
-              x: Math.max(0, b.x),
-              y: Math.max(0, b.y),
-              width: b.w,
-              height: b.h,
-              scale: 8 / Math.max(b.w, b.h),
-            },
-            captureBeyondViewport: false,
-          })) as { data: string };
-          const avg = averagePng(Buffer.from(shot.data, 'base64'), inflateSync);
+          win ??= decodePng(await shot(page, { timeout: 3000 }));
+          if (
+            b.w < 1 ||
+            b.h < 1 ||
+            b.x + b.w <= 0 ||
+            b.y + b.h <= 0 ||
+            b.x >= win.width ||
+            b.y >= win.height
+          ) {
+            const known = imageColourOf(im.css);
+            if (known) imageBg.set(im.backend, known);
+            continue;
+          }
+          // The picture and the reply's boxes are both in the screen's pixels.
+          const avg = averageColour(win, b);
           if (avg) imageBg.set(im.backend, avg);
         } catch {
           // Not readable: the colour under the image stands.
@@ -173,6 +186,7 @@ export class BrowserDriver implements Driver {
         maxHits: recipe.hits,
         closedRoots: recipe.closedRoots,
         viewport: vp,
+        px,
         topLayer: top,
         focused,
         hoverRules,
@@ -261,16 +275,20 @@ export class BrowserDriver implements Driver {
         const sub = serializeDomSnapshot(reply, {
           maxHits: 500,
           closedRoots: recipe.closedRoots,
-          viewport: { width: box.width, height: box.height },
+          viewport: { width: owner.inner.w, height: owner.inner.h },
+          px: scale,
           focused: await focusedNode(fcdp, reply, recipe.closedRoots),
           prefix,
-          offset: { x: box.x, y: box.y },
+          offset: { x: owner.inner.x, y: owner.inner.y },
         });
         for (const [ref, v] of sub.backend) backend.set(ref, v);
         this.#frames.set(prefix, frame);
         nodes += sub.count;
         oopCount++;
-        frames.push({ prefix, ref: owner.ref, offset: { x: box.x, y: box.y }, scale: 1 }, ...sub.frames);
+        frames.push(
+          { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
+          ...sub.frames,
+        );
         const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner.ref}"[^>]*>)`);
         html = html.replace(
           marker,
@@ -286,7 +304,7 @@ export class BrowserDriver implements Driver {
     if (recipe.picture) {
       const t = performance.now();
       screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
-        .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
+        .then(pictureUrl)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
     }
@@ -297,7 +315,7 @@ export class BrowserDriver implements Driver {
       html,
       ...(screenshot ? { screenshot } : {}),
       meta: { url: r.url || page.url(), title: r.title, capturedAt: new Date().toISOString() },
-      frame: { scroll: r.scroll, scale: await this.#dpr(), treeAt: Date.now() },
+      frame: { scroll: r.scroll, scale, treeAt: Date.now() },
       sources: [
         {
           name: 'domsnapshot',
@@ -320,10 +338,6 @@ export class BrowserDriver implements Driver {
       ],
       ...(frames.length ? { frames } : {}),
     };
-  }
-
-  async #dpr(): Promise<number> {
-    return (await this.page.evaluate(() => window.devicePixelRatio).catch(() => 1)) || 1;
   }
 
   /** The in-page walker (src/driver/capture.ts): print emulation, and browsers without DevTools. */
@@ -395,7 +409,7 @@ export class BrowserDriver implements Driver {
     if (recipe.picture) {
       const t = performance.now();
       screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
-        .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
+        .then(pictureUrl)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
     }
@@ -440,12 +454,19 @@ export class BrowserDriver implements Driver {
   /**
    * A picture of the page to go with a snapshot: in CSS pixels, so boxes
    * and pixels share units on every device pixel ratio, with the page's scroll while it was taken
-   * (read before and after; a picture taken while the page scrolled is retaken once).
+   * (read before and after, from outside; a picture taken while the page scrolled is retaken once).
    */
   async picture(
     opts: { fullPage?: boolean } = {},
   ): Promise<{ png: Buffer; scroll: { x: number; y: number }; at: number }> {
-    const scrollNow = () => this.page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    const cdp = await outside(this.page);
+    const scrollNow = async () => {
+      if (!cdp) return this.page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+      const m = (await cdp.send('Page.getLayoutMetrics')) as {
+        cssVisualViewport: { pageX: number; pageY: number };
+      };
+      return { x: m.cssVisualViewport.pageX, y: m.cssVisualViewport.pageY };
+    };
     for (let attempt = 0; ; attempt++) {
       const before = await scrollNow();
       const at = Date.now();

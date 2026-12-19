@@ -10,6 +10,7 @@
 // read the page: a browser without them, print emulation, a reply that failed.
 import type { CDPSession } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
+import { decodePng, type Image } from '../select/index.ts';
 
 /** Styles read for every laid-out node, in this order. */
 const STYLES = [
@@ -86,8 +87,13 @@ interface DomSnapOptions {
   maxHits: number;
   /** Include what sits in closed shadow roots (the recipe's closedRoots). */
   closedRoots: boolean;
-  /** The viewport in CSS pixels (scales DOMSnapshot's boxes when they come in device pixels). */
+  /** The viewport in CSS pixels. */
   viewport: { width: number; height: number };
+  /**
+   * The screen's pixels for one CSS pixel, the unit DOMSnapshot's boxes come in. Without it, the
+   * top document's own box is measured against the viewport.
+   */
+  px?: number;
   /** Backend ids of the top-layer elements, and of the focused element, when known. */
   topLayer?: Set<number>;
   focused?: number;
@@ -112,7 +118,12 @@ export interface DomSnapResult {
   /** Same-process frames, laid in place: prefix, the iframe's ref, offset. */
   frames: { prefix: string; ref: string; offset: { x: number; y: number }; scale: number }[];
   /** Iframes with no document here (out of process): ref and box, for the driver to fill. */
-  outOfProcess: { ref: string; box: { x: number; y: number; w: number; h: number } }[];
+  outOfProcess: {
+    ref: string;
+    box: { x: number; y: number; w: number; h: number };
+    /** Where the frame's document sits: inside the frame's border, with the size left for it. */
+    inner: { x: number; y: number; w: number; h: number };
+  }[];
   /** Canvases on show, for their drawn text (a \u0002ref\u0002 mark sits where it goes). */
   canvases: { ref: string; backend: number; box: { x: number; y: number; w: number; h: number } }[];
   url: string;
@@ -366,6 +377,10 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
   const prefix0 = opts.prefix ?? '';
   const docs: Nd[][] = [];
+  // The screen's pixels for one CSS pixel: the top document's own box against the viewport.
+  const rootAt = reply.documents[0]?.layout.nodeIndex.indexOf(0) ?? -1;
+  const rootW = rootAt >= 0 ? reply.documents[0].layout.bounds[rootAt][2] : 0;
+  const scale = opts.px ?? (rootW > 0 && opts.viewport.width > 0 ? rootW / opts.viewport.width : 1);
   // Build the nodes of every document.
   reply.documents.forEach((d, di) => {
     const N = d.nodes;
@@ -410,13 +425,11 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
         list[p].kids.push(n);
       }
     });
-    // Boxes: the document's own viewport, CSS pixels (DOMSnapshot reports document coordinates).
+    // Boxes: the document's own viewport, CSS pixels. DOMSnapshot reports every document of the
+    // reply in the screen's pixels and in document coordinates, its scroll offsets too.
     const L = d.layout;
-    const docBox = L.nodeIndex.indexOf(0);
-    const docW = docBox >= 0 ? L.bounds[docBox][2] : opts.viewport.width;
-    const scale = di === 0 && docW > 0 && opts.viewport.width > 0 ? docW / opts.viewport.width : 1;
-    const sx = d.scrollOffsetX ?? 0;
-    const sy = d.scrollOffsetY ?? 0;
+    const sx = (d.scrollOffsetX ?? 0) / scale;
+    const sy = (d.scrollOffsetY ?? 0) / scale;
     L.nodeIndex.forEach((ni, li) => {
       const n = list[ni];
       const b = L.bounds[li];
@@ -902,13 +915,13 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
       if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
       if (tag === 'html') {
-        const pw = d.contentWidth ?? dvw;
-        const ph = d.contentHeight ?? dvh;
+        const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
+        const ph = d.contentHeight !== undefined ? d.contentHeight / scale : dvh;
         // What shows of the viewport: the root's client size leaves the scrollbars out.
         const cw = el.clientR?.[2] || dvw;
         const chh = el.clientR?.[3] || dvh;
         parts.push(
-          ` data-pb-page-scroll="${r1(d.scrollOffsetX ?? 0)},${r1(d.scrollOffsetY ?? 0)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
+          ` data-pb-page-scroll="${r1((d.scrollOffsetX ?? 0) / scale)},${r1((d.scrollOffsetY ?? 0) / scale)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
         );
       }
       parts.push('>');
@@ -922,7 +935,12 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
           const fp = `${prefix0}f${frameSeq++}`;
           frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
           out.push(frameMarkupOf(serDoc(el.contentDoc, fp, at)));
-        } else outOfProcess.push({ ref, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
+        } else
+          outOfProcess.push({
+            ref,
+            box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h },
+            inner: { ...at, w: c[2], h: c[3] },
+          });
       }
       // Text drawn on a canvas (steps/canvastext.ts): filled in by the driver, which asks the page.
       if (tag === 'canvas' && !hidden && b) {
@@ -962,9 +980,78 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     canvases,
     url: str(d0?.documentURL),
     title: str(d0?.title),
-    scroll: { x: d0?.scrollOffsetX ?? 0, y: d0?.scrollOffsetY ?? 0 },
+    scroll: { x: (d0?.scrollOffsetX ?? 0) / scale, y: (d0?.scrollOffsetY ?? 0) / scale },
     viewport: { width: vw, height: vh },
   };
+}
+
+/** A reply read only for where things are: the tree, its texts and typed values, and the boxes. */
+export async function captureBoxes(cdp: CDPSession): Promise<DsReply> {
+  return (await cdp.send('DOMSnapshot.captureSnapshot', { computedStyles: [] })) as unknown as DsReply;
+}
+
+/**
+ * Where the reply's page draws a text or holds a typed value that `holds` says yes to: a text node
+ * (the text as written, and as drawn), a text box, a text area, a dropdown's chosen option. Every
+ * document of the reply is searched, shadow roots and same-process frames included. A hit is a box
+ * in its own document's window, in the reply's pixels (the screen's). `frames` names, for each
+ * further document, the frame element that holds it; `hosts` are the frame elements whose document
+ * is not in the reply (another process). Both by DevTools' backend node id.
+ */
+export function textShowing(
+  reply: DsReply,
+  holds: (text: string) => boolean,
+): { hits: { doc: number; box: Box }[]; frames: Map<number, number>; hosts: number[] } {
+  const S = reply.strings;
+  const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
+  const hits: { doc: number; box: Box }[] = [];
+  const frames = new Map<number, number>();
+  const hosts: number[] = [];
+  reply.documents.forEach((d, doc) => {
+    const N = d.nodes;
+    const L = d.layout;
+    const layoutOf = new Map<number, number>();
+    L.nodeIndex.forEach((ni, li) => {
+      if (!layoutOf.has(ni)) layoutOf.set(ni, li);
+    });
+    const sx = d.scrollOffsetX ?? 0;
+    const sy = d.scrollOffsetY ?? 0;
+    const seen = new Set<number>();
+    const add = (ni: number) => {
+      const li = layoutOf.get(ni);
+      if (li === undefined || seen.has(li)) return li !== undefined;
+      seen.add(li);
+      const b = L.bounds[li];
+      if (b[2] > 0 && b[3] > 0) hits.push({ doc, box: { x: b[0] - sx, y: b[1] - sy, w: b[2], h: b[3] } });
+      return true;
+    };
+    const framed = new Set<number>();
+    N.contentDocumentIndex?.index.forEach((ni, k) => {
+      framed.add(ni);
+      frames.set(N.contentDocumentIndex!.value[k], N.backendNodeId[ni]);
+    });
+    N.nodeName.forEach((nm, ni) => {
+      const name = str(nm);
+      if ((name === 'IFRAME' || name === 'FRAME') && !framed.has(ni) && layoutOf.has(ni))
+        hosts.push(N.backendNodeId[ni]);
+    });
+    N.nodeType.forEach((t, ni) => {
+      if (t !== 3 || !holds(str(N.nodeValue[ni]))) return;
+      if (add(ni)) return;
+      // A dropdown draws its chosen option's text itself: the option has no box, the dropdown has.
+      let p = N.parentIndex[ni];
+      while (p >= 0 && /^(OPTION|OPTGROUP)$/.test(str(N.nodeName[p]))) p = N.parentIndex[p];
+      if (p >= 0 && str(N.nodeName[p]) === 'SELECT') add(p);
+    });
+    L.text?.forEach((t, li) => {
+      if (t >= 0 && holds(str(t))) add(L.nodeIndex[li]);
+    });
+    for (const rare of [N.inputValue, N.textValue])
+      rare?.index.forEach((ni, k) => {
+        if (holds(str(rare.value[k]))) add(ni);
+      });
+  });
+  return { hits, frames, hosts };
 }
 
 /**
@@ -998,67 +1085,30 @@ export function imagesBehindText(reply: DsReply): { backend: number; box: Box; c
 }
 
 /**
- * The average colour of a small PNG (8-bit RGB or RGBA, not interlaced), "r,g,b": DevTools' own
- * picture of the area behind text, taken from outside the page. Undefined when it cannot be read.
+ * The average colour of a picture, or of one box of it, "r,g,b": what DevTools paints behind a
+ * text, from the window's own picture. See-through pixels are left out; undefined when none is left.
+ * A large area is sampled on a grid of 64 by 64.
  */
-export function averagePng(png: Buffer, inflate: (b: Buffer) => Buffer): string | undefined {
-  if (png.readUInt32BE(0) !== 0x89504e47) return undefined;
-  let w = 0;
-  let h = 0;
-  let type = 0;
-  const idat: Buffer[] = [];
-  for (let o = 8; o < png.length; ) {
-    const len = png.readUInt32BE(o);
-    const t = png.toString('ascii', o + 4, o + 8);
-    const body = png.subarray(o + 8, o + 8 + len);
-    if (t === 'IHDR') {
-      w = body.readUInt32BE(0);
-      h = body.readUInt32BE(4);
-      if (body[8] !== 8 || body[12] !== 0) return undefined;
-      type = body[9];
-    } else if (t === 'IDAT') idat.push(body);
-    else if (t === 'IEND') break;
-    o += 12 + len;
-  }
-  const bpp = type === 6 ? 4 : type === 2 ? 3 : 0;
-  if (!bpp || !w || !h) return undefined;
-  const raw = inflate(Buffer.concat(idat));
-  const stride = w * bpp;
-  const prev = new Uint8Array(stride);
-  const row = new Uint8Array(stride);
+export function averageColour(img: Image, box?: Box): string | undefined {
+  const x0 = Math.max(0, Math.floor(box?.x ?? 0));
+  const y0 = Math.max(0, Math.floor(box?.y ?? 0));
+  const x1 = Math.min(img.width, Math.ceil(box ? box.x + box.w : img.width));
+  const y1 = Math.min(img.height, Math.ceil(box ? box.y + box.h : img.height));
+  const dx = Math.max(1, Math.ceil((x1 - x0) / 64));
+  const dy = Math.max(1, Math.ceil((y1 - y0) / 64));
   let r = 0;
   let g = 0;
   let b = 0;
   let n = 0;
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)];
-    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? row[x - bpp] : 0;
-      const up = prev[x];
-      const c = x >= bpp ? prev[x - bpp] : 0;
-      let v = src[x];
-      if (f === 1) v += a;
-      else if (f === 2) v += up;
-      else if (f === 3) v += (a + up) >> 1;
-      else if (f === 4) {
-        const p = a + up - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - up);
-        const pc = Math.abs(p - c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c;
-      }
-      row[x] = v & 255;
-    }
-    for (let x = 0; x < stride; x += bpp) {
-      if (bpp === 4 && row[x + 3] < 128) continue;
-      r += row[x];
-      g += row[x + 1];
-      b += row[x + 2];
+  for (let y = y0; y < y1; y += dy)
+    for (let x = x0; x < x1; x += dx) {
+      const i = (y * img.width + x) * 4;
+      if (img.data[i + 3] < 128) continue;
+      r += img.data[i];
+      g += img.data[i + 1];
+      b += img.data[i + 2];
       n++;
     }
-    prev.set(row);
-  }
   return n ? `${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)}` : undefined;
 }
 
@@ -1066,13 +1116,19 @@ export function averagePng(png: Buffer, inflate: (b: Buffer) => Buffer): string 
  * The colour of a background image not on screen, from its data alone: a PNG data URL decoded, or
  * an SVG painted in one solid colour. Anything else is not known (never guessed).
  */
-export function imageColourOf(css: string, inflate: (b: Buffer) => Buffer): string | undefined {
+export function imageColourOf(css: string): string | undefined {
   const url = /url\(["']?([^"')]+)["']?\)/.exec(css)?.[1];
   if (!url?.startsWith('data:')) return undefined;
   const comma = url.indexOf(',');
   const head = url.slice(5, comma);
   const body = url.slice(comma + 1);
-  if (/^image\/png;base64$/i.test(head)) return averagePng(Buffer.from(body, 'base64'), inflate);
+  if (/^image\/png;base64$/i.test(head)) {
+    try {
+      return averageColour(decodePng(Buffer.from(body, 'base64')));
+    } catch {
+      return undefined; // A PNG this reader does not decode: not known.
+    }
+  }
   if (/^image\/svg\+xml/i.test(head)) {
     const svg = /;base64$/i.test(head)
       ? Buffer.from(body, 'base64').toString('utf8')

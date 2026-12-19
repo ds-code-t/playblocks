@@ -207,9 +207,9 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { resolveKeys } from '../driver/index.ts';
-import { shot } from '../driver-browser/index.ts';
+import { shot, windowOf } from '../driver-browser/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
-import { blankedInLastShot, withMaskedPage } from './maskshot.ts';
+import { maskedBoxes } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
 import { track } from './tracked.ts';
@@ -5192,10 +5192,11 @@ let shotN = 0;
  * automatic ones and "screenshot: " for a captioned one, which the illustrated report lists.
  */
 /**
- * A picture of part of the screen: the element's box, grown by
- * `around` pixels, cut from the whole page (so nothing scrolls: principle 19). An extra attachment:
- * never one of the step pictures, never compared step to step, taken whether or not step pictures
- * are on. Masked values are blanked for the instant, as in every PlayBlocks picture.
+ * A picture of part of the screen: the element's box, grown by `around` pixels. Inside the window it
+ * is cut from the window's picture, taken from outside; reaching beyond the window it is cut from
+ * the whole page's (so nothing scrolls: principle 19). An extra attachment: never one of the step
+ * pictures, never compared step to step, taken whether or not step pictures are on. Masked values
+ * are painted over, as in every PlayBlocks picture.
  */
 async function attachPartScreenshot(
   page: Page | undefined,
@@ -5208,25 +5209,39 @@ async function attachPartScreenshot(
   const box = await loc.first().boundingBox({ timeout: 3000 });
   if (!box)
     throw new PbError('E_STATE', `${name.replace(/^screenshot: /, '')} has no box on the page to picture`);
-  const doc = await page.evaluate(() => ({
-    w: document.documentElement.scrollWidth,
-    h: document.documentElement.scrollHeight,
-    x: window.scrollX,
-    y: window.scrollY,
-  }));
-  // The box is in viewport pixels; the full-page picture is in page pixels.
-  const x = Math.max(0, box.x + doc.x - around);
-  const y = Math.max(0, box.y + doc.y - around);
+  const win = await windowOf(page);
+  // The box is in the window's pixels; the part is kept in the page's, where it stays after a scroll.
+  const x = Math.max(0, box.x + win.scroll.x - around);
+  const y = Math.max(0, box.y + win.scroll.y - around);
   const clip = {
     x,
     y,
-    width: Math.max(1, Math.min(box.width + 2 * around, doc.w - x)),
-    height: Math.max(1, Math.min(box.height + 2 * around, doc.h - y)),
+    width: Math.max(1, Math.min(box.width + 2 * around, win.pageWidth - x)),
+    height: Math.max(1, Math.min(box.height + 2 * around, win.pageHeight - y)),
   };
+  const inWindow =
+    x >= win.scroll.x &&
+    y >= win.scroll.y &&
+    x + clip.width <= win.scroll.x + win.width &&
+    y + clip.height <= win.scroll.y + win.height;
+  const mask = currentSettings().maskScreenshots;
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
-  await withMaskedPage(page, currentSettings().maskScreenshots, () =>
-    shot(page, { path: file, type: 'png', timeout: 3000, fullPage: true, clip }),
-  );
+  if (inWindow)
+    await shot(page, {
+      path: file,
+      timeout: 3000,
+      clip: { ...clip, x: x - win.scroll.x, y: y - win.scroll.y },
+      cover: () => maskedBoxes(page, mask),
+    });
+  else
+    await shot(page, {
+      path: file,
+      timeout: 3000,
+      fullPage: true,
+      clip,
+      cover: async () =>
+        (await maskedBoxes(page, mask)).map((b) => ({ ...b, x: b.x + win.scroll.x, y: b.y + win.scroll.y })),
+    });
   const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
   recordEvent({ type: 'shot', name, img: hash, part: { ...clip } });
   await ti.attach(name, { path: file, contentType: 'image/png' });
@@ -5290,8 +5305,8 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     if (/^(after|appeared): /.test(name)) await recordDeltas(page);
     // The heavy level forced here: the complete copy with this step's picture.
     if (name.startsWith('after: ')) await keepCompleteCopy(page, name).catch(() => undefined);
-    // Masked values are blanked on the page for the instant of the shot; a picture
-    // taken outside a step (something appeared) masks too.
+    // Masked values are painted over on the stored picture; a picture taken outside a step
+    // (something appeared) masks too.
     let mask = true;
     try {
       mask = currentSettings().maskScreenshots;
@@ -5300,16 +5315,26 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     try {
       reach = currentSettings().pictureReach ?? 'page';
     } catch {}
-    await withMaskedPage(page, mask, async () => {
-      // A wider picture: the window or every screen, from outside.
-      const wide = reach !== 'page' ? await pictureAtReach(page, reach).catch(() => undefined) : undefined;
-      if (wide) {
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, wide);
-        return;
-      }
-      await shot(page, { path: file, type: 'png', timeout: 3000 });
-    });
+    let masked = 0;
+    const cover = async () => {
+      const boxes = await maskedBoxes(page, mask);
+      masked += boxes.length;
+      return boxes;
+    };
+    // A wider picture: the window or every screen, from outside. Where the page sits in it is not
+    // known, so nothing can be painted over there: while a masked value shows, the picture is the
+    // page's own.
+    const wide =
+      reach !== 'page' && !(await cover()).length
+        ? await pictureAtReach(page, reach).catch(() => undefined)
+        : undefined;
+    if (wide && !(await cover()).length) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, wide);
+    } else {
+      masked = 0;
+      await shot(page, { path: file, timeout: 3000, cover });
+    }
     // Stored once: a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
@@ -5336,7 +5361,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       rmSync(file, { force: true });
       return true;
     }
-    recordEvent({ type: 'shot', name, img: hash, ...(blankedInLastShot() ? { masked: true } : {}) });
+    recordEvent({ type: 'shot', name, img: hash, ...(masked ? { masked: true } : {}) });
     await ti.attach(name, { path: file, contentType: 'image/png' });
     return true;
   } catch {

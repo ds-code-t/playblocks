@@ -1,11 +1,14 @@
-// Masking in screenshots: masked values are blanked in the page's text, in field
-// values, inside open shadow roots and in frames, only for the instant of the shot.
+// Masking in pictures: a masked value is painted over on the stored picture wherever the page
+// draws it (its text, a field's typed value, shadow roots open and closed, a frame, a dropdown's
+// chosen option), and the page itself is never written.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { shot } from '../driver-browser/index.ts';
+import { decodePng } from '../select/index.ts';
 import { addSecret, dropMasks, maskMap, maskText } from '../template/index.ts';
-import { withMaskedPage } from './maskshot.ts';
+import { maskedBoxes } from './maskshot.ts';
 
 let browser: Browser;
 before(async () => {
@@ -16,45 +19,71 @@ after(async () => {
   await browser?.close();
 });
 
-test('a masked value is blanked everywhere on the page for the shot, then put back', async () => {
-  const page = await browser.newPage();
+test('a masked value is painted over everywhere the page shows it, and the page is left alone', async () => {
+  const page = await browser.newPage({ viewport: { width: 600, height: 500 } });
   const owner = {};
   addSecret('hunter2-secret', { owner });
   addSecret({ list: ['Zebra-Code'] }, { owner, anyCase: true });
-  await page.setContent(`<p id="t">your code is hunter2-secret, keep it</p><input id="f" value="hunter2-secret">
-    <div id="host"></div><p id="c">zebra-code</p>
-    <iframe srcdoc="<p id='inner'>hunter2-secret</p>"></iframe>
-    <script>document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<span>hunter2-secret</span>';</script>`);
-  await page.waitForFunction(() =>
-    document.querySelector('iframe')?.contentDocument?.querySelector('#inner'),
+  const at = (top: number) => `position:absolute;left:20px;top:${top}px;margin:0;font:16px monospace`;
+  await page.setContent(`<body style="margin:0">
+    <p id="t" style="${at(10)}">your code is hunter2-secret, keep it</p>
+    <input id="f" value="hunter2-secret" style="${at(50)}">
+    <div id="open" style="${at(90)}"></div>
+    <div id="closed" style="${at(130)}"></div>
+    <p id="c" style="${at(170)}">zebra-code</p>
+    <select id="s" style="${at(210)}"><option>plain</option><option selected>hunter2-secret</option></select>
+    <p id="plain" style="${at(250)}">nothing to hide here</p>
+    <iframe style="position:absolute;left:20px;top:300px;width:300px;height:60px;border:0"
+      srcdoc="<p id='inner' style='margin:0;font:16px monospace'>hunter2-secret</p>"></iframe>
+    <script>
+      document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML = '<span>hunter2-secret</span>';
+      document.getElementById('closed').attachShadow({ mode: 'closed' }).innerHTML = '<span>hunter2-secret</span>';
+      window.changes = 0;
+      new MutationObserver((list) => { window.changes += list.length; }).observe(document, {
+        subtree: true, childList: true, attributes: true, characterData: true,
+      });
+    </script></body>`);
+  await page.frameLocator('iframe').locator('#inner').waitFor();
+
+  let boxes = 0;
+  const picture = decodePng(
+    await shot(page, {
+      cover: async () => {
+        const found = await maskedBoxes(page, true);
+        boxes = found.length;
+        return found;
+      },
+    }),
   );
-  const seen = await withMaskedPage(page, true, async () => ({
-    text: await page.textContent('#t'),
-    field: await page.inputValue('#f'),
-    shadow: await page.evaluate(() => document.getElementById('host')!.shadowRoot!.textContent),
-    anyCase: await page.textContent('#c'),
-    frame: await page.frames()[1].textContent('#inner'),
-  }));
-  assert.deepEqual(seen, {
-    text: 'your code is ●●●●●●, keep it',
-    field: '●●●●●●',
-    shadow: '●●●●●●',
-    anyCase: '●●●●●●',
-    frame: '●●●●●●',
-  });
-  // Put back after the shot.
+  assert.equal(boxes, 7, 'the text, the field, both shadow roots, the other case, the dropdown, the frame');
+  const covered = (x: number, y: number) =>
+    [...picture.data.subarray((y * picture.width + x) * 4, (y * picture.width + x) * 4 + 3)].join() ===
+    '38,38,38';
+  // A point inside each: 8 pixels below its top, 30 to the right of its left edge.
+  for (const [what, top] of Object.entries({
+    text: 10,
+    field: 50,
+    open: 90,
+    closed: 130,
+    anyCase: 170,
+    dropdown: 210,
+    frame: 300,
+  }))
+    assert.ok(covered(50, top + 8), `${what} is painted over`);
+  assert.ok(!covered(50, 258), 'a text that holds no masked value shows');
+
+  // The page was not written, and still holds every value.
+  assert.equal(await page.evaluate(() => (window as unknown as { changes: number }).changes), 0);
   assert.equal(await page.textContent('#t'), 'your code is hunter2-secret, keep it');
   assert.equal(await page.inputValue('#f'), 'hunter2-secret');
-  assert.equal(await page.frames()[1].textContent('#inner'), 'hunter2-secret');
-  // The setting off: nothing is blanked.
-  assert.equal(
-    await withMaskedPage(page, false, () => page.textContent('#t')),
-    'your code is hunter2-secret, keep it',
-  );
+
+  // The setting off, or nothing masked: no box, so nothing is painted and nothing is read.
+  assert.deepEqual(await maskedBoxes(page, false), []);
   // The mask map: fixed ids, no values; the test's own values leave with it.
   assert.ok(maskMap().some((m) => m.length === 'hunter2-secret'.length && !m.run));
   assert.equal(maskText('HUNTER2-SECRET and ZEBRA-CODE'), 'HUNTER2-SECRET and ******');
   dropMasks(owner);
   assert.equal(maskText('hunter2-secret'), 'hunter2-secret');
+  assert.deepEqual(await maskedBoxes(page, true), []);
   await page.close();
 });

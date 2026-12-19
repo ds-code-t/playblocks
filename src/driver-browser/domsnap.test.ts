@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { deflateSync, inflateSync } from 'node:zlib';
+import { deflateSync } from 'node:zlib';
 import { parseMarkup, RECIPES } from '../snapshot/index.ts';
-import { averagePng, hoverRulesIn, imageColourOf, serializeDomSnapshot, useParser } from './domsnap.ts';
+import { decodePng } from '../select/index.ts';
+import {
+  averageColour,
+  textShowing,
+  hoverRulesIn,
+  imageColourOf,
+  serializeDomSnapshot,
+  useParser,
+} from './domsnap.ts';
 
 test('hover rules that show content are read from a style sheet', () => {
   const rules = hoverRulesIn(
@@ -38,15 +46,16 @@ function png(w: number, h: number, rgb: [number, number, number]): Buffer {
 }
 
 test('a small PNG averages to its colour; a one-colour SVG is that colour', () => {
-  assert.equal(averagePng(png(8, 8, [196, 91, 45]), inflateSync), '196,91,45');
+  assert.equal(averageColour(decodePng(png(8, 8, [196, 91, 45]))), '196,91,45');
   assert.equal(
-    imageColourOf(
-      `url("data:image/svg+xml,%3Csvg%3E%3Crect fill=%22%23c45b2d%22/%3E%3C/svg%3E")`,
-      inflateSync,
-    ),
+    imageColourOf(`url("data:image/png;base64,${png(8, 8, [196, 91, 45]).toString('base64')}")`),
     '196,91,45',
   );
-  assert.equal(imageColourOf('url(https://x/y.png)', inflateSync), undefined);
+  assert.equal(
+    imageColourOf(`url("data:image/svg+xml,%3Csvg%3E%3Crect fill=%22%23c45b2d%22/%3E%3C/svg%3E")`),
+    '196,91,45',
+  );
+  assert.equal(imageColourOf('url(https://x/y.png)'), undefined);
 });
 
 test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, covers', () => {
@@ -151,4 +160,85 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   assert.match(r.html, /<textarea [^>]*data-pb-closed="1"[^>]*data-pb-value="typed in closed">closed start</);
   assert.match(r.html, /<input [^>]*id="in-open"[^>]*data-pb-focused="1"/);
   assert.match(r.html, /<input data-pb-id="f1n\d+" id="card" data-pb-shown="Card name"/);
+});
+
+test("where a text shows: a hit for each box, by document, in the reply's own pixels", () => {
+  // A page scrolled 40 down, with a frame of the same process and a frame of another.
+  const strings = [
+    '#document',
+    'P',
+    '#text',
+    'the secret',
+    'IFRAME',
+    'INPUT',
+    'typed secret',
+    'SELECT',
+    'OPTION',
+  ];
+  const doc = (nodes: object, layout: object, scroll = 0) => ({
+    nodes,
+    layout,
+    scrollOffsetX: 0,
+    scrollOffsetY: scroll,
+  });
+  const reply = {
+    strings,
+    documents: [
+      doc(
+        {
+          parentIndex: [-1, 0, 1, 0, 0, 0, 5, 6, 0],
+          nodeType: [9, 1, 3, 1, 1, 1, 1, 3, 1],
+          nodeName: [0, 1, 2, 4, 5, 7, 8, 2, 4],
+          nodeValue: [-1, -1, 3, -1, -1, -1, -1, 3, -1],
+          backendNodeId: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          attributes: [[], [], [], [], [], [], [], [], []],
+          inputValue: { index: [4], value: [6] },
+          contentDocumentIndex: { index: [3], value: [1] },
+        },
+        {
+          nodeIndex: [0, 1, 2, 3, 4, 5, 8],
+          styles: [[], [], [], [], [], [], []],
+          bounds: [
+            [0, 0, 800, 600],
+            [20, 100, 400, 36],
+            [20, 100, 160, 34],
+            [100, 300, 640, 240],
+            [20, 200, 300, 40],
+            [20, 260, 300, 40],
+            [20, 560, 300, 100],
+          ],
+          text: [-1, -1, 3, -1, -1, -1, -1],
+        },
+        40,
+      ),
+      doc(
+        {
+          parentIndex: [-1, 0, 1],
+          nodeType: [9, 1, 3],
+          nodeName: [0, 1, 2],
+          nodeValue: [-1, -1, 3],
+          backendNodeId: [10, 11, 12],
+          attributes: [[], [], []],
+        },
+        {
+          nodeIndex: [0, 2],
+          styles: [[], []],
+          bounds: [
+            [0, 0, 600, 200],
+            [30, 16, 160, 34],
+          ],
+        },
+      ),
+    ],
+  };
+  const found = textShowing(reply as never, (text) => text.includes('secret'));
+  assert.deepEqual(found.hits, [
+    { doc: 0, box: { x: 20, y: 60, w: 160, h: 34 } }, // the text, scrolled
+    { doc: 0, box: { x: 20, y: 220, w: 300, h: 40 } }, // the dropdown that draws its chosen option
+    { doc: 0, box: { x: 20, y: 160, w: 300, h: 40 } }, // the field's typed value
+    { doc: 1, box: { x: 30, y: 16, w: 160, h: 34 } }, // in the frame, in the frame's own window
+  ]);
+  assert.deepEqual([...found.frames], [[1, 4]], 'the second document sits in the frame element 4');
+  assert.deepEqual(found.hosts, [9], 'a frame with no document here belongs to another process');
+  assert.deepEqual(textShowing(reply as never, () => false).hits, []);
 });

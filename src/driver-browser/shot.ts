@@ -1,20 +1,150 @@
-// Every picture Playwright takes goes through here, so each is taken the same way: with the text
-// caret left as it is. Playwright's default hides the caret by writing a style onto every field of
-// the page for the instant of the shot, a change the page can see (AGENTS.md principle 19);
-// `caret: 'initial'` writes nothing.
+// The one pixel source for a browser page: every stored picture of a page is taken here.
+//
+// A picture of the window is DevTools' capture, taken from outside on PlayBlocks' own session and
+// with no clip, so the page cannot notice it: no script, no style, no resize. (A clip is never sent
+// to Chrome on that session: it would put the page back to the screen's own pixel ratio, which a
+// page under an emulated one can see.) The picture comes in the screen's pixels. A part of the
+// window is cut from it here, what must not show is painted over here, and a picture asked for in
+// CSS pixels is resized here: the page takes no part in any of it.
+//
+// A picture beyond the window (`fullPage`) is the one a page can notice: Chrome lays the page out at
+// that size for the instant of the shot, which fires the page's resize event. Playwright takes it,
+// on its own session, which holds the page's emulation; the text caret is left as it is, so nothing
+// is written into the page. A browser without DevTools (Firefox, WebKit) is pictured the same way.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { CDPSession, Page } from '@playwright/test';
+import { PbError } from '../registry/index.ts';
+import { crop, decodePng, encodePng, type Image, resize } from '../select/index.ts';
+import { ask, outside, screenScale } from './session.ts';
 
-/** What Playwright pictures: a page, a locator or an element handle. */
-interface Pictured<O> {
-  screenshot(options?: O): Promise<Buffer>;
+/** A rectangle of a picture, in CSS pixels. */
+export interface PictureBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface ShotOptions {
+  /** PNG unless JPEG is asked for. A picture that was cut, painted over or resized is always a PNG. */
+  type?: 'png' | 'jpeg';
+  /** JPEG quality, 0 to 100. */
+  quality?: number;
+  /** Also written to this file. */
+  path?: string;
+  /** Only this part: of the window, or of the whole page with `fullPage`. */
+  clip?: PictureBox;
+  /** The whole page, beyond the window. The page can notice this one (a resize event). */
+  fullPage?: boolean;
+  /** In CSS pixels, whatever the screen's pixel ratio: boxes and pixels then share units. */
+  scale?: 'css';
+  /**
+   * What must not show: asked just before and just after the picture is taken, and every box of
+   * either answer is painted over, so a value that moved in between is covered in both places.
+   * In the picture's own coordinates before any clip (the window's, or the page's with `fullPage`).
+   */
+  cover?: () => Promise<PictureBox[]>;
+  /** Give up after this many ms (10 s when not given). */
+  timeout?: number;
+}
+
+/** The colour painted over what must not show. */
+const COVER = [38, 38, 38, 255];
+
+/** Paint the boxes over the image; `px` is its pixels for one CSS pixel, `origin` its top left. */
+function paint(img: Image, boxes: PictureBox[], px: number, origin: { x: number; y: number }): void {
+  for (const b of boxes) {
+    const x0 = Math.max(0, Math.floor((b.x - origin.x) * px));
+    const y0 = Math.max(0, Math.floor((b.y - origin.y) * px));
+    const x1 = Math.min(img.width, Math.ceil((b.x - origin.x + b.width) * px));
+    const y1 = Math.min(img.height, Math.ceil((b.y - origin.y + b.height) * px));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set(COVER, (y * img.width + x) * 4);
+  }
+}
+
+/** Cut, paint over and resize a PNG as the options ask; `px` is its pixels for one CSS pixel. */
+function finish(png: Buffer, o: ShotOptions, covers: PictureBox[], px: number): Buffer {
+  const toCss = o.scale === 'css' && px !== 1;
+  if (!o.clip && !covers.length && !toCss) return png;
+  let img = decodePng(png);
+  if (o.clip) {
+    img = crop(img, o.clip.x * px, o.clip.y * px, o.clip.width * px, o.clip.height * px);
+    if (!img.width || !img.height)
+      throw new PbError(
+        'E_STATE',
+        "that part of the page is not in the window, so the window's picture does not hold it",
+        {
+          possibleCause:
+            "it may be scrolled out of the window (a picture beyond the window is the whole page's)",
+        },
+      );
+  }
+  paint(img, covers, px, o.clip ?? { x: 0, y: 0 });
+  if (toCss) img = resize(img, img.width / px, img.height / px);
+  return encodePng(img);
+}
+
+async function covering(o: ShotOptions, take: () => Promise<Buffer>): Promise<[Buffer, PictureBox[]]> {
+  if (!o.cover) return [await take(), []];
+  const before = await o.cover();
+  const pic = await take();
+  return [pic, [...before, ...(await o.cover())]];
+}
+
+/** The window from outside: DevTools' capture with no clip, then cut and painted here. */
+async function windowShot(cdp: CDPSession, o: ShotOptions): Promise<Buffer> {
+  const timeout = o.timeout ?? 10_000;
+  const work = !!o.clip || !!o.cover || o.scale === 'css';
+  const px = work ? await screenScale(cdp, timeout) : 1;
+  // JPEG only when the picture goes out as Chrome made it; pixels are worked on as PNG.
+  const whole = !o.clip && !o.cover && (o.scale !== 'css' || px === 1);
+  const jpeg = whole && o.type === 'jpeg';
+  const [pic, covers] = await covering(o, async () => {
+    const { data } = await ask<{ data: string }>(
+      cdp,
+      'Page.captureScreenshot',
+      jpeg
+        ? { format: 'jpeg', ...(o.quality !== undefined ? { quality: o.quality } : {}) }
+        : { format: 'png' },
+      timeout,
+    );
+    return Buffer.from(data, 'base64');
+  });
+  return finish(pic, o, covers, px);
 }
 
 /**
- * A picture of a page, a locator or an element, with Playwright's own options (all but the caret:
- * it is always left as the page shows it, so nothing is written into the page for the picture).
+ * Beyond the window, or a browser without DevTools: Playwright's picture, the caret left alone.
+ * Playwright cuts and scales it; only the painting is left for here. A picture with covers and no
+ * clip is taken in CSS pixels, where its boxes need no scale.
  */
-export function shot<O extends { caret?: 'hide' | 'initial' }>(
-  target: Pictured<O>,
-  options?: Omit<O, 'caret'>,
-): Promise<Buffer> {
-  return target.screenshot({ ...options, caret: 'initial' } as O);
+async function playwrightShot(page: Page, o: ShotOptions): Promise<Buffer> {
+  const css = o.scale === 'css' || (!!o.cover && !o.clip);
+  const [pic, covers] = await covering(o, () =>
+    page.screenshot({
+      type: o.cover ? 'png' : (o.type ?? 'png'),
+      ...(o.quality !== undefined && !o.cover && o.type === 'jpeg' ? { quality: o.quality } : {}),
+      ...(o.fullPage ? { fullPage: true } : {}),
+      ...(o.clip ? { clip: o.clip } : {}),
+      ...(css ? { scale: 'css' as const } : {}),
+      ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),
+      caret: 'initial',
+    }),
+  );
+  if (!covers.length) return pic;
+  const img = decodePng(pic);
+  paint(img, covers, css || !o.clip ? 1 : img.width / o.clip.width, o.clip ?? { x: 0, y: 0 });
+  return encodePng(img);
+}
+
+/** A picture of a page: its window as the screen shows it, or the whole page with `fullPage`. */
+export async function shot(page: Page, options: ShotOptions = {}): Promise<Buffer> {
+  const cdp = options.fullPage ? undefined : await outside(page);
+  const pic = cdp ? await windowShot(cdp, options) : await playwrightShot(page, options);
+  if (options.path) {
+    mkdirSync(dirname(options.path), { recursive: true });
+    writeFileSync(options.path, pic);
+  }
+  return pic;
 }

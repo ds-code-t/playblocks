@@ -4,9 +4,10 @@
 // declarative shadow DOM), the test's state (typed values, ticks, choices, scroll positions as
 // marks) and canvases as pictures; scripts are left out. A time budget and a cut for huge
 // containers keep it bounded; what was cut is marked in the copy and counted in the result.
-// Chromium only; elsewhere the result says why there is no copy. Research: scripts/full-copy.mjs.
+// Chromium only; elsewhere the result says why there is no copy.
 import type { Browser, CDPSession, Page } from '@playwright/test';
 import { isSecretField, isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
+import { shot } from './shot.ts';
 
 interface CopyOptions {
   /** Stop expanding the tree after this many ms; the rest is marked as cut (default 3000). */
@@ -298,7 +299,8 @@ export async function completeCopy(page: Page, opts: CopyOptions = {}): Promise<
     };
     const { root } = (await main.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DNode };
     let html = await serialize(root, main);
-    // Canvases as pictures, taken from outside.
+    // Canvases as pictures, cut from the picture of the window (a canvas in a frame, or outside the
+    // window, is left as an empty canvas).
     for (const c of canvases) {
       if (over()) break;
       try {
@@ -306,12 +308,10 @@ export async function completeCopy(page: Page, opts: CopyOptions = {}): Promise<
           model: { content: number[]; width: number; height: number };
         };
         const [x, y] = model.content;
-        const { data } = (await main.send('Page.captureScreenshot', {
-          clip: { x, y, width: model.width, height: model.height, scale: 1 },
-        })) as { data: string };
+        const png = await shot(page, { clip: { x, y, width: model.width, height: model.height } });
         html = html.replace(
           new RegExp(`<canvas([^>]*)data-pb-canvas="${c.mark}"([^>]*)></canvas>`),
-          `<img$1$2 data-pb-was="canvas" src="data:image/png;base64,${data}">`,
+          `<img$1$2 data-pb-was="canvas" src="data:image/png;base64,${png.toString('base64')}">`,
         );
         res.canvases++;
       } catch {

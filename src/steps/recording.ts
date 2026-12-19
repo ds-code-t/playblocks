@@ -4,11 +4,11 @@
 //
 //   light: slow frames, layout shifts and slow interactions (the change feed's observer, Long
 //          Animation Frames, Chrome 123+), and the accessibility view at the moment of failure.
-//   full:  also the last seconds of the screen (Playwright's screencast frames) and Chrome's own
+//   full:  also the last seconds of the screen (the page's live picture, a few a second) and Chrome's own
 //          performance trace, kept by Chrome in a ring buffer (CDP Tracing, recordContinuously).
 //
 // Every part is passive: it starts lazily, switches itself off quietly when something is missing
-// (another browser, an older Playwright, a remote browser without CDP), and never fails a test. A
+// (another browser, a remote browser without CDP), and never fails a test. A
 // part that could not run is noted in the diagnosis with the reason.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,7 +44,8 @@ interface Frame {
 interface PageRec {
   observed?: boolean;
   frames: Frame[];
-  screencast?: { [Symbol.asyncDispose]?: () => Promise<void> } | undefined;
+  /** Stops the screen's pictures; set once they were asked for, working or not. */
+  screen?: () => void;
 }
 
 interface Rec {
@@ -220,31 +221,29 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
       rec.off.set('slow frames', (e as Error).message.split('\n')[0]);
     }
   }
-  if (rec.screen && !pr.screencast) await startScreen(rec, pr, page);
+  if (rec.screen && !pr.screen) await startScreen(rec, pr, page);
   if (rec.level === 'full' && !rec.trace) await startTrace(rec, page);
 }
 
+/** At most this many of the screen's pictures are kept for each second. */
+const SCREEN_FPS = 5;
+
 async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
-  const sc = (page as Page & { screencast?: Page['screencast'] }).screencast;
-  if (!sc || typeof sc.start !== 'function') {
-    rec.off.set('screen recording', 'needs Playwright 1.59 or later');
-    pr.screencast = {};
-    return;
-  }
+  pr.screen = () => {};
   try {
-    pr.screencast = await sc.start({
-      size: { width: 800, height: 600 },
-      quality: 50,
-      fps: 5,
-      onFrame: ({ data }) => {
-        const now = Date.now();
-        pr.frames.push({ at: now, data });
-        while (pr.frames.length && pr.frames[0].at < now - rec.window) pr.frames.shift();
-      },
+    const { watchPictures } = await import('../driver-browser/index.ts');
+    pr.screen = await watchPictures(page, ({ data }) => {
+      const now = Date.now();
+      const frame = { at: now, data: Buffer.from(data, 'base64') };
+      // Pictures come as the screen changes; a burst keeps its newest in the slot of its moment.
+      const last = pr.frames.at(-1);
+      const before = pr.frames.at(-2);
+      if (last && before && now - before.at < 1000 / SCREEN_FPS) pr.frames[pr.frames.length - 1] = frame;
+      else pr.frames.push(frame);
+      while (pr.frames.length && pr.frames[0].at < now - rec.window) pr.frames.shift();
     });
   } catch (e) {
     rec.off.set('screen recording', (e as Error).message.split('\n')[0]);
-    pr.screencast = {};
   }
 }
 
@@ -428,8 +427,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
       } catch {}
     }
     // The screen: frames kept in memory, saved only on failure.
-    const stop = pr.screencast?.[Symbol.asyncDispose];
-    if (stop) await stop.call(pr.screencast).catch(() => undefined);
+    pr.screen?.();
     if (failed && pr.frames.length) {
       const sdir = join(dir, `screen${tag}`);
       mkdirSync(sdir, { recursive: true });

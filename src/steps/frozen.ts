@@ -126,7 +126,8 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
         .catch(() => false);
       if (!shown) continue;
       const i = n++;
-      const png = await shot(h, { timeout: 2000 }).catch(() => undefined);
+      const box = await h.boundingBox().catch(() => null);
+      const png = box ? await shot(page, { clip: box, timeout: 2000 }).catch(() => undefined) : undefined;
       if (png) shots[String(i)] = storeAsset(png, 'image/png', cwd);
     }
   }

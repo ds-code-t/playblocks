@@ -13,7 +13,7 @@ import {
   viewSentence,
 } from '../agent/index.ts';
 import { resetCatalog, yaml } from '../data/index.ts';
-import { shot } from '../driver-browser/index.ts';
+import { livePicture } from '../driver-browser/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
@@ -1687,14 +1687,15 @@ async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
 }
 
 /**
- * The page in the Workbench (Page and Record): a picture of the session's page now, for its mirror,
- * and what the person does on the mirror passed to the page itself (the real page, in its own
- * browser, headless or not). A pick puts the element at that point on the palette.
+ * The page in the Workbench (Page and Record): the session's page as its window shows it now, sent
+ * when the screen changes (DevTools' screencast, from outside), and what the person does on that
+ * picture passed to the page itself (the real page, in its own browser, headless or not). A pick
+ * puts the element at that point on the palette.
  */
 const wbMirror = defineOp({
   name: 'wb.mirror',
   summary:
-    "The session page mirrored in the Workbench: frame (a picture now), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette)",
+    "The session page mirrored in the Workbench: frame (its picture when the screen changes), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette)",
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1711,11 +1712,16 @@ const wbMirror = defineOp({
     dy: { type: 'number' },
     key: { type: 'string', desc: 'a key as Playwright names it: Enter, Backspace, Control+a' },
     text: { type: 'string' },
+    after: {
+      type: 'number',
+      desc: 'frame: the seq of the picture you hold (0 for the first); the reply waits for a newer one',
+    },
     ...sessionParam,
   },
   async run(
     i: {
       action: string;
+      after?: number;
       x?: number;
       y?: number;
       button?: 'left' | 'right' | 'middle';
@@ -1741,11 +1747,9 @@ const wbMirror = defineOp({
     };
     switch (i.action) {
       case 'frame': {
-        const size =
-          p.viewportSize() ??
-          (await p.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
-        const data = (await shot(p, { type: 'jpeg', quality: 60 })).toString('base64');
-        return { data, width: size.width, height: size.height, url: p.url() };
+        // Answered when the screen changes; with nothing new in a few seconds, the same seq again.
+        const f = await raceSignal(livePicture(p, i.after ?? 0, 4000), ctx.signal);
+        return f ? { ...f, url: p.url() } : { seq: i.after ?? 0, same: true };
       }
       case 'click':
       case 'dblclick': {
