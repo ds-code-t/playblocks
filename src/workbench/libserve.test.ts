@@ -4,45 +4,33 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { LEXICON_DIR, lexiconModule, rewriteImports } from './libserve.ts';
+import { pageModule, rewriteImports, TEMPLATE_DIR } from './libserve.ts';
 
 test('imports point at the served names', () => {
   assert.equal(
-    rewriteImports(`import { PbError } from '../registry/index.ts';\nexport { a } from './forms.ts';`),
-    `import { PbError } from './__registry.js';\nexport { a } from './forms.js';`,
+    rewriteImports(`import { PbError } from '../registry/index.ts';\nexport { a } from './expr.ts';`),
+    `import { PbError } from './__registry.js';\nexport { a } from './expr.js';`,
   );
   assert.equal(rewriteImports(`import x from 'node:fs'`), `import x from 'node:fs'`);
 });
 
-test('the served lexicon runs as plain ES modules (the same code, no copy)', async (t) => {
-  const dir = tempDir(t, 'pb-lexserve-');
-  const names = readdirSync(LEXICON_DIR)
-    .filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))
-    .map((n) => n.replace(/\.ts$/, ''));
-  for (const n of [...names, '__registry', '__paths']) {
-    const code = await lexiconModule(n);
+test('the served reference reader runs as plain ES modules (the same code, no copy)', async (t) => {
+  const dir = tempDir(t, 'pb-refserve-');
+  // The reader and every file of its module it imports, each served by name.
+  const names = ['reference'];
+  for (const n of names) {
+    const code = await pageModule(n);
     assert.ok(code, n);
     assert.doesNotMatch(code, /from '\.\.\//, `${n} imports nothing outside the served folder`);
+    for (const m of code.matchAll(/from '\.\/([\w-]+)\.js'/g)) if (!names.includes(m[1])) names.push(m[1]);
     writeFileSync(join(dir, `${n}.mjs`), code.replace(/\.js'/g, ".mjs'"));
   }
-  const lex = await import(pathToFileURL(join(dir, 'index.mjs')).href);
-  // The page hands the writer the grammar's forms; the writer writes with them.
-  lex.useWordForms((k: string) =>
-    k === 'contains' ? { filter: 'containing', one: 'contains', many: 'contain' } : undefined,
-  );
-  const claim = {
-    kind: 'couple',
-    word: 'contains',
-    object: { kind: 'value', quote: 'double', text: 'Done' },
-  };
-  assert.equal(lex.writeClaim(claim, false), 'contains "Done"');
-  assert.equal(lex.writeClaim(claim, true), 'contain "Done"');
-  assert.equal(
-    lex.formFor('near', 'claim'),
-    'is near',
-    'a word the grammar does not give is written as a relation',
-  );
-  assert.equal(lex.parseQuery, undefined, 'the page reads nothing');
-  assert.equal(await lexiconModule('lexicon.test'), undefined);
-  assert.equal(await lexiconModule('../x'), undefined);
+  assert.ok(names.includes('__registry'), 'the registry is the stand-in');
+  for (const n of names.filter((x) => !x.startsWith('__')))
+    assert.ok(readdirSync(TEMPLATE_DIR).includes(`${n}.ts`), `${n} is a file of the template module`);
+  const ref = await import(pathToFileURL(join(dir, 'reference.mjs')).href);
+  const parts = ref.parse('{{users.alice.name}}');
+  assert.equal(ref.write(parts), '{{users.alice.name}}');
+  assert.equal(await pageModule('template.test'), undefined);
+  assert.equal(await pageModule('../x'), undefined);
 });

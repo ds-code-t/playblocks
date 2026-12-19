@@ -87,7 +87,7 @@ function packageEntries(root: string): Set<string> {
   return out;
 }
 
-/** The source files a page script loads as modules (`import('/lib/lexicon/index.js')`), as POSIX paths. */
+/** The source files a page script loads as modules (`import('/lib/template/reference.js')`), as POSIX paths. */
 function pageEntries(root: string): Set<string> {
   const out = new Set<string>();
   const pages = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], {
