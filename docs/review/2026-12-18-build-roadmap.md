@@ -137,6 +137,34 @@ Picture, Outline, Marks, Drawable copy, Changes, Entries, Playhead and Pick. The
 
 `phrases` and the coverage map come from each template's and each word's own example. The guide's grammar and blocks chapters are generated around a short frame written by hand. `guide/tools.md` comes from a `next` on each operation. The gallery comes from the examples. The lists of operation names in `src/mcp/server.ts` and `src/cli/ops.ts` come from each operation's own definition.
 
+## Where the guards go (added 2026-12-18 evening)
+
+The roadmap above deletes copies; the talk that followed (`docs/review/2026-12-18-held-calls.md`, 70, 71 and its look-back) adds the rule that each removal also makes the copy impossible to build again, or, where that would box people in, checked. A guard goes in the same commit as the removal it guards, so nothing can come back between phases. Proposed placement, for Dan and the chat that builds phase 0:
+
+| Guard | Kind | Phase | With |
+| --- | --- | --- | --- |
+| The leftover check refuses build labels in file names and comments, and reads the board's folder | check | 0 | the 25 files renamed or deleted |
+| A check that fails on an export nothing imports | check | 0 | the dead tables and the pipe code |
+| Every example in a hand-written page is read by the grammar, fragments too, each as the piece it is | check | 0 | the guide's three fragments |
+| A page script holds no literal list of the grammar's words | check | 0 | the claim menu and the spell check reading the grammar |
+| A word's need is checked on the reading, never on a runner verb | structure | 0 | the `dismiss` fix |
+| A state is a definition; a type's states are checked against the registry, never a list | structure | 1 | states onto tags |
+| The settings type, defaults and panel are derived from the one row | structure | 2a | the settings table |
+| One way to create a kind, and a test that invents a kind and finds it drawn, checked and listed with nothing added | structure | 2b | each kind's parts |
+| A block's choices that are grammar words name their kind, never list them | structure | 2c | the table of structures |
+| An alias may never equal another definition's name, checked as a profile loads | check | 3e | `Sort Button` |
+| Only the grammar module may export a reader of a sentence or a thing; the module boundary check refuses any other | structure | 3a, 3b | `defineStep` and the describe reader |
+| Every way in (a step, find, a query, the dashboard's search, the menus) reads a thing through one function and gives one reading | test | 3b | the same |
+| Only the template module tells a reference; a check flags a `{{` test written elsewhere | structure and check | 3c | the 63 places |
+| A part with no declared level cannot register | structure | 4c | the level |
+| A capture part cannot add an observer, only ask the change feed | structure | 4b | the one feed |
+| The run record stores only frames of the canonical tree | structure | 5a | the drawable copy |
+| The plan's verb is typed as a key of the grammar's words | structure | 6a | the runner's own names |
+| The adapters' interface has no verb in it, only mechanics | structure | 6 | the one runner |
+| A second pass by a chat that did not build it, by running the program | process | every removal | 57 |
+
+Phase 0 is locked with its list as it stands; the first four rows would add four checks to it, which is Dan's call.
+
 ## What the roadmap removes, in one view
 
 | What there is more than one of today | After |
