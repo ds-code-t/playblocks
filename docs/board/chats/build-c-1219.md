@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T07:41:42Z
+last seen: 2026-12-19T07:57:11Z
 inbox mark: 2026-12-19T07:06:24Z
 
 ## Log
@@ -31,3 +31,4 @@ inbox mark: 2026-12-19T07:06:24Z
 - 2026-12-19T07:26:49Z released phase-8-tools-guide: Pushed 2db1d75: guide/tools.md is generated from each operation's guide fact (layer, next) and a short frame (src/cli/toolsguide.ts), checked against the file on disk
 - 2026-12-19T07:26:55Z 2d builder: phase 2d pushed as b6ebf26 (npm run check passes; targeted e2e pass); docs/plan.md lane C row now 2c, then the rest of 8
 - 2026-12-19T07:35:59Z released phase-2d-workbench-lists: Pushed b6ebf26: blocks, styles and commands are kinds (src/workbench/tables.ts), served as tables.js; tutorials a data file; colour roles in roles.css; the page-words check refuses a served table or a colour in a page script
+- 2026-12-19T07:57:11Z 2c: table of structures (src/workbench/structures.ts) in; catalog, Blocks tab, file blocks, menus, spec reader and guide/blocks.md read it; running the e2e next
