@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T06:15:00Z
+last seen: 2026-12-19T06:17:55Z
 inbox mark: 2026-12-19T05:42:45Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-19T05:42:45Z
 - 2026-12-19T06:06:37Z phase 1: needs on every word kind and the one fit function built (the reader refuses a misfit line; tags placed, checkable, selectable, pressable, windowed, runnable, pictured; Thing and data roots); checks running before the first push
 - 2026-12-19T06:06:43Z phase 1: needs on every word kind and the one fit function built; checks running before the first push
 - 2026-12-19T06:15:00Z 3a: done and pushed (1a91c2f, 312fa22); checking one demo failure outside the phase (17-quantities in the whole run) before reporting
+- 2026-12-19T06:17:55Z 3d: the one reader of a file's step sentences is built (src/spec-steps), every caller switched; running the full check before the push
