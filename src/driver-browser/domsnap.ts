@@ -232,12 +232,11 @@ export async function captureDomSnapshot(cdp: CDPSession): Promise<DsReply> {
 }
 
 /**
- * Top-layer elements (modal dialogs, open popovers, full screen) and the focused element, from
- * DevTools. Both are best effort: a failure leaves them unknown, never guessed.
+ * Top-layer elements (modal dialogs, open popovers, full screen), from DevTools. Best effort: a
+ * failure leaves them unknown, never guessed.
  */
-export async function topAndFocus(cdp: CDPSession): Promise<{ top: Set<number>; focused?: number }> {
+export async function topLayerOf(cdp: CDPSession): Promise<Set<number>> {
   const top = new Set<number>();
-  let focused: number | undefined;
   try {
     await cdp.send('DOM.enable');
     await cdp.send('DOM.getDocument', { depth: 0 });
@@ -249,27 +248,60 @@ export async function topAndFocus(cdp: CDPSession): Promise<{ top: Set<number>; 
   } catch {
     // An older Chromium without the call: no top layer known.
   }
+  return top;
+}
+
+/**
+ * The element that has the focus, by its backend id, found by DevTools' own selector matching
+ * (`:focus`) with no script in the page. The top document is asked first, then each frame's
+ * document in the reply (only the document that holds the focus has a match). A shadow host matches
+ * when the focus is inside its root, so its root is asked next; a closed root only when the capture
+ * reads closed roots (otherwise its host stands for it). Best effort: a failure leaves the focus
+ * unknown, never guessed.
+ */
+export async function focusedNode(
+  cdp: CDPSession,
+  reply: DsReply,
+  closedRoots: boolean,
+): Promise<number | undefined> {
+  const match = async (scope: number) =>
+    ((await cdp.send('DOM.querySelector', { nodeId: scope, selector: ':focus' })) as { nodeId: number })
+      .nodeId;
+  const pushed = async (backendNodeIds: number[]) =>
+    (
+      (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds })) as {
+        nodeIds: number[];
+      }
+    ).nodeIds;
   try {
-    const tree = (await cdp.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } };
-    const w = (await cdp.send('Page.createIsolatedWorld', {
-      frameId: tree.frameTree.frame.id,
-      worldName: 'playblocks-capture',
-    })) as { executionContextId: number };
-    const r = (await cdp.send('Runtime.evaluate', {
-      contextId: w.executionContextId,
-      expression:
-        '(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a === document.body ? null : a; })()',
-    })) as { result: { objectId?: string } };
-    if (r.result.objectId) {
-      const d = (await cdp.send('DOM.describeNode', { objectId: r.result.objectId })) as {
-        node: { backendNodeId: number };
+    await cdp.send('DOM.enable');
+    const { root } = (await cdp.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } };
+    let at = await match(root.nodeId);
+    if (!at) {
+      const frames = reply.documents.slice(1).map((d) => d.nodes.backendNodeId[0]);
+      const docs = frames.length ? await pushed(frames) : [];
+      at = (await Promise.all(docs.map((id) => (id ? match(id).catch(() => 0) : 0)))).find(Boolean) ?? 0;
+    }
+    if (!at) return undefined;
+    for (let hop = 0; ; hop++) {
+      const { node } = (await cdp.send('DOM.describeNode', { nodeId: at })) as {
+        node: {
+          backendNodeId: number;
+          shadowRoots?: { nodeId: number; backendNodeId: number; shadowRootType?: string }[];
+        };
       };
-      focused = d.node.backendNodeId;
+      const inside = node.shadowRoots?.find(
+        (r) => r.shadowRootType === 'open' || (r.shadowRootType === 'closed' && closedRoots),
+      );
+      if (!inside || hop > 50) return node.backendNodeId;
+      const next = await match(inside.nodeId || (await pushed([inside.backendNodeId]))[0]);
+      // The host itself has the focus.
+      if (!next) return node.backendNodeId;
+      at = next;
     }
   } catch {
-    // No focus known.
+    return undefined;
   }
-  return { top, focused };
 }
 
 /**

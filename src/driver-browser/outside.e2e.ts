@@ -1,15 +1,31 @@
 // What the outside reader takes from DevTools alone: a text area's typed value (in DOMSnapshot's
-// reply). No script runs in the page for it.
+// reply) and the focused element (DevTools' own `:focus` matching). Neither runs a script in the page.
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { RECIPES } from '../snapshot/index.ts';
 import { BrowserDriver } from './index.ts';
 
-const launch = () => {
+const launch = (args: string[] = []) => {
   const ch = detectBrowsers()[0];
-  return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined, args });
 };
+
+/** The opening tags the markup marks as focused. */
+const focusedTags = (html: string): string[] =>
+  [...html.matchAll(/<[a-z][\w-]*\s[^>]*data-pb-focused="1"[^>]*>/g)].map((m) => m[0]);
+
+/** Script worlds made in the page from now on (a script run in a compartment of its own makes one). */
+async function worldsMade(page: Page): Promise<string[]> {
+  const spy = await page.context().newCDPSession(page);
+  const made: string[] = [];
+  await spy.send('Runtime.enable');
+  spy.on('Runtime.executionContextCreated', (e) => made.push(e.context.name));
+  return made;
+}
 
 test("a text area's typed value comes from the reply: in a frame and a closed shadow root too, and the page sees no read", async (t) => {
   const browser = await launch();
@@ -48,4 +64,87 @@ test("a text area's typed value comes from the reply: in a frame and a closed sh
     /<textarea data-pb-id="f1n\d+"[^>]*data-pb-value="typed in the frame"[^>]*>frame start</,
   );
   assert.equal(await page.evaluate(() => (window as unknown as { reads: number }).reads), 0);
+});
+
+test('the focused element is found by selector, through shadow roots and frames, with no script in the page', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent(`<input id="light">
+    <div id="open"></div><div id="closed"></div>
+    <iframe srcdoc="<input id='framed'>"></iframe>
+    <script>
+      const open = document.getElementById('open').attachShadow({ mode: 'open' });
+      open.innerHTML = '<input id="in-open">';
+      const closed = document.getElementById('closed').attachShadow({ mode: 'closed' });
+      closed.innerHTML = '<div id="deeper"></div>';
+      const deeper = closed.getElementById('deeper').attachShadow({ mode: 'closed' });
+      deeper.innerHTML = '<input id="in-closed">';
+      window.focusIn = { open: () => open.getElementById('in-open').focus(), closed: () => deeper.getElementById('in-closed').focus() };
+    </script>`);
+  await page.frameLocator('iframe').locator('#framed').waitFor();
+  const d = new BrowserDriver(page);
+  const focusIn = (where: 'open' | 'closed') =>
+    page.evaluate((w) => (window as unknown as { focusIn: Record<string, () => void> }).focusIn[w](), where);
+  const made = await worldsMade(page);
+
+  // Nothing has the focus: nothing is marked. And no script of the reader's ran in the tab, not
+  // even in a compartment of its own.
+  assert.deepEqual(focusedTags((await d.snapshot()).html), []);
+  assert.deepEqual(made, []);
+
+  await page.locator('#light').focus();
+  assert.match(focusedTags((await d.snapshot()).html).join('\n'), /^<input [^>]*id="light"[^>]*>$/);
+
+  await focusIn('open');
+  assert.match(focusedTags((await d.snapshot()).html).join('\n'), /^<input [^>]*id="in-open"[^>]*>$/);
+
+  // Inside a closed root in a closed root: the field itself, when the capture reads closed roots.
+  await focusIn('closed');
+  assert.match(
+    focusedTags((await d.snapshot()).html).join('\n'),
+    /^<input [^>]*data-pb-closed="1"[^>]*id="in-closed"[^>]*>$/,
+  );
+  // A capture that leaves closed roots out marks the host that stands for what is inside.
+  assert.match(
+    focusedTags((await d.snapshot(RECIPES.light)).html).join('\n'),
+    /^<div [^>]*id="closed"[^>]*>$/,
+  );
+
+  // Inside a frame: the field in the frame's document.
+  await page.frameLocator('iframe').locator('#framed').focus();
+  assert.match(
+    focusedTags((await d.snapshot()).html).join('\n'),
+    /^<input data-pb-id="f1n\d+" id="framed"[^>]*>$/,
+  );
+});
+
+test('in a frame of another site (its own process): the typed value and the focused field', async (t) => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/inner') res.end('<input id="inner"><textarea>inner start</textarea>');
+    else {
+      const port = (server.address() as AddressInfo).port;
+      res.end(
+        `<h1>Outer</h1><iframe src="http://localhost:${port}/inner" style="width:300px;height:80px"></iframe>`,
+      );
+    }
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = (server.address() as AddressInfo).port;
+  const browser = await launch(['--site-per-process']);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${port}/`);
+  const inner = page.frameLocator('iframe');
+  await inner.locator('textarea').fill('typed in the other site');
+  await inner.locator('#inner').focus();
+  const file = await new BrowserDriver(page).snapshot();
+  assert.equal(file.frames?.length, 1);
+  assert.match(
+    file.html,
+    /<textarea data-pb-id="f\d+n\d+"[^>]*data-pb-value="typed in the other site"[^>]*>inner start</,
+  );
+  assert.match(focusedTags(file.html).join('\n'), /^<input data-pb-id="f\d+n\d+" id="inner"[^>]*>$/);
 });

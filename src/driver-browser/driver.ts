@@ -17,11 +17,12 @@ import {
   captureDomSnapshot,
   type DomSnapResult,
   averagePng,
+  focusedNode,
   hoverRulesOf,
   imageColourOf,
   imagesBehindText,
   serializeDomSnapshot,
-  topAndFocus,
+  topLayerOf,
   useParser,
 } from './domsnap.ts';
 import {
@@ -158,7 +159,8 @@ export class BrowserDriver implements Driver {
           | { width: number; height: number }
           | undefined) ?? { width: 1280, height: 720 };
       const reply = await captureDomSnapshot(cdp);
-      const { top, focused } = await topAndFocus(cdp);
+      const top = await topLayerOf(cdp);
+      const focused = await focusedNode(cdp, reply, recipe.closedRoots);
       const hoverRules = await hoverRulesOf(cdp).catch(() => []);
       // Background images behind text: the average colour of what DevTools paints there,
       // pictured from outside at 8 by 8, within a short budget. Off screen: not known.
@@ -283,6 +285,7 @@ export class BrowserDriver implements Driver {
           maxHits: 500,
           closedRoots: recipe.closedRoots,
           viewport: { width: box.width, height: box.height },
+          focused: await focusedNode(fcdp, reply, recipe.closedRoots),
           prefix,
           offset: { x: box.x, y: box.y },
         });

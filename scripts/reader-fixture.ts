@@ -10,9 +10,10 @@ import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
 import {
   captureDomSnapshot,
+  focusedNode,
   hoverRulesOf,
   serializeDomSnapshot,
-  topAndFocus,
+  topLayerOf,
   useParser,
 } from '../src/driver-browser/domsnap.ts';
 import { parseMarkup, RECIPES } from '../src/snapshot/index.ts';
@@ -28,7 +29,8 @@ try {
   await page.waitForSelector('html[data-ready]');
   const cdp = await page.context().newCDPSession(page);
   const reply = await captureDomSnapshot(cdp);
-  const { top, focused } = await topAndFocus(cdp);
+  const top = await topLayerOf(cdp);
+  const focused = await focusedNode(cdp, reply, true);
   const hoverRules = await hoverRulesOf(cdp);
   // The page's address names this computer's folders: out, so the file says nothing about where it was made.
   reply.strings = reply.strings.map((s) => (s === address ? 'fixtures/reader.html' : s));
