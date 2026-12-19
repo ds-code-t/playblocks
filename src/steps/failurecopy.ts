@@ -1,8 +1,9 @@
 // Explaining a failure with the complete copy: when a test fails, while its
 // page is still open, PlayBlocks keeps the complete offline copy of the page and the
 // composite snapshot at that moment, with every node's level and the reason, in the test's
-// diagnosis. On by default with a time budget (setting `failureCopy`). The copy is built from
-// outside (principle 19); values in secret fields and masked values never leave.
+// diagnosis. On by default with a time budget (setting `failureDiagnosis`). The copy is built from
+// outside (principle 19), and so is the composite wherever DevTools can read the page; values in
+// secret fields and masked values never leave.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -22,9 +23,11 @@ import {
   query,
   RECIPES,
   Snapshot,
+  type SnapshotFile,
   styleFingerprint,
   viewerHtml,
 } from '../snapshot/index.ts';
+import { PbError } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
@@ -51,6 +54,23 @@ export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut:
   if (v === 'off' || v === false) return { on: false, budgetMs: 0, cut: 0 };
   const o = (typeof v === 'object' && v ? v : {}) as { budgetMs?: number; cut?: number };
   return { on: true, budgetMs: o.budgetMs ?? 3000, cut: o.cut ?? 500 };
+}
+
+/**
+ * The composite of the page at a failure. Quiet diagnosis (intrusiveness) reads it from outside the
+ * page only: where the page cannot be read from outside (a browser without DevTools, print
+ * emulation, a DOMSnapshot that failed) there is none, and the error says why.
+ */
+export async function compositeAt(page: Page, quiet: boolean): Promise<SnapshotFile> {
+  try {
+    return await new BrowserDriver(page).snapshot(RECIPES.failure, { outsideOnly: quiet });
+  } catch (e) {
+    if (quiet && e instanceof PbError && e.code === 'E_UNSUPPORTED')
+      throw new PbError('E_UNSUPPORTED', `diagnosis is quiet here (intrusiveness), and ${e.message}`, {
+        possibleCause: e.possibleCause,
+      });
+    throw e;
+  }
 }
 
 /** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
@@ -105,18 +125,12 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       );
     }
   } catch {}
-  // Quiet diagnosis (intrusiveness): only what DevTools reads from outside; the composite's capture
-  // runs in the page, so it is left out.
+  // Quiet diagnosis (intrusiveness) keeps only what DevTools reads from outside: the composite too,
+  // wherever the page can be read from outside.
   // The settings of the test that failed (this runs after its body, outside its scope).
-  if (diagnosisMay('hard', currentSettings(getTestScope(ti))) === 'quiet') {
-    out.push(
-      '- No composite: diagnosis is quiet here (intrusiveness), so only the copy read from outside is kept',
-    );
-    lines.set(ti, out);
-    return;
-  }
+  const quiet = diagnosisMay('hard', currentSettings(getTestScope(ti))) === 'quiet';
   try {
-    const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
+    const file = await compositeAt(page, quiet);
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
     kept.files.push('diagnosis/snapshot.json');
@@ -205,8 +219,9 @@ const softCount = new WeakMap<TestInfo, number>();
 
 /**
  * A soft failure (the test carries on): the diagnosis digs on the offline copy at that moment, never
- * live. copy: the complete copy and the composite; quiet: the copy
- * only (read from outside). Kept in diagnosis/soft-<n>/. Never throws.
+ * live. The complete copy and the composite are kept; quiet reads the composite from outside the
+ * page only, and where the page cannot be read from outside the run log says why there is none.
+ * Kept in diagnosis/soft-<n>/. Never throws.
  */
 export async function keepSoftCopy(
   ti: TestInfo | undefined,
@@ -227,9 +242,15 @@ export async function keepSoftCopy(
       secretFields: secretFieldsOf(ti),
     });
     if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
-    if (diagnosisMay('soft') === 'copy') {
-      const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
+    try {
+      const file = await compositeAt(page, diagnosisMay('soft') === 'quiet');
       writeFileSync(join(dir, 'snapshot.json'), maskText(JSON.stringify(file)));
+    } catch (e) {
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `soft failure: no composite in diagnosis/soft-${n}: ${(e as Error).message.split('\n')[0]}`,
+      });
     }
     return `diagnosis/soft-${n}`;
   } catch {

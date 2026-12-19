@@ -81,9 +81,10 @@ export class BrowserDriver implements Driver {
    * The page's composite. DevTools' DOMSnapshot builds it from outside the page, whatever the page's
    * size. The reader in the page (src/driver/capture.ts) builds it where the recipe pins it (print
    * emulation), in a browser without DevTools (Firefox, WebKit) and when DOMSnapshot fails; `lastBase`
-   * says which and why.
+   * says which and why. `outsideOnly` refuses the reader in the page for this capture, as the
+   * passive lock does for every capture.
    */
-  async snapshot(recipe: Recipe = RECIPES.step): Promise<SnapshotFile> {
+  async snapshot(recipe: Recipe = RECIPES.step, opts: { outsideOnly?: boolean } = {}): Promise<SnapshotFile> {
     let why = 'the recipe asks for the walker';
     if (recipe.base !== 'walker') {
       const cdp = await this.page
@@ -103,11 +104,14 @@ export class BrowserDriver implements Driver {
       }
     }
     this.lastBase = { base: 'walker', why };
-    // A run locked to the most passive level never reads the page from inside it, not quietly.
-    if (passiveLock.on())
+    // A run locked to the most passive level never reads the page from inside it, not quietly; nor
+    // does a capture that may only be taken from outside.
+    const locked = passiveLock.on();
+    if (locked || opts.outsideOnly)
       throw new PbError('E_UNSUPPORTED', `this page cannot be read passively: ${why}`, {
-        possibleCause:
-          'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it',
+        possibleCause: locked
+          ? 'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it'
+          : 'this capture may only be taken from outside the page (quiet diagnosis), and reading this page needs the reader inside it',
       });
     return this.#fromWalker(recipe);
   }

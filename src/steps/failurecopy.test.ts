@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { failureCopyOf } from './failurecopy.ts';
+import type { Page } from '@playwright/test';
+import { compositeAt, failureCopyOf } from './failurecopy.ts';
 import { SETTINGS_DEFAULTS } from './settings.ts';
 
 test('failureDiagnosis: on by default with a 3 s budget; off; or a budget and a cut (G38)', () => {
@@ -29,4 +30,31 @@ test('failureDiagnosis is checked; an unknown setting name is refused', async ()
   assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
   assert.throws(() => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'), /on, off or/);
   assert.equal(typeof settingsWithSources, 'function');
+});
+
+test('quiet diagnosis reads the composite from outside only: a page that cannot be read from outside has none, and says why', async () => {
+  // A browser without DevTools: no session can be opened, so only the reader in the page is left.
+  const inPage: string[] = [];
+  const page = {
+    context: () => ({
+      newCDPSession: async () => {
+        throw new Error('no DevTools here');
+      },
+    }),
+    frames: () => [],
+    mainFrame: () => ({
+      evaluate: async () => {
+        inPage.push('read');
+        throw new Error('the reader in the page was asked');
+      },
+    }),
+  } as unknown as Page;
+  await assert.rejects(
+    compositeAt(page, true),
+    /^PbError: diagnosis is quiet here \(intrusiveness\), and this page cannot be read passively: no DevTools in this browser$/,
+  );
+  assert.deepEqual(inPage, [], 'quiet never asks the reader in the page');
+  // Not quiet: the reader in the page is used.
+  await assert.rejects(compositeAt(page, false), /the reader in the page was asked/);
+  assert.ok(inPage.length > 0);
 });

@@ -830,7 +830,7 @@ export const SETTINGS_DEFS: Record<string, { about: string; example: string }> =
   },
   intrusiveness: {
     about:
-      'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites.',
+      'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools reads from outside (the copy, and the composite wherever the page can be read from outside). never: true turns all of it off, for real automation on production sites.',
     example: "intrusiveness: { softFailure: 'quiet' }",
   },
   'intrusiveness.hardFailure': {

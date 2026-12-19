@@ -19,6 +19,12 @@ test('locked to passive, the in-page reader is refused; otherwise it is used', a
   const d = new BrowserDriver(page);
   const walker = { ...RECIPES.step, base: 'walker' as const };
   assert.ok((await d.snapshot(walker)).html.includes('Save'));
+  // One capture that may only be taken from outside (quiet diagnosis) refuses it the same way.
+  await assert.rejects(
+    d.snapshot(walker, { outsideOnly: true }),
+    /cannot be read passively: the recipe asks for the walker/,
+  );
+  assert.ok((await d.snapshot(RECIPES.step, { outsideOnly: true })).html.includes('Save'));
   passiveLock.on = () => true;
   t.after(() => {
     passiveLock.on = () => false;
