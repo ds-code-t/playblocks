@@ -1,5 +1,5 @@
-// Dates and times as $ functions, ending or failing a test on purpose, forgetting saved values, and
-// a file made on the spot (Phase 52, from pickleball's list).
+// Dates and times as $ functions, ending or failing a test on purpose, forgetting saved values, and a
+// file made on the spot (from pickleball's list).
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';

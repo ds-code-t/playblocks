@@ -275,10 +275,10 @@ export function readTree(dir: string): Record<string, string> {
 }
 
 /**
- * Where a long test's time goes, in the log: the phase's time; from Playwright's JSON report, how
- * long it took to start (the process and its config, then the web server and workers until the first
- * test began), and the slowest tests (round 9 and round 10, R10-4: the Windows runner). A phase over
- * its budget says so, so growth shows before the file's time limit is reached.
+ * Where a long test's time goes, in the log: the phase's time; from Playwright's JSON report, how long it
+ * took to start (the process and its config, then the web server and workers until the first test began),
+ * and the slowest tests. A phase over its budget says so, so growth shows before the file's time limit is
+ * reached.
  */
 export function logTimings(label: string, t0: number, report?: string, budgetS?: number): void {
   const s1 = (ms: number) => `${Math.round(ms / 100) / 10}s`;
@@ -365,9 +365,8 @@ export function logBookkeeping(label: string, dir: string): void {
 }
 
 /**
- * A port nothing listens on now, from the system (round 10, R10-3: a random port in a fixed range
- * was sometimes taken, and the demo's web server could not start). Asked for on 127.0.0.1, where
- * the demo's server listens.
+ * A port nothing listens on now, from the system (a random port in a fixed range is sometimes taken, and
+ * the demo's web server then cannot start). Asked for on 127.0.0.1, where the demo's server listens.
  */
 export function freePort(): Promise<number> {
   return new Promise((res, rej) => {

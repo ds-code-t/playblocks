@@ -19,10 +19,10 @@ const CLI_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui']
 const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, ...t });
 
 /**
- * The broad groups of operations (field trial 2026-12-04: the full list was about 29 KB; Dan,
- * voice, 17:38, locked): `ops` shows this short index, `ops <group>` the operations in a group,
- * `ops <operation>` one operation with its parameters, and `ops --all` everything. Every
- * operation belongs to a group (a test checks it), matched by the start of its name.
+ * The broad groups of operations (the full list is too large to hand an agent at once): `ops` shows
+ * this short index, `ops <group>` the operations in a group, `ops <operation>` one operation with its
+ * parameters, and `ops --all` everything. Every operation belongs to a group (a test checks it),
+ * matched by the start of its name.
  */
 const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {

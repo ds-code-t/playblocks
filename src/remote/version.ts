@@ -1,5 +1,5 @@
-// The versions a machine and an initiator compare on connect (Dan, 2026-12-06: "the server checks
-// the PlayBlocks version on connect and refuses a mismatch").
+// The versions a machine and an initiator compare on connect: the server checks the PlayBlocks version
+// on connect and refuses a mismatch.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 

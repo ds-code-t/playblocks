@@ -1,6 +1,6 @@
-// Desktop apps are contexts exactly like browsers (Phase 61; desktop-coverage-trials decision 4).
-// Here the app is a recorded Notepad (fixtures/notepad.uia.json), so this runs on every machine;
-// S45-windows-apps.spec.ts drives the real Notepad and Calculator on Windows.
+// Desktop apps are contexts exactly like browsers. Here the app is a recorded Notepad
+// (fixtures/notepad.uia.json), so this runs on every machine; S45-windows-apps.spec.ts drives the real
+// Notepad and Calculator on Windows.
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';

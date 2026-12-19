@@ -1,4 +1,4 @@
-// B10-3's guard: every pattern inside a page script, fed Unicode and escaping.
+// The page-script pattern check: every pattern inside a page script, fed Unicode and escaping.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';

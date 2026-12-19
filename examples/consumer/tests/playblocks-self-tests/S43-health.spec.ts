@@ -1,7 +1,7 @@
-// The service health test (Phase 59): PlayBlocks' standard shape. It
-// checks every service in data/services.yaml (its address answers, its read-only calls answer), one
-// step and one "service" entity each, and fails once naming every service that is down. The
-// dashboard's Services page reads its results. `playblocks services init` writes this file.
+// The service health test: PlayBlocks' standard shape. It checks every service in data/services.yaml (its
+// address answers, its read-only calls answer), one step and one "service" entity each, and fails once
+// naming every service that is down. The dashboard's Services page reads its results. `playblocks
+// services init` writes this file.
 import { expect } from '@playwright/test';
 import { checkServices, test } from 'playblocks';
 

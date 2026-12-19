@@ -1,5 +1,5 @@
-// Tabs by position and address, cleanup registered from inside a step, and throttling a
-// rate-limited service across workers (Phase 52, from pickleball's list).
+// Tabs by position and address, cleanup registered from inside a step, and throttling a rate-limited
+// service across workers (from pickleball's list).
 import { expect } from '@playwright/test';
 import { afterTest, data, flow, pb, test, throttle } from 'playblocks';
 

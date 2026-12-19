@@ -112,9 +112,9 @@ const CLASS_TYPES: [RegExp, string][] = [
 ];
 
 /**
- * MSAA roles (oleacc's accRole on the control's window), a second opinion for bare Panes (Casita
- * PC, 2026-12-05: Windows Forms BUTTON panes have no Toggle pattern and owner-draw style bits, but
- * MSAA says check box 44, radio button 45, push button 43).
+ * MSAA roles (oleacc's accRole on the control's window), a second opinion for bare Panes (Windows Forms
+ * BUTTON panes have no Toggle pattern and owner-draw style bits, but MSAA says check box 44, radio
+ * button 45, push button 43).
  */
 const MSAA_TYPES: Record<number, string> = {
   12: 'MenuItem',
@@ -143,9 +143,8 @@ const MSAA_TYPES: Record<number, string> = {
 function effectiveType(
   n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole' | 'name'>,
 ): string {
-  // A Custom element names its kind in its own type word: a grid's "row" and "cell" (Casita
-  // retest 2: the Orders cells were Custom "Item Row 0"). This machine's DataGridView leaves
-  // the localized type blank and puts the kind in the name: "Row 0" is a row, "Item Row 0" a cell.
+  // A Custom element names its kind in its own type word: a grid's "row" and "cell". Some DataGridViews
+  // leave the localized type blank and put the kind in the name: "Row N" is a row, "Item Row N" a cell.
   if (n.type === 'Custom') {
     const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
     if (local) return local;
@@ -238,7 +237,7 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
       value = name;
       name = '';
     }
-    // A grid cell's own name is made up ("Name Row 0", "Item Row 0"): what it shows is its value.
+    // A grid cell's own name is made up ("Name Row N", "Item Row N"): what it shows is its value.
     if (eff === 'Cell' && value && (!name || /\bRow \d+$/.test(name))) {
       name = value;
       value = undefined;

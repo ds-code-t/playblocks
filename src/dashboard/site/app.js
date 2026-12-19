@@ -247,7 +247,7 @@
       }${show('errors') ? html`<th>Errors</th>` : nothing}${show('logs') ? html`<th>Logs</th>` : nothing}<th>Launch</th>`,
       $('#runs thead tr'),
     );
-    // An empty dashboard says why (field trial 2026-12-04): no runs at all yet, or none match.
+    // An empty dashboard says why: no runs at all yet, or none match.
     if (n === 0) {
       const total = q('SELECT count(*) AS n FROM runs')[0]?.n ?? 0;
       draw(
@@ -345,7 +345,7 @@
       html`<h2>${r.title_path || r.title}</h2>
       <p>${status(r.status)} ${time(r.ms)} · ${r.file}:${r.line} · retry ${r.retry}</p>
       ${(() => {
-        // Conditions the test ran under (G160: a pinned built-in profile of another version).
+        // Conditions the test ran under (a pinned built-in profile of another version).
         const cond = q("SELECT tag FROM tags WHERE run = ? AND tag LIKE '@profile-version:%'", [r.id]);
         return cond.length
           ? html`<p class="conditions">${cond.map((c) => html`<span class="chip warn" title="ran under a pinned built-in profile of another version">${c.tag}</span> `)}</p>`

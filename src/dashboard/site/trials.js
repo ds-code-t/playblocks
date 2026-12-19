@@ -1,6 +1,6 @@
-/* The Trials page (Phase 63): AI agents' field trials of PlayBlocks in this project, oldest first, so
-   improvements show over time. Each row links to the trial's own report: dead ends with the exact
-   call and reply, every tool's time and size, and what the agent said in its own words. */
+/* The Trials page: AI agents' field trials of PlayBlocks in this project, oldest first, so improvements
+   show over time. Each row links to the trial's own report: dead ends with the exact call and reply,
+   every tool's time and size, and what the agent said in its own words. */
 window.pbTrials = (() => {
   const { html, render: draw } = window.pbLit;
   const $ = (s) => document.querySelector(s);

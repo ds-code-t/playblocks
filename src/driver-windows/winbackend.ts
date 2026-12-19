@@ -302,14 +302,14 @@ export class WinHelperBackend implements UiaBackend {
       'base64',
     );
   }
-  /** Re-read the program's main window (Casita retest, round 3: a fresh Notepad's first window was replaced). */
+  /** Re-read the program's main window (a fresh Notepad's first window is replaced at once). */
   async mainWindow() {
     return this.request<{ root: string; changed: boolean }>('mainwindow', {});
   }
   async windowInfo() {
     return this.request<WindowInfo>('windowinfo', {});
   }
-  /** Batch 13, G154: draw the overlay over the window, or (no shapes) take it away. */
+  /** Draw the overlay over the window, or (no shapes) take it away. */
   async overlay(shapes: OverlayShape[]) {
     await this.request('overlay', { spec: overlaySpec(shapes) });
   }

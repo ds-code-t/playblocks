@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-// Dan, voice, 2026-12-14 3:48 PM: the eye/info icon on blocks is retired; hover shows a short name
-// and type, a click shows the details in the Inspector's Block info tab.
+// Blocks carry no eye/info icon: hover shows a short name and type, a click shows the details in the
+// Inspector's Block info tab.
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 
 test('no block carries the info icon any more', () => {

@@ -45,12 +45,11 @@ export function inputSchema(params: Params = {}): Record<string, unknown> {
 }
 
 /**
- * The tools listed by default (Dan, voice, 2026-12-14 11:32 AM MST, replacing the 2026-12-03 list):
- * the few an agent uses on almost every task. The tool list stays in the agent's context for the
- * whole session, so it is kept short; every other operation is one lookup away. The initialize
- * instructions say how: `ops` lists the groups (sent with them), `ops <group>` one group's
- * operations, `ops <operation>` its parameters, and `op` runs it. PLAYBLOCKS_MCP_TOOLS=all lists
- * every operation as its own tool.
+ * The tools listed by default: the few an agent uses on almost every task. The tool list stays in the
+ * agent's context for the whole session, so it is kept short; every other operation is one lookup away.
+ * The initialize instructions say how: `ops` lists the groups (sent with them), `ops <group>` one
+ * group's operations, `ops <operation>` its parameters, and `op` runs it. PLAYBLOCKS_MCP_TOOLS=all
+ * lists every operation as its own tool.
  */
 const CORE_TOOLS = new Set([
   'session.start',
@@ -398,7 +397,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           if (flight.done || ac.signal.aborted) return;
           const text = encoding === 'lines' ? asLines(env) : JSON.stringify(env);
           reply({ content: [{ type: 'text', text }], isError: !env.ok });
-          // An agent field trial in this project logs every call (Phase 63).
+          // An agent field trial in this project logs every call.
           noteTrialCall(o.cwd ?? process.cwd(), {
             at: t0,
             op: env.op,
@@ -434,7 +433,8 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           ...(msg.params?.session !== undefined ? { session: String(msg.params.session) } : {}),
         };
         const notes = msg.params?.notifications;
-        // 2026-07-28: acknowledge the filter first, and answer the request when the stream ends.
+        // In this protocol version the filter is acknowledged first, and the request is answered when
+        // the stream ends.
         if (protocol === '2026-07-28' && notes && typeof notes === 'object' && msg.id !== undefined) {
           const askedNotes = notes as Record<string, unknown>;
           const honoured: Record<string, unknown> = {};

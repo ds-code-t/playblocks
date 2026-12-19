@@ -19,8 +19,8 @@ export const buildOp = defineOp({
   name: 'dashboard.build',
   summary: 'Build the static dashboard (app plus index.db) from run records',
   tags,
-  // One fixed folder inside .playblocks, its path always given (field trial 2026-12-04; Dan, voice,
-  // 17:41, locked). With no runs yet it is still built, and says so.
+  // One fixed folder inside .playblocks, its path always given. With no runs yet it is still built, and
+  // says so.
   params: { out: { type: 'string', default: DASHBOARD_DIR, desc: 'output folder' } },
   async run(i: { out: string }, ctx) {
     const r = await buildSite(resultsDir(ctx.cwd), resolve(ctx.cwd, i.out));

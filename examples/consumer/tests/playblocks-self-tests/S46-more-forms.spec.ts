@@ -1,5 +1,5 @@
-// Sentence forms the coverage map (docs/regression/coverage.md, Phase 62) found with no test of
-// their own: going back, pasting, closing a browser, and "verify ... contains".
+// Sentence forms the coverage map (docs/regression/coverage.md) found with no test of their own: going
+// back, pasting, closing a browser, and "verify ... contains".
 import { expect } from '@playwright/test';
 import { pb, profile, test } from 'playblocks';
 

@@ -1,6 +1,6 @@
-// Screen blocks (Phase 53): steps written against a picture of the page. The first run records the
-// picture and the elements each step acts on (screens/<name>/); later runs check that every step
-// still acts on the same element, and, by the look setting, where it is and how the page looks.
+// Screen blocks: steps written against a picture of the page. The first run records the picture and the
+// elements each step acts on (screens/<name>/); later runs check that every step still acts on the same
+// element, and, by the look setting, where it is and how the page looks.
 import { rmSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { pb, screen, test } from 'playblocks';

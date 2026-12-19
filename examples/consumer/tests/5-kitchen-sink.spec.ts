@@ -2,7 +2,7 @@
 // (site/kitchen.html). Each test reads like the steps a person would take.
 import { pb, test } from 'playblocks';
 
-// Two tests for the form (R12-6: one long test on Windows came near its 30 s limit).
+// Two tests for the form: one long test on Windows comes near its 30 s limit.
 test('form controls: text, email, numbers, text areas', async () => {
   await pb('navigate to the "Kitchen" Page');
   await pb('enter "Ada Lovelace" into the "Full name" Textbox');

@@ -1,9 +1,8 @@
-// Business entities and everything linked to them (Phase 64 polish: "how linked the business
-// entities and the tests are"). An entity is what a test worked with (account=ACC-1, order=77),
-// recorded by its steps. From the index: every entity with how often runs that used it failed; and
-// for one entity, the tests and runs that used it, the steps that read or wrote it, the entities that
-// appeared with it (its links), the service calls around it, and the errors of the failed runs.
-// The dashboard's Entities page asks the same questions of the same index in the browser.
+// Business entities and everything linked to them. An entity is what a test worked with (account=ACC-1,
+// order=77), recorded by its steps. From the index: every entity with how often runs that used it
+// failed; and for one entity, the tests and runs that used it, the steps that read or wrote it, the
+// entities that appeared with it (its links), the service calls around it, and the errors of the failed
+// runs. The dashboard's Entities page asks the same questions of the same index in the browser.
 import { defineOp, PbError } from '../registry/index.ts';
 import { openIndex } from './query.ts';
 

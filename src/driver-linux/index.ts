@@ -1,5 +1,5 @@
-// The Linux desktop backend (Phase 64): AT-SPI through a Python helper, behind the same backend
-// interface as Windows' UI Automation, so the same desktop driver drives Linux apps.
+// The Linux desktop backend: AT-SPI through a Python helper, behind the same backend interface as
+// Windows' UI Automation, so the same desktop driver drives Linux apps.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

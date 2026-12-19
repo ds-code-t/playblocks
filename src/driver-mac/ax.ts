@@ -72,8 +72,8 @@ export function axToUia(n: AxNode, parent?: AxNode): UiaNode {
   if (n.role === 'AXWindow' && /Dialog|SystemDialog|FloatingWindow/.test(n.subrole ?? '')) type = 'Dialog';
   if (n.role === 'AXTextField' && n.subrole === 'AXSecureTextField') type = 'Edit';
   if (n.role === 'AXRow' && parent?.role === 'AXOutline') type = 'TreeItem';
-  // A button with neither title nor description (macOS 26 Calculator's digits, seen on a real Mac
-  // 2026-12-05) is named from its identifier, in words: "Seven", "AllClear" -> "All Clear".
+  // A button with neither title nor description (macOS 26 Calculator's digits) is named from its
+  // identifier, in words: "Seven", "AllClear" -> "All Clear".
   const fromId =
     type === 'Button' && n.identifier && !/^_|\d{3,}|[-_]/.test(n.identifier)
       ? n.identifier.replace(/([a-z])([A-Z])/g, '$1 $2')

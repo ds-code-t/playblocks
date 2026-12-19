@@ -1,4 +1,4 @@
-// Grok's Casita retest, round 3: a replaced first window, the scale facts, the window's own picture.
+// A replaced first window, the scale facts, the window's own picture.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

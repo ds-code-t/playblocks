@@ -1,4 +1,4 @@
-// Phase 59: triage, the services list and the dashboard's Services page.
+// Triage, the services list and the dashboard's Services page.
 //   - triage finds a test by title or error text, reads its history, says whether it is the same
 //     test as at its last pass, and what failed with it;
 //   - services.harvest proposes entries from the servers the tests talked to; services.check checks

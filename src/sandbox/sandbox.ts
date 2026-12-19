@@ -1,9 +1,9 @@
-// Sandboxes (Phase 51): a named, throw-away branch of the project's files, kept inside the
-// project (.playblocks/sandboxes/<name>/) so it is easy to find and to clean. A sandbox holds only
-// what changed (files/; a deleted file is a tombstone), the hashes of the project files it started
-// from, an owner and a time to live. A run materialises the project with the changes applied in
-// the sandbox's own tree/ and runs the tests there; promote copies the changes into the project,
-// refusing a file the project changed since the sandbox started (unless forced).
+// Sandboxes: a named, throw-away branch of the project's files, kept inside the project
+// (.playblocks/sandboxes/<name>/) so it is easy to find and to clean. A sandbox holds only what changed
+// (files/; a deleted file is a tombstone), the hashes of the project files it started from, an owner
+// and a time to live. A run materialises the project with the changes applied in the sandbox's own
+// tree/ and runs the tests there; promote copies the changes into the project, refusing a file the
+// project changed since the sandbox started (unless forced).
 import { toPosix } from '../paths/index.ts';
 import { createHash } from 'node:crypto';
 import {

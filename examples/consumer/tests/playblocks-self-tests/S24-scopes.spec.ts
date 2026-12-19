@@ -1,6 +1,5 @@
-// Scoped data in a real parallel run (moved from PlayBlocks' own e2e tests, Phase 49): steps see
-// their parents' values, flows keep theirs inside, run values are read-only, and workers and tests
-// never share what they saved.
+// Scoped data in a real parallel run: steps see their parents' values, flows keep theirs inside, run
+// values are read-only, and workers and tests never share what they saved.
 import { expect } from '@playwright/test';
 import { data as dataHandle, flow, resolve, step, test } from 'playblocks';
 

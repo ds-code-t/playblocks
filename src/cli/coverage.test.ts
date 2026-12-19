@@ -1,6 +1,6 @@
-// Every feature has a test (Phase 62): every sentence form, every operation and every setting is
-// exercised by at least one test file, or excused with a reason in
-// docs/regression/coverage-exceptions.md. The map itself: `playblocks coverage --write`.
+// Every feature has a test: every sentence form, every operation and every setting is exercised by at
+// least one test file, or excused with a reason in docs/regression/coverage-exceptions.md. The map
+// itself: `playblocks coverage --write`.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';

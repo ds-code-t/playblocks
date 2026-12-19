@@ -1,4 +1,4 @@
-// Research probe (not product code), 2026-12-05, round 7. Dan, 15:54.
+// Research probe (not product code).
 // A complete offline copy of a live page, built only from outside (DevTools), with:
 //   - every closed and open shadow root, written as open declarative shadow DOM;
 //   - every frame, same-origin and cross-origin, written in as srcdoc, recursively;

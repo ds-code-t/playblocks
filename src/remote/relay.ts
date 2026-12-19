@@ -1,10 +1,10 @@
-// The relay (Dan, 2026-12-06: "a relay (machines dial out) is the fallback where no port is
-// allowed"). A machine that may not open a port keeps a few connections open to a relay; an
-// initiator asks the relay for the machine by name and is paired with one of them. The relay only
-// joins the two streams: TLS, the allowlist (on the initiator's address as the relay saw it), the
-// GitHub check and the version check all happen between the initiator and the machine as usual,
-// so the relay sees nothing but encrypted bytes. Machines and initiators prove they know the
-// relay's key (an HMAC of a fresh nonce), so nobody else can take a machine's name or its pool.
+// The relay: machines dial out, the fallback where no port is allowed. A machine that may not open a
+// port keeps a few connections open to a relay; an initiator asks the relay for the machine by name and
+// is paired with one of them. The relay only joins the two streams: TLS, the allowlist (on the
+// initiator's address as the relay saw it), the GitHub check and the version check all happen between
+// the initiator and the machine as usual, so the relay sees nothing but encrypted bytes. Machines and
+// initiators prove they know the relay's key (an HMAC of a fresh nonce), so nobody else can take a
+// machine's name or its pool.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { PbError } from '../registry/index.ts';

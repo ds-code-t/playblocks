@@ -1,6 +1,6 @@
-/* The flipbook (Grok's session C, 2026-12-06): a manifest over the pictures already kept, played by
- * the still viewer with a playhead. Each frame shows from its own time until the next one's; the
- * changed boxes are drawn over the picture, never baked into it. */
+/* The flipbook: a manifest over the pictures already kept, played by the still viewer with a playhead.
+ * Each frame shows from its own time until the next one's; the changed boxes are drawn over the
+ * picture, never baked into it. */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const site = await fetch('site.json')

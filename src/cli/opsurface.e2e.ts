@@ -1,5 +1,5 @@
-// Operations the coverage map (Phase 62) found with no test calling them by name. Each is called
-// the way an agent calls it (the CLI), on a small project, and its answer checked.
+// Operations the coverage map found with no test calling them by name. Each is called the way an agent
+// calls it (the CLI), on a small project, and its answer checked.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -57,7 +57,7 @@ test('sandbox ops: create, write, read, delete, diff, list, run, promote, drop, 
   // The documented form: the spec files after the name.
   const run = (await ok('sandbox.run', 'fix', 'a.spec.ts'))[0] as { passed: number };
   assert.equal(run.passed, 1);
-  // The form with no files runs the whole sandbox (kept alongside, round 9 test-change note).
+  // The form with no files runs the whole sandbox.
   const whole = (await ok('sandbox', 'run', 'fix'))[0] as { passed: number };
   assert.equal(whole.passed, 1);
   // The name as a flag keeps the file word: a file that is not there says so.

@@ -1,5 +1,5 @@
-// A type's accepts as a checklist (the open gaps, 2026-12-17): the part opens a check box per state
-// the menus offer; ticking one writes it into the type's accepts.
+// A type's accepts as a checklist: the part opens a check box per state the menus offer; ticking one
+// writes it into the type's accepts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

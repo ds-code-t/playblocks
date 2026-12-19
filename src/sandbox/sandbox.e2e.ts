@@ -1,5 +1,5 @@
-// Phase 51: a sandbox run. A change kept in the sandbox is tested on the project's files, the
-// project is untouched, and the run's records join the project's results, naming the sandbox.
+// A sandbox run. A change kept in the sandbox is tested on the project's files, the project is
+// untouched, and the run's records join the project's results, naming the sandbox.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

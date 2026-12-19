@@ -1,5 +1,5 @@
-// The Mac and Linux backends' trees in the one desktop shape (Phase 64), checked on recorded trees
-// through the same snapshot queries a test uses. The Linux backend also runs on real apps
+// The Mac and Linux backends' trees in the one desktop shape, checked on recorded trees through the
+// same snapshot queries a test uses. The Linux backend also runs on real apps
 // (src/driver-linux/linux.e2e.ts); the Mac one waits for a Mac (docs/desktop-mac.md).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

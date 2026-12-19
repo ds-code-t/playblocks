@@ -277,7 +277,7 @@ function insertLaunch(
     for (const g of r.logs) G.run(r.id, g.at, nul(g.level), g.msg, g.step);
     for (const ev of r.events) {
       if (ev.type === 'step') {
-        // Step kind, tags and name (data-model decision 20): on the declaring step only.
+        // Step kind, tags and name: on the declaring step only.
         M2.run(
           r.id,
           nul(ev.step),
@@ -483,11 +483,11 @@ export function runFile(indexFile: string, run: string): string {
 }
 
 /**
- * Make an index light (Dan, 2026-12-17): each run's steps, log lines and the like move to a file
- * of the run's own (`runFile`, in `details/`), with its whole errors, fetched when the run is opened; the index
- * keeps one light row per run (launch, test, times, result, tags, entities, versions, machine, the
- * first lines of its errors), so a hosted dashboard loads little. Agents on the machine keep the
- * full index (`.playblocks/dashboard/index.db`); the published site is light.
+ * Make an index light: each run's steps, log lines and the like move to a file of the run's own
+ * (`runFile`, in `details/`), with its whole errors, fetched when the run is opened; the index keeps
+ * one light row per run (launch, test, times, result, tags, entities, versions, machine, the first
+ * lines of its errors), so a hosted dashboard loads little. Agents on the machine keep the full index
+ * (`.playblocks/dashboard/index.db`); the published site is light.
  */
 export async function lightenIndex(file: string): Promise<{ runs: number }> {
   const db = await open(file);

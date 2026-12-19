@@ -1,7 +1,7 @@
-/* The Services page (Phase 59): the services the tests depend on (data/services.yaml), the tests
-   that use each, when its health check last passed and failed, its history, and servers seen in
-   runs but not listed. Rerun checks a service now, where the dashboard is live (served by the
-   Workbench or the hub); a dashboard published as static pages shows the same page without it. */
+/* The Services page: the services the tests depend on (data/services.yaml), the tests that use each,
+   when its health check last passed and failed, its history, and servers seen in runs but not listed.
+   Rerun checks a service now, where the dashboard is live (served by the Workbench or the hub); a
+   dashboard published as static pages shows the same page without it. */
 window.pbServices = (() => {
   const { html, render: draw } = window.pbLit;
   const $ = (s) => document.querySelector(s);

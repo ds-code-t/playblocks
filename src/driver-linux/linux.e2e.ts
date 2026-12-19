@@ -1,7 +1,7 @@
-// The Linux desktop backend on real apps (Phase 64): gedit through AT-SPI, as a desktop app in a
-// saved test (apps are contexts like browsers) and through the Workbench's session tools. Runs where
-// there is an X display with the accessibility bus and gedit (the CI's Linux job starts them:
-// xvfb-run and dbus-run-session); elsewhere it is skipped and says why.
+// The Linux desktop backend on real apps: gedit through AT-SPI, as a desktop app in a saved test (apps
+// are contexts like browsers) and through the Workbench's session tools. Runs where there is an X
+// display with the accessibility bus and gedit (the CI's Linux job starts them: xvfb-run and
+// dbus-run-session); elsewhere it is skipped and says why.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';

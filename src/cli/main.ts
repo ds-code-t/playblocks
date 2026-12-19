@@ -73,7 +73,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     ];
   const pre = parseArgs(argv);
   const pretty = pre.flags.get('pretty') === true;
-  // --lines: the envelope as key=value lines (Phase 51), smaller than JSON for an agent to read.
+  // --lines: the envelope as key=value lines, smaller than JSON for an agent to read.
   const lines = pre.flags.get('lines') === true;
   const print = (env: Envelope) =>
     io.out(lines ? asLines(env) : pretty ? JSON.stringify(env, null, 2) : JSON.stringify(env));
@@ -99,8 +99,8 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
           ]),
         );
     }
-    // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
-    // with an argument: field trial 2026-12-04); only a session op takes the fast path.
+    // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard" with
+    // an argument); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
     // `ops` is answered by a host already running here (from source or the built package): it
     // has every module loaded, so the index costs a forward, not a registry load. No host is
@@ -175,7 +175,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     env = { ok: false, op: opName ?? (pre.words.join('.') || 'ops'), ms: 0, err: toErrorInfo(e) };
   }
   print(env);
-  // An agent field trial in this project logs every call (Phase 63).
+  // An agent field trial in this project logs every call.
   noteTrialCall(io.cwd, {
     at: t0,
     op: env.op,

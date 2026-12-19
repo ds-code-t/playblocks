@@ -1,5 +1,5 @@
-// The built-in step vocabulary, in human mode and in full mode (moved from PlayBlocks' own
-// steps.e2e.ts, Dan 2026-12-03): every test runs once per mode, on the demo site's vocabulary page.
+// The built-in step vocabulary, in human mode and in full mode: every test runs once per mode, on the
+// demo site's vocabulary page.
 import { expect } from '@playwright/test';
 import { data, defineStep, locateQuery, pb, profile, registerCategory, test } from 'playblocks';
 

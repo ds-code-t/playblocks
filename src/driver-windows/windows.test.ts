@@ -910,8 +910,8 @@ test('mouse paths on the desktop follow the page rule: straight by default, a dr
   assert.deepEqual(g[4], { x: g[2], y: g[1] });
 });
 
-// Batch 13, G154: the overlay over a desktop app. The window itself is drawn by the helper on
-// Windows (attended); here the driver's boxes, the helper's request and the script's window flags.
+// The overlay over a desktop app. The window itself is drawn by the helper on Windows (attended); here
+// the driver's boxes, the helper's request and the script's window flags.
 test('G154: the overlay lines items up with elements, measured from the window; no ref goes to the corner', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());

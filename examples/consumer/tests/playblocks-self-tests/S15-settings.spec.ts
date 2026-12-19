@@ -50,8 +50,8 @@ test('a test sets its own settings; a step sets them back for itself', async ({}
   // does not matter).
   const t1 = Date.now();
   await pb('click the "More details" Button; click the "More details" Button');
-  // A long pause and a wide margin keep a loaded CI machine from flaking it (Windows CI took 1.6 s
-  // for the two chained clicks, 2026-12-05).
+  // A long pause and a wide margin keep a loaded CI machine from flaking it (Windows CI can take 1.6 s
+  // for the two chained clicks).
   expect(Date.now() - t1).toBeLessThan(normal - 2000);
 });
 

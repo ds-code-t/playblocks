@@ -1,8 +1,8 @@
-// A desktop backend that talks to a helper process over one JSON request per line (Phase 64): the
-// Mac backend (JXA, the macOS accessibility API) and the Linux backend (Python, AT-SPI) use it.
-// The helper answers the same commands as the Windows helper, with the tree in its own
-// platform's terms; `map` turns that tree into the UI Automation shape every desktop driver reads,
-// so the Windows driver class drives all three platforms.
+// A desktop backend that talks to a helper process over one JSON request per line: the Mac backend
+// (JXA, the macOS accessibility API) and the Linux backend (Python, AT-SPI) use it. The helper answers
+// the same commands as the Windows helper, with the tree in its own platform's terms; `map` turns that
+// tree into the UI Automation shape every desktop driver reads, so the Windows driver class drives all
+// three platforms.
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

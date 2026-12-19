@@ -1,8 +1,8 @@
-// The services list and the dashboard's Services page (Dan, 2026-12-03, locked at 22:11 to 22:14;
-// Phase 59). The list is a plain data file (data/services.yaml) that people edit and agents fill:
-// `services.harvest` proposes entries from the project's service calls and from every server the
-// tests talked to in their run records. The Services page shows each service, the tests that use
-// it, when its health check last passed and failed, and servers seen in runs but not listed.
+// The services list and the dashboard's Services page. The list is a plain data file
+// (data/services.yaml) that people edit and agents fill: `services.harvest` proposes entries from the
+// project's service calls and from every server the tests talked to in their run records. The Services
+// page shows each service, the tests that use it, when its health check last passed and failed, and
+// servers seen in runs but not listed.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type * as YAMLTypes from 'yaml';

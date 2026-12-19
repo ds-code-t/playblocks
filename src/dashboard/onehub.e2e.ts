@@ -1,5 +1,5 @@
-// Phase 15: one hub. The CLI, an MCP client, the Workbench, and the dashboard all work
-// against one process, and the dashboard updates from the event stream without polling.
+// One hub. The CLI, an MCP client, the Workbench, and the dashboard all work against one process, and
+// the dashboard updates from the event stream without polling.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';

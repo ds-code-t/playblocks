@@ -1,7 +1,6 @@
-// What a computer is, in one shape for the initiator (where the run starts) and a machine (where a
-// test executes) (Dan, 2026-12-06, design part 7: "the same shape (name, OS and version, IP,
-// screens, scaling, session)"). Worked out once per process, best effort: a fact that cannot be
-// read is left out rather than guessed.
+// What a computer is, in one shape for the initiator (where the run starts) and a machine (where a test
+// executes): name, OS and version, IP, screens, scaling, session. Worked out once per process, best
+// effort: a fact that cannot be read is left out rather than guessed.
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { hostname, networkInterfaces, platform, release, userInfo } from 'node:os';

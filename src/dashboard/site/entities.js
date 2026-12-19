@@ -1,8 +1,8 @@
-/* The Entities page (Phase 64 polish): the business entities the tests worked with (account=ACC-1,
-   order=77), the most often failing first, and for one entity everything linked to it: the tests and
-   runs that used it, the steps that read or wrote it, the entities that appeared with it, the
-   service calls around it and the errors of the failed runs. The same questions as the `entities`
-   tool, asked of the same index in the browser. */
+/* The Entities page: the business entities the tests worked with (account=ACC-1, order=77), the most
+   often failing first, and for one entity everything linked to it: the tests and runs that used it, the
+   steps that read or wrote it, the entities that appeared with it, the service calls around it and the
+   errors of the failed runs. The same questions as the `entities` tool, asked of the same index in the
+   browser. */
 window.pbEntities = (() => {
   const { html, render: draw } = window.pbLit;
   const $ = (s) => document.querySelector(s);

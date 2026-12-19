@@ -60,8 +60,8 @@ export const readPause = flow('Read my pause', async () => ({
 }));
 
 /**
- * A named selector as a small flow (Dan, 2026-12-04, agreed): it returns a query, chosen afresh each
- * time it is used (by app, browser or environment). Used as @kitchen.viewButton.
+ * A named selector as a small flow: it returns a query, chosen afresh each time it is used (by app,
+ * browser or environment). Used as @kitchen.viewButton.
  */
 export const viewButton = selector('kitchen.viewButton', () =>
   process.env.PLAYBLOCKS_DEMO_WIDE === '1' ? 'role=button[name="View all"]' : 'role=button[name="View"]',

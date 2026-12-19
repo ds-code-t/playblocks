@@ -64,7 +64,7 @@ test('a disabled step is skipped, with everything nested under it', async () => 
   expect(ran).toBe(false);
   expect(resolve('{{never}}')).toBeNull();
   expect(await repeat({ times: 3, skip: true }, () => {})).toBe(0);
-  // Groups and log blocks too (Phase 60).
+  // Groups and log blocks too.
   await step('Off group', async () => {
     ran = true;
   }, { skip: true });

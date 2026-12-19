@@ -1,4 +1,4 @@
-// Phase 68 on Chrome: stored bodies, fingerprints, marks, a picture diff, emulation, styles,
+// Agent operations on Chrome: stored bodies, fingerprints, marks, a picture diff, emulation, styles,
 // listeners, a trace, the accessibility query, and OCR of a screenshot. No other window is used.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';

@@ -272,9 +272,9 @@ export const stepOp = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
-    // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to
-    // the Dialog`) answers it before anything else; then the page is free for the rest (Dan,
-    // 2026-12-14 9:40 PM: a dialog step answers the dialog that is open).
+    // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to the
+    // Dialog`) answers it before anything else; then the page is free for the rest: a dialog step answers
+    // the dialog that is open.
     if (s.watch?.openDialog && !s.armed) {
       const first = firstDialogPhrase(i.sentence);
       if (first) {

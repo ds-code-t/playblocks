@@ -29,7 +29,7 @@ export interface UiaBackend {
   tree(root: string): Promise<UiaNode>;
   click(x: number, y: number, opts?: { button?: MouseButton; count?: number }): Promise<void>;
   move(x: number, y: number): Promise<void>;
-  /** Press the left button at one point, move to another in small steps, let go (Phase 61). */
+  /** Press the left button at one point, move to another in small steps, let go. */
   drag?(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }): Promise<void>;
   wheel(x: number, y: number, dx: number, dy: number): Promise<void>;
   /** Type text as keystrokes; `slow` (0 to 3) spaces them further. */
@@ -60,10 +60,9 @@ export interface UiaBackend {
   /** Whether the element has the keyboard focus now. */
   hasFocus?(runtimeId: string): Promise<boolean>;
   /**
-   * Read the program's main window again (Grok's Casita retest, round 3: a fresh Notepad was
-   * attached through a window it replaced at once, so the tree kept only the tab strip). The
-   * process's main window, else its largest visible top-level window; `changed` when it is not the
-   * attached one, which it then becomes.
+   * Read the program's main window again (a fresh Notepad is attached through a window it replaces at
+   * once, so the tree keeps only the tab strip). The process's main window, else its largest visible
+   * top-level window; `changed` when it is not the attached one, which it then becomes.
    */
   mainWindow?(): Promise<{ root: string; changed: boolean }>;
   /** The window's DPI, how the helper measures (0 unaware, 1 system, 2 per monitor), the visible screen. */

@@ -1,4 +1,4 @@
-// Visibility and human mode torture test (Dan, 2026-12-05 20:58; docs/plan.md K0).
+// Visibility and human mode torture test.
 // Serves scripts/fixtures/visibility/ (React, Vue and Angular from FW, a folder holding their
 // node_modules; default /tmp/pbfw/node_modules), captures it with today's browser driver, and
 // compares each "Vnn" button's level and reveal steps with what a sighted person can do

@@ -1,7 +1,7 @@
-// Real Windows apps as contexts (Phase 61): Notepad and Calculator as they come with Windows,
-// branching on the Windows version, and a small Windows Forms app for the control types they lack
-// (winapp/TestApp.cs, built by PlayBlocks' test kit into the program data/apps/test-app.yaml
-// names). Runs only on Windows; the CI's Windows machine runs it unattended.
+// Real Windows apps as contexts: Notepad and Calculator as they come with Windows, branching on the
+// Windows version, and a small Windows Forms app for the control types they lack (winapp/TestApp.cs,
+// built by PlayBlocks' test kit into the program data/apps/test-app.yaml names). Runs only on Windows;
+// the CI's Windows machine runs it unattended.
 //
 // The CI runner has no interactive desktop (PLAYBLOCKS_NO_DESKTOP=1): typed text does not show up
 // in the controls there, so the checks that need it run only on a real desktop.
@@ -85,7 +85,7 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     // A query belongs in a type's definition: the Red Button is defined by it.
     registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
     await pb('click the Red Button, then ensure the "Status" Text is "Danger clicked"');
-    // G153: ordinals count the drawn boxes in reading order, not the app's tree order.
+    // Ordinals count the drawn boxes in reading order, not the app's tree order.
     await pb('switch to the "Red buttons" Tab');
     await pb('click the 2nd Red Button');
     await pb('ensure the "Red status" Text is "Top right"');
@@ -96,7 +96,7 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     // Tabs in the app.
     await pb('switch to the "Lists" Tab');
     await pb('ensure the "Orders" Table is visible');
-    // The grid's cells are found by what they show (Casita retest 2: they were Custom "Item Row 0").
+    // The grid's cells are found by what they show.
     await pb('ensure the "Tea" Cell is visible');
     await pb('drag the "Banana" Option to the "Right" Listbox');
     await pb('in the "Right" Listbox, ensure the "Banana" Option is visible');

@@ -1,5 +1,5 @@
-// Phase 70: network rules, logpoints, a heap summary, and a pure eval. The heavy read stays
-// here. A reply is a short list. Playwright owns interception, so a step's own page.route still runs.
+// Network rules, logpoints, a heap summary, and a pure eval. The heavy read stays here. A reply is a
+// short list. Playwright owns interception, so a step's own page.route still runs.
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { relative, join, resolve } from 'node:path';
 import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';

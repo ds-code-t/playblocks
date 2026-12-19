@@ -1,6 +1,5 @@
-// The phrase vocabulary beyond the basics, and users and browsers (moved from PlayBlocks' own
-// phrases.e2e.ts, Dan 2026-12-03), on the demo site's phrases page. Tests in this file run in
-// order: the run store is written in one test and read in the next.
+// The phrase vocabulary beyond the basics, and users and browsers, on the demo site's phrases page. Tests
+// in this file run in order: the run store is written in one test and read in the next.
 import { expect } from '@playwright/test';
 import { actingAs, data, log, onPass, pb, registerCategory, resolve, test, walk } from 'playblocks';
 

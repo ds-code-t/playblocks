@@ -1,4 +1,5 @@
-// Phase 70 on Chrome: a mocked route, a step's own route, a pure eval, a logpoint, and a heap summary.
+// Agent operations on Chrome: a mocked route, a step's own route, a pure eval, a logpoint, and a heap
+// summary.
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { test } from 'node:test';

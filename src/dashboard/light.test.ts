@@ -1,5 +1,5 @@
-// A light index (Dan, 2026-12-17): one light row per run in index.db, each run's steps, log lines
-// and whole errors in a file of its own beside it, fetched when the run is opened.
+// A light index: one light row per run in index.db, each run's steps, log lines and whole errors in a
+// file of its own beside it, fetched when the run is opened.
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';

@@ -103,13 +103,13 @@ export function toInput(
   const positional = Object.entries(params)
     .filter(([, p]) => p.pos !== undefined)
     .sort((a, b) => a[1].pos! - b[1].pos!);
-  // A positional given as a flag takes no word (round 9, R9-10: `sandbox run --name fix a.spec.ts`
-  // dropped the file); the words go to the positionals that are left, in order.
+  // A positional given as a flag takes no word (`sandbox run --name fix a.spec.ts` keeps the file); the
+  // words go to the positionals that are left, in order.
   const tail = Object.entries(params).find(([, p]) => p.rest && p.type === 'strings');
   const free = positional.filter(([k]) => !flags.has(k) && k !== tail?.[0]);
   if (tail) {
-    // A list that takes the trailing words: each positional is one word, the rest
-    // go to the list, after any given with the flag (R9-10: --files and words are both kept).
+    // A list that takes the trailing words: each positional is one word, the rest go to the list, after
+    // any given with the flag (--files and words are both kept).
     const words = rest.slice(free.length);
     for (let i = 0; i < Math.min(free.length, rest.length); i++) input[free[i][0]] = rest[i];
     const flag = flags.get(tail[0]);

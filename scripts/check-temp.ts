@@ -1,6 +1,5 @@
-// Runs a test command and fails if it left new pb-* folders in the temp folder (round 9, R9-11:
-// unit tests left pb-make-*, pb-settings-*, pb-desktop-* and pb-px-* behind). Tests make temp
-// folders with tempDir(t, prefix) from scripts/testkit.ts, which removes them when the test ends.
+// Runs a test command and fails if it left new pb-* folders in the temp folder. Tests make temp folders
+// with tempDir(t, prefix) from scripts/testkit.ts, which removes them when the test ends.
 // Usage: node scripts/check-temp.ts -- <command> [args...]
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';

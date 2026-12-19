@@ -3,8 +3,8 @@
 // E_CONFIG envelope with the install line, not a Node stack trace.
 import { missingPlaywright } from '../registry/index.ts';
 
-// Node's notice that SQLite is experimental went to stderr on every dashboard call (field trial
-// 2026-12-04); the CLI's replies are its envelopes, so that one notice is left out. Others pass.
+// Node's notice that SQLite is experimental goes to stderr on every dashboard call; the CLI's replies
+// are its envelopes, so that one notice is left out. Others pass.
 const emitWarning = process.emitWarning.bind(process);
 process.emitWarning = ((w: string | Error, ...rest: unknown[]) => {
   if (/SQLite is an experimental feature/.test(String(typeof w === 'string' ? w : w?.message))) return;

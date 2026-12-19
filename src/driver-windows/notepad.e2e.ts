@@ -156,20 +156,20 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
       };
       let e = await editor();
       await ok('act', 'clear', e.ref);
-      // R1: "abc def ghi" came out as "abc iiiiiii" when Notepad was busy after the space.
+      // Notepad can be busy after the space: "abc def ghi" must not come out as "abc iiiiiii".
       const text = 'abc def ghi, Hello World! 123 café 中文 ok';
       await ok('act', 'type', e.ref, '--text', text);
-      // Round 5: emoji-dense text (counting UTF-16 units deleted a good character per emoji).
+      // Emoji-dense text (counting UTF-16 units would delete a good character per emoji).
       const emoji = 'ab cd 😀 ef 👍🏽 gh 🎉 ij é 中 '.repeat(8);
       await ok('act', 'clear', e.ref);
       await ok('act', 'type', e.ref, '--text', emoji);
       const afterEmoji = await editor();
       if (strict) assert.notEqual(afterEmoji.value, undefined, 'the editor exposes its value on a desktop');
-      // The runner's reduced session can show the editor's value as empty while nothing is typed in
-      // it (with UI Automation's client-side providers loaded, R14-5): there, no value means none.
+      // The runner's reduced session can show the editor's value as empty while nothing is typed in it
+      // (with UI Automation's client-side providers loaded): there, no value means none.
       const seen = (v: string | undefined) => (strict ? v !== undefined : !!v);
       if (seen(afterEmoji.value)) assert.equal((afterEmoji.value ?? '').replace(/\r/g, ''), emoji);
-      // Round 6: emoji every few characters, with flags, skin tones, a family and a heart with VS16.
+      // Emoji every few characters, with flags, skin tones, a family and a heart with VS16.
       const dense = 'wx yz 12 中文 go ❤️ gh ij café ok 34 👨‍👩‍👧 qr st uv 🇺🇸 中 '.repeat(4);
       await ok('act', 'clear', e.ref);
       await ok('act', 'type', e.ref, '--text', dense);
@@ -189,10 +189,10 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
         return;
       }
       assert.equal((e.value ?? '').replace(/\r/g, ''), text);
-      // A longer text is all there when act returns: act reads the whole field back after every
-      // chunk and fails if any of it is missing, so its success is the check. A snapshot keeps the
-      // first 500 characters of a value (as for pages), so that is what can be compared here (R15-2:
-      // the 900-character text looked cut at 500 because the snapshot's copy is).
+      // A longer text is all there when act returns: act reads the whole field back after every chunk
+      // and fails if any of it is missing, so its success is the check. A snapshot keeps the first 500
+      // characters of a value (as for pages), so that is what can be compared here (the 900-character
+      // text looks cut at 500 because the snapshot's copy is).
       await ok('act', 'clear', e.ref);
       const long = 'the quick brown fox jumps over the lazy dog. '.repeat(20);
       await ok('act', 'type', e.ref, '--text', long);

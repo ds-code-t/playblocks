@@ -1,7 +1,7 @@
-/* The one search (Dan, voice, 2026-12-04 14:23, agreed): the dashboard's search lives here, in one
- * file that runs in the browser and in Node alike (no file access, no browser-only features). The
- * page uses it on its own (also on GitHub Pages, where nothing runs behind it); `dashboard query`
- * loads the same file. It only builds SQL: the page runs it on sql.js, Node on node:sqlite.
+/* The one search: the dashboard's search lives here, in one file that runs in the browser and in Node
+ * alike (no file access, no browser-only features). The page uses it on its own (also on GitHub Pages,
+ * where nothing runs behind it); `dashboard query` loads the same file. It only builds SQL: the page
+ * runs it on sql.js, Node on node:sqlite.
  *
  * One line: key:value pairs (quotes allowed: error:"card declined"), -key:value for not, and any
  * other words search the test's title, file and title path.

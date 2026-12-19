@@ -1,7 +1,6 @@
-// Dependency license check. Only permissive licenses may ship with PlayBlocks. CC BY 4.0 asks
-// only for credit, given in NOTICE (GeoNames' place names, Dan, 2026-12-17).
-// Reads package-lock.json (lockfile v3 records each package's license) and checks
-// every package that is not dev-only.
+// Dependency license check. Only permissive licenses may ship with PlayBlocks. CC BY 4.0 asks only for
+// credit, given in NOTICE (GeoNames' place names). Reads package-lock.json (lockfile v3 records each
+// package's license) and checks every package that is not dev-only.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +19,8 @@ const ALLOWED = new Set([
 
 /**
  * Named exceptions, each approved by Dan: the package, the licence it may have, and why.
- * axe-core is Lighthouse's accessibility checker (Dan, 2026-12-03: bundle Lighthouse with the
- * Workbench); it is used unchanged, and MPL-2.0 only asks that changes to its own files are shared.
+ * axe-core is Lighthouse's accessibility checker (Lighthouse is bundled with the Workbench); it is used
+ * unchanged, and MPL-2.0 only asks that changes to its own files are shared.
  */
 const EXCEPTIONS: Record<string, string> = {
   'axe-core': 'MPL-2.0',

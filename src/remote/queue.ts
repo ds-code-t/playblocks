@@ -1,5 +1,5 @@
-// Slots and the desktop lease on one machine, in one queue (Dan, voice, 2026-12-06 11:00 to 12:19,
-// design part 7). The machine's server hands them out across separate runs:
+// Slots and the desktop lease on one machine, in one queue. The machine's server hands them out across
+// separate runs:
 // - slots: how many tests at once (exclusive use takes them all);
 // - the desktop lease: one run at a time controls the desktop. It records run, user and machine,
 //   is refreshed by each desktop step and expires after an inherited time (1 hour by default).

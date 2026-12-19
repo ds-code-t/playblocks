@@ -14,7 +14,7 @@ const field = (attrs: Record<string, string>, id = '', o: { label?: string; by?:
   ownerDocument: { getElementById: (x: string) => (x === 'lbl' ? { textContent: o.by ?? '' } : null) },
 });
 
-// Round 9: whole words, not substrings. Each row is [attributes, id, secret?].
+// Whole words, not substrings. Each row is [attributes, id, secret?].
 const TABLE: [Record<string, string>, string, boolean][] = [
   [{ type: 'password' }, '', true],
   [{ autocomplete: 'one-time-code' }, '', true],
@@ -27,7 +27,7 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   [{ 'aria-label': 'Passcode' }, '', true],
   [{ name: 'api_token' }, '', true],
   [{ name: 'cvc' }, '', true],
-  // The R9-1 must-mask list.
+  // The must-mask list.
   ...[
     'otp_code',
     'pin_code',
@@ -76,8 +76,8 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   [{ inputmode: 'numeric', placeholder: 'Enter the code we sent' }, '', false],
 ];
 
-// Round 10: everything that names the field, and words that only name something about a
-// secret. Each row is [attributes, label text, labelledby text, secret?].
+// Everything that names the field, and words that only name something about a secret. Each row is
+// [attributes, label text, labelledby text, secret?].
 const NAMED: [Record<string, string>, string | undefined, string | undefined, boolean][] = [
   [{}, 'Verification code', undefined, true],
   [{}, 'API key', undefined, true],

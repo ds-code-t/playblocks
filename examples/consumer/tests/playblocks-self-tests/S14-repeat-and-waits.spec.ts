@@ -1,5 +1,4 @@
-// Repeat, waits that end on time, combined element pills and the chained joiner (Dan,
-// 2026-12-03, locked).
+// Repeat, waits that end on time, combined element pills and the chained joiner.
 import { expect } from '@playwright/test';
 import { data, pb, repeat, resolve, test } from 'playblocks';
 

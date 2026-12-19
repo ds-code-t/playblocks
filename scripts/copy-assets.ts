@@ -9,7 +9,7 @@ const DIST = join(import.meta.dirname, '..', 'dist');
 function walk(dir: string): void {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n);
-    // Desktop helper scripts (Phase 64: driver-linux/helper.py, driver-mac/helper.jxa) ship as they are.
+    // Desktop helper scripts (driver-linux/helper.py, driver-mac/helper.jxa) ship as they are.
     if (!statSync(p).isDirectory() && /\.(py|jxa)$/.test(n)) {
       cpSync(p, join(DIST, relative(SRC, p)));
       continue;

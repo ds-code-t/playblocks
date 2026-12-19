@@ -129,9 +129,9 @@ export class WindowsDriver implements Driver {
    */
   async settleGraft(ms = 5000): Promise<boolean> {
     if (!this.graft) return false;
-    // A quick look first (Grok's Casita retest, round 3: every launched app gets a graft port, and
-    // Notepad has no web page, so a failing step waited the whole 5 s). No answer within about a
-    // second, or an answer with no page: nothing to wait for.
+    // A quick look first (every launched app gets a graft port, and Notepad has no web page, so a
+    // failing step would wait the whole 5 s). No answer within about a second, or an answer with no
+    // page: nothing to wait for.
     if ((await graftPageCount(this.graft.port)) === 0) return false;
     const end = Date.now() + ms;
     this.#graftSince = undefined;
@@ -238,9 +238,9 @@ export class WindowsDriver implements Driver {
     let treeAt = Date.now();
     let tree = await this.backend.tree(this.root);
     let replaced = false;
-    // A program can replace its first window at once (Grok's Casita retest, round 3: a fresh
-    // Notepad kept a tree of only its tab strip). Soon after attaching, a tree that small has the
-    // program's main window read again; when it is another window, that one is used from now on.
+    // A program can replace its first window at once (a fresh Notepad keeps a tree of only its tab
+    // strip). Soon after attaching, a tree that small has the program's main window read again; when it
+    // is another window, that one is used from now on.
     if (
       this.backend.mainWindow &&
       Date.now() - this.#attachedAt < REROOT_WITHIN_MS &&
@@ -423,17 +423,17 @@ export class WindowsDriver implements Driver {
   }
 
   /**
-   * Type text and check that the element got exactly that text. A busy app can drop keys or
-   * read Shift late (R1b, R1c in the Windows HCR run), so the value is read back after each chunk.
-   * Everything is counted in user-perceived characters (grapheme clusters): one Backspace removes a
-   * whole emoji, and a chunk never ends inside one (round 5: counting UTF-16 units deleted one good
-   * character per emoji and failed). Chunks start at 64 characters and grow to 256 after three
-   * clean chunks in a row. Before comparing, the driver waits for the app to catch up, with a time
-   * budget from the rate measured so far (about 15 ms a character in Notepad), so a slow app is not
-   * mistaken for a wrong one. On a real mismatch only the characters after the first wrong one are
-   * removed, and the rest is typed in smaller, slower chunks. If the text still does not arrive,
-   * act fails and says how much did. A cancelled call (the client went away) stops between chunks.
-   * Elements with no readable value (a calculator display) are typed into unchecked.
+   * Type text and check that the element got exactly that text. A busy app can drop keys or read Shift
+   * late, so the value is read back after each chunk. Everything is counted in user-perceived
+   * characters (grapheme clusters): one Backspace removes a whole emoji, and a chunk never ends inside
+   * one (counting UTF-16 units would delete one good character per emoji and fail). Chunks start at 64
+   * characters and grow to 256 after three clean chunks in a row. Before comparing, the driver waits
+   * for the app to catch up, with a time budget from the rate measured so far (about 15 ms a character
+   * in Notepad), so a slow app is not mistaken for a wrong one. On a real mismatch only the characters
+   * after the first wrong one are removed, and the rest is typed in smaller, slower chunks. If the text
+   * still does not arrive, act fails and says how much did. A cancelled call (the client went away)
+   * stops between chunks. Elements with no readable value (a calculator display) are typed into
+   * unchecked.
    */
   async #typeChecked(rid: string, text: string, signal?: AbortSignal): Promise<void> {
     const b = this.backend;
@@ -613,8 +613,8 @@ export class WindowsDriver implements Driver {
           possibleCause: 'the text may be missing from the call (--text "...")',
         });
       await b.front?.();
-      // Checked like typing into an element when the focused element has a value to read back
-      // (Casita retest 2026-12-05: plain type into Notepad dropped "fr" or "om " in 7 of 10 runs).
+      // Checked like typing into an element when the focused element has a value to read back (a plain
+      // type into Notepad can drop keys).
       const focusedRid = b.value
         ? findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId
         : undefined;
@@ -704,7 +704,7 @@ export class WindowsDriver implements Driver {
     }
   }
 
-  /** Drag an element onto another one, or by an offset in pixels (Phase 61). */
+  /** Drag an element onto another one, or by an offset in pixels. */
   async drag(
     ref: string,
     to: { ref?: string; dx?: number; dy?: number; path?: 'straight' | 'horizontal' | 'vertical' },
@@ -769,9 +769,9 @@ export class WindowsDriver implements Driver {
   async screenshot(): Promise<Buffer> {
     const r = this.#tree?.rect ?? (await this.backend.tree(this.root)).rect;
     if (!r) throw new PbError('E_STATE', 'the window has no position');
-    // The window's own picture first (Casita retest, round 3: at 125% and 150% the screen copy was
-    // flat pixels, and a window past the screen's edge showed the taskbar): drawn by the window
-    // itself, in the boxes' pixels. The screen copy when the window cannot draw itself.
+    // The window's own picture first (at 125% and 150% the screen copy is flat pixels, and a window
+    // past the screen's edge shows the taskbar): drawn by the window itself, in the boxes' pixels. The
+    // screen copy when the window cannot draw itself.
     if (this.backend.windowShot) {
       const shot = await this.backend.windowShot(r[2], r[3]).catch(() => undefined);
       if (shot?.length) return shot;
@@ -780,11 +780,11 @@ export class WindowsDriver implements Driver {
   }
 
   /**
-   * Batch 13, G154: draw highlights, arrows, labels and question cards over the app, lined up with
-   * its elements (boxes measured from the window, CS 61), in a see-through, always-on-top window
-   * that lets clicks through and never takes the focus; the helper keeps it on the window as the
-   * window moves. An empty list takes it away. Refs come from the latest snapshot; an item whose
-   * element has no position goes to the window's top right corner, as an item with no ref does.
+   * Draw highlights, arrows, labels and question cards over the app, lined up with its elements (boxes
+   * measured from the window), in a see-through, always-on-top window that lets clicks through and
+   * never takes the focus; the helper keeps it on the window as the window moves. An empty list takes
+   * it away. Refs come from the latest snapshot; an item whose element has no position goes to the
+   * window's top right corner, as an item with no ref does.
    */
   async overlay(items: OverlayItem[]): Promise<void> {
     if (!this.backend.overlay)

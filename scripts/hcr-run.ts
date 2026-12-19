@@ -1,8 +1,8 @@
-// HCR cases run by an agent on its own (Dan, 2026-12-14 8:20 PM: "run the non Window parts of the HCR
-// by yourself, by using human mode to simulate the human"). A works through `--surface agent-human`;
-// P works only through real input (`cdp Input.*`, which PlayBlocks never marks as the agent's) and
-// what is on screen (screenshots, and the open overlay's text). Headless Chromium; the fixture site of
-// docs/regression/hcr.md, section 2. Each call is timed and sized, so the run doubles as metrics.
+// The non-Windows HCR cases, run by an agent on its own with human mode standing in for the person. A
+// works through `--surface agent-human`; P works only through real input (`cdp Input.*`, which PlayBlocks
+// never marks as the agent's) and what is on screen (screenshots, and the open overlay's text). Headless
+// Chromium; the fixture site of docs/regression/hcr.md, section 2. Each call is timed and sized, so the
+// run doubles as metrics.
 // Run after `npm run build`: node scripts/hcr-run.ts [--only 35,40] [--json out.json]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';

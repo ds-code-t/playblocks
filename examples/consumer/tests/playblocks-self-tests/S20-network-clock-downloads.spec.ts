@@ -1,4 +1,4 @@
-// The network, the clock and downloads in steps (Phase 52; pickleball's agent tools as the idea).
+// The network, the clock and downloads in steps (pickleball's agent tools as the idea).
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';

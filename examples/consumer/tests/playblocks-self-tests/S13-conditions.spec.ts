@@ -31,8 +31,8 @@ test('values read by the false-values rule, or by their own rule', async () => {
 });
 
 test('a broken condition is an error, not false', async () => {
-  // An unknown capitalised type name goes to Custom * since 2026-12-09; a lowercase
-  // one is still unknown, and the condition is an error.
+  // An unknown capitalised type name goes to Custom *; a lowercase one is unknown, and the condition is
+  // an error.
   await expect(pb('if the "Cookie" banner thing is visible, click it')).rejects.toThrow(
     /"banner" is not a known word/,
   );

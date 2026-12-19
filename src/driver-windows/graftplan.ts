@@ -1,9 +1,8 @@
-// Moved from src/steps (2026-12-06, remote machines): the launch side of the graft runs where the app
-// runs, so the machine server uses it too; steps re-exports it.
-// The embedded web graft, launch side: an app PlayBlocks
-// launches that is built on Chromium (Electron, a Chromium browser) gets a DevTools port on
-// 127.0.0.1 through its arguments; on Windows every launched app gets WebView2's variable too,
-// which only WebView2 reads. The port is random, set for that child only, and noted in the record.
+// The embedded web graft, launch side: an app PlayBlocks launches that is built on Chromium (Electron,
+// a Chromium browser) gets a DevTools port on 127.0.0.1 through its arguments; on Windows every
+// launched app gets WebView2's variable too, which only WebView2 reads. The port is random, set for
+// that child only, and noted in the record. The launch side runs where the app runs, so the machine
+// server uses it too; steps re-exports it.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';

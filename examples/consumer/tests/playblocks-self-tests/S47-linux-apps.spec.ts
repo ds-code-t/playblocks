@@ -1,5 +1,5 @@
-// Real Linux apps as contexts (Phase 64; the twin of 45-windows-apps): gedit through AT-SPI. Runs on
-// Linux with an X display, the accessibility bus and gedit (docs/desktop-linux.md); skipped elsewhere.
+// Real Linux apps as contexts (the twin of 45-windows-apps): gedit through AT-SPI. Runs on Linux with an
+// X display, the accessibility bus and gedit (docs/desktop-linux.md); skipped elsewhere.
 import { execFileSync } from 'node:child_process';
 import { pb, test } from 'playblocks';
 

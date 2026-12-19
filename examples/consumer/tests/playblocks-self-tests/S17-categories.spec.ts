@@ -1,8 +1,7 @@
-// Categories: Loading's defaults, and where a category looks. Loading,
-// dialogs, modals and pop-ups look anywhere on the page (here first, then outwards, then every
-// frame). Since batch 10, with no Main Area defined every other type looks everywhere too
-// (page, frames, shadow roots); a Main Area, when a project or profile defines one, is every step's
-// default context.
+// Categories: Loading's defaults, and where a category looks. Loading, dialogs, modals and pop-ups look
+// anywhere on the page (here first, then outwards, then every frame). With no Main Area defined every
+// other type looks everywhere too (page, frames, shadow roots); a Main Area, when a project or profile
+// defines one, is every step's default context.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 

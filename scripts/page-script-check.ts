@@ -1,9 +1,9 @@
-// The page-script pattern check (B10-3 held with a guard, Dan, 2026-12-08 10:06 to 10:08; lexicon
-// row 12): every regular expression written inside a page script that is a template string (text
-// sent to the page, where `\s` written once in the source arrives as a plain `s`) is checked at build
-// time: no escape lost or doubled, every pattern compiles, and every pattern runs on sample strings
-// with Unicode and escaping (non-breaking and zero-width spaces, emoji and other astral characters,
-// right-to-left text, backslashes and quotes inside attribute values). It never runs during a run.
+// The page-script pattern check: every regular expression written inside a page script that is a template
+// string (text sent to the page, where `\s` written once in the source arrives as a plain `s`) is checked
+// at build time: no escape lost or doubled, every pattern compiles, and every pattern runs on sample
+// strings with Unicode and escaping (non-breaking and zero-width spaces, emoji and other astral
+// characters, right-to-left text, backslashes and quotes inside attribute values). It never runs during a
+// run.
 import { readFileSync } from 'node:fs';
 
 /** One page script found in a source file: its raw text and the text the page receives. */
@@ -14,7 +14,7 @@ interface PageScript {
   cooked: string;
 }
 
-/** Strings a pattern must survive (B10-3's list). */
+/** Strings a pattern must survive. */
 export const SAMPLES = [
   'plain words',
   'two  spaces\tand a tab',

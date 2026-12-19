@@ -103,10 +103,9 @@ async function perfFindings(file: string): Promise<string[]> {
 }
 
 /**
- * One record, with its failure diagnosis when it failed (field trial 2026-12-04: agents kept
- * mixing up two commands; Dan, voice, 17:44, locked: one command). The diagnosis is the failure's
- * diagnosis.md and its failure recording's files; --perf adds the DevTools trace engine's
- * findings from the saved performance trace.
+ * One record, with its failure diagnosis when it failed: one command for both, so an agent has nothing
+ * to mix up. The diagnosis is the failure's diagnosis.md and its failure recording's files; --perf adds
+ * the DevTools trace engine's findings from the saved performance trace.
  */
 const openOp = defineOp({
   name: 'records.open',

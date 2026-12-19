@@ -1,4 +1,4 @@
-// The coverage map (Phase 62; desktop-coverage-trials, "tests for every feature wherever it runs").
+// The coverage map: tests for every feature wherever it runs.
 // Every feature PlayBlocks offers, and where a test exercises it:
 //   - every sentence form (the phrase table), as a consumer test (examples/consumer: through the
 //     public package) and from the Workbench (its e2e tests: the step tool, blocks, runs);

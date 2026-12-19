@@ -89,8 +89,7 @@ test('ops is a short index of groups; a group lists its operations; every operat
     snaps.some((o) => o.op === 'snapshot.query'),
     snaps.map((o) => o.op).join(' '),
   );
-  // No group is larger than a few pages of the index (agent metrics F3, 2026-12-14 evening:
-  // sessions was 12 KB and running 13.8 KB until they were split).
+  // No group is larger than a few pages of the index.
   for (const g of groups) {
     const size = JSON.stringify(await run(['ops', g.group])).length;
     assert.ok(size < 7000, `ops ${g.group} is ${size} bytes`);
@@ -177,7 +176,7 @@ test('a list param takes the words after the positional ones (R8-17: sandbox run
     files: ['tests/3.spec.ts'],
   });
   assert.deepEqual(toInput(p, ['try-fix', 'a.spec.ts', 'b.spec.ts'], none).files, ['a.spec.ts', 'b.spec.ts']);
-  // The flag alone gives the same list as the word (round 9 reads the flag into the list).
+  // The flag alone gives the same list as the word.
   assert.deepEqual(toInput(p, ['try-fix'], new Map([['files', 'a.spec.ts']])), {
     name: 'try-fix',
     files: ['a.spec.ts'],

@@ -1,7 +1,6 @@
-// Keys and the mouse in the step language (Phase 52, pickleball's keyboard language as the idea):
-// a space is one after another, "+" is together, KEY[ ... ] holds a key while the inside runs, and
-// holds nest. The mouse: modifier clicks, the middle button, pressing and releasing, moving, and
-// dragging by an offset.
+// Keys and the mouse in the step language (pickleball's keyboard language as the idea): a space is one
+// after another, "+" is together, KEY[ ... ] holds a key while the inside runs, and holds nest. The
+// mouse: modifier clicks, the middle button, pressing and releasing, moving, and dragging by an offset.
 import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 
