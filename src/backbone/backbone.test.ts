@@ -634,9 +634,12 @@ test('written text is cut into words one way: names, quotes, picks, members, cou
   assert.ok(terms('click it, click it').includes("','"));
   // What is not a word is said plainly.
   const unknown = lex(engine, 'clik the Row');
-  assert.ok(!unknown.ok && /"clik" is not a known word/.test(unknown.message));
+  assert.ok(!unknown.ok && /"clik" is not a known word/.test(unknown.message) && unknown.unknown === 'clik');
   const name = lex(engine, 'click the Wibble');
-  assert.ok(!name.ok && /"Wibble" is not a known name/.test(name.message));
+  assert.ok(!name.ok && /"Wibble" is not a known name/.test(name.message) && name.unknown === 'Wibble');
+  // A known word that cannot stand where it is written is no unknown word.
+  const mark = lex(engine, 'click the Row ?');
+  assert.ok(!mark.ok && mark.unknown === undefined);
 });
 
 test('every form is made from its key: plurals, tenses and the forms of two-word verbs', () => {

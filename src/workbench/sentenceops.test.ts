@@ -8,11 +8,16 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { sentenceRead, specNew } from './ops.ts';
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
-type Read = { ok: boolean; message?: string; pieces?: { phrases: { kind: string }[]; tail: string } };
+type Read = {
+  ok: boolean;
+  message?: string;
+  unknown?: string;
+  pieces?: { phrases: { kind: string }[]; tail: string };
+};
 
 test('sentence.read cuts each line into its phrases, and says why a line does not read', async (t) => {
   const dir = tempDir(t, 'pb-sent-');
-  const [inline, colon, guarded, bad, plainColon] = (await sentenceRead.run(
+  const [inline, colon, guarded, bad, plainColon, unknown] = (await sentenceRead.run(
     {
       lines: [
         'if the "A" Text is visible, click the "B" Button, else click the "C" Button',
@@ -20,6 +25,7 @@ test('sentence.read cuts each line into its phrases, and says why a line does no
         'if "{{plan}}" equals "Pro" then save "p" as "picked":',
         'click the the Button',
         'click the "View" Button:',
+        'ensure the "Case" Row is frobbed',
       ],
     },
     ctxOf(dir),
@@ -33,6 +39,9 @@ test('sentence.read cuts each line into its phrases, and says why a line does no
   assert.equal(guarded.ok, true);
   assert.equal(bad.ok, false);
   assert.match(String(bad.message), /cannot stand here/);
+  // A stop at a word the grammar does not know names that word; a known word in a wrong place does not.
+  assert.equal(bad.unknown, undefined);
+  assert.deepEqual([unknown.ok, unknown.unknown], [false, 'frobbed']);
   // What a line means is checked too: a colon after a plain action has nothing to hold.
   assert.equal(plainColon.ok, false);
   assert.match(String(plainColon.message), /a colon goes after a phrase that finds something/);

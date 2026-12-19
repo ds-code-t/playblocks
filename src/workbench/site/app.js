@@ -1391,36 +1391,6 @@
       });
     return out;
   }
-  /** The word list in force for typed steps: the grammar's words, the types, verbs, actors and keys. */
-  let vocab;
-  let vocabOf;
-  function wordCheck(text) {
-    const L = window.pbLex;
-    const W = window.pbWordCheck;
-    if (!L || !W) return { completions: [], unknown: [] };
-    // Made again when the grammar is read again (a word defined, a tag switched).
-    if (!vocab || vocabOf !== window.pbSchema) {
-      vocabOf = window.pbSchema;
-      const sc = window.pbSchema || {};
-      const cap = (n) => String(n).replace(/\b\w/g, (x) => x.toUpperCase());
-      const types = [];
-      for (const c of sc.categories || []) {
-        types.push(cap(c));
-        if (sc.plurals?.[c]) types.push(cap(sc.plurals[c]));
-      }
-      vocab = W.vocabulary({
-        words: sc.spellings || [],
-        verbs: (sc.verbs || []).flatMap((v) => [v.verb, ...(v.words || [])]),
-        types: [...types, 'Element', 'Elements', ...KEYS],
-        actors: (sc.actors || []).map((a) => a.name ?? a),
-      });
-    }
-    return W.check(text, vocab, L.closest);
-  }
-  const KEYS =
-    'Enter Tab Escape Esc Space Backspace Delete Home End PageUp PageDown ArrowUp ArrowDown ArrowLeft ArrowRight Shift Control Ctrl Alt Meta Cmd Command Option Insert F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Select Copy Paste Cut Undo Redo All'.split(
-      ' ',
-    );
   let pickerTarget = null;
   // The selected step (Blockly 13 tracks selection through focus).
   const selectedStep = () => {
@@ -1459,13 +1429,18 @@
         $('#picker-list'),
       );
     };
+    // A word the grammar does not know (its own report of where the typed line stops) offers to
+    // become one, in the profile the step is under; a word another profile defines says where it lives.
+    const at = pickerTarget.after ?? pickerTarget.phrase ?? null;
+    let unknown;
     let timer;
     q.oninput = () => {
       clearTimeout(timer);
       const text = q.value.trim();
       parsed = null;
+      unknown = undefined;
       drawList();
-      drawWords();
+      drawDefine();
       if (!text) return;
       // Read the typed sentence live: a sentence the grammar reads is offered first.
       timer = setTimeout(async () => {
@@ -1485,14 +1460,18 @@
             sentence: text,
             text: true,
           };
+          // Where the grammar in force at the step stops, when that is a word it does not know.
+          const profile = at && window.pbProfiles?.profileAt?.(at);
+          const [stop] = await call('sentence.read', {
+            lines: [text],
+            ...(profile ? { profile } : {}),
+          }).catch(() => []);
+          if (q.value.trim() === text) unknown = stop?.unknown;
         }
         drawList();
+        drawDefine();
       }, 200);
     };
-    // Autocomplete and spell check from the word list in force: Tab takes the first
-    // completion; a misspelt word offers the closest known one. Quoted values and slots are never checked.
-    // A word another profile defines is a greyed hint saying where it lives.
-    let words = { completions: [], unknown: [] };
     const elsewhere = new Map();
     call('grammar.words', {})
       .then(([all]) => {
@@ -1502,59 +1481,35 @@
               e.key.toLowerCase(),
               e.where.map((w) => (w.from === 'project' ? 'the project' : w.from)).join(', '),
             );
-        drawWords();
+        drawDefine();
       })
       .catch(() => {});
-    const drawWords = () => {
-      words = wordCheck(q.value);
+    const drawDefine = () => {
+      const word = unknown;
       draw(
-        html`${
-          words.completions.length
-            ? html`<span class="muted">Tab:</span> ${words.completions.map(
-                (c) =>
-                  html`<button type="button" class="word" @click=${() => takeWord(words.partial, c)}>${c}</button>`,
-              )}`
-            : ''
-        }${words.unknown.map(
-          (u) =>
-            html` <span class="spell" title="Not in the word list in force">“${u.word}”${
-              elsewhere.has(u.word.toLowerCase())
-                ? html` <span class="muted elsewhere">defined in ${elsewhere.get(u.word.toLowerCase())}, not here</span>`
+        word
+          ? html`${
+              elsewhere.has(word.toLowerCase())
+                ? html`<span class="muted elsewhere">“${word}” is defined in ${elsewhere.get(word.toLowerCase())}, not here</span>`
                 : ''
-            }${
-              u.suggestion
-                ? html`: did you mean <button type="button" class="word" @click=${() => takeWord(u, u.suggestion)}>${u.suggestion}</button>?`
-                : ': not a word PlayBlocks knows'
-            } <button type="button" class="word define" title="Make it a word of the grammar, in the profile this step is under" @click=${async () => {
+            } <button type="button" class="define" title="Make it a word of the grammar, in the profile this step is under" @click=${async () => {
               // The picker steps aside while the word is defined, then comes back with the same text.
               const target = pickerTarget;
               const typed = q.value;
               dlg.close();
-              const at = target?.after ?? target?.phrase ?? null;
-              const done = await window.pbProfiles?.defineWord?.(u.word, at);
+              const done = await window.pbProfiles?.defineWord?.(word, at);
               await openPicker(target);
               q.value = typed;
               q.oninput();
-              if (done) status(`"${u.word}" is a word of the grammar now`);
-            }}>define “${u.word}” in …</button></span>`,
-        )}`,
-        $('#picker-words'),
+              if (done) status(`"${word}" is a word of the grammar now`);
+            }}>define “${word}” in …</button>`
+          : '',
+        $('#picker-define'),
       );
     };
-    const takeWord = (w, by) => {
-      if (!w) return;
-      q.value = window.pbWordCheck.replace(q.value, w, by);
-      q.focus();
-      q.oninput();
-    };
-    drawWords();
+    drawDefine();
     q.onkeydown = (e) => {
       const list = shown();
-      if (e.key === 'Tab' && words.completions.length) {
-        e.preventDefault();
-        takeWord(words.partial, words.completions[0]);
-        return;
-      }
       if (e.key === 'ArrowDown') sel = Math.min(sel + 1, list.length - 1);
       else if (e.key === 'ArrowUp') sel = Math.max(sel - 1, 0);
       else if (e.key === 'Enter') {

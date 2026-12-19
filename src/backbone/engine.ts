@@ -125,7 +125,10 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
 
 // ---------- step 1: written text to words ----------
 
-type LexResult = { ok: true; tokens: Token[] } | { ok: false; at: number; message: string };
+type LexResult =
+  | { ok: true; tokens: Token[] }
+  /** `unknown`: the written word or name at the stop, when the stop is that the grammar does not know it. */
+  | { ok: false; at: number; message: string; unknown?: string };
 
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
@@ -279,7 +282,8 @@ export function lex(engine: Engine, text: string): LexResult {
         i += run.length;
         continue;
       }
-      if (!found) return { ok: false, at: i, message: `"${words[0]}" is not a known name` };
+      if (!found)
+        return { ok: false, at: i, message: `"${words[0]}" is not a known name`, unknown: words[0] };
       const e = capitals.get(found) as { term: string; info?: Record<string, unknown> };
       push(e.term, i, i + found.length, e.info);
       i += found.length;
@@ -287,7 +291,7 @@ export function lex(engine: Engine, text: string): LexResult {
       const m = /^[a-z][\w-]*/.exec(rest);
       if (!m) return { ok: false, at: i, message: `"${ch}" cannot stand here` };
       const e = lexicon.get(m[0]);
-      if (!e) return { ok: false, at: i, message: `"${m[0]}" is not a known word` };
+      if (!e) return { ok: false, at: i, message: `"${m[0]}" is not a known word`, unknown: m[0] };
       push(e.joiner ? `${m[0]}~` : e.term, i, i + m[0].length, e.info, e.skip);
       i += m[0].length;
     }
@@ -515,6 +519,8 @@ type ReadResult =
       ok: false;
       at: number;
       message: string;
+      /** The word or name at the stop, when the grammar does not know it. */
+      unknown?: string;
       expected?: string[];
       /** The line with one small change that makes it read, when there is one. */
       tryThis?: string[];
@@ -676,7 +682,7 @@ export function read(engine: Engine, text: string, opts: { hints?: boolean } = {
   const hints = opts.hints !== false;
   const lexed = lex(engine, text);
   if (!lexed.ok) {
-    const tryThis = hints && /is not a known/.test(lexed.message) ? respell(engine, text, lexed.at) : [];
+    const tryThis = hints && lexed.unknown ? respell(engine, text, lexed.at) : [];
     return tryThis.length ? { ...lexed, tryThis } : lexed;
   }
   const parsed = parse(engine.tables, lexed.tokens);

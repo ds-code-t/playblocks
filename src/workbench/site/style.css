@@ -1411,8 +1411,8 @@ details.setting-group > summary {
   fill-opacity: 0.7 !important;
   font-size: 11px !important;
 }
-/* Autocomplete and spell check in the typed-step entry (batch 20). */
-.picker-words {
+/* The offer to define a typed word the grammar does not know, under the add-step box. */
+.picker-define {
   min-height: 1.6em;
   font-size: 13px;
   display: flex;
@@ -1420,13 +1420,10 @@ details.setting-group > summary {
   gap: 4px;
   align-items: center;
 }
-.picker-words .word {
+.picker-define .define {
   padding: 0 8px;
   border-radius: 10px;
   font-size: 13px;
-}
-.picker-words .spell {
-  color: #e0a030;
 }
 /* A type's definition (batch 15): what it inherits is shown in place, greyed. */
 #type-dialog .inherited {

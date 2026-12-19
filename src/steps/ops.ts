@@ -179,8 +179,6 @@ const schemaOp = defineOp({
       queryFunctions: queryFunctionNames(),
       // The grammar's own words by kind: what the menus may offer.
       grammar: grammarWords(ctx.cwd),
-      // Every written spelling of every word (forms and aliases too): what the word check knows.
-      spellings: grammarSpellings(ctx.cwd),
       // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
       about: Object.fromEntries(
         definitionsHere(ctx.cwd, profileChain().at(-1))
@@ -287,11 +285,6 @@ const schemaOp = defineOp({
     };
   },
 });
-
-/** Every written spelling of the grammar in force: each word's forms and aliases, and the fixed words (types are the categories'). */
-function grammarSpellings(cwd: string): string[] {
-  return [...stepEngine(cwd).compiled.lexicon.keys()].sort();
-}
 
 /** The words of the project's grammar by kind, without those a tag keeps out of the menus. */
 function grammarWords(cwd: string): Record<string, string[]> {

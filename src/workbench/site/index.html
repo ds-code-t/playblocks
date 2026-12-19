@@ -265,7 +265,7 @@ window.pbRefReady = import('/lib/template/reference.js').then((m) => (window.pbR
   <menu><button type="submit" value="cancel">Cancel</button><button type="button" id="builder-save">Save into blocks/</button></menu></form></dialog>
 <dialog id="picker"><form method="dialog"><h3 id="picker-title">Add a step</h3>
   <input id="picker-q" placeholder="type a sentence, or search steps, flows, calls, data" autocomplete="off" spellcheck="false">
-  <div id="picker-words" class="picker-words" aria-live="polite"></div>
+  <div id="picker-define" class="picker-define" aria-live="polite"></div>
   <ul id="picker-list"></ul>
   <menu><button type="submit" value="cancel">Cancel</button></menu></form></dialog>
 <dialog id="styles-dialog" data-tab-label="Value styles"><h3>Value styles</h3><p class="muted">What the colours and marks on a value or a block mean.</p><ul id="value-styles-list"></ul><form method="dialog"><button type="submit">Close</button></form></dialog>
@@ -288,7 +288,6 @@ window.pbRefReady = import('/lib/template/reference.js').then((m) => (window.pbR
 <script src="styles.js"></script>
 <script src="refs.js"></script>
 <script src="pills.js"></script>
-<script src="wordcheck.js"></script>
 <script src="blockcatalog.js"></script>
 <script src="header.js"></script>
 <script src="fused.js"></script>

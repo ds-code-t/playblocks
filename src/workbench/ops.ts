@@ -369,7 +369,8 @@ export const sentenceRead = defineOp({
     ]);
     return i.lines.map((line) => {
       const r = readPieces(engine, line);
-      if (!r.ok) return { ok: false, at: r.at, message: r.message };
+      if (!r.ok)
+        return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
       // What the line means is checked too (a colon only where nested steps can stand).
       let actions: Parameters<typeof refusedPairings>[0];
       try {

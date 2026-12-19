@@ -331,9 +331,9 @@ export function piecesOf(line: string, reading: Reading, defs?: Definitions): Li
 export function readPieces(
   engine: Engine,
   line: string,
-): { ok: true; pieces: LinePieces } | { ok: false; at: number; message: string } {
+): { ok: true; pieces: LinePieces } | { ok: false; at: number; message: string; unknown?: string } {
   const r = read(engine, line);
-  if (!r.ok) return { ok: false, at: r.at, message: r.message };
+  if (!r.ok) return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
   const pieces = piecesOf(line, r.reading, engine.defs);
   // The pieces always give the line back; a reading they cannot cut is one plain phrase.
   if (lineText(pieces) !== line)
