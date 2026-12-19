@@ -1630,11 +1630,12 @@ function emitBlock(b: Block, depth: number): string {
       return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
     }
     case 'if': {
-      // A try or verify asks its question with steps: the condition is written from them.
-      const cond =
-        b.form && b.question
-          ? `await ${ASK_FORMS.find((f) => f.form === b.form)?.helper}(${quote(b.title ?? '')}, async () => {${emitBody(b.question, depth + 1)}\n${ind}})`
-          : b.cond;
+      // A try or verify asks its question with steps: the condition is written from them, as a call
+      // of the form's helper.
+      const ask = b.question ? ASK_FORMS.find((f) => f.form === b.form) : undefined;
+      const cond = ask
+        ? `await ${ask.helper}(${quote(b.title ?? '')}, async () => {${emitBody(b.question!, depth + 1)}\n${ind}})`
+        : b.cond;
       const head = keepFrame ? c.head : `${nl}if (${cond}) {`;
       if (!b.else) return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
       const elseInner = emitBody(b.else, depth + 1);

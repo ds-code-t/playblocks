@@ -104,4 +104,25 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
     saved,
     /await pb\('whenever the page is blocked, dismiss the Dialog', async \(\) => \{\n\s+await pb\('click the "Save" Button'\);/,
   );
+  // A span in any unit of time the grammar has is written in that unit, and read back in it.
+  await page.evaluate(() => {
+    const w = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'pb_whenever');
+    w.setFieldValue('3600000', 'UNIT_0');
+  });
+  await page.evaluate(() => (window as any).pbApp.save());
+  assert.match(
+    readFileSync(join(dir, 'w.spec.ts'), 'utf8'),
+    /await pb\('whenever every 5 hours, log "loaded"'\);/,
+  );
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="w.spec.ts"]');
+  await page.waitForSelector('body[data-opened="w.spec.ts"]');
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const w = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'pb_whenever');
+      return [w.getFieldValue('N_0'), w.getFieldValue('UNIT_0'), w.getField('UNIT_0').getText()];
+    }),
+    [5, '3600000', 'hours'],
+  );
 });
